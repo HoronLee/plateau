@@ -4,6 +4,8 @@ import type { Event } from '@plateau/api/plateau/audit/event/v1';
 import type {
   AuditCategoryTab,
   AuditCursorState,
+  AuditRelativeTimePresetKey,
+  AuditRelativeTimeWindow,
   AuditSearchFormValues,
 } from './schemas';
 
@@ -43,9 +45,11 @@ import {
   buildAuditListRequest,
   buildAuditQuerySignature,
   buildServiceAutoCompleteOptions,
-  createDefaultAuditTimeRange,
+  createAuditRelativeTimeWindow,
   createInitialAuditCursorState,
+  DEFAULT_AUDIT_RELATIVE_TIME_PRESET,
   extractAuditInitialQuery,
+  formatAuditTimeRangeKey,
   formatServiceDisplay,
   formatShortOperation,
   getActorBadge,
@@ -56,6 +60,7 @@ import {
   isInvertedTimeRange,
   mergeAuditServices,
   resolveAuditEventResourceName,
+  resolveAuditRelativeTimePreset,
   shouldExpandAuditAdvancedFilters,
   stepAuditCursorNext,
   stepAuditCursorPrev,
@@ -73,9 +78,26 @@ const initialQuery = extractAuditInitialQuery(
 const initialHasPreciseQuery = hasPreciseAuditUrlQuery(
   route.query as Record<string, unknown>,
 );
-const initialDefaultRange = initialHasPreciseQuery
+const initialRelativeWindow = initialHasPreciseQuery
   ? null
-  : createDefaultAuditTimeRange();
+  : createAuditRelativeTimeWindow(DEFAULT_AUDIT_RELATIVE_TIME_PRESET);
+const initialDefaultRange = initialRelativeWindow?.range ?? null;
+
+const MAX_TRACKED_PRESET_WINDOWS = 32;
+let activeRelativeWindow: AuditRelativeTimeWindow | null =
+  initialRelativeWindow?.window ?? null;
+const generatedPresetWindows = new Map<string, AuditRelativeTimePresetKey>();
+
+function trackGeneratedPresetWindow(window: AuditRelativeTimeWindow) {
+  const key = `${window.startIso}|${window.endIso}`;
+  if (generatedPresetWindows.size >= MAX_TRACKED_PRESET_WINDOWS) {
+    const oldestKey = generatedPresetWindows.keys().next().value;
+    if (oldestKey !== undefined) {
+      generatedPresetWindows.delete(oldestKey);
+    }
+  }
+  generatedPresetWindows.set(key, window.presetKey);
+}
 
 const categoryTab = ref<AuditCategoryTab>('all');
 const cursorState = ref<AuditCursorState>(createInitialAuditCursorState(20));
@@ -133,12 +155,54 @@ async function syncProgrammaticFormValues(nextValues: AuditSearchFormValues) {
   hasSyncedInitialSubmission = true;
 }
 
+// 仅在仍处于未手动修改过的默认或快捷相对窗口时推进至当前时刻；
+// 翻页不调用此函数，保持起止时间戳冻结以确保后端 pageToken 指纹一致。
+async function advanceRelativeTimeWindowIfMatched(
+  sourceValues: AuditSearchFormValues,
+  preserveUnsubmittedRangeDraft: boolean,
+): Promise<AuditSearchFormValues> {
+  const matchedPreset = resolveAuditRelativeTimePreset(
+    sourceValues.timeRange,
+    activeRelativeWindow,
+    generatedPresetWindows,
+  );
+  if (!matchedPreset) {
+    activeRelativeWindow = null;
+    return sourceValues;
+  }
+
+  const sourceRangeKey = formatAuditTimeRangeKey(sourceValues.timeRange);
+  const next = createAuditRelativeTimeWindow(matchedPreset);
+  activeRelativeWindow = next.window;
+  const nextValues: AuditSearchFormValues = {
+    ...sourceValues,
+    timeRange: next.range,
+  };
+
+  if (preserveUnsubmittedRangeDraft) {
+    const currentFormValues =
+      (await gridApi.formApi.getValues()) as AuditSearchFormValues;
+    if (
+      formatAuditTimeRangeKey(currentFormValues.timeRange) === sourceRangeKey
+    ) {
+      await gridApi.formApi.setFieldValue('timeRange', next.range);
+    }
+  } else {
+    await gridApi.formApi.setFieldValue('timeRange', next.range);
+  }
+  return nextValues;
+}
+
 const [Grid, gridApi] = useVbenVxeGrid<Event, AuditSearchFormValues>({
   formOptions: {
     collapsed: !shouldExpandAuditAdvancedFilters(
       route.query as Record<string, unknown>,
     ),
     handleReset: async () => {
+      const defaultWindow = createAuditRelativeTimeWindow(
+        DEFAULT_AUDIT_RELATIVE_TIME_PRESET,
+      );
+      activeRelativeWindow = defaultWindow.window;
       const resetValues: AuditSearchFormValues = {
         actorId: '',
         actorType: '',
@@ -146,7 +210,7 @@ const [Grid, gridApi] = useVbenVxeGrid<Event, AuditSearchFormValues>({
         outcome: '',
         resourceName: '',
         service: '',
-        timeRange: createDefaultAuditTimeRange(),
+        timeRange: defaultWindow.range,
         traceId: '',
       };
       await syncProgrammaticFormValues(resetValues);
@@ -164,9 +228,25 @@ const [Grid, gridApi] = useVbenVxeGrid<Event, AuditSearchFormValues>({
       lastQuerySignature.value = '';
       await gridApi.query();
     },
+    handleSubmit: async () => {
+      const currentValues =
+        (await gridApi.formApi.getValues()) as AuditSearchFormValues;
+      const resolvedValues = await advanceRelativeTimeWindowIfMatched(
+        currentValues,
+        false,
+      );
+      gridApi.formApi.setLatestSubmissionValues(toRaw({ ...resolvedValues }));
+      hasSyncedInitialSubmission = true;
+      cursorState.value = createInitialAuditCursorState(
+        cursorState.value.pageSize,
+      );
+      lastQuerySignature.value = '';
+      await gridApi.reload(resolvedValues);
+    },
     schema: getAuditSearchFormSchema({
       defaultTimeRange: initialDefaultRange,
       initialValues: initialQuery,
+      onPresetGenerated: trackGeneratedPresetWindow,
       serviceOptions: serviceOptions.value,
     }),
     showCollapseButton: true,
@@ -362,6 +442,28 @@ async function reloadKeepingCurrentCursor() {
   await gridApi.query();
 }
 
+async function refreshSubmittedQueryFromFirstPage(refreshServices = false) {
+  const latestValues =
+    gridApi.formApi.getLatestSubmissionValues() as AuditSearchFormValues;
+  const resolvedValues = await advanceRelativeTimeWindowIfMatched(
+    latestValues,
+    true,
+  );
+  gridApi.formApi.setLatestSubmissionValues(toRaw({ ...resolvedValues }));
+  hasSyncedInitialSubmission = true;
+  cursorState.value = createInitialAuditCursorState(cursorState.value.pageSize);
+  lastQuerySignature.value = '';
+  if (refreshServices) {
+    void fetchObservedServices();
+  }
+  await gridApi.query();
+}
+
+// 手动刷新列表时推进相对时间窗口至当前时刻并回到第 1 页，避免旧 endTime 截断新记录或旧游标失效。
+async function handleRefreshList() {
+  await refreshSubmittedQueryFromFirstPage(true);
+}
+
 async function handleSwitchCategory(nextValue: number | string) {
   const nextTab = (nextValue as AuditCategoryTab) || 'all';
   if (nextTab === categoryTab.value) {
@@ -369,9 +471,7 @@ async function handleSwitchCategory(nextValue: number | string) {
   }
   cancelListRequest();
   categoryTab.value = nextTab;
-  cursorState.value = createInitialAuditCursorState(cursorState.value.pageSize);
-  lastQuerySignature.value = '';
-  await gridApi.query();
+  await refreshSubmittedQueryFromFirstPage();
 }
 
 async function handleFirstPage() {
@@ -421,6 +521,7 @@ function openEventDetail(row: Event) {
 
 async function handleFilterByTraceId(traceId: string) {
   categoryTab.value = 'all';
+  activeRelativeWindow = null;
   gridApi.setState({
     formOptions: {
       collapsed: false,
@@ -483,6 +584,10 @@ watch(
         },
       });
     }
+    const nextRelativeWindow = hasPrecise
+      ? null
+      : createAuditRelativeTimeWindow(DEFAULT_AUDIT_RELATIVE_TIME_PRESET);
+    activeRelativeWindow = nextRelativeWindow?.window ?? null;
     await nextTick();
     await syncProgrammaticFormValues({
       actorId: parsed.actorId ?? '',
@@ -491,7 +596,7 @@ watch(
       outcome: '',
       resourceName: parsed.resourceName ?? '',
       service: parsed.service ?? '',
-      timeRange: hasPrecise ? null : createDefaultAuditTimeRange(),
+      timeRange: nextRelativeWindow?.range ?? null,
       traceId: parsed.traceId ?? '',
     });
     categoryTab.value = 'all';
@@ -562,10 +667,7 @@ onMounted(() => {
                 :value="categoryTab"
                 @change="handleSwitchCategory"
               />
-              <Button
-                :loading="listLoading"
-                @click="reloadKeepingCurrentCursor"
-              >
+              <Button :loading="listLoading" @click="handleRefreshList">
                 刷新列表
               </Button>
             </Space>

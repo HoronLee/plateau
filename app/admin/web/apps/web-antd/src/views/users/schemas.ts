@@ -197,6 +197,24 @@ export function buildUsersListRequest(
   };
 }
 
+export function createDefaultUsersSearchFormValues(
+  viewMode: UsersViewMode,
+): UsersSearchFormValues {
+  if (viewMode === 'deleted') {
+    return {
+      email: '',
+      orderBy: 'delete_time_desc',
+      userId: '',
+    };
+  }
+  return {
+    email: '',
+    orderBy: 'create_time_desc',
+    status: '',
+    userId: '',
+  };
+}
+
 export function createInitialCursorState(pageSize = 20): CursorPaginationState {
   return {
     currentPageIndex: 0,

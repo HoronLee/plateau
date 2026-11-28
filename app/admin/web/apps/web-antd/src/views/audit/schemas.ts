@@ -28,6 +28,41 @@ export type AuditOutcomeOption = '' | 'failure' | 'success';
 
 export type AuditTimeValue = Date | Dayjs | number | string;
 
+export type AuditRelativeTimePresetKey = '1h' | '7d' | '24h' | '30d';
+
+export interface AuditRelativeTimePreset {
+  amount: number;
+  key: AuditRelativeTimePresetKey;
+  label: string;
+  unit: 'day' | 'hour';
+}
+
+export interface AuditRelativeTimeWindow {
+  endIso: string;
+  presetKey: AuditRelativeTimePresetKey;
+  startIso: string;
+}
+
+const AUDIT_RELATIVE_TIME_PRESET_MAP: Record<
+  AuditRelativeTimePresetKey,
+  AuditRelativeTimePreset
+> = {
+  '1h': { amount: 1, key: '1h', label: '近 1 小时', unit: 'hour' },
+  '7d': { amount: 7, key: '7d', label: '近 7 天', unit: 'day' },
+  '24h': { amount: 24, key: '24h', label: '近 24 小时', unit: 'hour' },
+  '30d': { amount: 30, key: '30d', label: '近 30 天', unit: 'day' },
+};
+
+export const AUDIT_RELATIVE_TIME_PRESETS: readonly AuditRelativeTimePreset[] = [
+  AUDIT_RELATIVE_TIME_PRESET_MAP['1h'],
+  AUDIT_RELATIVE_TIME_PRESET_MAP['24h'],
+  AUDIT_RELATIVE_TIME_PRESET_MAP['7d'],
+  AUDIT_RELATIVE_TIME_PRESET_MAP['30d'],
+] as const;
+
+export const DEFAULT_AUDIT_RELATIVE_TIME_PRESET: AuditRelativeTimePresetKey =
+  '7d';
+
 export interface AuditSearchFormValues {
   actorId?: string;
   actorType?: AuditActorTypeOption;
@@ -110,12 +145,65 @@ export function shouldExpandAuditAdvancedFilters(
   return FOLDED_FILTER_KEYS.some((key) => firstQueryString(query[key]) !== '');
 }
 
+export function createAuditRelativeTimeRange(
+  presetKey: AuditRelativeTimePresetKey,
+  now: Dayjs = dayjs(),
+): [Dayjs, Dayjs] {
+  const preset = AUDIT_RELATIVE_TIME_PRESET_MAP[presetKey];
+  return [now.subtract(preset.amount, preset.unit), now];
+}
+
+export function createAuditRelativeTimeWindow(
+  presetKey: AuditRelativeTimePresetKey,
+  now: Dayjs = dayjs(),
+): { range: [Dayjs, Dayjs]; window: AuditRelativeTimeWindow } {
+  const range = createAuditRelativeTimeRange(presetKey, now);
+  return {
+    range,
+    window: {
+      endIso: range[1].toDate().toISOString(),
+      presetKey,
+      startIso: range[0].toDate().toISOString(),
+    },
+  };
+}
+
 export function createDefaultAuditTimeRange(
   now: Dayjs = dayjs(),
 ): [Dayjs, Dayjs] {
-  const end = now;
-  const start = end.subtract(7, 'day');
-  return [start, end];
+  return createAuditRelativeTimeRange(DEFAULT_AUDIT_RELATIVE_TIME_PRESET, now);
+}
+
+export function formatAuditTimeRangeKey(
+  timeRange?: AuditSearchFormValues['timeRange'],
+): null | string {
+  if (!Array.isArray(timeRange) || timeRange.length < 2) {
+    return null;
+  }
+  const startIso = toIsoTimestamp(timeRange[0]);
+  const endIso = toIsoTimestamp(timeRange[1]);
+  if (!startIso || !endIso) {
+    return null;
+  }
+  return `${startIso}|${endIso}`;
+}
+
+export function resolveAuditRelativeTimePreset(
+  timeRange: AuditSearchFormValues['timeRange'],
+  activeWindow: AuditRelativeTimeWindow | null,
+  generatedPresetWindows: ReadonlyMap<string, AuditRelativeTimePresetKey>,
+): AuditRelativeTimePresetKey | null {
+  const key = formatAuditTimeRangeKey(timeRange);
+  if (!key) {
+    return null;
+  }
+  if (
+    activeWindow &&
+    key === `${activeWindow.startIso}|${activeWindow.endIso}`
+  ) {
+    return activeWindow.presetKey;
+  }
+  return generatedPresetWindows.get(key) ?? null;
 }
 
 export function formatServiceDisplay(service?: null | string): string {
@@ -457,11 +545,13 @@ export function extractLinkedUserIdFromResource(
 export function getAuditSearchFormSchema(options: {
   defaultTimeRange?: [Dayjs, Dayjs] | null;
   initialValues?: Partial<AuditSearchFormValues>;
+  onPresetGenerated?: (window: AuditRelativeTimeWindow) => void;
   serviceOptions: Array<{ label: string; value: string }>;
 }): VbenFormSchema[] {
   const {
     defaultTimeRange = null,
     initialValues = {},
+    onPresetGenerated,
     serviceOptions,
   } = options;
 
@@ -472,36 +562,14 @@ export function getAuditSearchFormSchema(options: {
         allowClear: true,
         class: 'w-full',
         placeholder: ['开始时间', '结束时间'],
-        presets: [
-          {
-            label: '近 1 小时',
-            value: () => {
-              const end = dayjs();
-              return [end.subtract(1, 'hour'), end] as [Dayjs, Dayjs];
-            },
+        presets: AUDIT_RELATIVE_TIME_PRESETS.map((preset) => ({
+          label: preset.label,
+          value: () => {
+            const { range, window } = createAuditRelativeTimeWindow(preset.key);
+            onPresetGenerated?.(window);
+            return range;
           },
-          {
-            label: '近 24 小时',
-            value: () => {
-              const end = dayjs();
-              return [end.subtract(24, 'hour'), end] as [Dayjs, Dayjs];
-            },
-          },
-          {
-            label: '近 7 天',
-            value: () => {
-              const end = dayjs();
-              return [end.subtract(7, 'day'), end] as [Dayjs, Dayjs];
-            },
-          },
-          {
-            label: '近 30 天',
-            value: () => {
-              const end = dayjs();
-              return [end.subtract(30, 'day'), end] as [Dayjs, Dayjs];
-            },
-          },
-        ],
+        })),
         showTime: true,
       },
       defaultValue: defaultTimeRange ?? undefined,

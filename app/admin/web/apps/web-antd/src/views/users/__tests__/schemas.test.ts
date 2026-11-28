@@ -5,6 +5,7 @@ import {
   buildCreateUserRequest,
   buildProfileUpdateRequest,
   buildUsersListRequest,
+  createDefaultUsersSearchFormValues,
   createInitialCursorState,
   extractProfileFormValues,
   getCreateUserFormSchema,
@@ -177,5 +178,19 @@ describe('buildCreateUserRequest and isExpungeEmailConfirmed', () => {
     expect(byField.status?.showOverflow).toBe(false);
     expect(byField.actions?.showOverflow).toBe(false);
     expect(byField.userId?.showOverflow).toBe('tooltip');
+  });
+
+  it('builds clean default search form values per view mode for reset and view switches', () => {
+    expect(createDefaultUsersSearchFormValues('active')).toEqual({
+      email: '',
+      orderBy: 'create_time_desc',
+      status: '',
+      userId: '',
+    });
+    expect(createDefaultUsersSearchFormValues('deleted')).toEqual({
+      email: '',
+      orderBy: 'delete_time_desc',
+      userId: '',
+    });
   });
 });

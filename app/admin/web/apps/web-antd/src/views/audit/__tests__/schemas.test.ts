@@ -1,3 +1,5 @@
+import type { AuditRelativeTimePresetKey } from '../schemas';
+
 import dayjs from 'dayjs';
 import { describe, expect, it } from 'vitest';
 
@@ -6,6 +8,7 @@ import {
   buildAuditListRequest,
   buildAuditQuerySignature,
   buildServiceAutoCompleteOptions,
+  createAuditRelativeTimeWindow,
   createDefaultAuditTimeRange,
   createInitialAuditCursorState,
   extractAuditInitialQuery,
@@ -13,10 +16,12 @@ import {
   formatDetailJson,
   formatServiceDisplay,
   formatShortOperation,
+  getAuditSearchFormSchema,
   hasPreciseAuditUrlQuery,
   isInvertedTimeRange,
   mergeAuditServices,
   normalizeServiceFilter,
+  resolveAuditRelativeTimePreset,
   shouldExpandAuditAdvancedFilters,
   stepAuditCursorNext,
   stepAuditCursorPrev,
@@ -205,5 +210,63 @@ describe('audit detail formatting and user link extraction', () => {
     );
     expect(extractLinkedUserIdFromResource('users/0195f4a1')).toBe('0195f4a1');
     expect(extractLinkedUserIdFromResource('admin/global')).toBeNull();
+  });
+
+  it('distinguishes active or preset relative windows from manual fixed ranges', () => {
+    const t0 = dayjs('2026-11-28T09:00:00.000Z');
+    const defaultWindow = createAuditRelativeTimeWindow('7d', t0);
+    const presetMap = new Map<string, AuditRelativeTimePresetKey>();
+
+    expect(
+      resolveAuditRelativeTimePreset(
+        defaultWindow.range,
+        defaultWindow.window,
+        presetMap,
+      ),
+    ).toBe('7d');
+
+    const schema = getAuditSearchFormSchema({
+      defaultTimeRange: defaultWindow.range,
+      onPresetGenerated: (win) => {
+        presetMap.set(`${win.startIso}|${win.endIso}`, win.presetKey);
+      },
+      serviceOptions: [],
+    });
+    const rangeField = schema.find((item) => item.fieldName === 'timeRange');
+    if (rangeField?.component !== 'RangePicker') {
+      throw new Error('Expected RangePicker schema for timeRange');
+    }
+    const presets = (rangeField.componentProps as any)?.presets as Array<{
+      label: string;
+      value: () => [dayjs.Dayjs, dayjs.Dayjs];
+    }>;
+    const oneHourPreset = presets[0];
+    if (!oneHourPreset) {
+      throw new Error('Expected first preset to be defined');
+    }
+    const oneHourRange = oneHourPreset.value();
+    expect(
+      resolveAuditRelativeTimePreset(
+        oneHourRange,
+        defaultWindow.window,
+        presetMap,
+      ),
+    ).toBe('1h');
+
+    // Manual fixed range must not be misclassified as a relative rolling window
+    const customRange: [dayjs.Dayjs, dayjs.Dayjs] = [
+      dayjs('2026-11-20T01:00:00.000Z'),
+      dayjs('2026-11-20T03:00:00.000Z'),
+    ];
+    expect(
+      resolveAuditRelativeTimePreset(
+        customRange,
+        defaultWindow.window,
+        presetMap,
+      ),
+    ).toBeNull();
+    expect(
+      resolveAuditRelativeTimePreset(null, defaultWindow.window, presetMap),
+    ).toBeNull();
   });
 });

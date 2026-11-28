@@ -7,7 +7,7 @@ import type {
   UsersViewMode,
 } from './schemas';
 
-import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onUnmounted, ref, toRaw, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
@@ -39,6 +39,7 @@ import UserDetailDrawerComp from './components/user-detail-drawer.vue';
 import {
   applyCursorPageResult,
   buildUsersListRequest,
+  createDefaultUsersSearchFormValues,
   createInitialCursorState,
   getUsersGridColumns,
   getUsersSearchFormSchema,
@@ -128,9 +129,22 @@ const [ExpungeUserModal, expungeUserModalApi] = useVbenModal({
   connectedComponent: ExpungeUserModalComp,
 });
 
+async function syncSearchFormValues(nextValues: UsersSearchFormValues) {
+  await gridApi.formApi.setValues(nextValues);
+  gridApi.formApi.setLatestSubmissionValues(toRaw({ ...nextValues }));
+}
+
 const [Grid, gridApi] = useVbenVxeGrid<User, UsersSearchFormValues>({
   formOptions: {
     collapsed: false,
+    handleReset: async () => {
+      await syncSearchFormValues(
+        createDefaultUsersSearchFormValues(viewMode.value),
+      );
+      cursorState.value = createInitialCursorState(cursorState.value.pageSize);
+      lastQuerySignature.value = '';
+      await gridApi.query();
+    },
     schema: getUsersSearchFormSchema(initialView),
     showCollapseButton: false,
     submitOnChange: false,
@@ -289,7 +303,7 @@ async function handleSwitchView(nextValue: number | string) {
     data: [],
   });
   await nextTick();
-  await gridApi.formApi.resetForm();
+  await syncSearchFormValues(createDefaultUsersSearchFormValues(nextMode));
   await gridApi.query();
 }
 
