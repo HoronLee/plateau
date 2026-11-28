@@ -202,6 +202,7 @@ Preserve existing task fields and artifacts. If the correct status cannot be det
 
 [workflow-state:planning]
 Load `trellis-brainstorm`; stay in planning.
+Grill gates: load `grilling` (the skill behind `grill-me`) before first drafting `prd.md` and before first drafting `design.md`; each gate passes only at empty frontier + user confirmation (see step 1.1). If `grilling` is not installed, silently skip the gates and continue with `trellis-brainstorm`.
 Lightweight: `prd.md` can be enough. Complex: finish `prd.md`, `design.md`, and `implement.md`; ask for review before `task.py start`.
 Multi-deliverable scope: consider a parent task plus independently verifiable child tasks; dependencies must be written in child artifacts, not implied by tree position.
 Sub-agent mode: curate `implement.jsonl` and `check.jsonl` as spec/research manifests before start.
@@ -215,6 +216,7 @@ Sub-agent mode: curate `implement.jsonl` and `check.jsonl` as spec/research mani
 
 [workflow-state:planning-inline]
 Load `trellis-brainstorm`; stay in planning.
+Grill gates: load `grilling` (the skill behind `grill-me`) before first drafting `prd.md` and before first drafting `design.md`; each gate passes only at empty frontier + user confirmation (see step 1.1). If `grilling` is not installed, silently skip the gates and continue with `trellis-brainstorm`.
 Lightweight: `prd.md` can be enough. Complex: finish `prd.md`, `design.md`, and `implement.md`; ask for review before `task.py start`.
 Multi-deliverable scope: consider a parent task plus independently verifiable child tasks; dependencies must be written in child artifacts, not implied by tree position.
 Inline mode: skip jsonl curation; Phase 2 reads artifacts/specs via `trellis-before-dev`.
@@ -342,6 +344,13 @@ Skip when `python3 ./.trellis/scripts/task.py current --source` already points t
 #### 1.1 Requirement exploration `[required · repeatable]`
 
 Load the `trellis-brainstorm` skill and explore requirements interactively with the user per the skill's guidance.
+
+**Grill gates (project rule)**: before the first draft of each planning artifact, run a `grilling` interview (the skill behind `grill-me`; `grill-me` itself is user-invocation only, so load `grilling` directly). If the `grilling` skill is not available on this platform, silently skip both gates — no warning, no substitute — and follow the `trellis-brainstorm` flow unchanged.
+
+- **PRD gate**: before writing requirements into `prd.md`, load `grilling` and interview the user on goal, scope, and acceptance decisions. The gate passes only when the frontier is empty and the user confirms shared understanding.
+- **Design gate** (complex tasks): before creating `design.md`, load `grilling` again for the technical decision tree (boundaries, contracts, data flow, tradeoffs), with the same completion rule.
+
+During a grill round, grilling's numbered-frontier format replaces brainstorm's one-question-per-message rule. Capture the raw request in `prd.md` first, then persist settled decisions into the artifact after each round.
 
 The brainstorm skill will guide you to:
 - Ask one question at a time
