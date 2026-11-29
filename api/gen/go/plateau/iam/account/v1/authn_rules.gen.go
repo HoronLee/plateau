@@ -24,6 +24,9 @@ var _authnRules = map[string]*v1.AuthnRule{
 	"/plateau.iam.account.v1.AccountService/ListAuthorizedApps": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
+	"/plateau.iam.account.v1.AccountService/ListExternalIdentities": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
 	"/plateau.iam.account.v1.AccountService/Register": {
 		Mode: v1.AuthnMode_AUTHN_MODE_PUBLIC,
 	},
@@ -34,6 +37,12 @@ var _authnRules = map[string]*v1.AuthnRule{
 		Mode: v1.AuthnMode_AUTHN_MODE_PUBLIC,
 	},
 	"/plateau.iam.account.v1.AccountService/RevokeAuthorizedApp": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.iam.account.v1.AccountService/SetPassword": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.iam.account.v1.AccountService/UnlinkExternalIdentity": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
 	"/plateau.iam.account.v1.AccountService/UpdateProfile": {

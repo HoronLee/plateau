@@ -94,3 +94,27 @@ func IsAuthnErrorReasonOidcRequestInvalid(err error) bool {
 func ErrorAuthnErrorReasonOidcRequestInvalid(format string, args ...any) *errors.Error {
 	return errors.New(400, AuthnErrorReason_AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID.String(), fmt.Sprintf(format, args...))
 }
+
+func IsAuthnErrorReasonIdpUnavailable(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == AuthnErrorReason_AUTHN_ERROR_REASON_IDP_UNAVAILABLE.String() && e.Code == 503
+}
+
+func ErrorAuthnErrorReasonIdpUnavailable(format string, args ...any) *errors.Error {
+	return errors.New(503, AuthnErrorReason_AUTHN_ERROR_REASON_IDP_UNAVAILABLE.String(), fmt.Sprintf(format, args...))
+}
+
+func IsAuthnErrorReasonIdpLinkPasswordRequired(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == AuthnErrorReason_AUTHN_ERROR_REASON_IDP_LINK_PASSWORD_REQUIRED.String() && e.Code == 409
+}
+
+func ErrorAuthnErrorReasonIdpLinkPasswordRequired(format string, args ...any) *errors.Error {
+	return errors.New(409, AuthnErrorReason_AUTHN_ERROR_REASON_IDP_LINK_PASSWORD_REQUIRED.String(), fmt.Sprintf(format, args...))
+}

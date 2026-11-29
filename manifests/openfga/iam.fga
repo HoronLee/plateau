@@ -9,3 +9,4 @@ type iam
     define manage_users: [service]
     define expunge_users: [service]
     define manage_clients: [service]
+    define manage_idps: [service]

@@ -24,6 +24,9 @@ var _authzRules = map[string]*v1.AuthzRule{
 	"/plateau.iam.account.v1.AccountService/ListAuthorizedApps": {
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
+	"/plateau.iam.account.v1.AccountService/ListExternalIdentities": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
 	"/plateau.iam.account.v1.AccountService/Register": {
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
@@ -34,6 +37,12 @@ var _authzRules = map[string]*v1.AuthzRule{
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
 	"/plateau.iam.account.v1.AccountService/RevokeAuthorizedApp": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.iam.account.v1.AccountService/SetPassword": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.iam.account.v1.AccountService/UnlinkExternalIdentity": {
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
 	"/plateau.iam.account.v1.AccountService/UpdateProfile": {

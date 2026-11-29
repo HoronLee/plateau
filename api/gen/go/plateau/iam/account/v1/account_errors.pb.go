@@ -106,3 +106,51 @@ func IsAccountErrorReasonInvalidState(err error) bool {
 func ErrorAccountErrorReasonInvalidState(format string, args ...any) *errors.Error {
 	return errors.New(409, AccountErrorReason_ACCOUNT_ERROR_REASON_INVALID_STATE.String(), fmt.Sprintf(format, args...))
 }
+
+func IsAccountErrorReasonLastLoginMethod(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == AccountErrorReason_ACCOUNT_ERROR_REASON_LAST_LOGIN_METHOD.String() && e.Code == 409
+}
+
+func ErrorAccountErrorReasonLastLoginMethod(format string, args ...any) *errors.Error {
+	return errors.New(409, AccountErrorReason_ACCOUNT_ERROR_REASON_LAST_LOGIN_METHOD.String(), fmt.Sprintf(format, args...))
+}
+
+func IsAccountErrorReasonIdentityAlreadyLinked(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == AccountErrorReason_ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED.String() && e.Code == 409
+}
+
+func ErrorAccountErrorReasonIdentityAlreadyLinked(format string, args ...any) *errors.Error {
+	return errors.New(409, AccountErrorReason_ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED.String(), fmt.Sprintf(format, args...))
+}
+
+func IsAccountErrorReasonReauthRequired(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == AccountErrorReason_ACCOUNT_ERROR_REASON_REAUTH_REQUIRED.String() && e.Code == 403
+}
+
+func ErrorAccountErrorReasonReauthRequired(format string, args ...any) *errors.Error {
+	return errors.New(403, AccountErrorReason_ACCOUNT_ERROR_REASON_REAUTH_REQUIRED.String(), fmt.Sprintf(format, args...))
+}
+
+func IsAccountErrorReasonInvalidConfirmEmail(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == AccountErrorReason_ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL.String() && e.Code == 400
+}
+
+func ErrorAccountErrorReasonInvalidConfirmEmail(format string, args ...any) *errors.Error {
+	return errors.New(400, AccountErrorReason_ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL.String(), fmt.Sprintf(format, args...))
+}

@@ -18,6 +18,8 @@ import (
 
 	"google.golang.org/protobuf/types/known/anypb"
 
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+
 	iamuserv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 )
 
@@ -35,6 +37,8 @@ var (
 	_ = (*mail.Address)(nil)
 	_ = anypb.Any{}
 	_ = sort.Sort
+
+	_ = iamidpv1.IdentityProviderTemplate(0)
 
 	_ = iamuserv1.UserRequiredAction(0)
 )
@@ -146,6 +150,228 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = AuthFlowOidcContextValidationError{}
+
+// Validate checks the field values on ExternalIdentityProvider with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ExternalIdentityProvider) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ExternalIdentityProvider with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ExternalIdentityProviderMultiError, or nil if none found.
+func (m *ExternalIdentityProvider) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ExternalIdentityProvider) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for IdpId
+
+	// no validation rules for DisplayName
+
+	// no validation rules for Template
+
+	// no validation rules for LogoUri
+
+	// no validation rules for AllowAutoSignup
+
+	if len(errors) > 0 {
+		return ExternalIdentityProviderMultiError(errors)
+	}
+
+	return nil
+}
+
+// ExternalIdentityProviderMultiError is an error wrapping multiple validation
+// errors returned by ExternalIdentityProvider.ValidateAll() if the designated
+// constraints aren't met.
+type ExternalIdentityProviderMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ExternalIdentityProviderMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ExternalIdentityProviderMultiError) AllErrors() []error { return m }
+
+// ExternalIdentityProviderValidationError is the validation error returned by
+// ExternalIdentityProvider.Validate if the designated constraints aren't met.
+type ExternalIdentityProviderValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ExternalIdentityProviderValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ExternalIdentityProviderValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ExternalIdentityProviderValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ExternalIdentityProviderValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ExternalIdentityProviderValidationError) ErrorName() string {
+	return "ExternalIdentityProviderValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ExternalIdentityProviderValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sExternalIdentityProvider.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ExternalIdentityProviderValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ExternalIdentityProviderValidationError{}
+
+// Validate checks the field values on PendingIdpLinkContext with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *PendingIdpLinkContext) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PendingIdpLinkContext with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// PendingIdpLinkContextMultiError, or nil if none found.
+func (m *PendingIdpLinkContext) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PendingIdpLinkContext) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for IdpId
+
+	// no validation rules for DisplayName
+
+	// no validation rules for Template
+
+	// no validation rules for LogoUri
+
+	if len(errors) > 0 {
+		return PendingIdpLinkContextMultiError(errors)
+	}
+
+	return nil
+}
+
+// PendingIdpLinkContextMultiError is an error wrapping multiple validation
+// errors returned by PendingIdpLinkContext.ValidateAll() if the designated
+// constraints aren't met.
+type PendingIdpLinkContextMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PendingIdpLinkContextMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PendingIdpLinkContextMultiError) AllErrors() []error { return m }
+
+// PendingIdpLinkContextValidationError is the validation error returned by
+// PendingIdpLinkContext.Validate if the designated constraints aren't met.
+type PendingIdpLinkContextValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PendingIdpLinkContextValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PendingIdpLinkContextValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PendingIdpLinkContextValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PendingIdpLinkContextValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PendingIdpLinkContextValidationError) ErrorName() string {
+	return "PendingIdpLinkContextValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e PendingIdpLinkContextValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPendingIdpLinkContext.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PendingIdpLinkContextValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PendingIdpLinkContextValidationError{}
 
 // Validate checks the field values on AuthFlow with the rules defined in the
 // proto definition for this message. If any rules are violated, the first
@@ -289,6 +515,69 @@ func (m *AuthFlow) validate(all bool) error {
 		if err := v.Validate(); err != nil {
 			return AuthFlowValidationError{
 				field:  "User",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	for idx, item := range m.GetIdentityProviders() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, AuthFlowValidationError{
+						field:  fmt.Sprintf("IdentityProviders[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, AuthFlowValidationError{
+						field:  fmt.Sprintf("IdentityProviders[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return AuthFlowValidationError{
+					field:  fmt.Sprintf("IdentityProviders[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if all {
+		switch v := interface{}(m.GetPendingIdpLink()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, AuthFlowValidationError{
+					field:  "PendingIdpLink",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, AuthFlowValidationError{
+					field:  "PendingIdpLink",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetPendingIdpLink()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return AuthFlowValidationError{
+				field:  "PendingIdpLink",
 				reason: "embedded message failed validation",
 				cause:  err,
 			}
@@ -2318,3 +2607,484 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = SubmitConsentDecisionResponseValidationError{}
+
+// Validate checks the field values on ListPublicIdentityProvidersRequest with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the first error encountered is returned, or nil if there are
+// no violations.
+func (m *ListPublicIdentityProvidersRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListPublicIdentityProvidersRequest
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the result is a list of violation errors wrapped in
+// ListPublicIdentityProvidersRequestMultiError, or nil if none found.
+func (m *ListPublicIdentityProvidersRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListPublicIdentityProvidersRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return ListPublicIdentityProvidersRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListPublicIdentityProvidersRequestMultiError is an error wrapping multiple
+// validation errors returned by
+// ListPublicIdentityProvidersRequest.ValidateAll() if the designated
+// constraints aren't met.
+type ListPublicIdentityProvidersRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListPublicIdentityProvidersRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListPublicIdentityProvidersRequestMultiError) AllErrors() []error { return m }
+
+// ListPublicIdentityProvidersRequestValidationError is the validation error
+// returned by ListPublicIdentityProvidersRequest.Validate if the designated
+// constraints aren't met.
+type ListPublicIdentityProvidersRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListPublicIdentityProvidersRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListPublicIdentityProvidersRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListPublicIdentityProvidersRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListPublicIdentityProvidersRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListPublicIdentityProvidersRequestValidationError) ErrorName() string {
+	return "ListPublicIdentityProvidersRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListPublicIdentityProvidersRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListPublicIdentityProvidersRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListPublicIdentityProvidersRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListPublicIdentityProvidersRequestValidationError{}
+
+// Validate checks the field values on ListPublicIdentityProvidersResponse with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the first error encountered is returned, or nil if there are
+// no violations.
+func (m *ListPublicIdentityProvidersResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListPublicIdentityProvidersResponse
+// with the rules defined in the proto definition for this message. If any
+// rules are violated, the result is a list of violation errors wrapped in
+// ListPublicIdentityProvidersResponseMultiError, or nil if none found.
+func (m *ListPublicIdentityProvidersResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListPublicIdentityProvidersResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetIdentityProviders() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListPublicIdentityProvidersResponseValidationError{
+						field:  fmt.Sprintf("IdentityProviders[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListPublicIdentityProvidersResponseValidationError{
+						field:  fmt.Sprintf("IdentityProviders[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListPublicIdentityProvidersResponseValidationError{
+					field:  fmt.Sprintf("IdentityProviders[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return ListPublicIdentityProvidersResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListPublicIdentityProvidersResponseMultiError is an error wrapping multiple
+// validation errors returned by
+// ListPublicIdentityProvidersResponse.ValidateAll() if the designated
+// constraints aren't met.
+type ListPublicIdentityProvidersResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListPublicIdentityProvidersResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListPublicIdentityProvidersResponseMultiError) AllErrors() []error { return m }
+
+// ListPublicIdentityProvidersResponseValidationError is the validation error
+// returned by ListPublicIdentityProvidersResponse.Validate if the designated
+// constraints aren't met.
+type ListPublicIdentityProvidersResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListPublicIdentityProvidersResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListPublicIdentityProvidersResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListPublicIdentityProvidersResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListPublicIdentityProvidersResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListPublicIdentityProvidersResponseValidationError) ErrorName() string {
+	return "ListPublicIdentityProvidersResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListPublicIdentityProvidersResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListPublicIdentityProvidersResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListPublicIdentityProvidersResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListPublicIdentityProvidersResponseValidationError{}
+
+// Validate checks the field values on ConfirmIdpLinkRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ConfirmIdpLinkRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ConfirmIdpLinkRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ConfirmIdpLinkRequestMultiError, or nil if none found.
+func (m *ConfirmIdpLinkRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ConfirmIdpLinkRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for FlowId
+
+	// no validation rules for Password
+
+	if len(errors) > 0 {
+		return ConfirmIdpLinkRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ConfirmIdpLinkRequestMultiError is an error wrapping multiple validation
+// errors returned by ConfirmIdpLinkRequest.ValidateAll() if the designated
+// constraints aren't met.
+type ConfirmIdpLinkRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ConfirmIdpLinkRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ConfirmIdpLinkRequestMultiError) AllErrors() []error { return m }
+
+// ConfirmIdpLinkRequestValidationError is the validation error returned by
+// ConfirmIdpLinkRequest.Validate if the designated constraints aren't met.
+type ConfirmIdpLinkRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ConfirmIdpLinkRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ConfirmIdpLinkRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ConfirmIdpLinkRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ConfirmIdpLinkRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ConfirmIdpLinkRequestValidationError) ErrorName() string {
+	return "ConfirmIdpLinkRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ConfirmIdpLinkRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sConfirmIdpLinkRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ConfirmIdpLinkRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ConfirmIdpLinkRequestValidationError{}
+
+// Validate checks the field values on ConfirmIdpLinkResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ConfirmIdpLinkResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ConfirmIdpLinkResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ConfirmIdpLinkResponseMultiError, or nil if none found.
+func (m *ConfirmIdpLinkResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ConfirmIdpLinkResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if all {
+		switch v := interface{}(m.GetFlow()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ConfirmIdpLinkResponseValidationError{
+					field:  "Flow",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ConfirmIdpLinkResponseValidationError{
+					field:  "Flow",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetFlow()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return ConfirmIdpLinkResponseValidationError{
+				field:  "Flow",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return ConfirmIdpLinkResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ConfirmIdpLinkResponseMultiError is an error wrapping multiple validation
+// errors returned by ConfirmIdpLinkResponse.ValidateAll() if the designated
+// constraints aren't met.
+type ConfirmIdpLinkResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ConfirmIdpLinkResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ConfirmIdpLinkResponseMultiError) AllErrors() []error { return m }
+
+// ConfirmIdpLinkResponseValidationError is the validation error returned by
+// ConfirmIdpLinkResponse.Validate if the designated constraints aren't met.
+type ConfirmIdpLinkResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ConfirmIdpLinkResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ConfirmIdpLinkResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ConfirmIdpLinkResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ConfirmIdpLinkResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ConfirmIdpLinkResponseValidationError) ErrorName() string {
+	return "ConfirmIdpLinkResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ConfirmIdpLinkResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sConfirmIdpLinkResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ConfirmIdpLinkResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ConfirmIdpLinkResponseValidationError{}

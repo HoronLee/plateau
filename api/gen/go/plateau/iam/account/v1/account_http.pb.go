@@ -22,10 +22,13 @@ const OperationAccountServiceConfirmPasswordReset = "/plateau.iam.account.v1.Acc
 const OperationAccountServiceDeleteAccount = "/plateau.iam.account.v1.AccountService/DeleteAccount"
 const OperationAccountServiceGetProfile = "/plateau.iam.account.v1.AccountService/GetProfile"
 const OperationAccountServiceListAuthorizedApps = "/plateau.iam.account.v1.AccountService/ListAuthorizedApps"
+const OperationAccountServiceListExternalIdentities = "/plateau.iam.account.v1.AccountService/ListExternalIdentities"
 const OperationAccountServiceRegister = "/plateau.iam.account.v1.AccountService/Register"
 const OperationAccountServiceRequestPasswordReset = "/plateau.iam.account.v1.AccountService/RequestPasswordReset"
 const OperationAccountServiceResendVerificationEmail = "/plateau.iam.account.v1.AccountService/ResendVerificationEmail"
 const OperationAccountServiceRevokeAuthorizedApp = "/plateau.iam.account.v1.AccountService/RevokeAuthorizedApp"
+const OperationAccountServiceSetPassword = "/plateau.iam.account.v1.AccountService/SetPassword"
+const OperationAccountServiceUnlinkExternalIdentity = "/plateau.iam.account.v1.AccountService/UnlinkExternalIdentity"
 const OperationAccountServiceUpdateProfile = "/plateau.iam.account.v1.AccountService/UpdateProfile"
 const OperationAccountServiceVerifyEmail = "/plateau.iam.account.v1.AccountService/VerifyEmail"
 
@@ -40,6 +43,8 @@ type AccountServiceHTTPServer interface {
 	GetProfile(context.Context, *GetProfileRequest) (*GetProfileResponse, error)
 	// ListAuthorizedApps ListAuthorizedApps lists third-party OAuth applications granted consent by the current user.
 	ListAuthorizedApps(context.Context, *ListAuthorizedAppsRequest) (*ListAuthorizedAppsResponse, error)
+	// ListExternalIdentities ListExternalIdentities returns external identities linked to the current user and active providers available to link.
+	ListExternalIdentities(context.Context, *ListExternalIdentitiesRequest) (*ListExternalIdentitiesResponse, error)
 	// Register Register creates a pending user and sends an email-verification message.
 	Register(context.Context, *RegisterRequest) (*RegisterResponse, error)
 	// RequestPasswordReset RequestPasswordReset always returns a generic success response.
@@ -48,6 +53,10 @@ type AccountServiceHTTPServer interface {
 	ResendVerificationEmail(context.Context, *ResendVerificationEmailRequest) (*ResendVerificationEmailResponse, error)
 	// RevokeAuthorizedApp RevokeAuthorizedApp revokes stored consent and active OAuth sessions for one application.
 	RevokeAuthorizedApp(context.Context, *RevokeAuthorizedAppRequest) (*RevokeAuthorizedAppResponse, error)
+	// SetPassword SetPassword initializes a local password for a passwordless federated account while keeping the current session.
+	SetPassword(context.Context, *SetPasswordRequest) (*SetPasswordResponse, error)
+	// UnlinkExternalIdentity UnlinkExternalIdentity removes one external identity link while preventing lockout of the sole login method.
+	UnlinkExternalIdentity(context.Context, *UnlinkExternalIdentityRequest) (*UnlinkExternalIdentityResponse, error)
 	// UpdateProfile UpdateProfile updates the currently authenticated user's OIDC profile.
 	UpdateProfile(context.Context, *UpdateProfileRequest) (*UpdateProfileResponse, error)
 	// VerifyEmail VerifyEmail consumes a one-time email-verification token.
@@ -62,11 +71,14 @@ func RegisterAccountServiceHTTPServer(s *http.Server, srv AccountServiceHTTPServ
 	r.Handle("GET", "/v1/iam/account/profile", _AccountService_GetProfile0_HTTP_Handler(srv))
 	r.Handle("PATCH", "/v1/iam/account/profile", _AccountService_UpdateProfile0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/iam/account/change-password", _AccountService_ChangePassword0_HTTP_Handler(srv))
+	r.Handle("POST", "/v1/iam/account/set-password", _AccountService_SetPassword0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/iam/account/password-reset/request", _AccountService_RequestPasswordReset0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/iam/account/password-reset/confirm", _AccountService_ConfirmPasswordReset0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/iam/account/delete", _AccountService_DeleteAccount0_HTTP_Handler(srv))
 	r.Handle("GET", "/v1/iam/account/applications", _AccountService_ListAuthorizedApps0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/iam/account/applications/{client_id}:revoke", _AccountService_RevokeAuthorizedApp0_HTTP_Handler(srv))
+	r.Handle("GET", "/v1/iam/account/identities", _AccountService_ListExternalIdentities0_HTTP_Handler(srv))
+	r.Handle("DELETE", "/v1/iam/account/identities/{idp_id}", _AccountService_UnlinkExternalIdentity0_HTTP_Handler(srv))
 }
 
 func _AccountService_Register0_HTTP_Handler(srv AccountServiceHTTPServer) func(ctx http.Context) error {
@@ -186,6 +198,25 @@ func _AccountService_ChangePassword0_HTTP_Handler(srv AccountServiceHTTPServer) 
 	}
 }
 
+func _AccountService_SetPassword0_HTTP_Handler(srv AccountServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in SetPasswordRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAccountServiceSetPassword)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.SetPassword(ctx, req.(*SetPasswordRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*SetPasswordResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 func _AccountService_RequestPasswordReset0_HTTP_Handler(srv AccountServiceHTTPServer) func(ctx http.Context) error {
 	return func(ctx http.Context) error {
 		var in RequestPasswordResetRequest
@@ -284,6 +315,47 @@ func _AccountService_RevokeAuthorizedApp0_HTTP_Handler(srv AccountServiceHTTPSer
 	}
 }
 
+func _AccountService_ListExternalIdentities0_HTTP_Handler(srv AccountServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListExternalIdentitiesRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAccountServiceListExternalIdentities)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListExternalIdentities(ctx, req.(*ListExternalIdentitiesRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListExternalIdentitiesResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AccountService_UnlinkExternalIdentity0_HTTP_Handler(srv AccountServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in UnlinkExternalIdentityRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAccountServiceUnlinkExternalIdentity)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.UnlinkExternalIdentity(ctx, req.(*UnlinkExternalIdentityRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*UnlinkExternalIdentityResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type AccountServiceHTTPClient interface {
 	// ChangePassword ChangePassword changes the current password and revokes other sessions.
 	ChangePassword(ctx context.Context, req *ChangePasswordRequest, opts ...http.CallOption) (rsp *ChangePasswordResponse, err error)
@@ -295,6 +367,8 @@ type AccountServiceHTTPClient interface {
 	GetProfile(ctx context.Context, req *GetProfileRequest, opts ...http.CallOption) (rsp *GetProfileResponse, err error)
 	// ListAuthorizedApps ListAuthorizedApps lists third-party OAuth applications granted consent by the current user.
 	ListAuthorizedApps(ctx context.Context, req *ListAuthorizedAppsRequest, opts ...http.CallOption) (rsp *ListAuthorizedAppsResponse, err error)
+	// ListExternalIdentities ListExternalIdentities returns external identities linked to the current user and active providers available to link.
+	ListExternalIdentities(ctx context.Context, req *ListExternalIdentitiesRequest, opts ...http.CallOption) (rsp *ListExternalIdentitiesResponse, err error)
 	// Register Register creates a pending user and sends an email-verification message.
 	Register(ctx context.Context, req *RegisterRequest, opts ...http.CallOption) (rsp *RegisterResponse, err error)
 	// RequestPasswordReset RequestPasswordReset always returns a generic success response.
@@ -303,6 +377,10 @@ type AccountServiceHTTPClient interface {
 	ResendVerificationEmail(ctx context.Context, req *ResendVerificationEmailRequest, opts ...http.CallOption) (rsp *ResendVerificationEmailResponse, err error)
 	// RevokeAuthorizedApp RevokeAuthorizedApp revokes stored consent and active OAuth sessions for one application.
 	RevokeAuthorizedApp(ctx context.Context, req *RevokeAuthorizedAppRequest, opts ...http.CallOption) (rsp *RevokeAuthorizedAppResponse, err error)
+	// SetPassword SetPassword initializes a local password for a passwordless federated account while keeping the current session.
+	SetPassword(ctx context.Context, req *SetPasswordRequest, opts ...http.CallOption) (rsp *SetPasswordResponse, err error)
+	// UnlinkExternalIdentity UnlinkExternalIdentity removes one external identity link while preventing lockout of the sole login method.
+	UnlinkExternalIdentity(ctx context.Context, req *UnlinkExternalIdentityRequest, opts ...http.CallOption) (rsp *UnlinkExternalIdentityResponse, err error)
 	// UpdateProfile UpdateProfile updates the currently authenticated user's OIDC profile.
 	UpdateProfile(ctx context.Context, req *UpdateProfileRequest, opts ...http.CallOption) (rsp *UpdateProfileResponse, err error)
 	// VerifyEmail VerifyEmail consumes a one-time email-verification token.
@@ -405,6 +483,23 @@ func (c *AccountServiceHTTPClientImpl) ListAuthorizedApps(ctx context.Context, i
 	return &out, nil
 }
 
+// ListExternalIdentities ListExternalIdentities returns external identities linked to the current user and active providers available to link.
+func (c *AccountServiceHTTPClientImpl) ListExternalIdentities(ctx context.Context, in *ListExternalIdentitiesRequest, opts ...http.CallOption) (*ListExternalIdentitiesResponse, error) {
+	var out ListExternalIdentitiesResponse
+	pattern := "/v1/iam/account/identities"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAccountServiceListExternalIdentities),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // Register Register creates a pending user and sends an email-verification message.
 func (c *AccountServiceHTTPClientImpl) Register(ctx context.Context, in *RegisterRequest, opts ...http.CallOption) (*RegisterResponse, error) {
 	var out RegisterResponse
@@ -471,6 +566,41 @@ func (c *AccountServiceHTTPClientImpl) RevokeAuthorizedApp(ctx context.Context, 
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// SetPassword SetPassword initializes a local password for a passwordless federated account while keeping the current session.
+func (c *AccountServiceHTTPClientImpl) SetPassword(ctx context.Context, in *SetPasswordRequest, opts ...http.CallOption) (*SetPasswordResponse, error) {
+	var out SetPasswordResponse
+	pattern := "/v1/iam/account/set-password"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAccountServiceSetPassword),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// UnlinkExternalIdentity UnlinkExternalIdentity removes one external identity link while preventing lockout of the sole login method.
+func (c *AccountServiceHTTPClientImpl) UnlinkExternalIdentity(ctx context.Context, in *UnlinkExternalIdentityRequest, opts ...http.CallOption) (*UnlinkExternalIdentityResponse, error) {
+	var out UnlinkExternalIdentityResponse
+	pattern := "/v1/iam/account/identities/{idp_id}"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAccountServiceUnlinkExternalIdentity),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "DELETE", path, nil, &out, opts...)
 	if err != nil {
 		return nil, err
 	}

@@ -8,5 +8,8 @@
   relation: manage_clients
   object: iam:global
 - user: service:admin
+  relation: manage_idps
+  object: iam:global
+- user: service:admin
   relation: read_events
   object: audit:global

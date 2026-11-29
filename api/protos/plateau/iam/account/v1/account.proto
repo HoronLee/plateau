@@ -8,6 +8,8 @@ import "google/api/client.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
+import "plateau/iam/authn/v1/authn.proto";
+import "plateau/iam/idp/v1/idp.proto";
 import "plateau/iam/user/v1/user.proto";
 import "plateau/security/audit/v1/annotations.proto";
 import "plateau/security/authn/v1/annotations.proto";
@@ -89,6 +91,16 @@ service AccountService {
     option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
   }
 
+  // SetPassword initializes a local password for a passwordless federated account while keeping the current session.
+  rpc SetPassword(SetPasswordRequest) returns (SetPasswordResponse) {
+    option (google.api.http) = {
+      post: "/v1/iam/account/set-password"
+      body: "*"
+    };
+    option (google.api.method_signature) = "new_password";
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
+  }
+
   // RequestPasswordReset always returns a generic success response.
   rpc RequestPasswordReset(RequestPasswordResetRequest) returns (RequestPasswordResetResponse) {
     option (google.api.http) = {
@@ -143,6 +155,24 @@ service AccountService {
       category: AUDIT_CATEGORY_RESOURCE
     };
   }
+
+  // ListExternalIdentities returns external identities linked to the current user and active providers available to link.
+  rpc ListExternalIdentities(ListExternalIdentitiesRequest) returns (ListExternalIdentitiesResponse) {
+    option (google.api.http) = {get: "/v1/iam/account/identities"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UnlinkExternalIdentity removes one external identity link while preventing lockout of the sole login method.
+  rpc UnlinkExternalIdentity(UnlinkExternalIdentityRequest) returns (UnlinkExternalIdentityResponse) {
+    option (google.api.http) = {delete: "/v1/iam/account/identities/{idp_id}"};
+    option (google.api.method_signature) = "idp_id";
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
+    option (plateau.security.audit.v1.rule) = {
+      mode: AUDIT_MODE_ENABLED
+      category: AUDIT_CATEGORY_RESOURCE
+    };
+  }
 }
 
 // AccountErrorReason contains account lifecycle and recovery failures.
@@ -157,6 +187,10 @@ enum AccountErrorReason {
   ACCOUNT_ERROR_REASON_USER_DISABLED = 5 [(servora.errors.v1.code) = 403];
   ACCOUNT_ERROR_REASON_UNAUTHENTICATED = 6 [(servora.errors.v1.code) = 401];
   ACCOUNT_ERROR_REASON_INVALID_STATE = 7 [(servora.errors.v1.code) = 409];
+  ACCOUNT_ERROR_REASON_LAST_LOGIN_METHOD = 8 [(servora.errors.v1.code) = 409];
+  ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED = 9 [(servora.errors.v1.code) = 409];
+  ACCOUNT_ERROR_REASON_REAUTH_REQUIRED = 10 [(servora.errors.v1.code) = 403];
+  ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL = 11 [(servora.errors.v1.code) = 400];
 }
 
 message RegisterRequest {
@@ -261,6 +295,7 @@ message ResendVerificationEmailResponse {}
 
 message GetProfileResponse {
   plateau.iam.user.v1.User user = 1;
+  bool has_password = 2;
 }
 
 message UpdateProfileResponse {
@@ -269,13 +304,8 @@ message UpdateProfileResponse {
 
 message ChangePasswordResponse {}
 
-message RequestPasswordResetResponse {}
-
-message ConfirmPasswordResetResponse {}
-
-message DeleteAccountRequest {
-  // Current password is verified before soft-deleting the authenticated user's account.
-  string current_password = 1 [
+message SetPasswordRequest {
+  string new_password = 1 [
     (google.api.field_behavior) = REQUIRED,
     (buf.validate.field).string = {
       min_len: 8
@@ -285,7 +315,59 @@ message DeleteAccountRequest {
   ];
 }
 
+message SetPasswordResponse {}
+
+message RequestPasswordResetResponse {}
+
+message ConfirmPasswordResetResponse {}
+
+message DeleteAccountRequest {
+  // Verified when the user has a local password authenticator; empty for passwordless federated accounts.
+  string current_password = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string = {
+      min_len: 8
+      max_len: 128
+    },
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE,
+    (servora.redact.v3.value).string = ""
+  ];
+  // Verified alongside a recent login session when the user has no local password authenticator.
+  string confirm_email = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
 message DeleteAccountResponse {}
+
+// ExternalIdentity summarizes one third-party identity linked to the current user.
+message ExternalIdentity {
+  string idp_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  plateau.iam.idp.v1.IdentityProviderTemplate template = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  plateau.iam.idp.v1.IdentityProviderStatus idp_status = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string logo_uri = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string external_subject = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string external_email = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string external_name = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string external_avatar = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp last_login_time = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message ListExternalIdentitiesRequest {}
+
+message ListExternalIdentitiesResponse {
+  repeated ExternalIdentity identities = 1;
+  repeated plateau.iam.authn.v1.ExternalIdentityProvider available_providers = 2;
+}
+
+message UnlinkExternalIdentityRequest {
+  string idp_id = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+message UnlinkExternalIdentityResponse {}
 
 // AuthorizedApp summarizes a third-party OAuth client granted access by the user.
 message AuthorizedApp {

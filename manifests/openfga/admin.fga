@@ -7,4 +7,5 @@ type admin
     define manage_users: admin
     define expunge_users: admin
     define manage_clients: admin
+    define manage_idps: admin
     define read_audit: admin

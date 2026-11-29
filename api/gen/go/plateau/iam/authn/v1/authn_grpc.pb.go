@@ -19,14 +19,16 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	AuthnService_CreateAuthFlow_FullMethodName         = "/plateau.iam.authn.v1.AuthnService/CreateAuthFlow"
-	AuthnService_GetAuthFlow_FullMethodName            = "/plateau.iam.authn.v1.AuthnService/GetAuthFlow"
-	AuthnService_SubmitPassword_FullMethodName         = "/plateau.iam.authn.v1.AuthnService/SubmitPassword"
-	AuthnService_CompleteUpdatePassword_FullMethodName = "/plateau.iam.authn.v1.AuthnService/CompleteUpdatePassword"
-	AuthnService_ResetAuthFlow_FullMethodName          = "/plateau.iam.authn.v1.AuthnService/ResetAuthFlow"
-	AuthnService_CancelAuthFlow_FullMethodName         = "/plateau.iam.authn.v1.AuthnService/CancelAuthFlow"
-	AuthnService_GetConsentView_FullMethodName         = "/plateau.iam.authn.v1.AuthnService/GetConsentView"
-	AuthnService_SubmitConsentDecision_FullMethodName  = "/plateau.iam.authn.v1.AuthnService/SubmitConsentDecision"
+	AuthnService_CreateAuthFlow_FullMethodName              = "/plateau.iam.authn.v1.AuthnService/CreateAuthFlow"
+	AuthnService_GetAuthFlow_FullMethodName                 = "/plateau.iam.authn.v1.AuthnService/GetAuthFlow"
+	AuthnService_SubmitPassword_FullMethodName              = "/plateau.iam.authn.v1.AuthnService/SubmitPassword"
+	AuthnService_CompleteUpdatePassword_FullMethodName      = "/plateau.iam.authn.v1.AuthnService/CompleteUpdatePassword"
+	AuthnService_ResetAuthFlow_FullMethodName               = "/plateau.iam.authn.v1.AuthnService/ResetAuthFlow"
+	AuthnService_CancelAuthFlow_FullMethodName              = "/plateau.iam.authn.v1.AuthnService/CancelAuthFlow"
+	AuthnService_GetConsentView_FullMethodName              = "/plateau.iam.authn.v1.AuthnService/GetConsentView"
+	AuthnService_SubmitConsentDecision_FullMethodName       = "/plateau.iam.authn.v1.AuthnService/SubmitConsentDecision"
+	AuthnService_ListPublicIdentityProviders_FullMethodName = "/plateau.iam.authn.v1.AuthnService/ListPublicIdentityProviders"
+	AuthnService_ConfirmIdpLink_FullMethodName              = "/plateau.iam.authn.v1.AuthnService/ConfirmIdpLink"
 )
 
 // AuthnServiceClient is the client API for AuthnService service.
@@ -51,6 +53,10 @@ type AuthnServiceClient interface {
 	GetConsentView(ctx context.Context, in *GetConsentViewRequest, opts ...grpc.CallOption) (*GetConsentViewResponse, error)
 	// SubmitConsentDecision approves or denies a pending OIDC consent request for the signed-in user.
 	SubmitConsentDecision(ctx context.Context, in *SubmitConsentDecisionRequest, opts ...grpc.CallOption) (*SubmitConsentDecisionResponse, error)
+	// ListPublicIdentityProviders returns active external identity providers for login and registration pages.
+	ListPublicIdentityProviders(ctx context.Context, in *ListPublicIdentityProvidersRequest, opts ...grpc.CallOption) (*ListPublicIdentityProvidersResponse, error)
+	// ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
+	ConfirmIdpLink(ctx context.Context, in *ConfirmIdpLinkRequest, opts ...grpc.CallOption) (*ConfirmIdpLinkResponse, error)
 }
 
 type authnServiceClient struct {
@@ -141,6 +147,26 @@ func (c *authnServiceClient) SubmitConsentDecision(ctx context.Context, in *Subm
 	return out, nil
 }
 
+func (c *authnServiceClient) ListPublicIdentityProviders(ctx context.Context, in *ListPublicIdentityProvidersRequest, opts ...grpc.CallOption) (*ListPublicIdentityProvidersResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListPublicIdentityProvidersResponse)
+	err := c.cc.Invoke(ctx, AuthnService_ListPublicIdentityProviders_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *authnServiceClient) ConfirmIdpLink(ctx context.Context, in *ConfirmIdpLinkRequest, opts ...grpc.CallOption) (*ConfirmIdpLinkResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ConfirmIdpLinkResponse)
+	err := c.cc.Invoke(ctx, AuthnService_ConfirmIdpLink_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AuthnServiceServer is the server API for AuthnService service.
 // All implementations must embed UnimplementedAuthnServiceServer
 // for forward compatibility.
@@ -163,6 +189,10 @@ type AuthnServiceServer interface {
 	GetConsentView(context.Context, *GetConsentViewRequest) (*GetConsentViewResponse, error)
 	// SubmitConsentDecision approves or denies a pending OIDC consent request for the signed-in user.
 	SubmitConsentDecision(context.Context, *SubmitConsentDecisionRequest) (*SubmitConsentDecisionResponse, error)
+	// ListPublicIdentityProviders returns active external identity providers for login and registration pages.
+	ListPublicIdentityProviders(context.Context, *ListPublicIdentityProvidersRequest) (*ListPublicIdentityProvidersResponse, error)
+	// ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
+	ConfirmIdpLink(context.Context, *ConfirmIdpLinkRequest) (*ConfirmIdpLinkResponse, error)
 	mustEmbedUnimplementedAuthnServiceServer()
 }
 
@@ -196,6 +226,12 @@ func (UnimplementedAuthnServiceServer) GetConsentView(context.Context, *GetConse
 }
 func (UnimplementedAuthnServiceServer) SubmitConsentDecision(context.Context, *SubmitConsentDecisionRequest) (*SubmitConsentDecisionResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method SubmitConsentDecision not implemented")
+}
+func (UnimplementedAuthnServiceServer) ListPublicIdentityProviders(context.Context, *ListPublicIdentityProvidersRequest) (*ListPublicIdentityProvidersResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListPublicIdentityProviders not implemented")
+}
+func (UnimplementedAuthnServiceServer) ConfirmIdpLink(context.Context, *ConfirmIdpLinkRequest) (*ConfirmIdpLinkResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ConfirmIdpLink not implemented")
 }
 func (UnimplementedAuthnServiceServer) mustEmbedUnimplementedAuthnServiceServer() {}
 func (UnimplementedAuthnServiceServer) testEmbeddedByValue()                      {}
@@ -362,6 +398,42 @@ func _AuthnService_SubmitConsentDecision_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AuthnService_ListPublicIdentityProviders_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListPublicIdentityProvidersRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthnServiceServer).ListPublicIdentityProviders(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthnService_ListPublicIdentityProviders_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthnServiceServer).ListPublicIdentityProviders(ctx, req.(*ListPublicIdentityProvidersRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AuthnService_ConfirmIdpLink_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ConfirmIdpLinkRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AuthnServiceServer).ConfirmIdpLink(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AuthnService_ConfirmIdpLink_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AuthnServiceServer).ConfirmIdpLink(ctx, req.(*ConfirmIdpLinkRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AuthnService_ServiceDesc is the grpc.ServiceDesc for AuthnService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -400,6 +472,14 @@ var AuthnService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "SubmitConsentDecision",
 			Handler:    _AuthnService_SubmitConsentDecision_Handler,
+		},
+		{
+			MethodName: "ListPublicIdentityProviders",
+			Handler:    _AuthnService_ListPublicIdentityProviders_Handler,
+		},
+		{
+			MethodName: "ConfirmIdpLink",
+			Handler:    _AuthnService_ConfirmIdpLink_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

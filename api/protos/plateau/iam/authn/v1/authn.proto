@@ -6,6 +6,7 @@ import "google/api/annotations.proto";
 import "google/api/client.proto";
 import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
+import "plateau/iam/idp/v1/idp.proto";
 import "plateau/iam/user/v1/user.proto";
 import "plateau/security/audit/v1/annotations.proto";
 import "plateau/security/authn/v1/annotations.proto";
@@ -109,6 +110,25 @@ service AuthnService {
       category: AUDIT_CATEGORY_AUTHN
     };
   }
+
+  // ListPublicIdentityProviders returns active external identity providers for login and registration pages.
+  rpc ListPublicIdentityProviders(ListPublicIdentityProvidersRequest) returns (ListPublicIdentityProvidersResponse) {
+    option (google.api.http) = {get: "/v1/iam/authn/identity-providers"};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
+  rpc ConfirmIdpLink(ConfirmIdpLinkRequest) returns (ConfirmIdpLinkResponse) {
+    option (google.api.http) = {
+      post: "/v1/iam/authn/flows/{flow_id}:confirmIdpLink"
+      body: "*"
+    };
+    option (google.api.method_signature) = "flow_id,password";
+    option (plateau.security.audit.v1.rule) = {
+      mode: AUDIT_MODE_ENABLED
+      category: AUDIT_CATEGORY_AUTHN
+    };
+  }
 }
 
 // AuthnErrorReason contains authentication flow failures.
@@ -122,6 +142,8 @@ enum AuthnErrorReason {
   AUTHN_ERROR_REASON_FLOW_INVALIDATED = 4 [(servora.errors.v1.code) = 409];
   AUTHN_ERROR_REASON_INVALID_PASSWORD = 5 [(servora.errors.v1.code) = 400];
   AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID = 6 [(servora.errors.v1.code) = 400];
+  AUTHN_ERROR_REASON_IDP_UNAVAILABLE = 7 [(servora.errors.v1.code) = 503];
+  AUTHN_ERROR_REASON_IDP_LINK_PASSWORD_REQUIRED = 8 [(servora.errors.v1.code) = 409];
 }
 
 // AuthFlowState represents the externally visible stage of an authentication flow.
@@ -130,6 +152,7 @@ enum AuthFlowState {
   AUTH_FLOW_STATE_AUTHENTICATE = 1;
   AUTH_FLOW_STATE_REQUIRED_ACTION = 2;
   AUTH_FLOW_STATE_COMPLETED = 3;
+  AUTH_FLOW_STATE_CONFIRM_IDP_LINK = 4;
 }
 
 // AuthFactorMethod identifies an authentication factor accepted in the current stage.
@@ -143,6 +166,23 @@ message AuthFlowOidcContext {
   string client_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   string client_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string logo_uri = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// ExternalIdentityProvider exposes public display metadata for an active external identity provider.
+message ExternalIdentityProvider {
+  string idp_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  plateau.iam.idp.v1.IdentityProviderTemplate template = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string logo_uri = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool allow_auto_signup = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// PendingIdpLinkContext describes an external identity awaiting local password confirmation.
+message PendingIdpLinkContext {
+  string idp_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  plateau.iam.idp.v1.IdentityProviderTemplate template = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string logo_uri = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // AuthFlow is the client-facing snapshot of a browser-bound authentication flow.
@@ -163,6 +203,10 @@ message AuthFlow {
   string continue_url = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
   // Authenticated user snapshot populated only when state is COMPLETED.
   plateau.iam.user.v1.User user = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Active external identity providers available during primary authentication.
+  repeated ExternalIdentityProvider identity_providers = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Populated when state is CONFIRM_IDP_LINK.
+  PendingIdpLinkContext pending_idp_link = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message CreateAuthFlowRequest {
@@ -253,4 +297,22 @@ message SubmitConsentDecisionRequest {
 message SubmitConsentDecisionResponse {
   // Continuation target (/authorize/callback?id=...) on approval or external RFC 6749/9207 access_denied URI on denial.
   string redirect_uri = 1;
+}
+
+message ListPublicIdentityProvidersRequest {}
+
+message ListPublicIdentityProvidersResponse {
+  repeated ExternalIdentityProvider identity_providers = 1;
+}
+
+message ConfirmIdpLinkRequest {
+  string flow_id = 1 [(google.api.field_behavior) = REQUIRED];
+  string password = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (servora.redact.v3.value).string = ""
+  ];
+}
+
+message ConfirmIdpLinkResponse {
+  AuthFlow flow = 1;
 }

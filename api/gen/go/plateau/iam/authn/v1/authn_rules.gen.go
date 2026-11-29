@@ -15,6 +15,9 @@ var _authnRules = map[string]*v1.AuthnRule{
 	"/plateau.iam.authn.v1.AuthnService/CompleteUpdatePassword": {
 		Mode: v1.AuthnMode_AUTHN_MODE_PUBLIC,
 	},
+	"/plateau.iam.authn.v1.AuthnService/ConfirmIdpLink": {
+		Mode: v1.AuthnMode_AUTHN_MODE_PUBLIC,
+	},
 	"/plateau.iam.authn.v1.AuthnService/CreateAuthFlow": {
 		Mode: v1.AuthnMode_AUTHN_MODE_PUBLIC,
 	},
@@ -23,6 +26,9 @@ var _authnRules = map[string]*v1.AuthnRule{
 	},
 	"/plateau.iam.authn.v1.AuthnService/GetConsentView": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.iam.authn.v1.AuthnService/ListPublicIdentityProviders": {
+		Mode: v1.AuthnMode_AUTHN_MODE_PUBLIC,
 	},
 	"/plateau.iam.authn.v1.AuthnService/ResetAuthFlow": {
 		Mode: v1.AuthnMode_AUTHN_MODE_PUBLIC,

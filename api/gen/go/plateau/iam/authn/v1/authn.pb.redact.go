@@ -4,6 +4,7 @@
 package iamauthnv1
 
 import (
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	iamuserv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
@@ -17,6 +18,7 @@ import (
 var _ annotations.CommonLanguageSettings
 var _ annotations.FieldBehavior
 var _ timestamppb.Timestamp
+var _ iamidpv1.IdentityProvider
 var _ iamuserv1.UserProfile
 var _ auditpb.AuditRule
 var _ authnpb.AuthnRule
@@ -35,6 +37,40 @@ func (x *AuthFlowOidcContext) Redact() string {
 
 // RedactFields applies annotated field replacements in place.
 func (x *AuthFlowOidcContext) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *ExternalIdentityProvider) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*ExternalIdentityProvider)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *ExternalIdentityProvider) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *PendingIdpLinkContext) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*PendingIdpLinkContext)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *PendingIdpLinkContext) RedactFields() {
 	if x == nil {
 		return
 	}
@@ -343,6 +379,75 @@ func (x *SubmitConsentDecisionResponse) Redact() string {
 
 // RedactFields applies annotated field replacements in place.
 func (x *SubmitConsentDecisionResponse) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *ListPublicIdentityProvidersRequest) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*ListPublicIdentityProvidersRequest)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *ListPublicIdentityProvidersRequest) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *ListPublicIdentityProvidersResponse) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*ListPublicIdentityProvidersResponse)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *ListPublicIdentityProvidersResponse) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *ConfirmIdpLinkRequest) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*ConfirmIdpLinkRequest)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *ConfirmIdpLinkRequest) RedactFields() {
+	if x == nil {
+		return
+	}
+	x.Password = ``
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *ConfirmIdpLinkResponse) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*ConfirmIdpLinkResponse)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *ConfirmIdpLinkResponse) RedactFields() {
 	if x == nil {
 		return
 	}

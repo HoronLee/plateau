@@ -15,6 +15,9 @@ var _authzRules = map[string]*v1.AuthzRule{
 	"/plateau.iam.authn.v1.AuthnService/CompleteUpdatePassword": {
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
+	"/plateau.iam.authn.v1.AuthnService/ConfirmIdpLink": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
 	"/plateau.iam.authn.v1.AuthnService/CreateAuthFlow": {
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
@@ -22,6 +25,9 @@ var _authzRules = map[string]*v1.AuthzRule{
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
 	"/plateau.iam.authn.v1.AuthnService/GetConsentView": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.iam.authn.v1.AuthnService/ListPublicIdentityProviders": {
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
 	"/plateau.iam.authn.v1.AuthnService/ResetAuthFlow": {

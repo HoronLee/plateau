@@ -27,6 +27,9 @@ var _auditRules = map[string]*v1.AuditRule{
 	"/plateau.iam.account.v1.AccountService/ListAuthorizedApps": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
+	"/plateau.iam.account.v1.AccountService/ListExternalIdentities": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
 	"/plateau.iam.account.v1.AccountService/Register": {
 		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
 		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
@@ -40,6 +43,14 @@ var _auditRules = map[string]*v1.AuditRule{
 		Category: v1.AuditCategory_AUDIT_CATEGORY_AUTHN,
 	},
 	"/plateau.iam.account.v1.AccountService/RevokeAuthorizedApp": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.iam.account.v1.AccountService/SetPassword": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_AUTHN,
+	},
+	"/plateau.iam.account.v1.AccountService/UnlinkExternalIdentity": {
 		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
 		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
 	},

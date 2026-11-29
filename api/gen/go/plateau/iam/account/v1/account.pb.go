@@ -8,6 +8,8 @@ package iamaccountv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	v12 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
+	v11 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
@@ -43,19 +45,27 @@ const (
 	AccountErrorReason_ACCOUNT_ERROR_REASON_USER_DISABLED            AccountErrorReason = 5
 	AccountErrorReason_ACCOUNT_ERROR_REASON_UNAUTHENTICATED          AccountErrorReason = 6
 	AccountErrorReason_ACCOUNT_ERROR_REASON_INVALID_STATE            AccountErrorReason = 7
+	AccountErrorReason_ACCOUNT_ERROR_REASON_LAST_LOGIN_METHOD        AccountErrorReason = 8
+	AccountErrorReason_ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED  AccountErrorReason = 9
+	AccountErrorReason_ACCOUNT_ERROR_REASON_REAUTH_REQUIRED          AccountErrorReason = 10
+	AccountErrorReason_ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL    AccountErrorReason = 11
 )
 
 // Enum value maps for AccountErrorReason.
 var (
 	AccountErrorReason_name = map[int32]string{
-		0: "ACCOUNT_ERROR_REASON_UNSPECIFIED",
-		1: "ACCOUNT_ERROR_REASON_INVALID_TOKEN",
-		2: "ACCOUNT_ERROR_REASON_TOKEN_EXPIRED",
-		3: "ACCOUNT_ERROR_REASON_INVALID_PASSWORD",
-		4: "ACCOUNT_ERROR_REASON_EMAIL_ALREADY_REGISTERED",
-		5: "ACCOUNT_ERROR_REASON_USER_DISABLED",
-		6: "ACCOUNT_ERROR_REASON_UNAUTHENTICATED",
-		7: "ACCOUNT_ERROR_REASON_INVALID_STATE",
+		0:  "ACCOUNT_ERROR_REASON_UNSPECIFIED",
+		1:  "ACCOUNT_ERROR_REASON_INVALID_TOKEN",
+		2:  "ACCOUNT_ERROR_REASON_TOKEN_EXPIRED",
+		3:  "ACCOUNT_ERROR_REASON_INVALID_PASSWORD",
+		4:  "ACCOUNT_ERROR_REASON_EMAIL_ALREADY_REGISTERED",
+		5:  "ACCOUNT_ERROR_REASON_USER_DISABLED",
+		6:  "ACCOUNT_ERROR_REASON_UNAUTHENTICATED",
+		7:  "ACCOUNT_ERROR_REASON_INVALID_STATE",
+		8:  "ACCOUNT_ERROR_REASON_LAST_LOGIN_METHOD",
+		9:  "ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED",
+		10: "ACCOUNT_ERROR_REASON_REAUTH_REQUIRED",
+		11: "ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL",
 	}
 	AccountErrorReason_value = map[string]int32{
 		"ACCOUNT_ERROR_REASON_UNSPECIFIED":              0,
@@ -66,6 +76,10 @@ var (
 		"ACCOUNT_ERROR_REASON_USER_DISABLED":            5,
 		"ACCOUNT_ERROR_REASON_UNAUTHENTICATED":          6,
 		"ACCOUNT_ERROR_REASON_INVALID_STATE":            7,
+		"ACCOUNT_ERROR_REASON_LAST_LOGIN_METHOD":        8,
+		"ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED":  9,
+		"ACCOUNT_ERROR_REASON_REAUTH_REQUIRED":          10,
+		"ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL":    11,
 	}
 )
 
@@ -640,6 +654,7 @@ func (*ResendVerificationEmailResponse) Descriptor() ([]byte, []int) {
 type GetProfileResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	User          *v1.User               `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	HasPassword   bool                   `protobuf:"varint,2,opt,name=has_password,json=hasPassword,proto3" json:"has_password,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -679,6 +694,13 @@ func (x *GetProfileResponse) GetUser() *v1.User {
 		return x.User
 	}
 	return nil
+}
+
+func (x *GetProfileResponse) GetHasPassword() bool {
+	if x != nil {
+		return x.HasPassword
+	}
+	return false
 }
 
 type UpdateProfileResponse struct {
@@ -761,6 +783,86 @@ func (*ChangePasswordResponse) Descriptor() ([]byte, []int) {
 	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{13}
 }
 
+type SetPasswordRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	NewPassword   string                 `protobuf:"bytes,1,opt,name=new_password,json=newPassword,proto3" json:"new_password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPasswordRequest) Reset() {
+	*x = SetPasswordRequest{}
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[14]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPasswordRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPasswordRequest) ProtoMessage() {}
+
+func (x *SetPasswordRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[14]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPasswordRequest.ProtoReflect.Descriptor instead.
+func (*SetPasswordRequest) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{14}
+}
+
+func (x *SetPasswordRequest) GetNewPassword() string {
+	if x != nil {
+		return x.NewPassword
+	}
+	return ""
+}
+
+type SetPasswordResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *SetPasswordResponse) Reset() {
+	*x = SetPasswordResponse{}
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[15]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *SetPasswordResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*SetPasswordResponse) ProtoMessage() {}
+
+func (x *SetPasswordResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[15]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use SetPasswordResponse.ProtoReflect.Descriptor instead.
+func (*SetPasswordResponse) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{15}
+}
+
 type RequestPasswordResetResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	unknownFields protoimpl.UnknownFields
@@ -769,7 +871,7 @@ type RequestPasswordResetResponse struct {
 
 func (x *RequestPasswordResetResponse) Reset() {
 	*x = RequestPasswordResetResponse{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[14]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -781,7 +883,7 @@ func (x *RequestPasswordResetResponse) String() string {
 func (*RequestPasswordResetResponse) ProtoMessage() {}
 
 func (x *RequestPasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[14]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -794,7 +896,7 @@ func (x *RequestPasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RequestPasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*RequestPasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{14}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{16}
 }
 
 type ConfirmPasswordResetResponse struct {
@@ -805,7 +907,7 @@ type ConfirmPasswordResetResponse struct {
 
 func (x *ConfirmPasswordResetResponse) Reset() {
 	*x = ConfirmPasswordResetResponse{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[15]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -817,7 +919,7 @@ func (x *ConfirmPasswordResetResponse) String() string {
 func (*ConfirmPasswordResetResponse) ProtoMessage() {}
 
 func (x *ConfirmPasswordResetResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[15]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -830,20 +932,22 @@ func (x *ConfirmPasswordResetResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConfirmPasswordResetResponse.ProtoReflect.Descriptor instead.
 func (*ConfirmPasswordResetResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{15}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{17}
 }
 
 type DeleteAccountRequest struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// Current password is verified before soft-deleting the authenticated user's account.
+	// Verified when the user has a local password authenticator; empty for passwordless federated accounts.
 	CurrentPassword string `protobuf:"bytes,1,opt,name=current_password,json=currentPassword,proto3" json:"current_password,omitempty"`
-	unknownFields   protoimpl.UnknownFields
-	sizeCache       protoimpl.SizeCache
+	// Verified alongside a recent login session when the user has no local password authenticator.
+	ConfirmEmail  string `protobuf:"bytes,2,opt,name=confirm_email,json=confirmEmail,proto3" json:"confirm_email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *DeleteAccountRequest) Reset() {
 	*x = DeleteAccountRequest{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[16]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -855,7 +959,7 @@ func (x *DeleteAccountRequest) String() string {
 func (*DeleteAccountRequest) ProtoMessage() {}
 
 func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[16]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -868,12 +972,19 @@ func (x *DeleteAccountRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountRequest.ProtoReflect.Descriptor instead.
 func (*DeleteAccountRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{16}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *DeleteAccountRequest) GetCurrentPassword() string {
 	if x != nil {
 		return x.CurrentPassword
+	}
+	return ""
+}
+
+func (x *DeleteAccountRequest) GetConfirmEmail() string {
+	if x != nil {
+		return x.ConfirmEmail
 	}
 	return ""
 }
@@ -886,7 +997,7 @@ type DeleteAccountResponse struct {
 
 func (x *DeleteAccountResponse) Reset() {
 	*x = DeleteAccountResponse{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[17]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -898,7 +1009,7 @@ func (x *DeleteAccountResponse) String() string {
 func (*DeleteAccountResponse) ProtoMessage() {}
 
 func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[17]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -911,7 +1022,300 @@ func (x *DeleteAccountResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteAccountResponse.ProtoReflect.Descriptor instead.
 func (*DeleteAccountResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{17}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{19}
+}
+
+// ExternalIdentity summarizes one third-party identity linked to the current user.
+type ExternalIdentity struct {
+	state           protoimpl.MessageState       `protogen:"open.v1"`
+	IdpId           string                       `protobuf:"bytes,1,opt,name=idp_id,json=idpId,proto3" json:"idp_id,omitempty"`
+	DisplayName     string                       `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Template        v11.IdentityProviderTemplate `protobuf:"varint,3,opt,name=template,proto3,enum=plateau.iam.idp.v1.IdentityProviderTemplate" json:"template,omitempty"`
+	IdpStatus       v11.IdentityProviderStatus   `protobuf:"varint,4,opt,name=idp_status,json=idpStatus,proto3,enum=plateau.iam.idp.v1.IdentityProviderStatus" json:"idp_status,omitempty"`
+	LogoUri         string                       `protobuf:"bytes,5,opt,name=logo_uri,json=logoUri,proto3" json:"logo_uri,omitempty"`
+	ExternalSubject string                       `protobuf:"bytes,6,opt,name=external_subject,json=externalSubject,proto3" json:"external_subject,omitempty"`
+	ExternalEmail   string                       `protobuf:"bytes,7,opt,name=external_email,json=externalEmail,proto3" json:"external_email,omitempty"`
+	ExternalName    string                       `protobuf:"bytes,8,opt,name=external_name,json=externalName,proto3" json:"external_name,omitempty"`
+	ExternalAvatar  string                       `protobuf:"bytes,9,opt,name=external_avatar,json=externalAvatar,proto3" json:"external_avatar,omitempty"`
+	CreateTime      *timestamppb.Timestamp       `protobuf:"bytes,10,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	LastLoginTime   *timestamppb.Timestamp       `protobuf:"bytes,11,opt,name=last_login_time,json=lastLoginTime,proto3" json:"last_login_time,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ExternalIdentity) Reset() {
+	*x = ExternalIdentity{}
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[20]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExternalIdentity) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExternalIdentity) ProtoMessage() {}
+
+func (x *ExternalIdentity) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[20]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExternalIdentity.ProtoReflect.Descriptor instead.
+func (*ExternalIdentity) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{20}
+}
+
+func (x *ExternalIdentity) GetIdpId() string {
+	if x != nil {
+		return x.IdpId
+	}
+	return ""
+}
+
+func (x *ExternalIdentity) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *ExternalIdentity) GetTemplate() v11.IdentityProviderTemplate {
+	if x != nil {
+		return x.Template
+	}
+	return v11.IdentityProviderTemplate(0)
+}
+
+func (x *ExternalIdentity) GetIdpStatus() v11.IdentityProviderStatus {
+	if x != nil {
+		return x.IdpStatus
+	}
+	return v11.IdentityProviderStatus(0)
+}
+
+func (x *ExternalIdentity) GetLogoUri() string {
+	if x != nil {
+		return x.LogoUri
+	}
+	return ""
+}
+
+func (x *ExternalIdentity) GetExternalSubject() string {
+	if x != nil {
+		return x.ExternalSubject
+	}
+	return ""
+}
+
+func (x *ExternalIdentity) GetExternalEmail() string {
+	if x != nil {
+		return x.ExternalEmail
+	}
+	return ""
+}
+
+func (x *ExternalIdentity) GetExternalName() string {
+	if x != nil {
+		return x.ExternalName
+	}
+	return ""
+}
+
+func (x *ExternalIdentity) GetExternalAvatar() string {
+	if x != nil {
+		return x.ExternalAvatar
+	}
+	return ""
+}
+
+func (x *ExternalIdentity) GetCreateTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CreateTime
+	}
+	return nil
+}
+
+func (x *ExternalIdentity) GetLastLoginTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastLoginTime
+	}
+	return nil
+}
+
+type ListExternalIdentitiesRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListExternalIdentitiesRequest) Reset() {
+	*x = ListExternalIdentitiesRequest{}
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExternalIdentitiesRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExternalIdentitiesRequest) ProtoMessage() {}
+
+func (x *ListExternalIdentitiesRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExternalIdentitiesRequest.ProtoReflect.Descriptor instead.
+func (*ListExternalIdentitiesRequest) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{21}
+}
+
+type ListExternalIdentitiesResponse struct {
+	state              protoimpl.MessageState          `protogen:"open.v1"`
+	Identities         []*ExternalIdentity             `protobuf:"bytes,1,rep,name=identities,proto3" json:"identities,omitempty"`
+	AvailableProviders []*v12.ExternalIdentityProvider `protobuf:"bytes,2,rep,name=available_providers,json=availableProviders,proto3" json:"available_providers,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ListExternalIdentitiesResponse) Reset() {
+	*x = ListExternalIdentitiesResponse{}
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListExternalIdentitiesResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListExternalIdentitiesResponse) ProtoMessage() {}
+
+func (x *ListExternalIdentitiesResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListExternalIdentitiesResponse.ProtoReflect.Descriptor instead.
+func (*ListExternalIdentitiesResponse) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListExternalIdentitiesResponse) GetIdentities() []*ExternalIdentity {
+	if x != nil {
+		return x.Identities
+	}
+	return nil
+}
+
+func (x *ListExternalIdentitiesResponse) GetAvailableProviders() []*v12.ExternalIdentityProvider {
+	if x != nil {
+		return x.AvailableProviders
+	}
+	return nil
+}
+
+type UnlinkExternalIdentityRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	IdpId         string                 `protobuf:"bytes,1,opt,name=idp_id,json=idpId,proto3" json:"idp_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlinkExternalIdentityRequest) Reset() {
+	*x = UnlinkExternalIdentityRequest{}
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlinkExternalIdentityRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlinkExternalIdentityRequest) ProtoMessage() {}
+
+func (x *UnlinkExternalIdentityRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlinkExternalIdentityRequest.ProtoReflect.Descriptor instead.
+func (*UnlinkExternalIdentityRequest) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *UnlinkExternalIdentityRequest) GetIdpId() string {
+	if x != nil {
+		return x.IdpId
+	}
+	return ""
+}
+
+type UnlinkExternalIdentityResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *UnlinkExternalIdentityResponse) Reset() {
+	*x = UnlinkExternalIdentityResponse{}
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *UnlinkExternalIdentityResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*UnlinkExternalIdentityResponse) ProtoMessage() {}
+
+func (x *UnlinkExternalIdentityResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use UnlinkExternalIdentityResponse.ProtoReflect.Descriptor instead.
+func (*UnlinkExternalIdentityResponse) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{24}
 }
 
 // AuthorizedApp summarizes a third-party OAuth client granted access by the user.
@@ -930,7 +1334,7 @@ type AuthorizedApp struct {
 
 func (x *AuthorizedApp) Reset() {
 	*x = AuthorizedApp{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[18]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[25]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -942,7 +1346,7 @@ func (x *AuthorizedApp) String() string {
 func (*AuthorizedApp) ProtoMessage() {}
 
 func (x *AuthorizedApp) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[18]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[25]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -955,7 +1359,7 @@ func (x *AuthorizedApp) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthorizedApp.ProtoReflect.Descriptor instead.
 func (*AuthorizedApp) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{18}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{25}
 }
 
 func (x *AuthorizedApp) GetClientId() string {
@@ -1015,7 +1419,7 @@ type ListAuthorizedAppsRequest struct {
 
 func (x *ListAuthorizedAppsRequest) Reset() {
 	*x = ListAuthorizedAppsRequest{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[19]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[26]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1027,7 +1431,7 @@ func (x *ListAuthorizedAppsRequest) String() string {
 func (*ListAuthorizedAppsRequest) ProtoMessage() {}
 
 func (x *ListAuthorizedAppsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[19]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[26]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1040,7 +1444,7 @@ func (x *ListAuthorizedAppsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuthorizedAppsRequest.ProtoReflect.Descriptor instead.
 func (*ListAuthorizedAppsRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{19}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{26}
 }
 
 type ListAuthorizedAppsResponse struct {
@@ -1052,7 +1456,7 @@ type ListAuthorizedAppsResponse struct {
 
 func (x *ListAuthorizedAppsResponse) Reset() {
 	*x = ListAuthorizedAppsResponse{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[20]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[27]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1064,7 +1468,7 @@ func (x *ListAuthorizedAppsResponse) String() string {
 func (*ListAuthorizedAppsResponse) ProtoMessage() {}
 
 func (x *ListAuthorizedAppsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[20]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[27]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1077,7 +1481,7 @@ func (x *ListAuthorizedAppsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListAuthorizedAppsResponse.ProtoReflect.Descriptor instead.
 func (*ListAuthorizedAppsResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{20}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{27}
 }
 
 func (x *ListAuthorizedAppsResponse) GetApplications() []*AuthorizedApp {
@@ -1096,7 +1500,7 @@ type RevokeAuthorizedAppRequest struct {
 
 func (x *RevokeAuthorizedAppRequest) Reset() {
 	*x = RevokeAuthorizedAppRequest{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[21]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[28]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1108,7 +1512,7 @@ func (x *RevokeAuthorizedAppRequest) String() string {
 func (*RevokeAuthorizedAppRequest) ProtoMessage() {}
 
 func (x *RevokeAuthorizedAppRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[21]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[28]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1121,7 +1525,7 @@ func (x *RevokeAuthorizedAppRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAuthorizedAppRequest.ProtoReflect.Descriptor instead.
 func (*RevokeAuthorizedAppRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{21}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{28}
 }
 
 func (x *RevokeAuthorizedAppRequest) GetClientId() string {
@@ -1139,7 +1543,7 @@ type RevokeAuthorizedAppResponse struct {
 
 func (x *RevokeAuthorizedAppResponse) Reset() {
 	*x = RevokeAuthorizedAppResponse{}
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[22]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[29]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1151,7 +1555,7 @@ func (x *RevokeAuthorizedAppResponse) String() string {
 func (*RevokeAuthorizedAppResponse) ProtoMessage() {}
 
 func (x *RevokeAuthorizedAppResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[22]
+	mi := &file_plateau_iam_account_v1_account_proto_msgTypes[29]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1164,14 +1568,14 @@ func (x *RevokeAuthorizedAppResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevokeAuthorizedAppResponse.ProtoReflect.Descriptor instead.
 func (*RevokeAuthorizedAppResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{22}
+	return file_plateau_iam_account_v1_account_proto_rawDescGZIP(), []int{29}
 }
 
 var File_plateau_iam_account_v1_account_proto protoreflect.FileDescriptor
 
 const file_plateau_iam_account_v1_account_proto_rawDesc = "" +
 	"\n" +
-	"$plateau/iam/account/v1/account.proto\x12\x16plateau.iam.account.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xca\x01\n" +
+	"$plateau/iam/account/v1/account.proto\x12\x16plateau.iam.account.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a plateau/iam/authn/v1/authn.proto\x1a\x1cplateau/iam/idp/v1/idp.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xca\x01\n" +
 	"\x0fRegisterRequest\x12\x1a\n" +
 	"\x05email\x18\x01 \x01(\tB\x04\xe2A\x01\x02R\x05email\x120\n" +
 	"\bpassword\x18\x02 \x01(\tB\x14\xe2A\x01\x02\xbaH\ar\x05\x10\b\x18\x80\x01ڶ\x1a\x02z\x00R\bpassword\x12@\n" +
@@ -1205,17 +1609,47 @@ const file_plateau_iam_account_v1_account_proto_rawDesc = "" +
 	"\x05token\x18\x01 \x01(\tB\n" +
 	"\xe2A\x01\x02ڶ\x1a\x02z\x00R\x05token\x127\n" +
 	"\fnew_password\x18\x02 \x01(\tB\x14\xe2A\x01\x02\xbaH\ar\x05\x10\b\x18\x80\x01ڶ\x1a\x02z\x00R\vnewPassword\"!\n" +
-	"\x1fResendVerificationEmailResponse\"C\n" +
+	"\x1fResendVerificationEmailResponse\"f\n" +
 	"\x12GetProfileResponse\x12-\n" +
-	"\x04user\x18\x01 \x01(\v2\x19.plateau.iam.user.v1.UserR\x04user\"F\n" +
+	"\x04user\x18\x01 \x01(\v2\x19.plateau.iam.user.v1.UserR\x04user\x12!\n" +
+	"\fhas_password\x18\x02 \x01(\bR\vhasPassword\"F\n" +
 	"\x15UpdateProfileResponse\x12-\n" +
 	"\x04user\x18\x01 \x01(\v2\x19.plateau.iam.user.v1.UserR\x04user\"\x18\n" +
-	"\x16ChangePasswordResponse\"\x1e\n" +
+	"\x16ChangePasswordResponse\"M\n" +
+	"\x12SetPasswordRequest\x127\n" +
+	"\fnew_password\x18\x01 \x01(\tB\x14\xe2A\x01\x02\xbaH\ar\x05\x10\b\x18\x80\x01ڶ\x1a\x02z\x00R\vnewPassword\"\x15\n" +
+	"\x13SetPasswordResponse\"\x1e\n" +
 	"\x1cRequestPasswordResetResponse\"\x1e\n" +
-	"\x1cConfirmPasswordResetResponse\"W\n" +
-	"\x14DeleteAccountRequest\x12?\n" +
-	"\x10current_password\x18\x01 \x01(\tB\x14\xe2A\x01\x02\xbaH\ar\x05\x10\b\x18\x80\x01ڶ\x1a\x02z\x00R\x0fcurrentPassword\"\x17\n" +
-	"\x15DeleteAccountResponse\"\xd5\x02\n" +
+	"\x1cConfirmPasswordResetResponse\"\x85\x01\n" +
+	"\x14DeleteAccountRequest\x12B\n" +
+	"\x10current_password\x18\x01 \x01(\tB\x17\xe2A\x01\x01\xbaH\n" +
+	"\xd8\x01\x01r\x05\x10\b\x18\x80\x01ڶ\x1a\x02z\x00R\x0fcurrentPassword\x12)\n" +
+	"\rconfirm_email\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\fconfirmEmail\"\x17\n" +
+	"\x15DeleteAccountResponse\"\xdf\x04\n" +
+	"\x10ExternalIdentity\x12\x1b\n" +
+	"\x06idp_id\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\x05idpId\x12'\n" +
+	"\fdisplay_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\vdisplayName\x12N\n" +
+	"\btemplate\x18\x03 \x01(\x0e2,.plateau.iam.idp.v1.IdentityProviderTemplateB\x04\xe2A\x01\x03R\btemplate\x12O\n" +
+	"\n" +
+	"idp_status\x18\x04 \x01(\x0e2*.plateau.iam.idp.v1.IdentityProviderStatusB\x04\xe2A\x01\x03R\tidpStatus\x12\x1f\n" +
+	"\blogo_uri\x18\x05 \x01(\tB\x04\xe2A\x01\x03R\alogoUri\x12/\n" +
+	"\x10external_subject\x18\x06 \x01(\tB\x04\xe2A\x01\x03R\x0fexternalSubject\x12+\n" +
+	"\x0eexternal_email\x18\a \x01(\tB\x04\xe2A\x01\x03R\rexternalEmail\x12)\n" +
+	"\rexternal_name\x18\b \x01(\tB\x04\xe2A\x01\x03R\fexternalName\x12-\n" +
+	"\x0fexternal_avatar\x18\t \x01(\tB\x04\xe2A\x01\x03R\x0eexternalAvatar\x12A\n" +
+	"\vcreate_time\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
+	"createTime\x12H\n" +
+	"\x0flast_login_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\rlastLoginTime\"\x1f\n" +
+	"\x1dListExternalIdentitiesRequest\"\xcb\x01\n" +
+	"\x1eListExternalIdentitiesResponse\x12H\n" +
+	"\n" +
+	"identities\x18\x01 \x03(\v2(.plateau.iam.account.v1.ExternalIdentityR\n" +
+	"identities\x12_\n" +
+	"\x13available_providers\x18\x02 \x03(\v2..plateau.iam.authn.v1.ExternalIdentityProviderR\x12availableProviders\"C\n" +
+	"\x1dUnlinkExternalIdentityRequest\x12\"\n" +
+	"\x06idp_id\x18\x01 \x01(\tB\v\xe2A\x01\x02\xbaH\x04r\x02\x10\x01R\x05idpId\" \n" +
+	"\x1eUnlinkExternalIdentityResponse\"\xd5\x02\n" +
 	"\rAuthorizedApp\x12!\n" +
 	"\tclient_id\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\bclientId\x12%\n" +
 	"\vclient_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\n" +
@@ -1232,7 +1666,7 @@ const file_plateau_iam_account_v1_account_proto_rawDesc = "" +
 	"\fapplications\x18\x01 \x03(\v2%.plateau.iam.account.v1.AuthorizedAppR\fapplications\"F\n" +
 	"\x1aRevokeAuthorizedAppRequest\x12(\n" +
 	"\tclient_id\x18\x01 \x01(\tB\v\xe2A\x01\x02\xbaH\x04r\x02\x10\x01R\bclientId\"\x1d\n" +
-	"\x1bRevokeAuthorizedAppResponse*\x9a\x03\n" +
+	"\x1bRevokeAuthorizedAppResponse*\xee\x04\n" +
 	"\x12AccountErrorReason\x12$\n" +
 	" ACCOUNT_ERROR_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	"\"ACCOUNT_ERROR_REASON_INVALID_TOKEN\x10\x01\x1a\x05\xa8\xd4\x18\x90\x03\x12-\n" +
@@ -1241,7 +1675,12 @@ const file_plateau_iam_account_v1_account_proto_rawDesc = "" +
 	"-ACCOUNT_ERROR_REASON_EMAIL_ALREADY_REGISTERED\x10\x04\x1a\x05\xa8\xd4\x18\x99\x03\x12-\n" +
 	"\"ACCOUNT_ERROR_REASON_USER_DISABLED\x10\x05\x1a\x05\xa8\xd4\x18\x93\x03\x12/\n" +
 	"$ACCOUNT_ERROR_REASON_UNAUTHENTICATED\x10\x06\x1a\x05\xa8\xd4\x18\x91\x03\x12-\n" +
-	"\"ACCOUNT_ERROR_REASON_INVALID_STATE\x10\a\x1a\x05\xa8\xd4\x18\x99\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xba\x10\n" +
+	"\"ACCOUNT_ERROR_REASON_INVALID_STATE\x10\a\x1a\x05\xa8\xd4\x18\x99\x03\x121\n" +
+	"&ACCOUNT_ERROR_REASON_LAST_LOGIN_METHOD\x10\b\x1a\x05\xa8\xd4\x18\x99\x03\x127\n" +
+	",ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED\x10\t\x1a\x05\xa8\xd4\x18\x99\x03\x12/\n" +
+	"$ACCOUNT_ERROR_REASON_REAUTH_REQUIRED\x10\n" +
+	"\x1a\x05\xa8\xd4\x18\x93\x03\x125\n" +
+	"*ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL\x10\v\x1a\x05\xa8\xd4\x18\x90\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xe9\x14\n" +
 	"\x0eAccountService\x12\xb3\x01\n" +
 	"\bRegister\x12'.plateau.iam.account.v1.RegisterRequest\x1a(.plateau.iam.account.v1.RegisterResponse\"T\xdaA email,password,profile,cap_token\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v1/iam/account/register\x12\x9d\x01\n" +
 	"\vVerifyEmail\x12*.plateau.iam.account.v1.VerifyEmailRequest\x1a+.plateau.iam.account.v1.VerifyEmailResponse\"5\xdaA\x05token\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/iam/account/verify-email\x12\xd2\x01\n" +
@@ -1249,12 +1688,15 @@ const file_plateau_iam_account_v1_account_proto_rawDesc = "" +
 	"\n" +
 	"GetProfile\x12).plateau.iam.account.v1.GetProfileRequest\x1a*.plateau.iam.account.v1.GetProfileResponse\"+\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/iam/account/profile\x12\xba\x01\n" +
 	"\rUpdateProfile\x12,.plateau.iam.account.v1.UpdateProfileRequest\x1a-.plateau.iam.account.v1.UpdateProfileResponse\"L\xdaA\x13profile,update_mask\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\":\aprofile2\x17/v1/iam/account/profile\x12\xc1\x01\n" +
-	"\x0eChangePassword\x12-.plateau.iam.account.v1.ChangePasswordRequest\x1a..plateau.iam.account.v1.ChangePasswordResponse\"P\xdaA\x1dcurrent_password,new_password\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/iam/account/change-password\x12\xcc\x01\n" +
+	"\x0eChangePassword\x12-.plateau.iam.account.v1.ChangePasswordRequest\x1a..plateau.iam.account.v1.ChangePasswordResponse\"P\xdaA\x1dcurrent_password,new_password\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/iam/account/change-password\x12\xa4\x01\n" +
+	"\vSetPassword\x12*.plateau.iam.account.v1.SetPasswordRequest\x1a+.plateau.iam.account.v1.SetPasswordResponse\"<\xdaA\fnew_password\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/iam/account/set-password\x12\xcc\x01\n" +
 	"\x14RequestPasswordReset\x123.plateau.iam.account.v1.RequestPasswordResetRequest\x1a4.plateau.iam.account.v1.RequestPasswordResetResponse\"I\xdaA\x0femail,cap_token\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/iam/account/password-reset/request\x12\xcf\x01\n" +
 	"\x14ConfirmPasswordReset\x123.plateau.iam.account.v1.ConfirmPasswordResetRequest\x1a4.plateau.iam.account.v1.ConfirmPasswordResetResponse\"L\xdaA\x12token,new_password\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/iam/account/password-reset/confirm\x12\xb0\x01\n" +
 	"\rDeleteAccount\x12,.plateau.iam.account.v1.DeleteAccountRequest\x1a-.plateau.iam.account.v1.DeleteAccountResponse\"B\xdaA\x10current_password\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/iam/account/delete\x12\xad\x01\n" +
 	"\x12ListAuthorizedApps\x121.plateau.iam.account.v1.ListAuthorizedAppsRequest\x1a2.plateau.iam.account.v1.ListAuthorizedAppsResponse\"0\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/iam/account/applications\x12\xd4\x01\n" +
-	"\x13RevokeAuthorizedApp\x122.plateau.iam.account.v1.RevokeAuthorizedAppRequest\x1a3.plateau.iam.account.v1.RevokeAuthorizedAppResponse\"T\xdaA\tclient_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x024:\x01*\"//v1/iam/account/applications/{client_id}:revoke\x1a\x0e\xaa\xbb\x18\x04\b\x02\x10\x01\xca\xc1\x18\x02\b\x01BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/iam/account/v1;iamaccountv1b\x06proto3"
+	"\x13RevokeAuthorizedApp\x122.plateau.iam.account.v1.RevokeAuthorizedAppRequest\x1a3.plateau.iam.account.v1.RevokeAuthorizedAppResponse\"T\xdaA\tclient_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x024:\x01*\"//v1/iam/account/applications/{client_id}:revoke\x12\xb7\x01\n" +
+	"\x16ListExternalIdentities\x125.plateau.iam.account.v1.ListExternalIdentitiesRequest\x1a6.plateau.iam.account.v1.ListExternalIdentitiesResponse\".\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/iam/account/identities\x12\xcb\x01\n" +
+	"\x16UnlinkExternalIdentity\x125.plateau.iam.account.v1.UnlinkExternalIdentityRequest\x1a6.plateau.iam.account.v1.UnlinkExternalIdentityResponse\"B\xdaA\x06idp_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02%*#/v1/iam/account/identities/{idp_id}\x1a\x0e\xaa\xbb\x18\x04\b\x02\x10\x01\xca\xc1\x18\x02\b\x01BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/iam/account/v1;iamaccountv1b\x06proto3"
 
 var (
 	file_plateau_iam_account_v1_account_proto_rawDescOnce sync.Once
@@ -1269,7 +1711,7 @@ func file_plateau_iam_account_v1_account_proto_rawDescGZIP() []byte {
 }
 
 var file_plateau_iam_account_v1_account_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_plateau_iam_account_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 23)
+var file_plateau_iam_account_v1_account_proto_msgTypes = make([]protoimpl.MessageInfo, 30)
 var file_plateau_iam_account_v1_account_proto_goTypes = []any{
 	(AccountErrorReason)(0),                 // 0: plateau.iam.account.v1.AccountErrorReason
 	(*RegisterRequest)(nil),                 // 1: plateau.iam.account.v1.RegisterRequest
@@ -1286,58 +1728,80 @@ var file_plateau_iam_account_v1_account_proto_goTypes = []any{
 	(*GetProfileResponse)(nil),              // 12: plateau.iam.account.v1.GetProfileResponse
 	(*UpdateProfileResponse)(nil),           // 13: plateau.iam.account.v1.UpdateProfileResponse
 	(*ChangePasswordResponse)(nil),          // 14: plateau.iam.account.v1.ChangePasswordResponse
-	(*RequestPasswordResetResponse)(nil),    // 15: plateau.iam.account.v1.RequestPasswordResetResponse
-	(*ConfirmPasswordResetResponse)(nil),    // 16: plateau.iam.account.v1.ConfirmPasswordResetResponse
-	(*DeleteAccountRequest)(nil),            // 17: plateau.iam.account.v1.DeleteAccountRequest
-	(*DeleteAccountResponse)(nil),           // 18: plateau.iam.account.v1.DeleteAccountResponse
-	(*AuthorizedApp)(nil),                   // 19: plateau.iam.account.v1.AuthorizedApp
-	(*ListAuthorizedAppsRequest)(nil),       // 20: plateau.iam.account.v1.ListAuthorizedAppsRequest
-	(*ListAuthorizedAppsResponse)(nil),      // 21: plateau.iam.account.v1.ListAuthorizedAppsResponse
-	(*RevokeAuthorizedAppRequest)(nil),      // 22: plateau.iam.account.v1.RevokeAuthorizedAppRequest
-	(*RevokeAuthorizedAppResponse)(nil),     // 23: plateau.iam.account.v1.RevokeAuthorizedAppResponse
-	(*v1.UserProfile)(nil),                  // 24: plateau.iam.user.v1.UserProfile
-	(*v1.User)(nil),                         // 25: plateau.iam.user.v1.User
-	(*fieldmaskpb.FieldMask)(nil),           // 26: google.protobuf.FieldMask
-	(*timestamppb.Timestamp)(nil),           // 27: google.protobuf.Timestamp
+	(*SetPasswordRequest)(nil),              // 15: plateau.iam.account.v1.SetPasswordRequest
+	(*SetPasswordResponse)(nil),             // 16: plateau.iam.account.v1.SetPasswordResponse
+	(*RequestPasswordResetResponse)(nil),    // 17: plateau.iam.account.v1.RequestPasswordResetResponse
+	(*ConfirmPasswordResetResponse)(nil),    // 18: plateau.iam.account.v1.ConfirmPasswordResetResponse
+	(*DeleteAccountRequest)(nil),            // 19: plateau.iam.account.v1.DeleteAccountRequest
+	(*DeleteAccountResponse)(nil),           // 20: plateau.iam.account.v1.DeleteAccountResponse
+	(*ExternalIdentity)(nil),                // 21: plateau.iam.account.v1.ExternalIdentity
+	(*ListExternalIdentitiesRequest)(nil),   // 22: plateau.iam.account.v1.ListExternalIdentitiesRequest
+	(*ListExternalIdentitiesResponse)(nil),  // 23: plateau.iam.account.v1.ListExternalIdentitiesResponse
+	(*UnlinkExternalIdentityRequest)(nil),   // 24: plateau.iam.account.v1.UnlinkExternalIdentityRequest
+	(*UnlinkExternalIdentityResponse)(nil),  // 25: plateau.iam.account.v1.UnlinkExternalIdentityResponse
+	(*AuthorizedApp)(nil),                   // 26: plateau.iam.account.v1.AuthorizedApp
+	(*ListAuthorizedAppsRequest)(nil),       // 27: plateau.iam.account.v1.ListAuthorizedAppsRequest
+	(*ListAuthorizedAppsResponse)(nil),      // 28: plateau.iam.account.v1.ListAuthorizedAppsResponse
+	(*RevokeAuthorizedAppRequest)(nil),      // 29: plateau.iam.account.v1.RevokeAuthorizedAppRequest
+	(*RevokeAuthorizedAppResponse)(nil),     // 30: plateau.iam.account.v1.RevokeAuthorizedAppResponse
+	(*v1.UserProfile)(nil),                  // 31: plateau.iam.user.v1.UserProfile
+	(*v1.User)(nil),                         // 32: plateau.iam.user.v1.User
+	(*fieldmaskpb.FieldMask)(nil),           // 33: google.protobuf.FieldMask
+	(v11.IdentityProviderTemplate)(0),       // 34: plateau.iam.idp.v1.IdentityProviderTemplate
+	(v11.IdentityProviderStatus)(0),         // 35: plateau.iam.idp.v1.IdentityProviderStatus
+	(*timestamppb.Timestamp)(nil),           // 36: google.protobuf.Timestamp
+	(*v12.ExternalIdentityProvider)(nil),    // 37: plateau.iam.authn.v1.ExternalIdentityProvider
 }
 var file_plateau_iam_account_v1_account_proto_depIdxs = []int32{
-	24, // 0: plateau.iam.account.v1.RegisterRequest.profile:type_name -> plateau.iam.user.v1.UserProfile
-	25, // 1: plateau.iam.account.v1.RegisterResponse.user:type_name -> plateau.iam.user.v1.User
-	25, // 2: plateau.iam.account.v1.VerifyEmailResponse.user:type_name -> plateau.iam.user.v1.User
-	24, // 3: plateau.iam.account.v1.UpdateProfileRequest.profile:type_name -> plateau.iam.user.v1.UserProfile
-	26, // 4: plateau.iam.account.v1.UpdateProfileRequest.update_mask:type_name -> google.protobuf.FieldMask
-	25, // 5: plateau.iam.account.v1.GetProfileResponse.user:type_name -> plateau.iam.user.v1.User
-	25, // 6: plateau.iam.account.v1.UpdateProfileResponse.user:type_name -> plateau.iam.user.v1.User
-	27, // 7: plateau.iam.account.v1.AuthorizedApp.create_time:type_name -> google.protobuf.Timestamp
-	27, // 8: plateau.iam.account.v1.AuthorizedApp.update_time:type_name -> google.protobuf.Timestamp
-	19, // 9: plateau.iam.account.v1.ListAuthorizedAppsResponse.applications:type_name -> plateau.iam.account.v1.AuthorizedApp
-	1,  // 10: plateau.iam.account.v1.AccountService.Register:input_type -> plateau.iam.account.v1.RegisterRequest
-	3,  // 11: plateau.iam.account.v1.AccountService.VerifyEmail:input_type -> plateau.iam.account.v1.VerifyEmailRequest
-	5,  // 12: plateau.iam.account.v1.AccountService.ResendVerificationEmail:input_type -> plateau.iam.account.v1.ResendVerificationEmailRequest
-	6,  // 13: plateau.iam.account.v1.AccountService.GetProfile:input_type -> plateau.iam.account.v1.GetProfileRequest
-	7,  // 14: plateau.iam.account.v1.AccountService.UpdateProfile:input_type -> plateau.iam.account.v1.UpdateProfileRequest
-	8,  // 15: plateau.iam.account.v1.AccountService.ChangePassword:input_type -> plateau.iam.account.v1.ChangePasswordRequest
-	9,  // 16: plateau.iam.account.v1.AccountService.RequestPasswordReset:input_type -> plateau.iam.account.v1.RequestPasswordResetRequest
-	10, // 17: plateau.iam.account.v1.AccountService.ConfirmPasswordReset:input_type -> plateau.iam.account.v1.ConfirmPasswordResetRequest
-	17, // 18: plateau.iam.account.v1.AccountService.DeleteAccount:input_type -> plateau.iam.account.v1.DeleteAccountRequest
-	20, // 19: plateau.iam.account.v1.AccountService.ListAuthorizedApps:input_type -> plateau.iam.account.v1.ListAuthorizedAppsRequest
-	22, // 20: plateau.iam.account.v1.AccountService.RevokeAuthorizedApp:input_type -> plateau.iam.account.v1.RevokeAuthorizedAppRequest
-	2,  // 21: plateau.iam.account.v1.AccountService.Register:output_type -> plateau.iam.account.v1.RegisterResponse
-	4,  // 22: plateau.iam.account.v1.AccountService.VerifyEmail:output_type -> plateau.iam.account.v1.VerifyEmailResponse
-	11, // 23: plateau.iam.account.v1.AccountService.ResendVerificationEmail:output_type -> plateau.iam.account.v1.ResendVerificationEmailResponse
-	12, // 24: plateau.iam.account.v1.AccountService.GetProfile:output_type -> plateau.iam.account.v1.GetProfileResponse
-	13, // 25: plateau.iam.account.v1.AccountService.UpdateProfile:output_type -> plateau.iam.account.v1.UpdateProfileResponse
-	14, // 26: plateau.iam.account.v1.AccountService.ChangePassword:output_type -> plateau.iam.account.v1.ChangePasswordResponse
-	15, // 27: plateau.iam.account.v1.AccountService.RequestPasswordReset:output_type -> plateau.iam.account.v1.RequestPasswordResetResponse
-	16, // 28: plateau.iam.account.v1.AccountService.ConfirmPasswordReset:output_type -> plateau.iam.account.v1.ConfirmPasswordResetResponse
-	18, // 29: plateau.iam.account.v1.AccountService.DeleteAccount:output_type -> plateau.iam.account.v1.DeleteAccountResponse
-	21, // 30: plateau.iam.account.v1.AccountService.ListAuthorizedApps:output_type -> plateau.iam.account.v1.ListAuthorizedAppsResponse
-	23, // 31: plateau.iam.account.v1.AccountService.RevokeAuthorizedApp:output_type -> plateau.iam.account.v1.RevokeAuthorizedAppResponse
-	21, // [21:32] is the sub-list for method output_type
-	10, // [10:21] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	31, // 0: plateau.iam.account.v1.RegisterRequest.profile:type_name -> plateau.iam.user.v1.UserProfile
+	32, // 1: plateau.iam.account.v1.RegisterResponse.user:type_name -> plateau.iam.user.v1.User
+	32, // 2: plateau.iam.account.v1.VerifyEmailResponse.user:type_name -> plateau.iam.user.v1.User
+	31, // 3: plateau.iam.account.v1.UpdateProfileRequest.profile:type_name -> plateau.iam.user.v1.UserProfile
+	33, // 4: plateau.iam.account.v1.UpdateProfileRequest.update_mask:type_name -> google.protobuf.FieldMask
+	32, // 5: plateau.iam.account.v1.GetProfileResponse.user:type_name -> plateau.iam.user.v1.User
+	32, // 6: plateau.iam.account.v1.UpdateProfileResponse.user:type_name -> plateau.iam.user.v1.User
+	34, // 7: plateau.iam.account.v1.ExternalIdentity.template:type_name -> plateau.iam.idp.v1.IdentityProviderTemplate
+	35, // 8: plateau.iam.account.v1.ExternalIdentity.idp_status:type_name -> plateau.iam.idp.v1.IdentityProviderStatus
+	36, // 9: plateau.iam.account.v1.ExternalIdentity.create_time:type_name -> google.protobuf.Timestamp
+	36, // 10: plateau.iam.account.v1.ExternalIdentity.last_login_time:type_name -> google.protobuf.Timestamp
+	21, // 11: plateau.iam.account.v1.ListExternalIdentitiesResponse.identities:type_name -> plateau.iam.account.v1.ExternalIdentity
+	37, // 12: plateau.iam.account.v1.ListExternalIdentitiesResponse.available_providers:type_name -> plateau.iam.authn.v1.ExternalIdentityProvider
+	36, // 13: plateau.iam.account.v1.AuthorizedApp.create_time:type_name -> google.protobuf.Timestamp
+	36, // 14: plateau.iam.account.v1.AuthorizedApp.update_time:type_name -> google.protobuf.Timestamp
+	26, // 15: plateau.iam.account.v1.ListAuthorizedAppsResponse.applications:type_name -> plateau.iam.account.v1.AuthorizedApp
+	1,  // 16: plateau.iam.account.v1.AccountService.Register:input_type -> plateau.iam.account.v1.RegisterRequest
+	3,  // 17: plateau.iam.account.v1.AccountService.VerifyEmail:input_type -> plateau.iam.account.v1.VerifyEmailRequest
+	5,  // 18: plateau.iam.account.v1.AccountService.ResendVerificationEmail:input_type -> plateau.iam.account.v1.ResendVerificationEmailRequest
+	6,  // 19: plateau.iam.account.v1.AccountService.GetProfile:input_type -> plateau.iam.account.v1.GetProfileRequest
+	7,  // 20: plateau.iam.account.v1.AccountService.UpdateProfile:input_type -> plateau.iam.account.v1.UpdateProfileRequest
+	8,  // 21: plateau.iam.account.v1.AccountService.ChangePassword:input_type -> plateau.iam.account.v1.ChangePasswordRequest
+	15, // 22: plateau.iam.account.v1.AccountService.SetPassword:input_type -> plateau.iam.account.v1.SetPasswordRequest
+	9,  // 23: plateau.iam.account.v1.AccountService.RequestPasswordReset:input_type -> plateau.iam.account.v1.RequestPasswordResetRequest
+	10, // 24: plateau.iam.account.v1.AccountService.ConfirmPasswordReset:input_type -> plateau.iam.account.v1.ConfirmPasswordResetRequest
+	19, // 25: plateau.iam.account.v1.AccountService.DeleteAccount:input_type -> plateau.iam.account.v1.DeleteAccountRequest
+	27, // 26: plateau.iam.account.v1.AccountService.ListAuthorizedApps:input_type -> plateau.iam.account.v1.ListAuthorizedAppsRequest
+	29, // 27: plateau.iam.account.v1.AccountService.RevokeAuthorizedApp:input_type -> plateau.iam.account.v1.RevokeAuthorizedAppRequest
+	22, // 28: plateau.iam.account.v1.AccountService.ListExternalIdentities:input_type -> plateau.iam.account.v1.ListExternalIdentitiesRequest
+	24, // 29: plateau.iam.account.v1.AccountService.UnlinkExternalIdentity:input_type -> plateau.iam.account.v1.UnlinkExternalIdentityRequest
+	2,  // 30: plateau.iam.account.v1.AccountService.Register:output_type -> plateau.iam.account.v1.RegisterResponse
+	4,  // 31: plateau.iam.account.v1.AccountService.VerifyEmail:output_type -> plateau.iam.account.v1.VerifyEmailResponse
+	11, // 32: plateau.iam.account.v1.AccountService.ResendVerificationEmail:output_type -> plateau.iam.account.v1.ResendVerificationEmailResponse
+	12, // 33: plateau.iam.account.v1.AccountService.GetProfile:output_type -> plateau.iam.account.v1.GetProfileResponse
+	13, // 34: plateau.iam.account.v1.AccountService.UpdateProfile:output_type -> plateau.iam.account.v1.UpdateProfileResponse
+	14, // 35: plateau.iam.account.v1.AccountService.ChangePassword:output_type -> plateau.iam.account.v1.ChangePasswordResponse
+	16, // 36: plateau.iam.account.v1.AccountService.SetPassword:output_type -> plateau.iam.account.v1.SetPasswordResponse
+	17, // 37: plateau.iam.account.v1.AccountService.RequestPasswordReset:output_type -> plateau.iam.account.v1.RequestPasswordResetResponse
+	18, // 38: plateau.iam.account.v1.AccountService.ConfirmPasswordReset:output_type -> plateau.iam.account.v1.ConfirmPasswordResetResponse
+	20, // 39: plateau.iam.account.v1.AccountService.DeleteAccount:output_type -> plateau.iam.account.v1.DeleteAccountResponse
+	28, // 40: plateau.iam.account.v1.AccountService.ListAuthorizedApps:output_type -> plateau.iam.account.v1.ListAuthorizedAppsResponse
+	30, // 41: plateau.iam.account.v1.AccountService.RevokeAuthorizedApp:output_type -> plateau.iam.account.v1.RevokeAuthorizedAppResponse
+	23, // 42: plateau.iam.account.v1.AccountService.ListExternalIdentities:output_type -> plateau.iam.account.v1.ListExternalIdentitiesResponse
+	25, // 43: plateau.iam.account.v1.AccountService.UnlinkExternalIdentity:output_type -> plateau.iam.account.v1.UnlinkExternalIdentityResponse
+	30, // [30:44] is the sub-list for method output_type
+	16, // [16:30] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_plateau_iam_account_v1_account_proto_init() }
@@ -1351,7 +1815,7 @@ func file_plateau_iam_account_v1_account_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_iam_account_v1_account_proto_rawDesc), len(file_plateau_iam_account_v1_account_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   23,
+			NumMessages:   30,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

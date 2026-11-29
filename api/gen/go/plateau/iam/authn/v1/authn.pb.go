@@ -7,7 +7,8 @@
 package iamauthnv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+	v11 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -33,13 +34,15 @@ const (
 type AuthnErrorReason int32
 
 const (
-	AuthnErrorReason_AUTHN_ERROR_REASON_UNSPECIFIED          AuthnErrorReason = 0
-	AuthnErrorReason_AUTHN_ERROR_REASON_INVALID_CREDENTIALS  AuthnErrorReason = 1
-	AuthnErrorReason_AUTHN_ERROR_REASON_FLOW_NOT_FOUND       AuthnErrorReason = 2
-	AuthnErrorReason_AUTHN_ERROR_REASON_FLOW_EXPIRED         AuthnErrorReason = 3
-	AuthnErrorReason_AUTHN_ERROR_REASON_FLOW_INVALIDATED     AuthnErrorReason = 4
-	AuthnErrorReason_AUTHN_ERROR_REASON_INVALID_PASSWORD     AuthnErrorReason = 5
-	AuthnErrorReason_AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID AuthnErrorReason = 6
+	AuthnErrorReason_AUTHN_ERROR_REASON_UNSPECIFIED                AuthnErrorReason = 0
+	AuthnErrorReason_AUTHN_ERROR_REASON_INVALID_CREDENTIALS        AuthnErrorReason = 1
+	AuthnErrorReason_AUTHN_ERROR_REASON_FLOW_NOT_FOUND             AuthnErrorReason = 2
+	AuthnErrorReason_AUTHN_ERROR_REASON_FLOW_EXPIRED               AuthnErrorReason = 3
+	AuthnErrorReason_AUTHN_ERROR_REASON_FLOW_INVALIDATED           AuthnErrorReason = 4
+	AuthnErrorReason_AUTHN_ERROR_REASON_INVALID_PASSWORD           AuthnErrorReason = 5
+	AuthnErrorReason_AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID       AuthnErrorReason = 6
+	AuthnErrorReason_AUTHN_ERROR_REASON_IDP_UNAVAILABLE            AuthnErrorReason = 7
+	AuthnErrorReason_AUTHN_ERROR_REASON_IDP_LINK_PASSWORD_REQUIRED AuthnErrorReason = 8
 )
 
 // Enum value maps for AuthnErrorReason.
@@ -52,15 +55,19 @@ var (
 		4: "AUTHN_ERROR_REASON_FLOW_INVALIDATED",
 		5: "AUTHN_ERROR_REASON_INVALID_PASSWORD",
 		6: "AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID",
+		7: "AUTHN_ERROR_REASON_IDP_UNAVAILABLE",
+		8: "AUTHN_ERROR_REASON_IDP_LINK_PASSWORD_REQUIRED",
 	}
 	AuthnErrorReason_value = map[string]int32{
-		"AUTHN_ERROR_REASON_UNSPECIFIED":          0,
-		"AUTHN_ERROR_REASON_INVALID_CREDENTIALS":  1,
-		"AUTHN_ERROR_REASON_FLOW_NOT_FOUND":       2,
-		"AUTHN_ERROR_REASON_FLOW_EXPIRED":         3,
-		"AUTHN_ERROR_REASON_FLOW_INVALIDATED":     4,
-		"AUTHN_ERROR_REASON_INVALID_PASSWORD":     5,
-		"AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID": 6,
+		"AUTHN_ERROR_REASON_UNSPECIFIED":                0,
+		"AUTHN_ERROR_REASON_INVALID_CREDENTIALS":        1,
+		"AUTHN_ERROR_REASON_FLOW_NOT_FOUND":             2,
+		"AUTHN_ERROR_REASON_FLOW_EXPIRED":               3,
+		"AUTHN_ERROR_REASON_FLOW_INVALIDATED":           4,
+		"AUTHN_ERROR_REASON_INVALID_PASSWORD":           5,
+		"AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID":       6,
+		"AUTHN_ERROR_REASON_IDP_UNAVAILABLE":            7,
+		"AUTHN_ERROR_REASON_IDP_LINK_PASSWORD_REQUIRED": 8,
 	}
 )
 
@@ -95,10 +102,11 @@ func (AuthnErrorReason) EnumDescriptor() ([]byte, []int) {
 type AuthFlowState int32
 
 const (
-	AuthFlowState_AUTH_FLOW_STATE_UNSPECIFIED     AuthFlowState = 0
-	AuthFlowState_AUTH_FLOW_STATE_AUTHENTICATE    AuthFlowState = 1
-	AuthFlowState_AUTH_FLOW_STATE_REQUIRED_ACTION AuthFlowState = 2
-	AuthFlowState_AUTH_FLOW_STATE_COMPLETED       AuthFlowState = 3
+	AuthFlowState_AUTH_FLOW_STATE_UNSPECIFIED      AuthFlowState = 0
+	AuthFlowState_AUTH_FLOW_STATE_AUTHENTICATE     AuthFlowState = 1
+	AuthFlowState_AUTH_FLOW_STATE_REQUIRED_ACTION  AuthFlowState = 2
+	AuthFlowState_AUTH_FLOW_STATE_COMPLETED        AuthFlowState = 3
+	AuthFlowState_AUTH_FLOW_STATE_CONFIRM_IDP_LINK AuthFlowState = 4
 )
 
 // Enum value maps for AuthFlowState.
@@ -108,12 +116,14 @@ var (
 		1: "AUTH_FLOW_STATE_AUTHENTICATE",
 		2: "AUTH_FLOW_STATE_REQUIRED_ACTION",
 		3: "AUTH_FLOW_STATE_COMPLETED",
+		4: "AUTH_FLOW_STATE_CONFIRM_IDP_LINK",
 	}
 	AuthFlowState_value = map[string]int32{
-		"AUTH_FLOW_STATE_UNSPECIFIED":     0,
-		"AUTH_FLOW_STATE_AUTHENTICATE":    1,
-		"AUTH_FLOW_STATE_REQUIRED_ACTION": 2,
-		"AUTH_FLOW_STATE_COMPLETED":       3,
+		"AUTH_FLOW_STATE_UNSPECIFIED":      0,
+		"AUTH_FLOW_STATE_AUTHENTICATE":     1,
+		"AUTH_FLOW_STATE_REQUIRED_ACTION":  2,
+		"AUTH_FLOW_STATE_COMPLETED":        3,
+		"AUTH_FLOW_STATE_CONFIRM_IDP_LINK": 4,
 	}
 )
 
@@ -252,16 +262,162 @@ func (x *AuthFlowOidcContext) GetLogoUri() string {
 	return ""
 }
 
+// ExternalIdentityProvider exposes public display metadata for an active external identity provider.
+type ExternalIdentityProvider struct {
+	state           protoimpl.MessageState      `protogen:"open.v1"`
+	IdpId           string                      `protobuf:"bytes,1,opt,name=idp_id,json=idpId,proto3" json:"idp_id,omitempty"`
+	DisplayName     string                      `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Template        v1.IdentityProviderTemplate `protobuf:"varint,3,opt,name=template,proto3,enum=plateau.iam.idp.v1.IdentityProviderTemplate" json:"template,omitempty"`
+	LogoUri         string                      `protobuf:"bytes,4,opt,name=logo_uri,json=logoUri,proto3" json:"logo_uri,omitempty"`
+	AllowAutoSignup bool                        `protobuf:"varint,5,opt,name=allow_auto_signup,json=allowAutoSignup,proto3" json:"allow_auto_signup,omitempty"`
+	unknownFields   protoimpl.UnknownFields
+	sizeCache       protoimpl.SizeCache
+}
+
+func (x *ExternalIdentityProvider) Reset() {
+	*x = ExternalIdentityProvider{}
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ExternalIdentityProvider) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ExternalIdentityProvider) ProtoMessage() {}
+
+func (x *ExternalIdentityProvider) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ExternalIdentityProvider.ProtoReflect.Descriptor instead.
+func (*ExternalIdentityProvider) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *ExternalIdentityProvider) GetIdpId() string {
+	if x != nil {
+		return x.IdpId
+	}
+	return ""
+}
+
+func (x *ExternalIdentityProvider) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *ExternalIdentityProvider) GetTemplate() v1.IdentityProviderTemplate {
+	if x != nil {
+		return x.Template
+	}
+	return v1.IdentityProviderTemplate(0)
+}
+
+func (x *ExternalIdentityProvider) GetLogoUri() string {
+	if x != nil {
+		return x.LogoUri
+	}
+	return ""
+}
+
+func (x *ExternalIdentityProvider) GetAllowAutoSignup() bool {
+	if x != nil {
+		return x.AllowAutoSignup
+	}
+	return false
+}
+
+// PendingIdpLinkContext describes an external identity awaiting local password confirmation.
+type PendingIdpLinkContext struct {
+	state         protoimpl.MessageState      `protogen:"open.v1"`
+	IdpId         string                      `protobuf:"bytes,1,opt,name=idp_id,json=idpId,proto3" json:"idp_id,omitempty"`
+	DisplayName   string                      `protobuf:"bytes,2,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	Template      v1.IdentityProviderTemplate `protobuf:"varint,3,opt,name=template,proto3,enum=plateau.iam.idp.v1.IdentityProviderTemplate" json:"template,omitempty"`
+	LogoUri       string                      `protobuf:"bytes,4,opt,name=logo_uri,json=logoUri,proto3" json:"logo_uri,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PendingIdpLinkContext) Reset() {
+	*x = PendingIdpLinkContext{}
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PendingIdpLinkContext) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PendingIdpLinkContext) ProtoMessage() {}
+
+func (x *PendingIdpLinkContext) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PendingIdpLinkContext.ProtoReflect.Descriptor instead.
+func (*PendingIdpLinkContext) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PendingIdpLinkContext) GetIdpId() string {
+	if x != nil {
+		return x.IdpId
+	}
+	return ""
+}
+
+func (x *PendingIdpLinkContext) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *PendingIdpLinkContext) GetTemplate() v1.IdentityProviderTemplate {
+	if x != nil {
+		return x.Template
+	}
+	return v1.IdentityProviderTemplate(0)
+}
+
+func (x *PendingIdpLinkContext) GetLogoUri() string {
+	if x != nil {
+		return x.LogoUri
+	}
+	return ""
+}
+
 // AuthFlow is the client-facing snapshot of a browser-bound authentication flow.
 type AuthFlow struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
 	// Opaque flow identifier; empty when CreateAuthFlow short-circuits on an existing login session.
-	FlowId                   string                  `protobuf:"bytes,1,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
-	State                    AuthFlowState           `protobuf:"varint,2,opt,name=state,proto3,enum=plateau.iam.authn.v1.AuthFlowState" json:"state,omitempty"`
-	AvailableMethods         []AuthFactorMethod      `protobuf:"varint,3,rep,packed,name=available_methods,json=availableMethods,proto3,enum=plateau.iam.authn.v1.AuthFactorMethod" json:"available_methods,omitempty"`
-	CompletedAmr             []string                `protobuf:"bytes,4,rep,name=completed_amr,json=completedAmr,proto3" json:"completed_amr,omitempty"`
-	RemainingRequiredActions []v1.UserRequiredAction `protobuf:"varint,5,rep,packed,name=remaining_required_actions,json=remainingRequiredActions,proto3,enum=plateau.iam.user.v1.UserRequiredAction" json:"remaining_required_actions,omitempty"`
-	NextRequiredAction       v1.UserRequiredAction   `protobuf:"varint,6,opt,name=next_required_action,json=nextRequiredAction,proto3,enum=plateau.iam.user.v1.UserRequiredAction" json:"next_required_action,omitempty"`
+	FlowId                   string                   `protobuf:"bytes,1,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
+	State                    AuthFlowState            `protobuf:"varint,2,opt,name=state,proto3,enum=plateau.iam.authn.v1.AuthFlowState" json:"state,omitempty"`
+	AvailableMethods         []AuthFactorMethod       `protobuf:"varint,3,rep,packed,name=available_methods,json=availableMethods,proto3,enum=plateau.iam.authn.v1.AuthFactorMethod" json:"available_methods,omitempty"`
+	CompletedAmr             []string                 `protobuf:"bytes,4,rep,name=completed_amr,json=completedAmr,proto3" json:"completed_amr,omitempty"`
+	RemainingRequiredActions []v11.UserRequiredAction `protobuf:"varint,5,rep,packed,name=remaining_required_actions,json=remainingRequiredActions,proto3,enum=plateau.iam.user.v1.UserRequiredAction" json:"remaining_required_actions,omitempty"`
+	NextRequiredAction       v11.UserRequiredAction   `protobuf:"varint,6,opt,name=next_required_action,json=nextRequiredAction,proto3,enum=plateau.iam.user.v1.UserRequiredAction" json:"next_required_action,omitempty"`
 	// Read-only display email populated only after primary authentication succeeds.
 	Email           string                 `protobuf:"bytes,7,opt,name=email,proto3" json:"email,omitempty"`
 	Oidc            *AuthFlowOidcContext   `protobuf:"bytes,8,opt,name=oidc,proto3" json:"oidc,omitempty"`
@@ -270,14 +426,18 @@ type AuthFlow struct {
 	// Relative browser continuation target populated only when state is COMPLETED.
 	ContinueUrl string `protobuf:"bytes,11,opt,name=continue_url,json=continueUrl,proto3" json:"continue_url,omitempty"`
 	// Authenticated user snapshot populated only when state is COMPLETED.
-	User          *v1.User `protobuf:"bytes,12,opt,name=user,proto3" json:"user,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	User *v11.User `protobuf:"bytes,12,opt,name=user,proto3" json:"user,omitempty"`
+	// Active external identity providers available during primary authentication.
+	IdentityProviders []*ExternalIdentityProvider `protobuf:"bytes,13,rep,name=identity_providers,json=identityProviders,proto3" json:"identity_providers,omitempty"`
+	// Populated when state is CONFIRM_IDP_LINK.
+	PendingIdpLink *PendingIdpLinkContext `protobuf:"bytes,14,opt,name=pending_idp_link,json=pendingIdpLink,proto3" json:"pending_idp_link,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *AuthFlow) Reset() {
 	*x = AuthFlow{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[1]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -289,7 +449,7 @@ func (x *AuthFlow) String() string {
 func (*AuthFlow) ProtoMessage() {}
 
 func (x *AuthFlow) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[1]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -302,7 +462,7 @@ func (x *AuthFlow) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthFlow.ProtoReflect.Descriptor instead.
 func (*AuthFlow) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{1}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *AuthFlow) GetFlowId() string {
@@ -333,18 +493,18 @@ func (x *AuthFlow) GetCompletedAmr() []string {
 	return nil
 }
 
-func (x *AuthFlow) GetRemainingRequiredActions() []v1.UserRequiredAction {
+func (x *AuthFlow) GetRemainingRequiredActions() []v11.UserRequiredAction {
 	if x != nil {
 		return x.RemainingRequiredActions
 	}
 	return nil
 }
 
-func (x *AuthFlow) GetNextRequiredAction() v1.UserRequiredAction {
+func (x *AuthFlow) GetNextRequiredAction() v11.UserRequiredAction {
 	if x != nil {
 		return x.NextRequiredAction
 	}
-	return v1.UserRequiredAction(0)
+	return v11.UserRequiredAction(0)
 }
 
 func (x *AuthFlow) GetEmail() string {
@@ -382,9 +542,23 @@ func (x *AuthFlow) GetContinueUrl() string {
 	return ""
 }
 
-func (x *AuthFlow) GetUser() *v1.User {
+func (x *AuthFlow) GetUser() *v11.User {
 	if x != nil {
 		return x.User
+	}
+	return nil
+}
+
+func (x *AuthFlow) GetIdentityProviders() []*ExternalIdentityProvider {
+	if x != nil {
+		return x.IdentityProviders
+	}
+	return nil
+}
+
+func (x *AuthFlow) GetPendingIdpLink() *PendingIdpLinkContext {
+	if x != nil {
+		return x.PendingIdpLink
 	}
 	return nil
 }
@@ -398,7 +572,7 @@ type CreateAuthFlowRequest struct {
 
 func (x *CreateAuthFlowRequest) Reset() {
 	*x = CreateAuthFlowRequest{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[2]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -410,7 +584,7 @@ func (x *CreateAuthFlowRequest) String() string {
 func (*CreateAuthFlowRequest) ProtoMessage() {}
 
 func (x *CreateAuthFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[2]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -423,7 +597,7 @@ func (x *CreateAuthFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAuthFlowRequest.ProtoReflect.Descriptor instead.
 func (*CreateAuthFlowRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{2}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CreateAuthFlowRequest) GetOidcRequestId() string {
@@ -442,7 +616,7 @@ type CreateAuthFlowResponse struct {
 
 func (x *CreateAuthFlowResponse) Reset() {
 	*x = CreateAuthFlowResponse{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[3]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -454,7 +628,7 @@ func (x *CreateAuthFlowResponse) String() string {
 func (*CreateAuthFlowResponse) ProtoMessage() {}
 
 func (x *CreateAuthFlowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[3]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -467,7 +641,7 @@ func (x *CreateAuthFlowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateAuthFlowResponse.ProtoReflect.Descriptor instead.
 func (*CreateAuthFlowResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{3}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *CreateAuthFlowResponse) GetFlow() *AuthFlow {
@@ -486,7 +660,7 @@ type GetAuthFlowRequest struct {
 
 func (x *GetAuthFlowRequest) Reset() {
 	*x = GetAuthFlowRequest{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[4]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -498,7 +672,7 @@ func (x *GetAuthFlowRequest) String() string {
 func (*GetAuthFlowRequest) ProtoMessage() {}
 
 func (x *GetAuthFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[4]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -511,7 +685,7 @@ func (x *GetAuthFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAuthFlowRequest.ProtoReflect.Descriptor instead.
 func (*GetAuthFlowRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{4}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *GetAuthFlowRequest) GetFlowId() string {
@@ -530,7 +704,7 @@ type GetAuthFlowResponse struct {
 
 func (x *GetAuthFlowResponse) Reset() {
 	*x = GetAuthFlowResponse{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[5]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -542,7 +716,7 @@ func (x *GetAuthFlowResponse) String() string {
 func (*GetAuthFlowResponse) ProtoMessage() {}
 
 func (x *GetAuthFlowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[5]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -555,7 +729,7 @@ func (x *GetAuthFlowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetAuthFlowResponse.ProtoReflect.Descriptor instead.
 func (*GetAuthFlowResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{5}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *GetAuthFlowResponse) GetFlow() *AuthFlow {
@@ -578,7 +752,7 @@ type SubmitPasswordRequest struct {
 
 func (x *SubmitPasswordRequest) Reset() {
 	*x = SubmitPasswordRequest{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[6]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -590,7 +764,7 @@ func (x *SubmitPasswordRequest) String() string {
 func (*SubmitPasswordRequest) ProtoMessage() {}
 
 func (x *SubmitPasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[6]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -603,7 +777,7 @@ func (x *SubmitPasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitPasswordRequest.ProtoReflect.Descriptor instead.
 func (*SubmitPasswordRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{6}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *SubmitPasswordRequest) GetFlowId() string {
@@ -636,7 +810,7 @@ type SubmitPasswordResponse struct {
 
 func (x *SubmitPasswordResponse) Reset() {
 	*x = SubmitPasswordResponse{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[7]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -648,7 +822,7 @@ func (x *SubmitPasswordResponse) String() string {
 func (*SubmitPasswordResponse) ProtoMessage() {}
 
 func (x *SubmitPasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[7]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -661,7 +835,7 @@ func (x *SubmitPasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitPasswordResponse.ProtoReflect.Descriptor instead.
 func (*SubmitPasswordResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{7}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *SubmitPasswordResponse) GetFlow() *AuthFlow {
@@ -682,7 +856,7 @@ type CompleteUpdatePasswordRequest struct {
 
 func (x *CompleteUpdatePasswordRequest) Reset() {
 	*x = CompleteUpdatePasswordRequest{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[8]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -694,7 +868,7 @@ func (x *CompleteUpdatePasswordRequest) String() string {
 func (*CompleteUpdatePasswordRequest) ProtoMessage() {}
 
 func (x *CompleteUpdatePasswordRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[8]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -707,7 +881,7 @@ func (x *CompleteUpdatePasswordRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteUpdatePasswordRequest.ProtoReflect.Descriptor instead.
 func (*CompleteUpdatePasswordRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{8}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CompleteUpdatePasswordRequest) GetFlowId() string {
@@ -733,7 +907,7 @@ type CompleteUpdatePasswordResponse struct {
 
 func (x *CompleteUpdatePasswordResponse) Reset() {
 	*x = CompleteUpdatePasswordResponse{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[9]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -745,7 +919,7 @@ func (x *CompleteUpdatePasswordResponse) String() string {
 func (*CompleteUpdatePasswordResponse) ProtoMessage() {}
 
 func (x *CompleteUpdatePasswordResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[9]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -758,7 +932,7 @@ func (x *CompleteUpdatePasswordResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CompleteUpdatePasswordResponse.ProtoReflect.Descriptor instead.
 func (*CompleteUpdatePasswordResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{9}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *CompleteUpdatePasswordResponse) GetFlow() *AuthFlow {
@@ -777,7 +951,7 @@ type ResetAuthFlowRequest struct {
 
 func (x *ResetAuthFlowRequest) Reset() {
 	*x = ResetAuthFlowRequest{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[10]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -789,7 +963,7 @@ func (x *ResetAuthFlowRequest) String() string {
 func (*ResetAuthFlowRequest) ProtoMessage() {}
 
 func (x *ResetAuthFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[10]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -802,7 +976,7 @@ func (x *ResetAuthFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetAuthFlowRequest.ProtoReflect.Descriptor instead.
 func (*ResetAuthFlowRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{10}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *ResetAuthFlowRequest) GetFlowId() string {
@@ -821,7 +995,7 @@ type ResetAuthFlowResponse struct {
 
 func (x *ResetAuthFlowResponse) Reset() {
 	*x = ResetAuthFlowResponse{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[11]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -833,7 +1007,7 @@ func (x *ResetAuthFlowResponse) String() string {
 func (*ResetAuthFlowResponse) ProtoMessage() {}
 
 func (x *ResetAuthFlowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[11]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -846,7 +1020,7 @@ func (x *ResetAuthFlowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ResetAuthFlowResponse.ProtoReflect.Descriptor instead.
 func (*ResetAuthFlowResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{11}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ResetAuthFlowResponse) GetFlow() *AuthFlow {
@@ -865,7 +1039,7 @@ type CancelAuthFlowRequest struct {
 
 func (x *CancelAuthFlowRequest) Reset() {
 	*x = CancelAuthFlowRequest{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[12]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -877,7 +1051,7 @@ func (x *CancelAuthFlowRequest) String() string {
 func (*CancelAuthFlowRequest) ProtoMessage() {}
 
 func (x *CancelAuthFlowRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[12]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -890,7 +1064,7 @@ func (x *CancelAuthFlowRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelAuthFlowRequest.ProtoReflect.Descriptor instead.
 func (*CancelAuthFlowRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{12}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CancelAuthFlowRequest) GetFlowId() string {
@@ -910,7 +1084,7 @@ type CancelAuthFlowResponse struct {
 
 func (x *CancelAuthFlowResponse) Reset() {
 	*x = CancelAuthFlowResponse{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[13]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -922,7 +1096,7 @@ func (x *CancelAuthFlowResponse) String() string {
 func (*CancelAuthFlowResponse) ProtoMessage() {}
 
 func (x *CancelAuthFlowResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[13]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -935,7 +1109,7 @@ func (x *CancelAuthFlowResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CancelAuthFlowResponse.ProtoReflect.Descriptor instead.
 func (*CancelAuthFlowResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{13}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *CancelAuthFlowResponse) GetRedirectUri() string {
@@ -961,7 +1135,7 @@ type ConsentView struct {
 
 func (x *ConsentView) Reset() {
 	*x = ConsentView{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[14]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -973,7 +1147,7 @@ func (x *ConsentView) String() string {
 func (*ConsentView) ProtoMessage() {}
 
 func (x *ConsentView) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[14]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -986,7 +1160,7 @@ func (x *ConsentView) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ConsentView.ProtoReflect.Descriptor instead.
 func (*ConsentView) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{14}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ConsentView) GetRequestId() string {
@@ -1047,7 +1221,7 @@ type GetConsentViewRequest struct {
 
 func (x *GetConsentViewRequest) Reset() {
 	*x = GetConsentViewRequest{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[15]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1059,7 +1233,7 @@ func (x *GetConsentViewRequest) String() string {
 func (*GetConsentViewRequest) ProtoMessage() {}
 
 func (x *GetConsentViewRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[15]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1072,7 +1246,7 @@ func (x *GetConsentViewRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConsentViewRequest.ProtoReflect.Descriptor instead.
 func (*GetConsentViewRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{15}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *GetConsentViewRequest) GetRequestId() string {
@@ -1091,7 +1265,7 @@ type GetConsentViewResponse struct {
 
 func (x *GetConsentViewResponse) Reset() {
 	*x = GetConsentViewResponse{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[16]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1103,7 +1277,7 @@ func (x *GetConsentViewResponse) String() string {
 func (*GetConsentViewResponse) ProtoMessage() {}
 
 func (x *GetConsentViewResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[16]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1116,7 +1290,7 @@ func (x *GetConsentViewResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetConsentViewResponse.ProtoReflect.Descriptor instead.
 func (*GetConsentViewResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{16}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *GetConsentViewResponse) GetConsent() *ConsentView {
@@ -1136,7 +1310,7 @@ type SubmitConsentDecisionRequest struct {
 
 func (x *SubmitConsentDecisionRequest) Reset() {
 	*x = SubmitConsentDecisionRequest{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[17]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1148,7 +1322,7 @@ func (x *SubmitConsentDecisionRequest) String() string {
 func (*SubmitConsentDecisionRequest) ProtoMessage() {}
 
 func (x *SubmitConsentDecisionRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[17]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1161,7 +1335,7 @@ func (x *SubmitConsentDecisionRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitConsentDecisionRequest.ProtoReflect.Descriptor instead.
 func (*SubmitConsentDecisionRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{17}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *SubmitConsentDecisionRequest) GetRequestId() string {
@@ -1188,7 +1362,7 @@ type SubmitConsentDecisionResponse struct {
 
 func (x *SubmitConsentDecisionResponse) Reset() {
 	*x = SubmitConsentDecisionResponse{}
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[18]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1200,7 +1374,7 @@ func (x *SubmitConsentDecisionResponse) String() string {
 func (*SubmitConsentDecisionResponse) ProtoMessage() {}
 
 func (x *SubmitConsentDecisionResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[18]
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1213,7 +1387,7 @@ func (x *SubmitConsentDecisionResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use SubmitConsentDecisionResponse.ProtoReflect.Descriptor instead.
 func (*SubmitConsentDecisionResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{18}
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *SubmitConsentDecisionResponse) GetRedirectUri() string {
@@ -1223,16 +1397,203 @@ func (x *SubmitConsentDecisionResponse) GetRedirectUri() string {
 	return ""
 }
 
+type ListPublicIdentityProvidersRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListPublicIdentityProvidersRequest) Reset() {
+	*x = ListPublicIdentityProvidersRequest{}
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[21]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPublicIdentityProvidersRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPublicIdentityProvidersRequest) ProtoMessage() {}
+
+func (x *ListPublicIdentityProvidersRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[21]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPublicIdentityProvidersRequest.ProtoReflect.Descriptor instead.
+func (*ListPublicIdentityProvidersRequest) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{21}
+}
+
+type ListPublicIdentityProvidersResponse struct {
+	state             protoimpl.MessageState      `protogen:"open.v1"`
+	IdentityProviders []*ExternalIdentityProvider `protobuf:"bytes,1,rep,name=identity_providers,json=identityProviders,proto3" json:"identity_providers,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *ListPublicIdentityProvidersResponse) Reset() {
+	*x = ListPublicIdentityProvidersResponse{}
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[22]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListPublicIdentityProvidersResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListPublicIdentityProvidersResponse) ProtoMessage() {}
+
+func (x *ListPublicIdentityProvidersResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[22]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListPublicIdentityProvidersResponse.ProtoReflect.Descriptor instead.
+func (*ListPublicIdentityProvidersResponse) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{22}
+}
+
+func (x *ListPublicIdentityProvidersResponse) GetIdentityProviders() []*ExternalIdentityProvider {
+	if x != nil {
+		return x.IdentityProviders
+	}
+	return nil
+}
+
+type ConfirmIdpLinkRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	FlowId        string                 `protobuf:"bytes,1,opt,name=flow_id,json=flowId,proto3" json:"flow_id,omitempty"`
+	Password      string                 `protobuf:"bytes,2,opt,name=password,proto3" json:"password,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmIdpLinkRequest) Reset() {
+	*x = ConfirmIdpLinkRequest{}
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[23]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmIdpLinkRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmIdpLinkRequest) ProtoMessage() {}
+
+func (x *ConfirmIdpLinkRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[23]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmIdpLinkRequest.ProtoReflect.Descriptor instead.
+func (*ConfirmIdpLinkRequest) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{23}
+}
+
+func (x *ConfirmIdpLinkRequest) GetFlowId() string {
+	if x != nil {
+		return x.FlowId
+	}
+	return ""
+}
+
+func (x *ConfirmIdpLinkRequest) GetPassword() string {
+	if x != nil {
+		return x.Password
+	}
+	return ""
+}
+
+type ConfirmIdpLinkResponse struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Flow          *AuthFlow              `protobuf:"bytes,1,opt,name=flow,proto3" json:"flow,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ConfirmIdpLinkResponse) Reset() {
+	*x = ConfirmIdpLinkResponse{}
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[24]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ConfirmIdpLinkResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ConfirmIdpLinkResponse) ProtoMessage() {}
+
+func (x *ConfirmIdpLinkResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_iam_authn_v1_authn_proto_msgTypes[24]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ConfirmIdpLinkResponse.ProtoReflect.Descriptor instead.
+func (*ConfirmIdpLinkResponse) Descriptor() ([]byte, []int) {
+	return file_plateau_iam_authn_v1_authn_proto_rawDescGZIP(), []int{24}
+}
+
+func (x *ConfirmIdpLinkResponse) GetFlow() *AuthFlow {
+	if x != nil {
+		return x.Flow
+	}
+	return nil
+}
+
 var File_plateau_iam_authn_v1_authn_proto protoreflect.FileDescriptor
 
 const file_plateau_iam_authn_v1_authn_proto_rawDesc = "" +
 	"\n" +
-	" plateau/iam/authn/v1/authn.proto\x12\x14plateau.iam.authn.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\x80\x01\n" +
+	" plateau/iam/authn/v1/authn.proto\x12\x14plateau.iam.authn.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cplateau/iam/idp/v1/idp.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\x80\x01\n" +
 	"\x13AuthFlowOidcContext\x12!\n" +
 	"\tclient_id\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\bclientId\x12%\n" +
 	"\vclient_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\n" +
 	"clientName\x12\x1f\n" +
-	"\blogo_uri\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\alogoUri\"\x90\x06\n" +
+	"\blogo_uri\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\alogoUri\"\x83\x02\n" +
+	"\x18ExternalIdentityProvider\x12\x1b\n" +
+	"\x06idp_id\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\x05idpId\x12'\n" +
+	"\fdisplay_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\vdisplayName\x12N\n" +
+	"\btemplate\x18\x03 \x01(\x0e2,.plateau.iam.idp.v1.IdentityProviderTemplateB\x04\xe2A\x01\x03R\btemplate\x12\x1f\n" +
+	"\blogo_uri\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\alogoUri\x120\n" +
+	"\x11allow_auto_signup\x18\x05 \x01(\bB\x04\xe2A\x01\x03R\x0fallowAutoSignup\"\xce\x01\n" +
+	"\x15PendingIdpLinkContext\x12\x1b\n" +
+	"\x06idp_id\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\x05idpId\x12'\n" +
+	"\fdisplay_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\vdisplayName\x12N\n" +
+	"\btemplate\x18\x03 \x01(\x0e2,.plateau.iam.idp.v1.IdentityProviderTemplateB\x04\xe2A\x01\x03R\btemplate\x12\x1f\n" +
+	"\blogo_uri\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\alogoUri\"\xd2\a\n" +
 	"\bAuthFlow\x12\x1d\n" +
 	"\aflow_id\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\x06flowId\x12?\n" +
 	"\x05state\x18\x02 \x01(\x0e2#.plateau.iam.authn.v1.AuthFlowStateB\x04\xe2A\x01\x03R\x05state\x12Y\n" +
@@ -1246,7 +1607,9 @@ const file_plateau_iam_authn_v1_authn_proto_rawDesc = "" +
 	"\x11step_expires_time\x18\n" +
 	" \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\x0fstepExpiresTime\x12'\n" +
 	"\fcontinue_url\x18\v \x01(\tB\x04\xe2A\x01\x03R\vcontinueUrl\x123\n" +
-	"\x04user\x18\f \x01(\v2\x19.plateau.iam.user.v1.UserB\x04\xe2A\x01\x03R\x04user\"E\n" +
+	"\x04user\x18\f \x01(\v2\x19.plateau.iam.user.v1.UserB\x04\xe2A\x01\x03R\x04user\x12c\n" +
+	"\x12identity_providers\x18\r \x03(\v2..plateau.iam.authn.v1.ExternalIdentityProviderB\x04\xe2A\x01\x03R\x11identityProviders\x12[\n" +
+	"\x10pending_idp_link\x18\x0e \x01(\v2+.plateau.iam.authn.v1.PendingIdpLinkContextB\x04\xe2A\x01\x03R\x0ependingIdpLink\"E\n" +
 	"\x15CreateAuthFlowRequest\x12,\n" +
 	"\x0foidc_request_id\x18\x01 \x01(\tB\x04\xe2A\x01\x01R\roidcRequestId\"L\n" +
 	"\x16CreateAuthFlowResponse\x122\n" +
@@ -1297,7 +1660,16 @@ const file_plateau_iam_authn_v1_authn_proto_rawDesc = "" +
 	"request_id\x18\x01 \x01(\tB\x04\xe2A\x01\x02R\trequestId\x12 \n" +
 	"\bapproved\x18\x02 \x01(\bB\x04\xe2A\x01\x01R\bapproved\"B\n" +
 	"\x1dSubmitConsentDecisionResponse\x12!\n" +
-	"\fredirect_uri\x18\x01 \x01(\tR\vredirectUri*\xde\x02\n" +
+	"\fredirect_uri\x18\x01 \x01(\tR\vredirectUri\"$\n" +
+	"\"ListPublicIdentityProvidersRequest\"\x84\x01\n" +
+	"#ListPublicIdentityProvidersResponse\x12]\n" +
+	"\x12identity_providers\x18\x01 \x03(\v2..plateau.iam.authn.v1.ExternalIdentityProviderR\x11identityProviders\"^\n" +
+	"\x15ConfirmIdpLinkRequest\x12\x1d\n" +
+	"\aflow_id\x18\x01 \x01(\tB\x04\xe2A\x01\x02R\x06flowId\x12&\n" +
+	"\bpassword\x18\x02 \x01(\tB\n" +
+	"\xe2A\x01\x02ڶ\x1a\x02z\x00R\bpassword\"L\n" +
+	"\x16ConfirmIdpLinkResponse\x122\n" +
+	"\x04flow\x18\x01 \x01(\v2\x1e.plateau.iam.authn.v1.AuthFlowR\x04flow*\xc7\x03\n" +
 	"\x10AuthnErrorReason\x12\"\n" +
 	"\x1eAUTHN_ERROR_REASON_UNSPECIFIED\x10\x00\x121\n" +
 	"&AUTHN_ERROR_REASON_INVALID_CREDENTIALS\x10\x01\x1a\x05\xa8\xd4\x18\x91\x03\x12,\n" +
@@ -1305,15 +1677,18 @@ const file_plateau_iam_authn_v1_authn_proto_rawDesc = "" +
 	"\x1fAUTHN_ERROR_REASON_FLOW_EXPIRED\x10\x03\x1a\x05\xa8\xd4\x18\x9a\x03\x12.\n" +
 	"#AUTHN_ERROR_REASON_FLOW_INVALIDATED\x10\x04\x1a\x05\xa8\xd4\x18\x99\x03\x12.\n" +
 	"#AUTHN_ERROR_REASON_INVALID_PASSWORD\x10\x05\x1a\x05\xa8\xd4\x18\x90\x03\x122\n" +
-	"'AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID\x10\x06\x1a\x05\xa8\xd4\x18\x90\x03\x1a\x05\xa0\xd4\x18\xf4\x03*\x96\x01\n" +
+	"'AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID\x10\x06\x1a\x05\xa8\xd4\x18\x90\x03\x12-\n" +
+	"\"AUTHN_ERROR_REASON_IDP_UNAVAILABLE\x10\a\x1a\x05\xa8\xd4\x18\xf7\x03\x128\n" +
+	"-AUTHN_ERROR_REASON_IDP_LINK_PASSWORD_REQUIRED\x10\b\x1a\x05\xa8\xd4\x18\x99\x03\x1a\x05\xa0\xd4\x18\xf4\x03*\xbc\x01\n" +
 	"\rAuthFlowState\x12\x1f\n" +
 	"\x1bAUTH_FLOW_STATE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cAUTH_FLOW_STATE_AUTHENTICATE\x10\x01\x12#\n" +
 	"\x1fAUTH_FLOW_STATE_REQUIRED_ACTION\x10\x02\x12\x1d\n" +
-	"\x19AUTH_FLOW_STATE_COMPLETED\x10\x03*W\n" +
+	"\x19AUTH_FLOW_STATE_COMPLETED\x10\x03\x12$\n" +
+	" AUTH_FLOW_STATE_CONFIRM_IDP_LINK\x10\x04*W\n" +
 	"\x10AuthFactorMethod\x12\"\n" +
 	"\x1eAUTH_FACTOR_METHOD_UNSPECIFIED\x10\x00\x12\x1f\n" +
-	"\x1bAUTH_FACTOR_METHOD_PASSWORD\x10\x012\xea\v\n" +
+	"\x1bAUTH_FACTOR_METHOD_PASSWORD\x10\x012\xf1\x0e\n" +
 	"\fAuthnService\x12\x91\x01\n" +
 	"\x0eCreateAuthFlow\x12+.plateau.iam.authn.v1.CreateAuthFlowRequest\x1a,.plateau.iam.authn.v1.CreateAuthFlowResponse\"$\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x18:\x01*\"\x13/v1/iam/authn/flows\x12\x99\x01\n" +
 	"\vGetAuthFlow\x12(.plateau.iam.authn.v1.GetAuthFlowRequest\x1a).plateau.iam.authn.v1.GetAuthFlowResponse\"5\xdaA\aflow_id\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1f\x12\x1d/v1/iam/authn/flows/{flow_id}\x12\xc5\x01\n" +
@@ -1323,7 +1698,9 @@ const file_plateau_iam_authn_v1_authn_proto_rawDesc = "" +
 	"\x0eCancelAuthFlow\x12+.plateau.iam.authn.v1.CancelAuthFlowRequest\x1a,.plateau.iam.authn.v1.CancelAuthFlowResponse\"A\xdaA\aflow_id\xa2\xbb\x18\x04\b\x02\x10\x01\x82\xd3\xe4\x93\x02):\x01*\"$/v1/iam/authn/flows/{flow_id}:cancel\x12\xb1\x01\n" +
 	"\x0eGetConsentView\x12+.plateau.iam.authn.v1.GetConsentViewRequest\x1a,.plateau.iam.authn.v1.GetConsentViewResponse\"D\xdaA\n" +
 	"request_id\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02%\x12#/v1/iam/authn/consents/{request_id}\x12\xdb\x01\n" +
-	"\x15SubmitConsentDecision\x122.plateau.iam.authn.v1.SubmitConsentDecisionRequest\x1a3.plateau.iam.authn.v1.SubmitConsentDecisionResponse\"Y\xdaA\x13request_id,approved\xa2\xbb\x18\x04\b\x02\x10\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02/:\x01*\"*/v1/iam/authn/consents/{request_id}:decide\x1a\f\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x01BKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1;iamauthnv1b\x06proto3"
+	"\x15SubmitConsentDecision\x122.plateau.iam.authn.v1.SubmitConsentDecisionRequest\x1a3.plateau.iam.authn.v1.SubmitConsentDecisionResponse\"Y\xdaA\x13request_id,approved\xa2\xbb\x18\x04\b\x02\x10\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02/:\x01*\"*/v1/iam/authn/consents/{request_id}:decide\x12\xc2\x01\n" +
+	"\x1bListPublicIdentityProviders\x128.plateau.iam.authn.v1.ListPublicIdentityProvidersRequest\x1a9.plateau.iam.authn.v1.ListPublicIdentityProvidersResponse\".\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\"\x12 /v1/iam/authn/identity-providers\x12\xbf\x01\n" +
+	"\x0eConfirmIdpLink\x12+.plateau.iam.authn.v1.ConfirmIdpLinkRequest\x1a,.plateau.iam.authn.v1.ConfirmIdpLinkResponse\"R\xdaA\x10flow_id,password\xa2\xbb\x18\x04\b\x02\x10\x01\x82\xd3\xe4\x93\x021:\x01*\",/v1/iam/authn/flows/{flow_id}:confirmIdpLink\x1a\f\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x01BKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1;iamauthnv1b\x06proto3"
 
 var (
 	file_plateau_iam_authn_v1_authn_proto_rawDescOnce sync.Once
@@ -1338,70 +1715,87 @@ func file_plateau_iam_authn_v1_authn_proto_rawDescGZIP() []byte {
 }
 
 var file_plateau_iam_authn_v1_authn_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_plateau_iam_authn_v1_authn_proto_msgTypes = make([]protoimpl.MessageInfo, 19)
+var file_plateau_iam_authn_v1_authn_proto_msgTypes = make([]protoimpl.MessageInfo, 25)
 var file_plateau_iam_authn_v1_authn_proto_goTypes = []any{
-	(AuthnErrorReason)(0),                  // 0: plateau.iam.authn.v1.AuthnErrorReason
-	(AuthFlowState)(0),                     // 1: plateau.iam.authn.v1.AuthFlowState
-	(AuthFactorMethod)(0),                  // 2: plateau.iam.authn.v1.AuthFactorMethod
-	(*AuthFlowOidcContext)(nil),            // 3: plateau.iam.authn.v1.AuthFlowOidcContext
-	(*AuthFlow)(nil),                       // 4: plateau.iam.authn.v1.AuthFlow
-	(*CreateAuthFlowRequest)(nil),          // 5: plateau.iam.authn.v1.CreateAuthFlowRequest
-	(*CreateAuthFlowResponse)(nil),         // 6: plateau.iam.authn.v1.CreateAuthFlowResponse
-	(*GetAuthFlowRequest)(nil),             // 7: plateau.iam.authn.v1.GetAuthFlowRequest
-	(*GetAuthFlowResponse)(nil),            // 8: plateau.iam.authn.v1.GetAuthFlowResponse
-	(*SubmitPasswordRequest)(nil),          // 9: plateau.iam.authn.v1.SubmitPasswordRequest
-	(*SubmitPasswordResponse)(nil),         // 10: plateau.iam.authn.v1.SubmitPasswordResponse
-	(*CompleteUpdatePasswordRequest)(nil),  // 11: plateau.iam.authn.v1.CompleteUpdatePasswordRequest
-	(*CompleteUpdatePasswordResponse)(nil), // 12: plateau.iam.authn.v1.CompleteUpdatePasswordResponse
-	(*ResetAuthFlowRequest)(nil),           // 13: plateau.iam.authn.v1.ResetAuthFlowRequest
-	(*ResetAuthFlowResponse)(nil),          // 14: plateau.iam.authn.v1.ResetAuthFlowResponse
-	(*CancelAuthFlowRequest)(nil),          // 15: plateau.iam.authn.v1.CancelAuthFlowRequest
-	(*CancelAuthFlowResponse)(nil),         // 16: plateau.iam.authn.v1.CancelAuthFlowResponse
-	(*ConsentView)(nil),                    // 17: plateau.iam.authn.v1.ConsentView
-	(*GetConsentViewRequest)(nil),          // 18: plateau.iam.authn.v1.GetConsentViewRequest
-	(*GetConsentViewResponse)(nil),         // 19: plateau.iam.authn.v1.GetConsentViewResponse
-	(*SubmitConsentDecisionRequest)(nil),   // 20: plateau.iam.authn.v1.SubmitConsentDecisionRequest
-	(*SubmitConsentDecisionResponse)(nil),  // 21: plateau.iam.authn.v1.SubmitConsentDecisionResponse
-	(v1.UserRequiredAction)(0),             // 22: plateau.iam.user.v1.UserRequiredAction
-	(*timestamppb.Timestamp)(nil),          // 23: google.protobuf.Timestamp
-	(*v1.User)(nil),                        // 24: plateau.iam.user.v1.User
+	(AuthnErrorReason)(0),                       // 0: plateau.iam.authn.v1.AuthnErrorReason
+	(AuthFlowState)(0),                          // 1: plateau.iam.authn.v1.AuthFlowState
+	(AuthFactorMethod)(0),                       // 2: plateau.iam.authn.v1.AuthFactorMethod
+	(*AuthFlowOidcContext)(nil),                 // 3: plateau.iam.authn.v1.AuthFlowOidcContext
+	(*ExternalIdentityProvider)(nil),            // 4: plateau.iam.authn.v1.ExternalIdentityProvider
+	(*PendingIdpLinkContext)(nil),               // 5: plateau.iam.authn.v1.PendingIdpLinkContext
+	(*AuthFlow)(nil),                            // 6: plateau.iam.authn.v1.AuthFlow
+	(*CreateAuthFlowRequest)(nil),               // 7: plateau.iam.authn.v1.CreateAuthFlowRequest
+	(*CreateAuthFlowResponse)(nil),              // 8: plateau.iam.authn.v1.CreateAuthFlowResponse
+	(*GetAuthFlowRequest)(nil),                  // 9: plateau.iam.authn.v1.GetAuthFlowRequest
+	(*GetAuthFlowResponse)(nil),                 // 10: plateau.iam.authn.v1.GetAuthFlowResponse
+	(*SubmitPasswordRequest)(nil),               // 11: plateau.iam.authn.v1.SubmitPasswordRequest
+	(*SubmitPasswordResponse)(nil),              // 12: plateau.iam.authn.v1.SubmitPasswordResponse
+	(*CompleteUpdatePasswordRequest)(nil),       // 13: plateau.iam.authn.v1.CompleteUpdatePasswordRequest
+	(*CompleteUpdatePasswordResponse)(nil),      // 14: plateau.iam.authn.v1.CompleteUpdatePasswordResponse
+	(*ResetAuthFlowRequest)(nil),                // 15: plateau.iam.authn.v1.ResetAuthFlowRequest
+	(*ResetAuthFlowResponse)(nil),               // 16: plateau.iam.authn.v1.ResetAuthFlowResponse
+	(*CancelAuthFlowRequest)(nil),               // 17: plateau.iam.authn.v1.CancelAuthFlowRequest
+	(*CancelAuthFlowResponse)(nil),              // 18: plateau.iam.authn.v1.CancelAuthFlowResponse
+	(*ConsentView)(nil),                         // 19: plateau.iam.authn.v1.ConsentView
+	(*GetConsentViewRequest)(nil),               // 20: plateau.iam.authn.v1.GetConsentViewRequest
+	(*GetConsentViewResponse)(nil),              // 21: plateau.iam.authn.v1.GetConsentViewResponse
+	(*SubmitConsentDecisionRequest)(nil),        // 22: plateau.iam.authn.v1.SubmitConsentDecisionRequest
+	(*SubmitConsentDecisionResponse)(nil),       // 23: plateau.iam.authn.v1.SubmitConsentDecisionResponse
+	(*ListPublicIdentityProvidersRequest)(nil),  // 24: plateau.iam.authn.v1.ListPublicIdentityProvidersRequest
+	(*ListPublicIdentityProvidersResponse)(nil), // 25: plateau.iam.authn.v1.ListPublicIdentityProvidersResponse
+	(*ConfirmIdpLinkRequest)(nil),               // 26: plateau.iam.authn.v1.ConfirmIdpLinkRequest
+	(*ConfirmIdpLinkResponse)(nil),              // 27: plateau.iam.authn.v1.ConfirmIdpLinkResponse
+	(v1.IdentityProviderTemplate)(0),            // 28: plateau.iam.idp.v1.IdentityProviderTemplate
+	(v11.UserRequiredAction)(0),                 // 29: plateau.iam.user.v1.UserRequiredAction
+	(*timestamppb.Timestamp)(nil),               // 30: google.protobuf.Timestamp
+	(*v11.User)(nil),                            // 31: plateau.iam.user.v1.User
 }
 var file_plateau_iam_authn_v1_authn_proto_depIdxs = []int32{
-	1,  // 0: plateau.iam.authn.v1.AuthFlow.state:type_name -> plateau.iam.authn.v1.AuthFlowState
-	2,  // 1: plateau.iam.authn.v1.AuthFlow.available_methods:type_name -> plateau.iam.authn.v1.AuthFactorMethod
-	22, // 2: plateau.iam.authn.v1.AuthFlow.remaining_required_actions:type_name -> plateau.iam.user.v1.UserRequiredAction
-	22, // 3: plateau.iam.authn.v1.AuthFlow.next_required_action:type_name -> plateau.iam.user.v1.UserRequiredAction
-	3,  // 4: plateau.iam.authn.v1.AuthFlow.oidc:type_name -> plateau.iam.authn.v1.AuthFlowOidcContext
-	23, // 5: plateau.iam.authn.v1.AuthFlow.expires_time:type_name -> google.protobuf.Timestamp
-	23, // 6: plateau.iam.authn.v1.AuthFlow.step_expires_time:type_name -> google.protobuf.Timestamp
-	24, // 7: plateau.iam.authn.v1.AuthFlow.user:type_name -> plateau.iam.user.v1.User
-	4,  // 8: plateau.iam.authn.v1.CreateAuthFlowResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
-	4,  // 9: plateau.iam.authn.v1.GetAuthFlowResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
-	4,  // 10: plateau.iam.authn.v1.SubmitPasswordResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
-	4,  // 11: plateau.iam.authn.v1.CompleteUpdatePasswordResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
-	4,  // 12: plateau.iam.authn.v1.ResetAuthFlowResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
-	17, // 13: plateau.iam.authn.v1.GetConsentViewResponse.consent:type_name -> plateau.iam.authn.v1.ConsentView
-	5,  // 14: plateau.iam.authn.v1.AuthnService.CreateAuthFlow:input_type -> plateau.iam.authn.v1.CreateAuthFlowRequest
-	7,  // 15: plateau.iam.authn.v1.AuthnService.GetAuthFlow:input_type -> plateau.iam.authn.v1.GetAuthFlowRequest
-	9,  // 16: plateau.iam.authn.v1.AuthnService.SubmitPassword:input_type -> plateau.iam.authn.v1.SubmitPasswordRequest
-	11, // 17: plateau.iam.authn.v1.AuthnService.CompleteUpdatePassword:input_type -> plateau.iam.authn.v1.CompleteUpdatePasswordRequest
-	13, // 18: plateau.iam.authn.v1.AuthnService.ResetAuthFlow:input_type -> plateau.iam.authn.v1.ResetAuthFlowRequest
-	15, // 19: plateau.iam.authn.v1.AuthnService.CancelAuthFlow:input_type -> plateau.iam.authn.v1.CancelAuthFlowRequest
-	18, // 20: plateau.iam.authn.v1.AuthnService.GetConsentView:input_type -> plateau.iam.authn.v1.GetConsentViewRequest
-	20, // 21: plateau.iam.authn.v1.AuthnService.SubmitConsentDecision:input_type -> plateau.iam.authn.v1.SubmitConsentDecisionRequest
-	6,  // 22: plateau.iam.authn.v1.AuthnService.CreateAuthFlow:output_type -> plateau.iam.authn.v1.CreateAuthFlowResponse
-	8,  // 23: plateau.iam.authn.v1.AuthnService.GetAuthFlow:output_type -> plateau.iam.authn.v1.GetAuthFlowResponse
-	10, // 24: plateau.iam.authn.v1.AuthnService.SubmitPassword:output_type -> plateau.iam.authn.v1.SubmitPasswordResponse
-	12, // 25: plateau.iam.authn.v1.AuthnService.CompleteUpdatePassword:output_type -> plateau.iam.authn.v1.CompleteUpdatePasswordResponse
-	14, // 26: plateau.iam.authn.v1.AuthnService.ResetAuthFlow:output_type -> plateau.iam.authn.v1.ResetAuthFlowResponse
-	16, // 27: plateau.iam.authn.v1.AuthnService.CancelAuthFlow:output_type -> plateau.iam.authn.v1.CancelAuthFlowResponse
-	19, // 28: plateau.iam.authn.v1.AuthnService.GetConsentView:output_type -> plateau.iam.authn.v1.GetConsentViewResponse
-	21, // 29: plateau.iam.authn.v1.AuthnService.SubmitConsentDecision:output_type -> plateau.iam.authn.v1.SubmitConsentDecisionResponse
-	22, // [22:30] is the sub-list for method output_type
-	14, // [14:22] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	28, // 0: plateau.iam.authn.v1.ExternalIdentityProvider.template:type_name -> plateau.iam.idp.v1.IdentityProviderTemplate
+	28, // 1: plateau.iam.authn.v1.PendingIdpLinkContext.template:type_name -> plateau.iam.idp.v1.IdentityProviderTemplate
+	1,  // 2: plateau.iam.authn.v1.AuthFlow.state:type_name -> plateau.iam.authn.v1.AuthFlowState
+	2,  // 3: plateau.iam.authn.v1.AuthFlow.available_methods:type_name -> plateau.iam.authn.v1.AuthFactorMethod
+	29, // 4: plateau.iam.authn.v1.AuthFlow.remaining_required_actions:type_name -> plateau.iam.user.v1.UserRequiredAction
+	29, // 5: plateau.iam.authn.v1.AuthFlow.next_required_action:type_name -> plateau.iam.user.v1.UserRequiredAction
+	3,  // 6: plateau.iam.authn.v1.AuthFlow.oidc:type_name -> plateau.iam.authn.v1.AuthFlowOidcContext
+	30, // 7: plateau.iam.authn.v1.AuthFlow.expires_time:type_name -> google.protobuf.Timestamp
+	30, // 8: plateau.iam.authn.v1.AuthFlow.step_expires_time:type_name -> google.protobuf.Timestamp
+	31, // 9: plateau.iam.authn.v1.AuthFlow.user:type_name -> plateau.iam.user.v1.User
+	4,  // 10: plateau.iam.authn.v1.AuthFlow.identity_providers:type_name -> plateau.iam.authn.v1.ExternalIdentityProvider
+	5,  // 11: plateau.iam.authn.v1.AuthFlow.pending_idp_link:type_name -> plateau.iam.authn.v1.PendingIdpLinkContext
+	6,  // 12: plateau.iam.authn.v1.CreateAuthFlowResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
+	6,  // 13: plateau.iam.authn.v1.GetAuthFlowResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
+	6,  // 14: plateau.iam.authn.v1.SubmitPasswordResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
+	6,  // 15: plateau.iam.authn.v1.CompleteUpdatePasswordResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
+	6,  // 16: plateau.iam.authn.v1.ResetAuthFlowResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
+	19, // 17: plateau.iam.authn.v1.GetConsentViewResponse.consent:type_name -> plateau.iam.authn.v1.ConsentView
+	4,  // 18: plateau.iam.authn.v1.ListPublicIdentityProvidersResponse.identity_providers:type_name -> plateau.iam.authn.v1.ExternalIdentityProvider
+	6,  // 19: plateau.iam.authn.v1.ConfirmIdpLinkResponse.flow:type_name -> plateau.iam.authn.v1.AuthFlow
+	7,  // 20: plateau.iam.authn.v1.AuthnService.CreateAuthFlow:input_type -> plateau.iam.authn.v1.CreateAuthFlowRequest
+	9,  // 21: plateau.iam.authn.v1.AuthnService.GetAuthFlow:input_type -> plateau.iam.authn.v1.GetAuthFlowRequest
+	11, // 22: plateau.iam.authn.v1.AuthnService.SubmitPassword:input_type -> plateau.iam.authn.v1.SubmitPasswordRequest
+	13, // 23: plateau.iam.authn.v1.AuthnService.CompleteUpdatePassword:input_type -> plateau.iam.authn.v1.CompleteUpdatePasswordRequest
+	15, // 24: plateau.iam.authn.v1.AuthnService.ResetAuthFlow:input_type -> plateau.iam.authn.v1.ResetAuthFlowRequest
+	17, // 25: plateau.iam.authn.v1.AuthnService.CancelAuthFlow:input_type -> plateau.iam.authn.v1.CancelAuthFlowRequest
+	20, // 26: plateau.iam.authn.v1.AuthnService.GetConsentView:input_type -> plateau.iam.authn.v1.GetConsentViewRequest
+	22, // 27: plateau.iam.authn.v1.AuthnService.SubmitConsentDecision:input_type -> plateau.iam.authn.v1.SubmitConsentDecisionRequest
+	24, // 28: plateau.iam.authn.v1.AuthnService.ListPublicIdentityProviders:input_type -> plateau.iam.authn.v1.ListPublicIdentityProvidersRequest
+	26, // 29: plateau.iam.authn.v1.AuthnService.ConfirmIdpLink:input_type -> plateau.iam.authn.v1.ConfirmIdpLinkRequest
+	8,  // 30: plateau.iam.authn.v1.AuthnService.CreateAuthFlow:output_type -> plateau.iam.authn.v1.CreateAuthFlowResponse
+	10, // 31: plateau.iam.authn.v1.AuthnService.GetAuthFlow:output_type -> plateau.iam.authn.v1.GetAuthFlowResponse
+	12, // 32: plateau.iam.authn.v1.AuthnService.SubmitPassword:output_type -> plateau.iam.authn.v1.SubmitPasswordResponse
+	14, // 33: plateau.iam.authn.v1.AuthnService.CompleteUpdatePassword:output_type -> plateau.iam.authn.v1.CompleteUpdatePasswordResponse
+	16, // 34: plateau.iam.authn.v1.AuthnService.ResetAuthFlow:output_type -> plateau.iam.authn.v1.ResetAuthFlowResponse
+	18, // 35: plateau.iam.authn.v1.AuthnService.CancelAuthFlow:output_type -> plateau.iam.authn.v1.CancelAuthFlowResponse
+	21, // 36: plateau.iam.authn.v1.AuthnService.GetConsentView:output_type -> plateau.iam.authn.v1.GetConsentViewResponse
+	23, // 37: plateau.iam.authn.v1.AuthnService.SubmitConsentDecision:output_type -> plateau.iam.authn.v1.SubmitConsentDecisionResponse
+	25, // 38: plateau.iam.authn.v1.AuthnService.ListPublicIdentityProviders:output_type -> plateau.iam.authn.v1.ListPublicIdentityProvidersResponse
+	27, // 39: plateau.iam.authn.v1.AuthnService.ConfirmIdpLink:output_type -> plateau.iam.authn.v1.ConfirmIdpLinkResponse
+	30, // [30:40] is the sub-list for method output_type
+	20, // [20:30] is the sub-list for method input_type
+	20, // [20:20] is the sub-list for extension type_name
+	20, // [20:20] is the sub-list for extension extendee
+	0,  // [0:20] is the sub-list for field type_name
 }
 
 func init() { file_plateau_iam_authn_v1_authn_proto_init() }
@@ -1415,7 +1809,7 @@ func file_plateau_iam_authn_v1_authn_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_iam_authn_v1_authn_proto_rawDesc), len(file_plateau_iam_authn_v1_authn_proto_rawDesc)),
 			NumEnums:      3,
-			NumMessages:   19,
+			NumMessages:   25,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

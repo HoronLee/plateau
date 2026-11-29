@@ -5,6 +5,8 @@ package iamaccountv1
 
 import (
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
+	iamauthnv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	iamuserv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
@@ -21,6 +23,8 @@ var _ annotations.CommonLanguageSettings
 var _ annotations.FieldBehavior
 var _ fieldmaskpb.FieldMask
 var _ timestamppb.Timestamp
+var _ iamauthnv1.AuthFlowOidcContext
+var _ iamidpv1.IdentityProvider
 var _ iamuserv1.UserProfile
 var _ auditpb.AuditRule
 var _ authnpb.AuthnRule
@@ -275,6 +279,41 @@ func (x *ChangePasswordResponse) RedactFields() {
 }
 
 // Redact returns a redacted representation without mutating x.
+func (x *SetPasswordRequest) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*SetPasswordRequest)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *SetPasswordRequest) RedactFields() {
+	if x == nil {
+		return
+	}
+	x.NewPassword = ``
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *SetPasswordResponse) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*SetPasswordResponse)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *SetPasswordResponse) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
 func (x *RequestPasswordResetResponse) Redact() string {
 	if x == nil {
 		return ""
@@ -338,6 +377,91 @@ func (x *DeleteAccountResponse) Redact() string {
 
 // RedactFields applies annotated field replacements in place.
 func (x *DeleteAccountResponse) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *ExternalIdentity) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*ExternalIdentity)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *ExternalIdentity) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *ListExternalIdentitiesRequest) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*ListExternalIdentitiesRequest)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *ListExternalIdentitiesRequest) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *ListExternalIdentitiesResponse) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*ListExternalIdentitiesResponse)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *ListExternalIdentitiesResponse) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *UnlinkExternalIdentityRequest) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*UnlinkExternalIdentityRequest)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *UnlinkExternalIdentityRequest) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *UnlinkExternalIdentityResponse) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*UnlinkExternalIdentityResponse)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *UnlinkExternalIdentityResponse) RedactFields() {
 	if x == nil {
 		return
 	}

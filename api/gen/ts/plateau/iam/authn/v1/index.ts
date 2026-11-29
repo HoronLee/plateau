@@ -9,6 +9,8 @@ export type AuthnErrorReason =
   | 'AUTHN_ERROR_REASON_FLOW_EXPIRED'
   | 'AUTHN_ERROR_REASON_FLOW_INVALIDATED'
   | 'AUTHN_ERROR_REASON_FLOW_NOT_FOUND'
+  | 'AUTHN_ERROR_REASON_IDP_LINK_PASSWORD_REQUIRED'
+  | 'AUTHN_ERROR_REASON_IDP_UNAVAILABLE'
   | 'AUTHN_ERROR_REASON_INVALID_CREDENTIALS'
   | 'AUTHN_ERROR_REASON_INVALID_PASSWORD'
   | 'AUTHN_ERROR_REASON_OIDC_REQUEST_INVALID'
@@ -17,6 +19,7 @@ export type AuthnErrorReason =
 export type AuthFlowState =
   | 'AUTH_FLOW_STATE_AUTHENTICATE'
   | 'AUTH_FLOW_STATE_COMPLETED'
+  | 'AUTH_FLOW_STATE_CONFIRM_IDP_LINK'
   | 'AUTH_FLOW_STATE_REQUIRED_ACTION'
   | 'AUTH_FLOW_STATE_UNSPECIFIED';
 // AuthFactorMethod identifies an authentication factor accepted in the current stage.
@@ -34,6 +37,47 @@ export type AuthFlowOidcContext = {
   //
   // Behaviors: OUTPUT_ONLY
   logoUri?: string;
+};
+
+// ExternalIdentityProvider exposes public display metadata for an active external identity provider.
+export type ExternalIdentityProvider = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  allowAutoSignup?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  idpId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  logoUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  template?: plateauiamidpv1_IdentityProviderTemplate;
+};
+
+// IdentityProviderTemplate selects the protocol and preset adapter for an external identity provider.
+export type plateauiamidpv1_IdentityProviderTemplate =
+  | 'IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC'
+  | 'IDENTITY_PROVIDER_TEMPLATE_GITHUB'
+  | 'IDENTITY_PROVIDER_TEMPLATE_GOOGLE'
+  | 'IDENTITY_PROVIDER_TEMPLATE_UNSPECIFIED';
+// PendingIdpLinkContext describes an external identity awaiting local password confirmation.
+export type PendingIdpLinkContext = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  idpId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  logoUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  template?: plateauiamidpv1_IdentityProviderTemplate;
 };
 
 // AuthFlow is the client-facing snapshot of a browser-bound authentication flow.
@@ -59,12 +103,20 @@ export type AuthFlow = {
   //
   // Behaviors: OUTPUT_ONLY
   flowId?: string;
+  // Active external identity providers available during primary authentication.
+  //
+  // Behaviors: OUTPUT_ONLY
+  identityProviders?: ExternalIdentityProvider[];
   //
   // Behaviors: OUTPUT_ONLY
   nextRequiredAction?: plateauiamuserv1_UserRequiredAction;
   //
   // Behaviors: OUTPUT_ONLY
   oidc?: AuthFlowOidcContext;
+  // Populated when state is CONFIRM_IDP_LINK.
+  //
+  // Behaviors: OUTPUT_ONLY
+  pendingIdpLink?: PendingIdpLinkContext;
   //
   // Behaviors: OUTPUT_ONLY
   remainingRequiredActions?: plateauiamuserv1_UserRequiredAction[];
@@ -289,6 +341,26 @@ export type SubmitConsentDecisionResponse = {
   redirectUri?: string;
 };
 
+export type ListPublicIdentityProvidersRequest = {
+};
+
+export type ListPublicIdentityProvidersResponse = {
+  identityProviders?: ExternalIdentityProvider[];
+};
+
+export type ConfirmIdpLinkRequest = {
+  //
+  // Behaviors: REQUIRED
+  flowId?: string;
+  //
+  // Behaviors: REQUIRED
+  password?: string;
+};
+
+export type ConfirmIdpLinkResponse = {
+  flow?: AuthFlow;
+};
+
 // AuthnService owns server-side browser authentication flows.
 export interface AuthnService {
   // CreateAuthFlow initializes one browser-bound authentication flow or short-circuits when already signed in.
@@ -323,6 +395,14 @@ export interface AuthnService {
   SubmitConsentDecision(
     request: SubmitConsentDecisionRequest,
   ): Promise<SubmitConsentDecisionResponse>;
+  // ListPublicIdentityProviders returns active external identity providers for login and registration pages.
+  ListPublicIdentityProviders(
+    request: ListPublicIdentityProvidersRequest,
+  ): Promise<ListPublicIdentityProvidersResponse>;
+  // ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
+  ConfirmIdpLink(
+    request: ConfirmIdpLinkRequest,
+  ): Promise<ConfirmIdpLinkResponse>;
 }
 
 export function createAuthnServiceClient(
@@ -421,6 +501,28 @@ export function createAuthnServiceClient(
       return transport.unary<SubmitConsentDecisionResponse>(path, 'POST', body, {
         service: 'AuthnService',
         method: 'SubmitConsentDecision',
+      });
+    },
+    ListPublicIdentityProviders(_request) {
+      const path = `v1/iam/authn/identity-providers`;
+      const body = null;
+      return transport.unary<ListPublicIdentityProvidersResponse>(path, 'GET', body, {
+        service: 'AuthnService',
+        method: 'ListPublicIdentityProviders',
+      });
+    },
+    ConfirmIdpLink(request) {
+      if (request.password === undefined || request.password === null || request.password === '') {
+        throw new Error('missing required field request.password');
+      }
+      if (request.flowId === undefined || request.flowId === null || request.flowId === '') {
+        throw new Error('missing required field request.flow_id');
+      }
+      const path = `v1/iam/authn/flows/${encodePathSegment(request.flowId)}:confirmIdpLink`;
+      const body = JSON.stringify(request);
+      return transport.unary<ConfirmIdpLinkResponse>(path, 'POST', body, {
+        service: 'AuthnService',
+        method: 'ConfirmIdpLink',
       });
     },
   };

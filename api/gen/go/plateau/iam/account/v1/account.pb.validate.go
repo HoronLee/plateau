@@ -17,6 +17,8 @@ import (
 	"unicode/utf8"
 
 	"google.golang.org/protobuf/types/known/anypb"
+
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 )
 
 // ensure the imports are used
@@ -33,6 +35,8 @@ var (
 	_ = (*mail.Address)(nil)
 	_ = anypb.Any{}
 	_ = sort.Sort
+
+	_ = iamidpv1.IdentityProviderTemplate(0)
 )
 
 // Validate checks the field values on RegisterRequest with the rules defined
@@ -1377,6 +1381,8 @@ func (m *GetProfileResponse) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for HasPassword
+
 	if len(errors) > 0 {
 		return GetProfileResponseMultiError(errors)
 	}
@@ -1690,6 +1696,212 @@ var _ interface {
 	ErrorName() string
 } = ChangePasswordResponseValidationError{}
 
+// Validate checks the field values on SetPasswordRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *SetPasswordRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on SetPasswordRequest with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// SetPasswordRequestMultiError, or nil if none found.
+func (m *SetPasswordRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *SetPasswordRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for NewPassword
+
+	if len(errors) > 0 {
+		return SetPasswordRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// SetPasswordRequestMultiError is an error wrapping multiple validation errors
+// returned by SetPasswordRequest.ValidateAll() if the designated constraints
+// aren't met.
+type SetPasswordRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m SetPasswordRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m SetPasswordRequestMultiError) AllErrors() []error { return m }
+
+// SetPasswordRequestValidationError is the validation error returned by
+// SetPasswordRequest.Validate if the designated constraints aren't met.
+type SetPasswordRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e SetPasswordRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e SetPasswordRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e SetPasswordRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e SetPasswordRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e SetPasswordRequestValidationError) ErrorName() string {
+	return "SetPasswordRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e SetPasswordRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sSetPasswordRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = SetPasswordRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = SetPasswordRequestValidationError{}
+
+// Validate checks the field values on SetPasswordResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *SetPasswordResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on SetPasswordResponse with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// SetPasswordResponseMultiError, or nil if none found.
+func (m *SetPasswordResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *SetPasswordResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return SetPasswordResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// SetPasswordResponseMultiError is an error wrapping multiple validation
+// errors returned by SetPasswordResponse.ValidateAll() if the designated
+// constraints aren't met.
+type SetPasswordResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m SetPasswordResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m SetPasswordResponseMultiError) AllErrors() []error { return m }
+
+// SetPasswordResponseValidationError is the validation error returned by
+// SetPasswordResponse.Validate if the designated constraints aren't met.
+type SetPasswordResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e SetPasswordResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e SetPasswordResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e SetPasswordResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e SetPasswordResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e SetPasswordResponseValidationError) ErrorName() string {
+	return "SetPasswordResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e SetPasswordResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sSetPasswordResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = SetPasswordResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = SetPasswordResponseValidationError{}
+
 // Validate checks the field values on RequestPasswordResetResponse with the
 // rules defined in the proto definition for this message. If any rules are
 // violated, the first error encountered is returned, or nil if there are no violations.
@@ -1920,6 +2132,8 @@ func (m *DeleteAccountRequest) validate(all bool) error {
 
 	// no validation rules for CurrentPassword
 
+	// no validation rules for ConfirmEmail
+
 	if len(errors) > 0 {
 		return DeleteAccountRequestMultiError(errors)
 	}
@@ -2101,6 +2315,664 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = DeleteAccountResponseValidationError{}
+
+// Validate checks the field values on ExternalIdentity with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *ExternalIdentity) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ExternalIdentity with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// ExternalIdentityMultiError, or nil if none found.
+func (m *ExternalIdentity) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ExternalIdentity) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for IdpId
+
+	// no validation rules for DisplayName
+
+	// no validation rules for Template
+
+	// no validation rules for IdpStatus
+
+	// no validation rules for LogoUri
+
+	// no validation rules for ExternalSubject
+
+	// no validation rules for ExternalEmail
+
+	// no validation rules for ExternalName
+
+	// no validation rules for ExternalAvatar
+
+	if all {
+		switch v := interface{}(m.GetCreateTime()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ExternalIdentityValidationError{
+					field:  "CreateTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ExternalIdentityValidationError{
+					field:  "CreateTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCreateTime()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return ExternalIdentityValidationError{
+				field:  "CreateTime",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetLastLoginTime()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, ExternalIdentityValidationError{
+					field:  "LastLoginTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, ExternalIdentityValidationError{
+					field:  "LastLoginTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLastLoginTime()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return ExternalIdentityValidationError{
+				field:  "LastLoginTime",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if len(errors) > 0 {
+		return ExternalIdentityMultiError(errors)
+	}
+
+	return nil
+}
+
+// ExternalIdentityMultiError is an error wrapping multiple validation errors
+// returned by ExternalIdentity.ValidateAll() if the designated constraints
+// aren't met.
+type ExternalIdentityMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ExternalIdentityMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ExternalIdentityMultiError) AllErrors() []error { return m }
+
+// ExternalIdentityValidationError is the validation error returned by
+// ExternalIdentity.Validate if the designated constraints aren't met.
+type ExternalIdentityValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ExternalIdentityValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ExternalIdentityValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ExternalIdentityValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ExternalIdentityValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ExternalIdentityValidationError) ErrorName() string { return "ExternalIdentityValidationError" }
+
+// Error satisfies the builtin error interface
+func (e ExternalIdentityValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sExternalIdentity.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ExternalIdentityValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ExternalIdentityValidationError{}
+
+// Validate checks the field values on ListExternalIdentitiesRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListExternalIdentitiesRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListExternalIdentitiesRequest with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// ListExternalIdentitiesRequestMultiError, or nil if none found.
+func (m *ListExternalIdentitiesRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListExternalIdentitiesRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return ListExternalIdentitiesRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListExternalIdentitiesRequestMultiError is an error wrapping multiple
+// validation errors returned by ListExternalIdentitiesRequest.ValidateAll()
+// if the designated constraints aren't met.
+type ListExternalIdentitiesRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListExternalIdentitiesRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListExternalIdentitiesRequestMultiError) AllErrors() []error { return m }
+
+// ListExternalIdentitiesRequestValidationError is the validation error
+// returned by ListExternalIdentitiesRequest.Validate if the designated
+// constraints aren't met.
+type ListExternalIdentitiesRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListExternalIdentitiesRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListExternalIdentitiesRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListExternalIdentitiesRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListExternalIdentitiesRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListExternalIdentitiesRequestValidationError) ErrorName() string {
+	return "ListExternalIdentitiesRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListExternalIdentitiesRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListExternalIdentitiesRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListExternalIdentitiesRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListExternalIdentitiesRequestValidationError{}
+
+// Validate checks the field values on ListExternalIdentitiesResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *ListExternalIdentitiesResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on ListExternalIdentitiesResponse with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// ListExternalIdentitiesResponseMultiError, or nil if none found.
+func (m *ListExternalIdentitiesResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *ListExternalIdentitiesResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	for idx, item := range m.GetIdentities() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListExternalIdentitiesResponseValidationError{
+						field:  fmt.Sprintf("Identities[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListExternalIdentitiesResponseValidationError{
+						field:  fmt.Sprintf("Identities[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListExternalIdentitiesResponseValidationError{
+					field:  fmt.Sprintf("Identities[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	for idx, item := range m.GetAvailableProviders() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, ListExternalIdentitiesResponseValidationError{
+						field:  fmt.Sprintf("AvailableProviders[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, ListExternalIdentitiesResponseValidationError{
+						field:  fmt.Sprintf("AvailableProviders[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return ListExternalIdentitiesResponseValidationError{
+					field:  fmt.Sprintf("AvailableProviders[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return ListExternalIdentitiesResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// ListExternalIdentitiesResponseMultiError is an error wrapping multiple
+// validation errors returned by ListExternalIdentitiesResponse.ValidateAll()
+// if the designated constraints aren't met.
+type ListExternalIdentitiesResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m ListExternalIdentitiesResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m ListExternalIdentitiesResponseMultiError) AllErrors() []error { return m }
+
+// ListExternalIdentitiesResponseValidationError is the validation error
+// returned by ListExternalIdentitiesResponse.Validate if the designated
+// constraints aren't met.
+type ListExternalIdentitiesResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e ListExternalIdentitiesResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e ListExternalIdentitiesResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e ListExternalIdentitiesResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e ListExternalIdentitiesResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e ListExternalIdentitiesResponseValidationError) ErrorName() string {
+	return "ListExternalIdentitiesResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e ListExternalIdentitiesResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sListExternalIdentitiesResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = ListExternalIdentitiesResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = ListExternalIdentitiesResponseValidationError{}
+
+// Validate checks the field values on UnlinkExternalIdentityRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *UnlinkExternalIdentityRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UnlinkExternalIdentityRequest with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// UnlinkExternalIdentityRequestMultiError, or nil if none found.
+func (m *UnlinkExternalIdentityRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UnlinkExternalIdentityRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for IdpId
+
+	if len(errors) > 0 {
+		return UnlinkExternalIdentityRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// UnlinkExternalIdentityRequestMultiError is an error wrapping multiple
+// validation errors returned by UnlinkExternalIdentityRequest.ValidateAll()
+// if the designated constraints aren't met.
+type UnlinkExternalIdentityRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UnlinkExternalIdentityRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UnlinkExternalIdentityRequestMultiError) AllErrors() []error { return m }
+
+// UnlinkExternalIdentityRequestValidationError is the validation error
+// returned by UnlinkExternalIdentityRequest.Validate if the designated
+// constraints aren't met.
+type UnlinkExternalIdentityRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e UnlinkExternalIdentityRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e UnlinkExternalIdentityRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e UnlinkExternalIdentityRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e UnlinkExternalIdentityRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e UnlinkExternalIdentityRequestValidationError) ErrorName() string {
+	return "UnlinkExternalIdentityRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e UnlinkExternalIdentityRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sUnlinkExternalIdentityRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = UnlinkExternalIdentityRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = UnlinkExternalIdentityRequestValidationError{}
+
+// Validate checks the field values on UnlinkExternalIdentityResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *UnlinkExternalIdentityResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on UnlinkExternalIdentityResponse with
+// the rules defined in the proto definition for this message. If any rules
+// are violated, the result is a list of violation errors wrapped in
+// UnlinkExternalIdentityResponseMultiError, or nil if none found.
+func (m *UnlinkExternalIdentityResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *UnlinkExternalIdentityResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	if len(errors) > 0 {
+		return UnlinkExternalIdentityResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// UnlinkExternalIdentityResponseMultiError is an error wrapping multiple
+// validation errors returned by UnlinkExternalIdentityResponse.ValidateAll()
+// if the designated constraints aren't met.
+type UnlinkExternalIdentityResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m UnlinkExternalIdentityResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m UnlinkExternalIdentityResponseMultiError) AllErrors() []error { return m }
+
+// UnlinkExternalIdentityResponseValidationError is the validation error
+// returned by UnlinkExternalIdentityResponse.Validate if the designated
+// constraints aren't met.
+type UnlinkExternalIdentityResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e UnlinkExternalIdentityResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e UnlinkExternalIdentityResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e UnlinkExternalIdentityResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e UnlinkExternalIdentityResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e UnlinkExternalIdentityResponseValidationError) ErrorName() string {
+	return "UnlinkExternalIdentityResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e UnlinkExternalIdentityResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sUnlinkExternalIdentityResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = UnlinkExternalIdentityResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = UnlinkExternalIdentityResponseValidationError{}
 
 // Validate checks the field values on AuthorizedApp with the rules defined in
 // the proto definition for this message. If any rules are violated, the first

@@ -25,11 +25,14 @@ const (
 	AccountService_GetProfile_FullMethodName              = "/plateau.iam.account.v1.AccountService/GetProfile"
 	AccountService_UpdateProfile_FullMethodName           = "/plateau.iam.account.v1.AccountService/UpdateProfile"
 	AccountService_ChangePassword_FullMethodName          = "/plateau.iam.account.v1.AccountService/ChangePassword"
+	AccountService_SetPassword_FullMethodName             = "/plateau.iam.account.v1.AccountService/SetPassword"
 	AccountService_RequestPasswordReset_FullMethodName    = "/plateau.iam.account.v1.AccountService/RequestPasswordReset"
 	AccountService_ConfirmPasswordReset_FullMethodName    = "/plateau.iam.account.v1.AccountService/ConfirmPasswordReset"
 	AccountService_DeleteAccount_FullMethodName           = "/plateau.iam.account.v1.AccountService/DeleteAccount"
 	AccountService_ListAuthorizedApps_FullMethodName      = "/plateau.iam.account.v1.AccountService/ListAuthorizedApps"
 	AccountService_RevokeAuthorizedApp_FullMethodName     = "/plateau.iam.account.v1.AccountService/RevokeAuthorizedApp"
+	AccountService_ListExternalIdentities_FullMethodName  = "/plateau.iam.account.v1.AccountService/ListExternalIdentities"
+	AccountService_UnlinkExternalIdentity_FullMethodName  = "/plateau.iam.account.v1.AccountService/UnlinkExternalIdentity"
 )
 
 // AccountServiceClient is the client API for AccountService service.
@@ -50,6 +53,8 @@ type AccountServiceClient interface {
 	UpdateProfile(ctx context.Context, in *UpdateProfileRequest, opts ...grpc.CallOption) (*UpdateProfileResponse, error)
 	// ChangePassword changes the current password and revokes other sessions.
 	ChangePassword(ctx context.Context, in *ChangePasswordRequest, opts ...grpc.CallOption) (*ChangePasswordResponse, error)
+	// SetPassword initializes a local password for a passwordless federated account while keeping the current session.
+	SetPassword(ctx context.Context, in *SetPasswordRequest, opts ...grpc.CallOption) (*SetPasswordResponse, error)
 	// RequestPasswordReset always returns a generic success response.
 	RequestPasswordReset(ctx context.Context, in *RequestPasswordResetRequest, opts ...grpc.CallOption) (*RequestPasswordResetResponse, error)
 	// ConfirmPasswordReset consumes a one-time reset token and sets a password.
@@ -60,6 +65,10 @@ type AccountServiceClient interface {
 	ListAuthorizedApps(ctx context.Context, in *ListAuthorizedAppsRequest, opts ...grpc.CallOption) (*ListAuthorizedAppsResponse, error)
 	// RevokeAuthorizedApp revokes stored consent and active OAuth sessions for one application.
 	RevokeAuthorizedApp(ctx context.Context, in *RevokeAuthorizedAppRequest, opts ...grpc.CallOption) (*RevokeAuthorizedAppResponse, error)
+	// ListExternalIdentities returns external identities linked to the current user and active providers available to link.
+	ListExternalIdentities(ctx context.Context, in *ListExternalIdentitiesRequest, opts ...grpc.CallOption) (*ListExternalIdentitiesResponse, error)
+	// UnlinkExternalIdentity removes one external identity link while preventing lockout of the sole login method.
+	UnlinkExternalIdentity(ctx context.Context, in *UnlinkExternalIdentityRequest, opts ...grpc.CallOption) (*UnlinkExternalIdentityResponse, error)
 }
 
 type accountServiceClient struct {
@@ -130,6 +139,16 @@ func (c *accountServiceClient) ChangePassword(ctx context.Context, in *ChangePas
 	return out, nil
 }
 
+func (c *accountServiceClient) SetPassword(ctx context.Context, in *SetPasswordRequest, opts ...grpc.CallOption) (*SetPasswordResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(SetPasswordResponse)
+	err := c.cc.Invoke(ctx, AccountService_SetPassword_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *accountServiceClient) RequestPasswordReset(ctx context.Context, in *RequestPasswordResetRequest, opts ...grpc.CallOption) (*RequestPasswordResetResponse, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(RequestPasswordResetResponse)
@@ -180,6 +199,26 @@ func (c *accountServiceClient) RevokeAuthorizedApp(ctx context.Context, in *Revo
 	return out, nil
 }
 
+func (c *accountServiceClient) ListExternalIdentities(ctx context.Context, in *ListExternalIdentitiesRequest, opts ...grpc.CallOption) (*ListExternalIdentitiesResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListExternalIdentitiesResponse)
+	err := c.cc.Invoke(ctx, AccountService_ListExternalIdentities_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
+func (c *accountServiceClient) UnlinkExternalIdentity(ctx context.Context, in *UnlinkExternalIdentityRequest, opts ...grpc.CallOption) (*UnlinkExternalIdentityResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(UnlinkExternalIdentityResponse)
+	err := c.cc.Invoke(ctx, AccountService_UnlinkExternalIdentity_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 // AccountServiceServer is the server API for AccountService service.
 // All implementations must embed UnimplementedAccountServiceServer
 // for forward compatibility.
@@ -198,6 +237,8 @@ type AccountServiceServer interface {
 	UpdateProfile(context.Context, *UpdateProfileRequest) (*UpdateProfileResponse, error)
 	// ChangePassword changes the current password and revokes other sessions.
 	ChangePassword(context.Context, *ChangePasswordRequest) (*ChangePasswordResponse, error)
+	// SetPassword initializes a local password for a passwordless federated account while keeping the current session.
+	SetPassword(context.Context, *SetPasswordRequest) (*SetPasswordResponse, error)
 	// RequestPasswordReset always returns a generic success response.
 	RequestPasswordReset(context.Context, *RequestPasswordResetRequest) (*RequestPasswordResetResponse, error)
 	// ConfirmPasswordReset consumes a one-time reset token and sets a password.
@@ -208,6 +249,10 @@ type AccountServiceServer interface {
 	ListAuthorizedApps(context.Context, *ListAuthorizedAppsRequest) (*ListAuthorizedAppsResponse, error)
 	// RevokeAuthorizedApp revokes stored consent and active OAuth sessions for one application.
 	RevokeAuthorizedApp(context.Context, *RevokeAuthorizedAppRequest) (*RevokeAuthorizedAppResponse, error)
+	// ListExternalIdentities returns external identities linked to the current user and active providers available to link.
+	ListExternalIdentities(context.Context, *ListExternalIdentitiesRequest) (*ListExternalIdentitiesResponse, error)
+	// UnlinkExternalIdentity removes one external identity link while preventing lockout of the sole login method.
+	UnlinkExternalIdentity(context.Context, *UnlinkExternalIdentityRequest) (*UnlinkExternalIdentityResponse, error)
 	mustEmbedUnimplementedAccountServiceServer()
 }
 
@@ -236,6 +281,9 @@ func (UnimplementedAccountServiceServer) UpdateProfile(context.Context, *UpdateP
 func (UnimplementedAccountServiceServer) ChangePassword(context.Context, *ChangePasswordRequest) (*ChangePasswordResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ChangePassword not implemented")
 }
+func (UnimplementedAccountServiceServer) SetPassword(context.Context, *SetPasswordRequest) (*SetPasswordResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method SetPassword not implemented")
+}
 func (UnimplementedAccountServiceServer) RequestPasswordReset(context.Context, *RequestPasswordResetRequest) (*RequestPasswordResetResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RequestPasswordReset not implemented")
 }
@@ -250,6 +298,12 @@ func (UnimplementedAccountServiceServer) ListAuthorizedApps(context.Context, *Li
 }
 func (UnimplementedAccountServiceServer) RevokeAuthorizedApp(context.Context, *RevokeAuthorizedAppRequest) (*RevokeAuthorizedAppResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method RevokeAuthorizedApp not implemented")
+}
+func (UnimplementedAccountServiceServer) ListExternalIdentities(context.Context, *ListExternalIdentitiesRequest) (*ListExternalIdentitiesResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListExternalIdentities not implemented")
+}
+func (UnimplementedAccountServiceServer) UnlinkExternalIdentity(context.Context, *UnlinkExternalIdentityRequest) (*UnlinkExternalIdentityResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method UnlinkExternalIdentity not implemented")
 }
 func (UnimplementedAccountServiceServer) mustEmbedUnimplementedAccountServiceServer() {}
 func (UnimplementedAccountServiceServer) testEmbeddedByValue()                        {}
@@ -380,6 +434,24 @@ func _AccountService_ChangePassword_Handler(srv interface{}, ctx context.Context
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AccountService_SetPassword_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(SetPasswordRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServiceServer).SetPassword(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountService_SetPassword_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServiceServer).SetPassword(ctx, req.(*SetPasswordRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 func _AccountService_RequestPasswordReset_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(RequestPasswordResetRequest)
 	if err := dec(in); err != nil {
@@ -470,6 +542,42 @@ func _AccountService_RevokeAuthorizedApp_Handler(srv interface{}, ctx context.Co
 	return interceptor(ctx, in, info, handler)
 }
 
+func _AccountService_ListExternalIdentities_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListExternalIdentitiesRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServiceServer).ListExternalIdentities(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountService_ListExternalIdentities_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServiceServer).ListExternalIdentities(ctx, req.(*ListExternalIdentitiesRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
+func _AccountService_UnlinkExternalIdentity_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(UnlinkExternalIdentityRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(AccountServiceServer).UnlinkExternalIdentity(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: AccountService_UnlinkExternalIdentity_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(AccountServiceServer).UnlinkExternalIdentity(ctx, req.(*UnlinkExternalIdentityRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
+
 // AccountService_ServiceDesc is the grpc.ServiceDesc for AccountService service.
 // It's only intended for direct use with grpc.RegisterService,
 // and not to be introspected or modified (even as a copy)
@@ -502,6 +610,10 @@ var AccountService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _AccountService_ChangePassword_Handler,
 		},
 		{
+			MethodName: "SetPassword",
+			Handler:    _AccountService_SetPassword_Handler,
+		},
+		{
 			MethodName: "RequestPasswordReset",
 			Handler:    _AccountService_RequestPasswordReset_Handler,
 		},
@@ -520,6 +632,14 @@ var AccountService_ServiceDesc = grpc.ServiceDesc{
 		{
 			MethodName: "RevokeAuthorizedApp",
 			Handler:    _AccountService_RevokeAuthorizedApp_Handler,
+		},
+		{
+			MethodName: "ListExternalIdentities",
+			Handler:    _AccountService_ListExternalIdentities_Handler,
+		},
+		{
+			MethodName: "UnlinkExternalIdentity",
+			Handler:    _AccountService_UnlinkExternalIdentity_Handler,
 		},
 	},
 	Streams:  []grpc.StreamDesc{},

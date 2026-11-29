@@ -19,9 +19,11 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationAuthnServiceCancelAuthFlow = "/plateau.iam.authn.v1.AuthnService/CancelAuthFlow"
 const OperationAuthnServiceCompleteUpdatePassword = "/plateau.iam.authn.v1.AuthnService/CompleteUpdatePassword"
+const OperationAuthnServiceConfirmIdpLink = "/plateau.iam.authn.v1.AuthnService/ConfirmIdpLink"
 const OperationAuthnServiceCreateAuthFlow = "/plateau.iam.authn.v1.AuthnService/CreateAuthFlow"
 const OperationAuthnServiceGetAuthFlow = "/plateau.iam.authn.v1.AuthnService/GetAuthFlow"
 const OperationAuthnServiceGetConsentView = "/plateau.iam.authn.v1.AuthnService/GetConsentView"
+const OperationAuthnServiceListPublicIdentityProviders = "/plateau.iam.authn.v1.AuthnService/ListPublicIdentityProviders"
 const OperationAuthnServiceResetAuthFlow = "/plateau.iam.authn.v1.AuthnService/ResetAuthFlow"
 const OperationAuthnServiceSubmitConsentDecision = "/plateau.iam.authn.v1.AuthnService/SubmitConsentDecision"
 const OperationAuthnServiceSubmitPassword = "/plateau.iam.authn.v1.AuthnService/SubmitPassword"
@@ -31,12 +33,16 @@ type AuthnServiceHTTPServer interface {
 	CancelAuthFlow(context.Context, *CancelAuthFlowRequest) (*CancelAuthFlowResponse, error)
 	// CompleteUpdatePassword CompleteUpdatePassword satisfies the UPDATE_PASSWORD required action for an authenticated flow.
 	CompleteUpdatePassword(context.Context, *CompleteUpdatePasswordRequest) (*CompleteUpdatePasswordResponse, error)
+	// ConfirmIdpLink ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
+	ConfirmIdpLink(context.Context, *ConfirmIdpLinkRequest) (*ConfirmIdpLinkResponse, error)
 	// CreateAuthFlow CreateAuthFlow initializes one browser-bound authentication flow or short-circuits when already signed in.
 	CreateAuthFlow(context.Context, *CreateAuthFlowRequest) (*CreateAuthFlowResponse, error)
 	// GetAuthFlow GetAuthFlow returns the current state of an owned authentication flow without mutating server state.
 	GetAuthFlow(context.Context, *GetAuthFlowRequest) (*GetAuthFlowResponse, error)
 	// GetConsentView GetConsentView returns the pending OIDC consent details for an authenticated browser session.
 	GetConsentView(context.Context, *GetConsentViewRequest) (*GetConsentViewResponse, error)
+	// ListPublicIdentityProviders ListPublicIdentityProviders returns active external identity providers for login and registration pages.
+	ListPublicIdentityProviders(context.Context, *ListPublicIdentityProvidersRequest) (*ListPublicIdentityProvidersResponse, error)
 	// ResetAuthFlow ResetAuthFlow rotates flow_id back to the initial authentication stage while preserving a valid OIDC request.
 	ResetAuthFlow(context.Context, *ResetAuthFlowRequest) (*ResetAuthFlowResponse, error)
 	// SubmitConsentDecision SubmitConsentDecision approves or denies a pending OIDC consent request for the signed-in user.
@@ -55,6 +61,8 @@ func RegisterAuthnServiceHTTPServer(s *http.Server, srv AuthnServiceHTTPServer) 
 	r.Handle("POST", "/v1/iam/authn/flows/{flow_id}:cancel", _AuthnService_CancelAuthFlow0_HTTP_Handler(srv))
 	r.Handle("GET", "/v1/iam/authn/consents/{request_id}", _AuthnService_GetConsentView0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/iam/authn/consents/{request_id}:decide", _AuthnService_SubmitConsentDecision0_HTTP_Handler(srv))
+	r.Handle("GET", "/v1/iam/authn/identity-providers", _AuthnService_ListPublicIdentityProviders0_HTTP_Handler(srv))
+	r.Handle("POST", "/v1/iam/authn/flows/{flow_id}:confirmIdpLink", _AuthnService_ConfirmIdpLink0_HTTP_Handler(srv))
 }
 
 func _AuthnService_CreateAuthFlow0_HTTP_Handler(srv AuthnServiceHTTPServer) func(ctx http.Context) error {
@@ -230,17 +238,62 @@ func _AuthnService_SubmitConsentDecision0_HTTP_Handler(srv AuthnServiceHTTPServe
 	}
 }
 
+func _AuthnService_ListPublicIdentityProviders0_HTTP_Handler(srv AuthnServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListPublicIdentityProvidersRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAuthnServiceListPublicIdentityProviders)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListPublicIdentityProviders(ctx, req.(*ListPublicIdentityProvidersRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListPublicIdentityProvidersResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AuthnService_ConfirmIdpLink0_HTTP_Handler(srv AuthnServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ConfirmIdpLinkRequest
+		if err := ctx.Bind(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAuthnServiceConfirmIdpLink)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ConfirmIdpLink(ctx, req.(*ConfirmIdpLinkRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ConfirmIdpLinkResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
 type AuthnServiceHTTPClient interface {
 	// CancelAuthFlow CancelAuthFlow terminates the flow and aborts any bound OIDC authorization request.
 	CancelAuthFlow(ctx context.Context, req *CancelAuthFlowRequest, opts ...http.CallOption) (rsp *CancelAuthFlowResponse, err error)
 	// CompleteUpdatePassword CompleteUpdatePassword satisfies the UPDATE_PASSWORD required action for an authenticated flow.
 	CompleteUpdatePassword(ctx context.Context, req *CompleteUpdatePasswordRequest, opts ...http.CallOption) (rsp *CompleteUpdatePasswordResponse, err error)
+	// ConfirmIdpLink ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
+	ConfirmIdpLink(ctx context.Context, req *ConfirmIdpLinkRequest, opts ...http.CallOption) (rsp *ConfirmIdpLinkResponse, err error)
 	// CreateAuthFlow CreateAuthFlow initializes one browser-bound authentication flow or short-circuits when already signed in.
 	CreateAuthFlow(ctx context.Context, req *CreateAuthFlowRequest, opts ...http.CallOption) (rsp *CreateAuthFlowResponse, err error)
 	// GetAuthFlow GetAuthFlow returns the current state of an owned authentication flow without mutating server state.
 	GetAuthFlow(ctx context.Context, req *GetAuthFlowRequest, opts ...http.CallOption) (rsp *GetAuthFlowResponse, err error)
 	// GetConsentView GetConsentView returns the pending OIDC consent details for an authenticated browser session.
 	GetConsentView(ctx context.Context, req *GetConsentViewRequest, opts ...http.CallOption) (rsp *GetConsentViewResponse, err error)
+	// ListPublicIdentityProviders ListPublicIdentityProviders returns active external identity providers for login and registration pages.
+	ListPublicIdentityProviders(ctx context.Context, req *ListPublicIdentityProvidersRequest, opts ...http.CallOption) (rsp *ListPublicIdentityProvidersResponse, err error)
 	// ResetAuthFlow ResetAuthFlow rotates flow_id back to the initial authentication stage while preserving a valid OIDC request.
 	ResetAuthFlow(ctx context.Context, req *ResetAuthFlowRequest, opts ...http.CallOption) (rsp *ResetAuthFlowResponse, err error)
 	// SubmitConsentDecision SubmitConsentDecision approves or denies a pending OIDC consent request for the signed-in user.
@@ -293,6 +346,24 @@ func (c *AuthnServiceHTTPClientImpl) CompleteUpdatePassword(ctx context.Context,
 	return &out, nil
 }
 
+// ConfirmIdpLink ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
+func (c *AuthnServiceHTTPClientImpl) ConfirmIdpLink(ctx context.Context, in *ConfirmIdpLinkRequest, opts ...http.CallOption) (*ConfirmIdpLinkResponse, error) {
+	var out ConfirmIdpLinkResponse
+	pattern := "/v1/iam/authn/flows/{flow_id}:confirmIdpLink"
+	path := http.BuildPath(pattern, in)
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationAuthnServiceConfirmIdpLink),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "POST", path, in, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // CreateAuthFlow CreateAuthFlow initializes one browser-bound authentication flow or short-circuits when already signed in.
 func (c *AuthnServiceHTTPClientImpl) CreateAuthFlow(ctx context.Context, in *CreateAuthFlowRequest, opts ...http.CallOption) (*CreateAuthFlowResponse, error) {
 	var out CreateAuthFlowResponse
@@ -336,6 +407,23 @@ func (c *AuthnServiceHTTPClientImpl) GetConsentView(ctx context.Context, in *Get
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),
 		http.Operation(OperationAuthnServiceGetConsentView),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
+// ListPublicIdentityProviders ListPublicIdentityProviders returns active external identity providers for login and registration pages.
+func (c *AuthnServiceHTTPClientImpl) ListPublicIdentityProviders(ctx context.Context, in *ListPublicIdentityProvidersRequest, opts ...http.CallOption) (*ListPublicIdentityProvidersResponse, error) {
+	var out ListPublicIdentityProvidersResponse
+	pattern := "/v1/iam/authn/identity-providers"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationAuthnServiceListPublicIdentityProviders),
 		http.PathTemplate(pattern),
 	}, opts...)
 	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)

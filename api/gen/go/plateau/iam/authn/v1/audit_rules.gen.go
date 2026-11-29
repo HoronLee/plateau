@@ -17,6 +17,10 @@ var _auditRules = map[string]*v1.AuditRule{
 		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
 		Category: v1.AuditCategory_AUDIT_CATEGORY_AUTHN,
 	},
+	"/plateau.iam.authn.v1.AuthnService/ConfirmIdpLink": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_AUTHN,
+	},
 	"/plateau.iam.authn.v1.AuthnService/CreateAuthFlow": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
@@ -24,6 +28,9 @@ var _auditRules = map[string]*v1.AuditRule{
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
 	"/plateau.iam.authn.v1.AuthnService/GetConsentView": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.iam.authn.v1.AuthnService/ListPublicIdentityProviders": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
 	"/plateau.iam.authn.v1.AuthnService/ResetAuthFlow": {

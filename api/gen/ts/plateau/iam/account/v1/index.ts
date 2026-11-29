@@ -7,9 +7,13 @@ import { encodePathSegment } from '@servora/proto-utils/transport';
 // AccountErrorReason contains account lifecycle and recovery failures.
 export type AccountErrorReason =
   | 'ACCOUNT_ERROR_REASON_EMAIL_ALREADY_REGISTERED'
+  | 'ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED'
+  | 'ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL'
   | 'ACCOUNT_ERROR_REASON_INVALID_PASSWORD'
   | 'ACCOUNT_ERROR_REASON_INVALID_STATE'
   | 'ACCOUNT_ERROR_REASON_INVALID_TOKEN'
+  | 'ACCOUNT_ERROR_REASON_LAST_LOGIN_METHOD'
+  | 'ACCOUNT_ERROR_REASON_REAUTH_REQUIRED'
   | 'ACCOUNT_ERROR_REASON_TOKEN_EXPIRED'
   | 'ACCOUNT_ERROR_REASON_UNAUTHENTICATED'
   | 'ACCOUNT_ERROR_REASON_UNSPECIFIED'
@@ -219,6 +223,7 @@ export type ResendVerificationEmailResponse = {
 };
 
 export type GetProfileResponse = {
+  hasPassword?: boolean;
   user?: plateauiamuserv1_User;
 };
 
@@ -229,6 +234,15 @@ export type UpdateProfileResponse = {
 export type ChangePasswordResponse = {
 };
 
+export type SetPasswordRequest = {
+  //
+  // Behaviors: REQUIRED
+  newPassword?: string;
+};
+
+export type SetPasswordResponse = {
+};
+
 export type RequestPasswordResetResponse = {
 };
 
@@ -236,13 +250,101 @@ export type ConfirmPasswordResetResponse = {
 };
 
 export type DeleteAccountRequest = {
-  // Current password is verified before soft-deleting the authenticated user's account.
+  // Verified alongside a recent login session when the user has no local password authenticator.
   //
-  // Behaviors: REQUIRED
+  // Behaviors: OPTIONAL
+  confirmEmail?: string;
+  // Verified when the user has a local password authenticator; empty for passwordless federated accounts.
+  //
+  // Behaviors: OPTIONAL
   currentPassword?: string;
 };
 
 export type DeleteAccountResponse = {
+};
+
+// ExternalIdentity summarizes one third-party identity linked to the current user.
+export type ExternalIdentity = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  externalAvatar?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  externalEmail?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  externalName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  externalSubject?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  idpId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  idpStatus?: plateauiamidpv1_IdentityProviderStatus;
+  //
+  // Behaviors: OUTPUT_ONLY
+  lastLoginTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  logoUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  template?: plateauiamidpv1_IdentityProviderTemplate;
+};
+
+// IdentityProviderTemplate selects the protocol and preset adapter for an external identity provider.
+export type plateauiamidpv1_IdentityProviderTemplate =
+  | 'IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC'
+  | 'IDENTITY_PROVIDER_TEMPLATE_GITHUB'
+  | 'IDENTITY_PROVIDER_TEMPLATE_GOOGLE'
+  | 'IDENTITY_PROVIDER_TEMPLATE_UNSPECIFIED';
+// IdentityProviderStatus describes the operational state of an external identity provider.
+export type plateauiamidpv1_IdentityProviderStatus =
+  | 'IDENTITY_PROVIDER_STATUS_ACTIVE'
+  | 'IDENTITY_PROVIDER_STATUS_DISABLED'
+  | 'IDENTITY_PROVIDER_STATUS_UNSPECIFIED';
+export type ListExternalIdentitiesRequest = {
+};
+
+export type ListExternalIdentitiesResponse = {
+  availableProviders?: plateauiamauthnv1_ExternalIdentityProvider[];
+  identities?: ExternalIdentity[];
+};
+
+// ExternalIdentityProvider exposes public display metadata for an active external identity provider.
+export type plateauiamauthnv1_ExternalIdentityProvider = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  allowAutoSignup?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  idpId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  logoUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  template?: plateauiamidpv1_IdentityProviderTemplate;
+};
+
+export type UnlinkExternalIdentityRequest = {
+  //
+  // Behaviors: REQUIRED
+  idpId?: string;
+};
+
+export type UnlinkExternalIdentityResponse = {
 };
 
 // AuthorizedApp summarizes a third-party OAuth client granted access by the user.
@@ -312,6 +414,10 @@ export interface AccountService {
   ChangePassword(
     request: ChangePasswordRequest,
   ): Promise<ChangePasswordResponse>;
+  // SetPassword initializes a local password for a passwordless federated account while keeping the current session.
+  SetPassword(
+    request: SetPasswordRequest,
+  ): Promise<SetPasswordResponse>;
   // RequestPasswordReset always returns a generic success response.
   RequestPasswordReset(
     request: RequestPasswordResetRequest,
@@ -332,6 +438,14 @@ export interface AccountService {
   RevokeAuthorizedApp(
     request: RevokeAuthorizedAppRequest,
   ): Promise<RevokeAuthorizedAppResponse>;
+  // ListExternalIdentities returns external identities linked to the current user and active providers available to link.
+  ListExternalIdentities(
+    request: ListExternalIdentitiesRequest,
+  ): Promise<ListExternalIdentitiesResponse>;
+  // UnlinkExternalIdentity removes one external identity link while preventing lockout of the sole login method.
+  UnlinkExternalIdentity(
+    request: UnlinkExternalIdentityRequest,
+  ): Promise<UnlinkExternalIdentityResponse>;
 }
 
 export function createAccountServiceClient(
@@ -423,6 +537,17 @@ export function createAccountServiceClient(
         method: 'ChangePassword',
       });
     },
+    SetPassword(request) {
+      if (request.newPassword === undefined || request.newPassword === null || request.newPassword === '') {
+        throw new Error('missing required field request.new_password');
+      }
+      const path = `v1/iam/account/set-password`;
+      const body = JSON.stringify(request);
+      return transport.unary<SetPasswordResponse>(path, 'POST', body, {
+        service: 'AccountService',
+        method: 'SetPassword',
+      });
+    },
     RequestPasswordReset(request) {
       if (request.email === undefined || request.email === null || request.email === '') {
         throw new Error('missing required field request.email');
@@ -452,9 +577,6 @@ export function createAccountServiceClient(
       });
     },
     DeleteAccount(request) {
-      if (request.currentPassword === undefined || request.currentPassword === null || request.currentPassword === '') {
-        throw new Error('missing required field request.current_password');
-      }
       const path = `v1/iam/account/delete`;
       const body = JSON.stringify(request);
       return transport.unary<DeleteAccountResponse>(path, 'POST', body, {
@@ -479,6 +601,25 @@ export function createAccountServiceClient(
       return transport.unary<RevokeAuthorizedAppResponse>(path, 'POST', body, {
         service: 'AccountService',
         method: 'RevokeAuthorizedApp',
+      });
+    },
+    ListExternalIdentities(_request) {
+      const path = `v1/iam/account/identities`;
+      const body = null;
+      return transport.unary<ListExternalIdentitiesResponse>(path, 'GET', body, {
+        service: 'AccountService',
+        method: 'ListExternalIdentities',
+      });
+    },
+    UnlinkExternalIdentity(request) {
+      if (request.idpId === undefined || request.idpId === null || request.idpId === '') {
+        throw new Error('missing required field request.idp_id');
+      }
+      const path = `v1/iam/account/identities/${encodePathSegment(request.idpId)}`;
+      const body = null;
+      return transport.unary<UnlinkExternalIdentityResponse>(path, 'DELETE', body, {
+        service: 'AccountService',
+        method: 'UnlinkExternalIdentity',
       });
     },
   };
