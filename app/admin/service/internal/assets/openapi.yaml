@@ -150,6 +150,181 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/GetSessionResponse'
+    /v1/admin/identity-providers:
+        get:
+            tags:
+                - IdentityProviderService
+            description: ListIdentityProviders 分页查询外部身份提供商列表。
+            operationId: IdentityProviderService_ListIdentityProviders
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListIdentityProvidersResponse'
+        post:
+            tags:
+                - IdentityProviderService
+            description: CreateIdentityProvider 创建外部身份提供商并加密持久化客户端密钥。
+            operationId: IdentityProviderService_CreateIdentityProvider
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateIdentityProviderRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IdentityProvider'
+    /v1/admin/identityProviders/{identityProvider}:
+        get:
+            tags:
+                - IdentityProviderService
+            description: GetIdentityProvider 按规范资源名查询单个外部身份提供商详情。
+            operationId: IdentityProviderService_GetIdentityProvider
+            parameters:
+                - name: identityProvider
+                  in: path
+                  description: The identityProvider id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IdentityProvider'
+        delete:
+            tags:
+                - IdentityProviderService
+            description: DeleteIdentityProvider 永久删除外部身份提供商并级联清理关联的用户绑定。
+            operationId: IdentityProviderService_DeleteIdentityProvider
+            parameters:
+                - name: identityProvider
+                  in: path
+                  description: The identityProvider id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - IdentityProviderService
+            description: UpdateIdentityProvider 更新外部身份提供商的可编辑配置与可选轮换密钥。
+            operationId: IdentityProviderService_UpdateIdentityProvider
+            parameters:
+                - name: identityProvider
+                  in: path
+                  description: The identityProvider id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/IdentityProvider'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IdentityProvider'
+    /v1/admin/identityProviders/{identityProvider}:disable:
+        post:
+            tags:
+                - IdentityProviderService
+            description: DisableIdentityProvider 停用外部身份提供商并保留既有用户绑定。
+            operationId: IdentityProviderService_DisableIdentityProvider
+            parameters:
+                - name: identityProvider
+                  in: path
+                  description: The identityProvider id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DisableIdentityProviderRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IdentityProvider'
+    /v1/admin/identityProviders/{identityProvider}:enable:
+        post:
+            tags:
+                - IdentityProviderService
+            description: EnableIdentityProvider 重新启用已停用的外部身份提供商。
+            operationId: IdentityProviderService_EnableIdentityProvider
+            parameters:
+                - name: identityProvider
+                  in: path
+                  description: The identityProvider id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/EnableIdentityProviderRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IdentityProvider'
     /v1/admin/oauth-clients:
         get:
             tags:
@@ -686,6 +861,16 @@ paths:
                                 $ref: '#/components/schemas/User'
 components:
     schemas:
+        CreateIdentityProviderRequest:
+            required:
+                - identityProvider
+            type: object
+            properties:
+                identityProvider:
+                    $ref: '#/components/schemas/IdentityProvider'
+                identityProviderId:
+                    type: string
+                    description: Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
         CreateOAuthClientRequest:
             required:
                 - oauthClient
@@ -746,6 +931,15 @@ components:
                     $ref: '#/components/schemas/User'
                 verificationEmailSent:
                     type: boolean
+        DisableIdentityProviderRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
         DisableOAuthClientRequest:
             required:
                 - name
@@ -763,6 +957,15 @@ components:
                 name:
                     type: string
                 reason:
+                    type: string
+                etag:
+                    type: string
+        EnableIdentityProviderRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
                     type: string
                 etag:
                     type: string
@@ -868,6 +1071,85 @@ components:
                     type: array
                     items:
                         type: string
+        IdentityProvider:
+            required:
+                - template
+                - displayName
+                - clientId
+            type: object
+            properties:
+                name:
+                    type: string
+                idpId:
+                    readOnly: true
+                    type: string
+                template:
+                    enum:
+                        - IDENTITY_PROVIDER_TEMPLATE_UNSPECIFIED
+                        - IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC
+                        - IDENTITY_PROVIDER_TEMPLATE_GOOGLE
+                        - IDENTITY_PROVIDER_TEMPLATE_GITHUB
+                    type: string
+                    format: enum
+                status:
+                    readOnly: true
+                    enum:
+                        - IDENTITY_PROVIDER_STATUS_UNSPECIFIED
+                        - IDENTITY_PROVIDER_STATUS_ACTIVE
+                        - IDENTITY_PROVIDER_STATUS_DISABLED
+                    type: string
+                    format: enum
+                displayName:
+                    type: string
+                description:
+                    type: string
+                logoUri:
+                    type: string
+                issuer:
+                    type: string
+                clientId:
+                    type: string
+                clientSecret:
+                    writeOnly: true
+                    type: string
+                    description: Write-only upstream OAuth/OIDC client secret; encrypted at rest and never returned in responses.
+                hasClientSecret:
+                    readOnly: true
+                    type: boolean
+                clientSecretPrefix:
+                    readOnly: true
+                    type: string
+                scopes:
+                    type: array
+                    items:
+                        type: string
+                allowAutoSignup:
+                    type: boolean
+                emailLinkingPolicy:
+                    enum:
+                        - EMAIL_LINKING_POLICY_UNSPECIFIED
+                        - EMAIL_LINKING_POLICY_PROMPT_PASSWORD
+                        - EMAIL_LINKING_POLICY_AUTO_LINK_VERIFIED_EMAIL
+                    type: string
+                    format: enum
+                callbackUrl:
+                    readOnly: true
+                    type: string
+                linkedUserCount:
+                    readOnly: true
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                etag:
+                    readOnly: true
+                    type: string
+            description: IdentityProvider represents one configured external OIDC or OAuth 2.0 identity provider.
         ListEventsResponse:
             type: object
             properties:
@@ -876,6 +1158,17 @@ components:
                     items:
                         $ref: '#/components/schemas/Event'
                 nextPageToken:
+                    type: string
+        ListIdentityProvidersResponse:
+            type: object
+            properties:
+                identityProviders:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/IdentityProvider'
+                nextPageToken:
+                    type: string
+                totalSize:
                     type: string
         ListOAuthClientsResponse:
             type: object
@@ -1159,6 +1452,8 @@ tags:
       description: AuditService 面向平台管理员提供全平台审计事件的只读查询编排接口。
     - name: AuthService
       description: AuthService 提供 Admin BFF 会话查询与独立本地登出接口。
+    - name: IdentityProviderService
+      description: IdentityProviderService 面向平台管理员提供 IAM 外部身份提供商的编排管理接口。
     - name: OAuthClientService
       description: OAuthClientService 面向平台管理员提供 IAM OAuth 2.0 / OIDC 客户端的编排管理接口。
     - name: UserService

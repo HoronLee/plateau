@@ -17,6 +17,7 @@ const (
 	PermManageUsers   = "manage_users"
 	PermExpungeUsers  = "expunge_users"
 	PermManageClients = "manage_clients"
+	PermManageIdps    = "manage_idps"
 	PermReadAudit     = "read_audit"
 )
 
@@ -25,6 +26,7 @@ var adminPermissionOrder = []string{
 	PermManageUsers,
 	PermExpungeUsers,
 	PermManageClients,
+	PermManageIdps,
 	PermReadAudit,
 }
 
@@ -82,4 +84,15 @@ func requireHumanActor(ctx context.Context) (security.Actor, error) {
 		return security.Actor{}, ErrUnauthenticated
 	}
 	return actor, nil
+}
+
+type canonicalNameFormatter interface {
+	Format() (string, error)
+}
+
+func formatForHumanActor(ctx context.Context, name canonicalNameFormatter) (string, error) {
+	if _, err := requireHumanActor(ctx); err != nil {
+		return "", err
+	}
+	return name.Format()
 }

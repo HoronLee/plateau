@@ -2,13 +2,11 @@ package service
 
 import (
 	"context"
-	"errors"
 	"fmt"
 	"strings"
 
 	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
 	iamclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security/audit"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
@@ -167,16 +165,12 @@ func parseAndAuditOAuthClientName(ctx context.Context, raw string) (iamclientpb.
 }
 
 func oauthClientError(ctx context.Context, err error) error {
-	ctxErr := ctx.Err()
+	if pre := commonPrecheckError(ctx, err); pre != nil {
+		return pre
+	}
 	se := kerrors.FromError(err)
 
 	switch {
-	case errors.Is(ctxErr, context.Canceled):
-		return kerrors.ClientClosed("CLIENT_CLOSED", "client closed request").WithCause(err)
-	case errors.Is(ctxErr, context.DeadlineExceeded):
-		return kerrors.GatewayTimeout("GATEWAY_TIMEOUT", "request deadline exceeded").WithCause(err)
-	case errors.Is(err, biz.ErrUnauthenticated):
-		return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authentication required").WithCause(err)
 	case iamclientpb.IsClientErrorReasonNotFound(err):
 		return adminclientpb.ErrorAdminClientErrorReasonNotFound("oauth client or secret not found").WithCause(err)
 	case iamclientpb.IsClientErrorReasonAlreadyExists(err):
@@ -184,11 +178,7 @@ func oauthClientError(ctx context.Context, err error) error {
 	case iamclientpb.IsClientErrorReasonStaticClientImmutable(err):
 		return adminclientpb.ErrorAdminClientErrorReasonStaticClientImmutable("static oauth client is managed by configuration and cannot be modified").WithCause(err)
 	case iamclientpb.IsClientErrorReasonInvalidConfig(err):
-		msg := "invalid oauth client configuration"
-		if se != nil && strings.TrimSpace(se.Message) != "" {
-			msg = se.Message
-		}
-		return adminclientpb.ErrorAdminClientErrorReasonInvalidConfig("%s", msg).WithCause(err)
+		return adminclientpb.ErrorAdminClientErrorReasonInvalidConfig("%s", downstreamMessage(se, "invalid oauth client configuration")).WithCause(err)
 	case iamclientpb.IsClientErrorReasonInvalidState(err):
 		return adminclientpb.ErrorAdminClientErrorReasonInvalidState("oauth client state does not allow this operation").WithCause(err)
 	case iamclientpb.IsClientErrorReasonEtagMismatch(err):
@@ -197,15 +187,9 @@ func oauthClientError(ctx context.Context, err error) error {
 		return adminclientpb.ErrorAdminClientErrorReasonSecretLimitExceeded("oauth client secret limit exceeded").WithCause(err)
 	case iamclientpb.IsClientErrorReasonLastActiveSecret(err):
 		return adminclientpb.ErrorAdminClientErrorReasonLastActiveSecret("cannot delete the last active secret of a confidential oauth client").WithCause(err)
-	case se != nil && strings.HasPrefix(se.Reason, "CRUD_ERROR_REASON_") && se.Code == 400:
-		msg := "invalid request parameters"
-		if strings.TrimSpace(se.Message) != "" {
-			msg = se.Message
-		}
-		return kerrors.BadRequest(se.Reason, msg).WithCause(err)
-	case se != nil && se.Code == 400:
-		return kerrors.BadRequest("INVALID_ARGUMENT", "invalid request argument").WithCause(err)
-	default:
-		return adminclientpb.ErrorAdminClientErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable").WithCause(err)
 	}
+	if badReq := commonBadRequestError(se, err); badReq != nil {
+		return badReq
+	}
+	return adminclientpb.ErrorAdminClientErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable").WithCause(err)
 }

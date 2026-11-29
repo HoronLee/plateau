@@ -324,6 +324,7 @@ func createTempOpenFGAStore(t *testing.T) (string, string, string, *fgaclient.Op
 			{User: "service:admin", Relation: "manage_users", Object: "iam:global"},
 			{User: "service:admin", Relation: "expunge_users", Object: "iam:global"},
 			{User: "service:admin", Relation: "manage_clients", Object: "iam:global"},
+			{User: "service:admin", Relation: "manage_idps", Object: "iam:global"},
 		},
 	}).Execute(); err != nil {
 		t.Fatalf("seed service:admin tuples: %v", err)
@@ -606,6 +607,12 @@ func buildAdminInstance(
 	}
 	t.Cleanup(closeIAMClientRepo)
 
+	iamIdpRepo, closeIAMIdpRepo, err := data.NewIAMIdentityProviderRepo(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeIAMIdpRepo)
+
 	auditRepo, closeAuditRepo, err := data.NewAuditEventRepo(d)
 	if err != nil {
 		t.Fatal(err)
@@ -628,6 +635,10 @@ func buildAdminInstance(
 		t.Fatal(err)
 	}
 	oauthClientUC, err := biz.NewOAuthClientUsecase(iamClientRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	idpUC, err := biz.NewIdentityProviderUsecase(iamIdpRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -661,6 +672,10 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
+	idpSvc, err := service.NewIdentityProviderService(idpUC)
+	if err != nil {
+		t.Fatal(err)
+	}
 	auditSvc, err := service.NewAuditService(auditUC)
 	if err != nil {
 		t.Fatal(err)
@@ -679,6 +694,7 @@ func buildAdminInstance(
 		authSvc,
 		userSvc,
 		oauthClientSvc,
+		idpSvc,
 		auditSvc,
 		logger,
 	)
@@ -1050,7 +1066,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if adminUserID == "" || sessionPayload.GetUser().GetName() != "users/"+adminUserID || sessionPayload.GetUser().GetEmail() != adminBootstrapEml || !sessionPayload.GetUser().GetEmailVerified() {
 		t.Fatalf("unexpected GetSession user: %+v", sessionPayload.GetUser())
 	}
-	wantPerms := []string{"access", "manage_users", "expunge_users", "manage_clients", "read_audit"}
+	wantPerms := []string{"access", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit"}
 	if !slices.Equal(sessionPayload.GetPermissions(), wantPerms) {
 		t.Fatalf("GetSession permissions = %v, want %v", sessionPayload.GetPermissions(), wantPerms)
 	}

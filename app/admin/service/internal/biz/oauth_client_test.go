@@ -343,13 +343,14 @@ func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
 		PermManageUsers:   true,
 		PermExpungeUsers:  true,
 		PermManageClients: true,
+		PermManageIdps:    true,
 		PermReadAudit:     true,
 	}
 	all, err := authUC.Permissions(t.Context(), actor)
 	if err != nil {
 		t.Fatalf("Permissions(all) err = %v", err)
 	}
-	wantAll := []string{"access", "manage_users", "expunge_users", "manage_clients", "read_audit"}
+	wantAll := []string{"access", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit"}
 	if !slices.Equal(all, wantAll) {
 		t.Fatalf("Permissions(all) = %v, want %v", all, wantAll)
 	}

@@ -7,6 +7,7 @@ import (
 	adminauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1"
 	adminauthpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1"
 	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
+	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
 	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
 	"github.com/Servora-Kit/plateau/security"
@@ -36,6 +37,7 @@ func NewHTTPServer(
 	authSvc *service.AuthService,
 	userSvc *service.UserService,
 	oauthClientSvc *service.OAuthClientService,
+	idpSvc *service.IdentityProviderService,
 	auditSvc *service.AuditService,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
@@ -54,9 +56,9 @@ func NewHTTPServer(
 		Build()
 	ms = append(
 		ms,
-		session.Server(sessionAuthn, security.WithRulesFuncs(adminauthpb.AuthnRules, adminuserpb.AuthnRules, adminclientpb.AuthnRules, adminauditpb.AuthnRules)),
-		audit.Server(auditor, security.WithRulesFuncs(adminauthpb.AuditRules, adminuserpb.AuditRules, adminclientpb.AuditRules, adminauditpb.AuditRules)),
-		openfga.Server(authorizer, security.WithRulesFuncs(adminauthpb.AuthzRules, adminuserpb.AuthzRules, adminclientpb.AuthzRules, adminauditpb.AuthzRules)),
+		session.Server(sessionAuthn, security.WithRulesFuncs(adminauthpb.AuthnRules, adminuserpb.AuthnRules, adminclientpb.AuthnRules, adminidpv1.AuthnRules, adminauditpb.AuthnRules)),
+		audit.Server(auditor, security.WithRulesFuncs(adminauthpb.AuditRules, adminuserpb.AuditRules, adminclientpb.AuditRules, adminidpv1.AuditRules, adminauditpb.AuditRules)),
+		openfga.Server(authorizer, security.WithRulesFuncs(adminauthpb.AuthzRules, adminuserpb.AuthzRules, adminclientpb.AuthzRules, adminidpv1.AuthzRules, adminauditpb.AuthzRules)),
 	)
 
 	opts := []svrhttp.ServerOption{
@@ -69,6 +71,7 @@ func NewHTTPServer(
 			adminauthpb.RegisterAuthServiceHTTPServer(s, authSvc)
 			adminuserpb.RegisterUserServiceHTTPServer(s, userSvc)
 			adminclientpb.RegisterOAuthClientServiceHTTPServer(s, oauthClientSvc)
+			adminidpv1.RegisterIdentityProviderServiceHTTPServer(s, idpSvc)
 			adminauditpb.RegisterAuditServiceHTTPServer(s, auditSvc)
 		}),
 	}

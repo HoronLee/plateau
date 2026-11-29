@@ -538,6 +538,12 @@ func buildAuditEnabledAdminInstance(
 	}
 	t.Cleanup(closeIAMClientRepo)
 
+	iamIdpRepo, closeIAMIdpRepo, err := data.NewIAMIdentityProviderRepo(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeIAMIdpRepo)
+
 	auditRepo, closeAuditRepo, err := data.NewAuditEventRepo(d)
 	if err != nil {
 		t.Fatal(err)
@@ -584,6 +590,10 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
+	idpUC, err := biz.NewIdentityProviderUsecase(iamIdpRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
 	auditUC, err := biz.NewAuditUsecase(auditRepo)
 	if err != nil {
 		t.Fatal(err)
@@ -614,6 +624,10 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
+	idpSvc, err := service.NewIdentityProviderService(idpUC)
+	if err != nil {
+		t.Fatal(err)
+	}
 	auditSvc, err := service.NewAuditService(auditUC)
 	if err != nil {
 		t.Fatal(err)
@@ -631,6 +645,7 @@ func buildAuditEnabledAdminInstance(
 		authSvc,
 		userSvc,
 		oauthClientSvc,
+		idpSvc,
 		auditSvc,
 		logger,
 	)

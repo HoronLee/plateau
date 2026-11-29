@@ -59,7 +59,7 @@ func (uc *OAuthClientUsecase) ListOAuthClients(ctx context.Context, req *admincl
 }
 
 func (uc *OAuthClientUsecase) GetOAuthClient(ctx context.Context, name iamclientpb.OAuthClientName) (*iamclientpb.OAuthClient, error) {
-	formatted, err := prepareClientCall(ctx, name)
+	formatted, err := formatForHumanActor(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -85,7 +85,7 @@ func (uc *OAuthClientUsecase) CreateOAuthClient(ctx context.Context, req *adminc
 }
 
 func (uc *OAuthClientUsecase) UpdateOAuthClient(ctx context.Context, name iamclientpb.OAuthClientName, client *iamclientpb.OAuthClient, mask *fieldmaskpb.FieldMask) (*iamclientpb.OAuthClient, error) {
-	formatted, err := prepareClientCall(ctx, name)
+	formatted, err := formatForHumanActor(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +102,7 @@ func (uc *OAuthClientUsecase) UpdateOAuthClient(ctx context.Context, name iamcli
 }
 
 func (uc *OAuthClientUsecase) DisableOAuthClient(ctx context.Context, name iamclientpb.OAuthClientName, etag string) (*iamclientpb.OAuthClient, error) {
-	formatted, err := prepareClientCall(ctx, name)
+	formatted, err := formatForHumanActor(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +113,7 @@ func (uc *OAuthClientUsecase) DisableOAuthClient(ctx context.Context, name iamcl
 }
 
 func (uc *OAuthClientUsecase) EnableOAuthClient(ctx context.Context, name iamclientpb.OAuthClientName, etag string) (*iamclientpb.OAuthClient, error) {
-	formatted, err := prepareClientCall(ctx, name)
+	formatted, err := formatForHumanActor(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (uc *OAuthClientUsecase) EnableOAuthClient(ctx context.Context, name iamcli
 }
 
 func (uc *OAuthClientUsecase) DeleteOAuthClient(ctx context.Context, name iamclientpb.OAuthClientName, etag string) error {
-	formatted, err := prepareClientCall(ctx, name)
+	formatted, err := formatForHumanActor(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -135,7 +135,7 @@ func (uc *OAuthClientUsecase) DeleteOAuthClient(ctx context.Context, name iamcli
 }
 
 func (uc *OAuthClientUsecase) CreateOAuthClientSecret(ctx context.Context, name iamclientpb.OAuthClientName, secretName string, expiresTime *timestamppb.Timestamp) (*adminclientpb.CreateOAuthClientSecretResponse, error) {
-	formatted, err := prepareClientCall(ctx, name)
+	formatted, err := formatForHumanActor(ctx, name)
 	if err != nil {
 		return nil, err
 	}
@@ -154,7 +154,7 @@ func (uc *OAuthClientUsecase) CreateOAuthClientSecret(ctx context.Context, name 
 }
 
 func (uc *OAuthClientUsecase) DeleteOAuthClientSecret(ctx context.Context, name iamclientpb.OAuthClientName, secretID string) error {
-	formatted, err := prepareClientCall(ctx, name)
+	formatted, err := formatForHumanActor(ctx, name)
 	if err != nil {
 		return err
 	}
@@ -162,11 +162,4 @@ func (uc *OAuthClientUsecase) DeleteOAuthClientSecret(ctx context.Context, name 
 		Name:     formatted,
 		SecretId: secretID,
 	})
-}
-
-func prepareClientCall(ctx context.Context, name iamclientpb.OAuthClientName) (string, error) {
-	if _, err := requireHumanActor(ctx); err != nil {
-		return "", err
-	}
-	return name.Format()
 }

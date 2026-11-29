@@ -41,6 +41,7 @@ var ProviderSet = wire.NewSet(
 	NewData,
 	NewIAMUserRepo,
 	NewIAMOAuthClientRepo,
+	NewIAMIdentityProviderRepo,
 	NewAdminSeedRepo,
 	NewAuditEventRepo,
 	fgapkg.New,
