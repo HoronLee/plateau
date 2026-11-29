@@ -13,6 +13,7 @@ import (
 	"time"
 
 	iamclientv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	jwtpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	jwtsecurity "github.com/Servora-Kit/plateau/security/authn/jwt"
@@ -93,10 +94,14 @@ func TestServiceOAuthHTTPAndGRPC(t *testing.T) {
 	if _, ok := services[iamclientv1.OAuthClientService_ServiceDesc.ServiceName]; !ok {
 		t.Fatal("OAuthClientService is not registered on gRPC")
 	}
+	if _, ok := services[iamidpv1.IdentityProviderService_ServiceDesc.ServiceName]; !ok {
+		t.Fatal("IdentityProviderService is not registered on gRPC")
+	}
 	for name := range services {
 		if strings.HasPrefix(name, "plateau.iam.") &&
 			name != userpb.UserService_ServiceDesc.ServiceName &&
-			name != iamclientv1.OAuthClientService_ServiceDesc.ServiceName {
+			name != iamclientv1.OAuthClientService_ServiceDesc.ServiceName &&
+			name != iamidpv1.IdentityProviderService_ServiceDesc.ServiceName {
 			t.Fatalf("unexpected browser service registered on gRPC: %s", name)
 		}
 	}

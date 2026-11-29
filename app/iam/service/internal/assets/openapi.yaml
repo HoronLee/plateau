@@ -82,6 +82,38 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/DeleteAccountResponse'
+    /v1/iam/account/identities:
+        get:
+            tags:
+                - AccountService
+            description: ListExternalIdentities returns external identities linked to the current user and active providers available to link.
+            operationId: AccountService_ListExternalIdentities
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListExternalIdentitiesResponse'
+    /v1/iam/account/identities/{idpId}:
+        delete:
+            tags:
+                - AccountService
+            description: UnlinkExternalIdentity removes one external identity link while preventing lockout of the sole login method.
+            operationId: AccountService_UnlinkExternalIdentity
+            parameters:
+                - name: idpId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/UnlinkExternalIdentityResponse'
     /v1/iam/account/password-reset/confirm:
         post:
             tags:
@@ -195,6 +227,25 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ResendVerificationEmailResponse'
+    /v1/iam/account/set-password:
+        post:
+            tags:
+                - AccountService
+            description: SetPassword initializes a local password for a passwordless federated account while keeping the current session.
+            operationId: AccountService_SetPassword
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetPasswordRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SetPasswordResponse'
     /v1/iam/account/verify-email:
         post:
             tags:
@@ -346,6 +397,31 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/CompleteUpdatePasswordResponse'
+    /v1/iam/authn/flows/{flowId}:confirmIdpLink:
+        post:
+            tags:
+                - AuthnService
+            description: ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
+            operationId: AuthnService_ConfirmIdpLink
+            parameters:
+                - name: flowId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ConfirmIdpLinkRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ConfirmIdpLinkResponse'
     /v1/iam/authn/flows/{flowId}:reset:
         post:
             tags:
@@ -396,6 +472,19 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/SubmitPasswordResponse'
+    /v1/iam/authn/identity-providers:
+        get:
+            tags:
+                - AuthnService
+            description: ListPublicIdentityProviders returns active external identity providers for login and registration pages.
+            operationId: AuthnService_ListPublicIdentityProviders
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPublicIdentityProvidersResponse'
     /v1/iam/sessions/current:logout:
         post:
             tags:
@@ -499,6 +588,21 @@ components:
             properties:
                 flow:
                     $ref: '#/components/schemas/AuthFlow'
+        ConfirmIdpLinkRequest:
+            required:
+                - flowId
+                - password
+            type: object
+            properties:
+                flowId:
+                    type: string
+                password:
+                    type: string
+        ConfirmIdpLinkResponse:
+            type: object
+            properties:
+                flow:
+                    $ref: '#/components/schemas/AuthFlow'
         ConfirmPasswordResetRequest:
             required:
                 - token
@@ -553,16 +657,92 @@ components:
                 flow:
                     $ref: '#/components/schemas/AuthFlow'
         DeleteAccountRequest:
-            required:
-                - currentPassword
             type: object
             properties:
                 currentPassword:
                     type: string
-                    description: Current password is verified before soft-deleting the authenticated user's account.
+                    description: Verified when the user has a local password authenticator; empty for passwordless federated accounts.
+                confirmEmail:
+                    type: string
+                    description: Verified alongside a recent login session when the user has no local password authenticator.
         DeleteAccountResponse:
             type: object
             properties: {}
+        ExternalIdentity:
+            type: object
+            properties:
+                idpId:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                template:
+                    readOnly: true
+                    enum:
+                        - IDENTITY_PROVIDER_TEMPLATE_UNSPECIFIED
+                        - IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC
+                        - IDENTITY_PROVIDER_TEMPLATE_GOOGLE
+                        - IDENTITY_PROVIDER_TEMPLATE_GITHUB
+                    type: string
+                    format: enum
+                idpStatus:
+                    readOnly: true
+                    enum:
+                        - IDENTITY_PROVIDER_STATUS_UNSPECIFIED
+                        - IDENTITY_PROVIDER_STATUS_ACTIVE
+                        - IDENTITY_PROVIDER_STATUS_DISABLED
+                    type: string
+                    format: enum
+                logoUri:
+                    readOnly: true
+                    type: string
+                externalSubject:
+                    readOnly: true
+                    type: string
+                externalEmail:
+                    readOnly: true
+                    type: string
+                externalName:
+                    readOnly: true
+                    type: string
+                externalAvatar:
+                    readOnly: true
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                lastLoginTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: ExternalIdentity summarizes one third-party identity linked to the current user.
+        ExternalIdentityProvider:
+            type: object
+            properties:
+                idpId:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                template:
+                    readOnly: true
+                    enum:
+                        - IDENTITY_PROVIDER_TEMPLATE_UNSPECIFIED
+                        - IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC
+                        - IDENTITY_PROVIDER_TEMPLATE_GOOGLE
+                        - IDENTITY_PROVIDER_TEMPLATE_GITHUB
+                    type: string
+                    format: enum
+                logoUri:
+                    readOnly: true
+                    type: string
+                allowAutoSignup:
+                    readOnly: true
+                    type: boolean
+            description: ExternalIdentityProvider exposes public display metadata for an active external identity provider.
         GetAuthFlowResponse:
             type: object
             properties:
@@ -578,6 +758,8 @@ components:
             properties:
                 user:
                     $ref: '#/components/schemas/User'
+                hasPassword:
+                    type: boolean
         ListAuthorizedAppsResponse:
             type: object
             properties:
@@ -585,6 +767,24 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/AuthorizedApp'
+        ListExternalIdentitiesResponse:
+            type: object
+            properties:
+                identities:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ExternalIdentity'
+                availableProviders:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ExternalIdentityProvider'
+        ListPublicIdentityProvidersResponse:
+            type: object
+            properties:
+                identityProviders:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ExternalIdentityProvider'
         LogoutRequest:
             type: object
             properties: {}
@@ -665,6 +865,16 @@ components:
         RevokeAuthorizedAppResponse:
             type: object
             properties: {}
+        SetPasswordRequest:
+            required:
+                - newPassword
+            type: object
+            properties:
+                newPassword:
+                    type: string
+        SetPasswordResponse:
+            type: object
+            properties: {}
         SubmitConsentDecisionRequest:
             required:
                 - requestId
@@ -700,6 +910,9 @@ components:
             properties:
                 flow:
                     $ref: '#/components/schemas/AuthFlow'
+        UnlinkExternalIdentityResponse:
+            type: object
+            properties: {}
         UpdateProfileResponse:
             type: object
             properties:

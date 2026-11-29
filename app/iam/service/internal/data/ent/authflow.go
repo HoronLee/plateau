@@ -38,6 +38,16 @@ type AuthFlow struct {
 	PasswordAuthenticatorID *string `json:"password_authenticator_id,omitempty"`
 	// PasswordChangedTime holds the value of the "password_changed_time" field.
 	PasswordChangedTime *time.Time `json:"password_changed_time,omitempty"`
+	// PendingIdpID holds the value of the "pending_idp_id" field.
+	PendingIdpID *string `json:"pending_idp_id,omitempty"`
+	// PendingExternalSubject holds the value of the "pending_external_subject" field.
+	PendingExternalSubject *string `json:"pending_external_subject,omitempty"`
+	// PendingExternalEmail holds the value of the "pending_external_email" field.
+	PendingExternalEmail *string `json:"pending_external_email,omitempty"`
+	// PendingExternalName holds the value of the "pending_external_name" field.
+	PendingExternalName *string `json:"pending_external_name,omitempty"`
+	// PendingExternalAvatar holds the value of the "pending_external_avatar" field.
+	PendingExternalAvatar *string `json:"pending_external_avatar,omitempty"`
 	// CompletedAmr holds the value of the "completed_amr" field.
 	CompletedAmr []string `json:"completed_amr,omitempty"`
 	// RequiredActions holds the value of the "required_actions" field.
@@ -60,7 +70,7 @@ func (*AuthFlow) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case authflow.FieldCompletedAmr, authflow.FieldRequiredActions:
 			values[i] = new([]byte)
-		case authflow.FieldID, authflow.FieldOwnerHash, authflow.FieldStatus, authflow.FieldState, authflow.FieldOidcRequestID, authflow.FieldUserID, authflow.FieldUserEmail, authflow.FieldUserEtag, authflow.FieldAuthenticatorID, authflow.FieldPasswordAuthenticatorID:
+		case authflow.FieldID, authflow.FieldOwnerHash, authflow.FieldStatus, authflow.FieldState, authflow.FieldOidcRequestID, authflow.FieldUserID, authflow.FieldUserEmail, authflow.FieldUserEtag, authflow.FieldAuthenticatorID, authflow.FieldPasswordAuthenticatorID, authflow.FieldPendingIdpID, authflow.FieldPendingExternalSubject, authflow.FieldPendingExternalEmail, authflow.FieldPendingExternalName, authflow.FieldPendingExternalAvatar:
 			values[i] = new(sql.NullString)
 		case authflow.FieldPasswordChangedTime, authflow.FieldExpiresTime, authflow.FieldStepExpiresTime, authflow.FieldCreateTime, authflow.FieldUpdateTime:
 			values[i] = new(sql.NullTime)
@@ -151,6 +161,41 @@ func (_m *AuthFlow) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.PasswordChangedTime = new(time.Time)
 				*_m.PasswordChangedTime = value.Time
+			}
+		case authflow.FieldPendingIdpID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pending_idp_id", values[i])
+			} else if value.Valid {
+				_m.PendingIdpID = new(string)
+				*_m.PendingIdpID = value.String
+			}
+		case authflow.FieldPendingExternalSubject:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pending_external_subject", values[i])
+			} else if value.Valid {
+				_m.PendingExternalSubject = new(string)
+				*_m.PendingExternalSubject = value.String
+			}
+		case authflow.FieldPendingExternalEmail:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pending_external_email", values[i])
+			} else if value.Valid {
+				_m.PendingExternalEmail = new(string)
+				*_m.PendingExternalEmail = value.String
+			}
+		case authflow.FieldPendingExternalName:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pending_external_name", values[i])
+			} else if value.Valid {
+				_m.PendingExternalName = new(string)
+				*_m.PendingExternalName = value.String
+			}
+		case authflow.FieldPendingExternalAvatar:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field pending_external_avatar", values[i])
+			} else if value.Valid {
+				_m.PendingExternalAvatar = new(string)
+				*_m.PendingExternalAvatar = value.String
 			}
 		case authflow.FieldCompletedAmr:
 			if value, ok := values[i].(*[]byte); !ok {
@@ -270,6 +315,31 @@ func (_m *AuthFlow) String() string {
 	if v := _m.PasswordChangedTime; v != nil {
 		builder.WriteString("password_changed_time=")
 		builder.WriteString(v.Format(time.ANSIC))
+	}
+	builder.WriteString(", ")
+	if v := _m.PendingIdpID; v != nil {
+		builder.WriteString("pending_idp_id=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.PendingExternalSubject; v != nil {
+		builder.WriteString("pending_external_subject=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.PendingExternalEmail; v != nil {
+		builder.WriteString("pending_external_email=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.PendingExternalName; v != nil {
+		builder.WriteString("pending_external_name=")
+		builder.WriteString(*v)
+	}
+	builder.WriteString(", ")
+	if v := _m.PendingExternalAvatar; v != nil {
+		builder.WriteString("pending_external_avatar=")
+		builder.WriteString(*v)
 	}
 	builder.WriteString(", ")
 	builder.WriteString("completed_amr=")

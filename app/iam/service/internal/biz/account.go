@@ -7,6 +7,7 @@ import (
 	"strings"
 	"time"
 
+	iamconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/conf/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/password"
@@ -61,25 +62,50 @@ type AccountUsecase struct {
 	verificationTokens VerificationTokenRepo
 	resetTokens        PasswordResetTokenRepo
 	consents           OAuthConsentRepo
+	federation         FederatedIdentityRepo
 	cap                CAPVerifier
 	mailer             MailSender
 	verificationOrigin string
+	stepTTL            time.Duration
 	now                func() time.Time
 }
 
-// NewAccountUsecase wires public account lifecycle, credential changes, recovery and mail delivery.
-func NewAccountUsecase(users UserRepo, credentials CredentialRepo, verificationTokens VerificationTokenRepo, resetTokens PasswordResetTokenRepo, consents OAuthConsentRepo, captcha CAPVerifier, mailer MailSender, app *corepb.App) (*AccountUsecase, error) {
-	if users == nil || credentials == nil || verificationTokens == nil || resetTokens == nil || consents == nil || captcha == nil || mailer == nil {
+// NewAccountUsecase wires public account lifecycle, credential changes, federated identity links, recovery, and mail delivery.
+func NewAccountUsecase(
+	config *iamconfpb.IAM,
+	users UserRepo,
+	credentials CredentialRepo,
+	verificationTokens VerificationTokenRepo,
+	resetTokens PasswordResetTokenRepo,
+	consents OAuthConsentRepo,
+	federation FederatedIdentityRepo,
+	captcha CAPVerifier,
+	mailer MailSender,
+	app *corepb.App,
+) (*AccountUsecase, error) {
+	if config == nil || users == nil || credentials == nil || verificationTokens == nil || resetTokens == nil || consents == nil || federation == nil || captcha == nil || mailer == nil {
 		return nil, fmt.Errorf("account: dependency is nil")
+	}
+	_, stepTTL, err := ResolveAuthFlowTTLs(config)
+	if err != nil {
+		return nil, fmt.Errorf("account: %w", err)
 	}
 	verificationOrigin := strings.TrimRight(strings.TrimSpace(app.GetExternalUrl()), "/")
 	if verificationOrigin == "" {
 		return nil, fmt.Errorf("account: verification origin is empty")
 	}
 	return &AccountUsecase{
-		users: users, credentials: credentials, verificationTokens: verificationTokens, resetTokens: resetTokens,
-		consents: consents, cap: captcha, mailer: mailer,
-		verificationOrigin: verificationOrigin, now: time.Now,
+		users:              users,
+		credentials:        credentials,
+		verificationTokens: verificationTokens,
+		resetTokens:        resetTokens,
+		consents:           consents,
+		federation:         federation,
+		cap:                captcha,
+		mailer:             mailer,
+		verificationOrigin: verificationOrigin,
+		stepTTL:            stepTTL,
+		now:                time.Now,
 	}, nil
 }
 
@@ -294,7 +320,7 @@ func (uc *AccountUsecase) ConfirmPasswordReset(ctx context.Context, token, newPa
 	if err != nil {
 		return "", accountTokenError(err)
 	}
-	if proof.RequiresPasswordChange {
+	if proof.RequiresPasswordChange && proof.Credential.PasswordHash != "" {
 		same, _, err := password.Compare(newPassword, proof.Credential.PasswordHash)
 		if err != nil {
 			return "", fmt.Errorf("compare reset password: %w", err)
@@ -343,13 +369,15 @@ func (uc *AccountUsecase) ChangePassword(ctx context.Context, userID, currentSes
 	return nil
 }
 
-// DeleteAccount verifies the authenticated user's current password before soft-deleting the account.
-func (uc *AccountUsecase) DeleteAccount(ctx context.Context, userID, loginID, currentPassword string) error {
-	if strings.TrimSpace(userID) == "" || strings.TrimSpace(loginID) == "" {
+// DeleteAccount soft-deletes the authenticated user's account using either local password verification or a recent federated session plus email confirmation.
+func (uc *AccountUsecase) DeleteAccount(
+	ctx context.Context,
+	userID string,
+	loginSession *LoginSession,
+	currentPassword, confirmEmail string,
+) error {
+	if strings.TrimSpace(userID) == "" || loginSession == nil || strings.TrimSpace(loginSession.ID) == "" {
 		return ErrUnauthenticated
-	}
-	if currentPassword == "" {
-		return ErrInvalidCredentials
 	}
 	user, err := uc.users.Get(ctx, userID)
 	if err != nil {
@@ -361,21 +389,41 @@ func (uc *AccountUsecase) DeleteAccount(ctx context.Context, userID, loginID, cu
 	if user.GetStatus() != userpb.UserStatus_USER_STATUS_ACTIVE || !user.GetEmailVerified() || len(user.GetRequiredActions()) > 0 {
 		return ErrUnauthenticated
 	}
+
+	now := uc.now().UTC()
 	credential, err := uc.credentials.FindActivePassword(ctx, userID)
-	if err != nil {
-		if errors.Is(err, ErrNotFound) {
+	if err == nil {
+		if currentPassword == "" {
 			return ErrInvalidCredentials
 		}
+		match, _, cmpErr := password.Compare(currentPassword, credential.PasswordHash)
+		if cmpErr != nil || !match {
+			return ErrInvalidCredentials
+		}
+		_, err = uc.users.SoftDelete(ctx, userID, &DeleteAccountProof{
+			LoginID:      loginSession.ID,
+			PasswordHash: credential.PasswordHash,
+		}, now)
+		return err
+	}
+	if !errors.Is(err, ErrNotFound) {
 		return fmt.Errorf("find account password: %w", err)
 	}
-	match, _, err := password.Compare(currentPassword, credential.PasswordHash)
-	if err != nil || !match {
-		return ErrInvalidCredentials
+
+	if loginSession.AuthTime.IsZero() || now.Sub(loginSession.AuthTime.UTC()) > uc.stepTTL {
+		return ErrReauthRequired
+	}
+	canonicalConfirm := security.NormalizeEmail(confirmEmail)
+	canonicalPrimary := security.NormalizeEmail(user.GetEmail())
+	if canonicalConfirm == "" || canonicalConfirm != canonicalPrimary {
+		return ErrInvalidConfirmEmail
 	}
 	_, err = uc.users.SoftDelete(ctx, userID, &DeleteAccountProof{
-		LoginID:      loginID,
-		PasswordHash: credential.PasswordHash,
-	}, uc.now())
+		LoginID:        loginSession.ID,
+		Passwordless:   true,
+		MaxAuthAge:     uc.stepTTL,
+		CanonicalEmail: canonicalConfirm,
+	}, now)
 	return err
 }
 

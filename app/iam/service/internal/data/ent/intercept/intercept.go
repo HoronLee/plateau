@@ -11,7 +11,9 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authenticator"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authflow"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/emailverificationtoken"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/federatedidentity"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/httpsession"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/identityprovider"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginidentifier"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginsession"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthaccesstoken"
@@ -166,6 +168,33 @@ func (f TraverseEmailVerificationToken) Traverse(ctx context.Context, q ent.Quer
 	return fmt.Errorf("unexpected query type %T. expect *ent.EmailVerificationTokenQuery", q)
 }
 
+// The FederatedIdentityFunc type is an adapter to allow the use of ordinary function as a Querier.
+type FederatedIdentityFunc func(context.Context, *ent.FederatedIdentityQuery) (ent.Value, error)
+
+// Query calls f(ctx, q).
+func (f FederatedIdentityFunc) Query(ctx context.Context, q ent.Query) (ent.Value, error) {
+	if q, ok := q.(*ent.FederatedIdentityQuery); ok {
+		return f(ctx, q)
+	}
+	return nil, fmt.Errorf("unexpected query type %T. expect *ent.FederatedIdentityQuery", q)
+}
+
+// The TraverseFederatedIdentity type is an adapter to allow the use of ordinary function as Traverser.
+type TraverseFederatedIdentity func(context.Context, *ent.FederatedIdentityQuery) error
+
+// Intercept is a dummy implementation of Intercept that returns the next Querier in the pipeline.
+func (f TraverseFederatedIdentity) Intercept(next ent.Querier) ent.Querier {
+	return next
+}
+
+// Traverse calls f(ctx, q).
+func (f TraverseFederatedIdentity) Traverse(ctx context.Context, q ent.Query) error {
+	if q, ok := q.(*ent.FederatedIdentityQuery); ok {
+		return f(ctx, q)
+	}
+	return fmt.Errorf("unexpected query type %T. expect *ent.FederatedIdentityQuery", q)
+}
+
 // The HTTPSessionFunc type is an adapter to allow the use of ordinary function as a Querier.
 type HTTPSessionFunc func(context.Context, *ent.HTTPSessionQuery) (ent.Value, error)
 
@@ -191,6 +220,33 @@ func (f TraverseHTTPSession) Traverse(ctx context.Context, q ent.Query) error {
 		return f(ctx, q)
 	}
 	return fmt.Errorf("unexpected query type %T. expect *ent.HTTPSessionQuery", q)
+}
+
+// The IdentityProviderFunc type is an adapter to allow the use of ordinary function as a Querier.
+type IdentityProviderFunc func(context.Context, *ent.IdentityProviderQuery) (ent.Value, error)
+
+// Query calls f(ctx, q).
+func (f IdentityProviderFunc) Query(ctx context.Context, q ent.Query) (ent.Value, error) {
+	if q, ok := q.(*ent.IdentityProviderQuery); ok {
+		return f(ctx, q)
+	}
+	return nil, fmt.Errorf("unexpected query type %T. expect *ent.IdentityProviderQuery", q)
+}
+
+// The TraverseIdentityProvider type is an adapter to allow the use of ordinary function as Traverser.
+type TraverseIdentityProvider func(context.Context, *ent.IdentityProviderQuery) error
+
+// Intercept is a dummy implementation of Intercept that returns the next Querier in the pipeline.
+func (f TraverseIdentityProvider) Intercept(next ent.Querier) ent.Querier {
+	return next
+}
+
+// Traverse calls f(ctx, q).
+func (f TraverseIdentityProvider) Traverse(ctx context.Context, q ent.Query) error {
+	if q, ok := q.(*ent.IdentityProviderQuery); ok {
+		return f(ctx, q)
+	}
+	return fmt.Errorf("unexpected query type %T. expect *ent.IdentityProviderQuery", q)
 }
 
 // The LoginIdentifierFunc type is an adapter to allow the use of ordinary function as a Querier.
@@ -580,8 +636,12 @@ func NewQuery(q ent.Query) (Query, error) {
 		return &query[*ent.AuthenticatorQuery, predicate.Authenticator, authenticator.OrderOption]{typ: ent.TypeAuthenticator, tq: q}, nil
 	case *ent.EmailVerificationTokenQuery:
 		return &query[*ent.EmailVerificationTokenQuery, predicate.EmailVerificationToken, emailverificationtoken.OrderOption]{typ: ent.TypeEmailVerificationToken, tq: q}, nil
+	case *ent.FederatedIdentityQuery:
+		return &query[*ent.FederatedIdentityQuery, predicate.FederatedIdentity, federatedidentity.OrderOption]{typ: ent.TypeFederatedIdentity, tq: q}, nil
 	case *ent.HTTPSessionQuery:
 		return &query[*ent.HTTPSessionQuery, predicate.HTTPSession, httpsession.OrderOption]{typ: ent.TypeHTTPSession, tq: q}, nil
+	case *ent.IdentityProviderQuery:
+		return &query[*ent.IdentityProviderQuery, predicate.IdentityProvider, identityprovider.OrderOption]{typ: ent.TypeIdentityProvider, tq: q}, nil
 	case *ent.LoginIdentifierQuery:
 		return &query[*ent.LoginIdentifierQuery, predicate.LoginIdentifier, loginidentifier.OrderOption]{typ: ent.TypeLoginIdentifier, tq: q}, nil
 	case *ent.LoginSessionQuery:

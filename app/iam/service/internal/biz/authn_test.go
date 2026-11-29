@@ -9,13 +9,17 @@ import (
 	"testing"
 	"time"
 
+	accountpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/account/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
 	iamconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/conf/v1"
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	oidcconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/oidc/conf/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security/password"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -32,6 +36,21 @@ func (repo *fakeCredentials) FindActivePassword(context.Context, string) (*Passw
 	}
 	copyCred := *repo.credential
 	return &copyCred, nil
+}
+
+func (repo *fakeCredentials) CreateInitialPassword(_ context.Context, userID, keepID, passwordHash string, now time.Time) error {
+	if repo.credential != nil {
+		return ErrUserInvalidState
+	}
+	repo.credential = &PasswordCredential{
+		UserID:                  userID,
+		AuthenticatorID:         "auth-init",
+		PasswordAuthenticatorID: "pa-init",
+		PasswordHash:            passwordHash,
+		ChangedTime:             NormalizeTimestamp(now),
+	}
+	repo.keepLoginID = keepID
+	return nil
 }
 
 func (repo *fakeCredentials) ReplacePassword(_ context.Context, _ string, _ string, _ string, passwordHash, keepID string, now time.Time) error {
@@ -333,6 +352,156 @@ func newSessionForTest(t *testing.T, users *fakeAccountUsers, sessions *fakeSess
 	return usecase
 }
 
+type fakeIdpRepo struct {
+	providers map[string]*IdentityProviderSecretRecord
+}
+
+func newFakeIdpRepo() *fakeIdpRepo {
+	return &fakeIdpRepo{providers: make(map[string]*IdentityProviderSecretRecord)}
+}
+
+func (r *fakeIdpRepo) Create(_ context.Context, resource *iamidpv1.IdentityProvider, ciphertext []byte, prefix string, now time.Time) (*iamidpv1.IdentityProvider, error) {
+	if r.providers == nil {
+		r.providers = make(map[string]*IdentityProviderSecretRecord)
+	}
+	if _, ok := r.providers[resource.GetIdpId()]; ok {
+		return nil, ErrAlreadyExists
+	}
+	cloned := proto.CloneOf(resource)
+	cloned.ClientSecret = nil
+	cloned.ClientSecretPrefix = prefix
+	cloned.CreateTime = timestamppb.New(now)
+	cloned.UpdateTime = timestamppb.New(now)
+	cloned.Etag = "etag-1"
+	r.providers[cloned.GetIdpId()] = &IdentityProviderSecretRecord{
+		Provider:               proto.CloneOf(cloned),
+		ClientSecretCiphertext: slices.Clone(ciphertext),
+	}
+	return cloned, nil
+}
+
+func (r *fakeIdpRepo) Get(_ context.Context, idpID string) (*iamidpv1.IdentityProvider, error) {
+	rec, ok := r.providers[idpID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return proto.CloneOf(rec.Provider), nil
+}
+
+func (r *fakeIdpRepo) GetWithCiphertext(_ context.Context, idpID string) (*IdentityProviderSecretRecord, error) {
+	rec, ok := r.providers[idpID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	return &IdentityProviderSecretRecord{
+		Provider:               proto.CloneOf(rec.Provider),
+		ClientSecretCiphertext: slices.Clone(rec.ClientSecretCiphertext),
+	}, nil
+}
+
+func (r *fakeIdpRepo) List(_ context.Context, query corecrud.ListQuery) (corecrud.ListResult[*iamidpv1.IdentityProvider], error) {
+	items := make([]*iamidpv1.IdentityProvider, 0, len(r.providers))
+	for _, rec := range r.providers {
+		items = append(items, proto.CloneOf(rec.Provider))
+	}
+	total := int64(len(items))
+	return corecrud.NewListResult(query, items, "", &total)
+}
+
+func (r *fakeIdpRepo) ListPublicActive(_ context.Context) ([]*authnpb.ExternalIdentityProvider, error) {
+	var out []*authnpb.ExternalIdentityProvider
+	for _, rec := range r.providers {
+		if rec.Provider.GetStatus() == iamidpv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_ACTIVE {
+			out = append(out, &authnpb.ExternalIdentityProvider{
+				IdpId:       rec.Provider.GetIdpId(),
+				DisplayName: rec.Provider.GetDisplayName(),
+				Template:    rec.Provider.GetTemplate(),
+				LogoUri:     rec.Provider.GetLogoUri(),
+			})
+		}
+	}
+	return out, nil
+}
+
+func (r *fakeIdpRepo) Update(_ context.Context, idpID string, resource *iamidpv1.IdentityProvider, _ *fieldmaskpb.FieldMask, ciphertext []byte, prefix, expectedEtag string, now time.Time) (*iamidpv1.IdentityProvider, error) {
+	rec, ok := r.providers[idpID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	if rec.Provider.GetEtag() != expectedEtag {
+		return nil, ErrMutationMiss
+	}
+	cloned := proto.CloneOf(resource)
+	cloned.ClientSecret = nil
+	cloned.CreateTime = rec.Provider.GetCreateTime()
+	cloned.UpdateTime = timestamppb.New(now)
+	cloned.Etag = rec.Provider.GetEtag() + "-u"
+	if len(ciphertext) > 0 {
+		cloned.ClientSecretPrefix = prefix
+		rec.ClientSecretCiphertext = slices.Clone(ciphertext)
+	} else {
+		cloned.ClientSecretPrefix = rec.Provider.GetClientSecretPrefix()
+	}
+	rec.Provider = proto.CloneOf(cloned)
+	return cloned, nil
+}
+
+func (r *fakeIdpRepo) UpdateStatus(_ context.Context, idpID, expectedEtag string, status iamidpv1.IdentityProviderStatus, now time.Time) (*iamidpv1.IdentityProvider, error) {
+	rec, ok := r.providers[idpID]
+	if !ok {
+		return nil, ErrNotFound
+	}
+	if rec.Provider.GetEtag() != expectedEtag {
+		return nil, ErrMutationMiss
+	}
+	rec.Provider.Status = status
+	rec.Provider.Etag = rec.Provider.GetEtag() + "-s"
+	rec.Provider.UpdateTime = timestamppb.New(now)
+	return proto.CloneOf(rec.Provider), nil
+}
+
+func (r *fakeIdpRepo) Delete(_ context.Context, idpID, expectedEtag string, _ time.Time) error {
+	rec, ok := r.providers[idpID]
+	if !ok {
+		return ErrNotFound
+	}
+	if rec.Provider.GetEtag() != expectedEtag {
+		return ErrMutationMiss
+	}
+	delete(r.providers, idpID)
+	return nil
+}
+
+type fakeFederationRepo struct {
+	identities []*accountpb.ExternalIdentity
+	available  []*authnpb.ExternalIdentityProvider
+	unlinkErr  error
+}
+
+func (f *fakeFederationRepo) CompleteLoginCallback(context.Context, string, string, string, ExternalIdentity, time.Duration, time.Time) (*authnpb.AuthFlow, *LoginSession, string, error) {
+	return nil, nil, "", ErrAuthFlowInvalidated
+}
+
+func (f *fakeFederationRepo) ConfirmIdpLink(context.Context, string, string, PasswordCredential, time.Duration, time.Time) (*authnpb.AuthFlow, *LoginSession, error) {
+	return nil, nil, ErrAuthFlowInvalidated
+}
+
+func (f *fakeFederationRepo) CanStartLink(context.Context, string, string) error {
+	return nil
+}
+
+func (f *fakeFederationRepo) LinkUserIdentity(context.Context, string, string, string, ExternalIdentity, time.Time) error {
+	return nil
+}
+
+func (f *fakeFederationRepo) ListUserIdentities(context.Context, string) ([]*accountpb.ExternalIdentity, []*authnpb.ExternalIdentityProvider, error) {
+	return f.identities, f.available, nil
+}
+
+func (f *fakeFederationRepo) UnlinkUserIdentity(context.Context, string, string, time.Time) error {
+	return f.unlinkErr
+}
+
 func newAuthenticationForTest(
 	t *testing.T,
 	users *fakeAccountUsers,
@@ -345,7 +514,7 @@ func newAuthenticationForTest(
 	if flows == nil {
 		flows = newFakeAuthFlows(users, credentials, sessions)
 	}
-	usecase, err := NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: new("https://iam.example.com/")}, users, credentials, sessionUsecase, flows, new(fakeConsents))
+	usecase, err := NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: new("https://iam.example.com/")}, users, credentials, sessionUsecase, flows, new(fakeConsents), newFakeIdpRepo(), new(fakeFederationRepo))
 	if err != nil {
 		t.Fatalf("NewAuthenticationUsecase() error = %v", err)
 	}
@@ -359,10 +528,12 @@ func TestAuthenticationConfigValidation(t *testing.T) {
 	sessionUC := newSessionForTest(t, users, sessions)
 	flows := newFakeAuthFlows(users, creds, sessions)
 	consents := new(fakeConsents)
+	idps := newFakeIdpRepo()
+	fed := new(fakeFederationRepo)
 
 	// Default nil AuthFlow applies 30m/10m without mutating caller's config pointer.
 	origCfg := &iamconfpb.IAM{BootstrapUserEmail: new("admin@example.com")}
-	uc, err := NewAuthenticationUsecase(origCfg, &oidcconfpb.OIDC{Issuer: new("https://iam.example.com")}, users, creds, sessionUC, flows, consents)
+	uc, err := NewAuthenticationUsecase(origCfg, &oidcconfpb.OIDC{Issuer: new("https://iam.example.com")}, users, creds, sessionUC, flows, consents, idps, fed)
 	if err != nil {
 		t.Fatalf("default config error = %v", err)
 	}
@@ -387,12 +558,12 @@ func TestAuthenticationConfigValidation(t *testing.T) {
 				Ttl:     durationpb.New(tc.ttl),
 				StepTtl: durationpb.New(tc.stepTTL),
 			},
-		}, &oidcconfpb.OIDC{Issuer: new("https://iam.example.com")}, users, creds, sessionUC, flows, consents)
+		}, &oidcconfpb.OIDC{Issuer: new("https://iam.example.com")}, users, creds, sessionUC, flows, consents, idps, fed)
 		if err == nil {
 			t.Fatalf("%s: expected error", tc.name)
 		}
 	}
-	if _, err := NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: new("http://evil.example.com")}, users, creds, sessionUC, flows, consents); err == nil {
+	if _, err := NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: new("http://evil.example.com")}, users, creds, sessionUC, flows, consents, idps, fed); err == nil {
 		t.Fatal("expected non-HTTPS non-loopback OIDC issuer to fail")
 	}
 }

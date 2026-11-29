@@ -7,6 +7,7 @@ import (
 	accountpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/account/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
 	iamconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/conf/v1"
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	oidcconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/oidc/conf/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
@@ -139,6 +140,19 @@ func (r *stubCredentialRepo) FindActivePassword(context.Context, string) (*biz.P
 	c := *r.cred
 	return &c, nil
 }
+func (r *stubCredentialRepo) CreateInitialPassword(_ context.Context, userID, _, hash string, now time.Time) error {
+	if r.cred != nil {
+		return biz.ErrUserInvalidState
+	}
+	r.cred = &biz.PasswordCredential{
+		UserID:                  userID,
+		AuthenticatorID:         "auth-init",
+		PasswordAuthenticatorID: "pa-init",
+		PasswordHash:            hash,
+		ChangedTime:             biz.NormalizeTimestamp(now),
+	}
+	return nil
+}
 func (r *stubCredentialRepo) ReplacePassword(context.Context, string, string, string, string, string, time.Time) error {
 	return nil
 }
@@ -146,6 +160,52 @@ func (r *stubCredentialRepo) SetPasswordAndRevokeSessions(_ context.Context, _, 
 	if r.cred != nil {
 		r.cred.PasswordHash = hash
 	}
+	return nil
+}
+
+type stubIdpRepo struct{}
+
+func (stubIdpRepo) Create(context.Context, *iamidpv1.IdentityProvider, []byte, string, time.Time) (*iamidpv1.IdentityProvider, error) {
+	return nil, biz.ErrNotFound
+}
+func (stubIdpRepo) Get(context.Context, string) (*iamidpv1.IdentityProvider, error) {
+	return nil, biz.ErrNotFound
+}
+func (stubIdpRepo) GetWithCiphertext(context.Context, string) (*biz.IdentityProviderSecretRecord, error) {
+	return nil, biz.ErrNotFound
+}
+func (stubIdpRepo) List(_ context.Context, q corecrud.ListQuery) (corecrud.ListResult[*iamidpv1.IdentityProvider], error) {
+	return corecrud.NewListResult[*iamidpv1.IdentityProvider](q, nil, "", nil)
+}
+func (stubIdpRepo) ListPublicActive(context.Context) ([]*authnpb.ExternalIdentityProvider, error) {
+	return nil, nil
+}
+func (stubIdpRepo) Update(context.Context, string, *iamidpv1.IdentityProvider, *fieldmaskpb.FieldMask, []byte, string, string, time.Time) (*iamidpv1.IdentityProvider, error) {
+	return nil, biz.ErrNotFound
+}
+func (stubIdpRepo) UpdateStatus(context.Context, string, string, iamidpv1.IdentityProviderStatus, time.Time) (*iamidpv1.IdentityProvider, error) {
+	return nil, biz.ErrNotFound
+}
+func (stubIdpRepo) Delete(context.Context, string, string, time.Time) error {
+	return biz.ErrNotFound
+}
+
+type stubFederationRepo struct{}
+
+func (stubFederationRepo) CompleteLoginCallback(context.Context, string, string, string, biz.ExternalIdentity, time.Duration, time.Time) (*authnpb.AuthFlow, *biz.LoginSession, string, error) {
+	return nil, nil, "", biz.ErrAuthFlowInvalidated
+}
+func (stubFederationRepo) ConfirmIdpLink(context.Context, string, string, biz.PasswordCredential, time.Duration, time.Time) (*authnpb.AuthFlow, *biz.LoginSession, error) {
+	return nil, nil, biz.ErrAuthFlowInvalidated
+}
+func (stubFederationRepo) CanStartLink(context.Context, string, string) error { return nil }
+func (stubFederationRepo) LinkUserIdentity(context.Context, string, string, string, biz.ExternalIdentity, time.Time) error {
+	return nil
+}
+func (stubFederationRepo) ListUserIdentities(context.Context, string) ([]*accountpb.ExternalIdentity, []*authnpb.ExternalIdentityProvider, error) {
+	return nil, nil, nil
+}
+func (stubFederationRepo) UnlinkUserIdentity(context.Context, string, string, time.Time) error {
 	return nil
 }
 
@@ -457,12 +517,12 @@ func TestAuthnAndAccountServiceInitialPasswordAndDeleteFlows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authnUC, err := biz.NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: proto.String("https://iam.example")}, users, creds, sessUC, flowRepo, new(stubConsentRepo))
+	authnUC, err := biz.NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: proto.String("https://iam.example")}, users, creds, sessUC, flowRepo, new(stubConsentRepo), stubIdpRepo{}, stubFederationRepo{})
 	if err != nil {
 		t.Fatal(err)
 	}
 	app := &corepb.App{ExternalUrl: "https://iam.example"}
-	accUC, err := biz.NewAccountUsecase(users, creds, stubVerifyRepo{}, stubResetRepo{}, new(stubConsentRepo), stubCAP{}, stubMailer{}, app)
+	accUC, err := biz.NewAccountUsecase(&iamconfpb.IAM{}, users, creds, stubVerifyRepo{}, stubResetRepo{}, new(stubConsentRepo), stubFederationRepo{}, stubCAP{}, stubMailer{}, app)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -623,7 +683,7 @@ func TestUserServiceLifecycleAndErrorMappings(t *testing.T) {
 	sessRepo := &stubSessionRepo{}
 	app := &corepb.App{ExternalUrl: "https://iam.example"}
 	mailer := &stubMailer{err: errors.New("smtp unavailable")}
-	accUC, err := biz.NewAccountUsecase(users, creds, stubVerifyRepo{}, stubResetRepo{}, new(stubConsentRepo), stubCAP{}, mailer, app)
+	accUC, err := biz.NewAccountUsecase(&iamconfpb.IAM{}, users, creds, stubVerifyRepo{}, stubResetRepo{}, new(stubConsentRepo), stubFederationRepo{}, stubCAP{}, mailer, app)
 	if err != nil {
 		t.Fatal(err)
 	}

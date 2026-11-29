@@ -441,7 +441,7 @@ func TestConsentAndAuthorizedAppsUsecase(t *testing.T) {
 			{ClientId: "third-party", ClientName: "Third Party App", GrantedScopes: []string{"openid"}},
 		},
 	}
-	authnUC, err := NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: new("https://iam.example.com")}, users, creds, sessionUC, newFakeAuthFlows(users, creds, sessions), consents)
+	authnUC, err := NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: new("https://iam.example.com")}, users, creds, sessionUC, newFakeAuthFlows(users, creds, sessions), consents, newFakeIdpRepo(), new(fakeFederationRepo))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -473,7 +473,7 @@ func TestConsentAndAuthorizedAppsUsecase(t *testing.T) {
 		t.Fatalf("deny redirect = %q", denyURI)
 	}
 
-	accUC, err := NewAccountUsecase(users, creds, new(fakeVerificationTokens), new(fakePasswordResetTokens), consents, &fakeCAP{valid: true}, new(fakeMailSender), accountTestRuntime())
+	accUC, err := NewAccountUsecase(&iamconfpb.IAM{}, users, creds, new(fakeVerificationTokens), new(fakePasswordResetTokens), consents, new(fakeFederationRepo), &fakeCAP{valid: true}, new(fakeMailSender), accountTestRuntime())
 	if err != nil {
 		t.Fatal(err)
 	}

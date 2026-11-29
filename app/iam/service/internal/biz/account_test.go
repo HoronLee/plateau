@@ -9,6 +9,7 @@ import (
 
 	accountpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/account/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
+	iamconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/conf/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security/password"
@@ -303,7 +304,7 @@ func accountTestRuntime() *corepb.App {
 
 func newAccountForTest(t *testing.T, users *fakeAccountUsers, tokens *fakeVerificationTokens, resetTokens *fakePasswordResetTokens, mailer *fakeMailSender) *AccountUsecase {
 	t.Helper()
-	usecase, err := NewAccountUsecase(users, new(fakeCredentials), tokens, resetTokens, new(fakeConsents), &fakeCAP{valid: true}, mailer, accountTestRuntime())
+	usecase, err := NewAccountUsecase(&iamconfpb.IAM{}, users, new(fakeCredentials), tokens, resetTokens, new(fakeConsents), new(fakeFederationRepo), &fakeCAP{valid: true}, mailer, accountTestRuntime())
 	if err != nil {
 		t.Fatalf("NewAccountUsecase() error = %v", err)
 	}
@@ -315,7 +316,7 @@ func TestAccountRegisterConsumesCAPBeforeCreatingPendingUser(t *testing.T) {
 	users := new(fakeAccountUsers)
 	tokens := new(fakeVerificationTokens)
 	mailer := new(fakeMailSender)
-	usecase, err := NewAccountUsecase(users, new(fakeCredentials), tokens, new(fakePasswordResetTokens), new(fakeConsents), captcha, mailer, accountTestRuntime())
+	usecase, err := NewAccountUsecase(&iamconfpb.IAM{}, users, new(fakeCredentials), tokens, new(fakePasswordResetTokens), new(fakeConsents), new(fakeFederationRepo), captcha, mailer, accountTestRuntime())
 	if err != nil {
 		t.Fatalf("NewAccountUsecase() error = %v", err)
 	}
@@ -339,7 +340,7 @@ func TestAccountRegisterConsumesCAPBeforeCreatingPendingUser(t *testing.T) {
 func TestAccountRejectsInvalidCAPWithoutUserSideEffects(t *testing.T) {
 	captcha := &fakeCAP{}
 	users := new(fakeAccountUsers)
-	usecase, err := NewAccountUsecase(users, new(fakeCredentials), new(fakeVerificationTokens), new(fakePasswordResetTokens), new(fakeConsents), captcha, new(fakeMailSender), accountTestRuntime())
+	usecase, err := NewAccountUsecase(&iamconfpb.IAM{}, users, new(fakeCredentials), new(fakeVerificationTokens), new(fakePasswordResetTokens), new(fakeConsents), new(fakeFederationRepo), captcha, new(fakeMailSender), accountTestRuntime())
 	if err != nil {
 		t.Fatalf("NewAccountUsecase() error = %v", err)
 	}
@@ -374,7 +375,7 @@ func TestAccountPasswordResetUsesCAPAndRevokesSessions(t *testing.T) {
 		Status: userpb.UserStatus_USER_STATUS_ACTIVE, EmailVerified: true,
 	}}
 	resetTokens := new(fakePasswordResetTokens)
-	usecase, err := NewAccountUsecase(users, new(fakeCredentials), new(fakeVerificationTokens), resetTokens, new(fakeConsents), &fakeCAP{valid: true}, mail, accountTestRuntime())
+	usecase, err := NewAccountUsecase(&iamconfpb.IAM{}, users, new(fakeCredentials), new(fakeVerificationTokens), resetTokens, new(fakeConsents), new(fakeFederationRepo), &fakeCAP{valid: true}, mail, accountTestRuntime())
 	if err != nil {
 		t.Fatalf("NewAccountUsecase() error = %v", err)
 	}
@@ -404,7 +405,7 @@ func TestAccountChangePasswordPreservesCurrentSessionAndRevokesOthers(t *testing
 	}
 	users := &fakeAccountUsers{user: activeUser()}
 	credentials := &fakeCredentials{credential: &PasswordCredential{UserID: "user-1", AuthenticatorID: "auth-1", PasswordHash: hash}}
-	usecase, err := NewAccountUsecase(users, credentials, new(fakeVerificationTokens), new(fakePasswordResetTokens), new(fakeConsents), &fakeCAP{valid: true}, new(fakeMailSender), accountTestRuntime())
+	usecase, err := NewAccountUsecase(&iamconfpb.IAM{}, users, credentials, new(fakeVerificationTokens), new(fakePasswordResetTokens), new(fakeConsents), new(fakeFederationRepo), &fakeCAP{valid: true}, new(fakeMailSender), accountTestRuntime())
 	if err != nil {
 		t.Fatalf("NewAccountUsecase() error = %v", err)
 	}
@@ -462,15 +463,16 @@ func TestAccountDeleteAccount(t *testing.T) {
 		PasswordAuthenticatorID: "pa-1",
 		PasswordHash:            activeHash,
 	}}
-	usecase, err := NewAccountUsecase(users, credentials, new(fakeVerificationTokens), new(fakePasswordResetTokens), new(fakeConsents), &fakeCAP{valid: true}, new(fakeMailSender), accountTestRuntime())
+	usecase, err := NewAccountUsecase(&iamconfpb.IAM{}, users, credentials, new(fakeVerificationTokens), new(fakePasswordResetTokens), new(fakeConsents), new(fakeFederationRepo), &fakeCAP{valid: true}, new(fakeMailSender), accountTestRuntime())
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	if err := usecase.DeleteAccount(t.Context(), "user-1", "session-1", "wrong-password"); !errors.Is(err, ErrInvalidCredentials) {
+	loginSess := &LoginSession{ID: "session-1", UserID: "user-1", AMR: []string{AMRPassword}, AuthTime: time.Now().UTC()}
+	if err := usecase.DeleteAccount(t.Context(), "user-1", loginSess, "wrong-password", ""); !errors.Is(err, ErrInvalidCredentials) {
 		t.Fatalf("DeleteAccount wrong password error = %v, want ErrInvalidCredentials", err)
 	}
-	if err := usecase.DeleteAccount(t.Context(), "user-1", "session-1", activePlain); err != nil {
+	if err := usecase.DeleteAccount(t.Context(), "user-1", loginSess, activePlain, ""); err != nil {
 		t.Fatalf("DeleteAccount() error = %v", err)
 	}
 	if users.softDeleted == nil || users.softDeleted.LoginID != "session-1" || users.user.DeleteTime == nil {
@@ -496,7 +498,7 @@ func TestConfirmPasswordResetRejectsUnchangedPasswordWhenUpdateRequired(t *testi
 		userEtag:               "etag-1",
 		requiresPasswordChange: true,
 	}
-	usecase, err := NewAccountUsecase(new(fakeAccountUsers), new(fakeCredentials), new(fakeVerificationTokens), resetTokens, new(fakeConsents), &fakeCAP{valid: true}, new(fakeMailSender), accountTestRuntime())
+	usecase, err := NewAccountUsecase(&iamconfpb.IAM{}, new(fakeAccountUsers), new(fakeCredentials), new(fakeVerificationTokens), resetTokens, new(fakeConsents), new(fakeFederationRepo), &fakeCAP{valid: true}, new(fakeMailSender), accountTestRuntime())
 	if err != nil {
 		t.Fatal(err)
 	}

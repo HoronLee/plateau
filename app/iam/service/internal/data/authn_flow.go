@@ -434,20 +434,47 @@ func (repo *authFlowRepository) CompleteUpdatePassword(
 		}
 
 		changedAt := biz.NormalizeTimestamp(now)
-		updatedPwd, err := tx.PasswordAuthenticator.Update().
-			Where(
-				passwordauthenticator.IDEQ(passEntity.ID),
-				passwordauthenticator.AuthenticatorIDEQ(authEntity.ID),
-				passwordauthenticator.PasswordHashEQ(passEntity.PasswordHash),
-			).
-			SetPasswordHash(newPasswordHash).
-			SetChangedTime(changedAt).
-			Save(ctx)
-		if err != nil {
-			return translateEntError(err)
-		}
-		if updatedPwd != 1 {
-			return biz.ErrAuthFlowInvalidated
+		if authEntity != nil && passEntity != nil {
+			updatedPwd, err := tx.PasswordAuthenticator.Update().
+				Where(
+					passwordauthenticator.IDEQ(passEntity.ID),
+					passwordauthenticator.AuthenticatorIDEQ(authEntity.ID),
+					passwordauthenticator.PasswordHashEQ(passEntity.PasswordHash),
+				).
+				SetPasswordHash(newPasswordHash).
+				SetChangedTime(changedAt).
+				Save(ctx)
+			if err != nil {
+				return translateEntError(err)
+			}
+			if updatedPwd != 1 {
+				return biz.ErrAuthFlowInvalidated
+			}
+		} else {
+			newAuthID, err := biz.NewUserID()
+			if err != nil {
+				return err
+			}
+			newPassID, err := biz.NewUserID()
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Authenticator.Create().
+				SetID(newAuthID).
+				SetUserID(current.ID).
+				SetType(biz.AuthenticatorPassword).
+				SetState(biz.AuthenticatorActive).
+				Save(ctx); err != nil {
+				return translateEntError(err)
+			}
+			if _, err := tx.PasswordAuthenticator.Create().
+				SetID(newPassID).
+				SetAuthenticatorID(newAuthID).
+				SetPasswordHash(newPasswordHash).
+				SetChangedTime(changedAt).
+				Save(ctx); err != nil {
+				return translateEntError(err)
+			}
 		}
 
 		remainingStored := make([]string, 0, len(current.RequiredActions))
@@ -801,6 +828,9 @@ func verifyLockedRequiredActionSnapshot(
 	authEntity, passEntity, err := ensureActivePasswordAuthenticator(ctx, tx, current.ID)
 	if err != nil {
 		if errors.Is(err, biz.ErrNotFound) {
+			if flowRow.AuthenticatorID == nil && flowRow.PasswordAuthenticatorID == nil && flowRow.PasswordChangedTime == nil {
+				return nil, nil, true, nil
+			}
 			return nil, nil, false, nil
 		}
 		return nil, nil, false, err
@@ -844,6 +874,15 @@ func toAuthFlowSnapshot(entity *entmodel.AuthFlow) (*biz.AuthFlowSnapshot, error
 		if entity.StepExpiresTime != nil {
 			flow.StepExpiresTime = timestamppb.New(entity.StepExpiresTime.UTC())
 		}
+	case authflow.StateConfirmIdpLink:
+		flow.State = authnpb.AuthFlowState_AUTH_FLOW_STATE_CONFIRM_IDP_LINK
+		flow.AvailableMethods = nil
+		flow.RemainingRequiredActions = nil
+		flow.NextRequiredAction = userpb.UserRequiredAction_USER_REQUIRED_ACTION_UNSPECIFIED
+		flow.Email = derefString(entity.UserEmail)
+		if entity.StepExpiresTime != nil {
+			flow.StepExpiresTime = timestamppb.New(entity.StepExpiresTime.UTC())
+		}
 	case authflow.StateCompleted:
 		flow.State = authnpb.AuthFlowState_AUTH_FLOW_STATE_COMPLETED
 		flow.AvailableMethods = nil
@@ -866,6 +905,7 @@ func toAuthFlowSnapshot(entity *entmodel.AuthFlow) (*biz.AuthFlowSnapshot, error
 		AuthenticatorID:         derefString(entity.AuthenticatorID),
 		PasswordAuthenticatorID: derefString(entity.PasswordAuthenticatorID),
 		PasswordChangedTime:     pwdChanged,
+		PendingIdpID:            derefString(entity.PendingIdpID),
 	}, nil
 }
 

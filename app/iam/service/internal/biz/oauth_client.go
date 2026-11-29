@@ -311,9 +311,14 @@ func newClientSecretRecord(
 	}, plaintext, hash, nil
 }
 
+// ValidateSlugID checks custom identifier slug syntax (1-63 lowercase alphanumeric or hyphen chars, no leading/trailing hyphen).
+func ValidateSlugID(id string) bool {
+	return clientIDSlugPattern.MatchString(id)
+}
+
 // ValidateClientIDSlug checks custom dynamic client_id syntax (1-63 lowercase alphanumeric or hyphen chars, no leading/trailing hyphen).
 func ValidateClientIDSlug(id string) bool {
-	return clientIDSlugPattern.MatchString(id)
+	return ValidateSlugID(id)
 }
 
 // NewGeneratedClientID generates a random dynamic client_id ("cli_" + 24 hex chars).
@@ -537,17 +542,31 @@ func ValidateClientRedirectURI(applicationType, raw string) error {
 	}
 }
 
-// ValidateLogoURI ensures logo_uri uses HTTPS or loopback HTTP and never allows dangerous URI schemes.
-func ValidateLogoURI(raw string) error {
-	if strings.Contains(raw, "#") || strings.Contains(raw, "*") {
-		return fmt.Errorf("%w: logo_uri %q must not contain fragments or wildcards", ErrInvalidClientConfig, raw)
+// SanitizeSafeImageURL trims raw and returns it when it is an absolute HTTPS (or loopback HTTP) URL without userinfo, wildcards, or fragments.
+func SanitizeSafeImageURL(raw string) (string, bool) {
+	trimmed := strings.TrimSpace(raw)
+	if trimmed == "" || strings.Contains(trimmed, "#") || strings.Contains(trimmed, "*") {
+		return "", false
 	}
-	parsed, err := url.Parse(raw)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.Fragment != "" {
-		return fmt.Errorf("%w: logo_uri %q must be an absolute URL", ErrInvalidClientConfig, raw)
+	for i := range len(trimmed) {
+		if trimmed[i] < 0x20 || trimmed[i] == 0x7f {
+			return "", false
+		}
+	}
+	parsed, err := url.Parse(trimmed)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.Fragment != "" {
+		return "", false
 	}
 	if !isHTTPSOrLoopbackHTTP(parsed) {
-		return fmt.Errorf("%w: logo_uri %q must use HTTPS except on loopback hosts", ErrInvalidClientConfig, raw)
+		return "", false
+	}
+	return trimmed, true
+}
+
+// ValidateLogoURI ensures logo_uri uses HTTPS or loopback HTTP and never allows dangerous URI schemes, userinfo, or fragments.
+func ValidateLogoURI(raw string) error {
+	if trimmed, ok := SanitizeSafeImageURL(raw); !ok || trimmed != raw {
+		return fmt.Errorf("%w: logo_uri %q must be an absolute HTTPS (or loopback HTTP) URL without userinfo, fragments, or wildcards", ErrInvalidClientConfig, raw)
 	}
 	return nil
 }

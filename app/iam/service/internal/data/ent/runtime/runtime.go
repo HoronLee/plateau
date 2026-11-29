@@ -8,6 +8,8 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authenticator"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authflow"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/emailverificationtoken"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/federatedidentity"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/identityprovider"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginidentifier"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginsession"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthaccesstoken"
@@ -36,19 +38,19 @@ func init() {
 	// authflow.OwnerHashValidator is a validator for the "owner_hash" field. It is called by the builders before save.
 	authflow.OwnerHashValidator = authflowDescOwnerHash.Validators[0].(func(string) error)
 	// authflowDescCompletedAmr is the schema descriptor for completed_amr field.
-	authflowDescCompletedAmr := authflowFields[11].Descriptor()
+	authflowDescCompletedAmr := authflowFields[16].Descriptor()
 	// authflow.DefaultCompletedAmr holds the default value on creation for the completed_amr field.
 	authflow.DefaultCompletedAmr = authflowDescCompletedAmr.Default.([]string)
 	// authflowDescRequiredActions is the schema descriptor for required_actions field.
-	authflowDescRequiredActions := authflowFields[12].Descriptor()
+	authflowDescRequiredActions := authflowFields[17].Descriptor()
 	// authflow.DefaultRequiredActions holds the default value on creation for the required_actions field.
 	authflow.DefaultRequiredActions = authflowDescRequiredActions.Default.([]string)
 	// authflowDescCreateTime is the schema descriptor for create_time field.
-	authflowDescCreateTime := authflowFields[15].Descriptor()
+	authflowDescCreateTime := authflowFields[20].Descriptor()
 	// authflow.DefaultCreateTime holds the default value on creation for the create_time field.
 	authflow.DefaultCreateTime = authflowDescCreateTime.Default.(func() time.Time)
 	// authflowDescUpdateTime is the schema descriptor for update_time field.
-	authflowDescUpdateTime := authflowFields[16].Descriptor()
+	authflowDescUpdateTime := authflowFields[21].Descriptor()
 	// authflow.DefaultUpdateTime holds the default value on creation for the update_time field.
 	authflow.DefaultUpdateTime = authflowDescUpdateTime.Default.(func() time.Time)
 	// authflow.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
@@ -95,6 +97,80 @@ func init() {
 	emailverificationtokenDescCreateTime := emailverificationtokenFields[6].Descriptor()
 	// emailverificationtoken.DefaultCreateTime holds the default value on creation for the create_time field.
 	emailverificationtoken.DefaultCreateTime = emailverificationtokenDescCreateTime.Default.(func() time.Time)
+	federatedidentityFields := schema.FederatedIdentity{}.Fields()
+	_ = federatedidentityFields
+	// federatedidentityDescUserID is the schema descriptor for user_id field.
+	federatedidentityDescUserID := federatedidentityFields[1].Descriptor()
+	// federatedidentity.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
+	federatedidentity.UserIDValidator = federatedidentityDescUserID.Validators[0].(func(string) error)
+	// federatedidentityDescIdpID is the schema descriptor for idp_id field.
+	federatedidentityDescIdpID := federatedidentityFields[2].Descriptor()
+	// federatedidentity.IdpIDValidator is a validator for the "idp_id" field. It is called by the builders before save.
+	federatedidentity.IdpIDValidator = federatedidentityDescIdpID.Validators[0].(func(string) error)
+	// federatedidentityDescExternalSubject is the schema descriptor for external_subject field.
+	federatedidentityDescExternalSubject := federatedidentityFields[3].Descriptor()
+	// federatedidentity.ExternalSubjectValidator is a validator for the "external_subject" field. It is called by the builders before save.
+	federatedidentity.ExternalSubjectValidator = federatedidentityDescExternalSubject.Validators[0].(func(string) error)
+	// federatedidentityDescCreateTime is the schema descriptor for create_time field.
+	federatedidentityDescCreateTime := federatedidentityFields[7].Descriptor()
+	// federatedidentity.DefaultCreateTime holds the default value on creation for the create_time field.
+	federatedidentity.DefaultCreateTime = federatedidentityDescCreateTime.Default.(func() time.Time)
+	// federatedidentityDescLastLoginTime is the schema descriptor for last_login_time field.
+	federatedidentityDescLastLoginTime := federatedidentityFields[8].Descriptor()
+	// federatedidentity.DefaultLastLoginTime holds the default value on creation for the last_login_time field.
+	federatedidentity.DefaultLastLoginTime = federatedidentityDescLastLoginTime.Default.(func() time.Time)
+	identityproviderFields := schema.IdentityProvider{}.Fields()
+	_ = identityproviderFields
+	// identityproviderDescTemplate is the schema descriptor for template field.
+	identityproviderDescTemplate := identityproviderFields[1].Descriptor()
+	// identityprovider.TemplateValidator is a validator for the "template" field. It is called by the builders before save.
+	identityprovider.TemplateValidator = identityproviderDescTemplate.Validators[0].(func(string) error)
+	// identityproviderDescStatus is the schema descriptor for status field.
+	identityproviderDescStatus := identityproviderFields[2].Descriptor()
+	// identityprovider.DefaultStatus holds the default value on creation for the status field.
+	identityprovider.DefaultStatus = identityproviderDescStatus.Default.(string)
+	// identityproviderDescDisplayName is the schema descriptor for display_name field.
+	identityproviderDescDisplayName := identityproviderFields[3].Descriptor()
+	// identityprovider.DisplayNameValidator is a validator for the "display_name" field. It is called by the builders before save.
+	identityprovider.DisplayNameValidator = identityproviderDescDisplayName.Validators[0].(func(string) error)
+	// identityproviderDescClientID is the schema descriptor for client_id field.
+	identityproviderDescClientID := identityproviderFields[7].Descriptor()
+	// identityprovider.ClientIDValidator is a validator for the "client_id" field. It is called by the builders before save.
+	identityprovider.ClientIDValidator = identityproviderDescClientID.Validators[0].(func(string) error)
+	// identityproviderDescClientSecretCiphertext is the schema descriptor for client_secret_ciphertext field.
+	identityproviderDescClientSecretCiphertext := identityproviderFields[8].Descriptor()
+	// identityprovider.ClientSecretCiphertextValidator is a validator for the "client_secret_ciphertext" field. It is called by the builders before save.
+	identityprovider.ClientSecretCiphertextValidator = identityproviderDescClientSecretCiphertext.Validators[0].(func([]byte) error)
+	// identityproviderDescClientSecretPrefix is the schema descriptor for client_secret_prefix field.
+	identityproviderDescClientSecretPrefix := identityproviderFields[9].Descriptor()
+	// identityprovider.ClientSecretPrefixValidator is a validator for the "client_secret_prefix" field. It is called by the builders before save.
+	identityprovider.ClientSecretPrefixValidator = identityproviderDescClientSecretPrefix.Validators[0].(func(string) error)
+	// identityproviderDescScopes is the schema descriptor for scopes field.
+	identityproviderDescScopes := identityproviderFields[10].Descriptor()
+	// identityprovider.DefaultScopes holds the default value on creation for the scopes field.
+	identityprovider.DefaultScopes = identityproviderDescScopes.Default.([]string)
+	// identityproviderDescAllowAutoSignup is the schema descriptor for allow_auto_signup field.
+	identityproviderDescAllowAutoSignup := identityproviderFields[11].Descriptor()
+	// identityprovider.DefaultAllowAutoSignup holds the default value on creation for the allow_auto_signup field.
+	identityprovider.DefaultAllowAutoSignup = identityproviderDescAllowAutoSignup.Default.(bool)
+	// identityproviderDescEmailLinkingPolicy is the schema descriptor for email_linking_policy field.
+	identityproviderDescEmailLinkingPolicy := identityproviderFields[12].Descriptor()
+	// identityprovider.DefaultEmailLinkingPolicy holds the default value on creation for the email_linking_policy field.
+	identityprovider.DefaultEmailLinkingPolicy = identityproviderDescEmailLinkingPolicy.Default.(string)
+	// identityproviderDescEtag is the schema descriptor for etag field.
+	identityproviderDescEtag := identityproviderFields[13].Descriptor()
+	// identityprovider.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
+	identityprovider.EtagValidator = identityproviderDescEtag.Validators[0].(func(string) error)
+	// identityproviderDescCreateTime is the schema descriptor for create_time field.
+	identityproviderDescCreateTime := identityproviderFields[14].Descriptor()
+	// identityprovider.DefaultCreateTime holds the default value on creation for the create_time field.
+	identityprovider.DefaultCreateTime = identityproviderDescCreateTime.Default.(func() time.Time)
+	// identityproviderDescUpdateTime is the schema descriptor for update_time field.
+	identityproviderDescUpdateTime := identityproviderFields[15].Descriptor()
+	// identityprovider.DefaultUpdateTime holds the default value on creation for the update_time field.
+	identityprovider.DefaultUpdateTime = identityproviderDescUpdateTime.Default.(func() time.Time)
+	// identityprovider.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	identityprovider.UpdateDefaultUpdateTime = identityproviderDescUpdateTime.UpdateDefault.(func() time.Time)
 	loginidentifierFields := schema.LoginIdentifier{}.Fields()
 	_ = loginidentifierFields
 	// loginidentifierDescUserID is the schema descriptor for user_id field.

@@ -29,6 +29,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data"
 	entmodel "github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/idp"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/service"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
@@ -56,6 +57,7 @@ type serverFixture struct {
 	users       biz.UserRepo
 	logins      biz.SessionRepo
 	resets      biz.PasswordResetTokenRepo
+	idpUC       *biz.IdentityProviderUsecase
 	user        *userpb.User
 	http        *khttp.Server
 	grpc        *kgrpc.Server
@@ -72,6 +74,11 @@ type serverFixture struct {
 
 // The tests borrow Plateau Compose services and own only their schema/store.
 func newServerFixture(t *testing.T) *serverFixture {
+	t.Helper()
+	return newServerFixtureWithIdpOptions(t)
+}
+
+func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *serverFixture {
 	t.Helper()
 	dsn := os.Getenv("IAM_TEST_POSTGRES_DSN")
 	if dsn == "" {
@@ -131,6 +138,8 @@ func newServerFixture(t *testing.T) *serverFixture {
 	check(t, err)
 	consents, err := data.NewOAuthConsentRepository(d)
 	check(t, err)
+	fedRepo, err := data.NewFederatedIdentityRepository(d)
+	check(t, err)
 	sessions, err := biz.NewSessionUsecase(users, logins)
 	check(t, err)
 	authFlows, err := data.NewAuthFlowRepository(d)
@@ -144,8 +153,16 @@ func newServerFixture(t *testing.T) *serverFixture {
 	t.Cleanup(web.Close)
 	publicOrigin := "http://" + web.Listener.Addr().String()
 	app := &corepb.App{ExternalUrl: publicOrigin}
+	idpRepo, err := data.NewIdentityProviderRepository(d, app)
+	check(t, err)
+	iamCfg := &iamconfpb.IAM{}
+	config := newProtocolConfig(t, publicOrigin)
+	secretAEAD, err := biz.NewSecretAEAD(config)
+	check(t, err)
+	idpUC, err := biz.NewIdentityProviderUsecase(idpRepo, secretAEAD, app)
+	check(t, err)
 	mailer := &testMailer{}
-	accountUC, err := biz.NewAccountUsecase(users, passwords, verification, resets, consents, captcha, mailer, app)
+	accountUC, err := biz.NewAccountUsecase(iamCfg, users, passwords, verification, resets, consents, fedRepo, captcha, mailer, app)
 	check(t, err)
 	userUC, err := biz.NewUserUsecase(accountUC, users, passwords, logins)
 	check(t, err)
@@ -159,14 +176,21 @@ func newServerFixture(t *testing.T) *serverFixture {
 	check(t, err)
 	oauthClientService, err := service.NewOAuthClientService(oauthClientUC)
 	check(t, err)
+	idpService, err := service.NewIdentityProviderService(idpUC)
+	check(t, err)
 	sessionAuthn, err := iamauthn.NewSessionAuthenticator(sessions, manager)
 	check(t, err)
 	authorizer, err := openfga.NewDefault(fga)
 	check(t, err)
-	config := newProtocolConfig(t, publicOrigin)
-	authentication, err := biz.NewAuthenticationUsecase(&iamconfpb.IAM{}, config, users, passwords, sessions, authFlows, consents)
+	authentication, err := biz.NewAuthenticationUsecase(iamCfg, config, users, passwords, sessions, authFlows, consents, idpRepo, fedRepo)
 	check(t, err)
 	authnService, err := service.NewAuthnService(authentication, manager)
+	check(t, err)
+	idpRegistry, err := idp.NewRegistry(idpUC, idpOpts...)
+	check(t, err)
+	idpHandshake, err := idp.NewHandshakeManager(iamCfg, config, app)
+	check(t, err)
+	idpHandler, err := idp.NewHandler(idpRegistry, idpHandshake, authentication, accountUC, sessions, manager)
 	check(t, err)
 	storage, err := oidc.NewOIDCStorage(client, config, tokens)
 	check(t, err)
@@ -182,11 +206,11 @@ func newServerFixture(t *testing.T) *serverFixture {
 	t.Cleanup(closeAuthn)
 	serverConfig := &corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}, Grpc: &corepb.Server_GRPC{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}}
 	auditor := &recordingAuditor{}
-	httpServer, err := NewHTTPServer(serverConfig, nil, app, nil, captcha, provider, manager, sessionAuthn, auditor, authorizer, authnService, sessionService, accountService, logger)
+	httpServer, err := NewHTTPServer(serverConfig, nil, app, nil, captcha, provider, idpHandler, manager, sessionAuthn, auditor, authorizer, authnService, sessionService, accountService, logger)
 	check(t, err)
 	web.Config.Handler = httpServer
 	web.Start()
-	grpcServer := NewGRPCServer(serverConfig, nil, nil, serviceAuthn, auditor, authorizer, userService, oauthClientService, logger)
+	grpcServer := NewGRPCServer(serverConfig, nil, nil, serviceAuthn, auditor, authorizer, userService, oauthClientService, idpService, logger)
 	email := "alice@example.com"
 	hash, err := password.Hash(testPassword)
 	check(t, err)
@@ -198,7 +222,7 @@ func newServerFixture(t *testing.T) *serverFixture {
 	check(t, err)
 	person, err = users.Get(t.Context(), person.GetUserId())
 	check(t, err)
-	return &serverFixture{db: db, ent: client, manager: manager, users: users, logins: logins, resets: resets, user: person, http: httpServer, grpc: grpcServer, web: web, fga: fga, oidc: storage, config: config, initializer: initializer, redis: rdb, capPrefix: schema + ":", mailer: mailer, auditor: auditor}
+	return &serverFixture{db: db, ent: client, manager: manager, users: users, logins: logins, resets: resets, idpUC: idpUC, user: person, http: httpServer, grpc: grpcServer, web: web, fga: fga, oidc: storage, config: config, initializer: initializer, redis: rdb, capPrefix: schema + ":", mailer: mailer, auditor: auditor}
 }
 
 func newProtocolConfig(t *testing.T, issuer string) *oidcpb.OIDC {

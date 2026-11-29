@@ -7,6 +7,7 @@ import (
 	accountpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/account/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
 	iamclientv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	oidcconfv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/oidc/conf/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -71,6 +72,35 @@ func TestIAMRequestRedactionDoesNotExposeSecrets(t *testing.T) {
 			})
 			return protojson.Format(regClone) + " " + protojson.Format(rotClone)
 		}, secrets: []string{"pcs_audit_clone_initial_secret", "pcs_audit_clone_rotated_secret"}},
+		{name: "identity provider create and update client secrets", redact: func() string {
+			provider := &iamidpv1.IdentityProvider{
+				ClientId:     new("google-client-id"),
+				ClientSecret: new("GOCSPX-direct-idp-secret-value"),
+			}
+			createReq := &iamidpv1.CreateIdentityProviderRequest{
+				IdentityProviderId: "google",
+				IdentityProvider: &iamidpv1.IdentityProvider{
+					ClientId:     new("google-client-id"),
+					ClientSecret: new("GOCSPX-create-idp-secret-value"),
+				},
+			}
+			updateReq := &iamidpv1.UpdateIdentityProviderRequest{
+				IdentityProvider: &iamidpv1.IdentityProvider{
+					Name:         "identityProviders/google",
+					ClientSecret: new("GOCSPX-rotate-idp-secret-value"),
+				},
+			}
+			return provider.Redact() + " " +
+				protojson.Format(audit.RedactClone(createReq)) + " " +
+				protojson.Format(audit.RedactClone(updateReq))
+		}, secrets: []string{"GOCSPX-direct-idp-secret-value", "GOCSPX-create-idp-secret-value", "GOCSPX-rotate-idp-secret-value"}},
+		{name: "confirm idp link and set password requests", redact: func() string {
+			confirmReq := &authnpb.ConfirmIdpLinkRequest{FlowId: "flow-1", Password: "confirm-link-secret-pwd"}
+			setPwdReq := &accountpb.SetPasswordRequest{NewPassword: "initial-set-secret-pwd"}
+			return confirmReq.Redact() + " " + setPwdReq.Redact() + " " +
+				protojson.Format(audit.RedactClone(confirmReq)) + " " +
+				protojson.Format(audit.RedactClone(setPwdReq))
+		}, secrets: []string{"confirm-link-secret-pwd", "initial-set-secret-pwd"}},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {

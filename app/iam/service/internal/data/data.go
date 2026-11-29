@@ -28,7 +28,7 @@ import (
 )
 
 // ProviderSet provides the IAM database driver, generated client, and data layer.
-var ProviderSet = wire.NewSet(NewData, cap.New, NewCAPVerifier, NewUserRepository, NewCredentialRepository, NewAuthFlowRepository, NewSessionRepository, NewOAuthRepository, NewOAuthClientRepository, NewOAuthConsentRepository, NewVerificationTokenRepo, NewPasswordResetTokenRepository, NewInitialUserCreator, NewSQLDB, NewEntDriver, NewDBClient, NewHTTPSessionManager, NewRedisClient, fgapkg.New, infrakafka.New)
+var ProviderSet = wire.NewSet(NewData, cap.New, NewCAPVerifier, NewUserRepository, NewCredentialRepository, NewAuthFlowRepository, NewSessionRepository, NewOAuthRepository, NewOAuthClientRepository, NewOAuthConsentRepository, NewIdentityProviderRepository, NewFederatedIdentityRepository, NewVerificationTokenRepo, NewPasswordResetTokenRepository, NewInitialUserCreator, NewSQLDB, NewEntDriver, NewDBClient, NewHTTPSessionManager, NewRedisClient, fgapkg.New, infrakafka.New)
 
 // Data owns the IAM Ent client and repository-scoped persistence resources.
 type Data struct {

@@ -18,8 +18,12 @@ type Tx struct {
 	Authenticator *AuthenticatorClient
 	// EmailVerificationToken is the client for interacting with the EmailVerificationToken builders.
 	EmailVerificationToken *EmailVerificationTokenClient
+	// FederatedIdentity is the client for interacting with the FederatedIdentity builders.
+	FederatedIdentity *FederatedIdentityClient
 	// HTTPSession is the client for interacting with the HTTPSession builders.
 	HTTPSession *HTTPSessionClient
+	// IdentityProvider is the client for interacting with the IdentityProvider builders.
+	IdentityProvider *IdentityProviderClient
 	// LoginIdentifier is the client for interacting with the LoginIdentifier builders.
 	LoginIdentifier *LoginIdentifierClient
 	// LoginSession is the client for interacting with the LoginSession builders.
@@ -182,7 +186,9 @@ func (tx *Tx) init() {
 	tx.AuthFlow = NewAuthFlowClient(tx.config)
 	tx.Authenticator = NewAuthenticatorClient(tx.config)
 	tx.EmailVerificationToken = NewEmailVerificationTokenClient(tx.config)
+	tx.FederatedIdentity = NewFederatedIdentityClient(tx.config)
 	tx.HTTPSession = NewHTTPSessionClient(tx.config)
+	tx.IdentityProvider = NewIdentityProviderClient(tx.config)
 	tx.LoginIdentifier = NewLoginIdentifierClient(tx.config)
 	tx.LoginSession = NewLoginSessionClient(tx.config)
 	tx.OAuthAccessToken = NewOAuthAccessTokenClient(tx.config)

@@ -14,7 +14,7 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "owner_hash", Type: field.TypeString},
 		{Name: "status", Type: field.TypeEnum, Enums: []string{"active", "completed", "cancelled", "reset", "invalidated"}, Default: "active"},
-		{Name: "state", Type: field.TypeEnum, Enums: []string{"authenticate", "required_action", "completed"}, Default: "authenticate"},
+		{Name: "state", Type: field.TypeEnum, Enums: []string{"authenticate", "required_action", "confirm_idp_link", "completed"}, Default: "authenticate"},
 		{Name: "oidc_request_id", Type: field.TypeString, Nullable: true},
 		{Name: "user_id", Type: field.TypeString, Nullable: true},
 		{Name: "user_email", Type: field.TypeString, Nullable: true},
@@ -22,6 +22,11 @@ var (
 		{Name: "authenticator_id", Type: field.TypeString, Nullable: true},
 		{Name: "password_authenticator_id", Type: field.TypeString, Nullable: true},
 		{Name: "password_changed_time", Type: field.TypeTime, Nullable: true},
+		{Name: "pending_idp_id", Type: field.TypeString, Nullable: true},
+		{Name: "pending_external_subject", Type: field.TypeString, Nullable: true},
+		{Name: "pending_external_email", Type: field.TypeString, Nullable: true},
+		{Name: "pending_external_name", Type: field.TypeString, Nullable: true},
+		{Name: "pending_external_avatar", Type: field.TypeString, Nullable: true},
 		{Name: "completed_amr", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "required_actions", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "expires_time", Type: field.TypeTime},
@@ -46,9 +51,14 @@ var (
 				Columns: []*schema.Column{AuthFlowsColumns[4]},
 			},
 			{
+				Name:    "authflow_pending_idp_id_status",
+				Unique:  false,
+				Columns: []*schema.Column{AuthFlowsColumns[11], AuthFlowsColumns[2]},
+			},
+			{
 				Name:    "authflow_expires_time",
 				Unique:  false,
-				Columns: []*schema.Column{AuthFlowsColumns[13]},
+				Columns: []*schema.Column{AuthFlowsColumns[18]},
 			},
 		},
 	}
@@ -116,6 +126,46 @@ var (
 			},
 		},
 	}
+	// FederatedIdentitiesColumns holds the columns for the "federated_identities" table.
+	FederatedIdentitiesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "user_id", Type: field.TypeString},
+		{Name: "idp_id", Type: field.TypeString},
+		{Name: "external_subject", Type: field.TypeString},
+		{Name: "external_email", Type: field.TypeString, Nullable: true},
+		{Name: "external_name", Type: field.TypeString, Nullable: true},
+		{Name: "external_avatar", Type: field.TypeString, Nullable: true},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "last_login_time", Type: field.TypeTime},
+	}
+	// FederatedIdentitiesTable holds the schema information for the "federated_identities" table.
+	FederatedIdentitiesTable = &schema.Table{
+		Name:       "federated_identities",
+		Columns:    FederatedIdentitiesColumns,
+		PrimaryKey: []*schema.Column{FederatedIdentitiesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "federatedidentity_idp_id_external_subject",
+				Unique:  true,
+				Columns: []*schema.Column{FederatedIdentitiesColumns[2], FederatedIdentitiesColumns[3]},
+			},
+			{
+				Name:    "federatedidentity_user_id_idp_id",
+				Unique:  true,
+				Columns: []*schema.Column{FederatedIdentitiesColumns[1], FederatedIdentitiesColumns[2]},
+			},
+			{
+				Name:    "federatedidentity_user_id",
+				Unique:  false,
+				Columns: []*schema.Column{FederatedIdentitiesColumns[1]},
+			},
+			{
+				Name:    "federatedidentity_idp_id",
+				Unique:  false,
+				Columns: []*schema.Column{FederatedIdentitiesColumns[2]},
+			},
+		},
+	}
 	// SessionsColumns holds the columns for the "sessions" table.
 	SessionsColumns = []*schema.Column{
 		{Name: "token", Type: field.TypeString, SchemaType: map[string]string{"postgres": "text"}},
@@ -132,6 +182,48 @@ var (
 				Name:    "httpsession_expiry",
 				Unique:  false,
 				Columns: []*schema.Column{SessionsColumns[2]},
+			},
+		},
+	}
+	// IdentityProvidersColumns holds the columns for the "identity_providers" table.
+	IdentityProvidersColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "template", Type: field.TypeString},
+		{Name: "status", Type: field.TypeString, Default: "active"},
+		{Name: "display_name", Type: field.TypeString},
+		{Name: "description", Type: field.TypeString, Nullable: true},
+		{Name: "logo_uri", Type: field.TypeString, Nullable: true},
+		{Name: "issuer", Type: field.TypeString, Nullable: true},
+		{Name: "client_id", Type: field.TypeString},
+		{Name: "client_secret_ciphertext", Type: field.TypeBytes},
+		{Name: "client_secret_prefix", Type: field.TypeString},
+		{Name: "scopes", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "allow_auto_signup", Type: field.TypeBool, Default: true},
+		{Name: "email_linking_policy", Type: field.TypeString, Default: "prompt_password"},
+		{Name: "etag", Type: field.TypeString},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "update_time", Type: field.TypeTime},
+	}
+	// IdentityProvidersTable holds the schema information for the "identity_providers" table.
+	IdentityProvidersTable = &schema.Table{
+		Name:       "identity_providers",
+		Columns:    IdentityProvidersColumns,
+		PrimaryKey: []*schema.Column{IdentityProvidersColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "identityprovider_status",
+				Unique:  false,
+				Columns: []*schema.Column{IdentityProvidersColumns[2]},
+			},
+			{
+				Name:    "identityprovider_template",
+				Unique:  false,
+				Columns: []*schema.Column{IdentityProvidersColumns[1]},
+			},
+			{
+				Name:    "identityprovider_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{IdentityProvidersColumns[14]},
 			},
 		},
 	}
@@ -616,7 +708,9 @@ var (
 		AuthFlowsTable,
 		AuthenticatorsTable,
 		EmailVerificationTokensTable,
+		FederatedIdentitiesTable,
 		SessionsTable,
+		IdentityProvidersTable,
 		LoginIdentifiersTable,
 		LoginSessionsTable,
 		OauthAccessTokensTable,
@@ -644,8 +738,14 @@ func init() {
 	EmailVerificationTokensTable.Annotation = &entsql.Annotation{
 		Table: "email_verification_tokens",
 	}
+	FederatedIdentitiesTable.Annotation = &entsql.Annotation{
+		Table: "federated_identities",
+	}
 	SessionsTable.Annotation = &entsql.Annotation{
 		Table: "sessions",
+	}
+	IdentityProvidersTable.Annotation = &entsql.Annotation{
+		Table: "identity_providers",
 	}
 	LoginIdentifiersTable.Annotation = &entsql.Annotation{
 		Table: "login_identifiers",

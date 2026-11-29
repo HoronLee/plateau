@@ -6,6 +6,7 @@ import (
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/session/v1"
 	iamauthn "github.com/Servora-Kit/plateau/app/iam/service/internal/authn"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/idp"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/service"
 	httpsession "github.com/Servora-Kit/plateau/security/session"
@@ -26,7 +27,7 @@ import (
 )
 
 // NewHTTPServer creates the IAM HTTP server.
-func NewHTTPServer(c *corepb.Server, obs *corepb.Observability, app *corepb.App, m *metrics.Metrics, captcha *cap.Cap, oidcProvider *oidc.IAMProvider, manager *scs.SessionManager, sessionAuthn *iamauthn.SessionAuthenticator, auditor audit.Auditor, authorizer *openfga.Authorizer, authn *service.AuthnService, sessions *service.SessionService, account *service.AccountService, l *slog.Logger) (*khttp.Server, error) {
+func NewHTTPServer(c *corepb.Server, obs *corepb.Observability, app *corepb.App, m *metrics.Metrics, captcha *cap.Cap, oidcProvider *oidc.IAMProvider, idpHandler *idp.Handler, manager *scs.SessionManager, sessionAuthn *iamauthn.SessionAuthenticator, auditor audit.Auditor, authorizer *openfga.Authorizer, authn *service.AuthnService, sessions *service.SessionService, account *service.AccountService, l *slog.Logger) (*khttp.Server, error) {
 	browserFilter, err := httpsession.NewFilter(manager, httpsession.FilterConfig{
 		PublicOrigin:     app.GetExternalUrl(),
 		JSONPrefixes:     []string{"/v1/iam/"},
@@ -56,6 +57,7 @@ func NewHTTPServer(c *corepb.Server, obs *corepb.Observability, app *corepb.App,
 		svrhttp.WithServices(func(s *khttp.Server) {
 			cap.Register(s, captcha)
 			oidc.RegisterHTTPServer(s, oidcProvider, auditor)
+			idp.RegisterHTTPServer(s, idpHandler, auditor)
 			authnpb.RegisterAuthnServiceHTTPServer(s, authn)
 			sessionpb.RegisterSessionServiceHTTPServer(s, sessions)
 			accountpb.RegisterAccountServiceHTTPServer(s, account)

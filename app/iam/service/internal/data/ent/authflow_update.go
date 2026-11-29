@@ -178,6 +178,106 @@ func (_u *AuthFlowUpdate) ClearPasswordChangedTime() *AuthFlowUpdate {
 	return _u
 }
 
+// SetPendingIdpID sets the "pending_idp_id" field.
+func (_u *AuthFlowUpdate) SetPendingIdpID(v string) *AuthFlowUpdate {
+	_u.mutation.SetPendingIdpID(v)
+	return _u
+}
+
+// SetNillablePendingIdpID sets the "pending_idp_id" field if the given value is not nil.
+func (_u *AuthFlowUpdate) SetNillablePendingIdpID(v *string) *AuthFlowUpdate {
+	if v != nil {
+		_u.SetPendingIdpID(*v)
+	}
+	return _u
+}
+
+// ClearPendingIdpID clears the value of the "pending_idp_id" field.
+func (_u *AuthFlowUpdate) ClearPendingIdpID() *AuthFlowUpdate {
+	_u.mutation.ClearPendingIdpID()
+	return _u
+}
+
+// SetPendingExternalSubject sets the "pending_external_subject" field.
+func (_u *AuthFlowUpdate) SetPendingExternalSubject(v string) *AuthFlowUpdate {
+	_u.mutation.SetPendingExternalSubject(v)
+	return _u
+}
+
+// SetNillablePendingExternalSubject sets the "pending_external_subject" field if the given value is not nil.
+func (_u *AuthFlowUpdate) SetNillablePendingExternalSubject(v *string) *AuthFlowUpdate {
+	if v != nil {
+		_u.SetPendingExternalSubject(*v)
+	}
+	return _u
+}
+
+// ClearPendingExternalSubject clears the value of the "pending_external_subject" field.
+func (_u *AuthFlowUpdate) ClearPendingExternalSubject() *AuthFlowUpdate {
+	_u.mutation.ClearPendingExternalSubject()
+	return _u
+}
+
+// SetPendingExternalEmail sets the "pending_external_email" field.
+func (_u *AuthFlowUpdate) SetPendingExternalEmail(v string) *AuthFlowUpdate {
+	_u.mutation.SetPendingExternalEmail(v)
+	return _u
+}
+
+// SetNillablePendingExternalEmail sets the "pending_external_email" field if the given value is not nil.
+func (_u *AuthFlowUpdate) SetNillablePendingExternalEmail(v *string) *AuthFlowUpdate {
+	if v != nil {
+		_u.SetPendingExternalEmail(*v)
+	}
+	return _u
+}
+
+// ClearPendingExternalEmail clears the value of the "pending_external_email" field.
+func (_u *AuthFlowUpdate) ClearPendingExternalEmail() *AuthFlowUpdate {
+	_u.mutation.ClearPendingExternalEmail()
+	return _u
+}
+
+// SetPendingExternalName sets the "pending_external_name" field.
+func (_u *AuthFlowUpdate) SetPendingExternalName(v string) *AuthFlowUpdate {
+	_u.mutation.SetPendingExternalName(v)
+	return _u
+}
+
+// SetNillablePendingExternalName sets the "pending_external_name" field if the given value is not nil.
+func (_u *AuthFlowUpdate) SetNillablePendingExternalName(v *string) *AuthFlowUpdate {
+	if v != nil {
+		_u.SetPendingExternalName(*v)
+	}
+	return _u
+}
+
+// ClearPendingExternalName clears the value of the "pending_external_name" field.
+func (_u *AuthFlowUpdate) ClearPendingExternalName() *AuthFlowUpdate {
+	_u.mutation.ClearPendingExternalName()
+	return _u
+}
+
+// SetPendingExternalAvatar sets the "pending_external_avatar" field.
+func (_u *AuthFlowUpdate) SetPendingExternalAvatar(v string) *AuthFlowUpdate {
+	_u.mutation.SetPendingExternalAvatar(v)
+	return _u
+}
+
+// SetNillablePendingExternalAvatar sets the "pending_external_avatar" field if the given value is not nil.
+func (_u *AuthFlowUpdate) SetNillablePendingExternalAvatar(v *string) *AuthFlowUpdate {
+	if v != nil {
+		_u.SetPendingExternalAvatar(*v)
+	}
+	return _u
+}
+
+// ClearPendingExternalAvatar clears the value of the "pending_external_avatar" field.
+func (_u *AuthFlowUpdate) ClearPendingExternalAvatar() *AuthFlowUpdate {
+	_u.mutation.ClearPendingExternalAvatar()
+	return _u
+}
+
 // SetCompletedAmr sets the "completed_amr" field.
 func (_u *AuthFlowUpdate) SetCompletedAmr(v []string) *AuthFlowUpdate {
 	_u.mutation.SetCompletedAmr(v)
@@ -346,6 +446,36 @@ func (_u *AuthFlowUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if _u.mutation.PasswordChangedTimeCleared() {
 		_spec.ClearField(authflow.FieldPasswordChangedTime, field.TypeTime)
+	}
+	if value, ok := _u.mutation.PendingIdpID(); ok {
+		_spec.SetField(authflow.FieldPendingIdpID, field.TypeString, value)
+	}
+	if _u.mutation.PendingIdpIDCleared() {
+		_spec.ClearField(authflow.FieldPendingIdpID, field.TypeString)
+	}
+	if value, ok := _u.mutation.PendingExternalSubject(); ok {
+		_spec.SetField(authflow.FieldPendingExternalSubject, field.TypeString, value)
+	}
+	if _u.mutation.PendingExternalSubjectCleared() {
+		_spec.ClearField(authflow.FieldPendingExternalSubject, field.TypeString)
+	}
+	if value, ok := _u.mutation.PendingExternalEmail(); ok {
+		_spec.SetField(authflow.FieldPendingExternalEmail, field.TypeString, value)
+	}
+	if _u.mutation.PendingExternalEmailCleared() {
+		_spec.ClearField(authflow.FieldPendingExternalEmail, field.TypeString)
+	}
+	if value, ok := _u.mutation.PendingExternalName(); ok {
+		_spec.SetField(authflow.FieldPendingExternalName, field.TypeString, value)
+	}
+	if _u.mutation.PendingExternalNameCleared() {
+		_spec.ClearField(authflow.FieldPendingExternalName, field.TypeString)
+	}
+	if value, ok := _u.mutation.PendingExternalAvatar(); ok {
+		_spec.SetField(authflow.FieldPendingExternalAvatar, field.TypeString, value)
+	}
+	if _u.mutation.PendingExternalAvatarCleared() {
+		_spec.ClearField(authflow.FieldPendingExternalAvatar, field.TypeString)
 	}
 	if value, ok := _u.mutation.CompletedAmr(); ok {
 		_spec.SetField(authflow.FieldCompletedAmr, field.TypeJSON, value)
@@ -539,6 +669,106 @@ func (_u *AuthFlowUpdateOne) SetNillablePasswordChangedTime(v *time.Time) *AuthF
 // ClearPasswordChangedTime clears the value of the "password_changed_time" field.
 func (_u *AuthFlowUpdateOne) ClearPasswordChangedTime() *AuthFlowUpdateOne {
 	_u.mutation.ClearPasswordChangedTime()
+	return _u
+}
+
+// SetPendingIdpID sets the "pending_idp_id" field.
+func (_u *AuthFlowUpdateOne) SetPendingIdpID(v string) *AuthFlowUpdateOne {
+	_u.mutation.SetPendingIdpID(v)
+	return _u
+}
+
+// SetNillablePendingIdpID sets the "pending_idp_id" field if the given value is not nil.
+func (_u *AuthFlowUpdateOne) SetNillablePendingIdpID(v *string) *AuthFlowUpdateOne {
+	if v != nil {
+		_u.SetPendingIdpID(*v)
+	}
+	return _u
+}
+
+// ClearPendingIdpID clears the value of the "pending_idp_id" field.
+func (_u *AuthFlowUpdateOne) ClearPendingIdpID() *AuthFlowUpdateOne {
+	_u.mutation.ClearPendingIdpID()
+	return _u
+}
+
+// SetPendingExternalSubject sets the "pending_external_subject" field.
+func (_u *AuthFlowUpdateOne) SetPendingExternalSubject(v string) *AuthFlowUpdateOne {
+	_u.mutation.SetPendingExternalSubject(v)
+	return _u
+}
+
+// SetNillablePendingExternalSubject sets the "pending_external_subject" field if the given value is not nil.
+func (_u *AuthFlowUpdateOne) SetNillablePendingExternalSubject(v *string) *AuthFlowUpdateOne {
+	if v != nil {
+		_u.SetPendingExternalSubject(*v)
+	}
+	return _u
+}
+
+// ClearPendingExternalSubject clears the value of the "pending_external_subject" field.
+func (_u *AuthFlowUpdateOne) ClearPendingExternalSubject() *AuthFlowUpdateOne {
+	_u.mutation.ClearPendingExternalSubject()
+	return _u
+}
+
+// SetPendingExternalEmail sets the "pending_external_email" field.
+func (_u *AuthFlowUpdateOne) SetPendingExternalEmail(v string) *AuthFlowUpdateOne {
+	_u.mutation.SetPendingExternalEmail(v)
+	return _u
+}
+
+// SetNillablePendingExternalEmail sets the "pending_external_email" field if the given value is not nil.
+func (_u *AuthFlowUpdateOne) SetNillablePendingExternalEmail(v *string) *AuthFlowUpdateOne {
+	if v != nil {
+		_u.SetPendingExternalEmail(*v)
+	}
+	return _u
+}
+
+// ClearPendingExternalEmail clears the value of the "pending_external_email" field.
+func (_u *AuthFlowUpdateOne) ClearPendingExternalEmail() *AuthFlowUpdateOne {
+	_u.mutation.ClearPendingExternalEmail()
+	return _u
+}
+
+// SetPendingExternalName sets the "pending_external_name" field.
+func (_u *AuthFlowUpdateOne) SetPendingExternalName(v string) *AuthFlowUpdateOne {
+	_u.mutation.SetPendingExternalName(v)
+	return _u
+}
+
+// SetNillablePendingExternalName sets the "pending_external_name" field if the given value is not nil.
+func (_u *AuthFlowUpdateOne) SetNillablePendingExternalName(v *string) *AuthFlowUpdateOne {
+	if v != nil {
+		_u.SetPendingExternalName(*v)
+	}
+	return _u
+}
+
+// ClearPendingExternalName clears the value of the "pending_external_name" field.
+func (_u *AuthFlowUpdateOne) ClearPendingExternalName() *AuthFlowUpdateOne {
+	_u.mutation.ClearPendingExternalName()
+	return _u
+}
+
+// SetPendingExternalAvatar sets the "pending_external_avatar" field.
+func (_u *AuthFlowUpdateOne) SetPendingExternalAvatar(v string) *AuthFlowUpdateOne {
+	_u.mutation.SetPendingExternalAvatar(v)
+	return _u
+}
+
+// SetNillablePendingExternalAvatar sets the "pending_external_avatar" field if the given value is not nil.
+func (_u *AuthFlowUpdateOne) SetNillablePendingExternalAvatar(v *string) *AuthFlowUpdateOne {
+	if v != nil {
+		_u.SetPendingExternalAvatar(*v)
+	}
+	return _u
+}
+
+// ClearPendingExternalAvatar clears the value of the "pending_external_avatar" field.
+func (_u *AuthFlowUpdateOne) ClearPendingExternalAvatar() *AuthFlowUpdateOne {
+	_u.mutation.ClearPendingExternalAvatar()
 	return _u
 }
 
@@ -740,6 +970,36 @@ func (_u *AuthFlowUpdateOne) sqlSave(ctx context.Context) (_node *AuthFlow, err 
 	}
 	if _u.mutation.PasswordChangedTimeCleared() {
 		_spec.ClearField(authflow.FieldPasswordChangedTime, field.TypeTime)
+	}
+	if value, ok := _u.mutation.PendingIdpID(); ok {
+		_spec.SetField(authflow.FieldPendingIdpID, field.TypeString, value)
+	}
+	if _u.mutation.PendingIdpIDCleared() {
+		_spec.ClearField(authflow.FieldPendingIdpID, field.TypeString)
+	}
+	if value, ok := _u.mutation.PendingExternalSubject(); ok {
+		_spec.SetField(authflow.FieldPendingExternalSubject, field.TypeString, value)
+	}
+	if _u.mutation.PendingExternalSubjectCleared() {
+		_spec.ClearField(authflow.FieldPendingExternalSubject, field.TypeString)
+	}
+	if value, ok := _u.mutation.PendingExternalEmail(); ok {
+		_spec.SetField(authflow.FieldPendingExternalEmail, field.TypeString, value)
+	}
+	if _u.mutation.PendingExternalEmailCleared() {
+		_spec.ClearField(authflow.FieldPendingExternalEmail, field.TypeString)
+	}
+	if value, ok := _u.mutation.PendingExternalName(); ok {
+		_spec.SetField(authflow.FieldPendingExternalName, field.TypeString, value)
+	}
+	if _u.mutation.PendingExternalNameCleared() {
+		_spec.ClearField(authflow.FieldPendingExternalName, field.TypeString)
+	}
+	if value, ok := _u.mutation.PendingExternalAvatar(); ok {
+		_spec.SetField(authflow.FieldPendingExternalAvatar, field.TypeString, value)
+	}
+	if _u.mutation.PendingExternalAvatarCleared() {
+		_spec.ClearField(authflow.FieldPendingExternalAvatar, field.TypeString)
 	}
 	if value, ok := _u.mutation.CompletedAmr(); ok {
 		_spec.SetField(authflow.FieldCompletedAmr, field.TypeJSON, value)

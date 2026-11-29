@@ -5,9 +5,12 @@ import (
 	"fmt"
 	"net/url"
 	"slices"
+	"time"
 
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
+	iamconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/conf/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	"google.golang.org/protobuf/proto"
 )
 
 // AuthPolicy defines factor satisfaction for extensible multi-factor authentication evaluation.
@@ -15,18 +18,50 @@ type AuthPolicy interface {
 	Satisfied(completedAMR []string) (satisfied bool, available []authnpb.AuthFactorMethod)
 }
 
-type passwordAuthPolicy struct{}
+type primaryFactorAuthPolicy struct{}
 
-func (passwordAuthPolicy) Satisfied(completedAMR []string) (bool, []authnpb.AuthFactorMethod) {
-	if slices.Contains(completedAMR, AMRPassword) {
+func (primaryFactorAuthPolicy) Satisfied(completedAMR []string) (bool, []authnpb.AuthFactorMethod) {
+	if slices.Contains(completedAMR, AMRPassword) || slices.Contains(completedAMR, AMRFederated) {
 		return true, nil
 	}
 	return false, []authnpb.AuthFactorMethod{authnpb.AuthFactorMethod_AUTH_FACTOR_METHOD_PASSWORD}
 }
 
-// DefaultAuthPolicy returns the phase-1 password factor policy.
+// DefaultAuthPolicy returns the primary factor policy accepting password or federated authentication.
 func DefaultAuthPolicy() AuthPolicy {
-	return passwordAuthPolicy{}
+	return primaryFactorAuthPolicy{}
+}
+
+// ResolveAuthFlowTTLs validates and extracts auth_flow.ttl and auth_flow.step_ttl without mutating config.
+func ResolveAuthFlowTTLs(config *iamconfpb.IAM) (time.Duration, time.Duration, error) {
+	if config == nil {
+		return 0, 0, fmt.Errorf("authentication config is nil")
+	}
+	cloned := proto.CloneOf(config)
+	if cloned.AuthFlow == nil {
+		cloned.AuthFlow = &iamconfpb.AuthFlow{}
+	}
+	if err := cloned.AuthFlow.Apply(); err != nil {
+		return 0, 0, fmt.Errorf("authentication config: %w", err)
+	}
+	if err := cloned.GetAuthFlow().GetTtl().CheckValid(); err != nil {
+		return 0, 0, fmt.Errorf("authentication config auth_flow.ttl: %w", err)
+	}
+	if err := cloned.GetAuthFlow().GetStepTtl().CheckValid(); err != nil {
+		return 0, 0, fmt.Errorf("authentication config auth_flow.step_ttl: %w", err)
+	}
+	ttl := cloned.GetAuthFlow().GetTtl().AsDuration()
+	stepTTL := cloned.GetAuthFlow().GetStepTtl().AsDuration()
+	if ttl <= 0 {
+		return 0, 0, fmt.Errorf("authentication config: auth_flow.ttl must be positive")
+	}
+	if stepTTL <= 0 {
+		return 0, 0, fmt.Errorf("authentication config: auth_flow.step_ttl must be positive")
+	}
+	if stepTTL > ttl {
+		return 0, 0, fmt.Errorf("authentication config: auth_flow.step_ttl (%s) must not exceed auth_flow.ttl (%s)", stepTTL, ttl)
+	}
+	return ttl, stepTTL, nil
 }
 
 // EvaluateFlowProgress computes the next AuthFlow Proto stage from completed AMR values, factor policy, and required actions.

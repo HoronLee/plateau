@@ -17,7 +17,9 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authenticator"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authflow"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/emailverificationtoken"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/federatedidentity"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/httpsession"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/identityprovider"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginidentifier"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginsession"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthaccesstoken"
@@ -45,8 +47,12 @@ type Client struct {
 	Authenticator *AuthenticatorClient
 	// EmailVerificationToken is the client for interacting with the EmailVerificationToken builders.
 	EmailVerificationToken *EmailVerificationTokenClient
+	// FederatedIdentity is the client for interacting with the FederatedIdentity builders.
+	FederatedIdentity *FederatedIdentityClient
 	// HTTPSession is the client for interacting with the HTTPSession builders.
 	HTTPSession *HTTPSessionClient
+	// IdentityProvider is the client for interacting with the IdentityProvider builders.
+	IdentityProvider *IdentityProviderClient
 	// LoginIdentifier is the client for interacting with the LoginIdentifier builders.
 	LoginIdentifier *LoginIdentifierClient
 	// LoginSession is the client for interacting with the LoginSession builders.
@@ -89,7 +95,9 @@ func (c *Client) init() {
 	c.AuthFlow = NewAuthFlowClient(c.config)
 	c.Authenticator = NewAuthenticatorClient(c.config)
 	c.EmailVerificationToken = NewEmailVerificationTokenClient(c.config)
+	c.FederatedIdentity = NewFederatedIdentityClient(c.config)
 	c.HTTPSession = NewHTTPSessionClient(c.config)
+	c.IdentityProvider = NewIdentityProviderClient(c.config)
 	c.LoginIdentifier = NewLoginIdentifierClient(c.config)
 	c.LoginSession = NewLoginSessionClient(c.config)
 	c.OAuthAccessToken = NewOAuthAccessTokenClient(c.config)
@@ -199,7 +207,9 @@ func (c *Client) Tx(ctx context.Context) (*Tx, error) {
 		AuthFlow:                 NewAuthFlowClient(cfg),
 		Authenticator:            NewAuthenticatorClient(cfg),
 		EmailVerificationToken:   NewEmailVerificationTokenClient(cfg),
+		FederatedIdentity:        NewFederatedIdentityClient(cfg),
 		HTTPSession:              NewHTTPSessionClient(cfg),
+		IdentityProvider:         NewIdentityProviderClient(cfg),
 		LoginIdentifier:          NewLoginIdentifierClient(cfg),
 		LoginSession:             NewLoginSessionClient(cfg),
 		OAuthAccessToken:         NewOAuthAccessTokenClient(cfg),
@@ -236,7 +246,9 @@ func (c *Client) BeginTx(ctx context.Context, opts *sql.TxOptions) (*Tx, error) 
 		AuthFlow:                 NewAuthFlowClient(cfg),
 		Authenticator:            NewAuthenticatorClient(cfg),
 		EmailVerificationToken:   NewEmailVerificationTokenClient(cfg),
+		FederatedIdentity:        NewFederatedIdentityClient(cfg),
 		HTTPSession:              NewHTTPSessionClient(cfg),
+		IdentityProvider:         NewIdentityProviderClient(cfg),
 		LoginIdentifier:          NewLoginIdentifierClient(cfg),
 		LoginSession:             NewLoginSessionClient(cfg),
 		OAuthAccessToken:         NewOAuthAccessTokenClient(cfg),
@@ -280,11 +292,12 @@ func (c *Client) Close() error {
 // In order to add hooks to a specific client, call: `client.Node.Use(...)`.
 func (c *Client) Use(hooks ...Hook) {
 	for _, n := range []interface{ Use(...Hook) }{
-		c.AuthFlow, c.Authenticator, c.EmailVerificationToken, c.HTTPSession,
-		c.LoginIdentifier, c.LoginSession, c.OAuthAccessToken,
-		c.OAuthAuthorizationCode, c.OAuthClient, c.OAuthClientSecret, c.OAuthConsent,
-		c.OAuthRefreshToken, c.OAuthTokenSession, c.OIDCAuthorizationRequest,
-		c.OIDCSigningKey, c.PasswordAuthenticator, c.PasswordResetToken, c.User,
+		c.AuthFlow, c.Authenticator, c.EmailVerificationToken, c.FederatedIdentity,
+		c.HTTPSession, c.IdentityProvider, c.LoginIdentifier, c.LoginSession,
+		c.OAuthAccessToken, c.OAuthAuthorizationCode, c.OAuthClient,
+		c.OAuthClientSecret, c.OAuthConsent, c.OAuthRefreshToken, c.OAuthTokenSession,
+		c.OIDCAuthorizationRequest, c.OIDCSigningKey, c.PasswordAuthenticator,
+		c.PasswordResetToken, c.User,
 	} {
 		n.Use(hooks...)
 	}
@@ -294,11 +307,12 @@ func (c *Client) Use(hooks ...Hook) {
 // In order to add interceptors to a specific client, call: `client.Node.Intercept(...)`.
 func (c *Client) Intercept(interceptors ...Interceptor) {
 	for _, n := range []interface{ Intercept(...Interceptor) }{
-		c.AuthFlow, c.Authenticator, c.EmailVerificationToken, c.HTTPSession,
-		c.LoginIdentifier, c.LoginSession, c.OAuthAccessToken,
-		c.OAuthAuthorizationCode, c.OAuthClient, c.OAuthClientSecret, c.OAuthConsent,
-		c.OAuthRefreshToken, c.OAuthTokenSession, c.OIDCAuthorizationRequest,
-		c.OIDCSigningKey, c.PasswordAuthenticator, c.PasswordResetToken, c.User,
+		c.AuthFlow, c.Authenticator, c.EmailVerificationToken, c.FederatedIdentity,
+		c.HTTPSession, c.IdentityProvider, c.LoginIdentifier, c.LoginSession,
+		c.OAuthAccessToken, c.OAuthAuthorizationCode, c.OAuthClient,
+		c.OAuthClientSecret, c.OAuthConsent, c.OAuthRefreshToken, c.OAuthTokenSession,
+		c.OIDCAuthorizationRequest, c.OIDCSigningKey, c.PasswordAuthenticator,
+		c.PasswordResetToken, c.User,
 	} {
 		n.Intercept(interceptors...)
 	}
@@ -313,8 +327,12 @@ func (c *Client) Mutate(ctx context.Context, m Mutation) (Value, error) {
 		return c.Authenticator.mutate(ctx, m)
 	case *EmailVerificationTokenMutation:
 		return c.EmailVerificationToken.mutate(ctx, m)
+	case *FederatedIdentityMutation:
+		return c.FederatedIdentity.mutate(ctx, m)
 	case *HTTPSessionMutation:
 		return c.HTTPSession.mutate(ctx, m)
+	case *IdentityProviderMutation:
+		return c.IdentityProvider.mutate(ctx, m)
 	case *LoginIdentifierMutation:
 		return c.LoginIdentifier.mutate(ctx, m)
 	case *LoginSessionMutation:
@@ -747,6 +765,139 @@ func (c *EmailVerificationTokenClient) mutate(ctx context.Context, m *EmailVerif
 	}
 }
 
+// FederatedIdentityClient is a client for the FederatedIdentity schema.
+type FederatedIdentityClient struct {
+	config
+}
+
+// NewFederatedIdentityClient returns a client for the FederatedIdentity from the given config.
+func NewFederatedIdentityClient(c config) *FederatedIdentityClient {
+	return &FederatedIdentityClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `federatedidentity.Hooks(f(g(h())))`.
+func (c *FederatedIdentityClient) Use(hooks ...Hook) {
+	c.hooks.FederatedIdentity = append(c.hooks.FederatedIdentity, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `federatedidentity.Intercept(f(g(h())))`.
+func (c *FederatedIdentityClient) Intercept(interceptors ...Interceptor) {
+	c.inters.FederatedIdentity = append(c.inters.FederatedIdentity, interceptors...)
+}
+
+// Create returns a builder for creating a FederatedIdentity entity.
+func (c *FederatedIdentityClient) Create() *FederatedIdentityCreate {
+	mutation := newFederatedIdentityMutation(c.config, OpCreate)
+	return &FederatedIdentityCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of FederatedIdentity entities.
+func (c *FederatedIdentityClient) CreateBulk(builders ...*FederatedIdentityCreate) *FederatedIdentityCreateBulk {
+	return &FederatedIdentityCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *FederatedIdentityClient) MapCreateBulk(slice any, setFunc func(*FederatedIdentityCreate, int)) *FederatedIdentityCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &FederatedIdentityCreateBulk{err: fmt.Errorf("calling to FederatedIdentityClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*FederatedIdentityCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &FederatedIdentityCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for FederatedIdentity.
+func (c *FederatedIdentityClient) Update() *FederatedIdentityUpdate {
+	mutation := newFederatedIdentityMutation(c.config, OpUpdate)
+	return &FederatedIdentityUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *FederatedIdentityClient) UpdateOne(_m *FederatedIdentity) *FederatedIdentityUpdateOne {
+	mutation := newFederatedIdentityMutation(c.config, OpUpdateOne, withFederatedIdentity(_m))
+	return &FederatedIdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *FederatedIdentityClient) UpdateOneID(id string) *FederatedIdentityUpdateOne {
+	mutation := newFederatedIdentityMutation(c.config, OpUpdateOne, withFederatedIdentityID(id))
+	return &FederatedIdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for FederatedIdentity.
+func (c *FederatedIdentityClient) Delete() *FederatedIdentityDelete {
+	mutation := newFederatedIdentityMutation(c.config, OpDelete)
+	return &FederatedIdentityDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *FederatedIdentityClient) DeleteOne(_m *FederatedIdentity) *FederatedIdentityDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *FederatedIdentityClient) DeleteOneID(id string) *FederatedIdentityDeleteOne {
+	builder := c.Delete().Where(federatedidentity.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &FederatedIdentityDeleteOne{builder}
+}
+
+// Query returns a query builder for FederatedIdentity.
+func (c *FederatedIdentityClient) Query() *FederatedIdentityQuery {
+	return &FederatedIdentityQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeFederatedIdentity},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a FederatedIdentity entity by its id.
+func (c *FederatedIdentityClient) Get(ctx context.Context, id string) (*FederatedIdentity, error) {
+	return c.Query().Where(federatedidentity.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *FederatedIdentityClient) GetX(ctx context.Context, id string) *FederatedIdentity {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *FederatedIdentityClient) Hooks() []Hook {
+	return c.hooks.FederatedIdentity
+}
+
+// Interceptors returns the client interceptors.
+func (c *FederatedIdentityClient) Interceptors() []Interceptor {
+	return c.inters.FederatedIdentity
+}
+
+func (c *FederatedIdentityClient) mutate(ctx context.Context, m *FederatedIdentityMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&FederatedIdentityCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&FederatedIdentityUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&FederatedIdentityUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&FederatedIdentityDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown FederatedIdentity mutation op: %q", m.Op())
+	}
+}
+
 // HTTPSessionClient is a client for the HTTPSession schema.
 type HTTPSessionClient struct {
 	config
@@ -877,6 +1028,139 @@ func (c *HTTPSessionClient) mutate(ctx context.Context, m *HTTPSessionMutation) 
 		return (&HTTPSessionDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
 	default:
 		return nil, fmt.Errorf("ent: unknown HTTPSession mutation op: %q", m.Op())
+	}
+}
+
+// IdentityProviderClient is a client for the IdentityProvider schema.
+type IdentityProviderClient struct {
+	config
+}
+
+// NewIdentityProviderClient returns a client for the IdentityProvider from the given config.
+func NewIdentityProviderClient(c config) *IdentityProviderClient {
+	return &IdentityProviderClient{config: c}
+}
+
+// Use adds a list of mutation hooks to the hooks stack.
+// A call to `Use(f, g, h)` equals to `identityprovider.Hooks(f(g(h())))`.
+func (c *IdentityProviderClient) Use(hooks ...Hook) {
+	c.hooks.IdentityProvider = append(c.hooks.IdentityProvider, hooks...)
+}
+
+// Intercept adds a list of query interceptors to the interceptors stack.
+// A call to `Intercept(f, g, h)` equals to `identityprovider.Intercept(f(g(h())))`.
+func (c *IdentityProviderClient) Intercept(interceptors ...Interceptor) {
+	c.inters.IdentityProvider = append(c.inters.IdentityProvider, interceptors...)
+}
+
+// Create returns a builder for creating a IdentityProvider entity.
+func (c *IdentityProviderClient) Create() *IdentityProviderCreate {
+	mutation := newIdentityProviderMutation(c.config, OpCreate)
+	return &IdentityProviderCreate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// CreateBulk returns a builder for creating a bulk of IdentityProvider entities.
+func (c *IdentityProviderClient) CreateBulk(builders ...*IdentityProviderCreate) *IdentityProviderCreateBulk {
+	return &IdentityProviderCreateBulk{config: c.config, builders: builders}
+}
+
+// MapCreateBulk creates a bulk creation builder from the given slice. For each item in the slice, the function creates
+// a builder and applies setFunc on it.
+func (c *IdentityProviderClient) MapCreateBulk(slice any, setFunc func(*IdentityProviderCreate, int)) *IdentityProviderCreateBulk {
+	rv := reflect.ValueOf(slice)
+	if rv.Kind() != reflect.Slice {
+		return &IdentityProviderCreateBulk{err: fmt.Errorf("calling to IdentityProviderClient.MapCreateBulk with wrong type %T, need slice", slice)}
+	}
+	builders := make([]*IdentityProviderCreate, rv.Len())
+	for i := 0; i < rv.Len(); i++ {
+		builders[i] = c.Create()
+		setFunc(builders[i], i)
+	}
+	return &IdentityProviderCreateBulk{config: c.config, builders: builders}
+}
+
+// Update returns an update builder for IdentityProvider.
+func (c *IdentityProviderClient) Update() *IdentityProviderUpdate {
+	mutation := newIdentityProviderMutation(c.config, OpUpdate)
+	return &IdentityProviderUpdate{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOne returns an update builder for the given entity.
+func (c *IdentityProviderClient) UpdateOne(_m *IdentityProvider) *IdentityProviderUpdateOne {
+	mutation := newIdentityProviderMutation(c.config, OpUpdateOne, withIdentityProvider(_m))
+	return &IdentityProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// UpdateOneID returns an update builder for the given id.
+func (c *IdentityProviderClient) UpdateOneID(id string) *IdentityProviderUpdateOne {
+	mutation := newIdentityProviderMutation(c.config, OpUpdateOne, withIdentityProviderID(id))
+	return &IdentityProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// Delete returns a delete builder for IdentityProvider.
+func (c *IdentityProviderClient) Delete() *IdentityProviderDelete {
+	mutation := newIdentityProviderMutation(c.config, OpDelete)
+	return &IdentityProviderDelete{config: c.config, hooks: c.Hooks(), mutation: mutation}
+}
+
+// DeleteOne returns a builder for deleting the given entity.
+func (c *IdentityProviderClient) DeleteOne(_m *IdentityProvider) *IdentityProviderDeleteOne {
+	return c.DeleteOneID(_m.ID)
+}
+
+// DeleteOneID returns a builder for deleting the given entity by its id.
+func (c *IdentityProviderClient) DeleteOneID(id string) *IdentityProviderDeleteOne {
+	builder := c.Delete().Where(identityprovider.ID(id))
+	builder.mutation.id = &id
+	builder.mutation.op = OpDeleteOne
+	return &IdentityProviderDeleteOne{builder}
+}
+
+// Query returns a query builder for IdentityProvider.
+func (c *IdentityProviderClient) Query() *IdentityProviderQuery {
+	return &IdentityProviderQuery{
+		config: c.config,
+		ctx:    &QueryContext{Type: TypeIdentityProvider},
+		inters: c.Interceptors(),
+	}
+}
+
+// Get returns a IdentityProvider entity by its id.
+func (c *IdentityProviderClient) Get(ctx context.Context, id string) (*IdentityProvider, error) {
+	return c.Query().Where(identityprovider.ID(id)).Only(ctx)
+}
+
+// GetX is like Get, but panics if an error occurs.
+func (c *IdentityProviderClient) GetX(ctx context.Context, id string) *IdentityProvider {
+	obj, err := c.Get(ctx, id)
+	if err != nil {
+		panic(err)
+	}
+	return obj
+}
+
+// Hooks returns the client hooks.
+func (c *IdentityProviderClient) Hooks() []Hook {
+	return c.hooks.IdentityProvider
+}
+
+// Interceptors returns the client interceptors.
+func (c *IdentityProviderClient) Interceptors() []Interceptor {
+	return c.inters.IdentityProvider
+}
+
+func (c *IdentityProviderClient) mutate(ctx context.Context, m *IdentityProviderMutation) (Value, error) {
+	switch m.Op() {
+	case OpCreate:
+		return (&IdentityProviderCreate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdate:
+		return (&IdentityProviderUpdate{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpUpdateOne:
+		return (&IdentityProviderUpdateOne{config: c.config, hooks: c.Hooks(), mutation: m}).Save(ctx)
+	case OpDelete, OpDeleteOne:
+		return (&IdentityProviderDelete{config: c.config, hooks: c.Hooks(), mutation: m}).Exec(ctx)
+	default:
+		return nil, fmt.Errorf("ent: unknown IdentityProvider mutation op: %q", m.Op())
 	}
 }
 
@@ -2747,17 +3031,17 @@ func (c *UserClient) mutate(ctx context.Context, m *UserMutation) (Value, error)
 // hooks and interceptors per client, for fast access.
 type (
 	hooks struct {
-		AuthFlow, Authenticator, EmailVerificationToken, HTTPSession, LoginIdentifier,
-		LoginSession, OAuthAccessToken, OAuthAuthorizationCode, OAuthClient,
-		OAuthClientSecret, OAuthConsent, OAuthRefreshToken, OAuthTokenSession,
-		OIDCAuthorizationRequest, OIDCSigningKey, PasswordAuthenticator,
-		PasswordResetToken, User []ent.Hook
+		AuthFlow, Authenticator, EmailVerificationToken, FederatedIdentity, HTTPSession,
+		IdentityProvider, LoginIdentifier, LoginSession, OAuthAccessToken,
+		OAuthAuthorizationCode, OAuthClient, OAuthClientSecret, OAuthConsent,
+		OAuthRefreshToken, OAuthTokenSession, OIDCAuthorizationRequest, OIDCSigningKey,
+		PasswordAuthenticator, PasswordResetToken, User []ent.Hook
 	}
 	inters struct {
-		AuthFlow, Authenticator, EmailVerificationToken, HTTPSession, LoginIdentifier,
-		LoginSession, OAuthAccessToken, OAuthAuthorizationCode, OAuthClient,
-		OAuthClientSecret, OAuthConsent, OAuthRefreshToken, OAuthTokenSession,
-		OIDCAuthorizationRequest, OIDCSigningKey, PasswordAuthenticator,
-		PasswordResetToken, User []ent.Interceptor
+		AuthFlow, Authenticator, EmailVerificationToken, FederatedIdentity, HTTPSession,
+		IdentityProvider, LoginIdentifier, LoginSession, OAuthAccessToken,
+		OAuthAuthorizationCode, OAuthClient, OAuthClientSecret, OAuthConsent,
+		OAuthRefreshToken, OAuthTokenSession, OIDCAuthorizationRequest, OIDCSigningKey,
+		PasswordAuthenticator, PasswordResetToken, User []ent.Interceptor
 	}
 )

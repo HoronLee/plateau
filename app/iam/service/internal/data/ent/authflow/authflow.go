@@ -34,6 +34,16 @@ const (
 	FieldPasswordAuthenticatorID = "password_authenticator_id"
 	// FieldPasswordChangedTime holds the string denoting the password_changed_time field in the database.
 	FieldPasswordChangedTime = "password_changed_time"
+	// FieldPendingIdpID holds the string denoting the pending_idp_id field in the database.
+	FieldPendingIdpID = "pending_idp_id"
+	// FieldPendingExternalSubject holds the string denoting the pending_external_subject field in the database.
+	FieldPendingExternalSubject = "pending_external_subject"
+	// FieldPendingExternalEmail holds the string denoting the pending_external_email field in the database.
+	FieldPendingExternalEmail = "pending_external_email"
+	// FieldPendingExternalName holds the string denoting the pending_external_name field in the database.
+	FieldPendingExternalName = "pending_external_name"
+	// FieldPendingExternalAvatar holds the string denoting the pending_external_avatar field in the database.
+	FieldPendingExternalAvatar = "pending_external_avatar"
 	// FieldCompletedAmr holds the string denoting the completed_amr field in the database.
 	FieldCompletedAmr = "completed_amr"
 	// FieldRequiredActions holds the string denoting the required_actions field in the database.
@@ -63,6 +73,11 @@ var Columns = []string{
 	FieldAuthenticatorID,
 	FieldPasswordAuthenticatorID,
 	FieldPasswordChangedTime,
+	FieldPendingIdpID,
+	FieldPendingExternalSubject,
+	FieldPendingExternalEmail,
+	FieldPendingExternalName,
+	FieldPendingExternalAvatar,
 	FieldCompletedAmr,
 	FieldRequiredActions,
 	FieldExpiresTime,
@@ -135,6 +150,7 @@ const DefaultState = StateAuthenticate
 const (
 	StateAuthenticate   State = "authenticate"
 	StateRequiredAction State = "required_action"
+	StateConfirmIdpLink State = "confirm_idp_link"
 	StateCompleted      State = "completed"
 )
 
@@ -145,7 +161,7 @@ func (s State) String() string {
 // StateValidator is a validator for the "state" field enum values. It is called by the builders before save.
 func StateValidator(s State) error {
 	switch s {
-	case StateAuthenticate, StateRequiredAction, StateCompleted:
+	case StateAuthenticate, StateRequiredAction, StateConfirmIdpLink, StateCompleted:
 		return nil
 	default:
 		return fmt.Errorf("authflow: invalid enum value for state field: %q", s)
@@ -208,6 +224,31 @@ func ByPasswordAuthenticatorID(opts ...sql.OrderTermOption) OrderOption {
 // ByPasswordChangedTime orders the results by the password_changed_time field.
 func ByPasswordChangedTime(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldPasswordChangedTime, opts...).ToFunc()
+}
+
+// ByPendingIdpID orders the results by the pending_idp_id field.
+func ByPendingIdpID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPendingIdpID, opts...).ToFunc()
+}
+
+// ByPendingExternalSubject orders the results by the pending_external_subject field.
+func ByPendingExternalSubject(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPendingExternalSubject, opts...).ToFunc()
+}
+
+// ByPendingExternalEmail orders the results by the pending_external_email field.
+func ByPendingExternalEmail(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPendingExternalEmail, opts...).ToFunc()
+}
+
+// ByPendingExternalName orders the results by the pending_external_name field.
+func ByPendingExternalName(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPendingExternalName, opts...).ToFunc()
+}
+
+// ByPendingExternalAvatar orders the results by the pending_external_avatar field.
+func ByPendingExternalAvatar(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldPendingExternalAvatar, opts...).ToFunc()
 }
 
 // ByExpiresTime orders the results by the expires_time field.

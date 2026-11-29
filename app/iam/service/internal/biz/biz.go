@@ -2,4 +2,13 @@ package biz
 
 import "github.com/google/wire"
 
-var ProviderSet = wire.NewSet(NewSessionUsecase, NewAuthenticationUsecase, NewAccountUsecase, NewUserUsecase, NewOAuthClientUsecase, NewUserInitializer)
+var ProviderSet = wire.NewSet(
+	NewSecretAEAD,
+	NewSessionUsecase,
+	NewAuthenticationUsecase,
+	NewAccountUsecase,
+	NewUserUsecase,
+	NewOAuthClientUsecase,
+	NewIdentityProviderUsecase,
+	NewUserInitializer,
+)

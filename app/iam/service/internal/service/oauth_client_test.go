@@ -319,11 +319,11 @@ func TestConsentAndAuthorizedAppsServiceEndpoints(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authnUC, err := biz.NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: proto.String("https://iam.example")}, users, creds, sessUC, newStubAuthFlowRepo(users, creds, sessRepo), consents)
+	authnUC, err := biz.NewAuthenticationUsecase(&iamconfpb.IAM{}, &oidcconfpb.OIDC{Issuer: proto.String("https://iam.example")}, users, creds, sessUC, newStubAuthFlowRepo(users, creds, sessRepo), consents, stubIdpRepo{}, stubFederationRepo{})
 	if err != nil {
 		t.Fatal(err)
 	}
-	accUC, err := biz.NewAccountUsecase(users, creds, stubVerifyRepo{}, stubResetRepo{}, consents, stubCAP{}, stubMailer{}, &corepb.App{ExternalUrl: "https://iam.example"})
+	accUC, err := biz.NewAccountUsecase(&iamconfpb.IAM{}, users, creds, stubVerifyRepo{}, stubResetRepo{}, consents, stubFederationRepo{}, stubCAP{}, stubMailer{}, &corepb.App{ExternalUrl: "https://iam.example"})
 	if err != nil {
 		t.Fatal(err)
 	}

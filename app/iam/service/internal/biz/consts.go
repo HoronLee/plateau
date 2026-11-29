@@ -10,7 +10,20 @@ const (
 	UserStatusActive              = "active"
 	UserStatusDisabled            = "disabled"
 
-	AMRPassword = "pwd"
+	AMRPassword  = "pwd"
+	AMRFederated = "fed"
+
+	IdpTemplateGenericOIDC = "generic_oidc"
+	IdpTemplateGoogle      = "google"
+	IdpTemplateGitHub      = "github"
+
+	IdpStatusActive   = "active"
+	IdpStatusDisabled = "disabled"
+
+	EmailLinkingPromptPassword   = "prompt_password"
+	EmailLinkingAutoLinkVerified = "auto_link_verified_email"
+
+	GoogleOIDCIssuer = "https://accounts.google.com"
 
 	AuthFlowStatusActive      = "active"
 	AuthFlowStatusCompleted   = "completed"

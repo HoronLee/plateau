@@ -14,7 +14,9 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authenticator"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authflow"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/emailverificationtoken"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/federatedidentity"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/httpsession"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/identityprovider"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginidentifier"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginsession"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthaccesstoken"
@@ -44,7 +46,9 @@ const (
 	TypeAuthFlow                 = "AuthFlow"
 	TypeAuthenticator            = "Authenticator"
 	TypeEmailVerificationToken   = "EmailVerificationToken"
+	TypeFederatedIdentity        = "FederatedIdentity"
 	TypeHTTPSession              = "HTTPSession"
+	TypeIdentityProvider         = "IdentityProvider"
 	TypeLoginIdentifier          = "LoginIdentifier"
 	TypeLoginSession             = "LoginSession"
 	TypeOAuthAccessToken         = "OAuthAccessToken"
@@ -77,6 +81,11 @@ type AuthFlowMutation struct {
 	authenticator_id          *string
 	password_authenticator_id *string
 	password_changed_time     *time.Time
+	pending_idp_id            *string
+	pending_external_subject  *string
+	pending_external_email    *string
+	pending_external_name     *string
+	pending_external_avatar   *string
 	completed_amr             *[]string
 	appendcompleted_amr       []string
 	required_actions          *[]string
@@ -646,6 +655,251 @@ func (m *AuthFlowMutation) ResetPasswordChangedTime() {
 	delete(m.clearedFields, authflow.FieldPasswordChangedTime)
 }
 
+// SetPendingIdpID sets the "pending_idp_id" field.
+func (m *AuthFlowMutation) SetPendingIdpID(s string) {
+	m.pending_idp_id = &s
+}
+
+// PendingIdpID returns the value of the "pending_idp_id" field in the mutation.
+func (m *AuthFlowMutation) PendingIdpID() (r string, exists bool) {
+	v := m.pending_idp_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPendingIdpID returns the old "pending_idp_id" field's value of the AuthFlow entity.
+// If the AuthFlow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuthFlowMutation) OldPendingIdpID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPendingIdpID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPendingIdpID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPendingIdpID: %w", err)
+	}
+	return oldValue.PendingIdpID, nil
+}
+
+// ClearPendingIdpID clears the value of the "pending_idp_id" field.
+func (m *AuthFlowMutation) ClearPendingIdpID() {
+	m.pending_idp_id = nil
+	m.clearedFields[authflow.FieldPendingIdpID] = struct{}{}
+}
+
+// PendingIdpIDCleared returns if the "pending_idp_id" field was cleared in this mutation.
+func (m *AuthFlowMutation) PendingIdpIDCleared() bool {
+	_, ok := m.clearedFields[authflow.FieldPendingIdpID]
+	return ok
+}
+
+// ResetPendingIdpID resets all changes to the "pending_idp_id" field.
+func (m *AuthFlowMutation) ResetPendingIdpID() {
+	m.pending_idp_id = nil
+	delete(m.clearedFields, authflow.FieldPendingIdpID)
+}
+
+// SetPendingExternalSubject sets the "pending_external_subject" field.
+func (m *AuthFlowMutation) SetPendingExternalSubject(s string) {
+	m.pending_external_subject = &s
+}
+
+// PendingExternalSubject returns the value of the "pending_external_subject" field in the mutation.
+func (m *AuthFlowMutation) PendingExternalSubject() (r string, exists bool) {
+	v := m.pending_external_subject
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPendingExternalSubject returns the old "pending_external_subject" field's value of the AuthFlow entity.
+// If the AuthFlow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuthFlowMutation) OldPendingExternalSubject(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPendingExternalSubject is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPendingExternalSubject requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPendingExternalSubject: %w", err)
+	}
+	return oldValue.PendingExternalSubject, nil
+}
+
+// ClearPendingExternalSubject clears the value of the "pending_external_subject" field.
+func (m *AuthFlowMutation) ClearPendingExternalSubject() {
+	m.pending_external_subject = nil
+	m.clearedFields[authflow.FieldPendingExternalSubject] = struct{}{}
+}
+
+// PendingExternalSubjectCleared returns if the "pending_external_subject" field was cleared in this mutation.
+func (m *AuthFlowMutation) PendingExternalSubjectCleared() bool {
+	_, ok := m.clearedFields[authflow.FieldPendingExternalSubject]
+	return ok
+}
+
+// ResetPendingExternalSubject resets all changes to the "pending_external_subject" field.
+func (m *AuthFlowMutation) ResetPendingExternalSubject() {
+	m.pending_external_subject = nil
+	delete(m.clearedFields, authflow.FieldPendingExternalSubject)
+}
+
+// SetPendingExternalEmail sets the "pending_external_email" field.
+func (m *AuthFlowMutation) SetPendingExternalEmail(s string) {
+	m.pending_external_email = &s
+}
+
+// PendingExternalEmail returns the value of the "pending_external_email" field in the mutation.
+func (m *AuthFlowMutation) PendingExternalEmail() (r string, exists bool) {
+	v := m.pending_external_email
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPendingExternalEmail returns the old "pending_external_email" field's value of the AuthFlow entity.
+// If the AuthFlow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuthFlowMutation) OldPendingExternalEmail(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPendingExternalEmail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPendingExternalEmail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPendingExternalEmail: %w", err)
+	}
+	return oldValue.PendingExternalEmail, nil
+}
+
+// ClearPendingExternalEmail clears the value of the "pending_external_email" field.
+func (m *AuthFlowMutation) ClearPendingExternalEmail() {
+	m.pending_external_email = nil
+	m.clearedFields[authflow.FieldPendingExternalEmail] = struct{}{}
+}
+
+// PendingExternalEmailCleared returns if the "pending_external_email" field was cleared in this mutation.
+func (m *AuthFlowMutation) PendingExternalEmailCleared() bool {
+	_, ok := m.clearedFields[authflow.FieldPendingExternalEmail]
+	return ok
+}
+
+// ResetPendingExternalEmail resets all changes to the "pending_external_email" field.
+func (m *AuthFlowMutation) ResetPendingExternalEmail() {
+	m.pending_external_email = nil
+	delete(m.clearedFields, authflow.FieldPendingExternalEmail)
+}
+
+// SetPendingExternalName sets the "pending_external_name" field.
+func (m *AuthFlowMutation) SetPendingExternalName(s string) {
+	m.pending_external_name = &s
+}
+
+// PendingExternalName returns the value of the "pending_external_name" field in the mutation.
+func (m *AuthFlowMutation) PendingExternalName() (r string, exists bool) {
+	v := m.pending_external_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPendingExternalName returns the old "pending_external_name" field's value of the AuthFlow entity.
+// If the AuthFlow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuthFlowMutation) OldPendingExternalName(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPendingExternalName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPendingExternalName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPendingExternalName: %w", err)
+	}
+	return oldValue.PendingExternalName, nil
+}
+
+// ClearPendingExternalName clears the value of the "pending_external_name" field.
+func (m *AuthFlowMutation) ClearPendingExternalName() {
+	m.pending_external_name = nil
+	m.clearedFields[authflow.FieldPendingExternalName] = struct{}{}
+}
+
+// PendingExternalNameCleared returns if the "pending_external_name" field was cleared in this mutation.
+func (m *AuthFlowMutation) PendingExternalNameCleared() bool {
+	_, ok := m.clearedFields[authflow.FieldPendingExternalName]
+	return ok
+}
+
+// ResetPendingExternalName resets all changes to the "pending_external_name" field.
+func (m *AuthFlowMutation) ResetPendingExternalName() {
+	m.pending_external_name = nil
+	delete(m.clearedFields, authflow.FieldPendingExternalName)
+}
+
+// SetPendingExternalAvatar sets the "pending_external_avatar" field.
+func (m *AuthFlowMutation) SetPendingExternalAvatar(s string) {
+	m.pending_external_avatar = &s
+}
+
+// PendingExternalAvatar returns the value of the "pending_external_avatar" field in the mutation.
+func (m *AuthFlowMutation) PendingExternalAvatar() (r string, exists bool) {
+	v := m.pending_external_avatar
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPendingExternalAvatar returns the old "pending_external_avatar" field's value of the AuthFlow entity.
+// If the AuthFlow object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *AuthFlowMutation) OldPendingExternalAvatar(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPendingExternalAvatar is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPendingExternalAvatar requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPendingExternalAvatar: %w", err)
+	}
+	return oldValue.PendingExternalAvatar, nil
+}
+
+// ClearPendingExternalAvatar clears the value of the "pending_external_avatar" field.
+func (m *AuthFlowMutation) ClearPendingExternalAvatar() {
+	m.pending_external_avatar = nil
+	m.clearedFields[authflow.FieldPendingExternalAvatar] = struct{}{}
+}
+
+// PendingExternalAvatarCleared returns if the "pending_external_avatar" field was cleared in this mutation.
+func (m *AuthFlowMutation) PendingExternalAvatarCleared() bool {
+	_, ok := m.clearedFields[authflow.FieldPendingExternalAvatar]
+	return ok
+}
+
+// ResetPendingExternalAvatar resets all changes to the "pending_external_avatar" field.
+func (m *AuthFlowMutation) ResetPendingExternalAvatar() {
+	m.pending_external_avatar = nil
+	delete(m.clearedFields, authflow.FieldPendingExternalAvatar)
+}
+
 // SetCompletedAmr sets the "completed_amr" field.
 func (m *AuthFlowMutation) SetCompletedAmr(s []string) {
 	m.completed_amr = &s
@@ -939,7 +1193,7 @@ func (m *AuthFlowMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *AuthFlowMutation) Fields() []string {
-	fields := make([]string, 0, 16)
+	fields := make([]string, 0, 21)
 	if m.owner_hash != nil {
 		fields = append(fields, authflow.FieldOwnerHash)
 	}
@@ -969,6 +1223,21 @@ func (m *AuthFlowMutation) Fields() []string {
 	}
 	if m.password_changed_time != nil {
 		fields = append(fields, authflow.FieldPasswordChangedTime)
+	}
+	if m.pending_idp_id != nil {
+		fields = append(fields, authflow.FieldPendingIdpID)
+	}
+	if m.pending_external_subject != nil {
+		fields = append(fields, authflow.FieldPendingExternalSubject)
+	}
+	if m.pending_external_email != nil {
+		fields = append(fields, authflow.FieldPendingExternalEmail)
+	}
+	if m.pending_external_name != nil {
+		fields = append(fields, authflow.FieldPendingExternalName)
+	}
+	if m.pending_external_avatar != nil {
+		fields = append(fields, authflow.FieldPendingExternalAvatar)
 	}
 	if m.completed_amr != nil {
 		fields = append(fields, authflow.FieldCompletedAmr)
@@ -1016,6 +1285,16 @@ func (m *AuthFlowMutation) Field(name string) (ent.Value, bool) {
 		return m.PasswordAuthenticatorID()
 	case authflow.FieldPasswordChangedTime:
 		return m.PasswordChangedTime()
+	case authflow.FieldPendingIdpID:
+		return m.PendingIdpID()
+	case authflow.FieldPendingExternalSubject:
+		return m.PendingExternalSubject()
+	case authflow.FieldPendingExternalEmail:
+		return m.PendingExternalEmail()
+	case authflow.FieldPendingExternalName:
+		return m.PendingExternalName()
+	case authflow.FieldPendingExternalAvatar:
+		return m.PendingExternalAvatar()
 	case authflow.FieldCompletedAmr:
 		return m.CompletedAmr()
 	case authflow.FieldRequiredActions:
@@ -1057,6 +1336,16 @@ func (m *AuthFlowMutation) OldField(ctx context.Context, name string) (ent.Value
 		return m.OldPasswordAuthenticatorID(ctx)
 	case authflow.FieldPasswordChangedTime:
 		return m.OldPasswordChangedTime(ctx)
+	case authflow.FieldPendingIdpID:
+		return m.OldPendingIdpID(ctx)
+	case authflow.FieldPendingExternalSubject:
+		return m.OldPendingExternalSubject(ctx)
+	case authflow.FieldPendingExternalEmail:
+		return m.OldPendingExternalEmail(ctx)
+	case authflow.FieldPendingExternalName:
+		return m.OldPendingExternalName(ctx)
+	case authflow.FieldPendingExternalAvatar:
+		return m.OldPendingExternalAvatar(ctx)
 	case authflow.FieldCompletedAmr:
 		return m.OldCompletedAmr(ctx)
 	case authflow.FieldRequiredActions:
@@ -1147,6 +1436,41 @@ func (m *AuthFlowMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetPasswordChangedTime(v)
+		return nil
+	case authflow.FieldPendingIdpID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPendingIdpID(v)
+		return nil
+	case authflow.FieldPendingExternalSubject:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPendingExternalSubject(v)
+		return nil
+	case authflow.FieldPendingExternalEmail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPendingExternalEmail(v)
+		return nil
+	case authflow.FieldPendingExternalName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPendingExternalName(v)
+		return nil
+	case authflow.FieldPendingExternalAvatar:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPendingExternalAvatar(v)
 		return nil
 	case authflow.FieldCompletedAmr:
 		v, ok := value.([]string)
@@ -1241,6 +1565,21 @@ func (m *AuthFlowMutation) ClearedFields() []string {
 	if m.FieldCleared(authflow.FieldPasswordChangedTime) {
 		fields = append(fields, authflow.FieldPasswordChangedTime)
 	}
+	if m.FieldCleared(authflow.FieldPendingIdpID) {
+		fields = append(fields, authflow.FieldPendingIdpID)
+	}
+	if m.FieldCleared(authflow.FieldPendingExternalSubject) {
+		fields = append(fields, authflow.FieldPendingExternalSubject)
+	}
+	if m.FieldCleared(authflow.FieldPendingExternalEmail) {
+		fields = append(fields, authflow.FieldPendingExternalEmail)
+	}
+	if m.FieldCleared(authflow.FieldPendingExternalName) {
+		fields = append(fields, authflow.FieldPendingExternalName)
+	}
+	if m.FieldCleared(authflow.FieldPendingExternalAvatar) {
+		fields = append(fields, authflow.FieldPendingExternalAvatar)
+	}
 	if m.FieldCleared(authflow.FieldStepExpiresTime) {
 		fields = append(fields, authflow.FieldStepExpiresTime)
 	}
@@ -1278,6 +1617,21 @@ func (m *AuthFlowMutation) ClearField(name string) error {
 		return nil
 	case authflow.FieldPasswordChangedTime:
 		m.ClearPasswordChangedTime()
+		return nil
+	case authflow.FieldPendingIdpID:
+		m.ClearPendingIdpID()
+		return nil
+	case authflow.FieldPendingExternalSubject:
+		m.ClearPendingExternalSubject()
+		return nil
+	case authflow.FieldPendingExternalEmail:
+		m.ClearPendingExternalEmail()
+		return nil
+	case authflow.FieldPendingExternalName:
+		m.ClearPendingExternalName()
+		return nil
+	case authflow.FieldPendingExternalAvatar:
+		m.ClearPendingExternalAvatar()
 		return nil
 	case authflow.FieldStepExpiresTime:
 		m.ClearStepExpiresTime()
@@ -1319,6 +1673,21 @@ func (m *AuthFlowMutation) ResetField(name string) error {
 		return nil
 	case authflow.FieldPasswordChangedTime:
 		m.ResetPasswordChangedTime()
+		return nil
+	case authflow.FieldPendingIdpID:
+		m.ResetPendingIdpID()
+		return nil
+	case authflow.FieldPendingExternalSubject:
+		m.ResetPendingExternalSubject()
+		return nil
+	case authflow.FieldPendingExternalEmail:
+		m.ResetPendingExternalEmail()
+		return nil
+	case authflow.FieldPendingExternalName:
+		m.ResetPendingExternalName()
+		return nil
+	case authflow.FieldPendingExternalAvatar:
+		m.ResetPendingExternalAvatar()
 		return nil
 	case authflow.FieldCompletedAmr:
 		m.ResetCompletedAmr()
@@ -2857,6 +3226,776 @@ func (m *EmailVerificationTokenMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown EmailVerificationToken edge %s", name)
 }
 
+// FederatedIdentityMutation represents an operation that mutates the FederatedIdentity nodes in the graph.
+type FederatedIdentityMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *string
+	user_id          *string
+	idp_id           *string
+	external_subject *string
+	external_email   *string
+	external_name    *string
+	external_avatar  *string
+	create_time      *time.Time
+	last_login_time  *time.Time
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*FederatedIdentity, error)
+	predicates       []predicate.FederatedIdentity
+}
+
+var _ ent.Mutation = (*FederatedIdentityMutation)(nil)
+
+// federatedidentityOption allows management of the mutation configuration using functional options.
+type federatedidentityOption func(*FederatedIdentityMutation)
+
+// newFederatedIdentityMutation creates new mutation for the FederatedIdentity entity.
+func newFederatedIdentityMutation(c config, op Op, opts ...federatedidentityOption) *FederatedIdentityMutation {
+	m := &FederatedIdentityMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeFederatedIdentity,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withFederatedIdentityID sets the ID field of the mutation.
+func withFederatedIdentityID(id string) federatedidentityOption {
+	return func(m *FederatedIdentityMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *FederatedIdentity
+		)
+		m.oldValue = func(ctx context.Context) (*FederatedIdentity, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().FederatedIdentity.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withFederatedIdentity sets the old FederatedIdentity of the mutation.
+func withFederatedIdentity(node *FederatedIdentity) federatedidentityOption {
+	return func(m *FederatedIdentityMutation) {
+		m.oldValue = func(context.Context) (*FederatedIdentity, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m FederatedIdentityMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m FederatedIdentityMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of FederatedIdentity entities.
+func (m *FederatedIdentityMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *FederatedIdentityMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *FederatedIdentityMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().FederatedIdentity.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetUserID sets the "user_id" field.
+func (m *FederatedIdentityMutation) SetUserID(s string) {
+	m.user_id = &s
+}
+
+// UserID returns the value of the "user_id" field in the mutation.
+func (m *FederatedIdentityMutation) UserID() (r string, exists bool) {
+	v := m.user_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUserID returns the old "user_id" field's value of the FederatedIdentity entity.
+// If the FederatedIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FederatedIdentityMutation) OldUserID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUserID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUserID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUserID: %w", err)
+	}
+	return oldValue.UserID, nil
+}
+
+// ResetUserID resets all changes to the "user_id" field.
+func (m *FederatedIdentityMutation) ResetUserID() {
+	m.user_id = nil
+}
+
+// SetIdpID sets the "idp_id" field.
+func (m *FederatedIdentityMutation) SetIdpID(s string) {
+	m.idp_id = &s
+}
+
+// IdpID returns the value of the "idp_id" field in the mutation.
+func (m *FederatedIdentityMutation) IdpID() (r string, exists bool) {
+	v := m.idp_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIdpID returns the old "idp_id" field's value of the FederatedIdentity entity.
+// If the FederatedIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FederatedIdentityMutation) OldIdpID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIdpID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIdpID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIdpID: %w", err)
+	}
+	return oldValue.IdpID, nil
+}
+
+// ResetIdpID resets all changes to the "idp_id" field.
+func (m *FederatedIdentityMutation) ResetIdpID() {
+	m.idp_id = nil
+}
+
+// SetExternalSubject sets the "external_subject" field.
+func (m *FederatedIdentityMutation) SetExternalSubject(s string) {
+	m.external_subject = &s
+}
+
+// ExternalSubject returns the value of the "external_subject" field in the mutation.
+func (m *FederatedIdentityMutation) ExternalSubject() (r string, exists bool) {
+	v := m.external_subject
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalSubject returns the old "external_subject" field's value of the FederatedIdentity entity.
+// If the FederatedIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FederatedIdentityMutation) OldExternalSubject(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalSubject is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalSubject requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalSubject: %w", err)
+	}
+	return oldValue.ExternalSubject, nil
+}
+
+// ResetExternalSubject resets all changes to the "external_subject" field.
+func (m *FederatedIdentityMutation) ResetExternalSubject() {
+	m.external_subject = nil
+}
+
+// SetExternalEmail sets the "external_email" field.
+func (m *FederatedIdentityMutation) SetExternalEmail(s string) {
+	m.external_email = &s
+}
+
+// ExternalEmail returns the value of the "external_email" field in the mutation.
+func (m *FederatedIdentityMutation) ExternalEmail() (r string, exists bool) {
+	v := m.external_email
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalEmail returns the old "external_email" field's value of the FederatedIdentity entity.
+// If the FederatedIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FederatedIdentityMutation) OldExternalEmail(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalEmail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalEmail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalEmail: %w", err)
+	}
+	return oldValue.ExternalEmail, nil
+}
+
+// ClearExternalEmail clears the value of the "external_email" field.
+func (m *FederatedIdentityMutation) ClearExternalEmail() {
+	m.external_email = nil
+	m.clearedFields[federatedidentity.FieldExternalEmail] = struct{}{}
+}
+
+// ExternalEmailCleared returns if the "external_email" field was cleared in this mutation.
+func (m *FederatedIdentityMutation) ExternalEmailCleared() bool {
+	_, ok := m.clearedFields[federatedidentity.FieldExternalEmail]
+	return ok
+}
+
+// ResetExternalEmail resets all changes to the "external_email" field.
+func (m *FederatedIdentityMutation) ResetExternalEmail() {
+	m.external_email = nil
+	delete(m.clearedFields, federatedidentity.FieldExternalEmail)
+}
+
+// SetExternalName sets the "external_name" field.
+func (m *FederatedIdentityMutation) SetExternalName(s string) {
+	m.external_name = &s
+}
+
+// ExternalName returns the value of the "external_name" field in the mutation.
+func (m *FederatedIdentityMutation) ExternalName() (r string, exists bool) {
+	v := m.external_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalName returns the old "external_name" field's value of the FederatedIdentity entity.
+// If the FederatedIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FederatedIdentityMutation) OldExternalName(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalName: %w", err)
+	}
+	return oldValue.ExternalName, nil
+}
+
+// ClearExternalName clears the value of the "external_name" field.
+func (m *FederatedIdentityMutation) ClearExternalName() {
+	m.external_name = nil
+	m.clearedFields[federatedidentity.FieldExternalName] = struct{}{}
+}
+
+// ExternalNameCleared returns if the "external_name" field was cleared in this mutation.
+func (m *FederatedIdentityMutation) ExternalNameCleared() bool {
+	_, ok := m.clearedFields[federatedidentity.FieldExternalName]
+	return ok
+}
+
+// ResetExternalName resets all changes to the "external_name" field.
+func (m *FederatedIdentityMutation) ResetExternalName() {
+	m.external_name = nil
+	delete(m.clearedFields, federatedidentity.FieldExternalName)
+}
+
+// SetExternalAvatar sets the "external_avatar" field.
+func (m *FederatedIdentityMutation) SetExternalAvatar(s string) {
+	m.external_avatar = &s
+}
+
+// ExternalAvatar returns the value of the "external_avatar" field in the mutation.
+func (m *FederatedIdentityMutation) ExternalAvatar() (r string, exists bool) {
+	v := m.external_avatar
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldExternalAvatar returns the old "external_avatar" field's value of the FederatedIdentity entity.
+// If the FederatedIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FederatedIdentityMutation) OldExternalAvatar(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldExternalAvatar is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldExternalAvatar requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldExternalAvatar: %w", err)
+	}
+	return oldValue.ExternalAvatar, nil
+}
+
+// ClearExternalAvatar clears the value of the "external_avatar" field.
+func (m *FederatedIdentityMutation) ClearExternalAvatar() {
+	m.external_avatar = nil
+	m.clearedFields[federatedidentity.FieldExternalAvatar] = struct{}{}
+}
+
+// ExternalAvatarCleared returns if the "external_avatar" field was cleared in this mutation.
+func (m *FederatedIdentityMutation) ExternalAvatarCleared() bool {
+	_, ok := m.clearedFields[federatedidentity.FieldExternalAvatar]
+	return ok
+}
+
+// ResetExternalAvatar resets all changes to the "external_avatar" field.
+func (m *FederatedIdentityMutation) ResetExternalAvatar() {
+	m.external_avatar = nil
+	delete(m.clearedFields, federatedidentity.FieldExternalAvatar)
+}
+
+// SetCreateTime sets the "create_time" field.
+func (m *FederatedIdentityMutation) SetCreateTime(t time.Time) {
+	m.create_time = &t
+}
+
+// CreateTime returns the value of the "create_time" field in the mutation.
+func (m *FederatedIdentityMutation) CreateTime() (r time.Time, exists bool) {
+	v := m.create_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreateTime returns the old "create_time" field's value of the FederatedIdentity entity.
+// If the FederatedIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FederatedIdentityMutation) OldCreateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreateTime: %w", err)
+	}
+	return oldValue.CreateTime, nil
+}
+
+// ResetCreateTime resets all changes to the "create_time" field.
+func (m *FederatedIdentityMutation) ResetCreateTime() {
+	m.create_time = nil
+}
+
+// SetLastLoginTime sets the "last_login_time" field.
+func (m *FederatedIdentityMutation) SetLastLoginTime(t time.Time) {
+	m.last_login_time = &t
+}
+
+// LastLoginTime returns the value of the "last_login_time" field in the mutation.
+func (m *FederatedIdentityMutation) LastLoginTime() (r time.Time, exists bool) {
+	v := m.last_login_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLastLoginTime returns the old "last_login_time" field's value of the FederatedIdentity entity.
+// If the FederatedIdentity object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *FederatedIdentityMutation) OldLastLoginTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLastLoginTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLastLoginTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLastLoginTime: %w", err)
+	}
+	return oldValue.LastLoginTime, nil
+}
+
+// ResetLastLoginTime resets all changes to the "last_login_time" field.
+func (m *FederatedIdentityMutation) ResetLastLoginTime() {
+	m.last_login_time = nil
+}
+
+// Where appends a list predicates to the FederatedIdentityMutation builder.
+func (m *FederatedIdentityMutation) Where(ps ...predicate.FederatedIdentity) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the FederatedIdentityMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *FederatedIdentityMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.FederatedIdentity, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *FederatedIdentityMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *FederatedIdentityMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (FederatedIdentity).
+func (m *FederatedIdentityMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *FederatedIdentityMutation) Fields() []string {
+	fields := make([]string, 0, 8)
+	if m.user_id != nil {
+		fields = append(fields, federatedidentity.FieldUserID)
+	}
+	if m.idp_id != nil {
+		fields = append(fields, federatedidentity.FieldIdpID)
+	}
+	if m.external_subject != nil {
+		fields = append(fields, federatedidentity.FieldExternalSubject)
+	}
+	if m.external_email != nil {
+		fields = append(fields, federatedidentity.FieldExternalEmail)
+	}
+	if m.external_name != nil {
+		fields = append(fields, federatedidentity.FieldExternalName)
+	}
+	if m.external_avatar != nil {
+		fields = append(fields, federatedidentity.FieldExternalAvatar)
+	}
+	if m.create_time != nil {
+		fields = append(fields, federatedidentity.FieldCreateTime)
+	}
+	if m.last_login_time != nil {
+		fields = append(fields, federatedidentity.FieldLastLoginTime)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *FederatedIdentityMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case federatedidentity.FieldUserID:
+		return m.UserID()
+	case federatedidentity.FieldIdpID:
+		return m.IdpID()
+	case federatedidentity.FieldExternalSubject:
+		return m.ExternalSubject()
+	case federatedidentity.FieldExternalEmail:
+		return m.ExternalEmail()
+	case federatedidentity.FieldExternalName:
+		return m.ExternalName()
+	case federatedidentity.FieldExternalAvatar:
+		return m.ExternalAvatar()
+	case federatedidentity.FieldCreateTime:
+		return m.CreateTime()
+	case federatedidentity.FieldLastLoginTime:
+		return m.LastLoginTime()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *FederatedIdentityMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case federatedidentity.FieldUserID:
+		return m.OldUserID(ctx)
+	case federatedidentity.FieldIdpID:
+		return m.OldIdpID(ctx)
+	case federatedidentity.FieldExternalSubject:
+		return m.OldExternalSubject(ctx)
+	case federatedidentity.FieldExternalEmail:
+		return m.OldExternalEmail(ctx)
+	case federatedidentity.FieldExternalName:
+		return m.OldExternalName(ctx)
+	case federatedidentity.FieldExternalAvatar:
+		return m.OldExternalAvatar(ctx)
+	case federatedidentity.FieldCreateTime:
+		return m.OldCreateTime(ctx)
+	case federatedidentity.FieldLastLoginTime:
+		return m.OldLastLoginTime(ctx)
+	}
+	return nil, fmt.Errorf("unknown FederatedIdentity field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FederatedIdentityMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case federatedidentity.FieldUserID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUserID(v)
+		return nil
+	case federatedidentity.FieldIdpID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIdpID(v)
+		return nil
+	case federatedidentity.FieldExternalSubject:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalSubject(v)
+		return nil
+	case federatedidentity.FieldExternalEmail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalEmail(v)
+		return nil
+	case federatedidentity.FieldExternalName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalName(v)
+		return nil
+	case federatedidentity.FieldExternalAvatar:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetExternalAvatar(v)
+		return nil
+	case federatedidentity.FieldCreateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreateTime(v)
+		return nil
+	case federatedidentity.FieldLastLoginTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLastLoginTime(v)
+		return nil
+	}
+	return fmt.Errorf("unknown FederatedIdentity field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *FederatedIdentityMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *FederatedIdentityMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *FederatedIdentityMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown FederatedIdentity numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *FederatedIdentityMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(federatedidentity.FieldExternalEmail) {
+		fields = append(fields, federatedidentity.FieldExternalEmail)
+	}
+	if m.FieldCleared(federatedidentity.FieldExternalName) {
+		fields = append(fields, federatedidentity.FieldExternalName)
+	}
+	if m.FieldCleared(federatedidentity.FieldExternalAvatar) {
+		fields = append(fields, federatedidentity.FieldExternalAvatar)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *FederatedIdentityMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *FederatedIdentityMutation) ClearField(name string) error {
+	switch name {
+	case federatedidentity.FieldExternalEmail:
+		m.ClearExternalEmail()
+		return nil
+	case federatedidentity.FieldExternalName:
+		m.ClearExternalName()
+		return nil
+	case federatedidentity.FieldExternalAvatar:
+		m.ClearExternalAvatar()
+		return nil
+	}
+	return fmt.Errorf("unknown FederatedIdentity nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *FederatedIdentityMutation) ResetField(name string) error {
+	switch name {
+	case federatedidentity.FieldUserID:
+		m.ResetUserID()
+		return nil
+	case federatedidentity.FieldIdpID:
+		m.ResetIdpID()
+		return nil
+	case federatedidentity.FieldExternalSubject:
+		m.ResetExternalSubject()
+		return nil
+	case federatedidentity.FieldExternalEmail:
+		m.ResetExternalEmail()
+		return nil
+	case federatedidentity.FieldExternalName:
+		m.ResetExternalName()
+		return nil
+	case federatedidentity.FieldExternalAvatar:
+		m.ResetExternalAvatar()
+		return nil
+	case federatedidentity.FieldCreateTime:
+		m.ResetCreateTime()
+		return nil
+	case federatedidentity.FieldLastLoginTime:
+		m.ResetLastLoginTime()
+		return nil
+	}
+	return fmt.Errorf("unknown FederatedIdentity field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *FederatedIdentityMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *FederatedIdentityMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *FederatedIdentityMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *FederatedIdentityMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *FederatedIdentityMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *FederatedIdentityMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *FederatedIdentityMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown FederatedIdentity unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *FederatedIdentityMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown FederatedIdentity edge %s", name)
+}
+
 // HTTPSessionMutation represents an operation that mutates the HTTPSession nodes in the graph.
 type HTTPSessionMutation struct {
 	config
@@ -3241,6 +4380,1170 @@ func (m *HTTPSessionMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *HTTPSessionMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown HTTPSession edge %s", name)
+}
+
+// IdentityProviderMutation represents an operation that mutates the IdentityProvider nodes in the graph.
+type IdentityProviderMutation struct {
+	config
+	op                       Op
+	typ                      string
+	id                       *string
+	template                 *string
+	status                   *string
+	display_name             *string
+	description              *string
+	logo_uri                 *string
+	issuer                   *string
+	client_id                *string
+	client_secret_ciphertext *[]byte
+	client_secret_prefix     *string
+	scopes                   *[]string
+	appendscopes             []string
+	allow_auto_signup        *bool
+	email_linking_policy     *string
+	etag                     *string
+	create_time              *time.Time
+	update_time              *time.Time
+	clearedFields            map[string]struct{}
+	done                     bool
+	oldValue                 func(context.Context) (*IdentityProvider, error)
+	predicates               []predicate.IdentityProvider
+}
+
+var _ ent.Mutation = (*IdentityProviderMutation)(nil)
+
+// identityproviderOption allows management of the mutation configuration using functional options.
+type identityproviderOption func(*IdentityProviderMutation)
+
+// newIdentityProviderMutation creates new mutation for the IdentityProvider entity.
+func newIdentityProviderMutation(c config, op Op, opts ...identityproviderOption) *IdentityProviderMutation {
+	m := &IdentityProviderMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeIdentityProvider,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withIdentityProviderID sets the ID field of the mutation.
+func withIdentityProviderID(id string) identityproviderOption {
+	return func(m *IdentityProviderMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *IdentityProvider
+		)
+		m.oldValue = func(ctx context.Context) (*IdentityProvider, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().IdentityProvider.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withIdentityProvider sets the old IdentityProvider of the mutation.
+func withIdentityProvider(node *IdentityProvider) identityproviderOption {
+	return func(m *IdentityProviderMutation) {
+		m.oldValue = func(context.Context) (*IdentityProvider, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m IdentityProviderMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m IdentityProviderMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of IdentityProvider entities.
+func (m *IdentityProviderMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *IdentityProviderMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *IdentityProviderMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().IdentityProvider.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetTemplate sets the "template" field.
+func (m *IdentityProviderMutation) SetTemplate(s string) {
+	m.template = &s
+}
+
+// Template returns the value of the "template" field in the mutation.
+func (m *IdentityProviderMutation) Template() (r string, exists bool) {
+	v := m.template
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTemplate returns the old "template" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldTemplate(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTemplate is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTemplate requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTemplate: %w", err)
+	}
+	return oldValue.Template, nil
+}
+
+// ResetTemplate resets all changes to the "template" field.
+func (m *IdentityProviderMutation) ResetTemplate() {
+	m.template = nil
+}
+
+// SetStatus sets the "status" field.
+func (m *IdentityProviderMutation) SetStatus(s string) {
+	m.status = &s
+}
+
+// Status returns the value of the "status" field in the mutation.
+func (m *IdentityProviderMutation) Status() (r string, exists bool) {
+	v := m.status
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldStatus returns the old "status" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldStatus(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldStatus is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldStatus requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldStatus: %w", err)
+	}
+	return oldValue.Status, nil
+}
+
+// ResetStatus resets all changes to the "status" field.
+func (m *IdentityProviderMutation) ResetStatus() {
+	m.status = nil
+}
+
+// SetDisplayName sets the "display_name" field.
+func (m *IdentityProviderMutation) SetDisplayName(s string) {
+	m.display_name = &s
+}
+
+// DisplayName returns the value of the "display_name" field in the mutation.
+func (m *IdentityProviderMutation) DisplayName() (r string, exists bool) {
+	v := m.display_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDisplayName returns the old "display_name" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldDisplayName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDisplayName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDisplayName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDisplayName: %w", err)
+	}
+	return oldValue.DisplayName, nil
+}
+
+// ResetDisplayName resets all changes to the "display_name" field.
+func (m *IdentityProviderMutation) ResetDisplayName() {
+	m.display_name = nil
+}
+
+// SetDescription sets the "description" field.
+func (m *IdentityProviderMutation) SetDescription(s string) {
+	m.description = &s
+}
+
+// Description returns the value of the "description" field in the mutation.
+func (m *IdentityProviderMutation) Description() (r string, exists bool) {
+	v := m.description
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDescription returns the old "description" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldDescription(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDescription is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDescription requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDescription: %w", err)
+	}
+	return oldValue.Description, nil
+}
+
+// ClearDescription clears the value of the "description" field.
+func (m *IdentityProviderMutation) ClearDescription() {
+	m.description = nil
+	m.clearedFields[identityprovider.FieldDescription] = struct{}{}
+}
+
+// DescriptionCleared returns if the "description" field was cleared in this mutation.
+func (m *IdentityProviderMutation) DescriptionCleared() bool {
+	_, ok := m.clearedFields[identityprovider.FieldDescription]
+	return ok
+}
+
+// ResetDescription resets all changes to the "description" field.
+func (m *IdentityProviderMutation) ResetDescription() {
+	m.description = nil
+	delete(m.clearedFields, identityprovider.FieldDescription)
+}
+
+// SetLogoURI sets the "logo_uri" field.
+func (m *IdentityProviderMutation) SetLogoURI(s string) {
+	m.logo_uri = &s
+}
+
+// LogoURI returns the value of the "logo_uri" field in the mutation.
+func (m *IdentityProviderMutation) LogoURI() (r string, exists bool) {
+	v := m.logo_uri
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldLogoURI returns the old "logo_uri" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldLogoURI(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldLogoURI is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldLogoURI requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldLogoURI: %w", err)
+	}
+	return oldValue.LogoURI, nil
+}
+
+// ClearLogoURI clears the value of the "logo_uri" field.
+func (m *IdentityProviderMutation) ClearLogoURI() {
+	m.logo_uri = nil
+	m.clearedFields[identityprovider.FieldLogoURI] = struct{}{}
+}
+
+// LogoURICleared returns if the "logo_uri" field was cleared in this mutation.
+func (m *IdentityProviderMutation) LogoURICleared() bool {
+	_, ok := m.clearedFields[identityprovider.FieldLogoURI]
+	return ok
+}
+
+// ResetLogoURI resets all changes to the "logo_uri" field.
+func (m *IdentityProviderMutation) ResetLogoURI() {
+	m.logo_uri = nil
+	delete(m.clearedFields, identityprovider.FieldLogoURI)
+}
+
+// SetIssuer sets the "issuer" field.
+func (m *IdentityProviderMutation) SetIssuer(s string) {
+	m.issuer = &s
+}
+
+// Issuer returns the value of the "issuer" field in the mutation.
+func (m *IdentityProviderMutation) Issuer() (r string, exists bool) {
+	v := m.issuer
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldIssuer returns the old "issuer" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldIssuer(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldIssuer is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldIssuer requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldIssuer: %w", err)
+	}
+	return oldValue.Issuer, nil
+}
+
+// ClearIssuer clears the value of the "issuer" field.
+func (m *IdentityProviderMutation) ClearIssuer() {
+	m.issuer = nil
+	m.clearedFields[identityprovider.FieldIssuer] = struct{}{}
+}
+
+// IssuerCleared returns if the "issuer" field was cleared in this mutation.
+func (m *IdentityProviderMutation) IssuerCleared() bool {
+	_, ok := m.clearedFields[identityprovider.FieldIssuer]
+	return ok
+}
+
+// ResetIssuer resets all changes to the "issuer" field.
+func (m *IdentityProviderMutation) ResetIssuer() {
+	m.issuer = nil
+	delete(m.clearedFields, identityprovider.FieldIssuer)
+}
+
+// SetClientID sets the "client_id" field.
+func (m *IdentityProviderMutation) SetClientID(s string) {
+	m.client_id = &s
+}
+
+// ClientID returns the value of the "client_id" field in the mutation.
+func (m *IdentityProviderMutation) ClientID() (r string, exists bool) {
+	v := m.client_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientID returns the old "client_id" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldClientID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientID: %w", err)
+	}
+	return oldValue.ClientID, nil
+}
+
+// ResetClientID resets all changes to the "client_id" field.
+func (m *IdentityProviderMutation) ResetClientID() {
+	m.client_id = nil
+}
+
+// SetClientSecretCiphertext sets the "client_secret_ciphertext" field.
+func (m *IdentityProviderMutation) SetClientSecretCiphertext(b []byte) {
+	m.client_secret_ciphertext = &b
+}
+
+// ClientSecretCiphertext returns the value of the "client_secret_ciphertext" field in the mutation.
+func (m *IdentityProviderMutation) ClientSecretCiphertext() (r []byte, exists bool) {
+	v := m.client_secret_ciphertext
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientSecretCiphertext returns the old "client_secret_ciphertext" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldClientSecretCiphertext(ctx context.Context) (v []byte, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientSecretCiphertext is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientSecretCiphertext requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientSecretCiphertext: %w", err)
+	}
+	return oldValue.ClientSecretCiphertext, nil
+}
+
+// ResetClientSecretCiphertext resets all changes to the "client_secret_ciphertext" field.
+func (m *IdentityProviderMutation) ResetClientSecretCiphertext() {
+	m.client_secret_ciphertext = nil
+}
+
+// SetClientSecretPrefix sets the "client_secret_prefix" field.
+func (m *IdentityProviderMutation) SetClientSecretPrefix(s string) {
+	m.client_secret_prefix = &s
+}
+
+// ClientSecretPrefix returns the value of the "client_secret_prefix" field in the mutation.
+func (m *IdentityProviderMutation) ClientSecretPrefix() (r string, exists bool) {
+	v := m.client_secret_prefix
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientSecretPrefix returns the old "client_secret_prefix" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldClientSecretPrefix(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientSecretPrefix is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientSecretPrefix requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientSecretPrefix: %w", err)
+	}
+	return oldValue.ClientSecretPrefix, nil
+}
+
+// ResetClientSecretPrefix resets all changes to the "client_secret_prefix" field.
+func (m *IdentityProviderMutation) ResetClientSecretPrefix() {
+	m.client_secret_prefix = nil
+}
+
+// SetScopes sets the "scopes" field.
+func (m *IdentityProviderMutation) SetScopes(s []string) {
+	m.scopes = &s
+	m.appendscopes = nil
+}
+
+// Scopes returns the value of the "scopes" field in the mutation.
+func (m *IdentityProviderMutation) Scopes() (r []string, exists bool) {
+	v := m.scopes
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldScopes returns the old "scopes" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldScopes(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldScopes is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldScopes requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldScopes: %w", err)
+	}
+	return oldValue.Scopes, nil
+}
+
+// AppendScopes adds s to the "scopes" field.
+func (m *IdentityProviderMutation) AppendScopes(s []string) {
+	m.appendscopes = append(m.appendscopes, s...)
+}
+
+// AppendedScopes returns the list of values that were appended to the "scopes" field in this mutation.
+func (m *IdentityProviderMutation) AppendedScopes() ([]string, bool) {
+	if len(m.appendscopes) == 0 {
+		return nil, false
+	}
+	return m.appendscopes, true
+}
+
+// ResetScopes resets all changes to the "scopes" field.
+func (m *IdentityProviderMutation) ResetScopes() {
+	m.scopes = nil
+	m.appendscopes = nil
+}
+
+// SetAllowAutoSignup sets the "allow_auto_signup" field.
+func (m *IdentityProviderMutation) SetAllowAutoSignup(b bool) {
+	m.allow_auto_signup = &b
+}
+
+// AllowAutoSignup returns the value of the "allow_auto_signup" field in the mutation.
+func (m *IdentityProviderMutation) AllowAutoSignup() (r bool, exists bool) {
+	v := m.allow_auto_signup
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowAutoSignup returns the old "allow_auto_signup" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldAllowAutoSignup(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowAutoSignup is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowAutoSignup requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowAutoSignup: %w", err)
+	}
+	return oldValue.AllowAutoSignup, nil
+}
+
+// ResetAllowAutoSignup resets all changes to the "allow_auto_signup" field.
+func (m *IdentityProviderMutation) ResetAllowAutoSignup() {
+	m.allow_auto_signup = nil
+}
+
+// SetEmailLinkingPolicy sets the "email_linking_policy" field.
+func (m *IdentityProviderMutation) SetEmailLinkingPolicy(s string) {
+	m.email_linking_policy = &s
+}
+
+// EmailLinkingPolicy returns the value of the "email_linking_policy" field in the mutation.
+func (m *IdentityProviderMutation) EmailLinkingPolicy() (r string, exists bool) {
+	v := m.email_linking_policy
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEmailLinkingPolicy returns the old "email_linking_policy" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldEmailLinkingPolicy(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEmailLinkingPolicy is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEmailLinkingPolicy requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEmailLinkingPolicy: %w", err)
+	}
+	return oldValue.EmailLinkingPolicy, nil
+}
+
+// ResetEmailLinkingPolicy resets all changes to the "email_linking_policy" field.
+func (m *IdentityProviderMutation) ResetEmailLinkingPolicy() {
+	m.email_linking_policy = nil
+}
+
+// SetEtag sets the "etag" field.
+func (m *IdentityProviderMutation) SetEtag(s string) {
+	m.etag = &s
+}
+
+// Etag returns the value of the "etag" field in the mutation.
+func (m *IdentityProviderMutation) Etag() (r string, exists bool) {
+	v := m.etag
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldEtag returns the old "etag" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldEtag(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldEtag is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldEtag requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldEtag: %w", err)
+	}
+	return oldValue.Etag, nil
+}
+
+// ResetEtag resets all changes to the "etag" field.
+func (m *IdentityProviderMutation) ResetEtag() {
+	m.etag = nil
+}
+
+// SetCreateTime sets the "create_time" field.
+func (m *IdentityProviderMutation) SetCreateTime(t time.Time) {
+	m.create_time = &t
+}
+
+// CreateTime returns the value of the "create_time" field in the mutation.
+func (m *IdentityProviderMutation) CreateTime() (r time.Time, exists bool) {
+	v := m.create_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreateTime returns the old "create_time" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldCreateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreateTime: %w", err)
+	}
+	return oldValue.CreateTime, nil
+}
+
+// ResetCreateTime resets all changes to the "create_time" field.
+func (m *IdentityProviderMutation) ResetCreateTime() {
+	m.create_time = nil
+}
+
+// SetUpdateTime sets the "update_time" field.
+func (m *IdentityProviderMutation) SetUpdateTime(t time.Time) {
+	m.update_time = &t
+}
+
+// UpdateTime returns the value of the "update_time" field in the mutation.
+func (m *IdentityProviderMutation) UpdateTime() (r time.Time, exists bool) {
+	v := m.update_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdateTime returns the old "update_time" field's value of the IdentityProvider entity.
+// If the IdentityProvider object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *IdentityProviderMutation) OldUpdateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdateTime: %w", err)
+	}
+	return oldValue.UpdateTime, nil
+}
+
+// ResetUpdateTime resets all changes to the "update_time" field.
+func (m *IdentityProviderMutation) ResetUpdateTime() {
+	m.update_time = nil
+}
+
+// Where appends a list predicates to the IdentityProviderMutation builder.
+func (m *IdentityProviderMutation) Where(ps ...predicate.IdentityProvider) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the IdentityProviderMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *IdentityProviderMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.IdentityProvider, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *IdentityProviderMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *IdentityProviderMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (IdentityProvider).
+func (m *IdentityProviderMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *IdentityProviderMutation) Fields() []string {
+	fields := make([]string, 0, 15)
+	if m.template != nil {
+		fields = append(fields, identityprovider.FieldTemplate)
+	}
+	if m.status != nil {
+		fields = append(fields, identityprovider.FieldStatus)
+	}
+	if m.display_name != nil {
+		fields = append(fields, identityprovider.FieldDisplayName)
+	}
+	if m.description != nil {
+		fields = append(fields, identityprovider.FieldDescription)
+	}
+	if m.logo_uri != nil {
+		fields = append(fields, identityprovider.FieldLogoURI)
+	}
+	if m.issuer != nil {
+		fields = append(fields, identityprovider.FieldIssuer)
+	}
+	if m.client_id != nil {
+		fields = append(fields, identityprovider.FieldClientID)
+	}
+	if m.client_secret_ciphertext != nil {
+		fields = append(fields, identityprovider.FieldClientSecretCiphertext)
+	}
+	if m.client_secret_prefix != nil {
+		fields = append(fields, identityprovider.FieldClientSecretPrefix)
+	}
+	if m.scopes != nil {
+		fields = append(fields, identityprovider.FieldScopes)
+	}
+	if m.allow_auto_signup != nil {
+		fields = append(fields, identityprovider.FieldAllowAutoSignup)
+	}
+	if m.email_linking_policy != nil {
+		fields = append(fields, identityprovider.FieldEmailLinkingPolicy)
+	}
+	if m.etag != nil {
+		fields = append(fields, identityprovider.FieldEtag)
+	}
+	if m.create_time != nil {
+		fields = append(fields, identityprovider.FieldCreateTime)
+	}
+	if m.update_time != nil {
+		fields = append(fields, identityprovider.FieldUpdateTime)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *IdentityProviderMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case identityprovider.FieldTemplate:
+		return m.Template()
+	case identityprovider.FieldStatus:
+		return m.Status()
+	case identityprovider.FieldDisplayName:
+		return m.DisplayName()
+	case identityprovider.FieldDescription:
+		return m.Description()
+	case identityprovider.FieldLogoURI:
+		return m.LogoURI()
+	case identityprovider.FieldIssuer:
+		return m.Issuer()
+	case identityprovider.FieldClientID:
+		return m.ClientID()
+	case identityprovider.FieldClientSecretCiphertext:
+		return m.ClientSecretCiphertext()
+	case identityprovider.FieldClientSecretPrefix:
+		return m.ClientSecretPrefix()
+	case identityprovider.FieldScopes:
+		return m.Scopes()
+	case identityprovider.FieldAllowAutoSignup:
+		return m.AllowAutoSignup()
+	case identityprovider.FieldEmailLinkingPolicy:
+		return m.EmailLinkingPolicy()
+	case identityprovider.FieldEtag:
+		return m.Etag()
+	case identityprovider.FieldCreateTime:
+		return m.CreateTime()
+	case identityprovider.FieldUpdateTime:
+		return m.UpdateTime()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *IdentityProviderMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case identityprovider.FieldTemplate:
+		return m.OldTemplate(ctx)
+	case identityprovider.FieldStatus:
+		return m.OldStatus(ctx)
+	case identityprovider.FieldDisplayName:
+		return m.OldDisplayName(ctx)
+	case identityprovider.FieldDescription:
+		return m.OldDescription(ctx)
+	case identityprovider.FieldLogoURI:
+		return m.OldLogoURI(ctx)
+	case identityprovider.FieldIssuer:
+		return m.OldIssuer(ctx)
+	case identityprovider.FieldClientID:
+		return m.OldClientID(ctx)
+	case identityprovider.FieldClientSecretCiphertext:
+		return m.OldClientSecretCiphertext(ctx)
+	case identityprovider.FieldClientSecretPrefix:
+		return m.OldClientSecretPrefix(ctx)
+	case identityprovider.FieldScopes:
+		return m.OldScopes(ctx)
+	case identityprovider.FieldAllowAutoSignup:
+		return m.OldAllowAutoSignup(ctx)
+	case identityprovider.FieldEmailLinkingPolicy:
+		return m.OldEmailLinkingPolicy(ctx)
+	case identityprovider.FieldEtag:
+		return m.OldEtag(ctx)
+	case identityprovider.FieldCreateTime:
+		return m.OldCreateTime(ctx)
+	case identityprovider.FieldUpdateTime:
+		return m.OldUpdateTime(ctx)
+	}
+	return nil, fmt.Errorf("unknown IdentityProvider field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IdentityProviderMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case identityprovider.FieldTemplate:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTemplate(v)
+		return nil
+	case identityprovider.FieldStatus:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetStatus(v)
+		return nil
+	case identityprovider.FieldDisplayName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDisplayName(v)
+		return nil
+	case identityprovider.FieldDescription:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDescription(v)
+		return nil
+	case identityprovider.FieldLogoURI:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetLogoURI(v)
+		return nil
+	case identityprovider.FieldIssuer:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetIssuer(v)
+		return nil
+	case identityprovider.FieldClientID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientID(v)
+		return nil
+	case identityprovider.FieldClientSecretCiphertext:
+		v, ok := value.([]byte)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientSecretCiphertext(v)
+		return nil
+	case identityprovider.FieldClientSecretPrefix:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientSecretPrefix(v)
+		return nil
+	case identityprovider.FieldScopes:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetScopes(v)
+		return nil
+	case identityprovider.FieldAllowAutoSignup:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowAutoSignup(v)
+		return nil
+	case identityprovider.FieldEmailLinkingPolicy:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEmailLinkingPolicy(v)
+		return nil
+	case identityprovider.FieldEtag:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetEtag(v)
+		return nil
+	case identityprovider.FieldCreateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreateTime(v)
+		return nil
+	case identityprovider.FieldUpdateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdateTime(v)
+		return nil
+	}
+	return fmt.Errorf("unknown IdentityProvider field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *IdentityProviderMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *IdentityProviderMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *IdentityProviderMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown IdentityProvider numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *IdentityProviderMutation) ClearedFields() []string {
+	var fields []string
+	if m.FieldCleared(identityprovider.FieldDescription) {
+		fields = append(fields, identityprovider.FieldDescription)
+	}
+	if m.FieldCleared(identityprovider.FieldLogoURI) {
+		fields = append(fields, identityprovider.FieldLogoURI)
+	}
+	if m.FieldCleared(identityprovider.FieldIssuer) {
+		fields = append(fields, identityprovider.FieldIssuer)
+	}
+	return fields
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *IdentityProviderMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *IdentityProviderMutation) ClearField(name string) error {
+	switch name {
+	case identityprovider.FieldDescription:
+		m.ClearDescription()
+		return nil
+	case identityprovider.FieldLogoURI:
+		m.ClearLogoURI()
+		return nil
+	case identityprovider.FieldIssuer:
+		m.ClearIssuer()
+		return nil
+	}
+	return fmt.Errorf("unknown IdentityProvider nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *IdentityProviderMutation) ResetField(name string) error {
+	switch name {
+	case identityprovider.FieldTemplate:
+		m.ResetTemplate()
+		return nil
+	case identityprovider.FieldStatus:
+		m.ResetStatus()
+		return nil
+	case identityprovider.FieldDisplayName:
+		m.ResetDisplayName()
+		return nil
+	case identityprovider.FieldDescription:
+		m.ResetDescription()
+		return nil
+	case identityprovider.FieldLogoURI:
+		m.ResetLogoURI()
+		return nil
+	case identityprovider.FieldIssuer:
+		m.ResetIssuer()
+		return nil
+	case identityprovider.FieldClientID:
+		m.ResetClientID()
+		return nil
+	case identityprovider.FieldClientSecretCiphertext:
+		m.ResetClientSecretCiphertext()
+		return nil
+	case identityprovider.FieldClientSecretPrefix:
+		m.ResetClientSecretPrefix()
+		return nil
+	case identityprovider.FieldScopes:
+		m.ResetScopes()
+		return nil
+	case identityprovider.FieldAllowAutoSignup:
+		m.ResetAllowAutoSignup()
+		return nil
+	case identityprovider.FieldEmailLinkingPolicy:
+		m.ResetEmailLinkingPolicy()
+		return nil
+	case identityprovider.FieldEtag:
+		m.ResetEtag()
+		return nil
+	case identityprovider.FieldCreateTime:
+		m.ResetCreateTime()
+		return nil
+	case identityprovider.FieldUpdateTime:
+		m.ResetUpdateTime()
+		return nil
+	}
+	return fmt.Errorf("unknown IdentityProvider field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *IdentityProviderMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *IdentityProviderMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *IdentityProviderMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *IdentityProviderMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *IdentityProviderMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *IdentityProviderMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *IdentityProviderMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown IdentityProvider unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *IdentityProviderMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown IdentityProvider edge %s", name)
 }
 
 // LoginIdentifierMutation represents an operation that mutates the LoginIdentifier nodes in the graph.

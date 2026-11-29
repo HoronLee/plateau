@@ -15,6 +15,7 @@ import (
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data"
+	internalidp "github.com/Servora-Kit/plateau/app/iam/service/internal/idp"
 	mailservice "github.com/Servora-Kit/plateau/app/iam/service/internal/mail"
 	internaloidc "github.com/Servora-Kit/plateau/app/iam/service/internal/oidc"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/server"
@@ -42,6 +43,7 @@ func wireApp(
 		data.ProviderSet,
 		biz.ProviderSet,
 		internaloidc.ProviderSet,
+		internalidp.ProviderSet,
 		startup.ProviderSet,
 		mailservice.ProviderSet,
 		internalservice.ProviderSet,

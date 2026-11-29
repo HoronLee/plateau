@@ -5,13 +5,13 @@ import (
 	"crypto/sha256"
 	"crypto/x509"
 	"encoding/base64"
-	"encoding/hex"
 	"encoding/json/v2"
 	"encoding/pem"
 	"fmt"
 	"os"
 	"strings"
 
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	"github.com/go-jose/go-jose/v4"
 )
 
@@ -96,26 +96,5 @@ func LoadSigningKey(path string) (*rsa.PrivateKey, string, string, error) {
 
 // LoadCryptoKey reads and validates a 32-byte OIDC symmetric crypto key (raw, hex, or unpadded base64url) and returns its key ID.
 func LoadCryptoKey(path string) ([32]byte, string, error) {
-	var key [32]byte
-	path = strings.TrimSpace(path)
-	if path == "" {
-		return key, "", fmt.Errorf("OIDC crypto key path is empty")
-	}
-	data, err := os.ReadFile(path)
-	if err != nil {
-		return key, "", fmt.Errorf("read OIDC crypto key: %w", err)
-	}
-	material := data
-	trimmed := strings.TrimSpace(string(data))
-	if decoded, decodeErr := hex.DecodeString(trimmed); decodeErr == nil && len(decoded) == len(key) {
-		material = decoded
-	} else if decoded, decodeErr := base64.RawURLEncoding.DecodeString(trimmed); decodeErr == nil && len(decoded) == len(key) {
-		material = decoded
-	}
-	if len(material) != len(key) {
-		return key, "", fmt.Errorf("OIDC crypto key must contain exactly %d bytes", len(key))
-	}
-	copy(key[:], material)
-	digest := sha256.Sum256(material)
-	return key, base64.RawURLEncoding.EncodeToString(digest[:]), nil
+	return biz.LoadSymmetricKey(path)
 }

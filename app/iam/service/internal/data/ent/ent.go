@@ -15,7 +15,9 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authenticator"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authflow"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/emailverificationtoken"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/federatedidentity"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/httpsession"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/identityprovider"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginidentifier"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginsession"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthaccesstoken"
@@ -93,7 +95,9 @@ func checkColumn(t, c string) error {
 			authflow.Table:                 authflow.ValidColumn,
 			authenticator.Table:            authenticator.ValidColumn,
 			emailverificationtoken.Table:   emailverificationtoken.ValidColumn,
+			federatedidentity.Table:        federatedidentity.ValidColumn,
 			httpsession.Table:              httpsession.ValidColumn,
+			identityprovider.Table:         identityprovider.ValidColumn,
 			loginidentifier.Table:          loginidentifier.ValidColumn,
 			loginsession.Table:             loginsession.ValidColumn,
 			oauthaccesstoken.Table:         oauthaccesstoken.ValidColumn,

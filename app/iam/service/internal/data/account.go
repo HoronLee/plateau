@@ -217,12 +217,6 @@ func (repo *passwordResetTokenRepo) Create(ctx context.Context, userID, tokenHas
 			}
 			return err
 		}
-		if _, _, err := ensureActivePasswordAuthenticator(ctx, tx, userID); err != nil {
-			if errors.Is(err, biz.ErrNotFound) {
-				return biz.ErrUserNotActive
-			}
-			return err
-		}
 		_, err = tx.PasswordResetToken.Create().
 			SetID(id).
 			SetUserID(userID).
@@ -278,41 +272,53 @@ func (repo *passwordResetTokenRepo) Peek(ctx context.Context, tokenHash string, 
 	if identifier.VerifiedTime == nil {
 		return nil, biz.ErrInvalidToken
 	}
+	if _, err := requiredActionsFromStrings(userEntity.RequiredActions); err != nil {
+		return nil, err
+	}
+	credential := biz.PasswordCredential{UserID: userEntity.ID}
 	authEntity, err := repo.ent.Authenticator.Query().Where(
 		authenticator.UserIDEQ(userEntity.ID),
 		authenticator.TypeEQ(biz.AuthenticatorPassword),
 		authenticator.StateEQ(biz.AuthenticatorActive),
 		authenticator.RevokedTimeIsNil(),
 	).Only(ctx)
-	if err != nil {
-		if entmodel.IsNotFound(err) {
-			return nil, biz.ErrInvalidToken
-		}
+	if err != nil && !entmodel.IsNotFound(err) {
 		return nil, translateEntError(err)
 	}
-	passEntity, err := repo.ent.PasswordAuthenticator.Query().Where(
-		passwordauthenticator.AuthenticatorIDEQ(authEntity.ID),
-	).Only(ctx)
-	if err != nil {
-		if entmodel.IsNotFound(err) {
-			return nil, biz.ErrInvalidToken
+	if authEntity != nil {
+		passEntity, passErr := repo.ent.PasswordAuthenticator.Query().Where(
+			passwordauthenticator.AuthenticatorIDEQ(authEntity.ID),
+		).Only(ctx)
+		if passErr != nil {
+			if entmodel.IsNotFound(passErr) {
+				return nil, biz.ErrInvalidToken
+			}
+			return nil, translateEntError(passErr)
 		}
-		return nil, translateEntError(err)
-	}
-	if _, err := requiredActionsFromStrings(userEntity.RequiredActions); err != nil {
-		return nil, err
-	}
-	return &biz.PasswordResetProof{
-		TokenID:   entity.ID,
-		TokenHash: tokenHash,
-		UserEtag:  userEntity.Etag,
-		Credential: biz.PasswordCredential{
+		credential = biz.PasswordCredential{
 			UserID:                  userEntity.ID,
 			AuthenticatorID:         authEntity.ID,
 			PasswordAuthenticatorID: passEntity.ID,
 			PasswordHash:            passEntity.PasswordHash,
 			ChangedTime:             biz.NormalizeTimestamp(passEntity.ChangedTime),
-		},
+		}
+	} else {
+		disabledExists, disErr := repo.ent.Authenticator.Query().Where(
+			authenticator.UserIDEQ(userEntity.ID),
+			authenticator.TypeEQ(biz.AuthenticatorPassword),
+		).Exist(ctx)
+		if disErr != nil {
+			return nil, translateEntError(disErr)
+		}
+		if disabledExists {
+			return nil, biz.ErrInvalidToken
+		}
+	}
+	return &biz.PasswordResetProof{
+		TokenID:                entity.ID,
+		TokenHash:              tokenHash,
+		UserEtag:               userEntity.Etag,
+		Credential:             credential,
 		RequiresPasswordChange: slices.Contains(userEntity.RequiredActions, storedRequiredActionUpdatePassword),
 	}, nil
 }
@@ -365,11 +371,25 @@ func (repo *passwordResetTokenRepo) ConsumeAndReplacePassword(ctx context.Contex
 		if current.Etag != proof.UserEtag {
 			return biz.ErrAccountInvalidState
 		}
-		if _, err := verifyPasswordCredentialSnapshot(ctx, tx, proof.Credential); err != nil {
-			if errors.Is(err, biz.ErrMutationMiss) {
+		hasExistingSnapshot := proof.Credential.AuthenticatorID != ""
+		if hasExistingSnapshot {
+			if _, err := verifyPasswordCredentialSnapshot(ctx, tx, proof.Credential); err != nil {
+				if errors.Is(err, biz.ErrMutationMiss) {
+					return biz.ErrAccountInvalidState
+				}
+				return err
+			}
+		} else {
+			exists, existErr := tx.Authenticator.Query().Where(
+				authenticator.UserIDEQ(userID),
+				authenticator.TypeEQ(biz.AuthenticatorPassword),
+			).Exist(ctx)
+			if existErr != nil {
+				return translateEntError(existErr)
+			}
+			if exists {
 				return biz.ErrAccountInvalidState
 			}
-			return err
 		}
 		hasUpdatePassword := slices.Contains(current.RequiredActions, storedRequiredActionUpdatePassword)
 		if hasUpdatePassword != proof.RequiresPasswordChange {
@@ -389,22 +409,50 @@ func (repo *passwordResetTokenRepo) ConsumeAndReplacePassword(ctx context.Contex
 		if consumed != 1 {
 			return biz.ErrInvalidToken
 		}
-		updated, err := tx.PasswordAuthenticator.Update().
-			Where(
-				passwordauthenticator.IDEQ(proof.Credential.PasswordAuthenticatorID),
-				passwordauthenticator.AuthenticatorIDEQ(proof.Credential.AuthenticatorID),
-				passwordauthenticator.PasswordHashEQ(proof.Credential.PasswordHash),
-			).
-			SetPasswordHash(passwordHash).
-			SetChangedTime(biz.NormalizeTimestamp(now)).
-			Save(ctx)
-		if err != nil {
-			return translateEntError(err)
+		changedAt := biz.NormalizeTimestamp(now)
+		if hasExistingSnapshot {
+			updated, err := tx.PasswordAuthenticator.Update().
+				Where(
+					passwordauthenticator.IDEQ(proof.Credential.PasswordAuthenticatorID),
+					passwordauthenticator.AuthenticatorIDEQ(proof.Credential.AuthenticatorID),
+					passwordauthenticator.PasswordHashEQ(proof.Credential.PasswordHash),
+				).
+				SetPasswordHash(passwordHash).
+				SetChangedTime(changedAt).
+				Save(ctx)
+			if err != nil {
+				return translateEntError(err)
+			}
+			if updated != 1 {
+				return biz.ErrAccountInvalidState
+			}
+		} else {
+			authID, err := biz.NewUserID()
+			if err != nil {
+				return err
+			}
+			passID, err := biz.NewUserID()
+			if err != nil {
+				return err
+			}
+			if _, err := tx.Authenticator.Create().
+				SetID(authID).
+				SetUserID(userID).
+				SetType(biz.AuthenticatorPassword).
+				SetState(biz.AuthenticatorActive).
+				Save(ctx); err != nil {
+				return translateEntError(err)
+			}
+			if _, err := tx.PasswordAuthenticator.Create().
+				SetID(passID).
+				SetAuthenticatorID(authID).
+				SetPasswordHash(passwordHash).
+				SetChangedTime(changedAt).
+				Save(ctx); err != nil {
+				return translateEntError(err)
+			}
 		}
-		if updated != 1 {
-			return biz.ErrAccountInvalidState
-		}
-		if hasUpdatePassword {
+		if hasUpdatePassword || !hasExistingSnapshot {
 			remaining := make([]string, 0, len(current.RequiredActions))
 			for _, action := range current.RequiredActions {
 				if action != storedRequiredActionUpdatePassword {

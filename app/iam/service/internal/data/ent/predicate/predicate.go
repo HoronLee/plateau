@@ -15,8 +15,14 @@ type Authenticator func(*sql.Selector)
 // EmailVerificationToken is the predicate function for emailverificationtoken builders.
 type EmailVerificationToken func(*sql.Selector)
 
+// FederatedIdentity is the predicate function for federatedidentity builders.
+type FederatedIdentity func(*sql.Selector)
+
 // HTTPSession is the predicate function for httpsession builders.
 type HTTPSession func(*sql.Selector)
+
+// IdentityProvider is the predicate function for identityprovider builders.
+type IdentityProvider func(*sql.Selector)
 
 // LoginIdentifier is the predicate function for loginidentifier builders.
 type LoginIdentifier func(*sql.Selector)

@@ -10,6 +10,7 @@ import (
 
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
 	iamconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/conf/v1"
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	oidcconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/oidc/conf/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	"github.com/Servora-Kit/plateau/security"
@@ -31,6 +32,7 @@ type PasswordCredential struct {
 
 type CredentialRepo interface {
 	FindActivePassword(context.Context, string) (*PasswordCredential, error)
+	CreateInitialPassword(context.Context, string, string, string, time.Time) error
 	ReplacePassword(context.Context, string, string, string, string, string, time.Time) error
 	SetPasswordAndRevokeSessions(context.Context, string, string, time.Time) error
 }
@@ -46,6 +48,7 @@ type AuthFlowSnapshot struct {
 	AuthenticatorID         string
 	PasswordAuthenticatorID string
 	PasswordChangedTime     *time.Time
+	PendingIdpID            string
 }
 
 type AuthFlowRepo interface {
@@ -68,6 +71,8 @@ type AuthenticationUsecase struct {
 	sessions    *SessionUsecase
 	flows       AuthFlowRepo
 	consents    OAuthConsentRepo
+	providers   IdentityProviderRepo
+	federation  FederatedIdentityRepo
 	now         func() time.Time
 }
 
@@ -80,37 +85,19 @@ func NewAuthenticationUsecase(
 	sessions *SessionUsecase,
 	flows AuthFlowRepo,
 	consents OAuthConsentRepo,
+	providers IdentityProviderRepo,
+	federation FederatedIdentityRepo,
 ) (*AuthenticationUsecase, error) {
-	if config == nil || oidcConfig == nil || users == nil || credentials == nil || sessions == nil || flows == nil || consents == nil {
+	if config == nil || oidcConfig == nil || users == nil || credentials == nil || sessions == nil || flows == nil || consents == nil || providers == nil || federation == nil {
 		return nil, fmt.Errorf("authentication: dependency is nil")
 	}
 	issuer, _, err := NormalizeOIDCIssuer(oidcConfig.GetIssuer())
 	if err != nil {
 		return nil, fmt.Errorf("authentication config: %w", err)
 	}
-	cloned := proto.CloneOf(config)
-	if cloned.AuthFlow == nil {
-		cloned.AuthFlow = &iamconfpb.AuthFlow{}
-	}
-	if err := cloned.AuthFlow.Apply(); err != nil {
-		return nil, fmt.Errorf("authentication config: %w", err)
-	}
-	if err := cloned.GetAuthFlow().GetTtl().CheckValid(); err != nil {
-		return nil, fmt.Errorf("authentication config auth_flow.ttl: %w", err)
-	}
-	if err := cloned.GetAuthFlow().GetStepTtl().CheckValid(); err != nil {
-		return nil, fmt.Errorf("authentication config auth_flow.step_ttl: %w", err)
-	}
-	ttl := cloned.GetAuthFlow().GetTtl().AsDuration()
-	stepTTL := cloned.GetAuthFlow().GetStepTtl().AsDuration()
-	if ttl <= 0 {
-		return nil, fmt.Errorf("authentication config: auth_flow.ttl must be positive")
-	}
-	if stepTTL <= 0 {
-		return nil, fmt.Errorf("authentication config: auth_flow.step_ttl must be positive")
-	}
-	if stepTTL > ttl {
-		return nil, fmt.Errorf("authentication config: auth_flow.step_ttl (%s) must not exceed auth_flow.ttl (%s)", stepTTL, ttl)
+	ttl, stepTTL, err := ResolveAuthFlowTTLs(config)
+	if err != nil {
+		return nil, err
 	}
 	return &AuthenticationUsecase{
 		issuer:      issuer,
@@ -121,6 +108,8 @@ func NewAuthenticationUsecase(
 		sessions:    sessions,
 		flows:       flows,
 		consents:    consents,
+		providers:   providers,
+		federation:  federation,
 		now:         time.Now,
 	}, nil
 }
@@ -200,6 +189,9 @@ func (uc *AuthenticationUsecase) CreateAuthFlow(
 	if err != nil {
 		return nil, "", err
 	}
+	if err := uc.populateAuthenticateProviders(ctx, created); err != nil {
+		return nil, "", err
+	}
 	return created, newOwnerToken, nil
 }
 
@@ -259,7 +251,13 @@ func (uc *AuthenticationUsecase) GetAuthFlow(
 	if snapshot.Status == AuthFlowStatusInvalidated {
 		return nil, ErrAuthFlowInvalidated
 	}
-	if snapshot.Flow.GetState() == authnpb.AuthFlowState_AUTH_FLOW_STATE_REQUIRED_ACTION {
+	out := proto.CloneOf(snapshot.Flow)
+	switch snapshot.Flow.GetState() {
+	case authnpb.AuthFlowState_AUTH_FLOW_STATE_AUTHENTICATE:
+		if err := uc.populateAuthenticateProviders(ctx, out); err != nil {
+			return nil, err
+		}
+	case authnpb.AuthFlowState_AUTH_FLOW_STATE_REQUIRED_ACTION:
 		if snapshot.Flow.GetStepExpiresTime() == nil || !now.Before(snapshot.Flow.GetStepExpiresTime().AsTime()) {
 			return nil, ErrAuthFlowExpired
 		}
@@ -270,8 +268,19 @@ func (uc *AuthenticationUsecase) GetAuthFlow(
 		if !valid {
 			return nil, ErrAuthFlowInvalidated
 		}
+	case authnpb.AuthFlowState_AUTH_FLOW_STATE_CONFIRM_IDP_LINK:
+		if snapshot.Flow.GetStepExpiresTime() == nil || !now.Before(snapshot.Flow.GetStepExpiresTime().AsTime()) {
+			return nil, ErrAuthFlowExpired
+		}
+		pendingCtx, valid, err := uc.resolvePendingIdpLinkContext(ctx, snapshot)
+		if err != nil {
+			return nil, err
+		}
+		if !valid {
+			return nil, ErrAuthFlowInvalidated
+		}
+		out.PendingIdpLink = pendingCtx
 	}
-	out := proto.CloneOf(snapshot.Flow)
 	if snapshot.OIDCRequestID != "" {
 		oidcCtx, _, err := uc.flows.FindPendingOIDCRequest(ctx, snapshot.OIDCRequestID, now)
 		if errors.Is(err, ErrNotFound) {
@@ -299,7 +308,8 @@ func (uc *AuthenticationUsecase) SubmitPassword(
 		return nil, nil, "", ErrAuthFlowInvalidated
 	}
 	if snapshot.Flow.GetState() != authnpb.AuthFlowState_AUTH_FLOW_STATE_AUTHENTICATE {
-		if snapshot.Flow.GetState() == authnpb.AuthFlowState_AUTH_FLOW_STATE_REQUIRED_ACTION &&
+		if (snapshot.Flow.GetState() == authnpb.AuthFlowState_AUTH_FLOW_STATE_REQUIRED_ACTION ||
+			snapshot.Flow.GetState() == authnpb.AuthFlowState_AUTH_FLOW_STATE_CONFIRM_IDP_LINK) &&
 			(snapshot.Flow.GetStepExpiresTime() == nil || !now.Before(snapshot.Flow.GetStepExpiresTime().AsTime())) {
 			return nil, nil, "", ErrAuthFlowExpired
 		}
@@ -369,6 +379,9 @@ func (uc *AuthenticationUsecase) SubmitPassword(
 			return nil, nil, "", fmt.Errorf("advance auth flow after password: %w", err)
 		}
 	}
+	if err := uc.populateAuthenticateProviders(ctx, flow); err != nil {
+		return nil, nil, "", err
+	}
 	return flow, loginSession, credential.UserID, nil
 }
 
@@ -409,12 +422,14 @@ func (uc *AuthenticationUsecase) CompleteUpdatePassword(
 	if err := ValidatePassword(newPassword); err != nil {
 		return nil, nil, actorUserID, ErrInvalidPassword
 	}
-	same, _, err := password.Compare(newPassword, credential.PasswordHash)
-	if err != nil {
-		return nil, nil, actorUserID, fmt.Errorf("compare new password: %w", err)
-	}
-	if same {
-		return nil, nil, actorUserID, ErrInvalidPassword
+	if credential != nil && credential.PasswordHash != "" {
+		same, _, err := password.Compare(newPassword, credential.PasswordHash)
+		if err != nil {
+			return nil, nil, actorUserID, fmt.Errorf("compare new password: %w", err)
+		}
+		if same {
+			return nil, nil, actorUserID, ErrInvalidPassword
+		}
 	}
 
 	newHash, err := password.Hash(newPassword)
@@ -454,6 +469,9 @@ func (uc *AuthenticationUsecase) ResetAuthFlow(
 	if err != nil {
 		return nil, snapshot.UserID, err
 	}
+	if err := uc.populateAuthenticateProviders(ctx, resetFlow); err != nil {
+		return nil, actorUserID, err
+	}
 	return resetFlow, actorUserID, nil
 }
 
@@ -482,6 +500,47 @@ func (uc *AuthenticationUsecase) CancelAuthFlow(
 		return "", actorUserID, err
 	}
 	return redirectURI, actorUserID, nil
+}
+
+func (uc *AuthenticationUsecase) populateAuthenticateProviders(ctx context.Context, flow *authnpb.AuthFlow) error {
+	if flow.GetState() != authnpb.AuthFlowState_AUTH_FLOW_STATE_AUTHENTICATE {
+		return nil
+	}
+	active, err := uc.providers.ListPublicActive(ctx)
+	if err != nil {
+		return fmt.Errorf("list active identity providers: %w", err)
+	}
+	flow.IdentityProviders = active
+	return nil
+}
+
+func (uc *AuthenticationUsecase) resolvePendingIdpLinkContext(
+	ctx context.Context,
+	snapshot *AuthFlowSnapshot,
+) (*authnpb.PendingIdpLinkContext, bool, error) {
+	if snapshot.PendingIdpID == "" {
+		return nil, false, nil
+	}
+	idpResource, err := uc.providers.Get(ctx, snapshot.PendingIdpID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, false, nil
+		}
+		return nil, false, fmt.Errorf("get pending identity provider: %w", err)
+	}
+	if idpResource.GetStatus() != iamidpv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_ACTIVE {
+		return nil, false, nil
+	}
+	_, _, valid, err := uc.checkConfirmIdpLinkSnapshot(ctx, snapshot)
+	if err != nil || !valid {
+		return nil, false, err
+	}
+	return &authnpb.PendingIdpLinkContext{
+		IdpId:       idpResource.GetIdpId(),
+		DisplayName: idpResource.GetDisplayName(),
+		Template:    idpResource.GetTemplate(),
+		LogoUri:     idpResource.GetLogoUri(),
+	}, true, nil
 }
 
 func (uc *AuthenticationUsecase) loadOwnedFlow(
@@ -519,7 +578,7 @@ func (uc *AuthenticationUsecase) checkRequiredActionSnapshot(
 	ctx context.Context,
 	snapshot *AuthFlowSnapshot,
 ) (*userpb.User, *PasswordCredential, bool, error) {
-	if snapshot.UserID == "" || snapshot.UserEtag == "" || snapshot.AuthenticatorID == "" || snapshot.PasswordAuthenticatorID == "" || snapshot.PasswordChangedTime == nil {
+	if snapshot.UserID == "" || snapshot.UserEtag == "" {
 		return nil, nil, false, nil
 	}
 	user, err := uc.users.Get(ctx, snapshot.UserID)
@@ -536,12 +595,56 @@ func (uc *AuthenticationUsecase) checkRequiredActionSnapshot(
 		!slices.Contains(user.GetRequiredActions(), userpb.UserRequiredAction_USER_REQUIRED_ACTION_UPDATE_PASSWORD) {
 		return nil, nil, false, nil
 	}
+	if snapshot.AuthenticatorID == "" && snapshot.PasswordAuthenticatorID == "" && snapshot.PasswordChangedTime == nil {
+		if _, err := uc.credentials.FindActivePassword(ctx, snapshot.UserID); err == nil {
+			return nil, nil, false, nil
+		} else if !errors.Is(err, ErrNotFound) {
+			return nil, nil, false, fmt.Errorf("find flow password credential: %w", err)
+		}
+		return user, nil, true, nil
+	}
+	if snapshot.AuthenticatorID == "" || snapshot.PasswordAuthenticatorID == "" || snapshot.PasswordChangedTime == nil {
+		return nil, nil, false, nil
+	}
 	credential, err := uc.credentials.FindActivePassword(ctx, snapshot.UserID)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
 			return nil, nil, false, nil
 		}
 		return nil, nil, false, fmt.Errorf("find flow password credential: %w", err)
+	}
+	if credential.AuthenticatorID != snapshot.AuthenticatorID || credential.PasswordAuthenticatorID != snapshot.PasswordAuthenticatorID {
+		return nil, nil, false, nil
+	}
+	if !NormalizeTimestamp(credential.ChangedTime).Equal(NormalizeTimestamp(*snapshot.PasswordChangedTime)) {
+		return nil, nil, false, nil
+	}
+	return user, credential, true, nil
+}
+
+func (uc *AuthenticationUsecase) checkConfirmIdpLinkSnapshot(
+	ctx context.Context,
+	snapshot *AuthFlowSnapshot,
+) (*userpb.User, *PasswordCredential, bool, error) {
+	if snapshot.UserID == "" || snapshot.UserEtag == "" || snapshot.AuthenticatorID == "" || snapshot.PasswordAuthenticatorID == "" || snapshot.PasswordChangedTime == nil {
+		return nil, nil, false, nil
+	}
+	user, err := uc.users.Get(ctx, snapshot.UserID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, nil, false, nil
+		}
+		return nil, nil, false, fmt.Errorf("find pending link user: %w", err)
+	}
+	if user.GetStatus() != userpb.UserStatus_USER_STATUS_ACTIVE || !user.GetEmailVerified() || user.GetEtag() != snapshot.UserEtag {
+		return nil, nil, false, nil
+	}
+	credential, err := uc.credentials.FindActivePassword(ctx, snapshot.UserID)
+	if err != nil {
+		if errors.Is(err, ErrNotFound) {
+			return nil, nil, false, nil
+		}
+		return nil, nil, false, fmt.Errorf("find pending link password credential: %w", err)
 	}
 	if credential.AuthenticatorID != snapshot.AuthenticatorID || credential.PasswordAuthenticatorID != snapshot.PasswordAuthenticatorID {
 		return nil, nil, false, nil

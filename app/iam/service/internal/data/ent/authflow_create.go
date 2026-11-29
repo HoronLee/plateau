@@ -152,6 +152,76 @@ func (_c *AuthFlowCreate) SetNillablePasswordChangedTime(v *time.Time) *AuthFlow
 	return _c
 }
 
+// SetPendingIdpID sets the "pending_idp_id" field.
+func (_c *AuthFlowCreate) SetPendingIdpID(v string) *AuthFlowCreate {
+	_c.mutation.SetPendingIdpID(v)
+	return _c
+}
+
+// SetNillablePendingIdpID sets the "pending_idp_id" field if the given value is not nil.
+func (_c *AuthFlowCreate) SetNillablePendingIdpID(v *string) *AuthFlowCreate {
+	if v != nil {
+		_c.SetPendingIdpID(*v)
+	}
+	return _c
+}
+
+// SetPendingExternalSubject sets the "pending_external_subject" field.
+func (_c *AuthFlowCreate) SetPendingExternalSubject(v string) *AuthFlowCreate {
+	_c.mutation.SetPendingExternalSubject(v)
+	return _c
+}
+
+// SetNillablePendingExternalSubject sets the "pending_external_subject" field if the given value is not nil.
+func (_c *AuthFlowCreate) SetNillablePendingExternalSubject(v *string) *AuthFlowCreate {
+	if v != nil {
+		_c.SetPendingExternalSubject(*v)
+	}
+	return _c
+}
+
+// SetPendingExternalEmail sets the "pending_external_email" field.
+func (_c *AuthFlowCreate) SetPendingExternalEmail(v string) *AuthFlowCreate {
+	_c.mutation.SetPendingExternalEmail(v)
+	return _c
+}
+
+// SetNillablePendingExternalEmail sets the "pending_external_email" field if the given value is not nil.
+func (_c *AuthFlowCreate) SetNillablePendingExternalEmail(v *string) *AuthFlowCreate {
+	if v != nil {
+		_c.SetPendingExternalEmail(*v)
+	}
+	return _c
+}
+
+// SetPendingExternalName sets the "pending_external_name" field.
+func (_c *AuthFlowCreate) SetPendingExternalName(v string) *AuthFlowCreate {
+	_c.mutation.SetPendingExternalName(v)
+	return _c
+}
+
+// SetNillablePendingExternalName sets the "pending_external_name" field if the given value is not nil.
+func (_c *AuthFlowCreate) SetNillablePendingExternalName(v *string) *AuthFlowCreate {
+	if v != nil {
+		_c.SetPendingExternalName(*v)
+	}
+	return _c
+}
+
+// SetPendingExternalAvatar sets the "pending_external_avatar" field.
+func (_c *AuthFlowCreate) SetPendingExternalAvatar(v string) *AuthFlowCreate {
+	_c.mutation.SetPendingExternalAvatar(v)
+	return _c
+}
+
+// SetNillablePendingExternalAvatar sets the "pending_external_avatar" field if the given value is not nil.
+func (_c *AuthFlowCreate) SetNillablePendingExternalAvatar(v *string) *AuthFlowCreate {
+	if v != nil {
+		_c.SetPendingExternalAvatar(*v)
+	}
+	return _c
+}
+
 // SetCompletedAmr sets the "completed_amr" field.
 func (_c *AuthFlowCreate) SetCompletedAmr(v []string) *AuthFlowCreate {
 	_c.mutation.SetCompletedAmr(v)
@@ -394,6 +464,26 @@ func (_c *AuthFlowCreate) createSpec() (*AuthFlow, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.PasswordChangedTime(); ok {
 		_spec.SetField(authflow.FieldPasswordChangedTime, field.TypeTime, value)
 		_node.PasswordChangedTime = &value
+	}
+	if value, ok := _c.mutation.PendingIdpID(); ok {
+		_spec.SetField(authflow.FieldPendingIdpID, field.TypeString, value)
+		_node.PendingIdpID = &value
+	}
+	if value, ok := _c.mutation.PendingExternalSubject(); ok {
+		_spec.SetField(authflow.FieldPendingExternalSubject, field.TypeString, value)
+		_node.PendingExternalSubject = &value
+	}
+	if value, ok := _c.mutation.PendingExternalEmail(); ok {
+		_spec.SetField(authflow.FieldPendingExternalEmail, field.TypeString, value)
+		_node.PendingExternalEmail = &value
+	}
+	if value, ok := _c.mutation.PendingExternalName(); ok {
+		_spec.SetField(authflow.FieldPendingExternalName, field.TypeString, value)
+		_node.PendingExternalName = &value
+	}
+	if value, ok := _c.mutation.PendingExternalAvatar(); ok {
+		_spec.SetField(authflow.FieldPendingExternalAvatar, field.TypeString, value)
+		_node.PendingExternalAvatar = &value
 	}
 	if value, ok := _c.mutation.CompletedAmr(); ok {
 		_spec.SetField(authflow.FieldCompletedAmr, field.TypeJSON, value)

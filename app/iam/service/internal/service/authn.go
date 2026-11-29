@@ -160,6 +160,36 @@ func (s *AuthnService) GetConsentView(
 	return &authnpb.GetConsentViewResponse{Consent: view}, nil
 }
 
+func (s *AuthnService) ListPublicIdentityProviders(
+	ctx context.Context,
+	_ *authnpb.ListPublicIdentityProvidersRequest,
+) (*authnpb.ListPublicIdentityProvidersResponse, error) {
+	providers, err := s.authentication.ListPublicIdentityProviders(ctx)
+	if err != nil {
+		return nil, authnError(err)
+	}
+	return &authnpb.ListPublicIdentityProvidersResponse{IdentityProviders: providers}, nil
+}
+
+func (s *AuthnService) ConfirmIdpLink(
+	ctx context.Context,
+	request *authnpb.ConfirmIdpLinkRequest,
+) (*authnpb.ConfirmIdpLinkResponse, error) {
+	if !sessions.Loaded(ctx, s.manager) {
+		return nil, authnError(fmt.Errorf("HTTP session is not loaded"))
+	}
+	ownerToken := s.manager.GetString(ctx, iamauthn.AuthFlowOwnerKey)
+	flow, loginSession, actorUserID, err := s.authentication.ConfirmIdpLink(ctx, ownerToken, request.GetFlowId(), request.GetPassword())
+	enrichAuthnAudit(ctx, actorUserID)
+	if err != nil {
+		return nil, authnError(err)
+	}
+	if err := s.applyFlowSessionState(ctx, flow, loginSession); err != nil {
+		return nil, authnError(err)
+	}
+	return &authnpb.ConfirmIdpLinkResponse{Flow: flow}, nil
+}
+
 func (s *AuthnService) SubmitConsentDecision(
 	ctx context.Context,
 	request *authnpb.SubmitConsentDecisionRequest,
@@ -198,7 +228,8 @@ func (s *AuthnService) applyFlowSessionState(
 		}
 		s.manager.Put(ctx, iamauthn.LoginReferenceKey, loginSession.ID)
 		return nil
-	case authnpb.AuthFlowState_AUTH_FLOW_STATE_REQUIRED_ACTION:
+	case authnpb.AuthFlowState_AUTH_FLOW_STATE_REQUIRED_ACTION,
+		authnpb.AuthFlowState_AUTH_FLOW_STATE_CONFIRM_IDP_LINK:
 		if s.manager.Exists(ctx, iamauthn.LoginReferenceKey) {
 			s.manager.Remove(ctx, iamauthn.LoginReferenceKey)
 			if err := s.manager.RenewToken(ctx); err != nil {
@@ -233,6 +264,10 @@ func authnError(err error) error {
 		return authnpb.ErrorAuthnErrorReasonInvalidPassword("password does not meet requirements").WithCause(err)
 	case errors.Is(err, biz.ErrOIDCRequestInvalid):
 		return authnpb.ErrorAuthnErrorReasonOidcRequestInvalid("authorization request is invalid or expired").WithCause(err)
+	case errors.Is(err, biz.ErrIdpUnavailable):
+		return authnpb.ErrorAuthnErrorReasonIdpUnavailable("identity provider is unavailable").WithCause(err)
+	case errors.Is(err, biz.ErrIdpLinkPasswordRequired):
+		return authnpb.ErrorAuthnErrorReasonIdpLinkPasswordRequired("password confirmation is unavailable for this account").WithCause(err)
 	case errors.Is(err, biz.ErrUnauthenticated):
 		return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authentication required").WithCause(err)
 	default:

@@ -89,91 +89,14 @@ func NewOAuthClientRepository(data *Data) (biz.OAuthClientRepo, error) {
 	}, nil
 }
 
-func enumQueryConverter[E ~int32](field string, toStorage func(E) (string, error)) func(corecrud.FilterValue) (any, error) {
-	return func(value corecrud.FilterValue) (any, error) {
-		num, ok := value.EnumNumber()
-		if !ok {
-			return nil, fmt.Errorf("%s filter requires enum value", field)
-		}
-		return toStorage(E(num))
-	}
-}
-
-func enumCursorConverter[E ~int32](field string, fromStorage func(string) (E, error)) func(any) (any, error) {
-	return func(raw any) (any, error) {
-		stored, ok := raw.(string)
-		if !ok {
-			return nil, fmt.Errorf("%s cursor value is %T, want string", field, raw)
-		}
-		enumVal, err := fromStorage(stored)
-		if err != nil {
-			return nil, err
-		}
-		return int64(enumVal), nil
-	}
-}
-
 func newOAuthClientResourceMapper() (*crudmapper.ResourceMapper[*iamclientv1.OAuthClient, entmodel.OAuthClient], error) {
 	resourceMapper, err := crudmapper.NewResourceMapper[*iamclientv1.OAuthClient, entmodel.OAuthClient](
 		crudmapper.WithConverters(
-			crudmapper.TypeConverter{
-				SrcType: "", DstType: iamclientv1.ClientSource(0),
-				Fn: func(source any) (any, error) {
-					val, ok := source.(string)
-					if !ok {
-						return nil, fmt.Errorf("client source is %T", source)
-					}
-					return biz.ClientSourceFromStorage(val)
-				},
-			},
-			crudmapper.TypeConverter{
-				SrcType: "", DstType: iamclientv1.ClientStatus(0),
-				Fn: func(source any) (any, error) {
-					val, ok := source.(string)
-					if !ok {
-						return nil, fmt.Errorf("client status is %T", source)
-					}
-					return biz.ClientStatusFromStorage(val)
-				},
-			},
-			crudmapper.TypeConverter{
-				SrcType: "", DstType: (*iamclientv1.ApplicationType)(nil),
-				Fn: func(source any) (any, error) {
-					val, ok := source.(string)
-					if !ok {
-						return nil, fmt.Errorf("application_type is %T", source)
-					}
-					enumVal, err := biz.ApplicationTypeFromStorage(val)
-					if err != nil {
-						return nil, err
-					}
-					return &enumVal, nil
-				},
-			},
-			crudmapper.TypeConverter{
-				SrcType: "", DstType: (*iamclientv1.TokenEndpointAuthMethod)(nil),
-				Fn: func(source any) (any, error) {
-					val, ok := source.(string)
-					if !ok {
-						return nil, fmt.Errorf("token_endpoint_auth_method is %T", source)
-					}
-					enumVal, err := biz.AuthMethodFromStorage(val)
-					if err != nil {
-						return nil, err
-					}
-					return &enumVal, nil
-				},
-			},
-			crudmapper.TypeConverter{
-				SrcType: false, DstType: (*bool)(nil),
-				Fn: func(source any) (any, error) {
-					val, ok := source.(bool)
-					if !ok {
-						return nil, fmt.Errorf("trusted is %T", source)
-					}
-					return &val, nil
-				},
-			},
+			enumValueConverter("client source", biz.ClientSourceFromStorage),
+			enumValueConverter("client status", biz.ClientStatusFromStorage),
+			enumPtrConverter("application_type", biz.ApplicationTypeFromStorage),
+			enumPtrConverter("token_endpoint_auth_method", biz.AuthMethodFromStorage),
+			boolPtrConverter("trusted"),
 		),
 		crudmapper.WithFieldMapping("ID", iamclientv1.OAuthClientFields.ClientId),
 		crudmapper.WithFieldMapping("LogoURI", iamclientv1.OAuthClientFields.LogoUri),

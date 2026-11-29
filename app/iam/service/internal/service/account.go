@@ -93,7 +93,11 @@ func (s *AccountService) GetProfile(ctx context.Context, _ *accountpb.GetProfile
 	if err != nil {
 		return nil, accountError(err)
 	}
-	return &accountpb.GetProfileResponse{User: user}, nil
+	hasPassword, err := s.account.HasPassword(ctx, user.GetUserId())
+	if err != nil {
+		return nil, accountError(err)
+	}
+	return &accountpb.GetProfileResponse{User: user, HasPassword: hasPassword}, nil
 }
 
 func (s *AccountService) UpdateProfile(ctx context.Context, request *accountpb.UpdateProfileRequest) (*accountpb.UpdateProfileResponse, error) {
@@ -136,10 +140,7 @@ func (s *AccountService) ChangePassword(ctx context.Context, request *accountpb.
 	return &accountpb.ChangePasswordResponse{}, nil
 }
 
-func (s *AccountService) DeleteAccount(ctx context.Context, request *accountpb.DeleteAccountRequest) (*accountpb.DeleteAccountResponse, error) {
-	if request == nil {
-		return nil, accountError(biz.ErrInvalidCredentials)
-	}
+func (s *AccountService) SetPassword(ctx context.Context, request *accountpb.SetPasswordRequest) (*accountpb.SetPasswordResponse, error) {
 	if !sessions.Loaded(ctx, s.manager) {
 		return nil, accountError(fmt.Errorf("HTTP session is not loaded"))
 	}
@@ -148,7 +149,27 @@ func (s *AccountService) DeleteAccount(ctx context.Context, request *accountpb.D
 		return nil, accountError(err)
 	}
 	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
-	if err := s.account.DeleteAccount(ctx, user.GetUserId(), loginSession.ID, request.GetCurrentPassword()); err != nil {
+	if err := s.account.SetPassword(ctx, user.GetUserId(), loginSession.ID, request.GetNewPassword()); err != nil {
+		return nil, accountError(err)
+	}
+	deadline := s.manager.Deadline(ctx)
+	if err := s.manager.RenewToken(ctx); err != nil {
+		return nil, accountError(err)
+	}
+	s.manager.SetDeadline(ctx, deadline)
+	return &accountpb.SetPasswordResponse{}, nil
+}
+
+func (s *AccountService) DeleteAccount(ctx context.Context, request *accountpb.DeleteAccountRequest) (*accountpb.DeleteAccountResponse, error) {
+	if !sessions.Loaded(ctx, s.manager) {
+		return nil, accountError(fmt.Errorf("HTTP session is not loaded"))
+	}
+	user, loginSession, err := authn.From(ctx)
+	if err != nil {
+		return nil, accountError(err)
+	}
+	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	if err := s.account.DeleteAccount(ctx, user.GetUserId(), loginSession, request.GetCurrentPassword(), request.GetConfirmEmail()); err != nil {
 		return nil, accountError(err)
 	}
 	if err := s.manager.Destroy(ctx); err != nil {
@@ -189,6 +210,43 @@ func (s *AccountService) RevokeAuthorizedApp(
 		return nil, accountError(err)
 	}
 	return &accountpb.RevokeAuthorizedAppResponse{}, nil
+}
+
+func (s *AccountService) ListExternalIdentities(
+	ctx context.Context,
+	_ *accountpb.ListExternalIdentitiesRequest,
+) (*accountpb.ListExternalIdentitiesResponse, error) {
+	user, _, err := authn.From(ctx)
+	if err != nil {
+		return nil, accountError(err)
+	}
+	identities, available, err := s.account.ListExternalIdentities(ctx, user.GetUserId())
+	if err != nil {
+		return nil, accountError(err)
+	}
+	return &accountpb.ListExternalIdentitiesResponse{
+		Identities:         identities,
+		AvailableProviders: available,
+	}, nil
+}
+
+func (s *AccountService) UnlinkExternalIdentity(
+	ctx context.Context,
+	request *accountpb.UnlinkExternalIdentityRequest,
+) (*accountpb.UnlinkExternalIdentityResponse, error) {
+	idpID := strings.TrimSpace(request.GetIdpId())
+	if idpID == "" {
+		return nil, kerrors.New(400, "INVALID_ARGUMENT", "idp_id is required")
+	}
+	user, _, err := authn.From(ctx)
+	if err != nil {
+		return nil, accountError(err)
+	}
+	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	if err := s.account.UnlinkExternalIdentity(ctx, user.GetUserId(), idpID); err != nil {
+		return nil, accountError(err)
+	}
+	return &accountpb.UnlinkExternalIdentityResponse{}, nil
 }
 
 func mergeProfile(current, requested *userpb.UserProfile, mask *fieldmaskpb.FieldMask) (*userpb.UserProfile, error) {
@@ -237,8 +295,16 @@ func accountError(err error) error {
 		return accountpb.ErrorAccountErrorReasonInvalidPassword("password does not meet policy").WithCause(err)
 	case errors.Is(err, biz.ErrEmailAlreadyExists):
 		return accountpb.ErrorAccountErrorReasonEmailAlreadyRegistered("email is already registered").WithCause(err)
-	case errors.Is(err, biz.ErrAccountInvalidState):
+	case errors.Is(err, biz.ErrAccountInvalidState), errors.Is(err, biz.ErrUserInvalidState):
 		return accountpb.ErrorAccountErrorReasonInvalidState("account state has changed").WithCause(err)
+	case errors.Is(err, biz.ErrLastLoginMethod):
+		return accountpb.ErrorAccountErrorReasonLastLoginMethod("cannot unlink the sole login method").WithCause(err)
+	case errors.Is(err, biz.ErrIdentityAlreadyLinked):
+		return accountpb.ErrorAccountErrorReasonIdentityAlreadyLinked("external identity is already linked").WithCause(err)
+	case errors.Is(err, biz.ErrReauthRequired):
+		return accountpb.ErrorAccountErrorReasonReauthRequired("recent authentication is required").WithCause(err)
+	case errors.Is(err, biz.ErrInvalidConfirmEmail):
+		return accountpb.ErrorAccountErrorReasonInvalidConfirmEmail("confirmation email does not match primary email").WithCause(err)
 	case errors.Is(err, biz.ErrProfileEtagMismatch):
 		return kerrors.New(409, "ETAG_MISMATCH", "profile was modified by another request").WithCause(err)
 	case errors.Is(err, biz.ErrUnauthenticated),

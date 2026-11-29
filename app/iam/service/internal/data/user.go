@@ -14,6 +14,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authenticator"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authflow"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/emailverificationtoken"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/federatedidentity"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginidentifier"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginsession"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthaccesstoken"
@@ -567,11 +568,12 @@ func (repo *userRepository) SoftDelete(ctx context.Context, userID string, proof
 			return err
 		}
 		if proof != nil {
-			if _, err := tx.LoginSession.Query().Where(
+			loginEntity, err := tx.LoginSession.Query().Where(
 				loginsession.IDEQ(proof.LoginID),
 				loginsession.UserIDEQ(userID),
 				loginsession.RevokedTimeIsNil(),
-			).Only(ctx); err != nil {
+			).Only(ctx)
+			if err != nil {
 				if entmodel.IsNotFound(err) {
 					return biz.ErrSessionRevoked
 				}
@@ -580,21 +582,36 @@ func (repo *userRepository) SoftDelete(ctx context.Context, userID string, proof
 			if current.Status != biz.UserStatusActive || len(current.RequiredActions) > 0 {
 				return biz.ErrInvalidCredentials
 			}
-			if _, err := ensureVerifiedEmail(ctx, tx, userID); err != nil {
+			identifier, err := ensureVerifiedEmail(ctx, tx, userID)
+			if err != nil {
 				if errors.Is(err, biz.ErrNotFound) || errors.Is(err, biz.ErrMutationMiss) {
 					return biz.ErrInvalidCredentials
 				}
 				return err
 			}
-			_, passEntity, err := ensureActivePasswordAuthenticator(ctx, tx, userID)
-			if err != nil {
-				if errors.Is(err, biz.ErrNotFound) {
+			if proof.Passwordless {
+				if now.UTC().Sub(loginEntity.CreateTime.UTC()) > proof.MaxAuthAge {
+					return biz.ErrReauthRequired
+				}
+				if _, _, pwdErr := ensureActivePasswordAuthenticator(ctx, tx, userID); pwdErr == nil {
+					return biz.ErrAccountInvalidState
+				} else if !errors.Is(pwdErr, biz.ErrNotFound) {
+					return pwdErr
+				}
+				if proof.CanonicalEmail == "" || identifier.CanonicalValue != proof.CanonicalEmail {
+					return biz.ErrInvalidConfirmEmail
+				}
+			} else {
+				_, passEntity, err := ensureActivePasswordAuthenticator(ctx, tx, userID)
+				if err != nil {
+					if errors.Is(err, biz.ErrNotFound) {
+						return biz.ErrInvalidCredentials
+					}
+					return err
+				}
+				if passEntity.PasswordHash != proof.PasswordHash {
 					return biz.ErrInvalidCredentials
 				}
-				return err
-			}
-			if passEntity.PasswordHash != proof.PasswordHash {
-				return biz.ErrInvalidCredentials
 			}
 		}
 		affected, err := tx.User.Update().
@@ -789,7 +806,10 @@ func (repo *userRepository) Expunge(ctx context.Context, userID string) error {
 		if _, err := tx.Authenticator.Delete().Where(authenticator.UserIDEQ(userID)).Exec(ctx); err != nil {
 			return translateEntError(err)
 		}
-		// 11. login_identifiers
+		// 11. federated_identities & login_identifiers
+		if _, err := tx.FederatedIdentity.Delete().Where(federatedidentity.UserIDEQ(userID)).Exec(ctx); err != nil {
+			return translateEntError(err)
+		}
 		if _, err := tx.LoginIdentifier.Delete().Where(loginidentifier.UserIDEQ(userID)).Exec(ctx); err != nil {
 			return translateEntError(err)
 		}

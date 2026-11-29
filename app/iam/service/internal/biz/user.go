@@ -17,10 +17,13 @@ var (
 	ErrUserEtagMismatch = errors.New("user etag does not match")
 )
 
-// DeleteAccountProof binds self-service soft deletion to a verified credential and active login snapshot.
+// DeleteAccountProof binds self-service soft deletion to a verified credential or recent federated session.
 type DeleteAccountProof struct {
-	LoginID      string
-	PasswordHash string
+	LoginID        string
+	PasswordHash   string
+	Passwordless   bool
+	MaxAuthAge     time.Duration
+	CanonicalEmail string
 }
 
 // UserRepo is the user persistence port shared by account, authentication and admin CRUD.

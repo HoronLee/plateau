@@ -104,6 +104,31 @@ func PasswordChangedTime(v time.Time) predicate.AuthFlow {
 	return predicate.AuthFlow(sql.FieldEQ(FieldPasswordChangedTime, v))
 }
 
+// PendingIdpID applies equality check predicate on the "pending_idp_id" field. It's identical to PendingIdpIDEQ.
+func PendingIdpID(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingIdpID, v))
+}
+
+// PendingExternalSubject applies equality check predicate on the "pending_external_subject" field. It's identical to PendingExternalSubjectEQ.
+func PendingExternalSubject(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalEmail applies equality check predicate on the "pending_external_email" field. It's identical to PendingExternalEmailEQ.
+func PendingExternalEmail(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalName applies equality check predicate on the "pending_external_name" field. It's identical to PendingExternalNameEQ.
+func PendingExternalName(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingExternalName, v))
+}
+
+// PendingExternalAvatar applies equality check predicate on the "pending_external_avatar" field. It's identical to PendingExternalAvatarEQ.
+func PendingExternalAvatar(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingExternalAvatar, v))
+}
+
 // ExpiresTime applies equality check predicate on the "expires_time" field. It's identical to ExpiresTimeEQ.
 func ExpiresTime(v time.Time) predicate.AuthFlow {
 	return predicate.AuthFlow(sql.FieldEQ(FieldExpiresTime, v))
@@ -727,6 +752,381 @@ func PasswordChangedTimeIsNil() predicate.AuthFlow {
 // PasswordChangedTimeNotNil applies the NotNil predicate on the "password_changed_time" field.
 func PasswordChangedTimeNotNil() predicate.AuthFlow {
 	return predicate.AuthFlow(sql.FieldNotNull(FieldPasswordChangedTime))
+}
+
+// PendingIdpIDEQ applies the EQ predicate on the "pending_idp_id" field.
+func PendingIdpIDEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDNEQ applies the NEQ predicate on the "pending_idp_id" field.
+func PendingIdpIDNEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNEQ(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDIn applies the In predicate on the "pending_idp_id" field.
+func PendingIdpIDIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIn(FieldPendingIdpID, vs...))
+}
+
+// PendingIdpIDNotIn applies the NotIn predicate on the "pending_idp_id" field.
+func PendingIdpIDNotIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotIn(FieldPendingIdpID, vs...))
+}
+
+// PendingIdpIDGT applies the GT predicate on the "pending_idp_id" field.
+func PendingIdpIDGT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGT(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDGTE applies the GTE predicate on the "pending_idp_id" field.
+func PendingIdpIDGTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGTE(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDLT applies the LT predicate on the "pending_idp_id" field.
+func PendingIdpIDLT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLT(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDLTE applies the LTE predicate on the "pending_idp_id" field.
+func PendingIdpIDLTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLTE(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDContains applies the Contains predicate on the "pending_idp_id" field.
+func PendingIdpIDContains(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContains(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDHasPrefix applies the HasPrefix predicate on the "pending_idp_id" field.
+func PendingIdpIDHasPrefix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasPrefix(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDHasSuffix applies the HasSuffix predicate on the "pending_idp_id" field.
+func PendingIdpIDHasSuffix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasSuffix(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDIsNil applies the IsNil predicate on the "pending_idp_id" field.
+func PendingIdpIDIsNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIsNull(FieldPendingIdpID))
+}
+
+// PendingIdpIDNotNil applies the NotNil predicate on the "pending_idp_id" field.
+func PendingIdpIDNotNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotNull(FieldPendingIdpID))
+}
+
+// PendingIdpIDEqualFold applies the EqualFold predicate on the "pending_idp_id" field.
+func PendingIdpIDEqualFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEqualFold(FieldPendingIdpID, v))
+}
+
+// PendingIdpIDContainsFold applies the ContainsFold predicate on the "pending_idp_id" field.
+func PendingIdpIDContainsFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContainsFold(FieldPendingIdpID, v))
+}
+
+// PendingExternalSubjectEQ applies the EQ predicate on the "pending_external_subject" field.
+func PendingExternalSubjectEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectNEQ applies the NEQ predicate on the "pending_external_subject" field.
+func PendingExternalSubjectNEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNEQ(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectIn applies the In predicate on the "pending_external_subject" field.
+func PendingExternalSubjectIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIn(FieldPendingExternalSubject, vs...))
+}
+
+// PendingExternalSubjectNotIn applies the NotIn predicate on the "pending_external_subject" field.
+func PendingExternalSubjectNotIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotIn(FieldPendingExternalSubject, vs...))
+}
+
+// PendingExternalSubjectGT applies the GT predicate on the "pending_external_subject" field.
+func PendingExternalSubjectGT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGT(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectGTE applies the GTE predicate on the "pending_external_subject" field.
+func PendingExternalSubjectGTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGTE(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectLT applies the LT predicate on the "pending_external_subject" field.
+func PendingExternalSubjectLT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLT(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectLTE applies the LTE predicate on the "pending_external_subject" field.
+func PendingExternalSubjectLTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLTE(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectContains applies the Contains predicate on the "pending_external_subject" field.
+func PendingExternalSubjectContains(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContains(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectHasPrefix applies the HasPrefix predicate on the "pending_external_subject" field.
+func PendingExternalSubjectHasPrefix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasPrefix(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectHasSuffix applies the HasSuffix predicate on the "pending_external_subject" field.
+func PendingExternalSubjectHasSuffix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasSuffix(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectIsNil applies the IsNil predicate on the "pending_external_subject" field.
+func PendingExternalSubjectIsNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIsNull(FieldPendingExternalSubject))
+}
+
+// PendingExternalSubjectNotNil applies the NotNil predicate on the "pending_external_subject" field.
+func PendingExternalSubjectNotNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotNull(FieldPendingExternalSubject))
+}
+
+// PendingExternalSubjectEqualFold applies the EqualFold predicate on the "pending_external_subject" field.
+func PendingExternalSubjectEqualFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEqualFold(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalSubjectContainsFold applies the ContainsFold predicate on the "pending_external_subject" field.
+func PendingExternalSubjectContainsFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContainsFold(FieldPendingExternalSubject, v))
+}
+
+// PendingExternalEmailEQ applies the EQ predicate on the "pending_external_email" field.
+func PendingExternalEmailEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailNEQ applies the NEQ predicate on the "pending_external_email" field.
+func PendingExternalEmailNEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNEQ(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailIn applies the In predicate on the "pending_external_email" field.
+func PendingExternalEmailIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIn(FieldPendingExternalEmail, vs...))
+}
+
+// PendingExternalEmailNotIn applies the NotIn predicate on the "pending_external_email" field.
+func PendingExternalEmailNotIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotIn(FieldPendingExternalEmail, vs...))
+}
+
+// PendingExternalEmailGT applies the GT predicate on the "pending_external_email" field.
+func PendingExternalEmailGT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGT(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailGTE applies the GTE predicate on the "pending_external_email" field.
+func PendingExternalEmailGTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGTE(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailLT applies the LT predicate on the "pending_external_email" field.
+func PendingExternalEmailLT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLT(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailLTE applies the LTE predicate on the "pending_external_email" field.
+func PendingExternalEmailLTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLTE(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailContains applies the Contains predicate on the "pending_external_email" field.
+func PendingExternalEmailContains(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContains(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailHasPrefix applies the HasPrefix predicate on the "pending_external_email" field.
+func PendingExternalEmailHasPrefix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasPrefix(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailHasSuffix applies the HasSuffix predicate on the "pending_external_email" field.
+func PendingExternalEmailHasSuffix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasSuffix(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailIsNil applies the IsNil predicate on the "pending_external_email" field.
+func PendingExternalEmailIsNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIsNull(FieldPendingExternalEmail))
+}
+
+// PendingExternalEmailNotNil applies the NotNil predicate on the "pending_external_email" field.
+func PendingExternalEmailNotNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotNull(FieldPendingExternalEmail))
+}
+
+// PendingExternalEmailEqualFold applies the EqualFold predicate on the "pending_external_email" field.
+func PendingExternalEmailEqualFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEqualFold(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalEmailContainsFold applies the ContainsFold predicate on the "pending_external_email" field.
+func PendingExternalEmailContainsFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContainsFold(FieldPendingExternalEmail, v))
+}
+
+// PendingExternalNameEQ applies the EQ predicate on the "pending_external_name" field.
+func PendingExternalNameEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameNEQ applies the NEQ predicate on the "pending_external_name" field.
+func PendingExternalNameNEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNEQ(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameIn applies the In predicate on the "pending_external_name" field.
+func PendingExternalNameIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIn(FieldPendingExternalName, vs...))
+}
+
+// PendingExternalNameNotIn applies the NotIn predicate on the "pending_external_name" field.
+func PendingExternalNameNotIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotIn(FieldPendingExternalName, vs...))
+}
+
+// PendingExternalNameGT applies the GT predicate on the "pending_external_name" field.
+func PendingExternalNameGT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGT(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameGTE applies the GTE predicate on the "pending_external_name" field.
+func PendingExternalNameGTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGTE(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameLT applies the LT predicate on the "pending_external_name" field.
+func PendingExternalNameLT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLT(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameLTE applies the LTE predicate on the "pending_external_name" field.
+func PendingExternalNameLTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLTE(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameContains applies the Contains predicate on the "pending_external_name" field.
+func PendingExternalNameContains(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContains(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameHasPrefix applies the HasPrefix predicate on the "pending_external_name" field.
+func PendingExternalNameHasPrefix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasPrefix(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameHasSuffix applies the HasSuffix predicate on the "pending_external_name" field.
+func PendingExternalNameHasSuffix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasSuffix(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameIsNil applies the IsNil predicate on the "pending_external_name" field.
+func PendingExternalNameIsNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIsNull(FieldPendingExternalName))
+}
+
+// PendingExternalNameNotNil applies the NotNil predicate on the "pending_external_name" field.
+func PendingExternalNameNotNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotNull(FieldPendingExternalName))
+}
+
+// PendingExternalNameEqualFold applies the EqualFold predicate on the "pending_external_name" field.
+func PendingExternalNameEqualFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEqualFold(FieldPendingExternalName, v))
+}
+
+// PendingExternalNameContainsFold applies the ContainsFold predicate on the "pending_external_name" field.
+func PendingExternalNameContainsFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContainsFold(FieldPendingExternalName, v))
+}
+
+// PendingExternalAvatarEQ applies the EQ predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEQ(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarNEQ applies the NEQ predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarNEQ(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNEQ(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarIn applies the In predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIn(FieldPendingExternalAvatar, vs...))
+}
+
+// PendingExternalAvatarNotIn applies the NotIn predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarNotIn(vs ...string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotIn(FieldPendingExternalAvatar, vs...))
+}
+
+// PendingExternalAvatarGT applies the GT predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarGT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGT(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarGTE applies the GTE predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarGTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldGTE(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarLT applies the LT predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarLT(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLT(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarLTE applies the LTE predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarLTE(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldLTE(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarContains applies the Contains predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarContains(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContains(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarHasPrefix applies the HasPrefix predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarHasPrefix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasPrefix(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarHasSuffix applies the HasSuffix predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarHasSuffix(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldHasSuffix(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarIsNil applies the IsNil predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarIsNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldIsNull(FieldPendingExternalAvatar))
+}
+
+// PendingExternalAvatarNotNil applies the NotNil predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarNotNil() predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldNotNull(FieldPendingExternalAvatar))
+}
+
+// PendingExternalAvatarEqualFold applies the EqualFold predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarEqualFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldEqualFold(FieldPendingExternalAvatar, v))
+}
+
+// PendingExternalAvatarContainsFold applies the ContainsFold predicate on the "pending_external_avatar" field.
+func PendingExternalAvatarContainsFold(v string) predicate.AuthFlow {
+	return predicate.AuthFlow(sql.FieldContainsFold(FieldPendingExternalAvatar, v))
 }
 
 // ExpiresTimeEQ applies the EQ predicate on the "expires_time" field.

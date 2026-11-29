@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/url"
+	"path"
 	"strings"
 	"time"
 
@@ -39,20 +40,40 @@ type OAuthRepo interface {
 	PurgeStaticClient(context.Context, string, time.Time) error
 }
 
-// NormalizeOIDCIssuer validates and canonicalizes the OIDC issuer URL (HTTPS, or HTTP on RFC 6761 loopback hosts).
+// NormalizeOIDCIssuer validates and canonicalizes the root OIDC issuer URL (HTTPS, or HTTP on RFC 6761 loopback hosts).
 func NormalizeOIDCIssuer(raw string) (string, bool, error) {
-	issuer := strings.TrimSuffix(strings.TrimSpace(raw), "/")
-	parsed, err := url.Parse(issuer)
-	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.RawQuery != "" || parsed.Fragment != "" {
-		return "", false, fmt.Errorf("OIDC issuer must be an absolute URL without query or fragment")
+	issuer, parsed, err := parseOIDCIssuerURL(raw)
+	if err != nil {
+		return "", false, err
 	}
 	if parsed.Path != "" {
 		return "", false, fmt.Errorf("OIDC issuer path is unsupported")
 	}
-	if !isHTTPSOrLoopbackHTTP(parsed) {
-		return "", false, fmt.Errorf("OIDC issuer must use HTTPS except on localhost")
-	}
 	return issuer, parsed.Scheme == "http", nil
+}
+
+// NormalizeExternalOIDCIssuer validates and canonicalizes an upstream external OIDC issuer URL, allowing clean non-empty paths.
+func NormalizeExternalOIDCIssuer(raw string) (string, error) {
+	issuer, parsed, err := parseOIDCIssuerURL(raw)
+	if err != nil {
+		return "", err
+	}
+	if parsed.Path != "" && path.Clean(parsed.Path) != parsed.Path {
+		return "", fmt.Errorf("OIDC issuer path %q must be canonical", parsed.Path)
+	}
+	return issuer, nil
+}
+
+func parseOIDCIssuerURL(raw string) (string, *url.URL, error) {
+	issuer := strings.TrimSuffix(strings.TrimSpace(raw), "/")
+	parsed, err := url.Parse(issuer)
+	if err != nil || parsed.Scheme == "" || parsed.Host == "" || parsed.User != nil || parsed.RawQuery != "" || parsed.Fragment != "" {
+		return "", nil, fmt.Errorf("OIDC issuer must be an absolute URL without userinfo, query, or fragment")
+	}
+	if !isHTTPSOrLoopbackHTTP(parsed) {
+		return "", nil, fmt.Errorf("OIDC issuer must use HTTPS except on localhost")
+	}
+	return issuer, parsed, nil
 }
 
 func isHTTPSOrLoopbackHTTP(u *url.URL) bool {
