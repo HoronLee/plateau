@@ -1,0 +1,19 @@
+{"file":".trellis/tasks/11-28-external-idp/prd.md","reason":"需求目标、D1-D6 已确认决策、官方 SDK 选型与 AC-1 至 AC-7"}
+{"file":".trellis/tasks/11-28-external-idp/design.md","reason":"架构分工、Ent 数据模型、AES-GCM 密钥保护、联邦登录/绑定时序与无密码账号生命周期设计"}
+{"file":".trellis/tasks/11-28-external-idp/implement.md","reason":"7 阶段执行顺序、代码精简巡检要求、高风险点防护与验证命令"}
+{"file":".trellis/spec/api/proto/contracts.md","reason":"平台集中式 Proto 契约、资源命名与错误原因规范"}
+{"file":".trellis/spec/api/proto/annotations.md","reason":"AuthN/AuthZ/Audit/Redact 注解规则"}
+{"file":".trellis/spec/api/proto/generation.md","reason":"Go/TS/OpenAPI 统一生成流程"}
+{"file":".trellis/spec/service/backend/crud.md","reason":"ResourcePlan、ListPreparer、ListFields 与 ResourceMapper 消费约定"}
+{"file":".trellis/spec/service/backend/coding.md","reason":"Go 微服务分层、复用生成类型与错误处理规范"}
+{"file":".trellis/spec/service/backend/testing.md","reason":"单测与集成测试规范及严禁测试专用私有方法约束"}
+{"file":".trellis/spec/iam/identity.md","reason":"IAM 身份唯一性、软删除占用、密码哈希与恢复规则"}
+{"file":".trellis/spec/iam/auth-flows.md","reason":"IAM AuthFlow 状态机、浏览器归属与交互生命周期约定"}
+{"file":".trellis/spec/iam/sessions.md","reason":"IAM 浏览器 SCS 会话与撤销约定"}
+{"file":".trellis/spec/iam/oidc.md","reason":"IAM OIDC OP 协议约束、AMR 透传与审计约定"}
+{"file":".trellis/spec/iam/authorization.md","reason":"IAM OpenFGA 授权关系约定"}
+{"file":".trellis/spec/iam/frontend.md","reason":"IAM Web Next.js 页面、请求控制与安全头像渲染约定"}
+{"file":".trellis/spec/admin/architecture.md","reason":"Admin 平台管理职责划分约定"}
+{"file":".trellis/spec/admin/backend.md","reason":"Admin BFF 服务调用、OpenFGA 双层授权与错误翻译约定"}
+{"file":".trellis/spec/admin/frontend.md","reason":"Admin Web Vben 视图、权限码与表单开发规范"}
+{"file":".trellis/spec/plateau/security/audit.md","reason":"安全审计富化与敏感字段脱敏规范"}

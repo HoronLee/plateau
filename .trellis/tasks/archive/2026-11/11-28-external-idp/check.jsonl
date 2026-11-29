@@ -1,0 +1,12 @@
+{"file":".trellis/tasks/11-28-external-idp/prd.md","reason":"逐条核验 D1-D6 决策、官方 SDK 零造轮子要求与 AC-1 至 AC-7 验收结果"}
+{"file":".trellis/tasks/11-28-external-idp/design.md","reason":"核验 AES-256-GCM AAD 加密、握手防 CSRF、双策略邮箱关联、无密码账号设密/找回/注销与防锁死实现"}
+{"file":".trellis/tasks/11-28-external-idp/implement.md","reason":"核验 7 阶段清单完成度、.pb.go 类型复用、私有辅助函数提炼与无过度防御判空"}
+{"file":".trellis/spec/api/proto/contracts.md","reason":"核验新契约命名、CRUD 描述符与生成产物零漂移"}
+{"file":".trellis/spec/service/backend/crud.md","reason":"核验 IdentityProvider 列表过滤排序、FieldMask 与响应脱敏合规"}
+{"file":".trellis/spec/iam/identity.md","reason":"核验联邦身份唯一性、无密码账号恢复与软删除/永久擦除一致性"}
+{"file":".trellis/spec/iam/auth-flows.md","reason":"核验 AuthFlow 联邦跳转、流内验密绑定与 OIDC 上下文续接"}
+{"file":".trellis/spec/iam/frontend.md","reason":"核验 IAM Web /login、/register、/account/security 交互与敏感输入清理"}
+{"file":".trellis/spec/admin/backend.md","reason":"核验 Admin BFF manage_idps 双层授权与下游错误隔离"}
+{"file":".trellis/spec/admin/frontend.md","reason":"核验 Admin Web 外部身份源控制台预设向导、回调复制与类型检查"}
+{"file":".trellis/spec/plateau/security/audit.md","reason":"核验 client_secret 与密码全链路脱敏及审计事件完整性"}
+{"file":".trellis/spec/service/backend/testing.md","reason":"核验测试覆盖率且无测试专用私有符号或死代码"}
