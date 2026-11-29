@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 19
-- **Last Active**: 2026-11-28
+- **Total Sessions**: 20
+- **Last Active**: 2026-11-29
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~615 | Active |
+| `journal-1.md` | ~642 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 20 | 2026-11-29 | 外部 IdP 连接器落地与三服务文件命名整理 | `0e43475`, `f2e1d56`, `fb02549`, `addcc4c`, `dac82e3` | `main` |
 | 19 | 2026-11-28 | 动态 OAuth Client 管理全栈落地 | `98a876e`, `d8fe703`, `c9c6f95`, `2c344ce`, `ec01735` | `main` |
 | 18 | 2026-11-27 | IAM Auth Flow 认证状态机一期落地、前端死循环修复与 Kafka 审计异步化 | `a732da4e`, `dddd821b`, `6fa42ca4` | `main` |
 | 17 | 2026-11-27 | 阶段四：Plateau 单一 BSR 统一命名空间、CGO 门禁与原子发布闭环 | `ba49accb`, `b08d2072`, `64590cbd`, `a73e5e53`, `d09b39a4`, `4239b3cd`, `991515a2`, `ae643308` | `main` |

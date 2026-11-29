@@ -613,3 +613,30 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 20: 外部 IdP 连接器落地与三服务文件命名整理
+<!-- trellis-session: v=2 fp=22ac0909c267f58f -->
+
+**Date**: 2026-11-29
+**Task**: 外部 IdP 连接器落地与三服务文件命名整理
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+落地动态外部 OIDC 与 GitHub OAuth 2.0 身份源连接器（Proto/OpenFGA、Ent/AES-256-GCM 密钥加密、zitadel/oidc 与 go-github 官方适配、同邮箱验密关联、无密码账号设密找回注销、Admin BFF 与 Vben 管理台、IAM 登录注册与个人中心绑定），统一三服务三层领域前缀命名与 ExternalIdentity 命名，修复管理台预设卡片标签排版并通过实机联调。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0e43475` | feat(api): add external IdP and link contracts |
+| `f2e1d56` | feat(iam): add external IdP login and account link |
+| `fb02549` | feat(admin): add external IdP BFF endpoints |
+| `addcc4c` | feat(web): add external IdP console and login UI |
+| `dac82e3` | docs(iam): document external IdP federation |
+
+### Status
+
+[OK] **Completed**
