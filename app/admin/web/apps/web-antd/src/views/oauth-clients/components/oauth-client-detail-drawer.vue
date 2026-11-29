@@ -713,10 +713,10 @@ async function jumpToServiceActorAudit() {
                   >
                     {{ formatSecretPrefixMask(sec.secretPrefix) }}
                   </code>
-                  <Tag v-if="isSecretExpired(sec)" class="m-0" color="error">
+                  <Tag v-if="isSecretExpired(sec)" class="!m-0" color="error">
                     已过期
                   </Tag>
-                  <Tag v-else class="m-0" color="success">有效</Tag>
+                  <Tag v-else class="!m-0" color="success">有效</Tag>
                 </div>
 
                 <div

@@ -1,3 +1,4 @@
+/* cspell:ignore idp */
 import {
   AdminAuditErrorReason,
   isAdminAuditErrorReason,
@@ -6,6 +7,10 @@ import {
   AdminClientErrorReason,
   isAdminClientErrorReason,
 } from '@plateau/api/plateau/admin/client/v1/client.errors';
+import {
+  AdminIdentityProviderErrorReason,
+  isAdminIdentityProviderErrorReason,
+} from '@plateau/api/plateau/admin/idp/v1/idp.errors';
 import {
   AdminUserErrorReason,
   isAdminUserErrorReason,
@@ -195,6 +200,53 @@ function resolveKnownReason(
         return baseResult(
           'static_immutable',
           '该客户端由 IAM 静态配置文件（oidc.yaml）引导托管，不支持在线修改、启停、轮换密钥或删除',
+        );
+      }
+      default: {
+        break;
+      }
+    }
+  }
+
+  if (isAdminIdentityProviderErrorReason(reason)) {
+    switch (reason) {
+      case AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS: {
+        return baseResult(
+          'already_exists',
+          '该身份提供商标识（ID）已被占用，请更换后重试',
+        );
+      }
+      case AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE: {
+        return baseResult(
+          'unavailable',
+          '下游身份或权限服务暂时不可用，当前管理会话仍有效，请稍后重试',
+        );
+      }
+      case AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH: {
+        return baseResult(
+          'etag_mismatch',
+          '身份提供商配置已被更新，已刷新最新状态，请确认后重试',
+          { shouldRefreshRecord: true },
+        );
+      }
+      case AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG: {
+        return baseResult(
+          'invalid_argument',
+          '身份提供商协议配置不符合安全规范，请检查 Issuer 地址、Client ID、密钥或权限范围',
+        );
+      }
+      case AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE: {
+        return baseResult('invalid_state', '当前身份提供商状态不支持该操作', {
+          shouldRefreshRecord: true,
+        });
+      }
+      case AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND: {
+        return baseResult(
+          'not_found',
+          action === 'delete'
+            ? '目标身份提供商不存在或已被删除'
+            : '目标身份提供商不存在，状态可能已变更',
+          { shouldRefreshRecord: true },
         );
       }
       default: {

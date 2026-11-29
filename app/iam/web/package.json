@@ -16,6 +16,7 @@
   },
   "dependencies": {
     "@cap.js/wasm": "0.0.8",
+    "@icons-pack/react-simple-icons": "^13.16.0",
     "@plateau/api": "workspace:*",
     "@servora/plateau-utils": "workspace:*",
     "@servora/proto-utils": "^0.2.0",

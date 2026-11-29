@@ -252,7 +252,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
                 {{ item.title }}
               </span>
               <Tag
-                class="m-0"
+                class="!m-0"
                 :color="form.preset === item.key ? 'blue' : 'default'"
               >
                 {{ item.badgeText }}

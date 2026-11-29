@@ -41,6 +41,7 @@ describe('useAuthStore', () => {
         GetSession: getSessionMock,
         Logout: logoutMock,
       },
+      identityProviders: {} as AdminApi['identityProviders'],
       oauthClients: {} as AdminApi['oauthClients'],
       users: {} as AdminApi['users'],
     });
@@ -58,7 +59,7 @@ describe('useAuthStore', () => {
     const p2 = authStore.ensureSession();
 
     resolveCall({
-      permissions: ['access', 'manage_users', 'expunge_users'],
+      permissions: ['access', 'manage_users', 'expunge_users', 'manage_idps'],
       user: {
         email: 'admin@plateau.local',
         profile: {
@@ -76,11 +77,13 @@ describe('useAuthStore', () => {
     expect(getSessionMock).toHaveBeenCalledTimes(1);
     expect(authStore.hasPermission('manage_users')).toBe(true);
     expect(authStore.hasPermission('expunge_users')).toBe(true);
+    expect(authStore.hasPermission('manage_idps')).toBe(true);
     expect(userStore.userInfo?.realName).toBe('Platform Admin');
     expect(accessStore.accessCodes).toEqual([
       'access',
       'manage_users',
       'expunge_users',
+      'manage_idps',
     ]);
   });
 

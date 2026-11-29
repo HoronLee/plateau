@@ -5,6 +5,9 @@
   "auth": {
     "login": "Administrator Login"
   },
+  "identityProviders": {
+    "title": "Identity Providers"
+  },
   "oauthClients": {
     "title": "OAuth Clients"
   },

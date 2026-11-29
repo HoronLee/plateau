@@ -1,5 +1,6 @@
 import { AdminAuditErrorReason } from '@plateau/api/plateau/admin/audit/v1/audit.errors';
 import { AdminClientErrorReason } from '@plateau/api/plateau/admin/client/v1/client.errors';
+import { AdminIdentityProviderErrorReason } from '@plateau/api/plateau/admin/idp/v1/idp.errors';
 import { AdminUserErrorReason } from '@plateau/api/plateau/admin/user/v1/user.errors';
 import { CrudErrorReason } from '@servora/plateau-utils/error-reasons/plateau/crud/v1/errors';
 import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
@@ -8,6 +9,7 @@ import { describe, expect, it } from 'vitest';
 
 import { buildOidcLoginUrl, createAdminApi, sanitizeReturnTo } from '../client';
 import { resolveAdminApiError } from '../errors';
+import { createIdentityProvidersApi } from '../identity-providers';
 import { createOAuthClientsApi } from '../oauth-clients';
 
 function httpError(
@@ -388,6 +390,94 @@ describe('resolveAdminApiError', () => {
       preserveSession: true,
     });
     expect(clientDownstream.message).not.toContain('pcs_super_secret');
+  });
+
+  it('maps all AdminIdentityProviderErrorReason codes while preserving session and redacting internals', () => {
+    const api = createAdminApi();
+    expect(typeof api.identityProviders.ListIdentityProviders).toBe('function');
+    expect(typeof createIdentityProvidersApi().CreateIdentityProvider).toBe(
+      'function',
+    );
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          409,
+          AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS,
+        ),
+        'create',
+      ),
+    ).toMatchObject({
+      category: 'already_exists',
+      preserveSession: true,
+      shouldRefreshRecord: false,
+    });
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          400,
+          AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG,
+        ),
+      ),
+    ).toMatchObject({
+      category: 'invalid_argument',
+      preserveSession: true,
+    });
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          409,
+          AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE,
+        ),
+      ),
+    ).toMatchObject({
+      category: 'invalid_state',
+      preserveSession: true,
+      shouldRefreshRecord: true,
+    });
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          409,
+          AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH,
+        ),
+      ),
+    ).toMatchObject({
+      category: 'etag_mismatch',
+      preserveSession: true,
+      shouldRefreshRecord: true,
+    });
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          404,
+          AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND,
+        ),
+        'delete',
+      ),
+    ).toMatchObject({
+      category: 'not_found',
+      message: '目标身份提供商不存在或已被删除',
+      preserveSession: true,
+      shouldRefreshRecord: true,
+    });
+
+    const idpDownstream = resolveAdminApiError(
+      httpError(
+        503,
+        AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE,
+        'iam grpc dial failed client_secret=upstream_secret_value',
+      ),
+    );
+    expect(idpDownstream).toMatchObject({
+      category: 'unavailable',
+      preserveSession: true,
+    });
+    expect(idpDownstream.message).not.toContain('upstream_secret_value');
   });
 
   it('redacts unknown exceptions without echoing raw message or stack', () => {

@@ -5,6 +5,9 @@
   "auth": {
     "login": "管理员登录"
   },
+  "identityProviders": {
+    "title": "身份提供商"
+  },
   "oauthClients": {
     "title": "OAuth 客户端"
   },

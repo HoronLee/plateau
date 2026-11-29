@@ -1,3 +1,4 @@
+/* cspell:ignore idps */
 import type { User } from '@plateau/api/plateau/iam/user/v1';
 
 import { computed, ref } from 'vue';
@@ -14,6 +15,17 @@ import {
   resolveAdminApiError,
   sanitizeReturnTo,
 } from '#/api';
+
+export const ADMIN_PERMISSION_CODES = [
+  'access',
+  'manage_users',
+  'expunge_users',
+  'manage_clients',
+  'manage_idps',
+  'read_audit',
+] as const;
+
+export type AdminPermissionCode = (typeof ADMIN_PERMISSION_CODES)[number];
 
 export type SessionStatus =
   | 'authenticated'

@@ -34,6 +34,7 @@ const canManageUsers = computed(() => authStore.hasPermission('manage_users'));
 const canManageClients = computed(() =>
   authStore.hasPermission('manage_clients'),
 );
+const canManageIdps = computed(() => authStore.hasPermission('manage_idps'));
 const canReadAudit = computed(() => authStore.hasPermission('read_audit'));
 
 const PERMISSION_CATALOG = [
@@ -52,6 +53,10 @@ const PERMISSION_CATALOG = [
   {
     code: 'manage_clients',
     label: 'OAuth 客户端管理（manage_clients）',
+  },
+  {
+    code: 'manage_idps',
+    label: '身份提供商管理（manage_idps）',
   },
   {
     code: 'read_audit',
@@ -97,6 +102,10 @@ function goToRecycleBin() {
 
 function goToOAuthClients() {
   router.push('/oauth-clients');
+}
+
+function goToIdentityProviders() {
+  router.push('/identity-providers');
 }
 
 function goToAuditLogs() {
@@ -221,6 +230,22 @@ function goToAuditLogs() {
             >
               <Button :disabled="!canManageClients" @click="goToOAuthClients">
                 管理 OAuth 客户端
+              </Button>
+            </Tooltip>
+          </Card>
+
+          <Card size="small" title="外部身份提供商">
+            <p class="text-muted-foreground mb-4 text-sm">
+              配置 Google、GitHub 与企业通用 OIDC
+              外部联邦登录连接器，管理自动注册策略、邮箱关联方式与加密客户端密钥。
+            </p>
+            <Tooltip
+              :title="
+                canManageIdps ? undefined : '当前账号缺少 manage_idps 权限'
+              "
+            >
+              <Button :disabled="!canManageIdps" @click="goToIdentityProviders">
+                管理身份提供商
               </Button>
             </Tooltip>
           </Card>

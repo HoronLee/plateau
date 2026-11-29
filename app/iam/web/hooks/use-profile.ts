@@ -8,6 +8,7 @@ import {
   useContext,
   useEffect,
   useMemo,
+  useRef,
   useState,
   type ReactNode,
 } from "react"
@@ -18,13 +19,18 @@ import { createIamApi } from "@/lib/iam-api"
 
 export type ProfileState =
   | { status: "loading"; user: null; message: null }
-  | { status: "ready"; user: plateauiamuserv1_User; message: null }
+  | {
+      status: "ready"
+      user: plateauiamuserv1_User
+      hasPassword: boolean
+      message: null
+    }
   | { status: "error"; user: null; message: string }
   | { status: "unauthenticated"; user: null; message: null }
 
 export interface ProfileController {
   state: ProfileState
-  reload(): void
+  reload(): Promise<void>
   setUser(user: plateauiamuserv1_User): void
 }
 
@@ -33,34 +39,52 @@ const AccountProfileContext = createContext<ProfileController | null>(null)
 function useStandaloneProfile(enabled: boolean): ProfileController {
   const router = useRouter()
   const [revision, setRevision] = useState(0)
+  const reloadResolversRef = useRef<Array<() => void>>([])
   const [state, setState] = useState<ProfileState>({
     status: "loading",
     user: null,
     message: null,
   })
 
+  const flushReloadResolvers = useCallback(() => {
+    const resolvers = reloadResolversRef.current.splice(0)
+    for (const resolve of resolvers) {
+      resolve()
+    }
+  }, [])
+
   useEffect(() => {
-    if (!enabled) return
+    if (!enabled) {
+      flushReloadResolvers()
+      return
+    }
     const controller = new AbortController()
     void createIamApi(controller.signal)
       .account.GetProfile({})
       .then(
-        ({ user }) => {
+        (response) => {
           if (controller.signal.aborted) return
           setState(
-            user
-              ? { status: "ready", user, message: null }
+            response.user
+              ? {
+                  status: "ready",
+                  user: response.user,
+                  hasPassword: Boolean(response.hasPassword),
+                  message: null,
+                }
               : {
                   status: "error",
                   user: null,
                   message: "账户资料响应不完整，请重试",
                 }
           )
+          flushReloadResolvers()
         },
         (error: unknown) => {
           if (controller.signal.aborted) return
           if (isUnauthenticated(error)) {
             setState({ status: "unauthenticated", user: null, message: null })
+            flushReloadResolvers()
             router.replace("/login/")
             return
           }
@@ -69,6 +93,7 @@ function useStandaloneProfile(enabled: boolean): ProfileController {
             user: null,
             message: requestErrorMessage(error, "无法读取账户资料，请重试"),
           })
+          flushReloadResolvers()
         }
       )
 
@@ -83,15 +108,33 @@ function useStandaloneProfile(enabled: boolean): ProfileController {
       controller.abort()
       window.removeEventListener("pageshow", handlePageShow)
     }
-  }, [enabled, router, revision])
+  }, [enabled, flushReloadResolvers, router, revision])
 
-  const reload = useCallback(() => {
-    setState({ status: "loading", user: null, message: null })
+  useEffect(() => {
+    return () => {
+      flushReloadResolvers()
+    }
+  }, [flushReloadResolvers])
+
+  const reload = useCallback((): Promise<void> => {
+    setState((current) =>
+      current.status === "ready"
+        ? current
+        : { status: "loading", user: null, message: null }
+    )
     setRevision((current) => current + 1)
+    return new Promise<void>((resolve) => {
+      reloadResolversRef.current.push(resolve)
+    })
   }, [])
 
   const setUser = useCallback((user: plateauiamuserv1_User) => {
-    setState({ status: "ready", user, message: null })
+    setState((current) => ({
+      status: "ready",
+      user,
+      hasPassword: current.status === "ready" ? current.hasPassword : false,
+      message: null,
+    }))
   }, [])
 
   return useMemo(

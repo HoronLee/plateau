@@ -1,7 +1,8 @@
 "use client"
 
+import type { ExternalIdentityProvider } from "@plateau/api/plateau/iam/authn/v1"
 import Link from "next/link"
-import { useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 
 import { AuthShell } from "@/components/auth-shell"
 import {
@@ -13,6 +14,7 @@ import {
   SubmitButton,
   TextField,
 } from "@/components/form-controls"
+import { IdpButtonGroup } from "@/components/idp-buttons"
 import { StatusMessage } from "@/components/status-message"
 import { useGuestSession } from "@/hooks/use-guest-session"
 import { useSensitiveValue } from "@/hooks/use-sensitive-value"
@@ -23,6 +25,7 @@ import {
   requestErrorMessage,
 } from "@/lib/errors"
 import { createIamApi } from "@/lib/iam-api"
+import { buildIdpLoginStartUrl, filterAutoSignupProviders } from "@/lib/idp"
 import { validateEmail, validatePassword } from "@/lib/validation"
 
 export default function RegisterPage() {
@@ -31,6 +34,11 @@ export default function RegisterPage() {
   const confirmation = useSensitiveValue()
   const { pending, run } = useSingleFlight()
   const capRef = useRef<CapVerificationHandle>(null)
+  const [providersRevision, setProvidersRevision] = useState(0)
+  const [autoSignupProviders, setAutoSignupProviders] = useState<
+    ExternalIdentityProvider[]
+  >([])
+  const [redirectingIdpId, setRedirectingIdpId] = useState<string | null>(null)
   const [email, setEmail] = useState("")
   const [name, setName] = useState("")
   const [capToken, setCapToken] = useState<string | null>(null)
@@ -42,9 +50,74 @@ export default function RegisterPage() {
     confirmation?: string
   }>({})
 
+  useEffect(() => {
+    const controller = new AbortController()
+    void createIamApi(controller.signal)
+      .authn.ListPublicIdentityProviders({})
+      .then(
+        (response) => {
+          if (controller.signal.aborted) return
+          setAutoSignupProviders(
+            filterAutoSignupProviders(response.identityProviders)
+          )
+        },
+        () => {
+          if (controller.signal.aborted) return
+          setAutoSignupProviders([])
+        }
+      )
+
+    const handlePageShow = (event: PageTransitionEvent) => {
+      if (!event.persisted) return
+      setRedirectingIdpId(null)
+      setProvidersRevision((current) => current + 1)
+    }
+    window.addEventListener("pageshow", handlePageShow)
+
+    return () => {
+      controller.abort()
+      window.removeEventListener("pageshow", handlePageShow)
+    }
+  }, [providersRevision])
+
+  async function startIdpSignup(provider: ExternalIdentityProvider) {
+    const idpId = provider.idpId?.trim()
+    if (pending || redirectingIdpId || !idpId) return
+
+    password.clear()
+    confirmation.clear()
+    setErrors({})
+    setMessage(null)
+    setRedirectingIdpId(idpId)
+
+    const result = await run((signal) =>
+      createIamApi(signal).authn.CreateAuthFlow({})
+    )
+    if (result.status === "success" && result.value.flow) {
+      const created = result.value.flow
+      if (created.state === "AUTH_FLOW_STATE_COMPLETED") {
+        window.location.replace(created.continueUrl || "/account/")
+        return
+      }
+      if (created.flowId) {
+        window.location.assign(buildIdpLoginStartUrl(idpId, created.flowId))
+        return
+      }
+    }
+
+    setRedirectingIdpId(null)
+    if (result.status === "failure") {
+      setMessage(
+        requestErrorMessage(result.error, "无法启动第三方注册流程，请稍后重试")
+      )
+    } else if (result.status === "success") {
+      setMessage("无法启动第三方注册流程，请刷新页面后重试")
+    }
+  }
+
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (pending) return
+    if (pending || redirectingIdpId) return
 
     const passwordError = validatePassword(password.current.current)
     const nextErrors = {
@@ -126,6 +199,8 @@ export default function RegisterPage() {
     )
   }
 
+  const isBusy = pending || redirectingIdpId !== null
+
   return (
     <AuthShell
       title="创建账户"
@@ -142,13 +217,25 @@ export default function RegisterPage() {
         </>
       }
     >
+      {message ? (
+        <div className="mb-5">
+          <StatusMessage tone="error">{message}</StatusMessage>
+        </div>
+      ) : null}
+      <IdpButtonGroup
+        providers={autoSignupProviders}
+        action="register"
+        dividerText="或使用邮箱注册"
+        disabled={isBusy}
+        loadingIdpId={redirectingIdpId}
+        onSelect={(provider) => void startIdpSignup(provider)}
+      />
       <form
         className="grid gap-5"
         onSubmit={submit}
         noValidate
-        aria-busy={pending}
+        aria-busy={isBusy}
       >
-        {message ? <StatusMessage tone="error">{message}</StatusMessage> : null}
         <TextField
           label="邮箱"
           name="email"
@@ -157,7 +244,7 @@ export default function RegisterPage() {
           autoComplete="email"
           value={email}
           error={errors.email}
-          disabled={pending}
+          disabled={isBusy}
           onChange={(event) => setEmail(event.target.value)}
           required
         />
@@ -166,7 +253,7 @@ export default function RegisterPage() {
           name="name"
           autoComplete="name"
           value={name}
-          disabled={pending}
+          disabled={isBusy}
           onChange={(event) => setName(event.target.value)}
         />
         <PasswordField
@@ -176,7 +263,7 @@ export default function RegisterPage() {
           value={password.value}
           error={errors.password}
           hint="使用 8 至 128 个字符"
-          disabled={pending}
+          disabled={isBusy}
           onChange={(event) => password.setValue(event.target.value)}
           required
         />
@@ -186,16 +273,16 @@ export default function RegisterPage() {
           autoComplete="new-password"
           value={confirmation.value}
           error={errors.confirmation}
-          disabled={pending}
+          disabled={isBusy}
           onChange={(event) => confirmation.setValue(event.target.value)}
           required
         />
         <CapVerification
           ref={capRef}
-          busy={pending}
+          busy={isBusy}
           onTokenChange={setCapToken}
         />
-        <SubmitButton pending={pending} disabled={!capToken}>
+        <SubmitButton pending={pending} disabled={isBusy || !capToken}>
           创建账户
         </SubmitButton>
       </form>
