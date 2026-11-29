@@ -35,6 +35,14 @@ IAM 同时支持配置文件引导客户端（`source=static`）与管理台在�
 - **动态客户端与多密钥轮换**：通过 IAM 内部 gRPC `plateau.iam.client.v1.OAuthClientService`（由 Admin BFF `/v1/admin/oauth-clients*` 代理）管理，支持 `WEB`（机密或公共）、`USER_AGENT`（SPA 强制 `none` + PKCE S256）与 `NATIVE`（允许自定义 Scheme 及 RFC 8252 本地回环动态端口回调）三类应用。机密客户端密钥采用 `pcs_` 前缀高熵随机串，库内仅存 SHA-256 摘要与前缀，单客户端最多并存 5 把密钥以支持零停机平滑轮换，且删除有效密钥时强制保留至少 1 把未过期密钥。
 - **第一方免审与第三方授权同意**：`trusted: true` 的第一方应用登录后直接签发授权码；`trusted: false` 的第三方应用在首次授权、请求新增 Scope 或携带 `prompt=consent` 时重定向至 `/consent/?request_id=<id>`，由用户确认后持久化 `oauth_consents` 并支持在个人中心 `/account/applications/` 查看与一键撤销（原子销毁授权同意及该客户端下全部活跃令牌会话）。
 
+### 外部身份提供商连接器（`IdentityProvider`）
+
+IAM 支持纯数据库动态托管的外部 OIDC 与 OAuth 2.0 身份源联邦登录与账号绑定（通过 IAM 内部 gRPC `plateau.iam.idp.v1.IdentityProviderService` 存储管理，由 Admin BFF `/v1/admin/identity-providers*` 代理）：
+
+- **三种内置模板与官方 SDK 驱动**：`GENERIC_OIDC`（标准 OIDC Discovery + JWKS）、`GOOGLE`（固定 `issuer = https://accounts.google.com`）基于 `zitadel/oidc/v3/pkg/client/rp`（PKCE S256 + `nonce`），`GITHUB` 基于 `rp.NewRelyingPartyOAuth`（`endpoints.GitHub` + PKCE S256）与官方 `github.com/google/go-github/v93/github`（`Users.Get` + `Users.ListEmails` 提取已验证主邮箱）。
+- **静态加密与安全握手**：上游 `client_secret` 经 `oidc.crypto_key_path` 32 字节主密钥 HKDF 派生子密钥做 AES-256-GCM（绑定 `idp_id` AAD）加密存储，API 只写不回显；浏览器发起 `GET /v1/iam/authn/idp/{idp_id}/start` 与回调 `GET /v1/iam/authn/idp/{idp_id}/callback` 通过短期 HKDF 加密握手 Cookie 绑定 `state`、`nonce`、`code_verifier` 及当前浏览器 SCS `auth_flow_owner` 或登录会话。
+- **自动注册、同邮箱关联与无密码账户**：连接器独立控制 `allow_auto_signup`（首次登录自动创建 `ACTIVE` 无密码用户并签发含 `"fed"` 的 `amr`）与 `email_linking_policy`（默认 `PROMPT_PASSWORD` 进入 `CONFIRM_IDP_LINK` 校验一次本地密码后关联，可选 `AUTO_LINK_VERIFIED_EMAIL`）。个人中心 `/account/security/` 支持绑定、防锁死解绑（`LAST_LOGIN_METHOD`）、无密码账户初始 `SetPassword`、邮件找回补建密码以及近期会话 + 邮箱确认注销。
+
 Cookie 默认 Secure、HttpOnly、host-only、Path=/、SameSite=Lax。IAM 保留登录引用、真实认证时间和撤销状态；SCS 管理令牌、Cookie、闲置期限和绝对期限。数据库及官方 PostgreSQL Store 共用应用拥有的连接池，表由 Ent Schema 创建。
 
 初始用户仅在不存在时创建，状态为 active 且邮箱已验证，初始密码只在首次创建时输出。初始化不写任何 IAM 或 Admin 授权关系。
@@ -48,7 +56,7 @@ Cookie 默认 Secure、HttpOnly、host-only、Path=/、SameSite=Lax。IAM 保留
 
 ## 显式授权
 
-部署模型使用 `manifests/openfga/fga.mod`。IAM 关系包含 `service:<client_id> manage_users iam:global`、独立的永久删除关系 `service:<client_id> expunge_users iam:global`（不从 `manage_users` 派生）以及 OAuth 客户端管理关系 `service:<client_id> manage_clients iam:global`；Audit 关系包含 `service:<client_id> read_events audit:global`；Admin 示例中的 `user:<id> admin admin:global` 派生 `access`、`manage_users`、`expunge_users`、`manage_clients` 与 `read_audit`。客户端注册不会产生权限。
+部署模型使用 `manifests/openfga/fga.mod`。IAM 关系包含 `service:<client_id> manage_users iam:global`、独立的永久删除关系 `service:<client_id> expunge_users iam:global`（不从 `manage_users` 派生）、OAuth 客户端管理关系 `service:<client_id> manage_clients iam:global` 以及外部身份提供商管理关系 `service:<client_id> manage_idps iam:global`；Audit 关系包含 `service:<client_id> read_events audit:global`；Admin 示例中的 `user:<id> admin admin:global` 派生 `access`、`manage_users`、`expunge_users`、`manage_clients`、`manage_idps` 与 `read_audit`。客户端注册不会产生权限。
 
 OpenFGA 采用三层分离管理：Store（`init`）、授权模型（`init` / `apply`）与平台服务静态关系元组（`sync-tuples`，读取 `manifests/openfga/tuples/platform-services.yaml`）。`openfga-init` 与 `openfga-model-apply` 保持零预设元组以保障集成测试隔离：
 
