@@ -16,8 +16,15 @@
       "url": "https://openfga.dev/docs/mcp"
     },
     "process-compose": {
-      "type": "sse",
-      "url": "http://127.0.0.1:18091/sse"
+      "type": "stdio",
+      "command": "npx",
+      "args": [
+        "-y",
+        "mcp-remote",
+        "http://127.0.0.1:18091/sse",
+        "--transport",
+        "sse-only"
+      ]
     }
   }
 }
