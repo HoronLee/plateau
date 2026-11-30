@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/servora/framework/index.md", "reason": "Servora 框架层索引与测试约定"}
+{"file": ".trellis/spec/servora/framework/transport.md", "reason": "Servora transport 客户端与服务端装配规范"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端分层规范入口"}
+{"file": ".trellis/spec/service/backend/data.md", "reason": "数据层共享资源与仓储构造规范"}
+{"file": ".trellis/spec/service/backend/server.md", "reason": "服务端传输协议装配规范"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "Servora 跨仓协同迭代规范"}

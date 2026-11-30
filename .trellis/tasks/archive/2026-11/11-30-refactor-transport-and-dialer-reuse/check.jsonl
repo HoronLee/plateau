@@ -1,0 +1,2 @@
+{"file": ".trellis/spec/servora/framework/transport.md", "reason": "核验 transport 中间件链与端点解析一致性"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "核验 GOWORK=off 与 CGO_ENABLED=0 质量门禁"}
