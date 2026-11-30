@@ -69,5 +69,5 @@ service UserService {
 
 1. 在目标公开 `.proto` 为 Service 或 RPC 添加 `plateau.security.mcp.v1` 注解，执行 `just gen`。
 2. 在 IAM `oidc.yaml` 的 `allowed_resources` 登记 `<service_public_origin>/mcp`，并在该服务配置 `jwt_authn.yaml`（`audience: "${<APP>_MCP_RESOURCE_URI:https://.../mcp}"`）。
-3. 在服务 `internal/server/server.go` 的 `ProviderSet` 注入 `jwt.NewDefault`，并在 `internal/server/mcp.go` 通过声明式 `ServerOption` 构造 `*platmcp.Server`（`platmcp.WithApp(app)`、`platmcp.WithJWTAuthn(jwtCfg, jwtAuthn)`、`platmcp.WithInstructions(...)`、`platmcp.WithMiddleware(ms...)`、`platmcp.WithOperationFilter(openfga.NewOperationFilter(...))`、`platmcp.WithServices(func(s *platmcp.Server) { ... })`）。
+3. 在服务 `internal/server/server.go` 的 `ProviderSet` 注入 `jwt.NewDefault`，并在 `internal/server/mcp.go` 通过声明式 `ServerOption` 构造 `*platmcp.Server`（`platmcp.WithApp(app)`、`platmcp.WithObservability(obs, m, log)`、`platmcp.WithJWTAuthn(jwtCfg, jwtAuthn)`、`platmcp.WithInstructions(...)`、`platmcp.WithMiddleware(...)`、`platmcp.WithOperationFilter(openfga.NewOperationFilter(...))`、`platmcp.WithServices(func(s *platmcp.Server) { ... })`）。
 4. 在 Kratos HTTP 服务注册回调中调用一行 `platmcp.RegisterHTTPServer(s, mcpSrv)`（自动挂载 `/mcp` 及两条 RFC 9728 元数据路径），并在网关路由规则放行 `Path(\`/mcp\`) || PathPrefix(\`/.well-known/\`)`。
