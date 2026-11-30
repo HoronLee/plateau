@@ -68,9 +68,7 @@ func NewServer(cfg *kafkapb.Kafka, opts ...ServerOption) (*Server, error) {
 		stopTimeout:   defaultStopTimeout,
 	}
 	for _, opt := range opts {
-		if opt != nil {
-			opt(o)
-		}
+		opt(o)
 	}
 
 	group := strings.TrimSpace(o.consumerGroup)
@@ -154,10 +152,6 @@ func NewServer(cfg *kafkapb.Kafka, opts ...ServerOption) (*Server, error) {
 // Start begins polling subscribed topics and blocks until Stop is invoked or
 // ctx is canceled.
 func (s *Server) Start(ctx context.Context) error {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
 	s.mu.Lock()
 	if s.started {
 		s.mu.Unlock()
@@ -180,10 +174,6 @@ func (s *Server) Start(ctx context.Context) error {
 // Stop halts polling, flushes buffered tail batches with an independent bounded
 // context, commits offsets for succeeded batches, and closes the client.
 func (s *Server) Stop(ctx context.Context) error {
-	if ctx == nil {
-		ctx = context.Background()
-	}
-
 	s.mu.Lock()
 	started := s.started
 	if started && s.stopCtx == nil {

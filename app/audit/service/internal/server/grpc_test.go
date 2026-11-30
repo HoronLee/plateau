@@ -140,7 +140,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 		t.Fatalf("NewEventService: %v", err)
 	}
 
-	gs := NewGRPCServer(
+	gs, err := NewGRPCServer(
 		&corepb.Server{Grpc: &corepb.Server_GRPC{Listen: &corepb.Server_Listen{Addr: new("127.0.0.1:0")}}},
 		&corepb.Observability{},
 		nil,
@@ -149,6 +149,9 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 		svc,
 		logger,
 	)
+	if err != nil {
+		t.Fatalf("NewGRPCServer: %v", err)
+	}
 
 	endpoint, err := gs.Endpoint()
 	if err != nil {
@@ -272,12 +275,15 @@ func TestHTTPServerExposesOnlyInternalOpsRoutes(t *testing.T) {
 	}
 	t.Cleanup(cleanupMtc)
 
-	hs := NewHTTPServer(
+	hs, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Addr: new("127.0.0.1:0")}}},
 		&corepb.Observability{},
 		mtc,
 		logger,
 	)
+	if err != nil {
+		t.Fatalf("NewHTTPServer: %v", err)
+	}
 
 	for _, path := range []string{"/healthz", "/readyz", "/metrics"} {
 		req := httptest.NewRequest(http.MethodGet, path, nil)

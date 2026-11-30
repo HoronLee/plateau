@@ -146,7 +146,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	iamUserRepo, cleanup7, err := data.NewIAMUserRepo(dataData)
+	iamUserRepo, err := data.NewIAMUserRepo(dataData)
 	if err != nil {
 		cleanup6()
 		cleanup5()
@@ -158,7 +158,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	adminSeedRepo, err := data.NewAdminSeedRepo(dataData)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -169,7 +168,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	seedInitializer, err := biz.NewSeedInitializer(admin, iamUserRepo, adminSeedRepo, logger)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -180,7 +178,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	authService, err := service.NewAuthService(authUsecase, seedInitializer, oidcClient, sessionManager, logger)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -191,7 +188,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	userUsecase, err := biz.NewUserUsecase(iamUserRepo, authorizer, logger)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -202,7 +198,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	userService, err := service.NewUserService(userUsecase)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -211,9 +206,8 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	iamoAuthClientRepo, cleanup8, err := data.NewIAMOAuthClientRepo(dataData)
+	iamoAuthClientRepo, err := data.NewIAMOAuthClientRepo(dataData)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -224,8 +218,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(iamoAuthClientRepo)
 	if err != nil {
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -236,8 +228,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	oAuthClientService, err := service.NewOAuthClientService(oAuthClientUsecase)
 	if err != nil {
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -246,10 +236,8 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	iamIdentityProviderRepo, cleanup9, err := data.NewIAMIdentityProviderRepo(dataData)
+	iamIdentityProviderRepo, err := data.NewIAMIdentityProviderRepo(dataData)
 	if err != nil {
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -260,9 +248,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	identityProviderUsecase, err := biz.NewIdentityProviderUsecase(iamIdentityProviderRepo)
 	if err != nil {
-		cleanup9()
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -273,9 +258,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	identityProviderService, err := service.NewIdentityProviderService(identityProviderUsecase)
 	if err != nil {
-		cleanup9()
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -284,11 +266,8 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	auditEventRepo, cleanup10, err := data.NewAuditEventRepo(dataData)
+	auditEventRepo, err := data.NewAuditEventRepo(dataData)
 	if err != nil {
-		cleanup9()
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -299,10 +278,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	auditUsecase, err := biz.NewAuditUsecase(auditEventRepo)
 	if err != nil {
-		cleanup10()
-		cleanup9()
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -313,10 +288,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	auditService, err := service.NewAuditService(auditUsecase)
 	if err != nil {
-		cleanup10()
-		cleanup9()
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -325,12 +296,8 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	authenticator, cleanup11, err := jwt.NewDefault(jwtAuthnConfig)
+	authenticator, cleanup7, err := jwt.NewDefault(jwtAuthnConfig)
 	if err != nil {
-		cleanup10()
-		cleanup9()
-		cleanup8()
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -341,10 +308,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	mcpServer, err := server.NewMCPServer(observability, app, jwtAuthnConfig, metricsMetrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, auditService, logger)
 	if err != nil {
-		cleanup11()
-		cleanup10()
-		cleanup9()
-		cleanup8()
 		cleanup7()
 		cleanup6()
 		cleanup5()
@@ -356,10 +319,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metricsMetrics, sessionManager, v, auditor, authorizer, authService, userService, oAuthClientService, identityProviderService, auditService, mcpServer, logger)
 	if err != nil {
-		cleanup11()
-		cleanup10()
-		cleanup9()
-		cleanup8()
 		cleanup7()
 		cleanup6()
 		cleanup5()
@@ -371,10 +330,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	initializer, err := startup.NewInitializer(seedInitializer)
 	if err != nil {
-		cleanup11()
-		cleanup10()
-		cleanup9()
-		cleanup8()
 		cleanup7()
 		cleanup6()
 		cleanup5()
@@ -386,10 +341,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	kratosApp := newApp(runtime, registrar, httpServer, initializer, dataData)
 	return kratosApp, func() {
-		cleanup11()
-		cleanup10()
-		cleanup9()
-		cleanup8()
 		cleanup7()
 		cleanup6()
 		cleanup5()

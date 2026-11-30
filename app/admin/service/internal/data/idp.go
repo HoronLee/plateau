@@ -11,13 +11,13 @@ type iamIdentityProviderRepo struct {
 	client iamidpv1.IdentityProviderServiceClient
 }
 
-// NewIAMIdentityProviderRepo dials iam.service via Servora's gRPC Dialer and returns biz.IAMIdentityProviderRepo with connection cleanup.
-func NewIAMIdentityProviderRepo(data *Data) (biz.IAMIdentityProviderRepo, func(), error) {
-	conn, cleanup, err := data.dialService(iamServiceName)
+// NewIAMIdentityProviderRepo dials iam.service via Servora's shared gRPC Dialer.
+func NewIAMIdentityProviderRepo(data *Data) (biz.IAMIdentityProviderRepo, error) {
+	conn, err := data.grpcDialer.Dial(context.Background(), iamServiceName)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return &iamIdentityProviderRepo{client: iamidpv1.NewIdentityProviderServiceClient(conn)}, cleanup, nil
+	return &iamIdentityProviderRepo{client: iamidpv1.NewIdentityProviderServiceClient(conn)}, nil
 }
 
 func (r *iamIdentityProviderRepo) CreateIdentityProvider(ctx context.Context, req *iamidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {

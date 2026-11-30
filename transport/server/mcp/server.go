@@ -15,6 +15,7 @@ import (
 
 	security "github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authn/jwt"
+	servoratransport "github.com/Servora-Kit/servora/transport"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/modelcontextprotocol/go-sdk/auth"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
@@ -55,9 +56,7 @@ type Server struct {
 func NewServer(opts ...ServerOption) (*Server, error) {
 	var o serverOptions
 	for _, opt := range opts {
-		if opt != nil {
-			opt(&o)
-		}
+		opt(&o)
 	}
 	if o.hasJWTAuthn && (o.jwtCfg == nil || o.jwtAuthn == nil) {
 		return nil, fmt.Errorf("mcp server: jwt config and authenticator are required")
@@ -124,7 +123,7 @@ func NewServer(opts ...ServerOption) (*Server, error) {
 		resourceHost:    resourceHost,
 		resourcePath:    resourcePath,
 		metadataPath:    metadataPath,
-		middlewares:     slices.Clone(o.middlewares),
+		middlewares:     servoratransport.ServerMiddleware(o.obs, o.metrics, log, !o.disableRateLimit, o.middlewares...),
 		operationFilter: o.operationFilter,
 		log:             log,
 		toolOperations:  make(map[string]string),

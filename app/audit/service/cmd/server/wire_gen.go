@@ -94,8 +94,20 @@ func wireApp(runtime *bootstrap.Runtime, audit *auditconfv1.Audit, clickHouse *c
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer := server.NewGRPCServer(corev1Server, observability, metricsMetrics, authenticator, authorizer, eventService, logger)
-	httpServer := server.NewHTTPServer(corev1Server, observability, metricsMetrics, logger)
+	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metricsMetrics, authenticator, authorizer, eventService, logger)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	httpServer, err := server.NewHTTPServer(corev1Server, observability, metricsMetrics, logger)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
 	kafkaServer, err := server.NewKafkaServer(kafka, audit, eventService, logger)
 	if err != nil {
 		cleanup3()

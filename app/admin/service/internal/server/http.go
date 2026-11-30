@@ -20,7 +20,6 @@ import (
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/Servora-Kit/servora/transport/server/http/health"
-	"github.com/Servora-Kit/servora/transport/server/middleware"
 	"github.com/alexedwards/scs/v2"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )
@@ -50,23 +49,16 @@ func NewHTTPServer(
 	if err != nil {
 		return nil, fmt.Errorf("admin http server: %w", err)
 	}
-	log := l.With("scope", "admin/server/http")
 
-	ms := middleware.NewChainBuilder(log).
-		WithTrace(obs.GetTrace()).
-		WithMetrics(m).
-		Build()
-	ms = append(
-		ms,
-		session.Server(sessionAuthn, security.WithRulesFuncs(adminauthpb.AuthnRules, adminuserpb.AuthnRules, adminclientpb.AuthnRules, adminidpv1.AuthnRules, adminauditpb.AuthnRules)),
-		audit.Server(auditor, security.WithRulesFuncs(adminauthpb.AuditRules, adminuserpb.AuditRules, adminclientpb.AuditRules, adminidpv1.AuditRules, adminauditpb.AuditRules)),
-		openfga.Server(authorizer, security.WithRulesFuncs(adminauthpb.AuthzRules, adminuserpb.AuthzRules, adminclientpb.AuthzRules, adminidpv1.AuthzRules, adminauditpb.AuthzRules)),
-	)
-
-	opts := []svrhttp.ServerOption{
+	return svrhttp.NewServer(
+		svrhttp.WithConfig(c.GetHttp()),
+		svrhttp.WithObservability(obs, m, l.With("scope", "admin/server/http")),
 		svrhttp.WithFilter(browserFilter),
-		svrhttp.WithMiddleware(ms...),
-		svrhttp.WithMetrics(m),
+		svrhttp.WithMiddleware(
+			session.Server(sessionAuthn, security.WithRulesFuncs(adminauthpb.AuthnRules, adminuserpb.AuthnRules, adminclientpb.AuthnRules, adminidpv1.AuthnRules, adminauditpb.AuthnRules)),
+			audit.Server(auditor, security.WithRulesFuncs(adminauthpb.AuditRules, adminuserpb.AuditRules, adminclientpb.AuditRules, adminidpv1.AuditRules, adminauditpb.AuditRules)),
+			openfga.Server(authorizer, security.WithRulesFuncs(adminauthpb.AuthzRules, adminuserpb.AuthzRules, adminclientpb.AuthzRules, adminidpv1.AuthzRules, adminauditpb.AuthzRules)),
+		),
 		svrhttp.WithHealthCheck(health.NewHandler()),
 		svrhttp.WithServices(func(s *khttp.Server) {
 			authSvc.RegisterOIDCHTTP(s, auditor)
@@ -77,10 +69,5 @@ func NewHTTPServer(
 			adminauditpb.RegisterAuditServiceHTTPServer(s, auditSvc)
 			platmcp.RegisterHTTPServer(s, mcpSrv)
 		}),
-	}
-	if c.GetHttp() != nil {
-		opts = append(opts, svrhttp.WithConfig(c.GetHttp()))
-	}
-
-	return svrhttp.NewServer(opts...), nil
+	)
 }

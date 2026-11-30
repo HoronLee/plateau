@@ -14,35 +14,23 @@ import (
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"
-	"github.com/Servora-Kit/servora/transport/server/middleware"
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
 )
 
 // NewGRPCServer creates the IAM gRPC server.
-func NewGRPCServer(c *corepb.Server, obs *corepb.Observability, m *metrics.Metrics, jwtAuthn *jwt.Authenticator, auditor audit.Auditor, authorizer *openfga.Authorizer, users *service.UserService, oauthClients *service.OAuthClientService, idps *service.IdentityProviderService, l *slog.Logger) *kgrpc.Server {
-	log := l.With("scope", "iam/server/grpc")
-
-	ms := middleware.NewChainBuilder(log).
-		WithTrace(obs.GetTrace()).
-		WithMetrics(m).
-		Build()
-	ms = append(ms,
-		jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, security.WithRulesFuncs(userpb.AuthnRules, iamclientv1.AuthnRules, iamidpv1.AuthnRules)),
-		audit.Server(auditor, security.WithRulesFuncs(userpb.AuditRules, iamclientv1.AuditRules, iamidpv1.AuditRules)),
-		openfga.Server(authorizer, security.WithRulesFuncs(userpb.AuthzRules, iamclientv1.AuthzRules, iamidpv1.AuthzRules)),
-	)
-
-	opts := []svrgrpc.ServerOption{
-		svrgrpc.WithMiddleware(ms...),
+func NewGRPCServer(c *corepb.Server, obs *corepb.Observability, m *metrics.Metrics, jwtAuthn *jwt.Authenticator, auditor audit.Auditor, authorizer *openfga.Authorizer, users *service.UserService, oauthClients *service.OAuthClientService, idps *service.IdentityProviderService, l *slog.Logger) (*kgrpc.Server, error) {
+	return svrgrpc.NewServer(
+		svrgrpc.WithConfig(c.GetGrpc()),
+		svrgrpc.WithObservability(obs, m, l.With("scope", "iam/server/grpc")),
+		svrgrpc.WithMiddleware(
+			jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, security.WithRulesFuncs(userpb.AuthnRules, iamclientv1.AuthnRules, iamidpv1.AuthnRules)),
+			audit.Server(auditor, security.WithRulesFuncs(userpb.AuditRules, iamclientv1.AuditRules, iamidpv1.AuditRules)),
+			openfga.Server(authorizer, security.WithRulesFuncs(userpb.AuthzRules, iamclientv1.AuthzRules, iamidpv1.AuthzRules)),
+		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			userpb.RegisterUserServiceServer(s, users)
 			iamclientv1.RegisterOAuthClientServiceServer(s, oauthClients)
 			iamidpv1.RegisterIdentityProviderServiceServer(s, idps)
 		}),
-	}
-	if c.GetGrpc() != nil {
-		opts = append(opts, svrgrpc.WithConfig(c.GetGrpc()))
-	}
-
-	return svrgrpc.NewServer(opts...)
+	)
 }

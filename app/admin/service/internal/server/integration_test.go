@@ -599,29 +599,25 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	iamRepo, closeIAMRepo, err := data.NewIAMUserRepo(d)
+	iamRepo, err := data.NewIAMUserRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(closeIAMRepo)
 
-	iamClientRepo, closeIAMClientRepo, err := data.NewIAMOAuthClientRepo(d)
+	iamClientRepo, err := data.NewIAMOAuthClientRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(closeIAMClientRepo)
 
-	iamIdpRepo, closeIAMIdpRepo, err := data.NewIAMIdentityProviderRepo(d)
+	iamIdpRepo, err := data.NewIAMIdentityProviderRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(closeIAMIdpRepo)
 
-	auditRepo, closeAuditRepo, err := data.NewAuditEventRepo(d)
+	auditRepo, err := data.NewAuditEventRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(closeAuditRepo)
 	seedRepo, err := data.NewAdminSeedRepo(d)
 	if err != nil {
 		t.Fatal(err)

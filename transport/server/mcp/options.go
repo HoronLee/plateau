@@ -6,12 +6,14 @@ import (
 	"context"
 	"log/slog"
 	"net/http"
+	"slices"
 	"time"
 
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	security "github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authn/jwt"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 	"github.com/modelcontextprotocol/go-sdk/auth"
@@ -49,6 +51,10 @@ type ServerOption func(*serverOptions)
 
 type serverOptions struct {
 	app              *corepb.App
+	obs              *corepb.Observability
+	metrics          *metrics.Metrics
+	logger           *slog.Logger
+	disableRateLimit bool
 	hasJWTAuthn      bool
 	jwtCfg           *jwtconfpb.JwtAuthnConfig
 	jwtAuthn         *jwt.Authenticator
@@ -59,7 +65,6 @@ type serverOptions struct {
 	middlewares      []middleware.Middleware
 	operationFilter  OperationFilterFunc
 	registrars       []Registrar
-	logger           *slog.Logger
 	instructions     string
 	clockSkew        time.Duration
 }
@@ -69,6 +74,22 @@ type serverOptions struct {
 func WithApp(app *corepb.App) ServerOption {
 	return func(o *serverOptions) {
 		o.app = app
+	}
+}
+
+// WithObservability configures tracing, metrics, and structured logging for the MCP server.
+func WithObservability(obs *corepb.Observability, m *metrics.Metrics, l *slog.Logger) ServerOption {
+	return func(o *serverOptions) {
+		o.obs = obs
+		o.metrics = m
+		o.logger = l
+	}
+}
+
+// WithoutRateLimit disables the default server rate-limiting middleware on MCP tool calls.
+func WithoutRateLimit() ServerOption {
+	return func(o *serverOptions) {
+		o.disableRateLimit = true
 	}
 }
 
@@ -110,14 +131,10 @@ func WithBearerVerifier(verify BearerVerifier) ServerOption {
 	}
 }
 
-// WithMiddleware appends Kratos server middlewares executed on every Proto tool call.
+// WithMiddleware appends business/security Kratos server middlewares executed after the standard chain.
 func WithMiddleware(mw ...middleware.Middleware) ServerOption {
 	return func(o *serverOptions) {
-		for _, m := range mw {
-			if m != nil {
-				o.middlewares = append(o.middlewares, m)
-			}
-		}
+		o.middlewares = slices.Clone(mw)
 	}
 }
 
@@ -131,18 +148,7 @@ func WithOperationFilter(fn OperationFilterFunc) ServerOption {
 // WithServices registers generated MCP service bindings or custom tools during NewServer.
 func WithServices(registrars ...Registrar) ServerOption {
 	return func(o *serverOptions) {
-		for _, r := range registrars {
-			if r != nil {
-				o.registrars = append(o.registrars, r)
-			}
-		}
-	}
-}
-
-// WithLogger sets the structured logger used by the MCP server and HTTP handler.
-func WithLogger(logger *slog.Logger) ServerOption {
-	return func(o *serverOptions) {
-		o.logger = logger
+		o.registrars = slices.Clone(registrars)
 	}
 }
 

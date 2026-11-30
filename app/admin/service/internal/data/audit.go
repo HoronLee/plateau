@@ -13,13 +13,13 @@ type auditEventRepo struct {
 	client auditeventpb.EventServiceClient
 }
 
-// NewAuditEventRepo dials audit.service via Servora's shared gRPC Dialer and returns biz.AuditEventRepo with cleanup.
-func NewAuditEventRepo(data *Data) (biz.AuditEventRepo, func(), error) {
-	conn, cleanup, err := data.dialService(auditServiceName)
+// NewAuditEventRepo dials audit.service via Servora's shared gRPC Dialer.
+func NewAuditEventRepo(data *Data) (biz.AuditEventRepo, error) {
+	conn, err := data.grpcDialer.Dial(context.Background(), auditServiceName)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return &auditEventRepo{client: auditeventpb.NewEventServiceClient(conn)}, cleanup, nil
+	return &auditEventRepo{client: auditeventpb.NewEventServiceClient(conn)}, nil
 }
 
 func (r *auditEventRepo) ListEvents(ctx context.Context, req *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {

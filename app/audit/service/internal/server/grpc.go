@@ -11,7 +11,6 @@ import (
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"
-	"github.com/Servora-Kit/servora/transport/server/middleware"
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
 )
 
@@ -24,26 +23,16 @@ func NewGRPCServer(
 	authorizer *openfga.Authorizer,
 	events *service.EventService,
 	l *slog.Logger,
-) *kgrpc.Server {
-	log := l.With("scope", "audit/server/grpc")
-
-	ms := middleware.NewChainBuilder(log).
-		WithTrace(obs.GetTrace()).
-		WithMetrics(m).
-		Build()
-	ms = append(ms,
-		jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, security.WithRulesFuncs(auditeventpb.AuthnRules)),
-		openfga.Server(authorizer, security.WithRulesFuncs(auditeventpb.AuthzRules)),
-	)
-
-	opts := []svrgrpc.ServerOption{
-		svrgrpc.WithMiddleware(ms...),
+) (*kgrpc.Server, error) {
+	return svrgrpc.NewServer(
+		svrgrpc.WithConfig(c.GetGrpc()),
+		svrgrpc.WithObservability(obs, m, l.With("scope", "audit/server/grpc")),
+		svrgrpc.WithMiddleware(
+			jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, security.WithRulesFuncs(auditeventpb.AuthnRules)),
+			openfga.Server(authorizer, security.WithRulesFuncs(auditeventpb.AuthzRules)),
+		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			auditeventpb.RegisterEventServiceServer(s, events)
 		}),
-	}
-	if c.GetGrpc() != nil {
-		opts = append(opts, svrgrpc.WithConfig(c.GetGrpc()))
-	}
-	return svrgrpc.NewServer(opts...)
+	)
 }

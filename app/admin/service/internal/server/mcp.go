@@ -17,7 +17,6 @@ import (
 	platmcp "github.com/Servora-Kit/plateau/transport/server/mcp"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
-	"github.com/Servora-Kit/servora/transport/server/middleware"
 )
 
 // TODO: adminMCPInstructions 常量是否有更好的声明方式
@@ -45,26 +44,18 @@ func NewMCPServer(
 	auditSvc *service.AuditService,
 	l *slog.Logger,
 ) (*platmcp.Server, error) {
-	log := l.With("scope", "admin/server/mcp")
 	authzRules := security.WithRulesFuncs(adminuserpb.AuthzRules, adminclientpb.AuthzRules, adminidpv1.AuthzRules, adminauditpb.AuthzRules)
 	auditRules := security.WithRulesFuncs(adminuserpb.AuditRules, adminclientpb.AuditRules, adminidpv1.AuditRules, adminauditpb.AuditRules)
 
-	ms := middleware.NewChainBuilder(log).
-		WithTrace(obs.GetTrace()).
-		WithMetrics(m).
-		Build()
-	ms = append(
-		ms,
-		audit.Server(auditor, auditRules),
-		openfga.Server(authorizer, authzRules),
-	)
-
 	srv, err := platmcp.NewServer(
 		platmcp.WithApp(app),
+		platmcp.WithObservability(obs, m, l.With("scope", "admin/server/mcp")),
 		platmcp.WithJWTAuthn(jwtCfg, jwtAuthn),
 		platmcp.WithInstructions(adminMCPInstructions),
-		platmcp.WithLogger(log),
-		platmcp.WithMiddleware(ms...),
+		platmcp.WithMiddleware(
+			audit.Server(auditor, auditRules),
+			openfga.Server(authorizer, authzRules),
+		),
 		platmcp.WithOperationFilter(openfga.NewOperationFilter(authorizer, authzRules)),
 		platmcp.WithServices(func(s *platmcp.Server) {
 			adminuserpb.RegisterUserServiceMCPServer(s, userSvc)

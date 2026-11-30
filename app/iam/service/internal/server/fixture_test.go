@@ -212,7 +212,8 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 	check(t, err)
 	web.Config.Handler = httpServer
 	web.Start()
-	grpcServer := NewGRPCServer(serverConfig, nil, nil, serviceAuthn, auditor, authorizer, userService, oauthClientService, idpService, logger)
+	grpcServer, err := NewGRPCServer(serverConfig, nil, nil, serviceAuthn, auditor, authorizer, userService, oauthClientService, idpService, logger)
+	check(t, err)
 	email := "alice@example.com"
 	hash, err := password.Hash(testPassword)
 	check(t, err)

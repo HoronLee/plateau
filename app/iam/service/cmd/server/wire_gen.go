@@ -386,7 +386,16 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer := server.NewGRPCServer(corev1Server, observability, metricsMetrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, logger)
+	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metricsMetrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, logger)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
 	sessionUsecase, err := biz.NewSessionUsecase(userRepo, sessionRepo)
 	if err != nil {
 		cleanup6()

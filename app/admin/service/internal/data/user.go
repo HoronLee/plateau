@@ -13,13 +13,13 @@ type iamUserRepo struct {
 	client userpb.UserServiceClient
 }
 
-// NewIAMUserRepo dials iam.service via Servora's gRPC Dialer and returns biz.IAMUserRepo with connection cleanup.
-func NewIAMUserRepo(data *Data) (biz.IAMUserRepo, func(), error) {
-	conn, cleanup, err := data.dialService(iamServiceName)
+// NewIAMUserRepo dials iam.service via Servora's shared gRPC Dialer.
+func NewIAMUserRepo(data *Data) (biz.IAMUserRepo, error) {
+	conn, err := data.grpcDialer.Dial(context.Background(), iamServiceName)
 	if err != nil {
-		return nil, nil, err
+		return nil, err
 	}
-	return &iamUserRepo{client: userpb.NewUserServiceClient(conn)}, cleanup, nil
+	return &iamUserRepo{client: userpb.NewUserServiceClient(conn)}, nil
 }
 
 func (r *iamUserRepo) ListUsers(ctx context.Context, req *userpb.ListUsersRequest) (*userpb.ListUsersResponse, error) {

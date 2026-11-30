@@ -6,6 +6,8 @@ import (
 	"crypto/rsa"
 	"encoding/json"
 	"fmt"
+	"io"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -278,6 +280,8 @@ func TestServerToolsListFilteringAndProtoToolExecution(t *testing.T) {
 			Name:    "plateau-demo",
 			Version: "0.1.0",
 		}),
+		platmcp.WithObservability(&corepb.Observability{}, nil, slog.New(slog.NewTextHandler(io.Discard, nil))),
+		platmcp.WithoutRateLimit(),
 		platmcp.WithResourceMetadata(&oauthex.ProtectedResourceMetadata{
 			Resource:             httpSrv.URL + "/mcp",
 			AuthorizationServers: []string{"http://127.0.0.1:10000"},
