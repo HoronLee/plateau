@@ -640,3 +640,30 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 21: MCP 平台工具包与 Admin 试点落地
+<!-- trellis-session: v=2 fp=19456bfe4974a742 -->
+
+**Date**: 2026-11-30
+**Task**: MCP 平台工具包与 Admin 试点落地
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+落地平台级 Streamable HTTP MCP 服务端、protoc-gen-plateau-mcp 与 CRUD 资源类型常量生成、IAM CIMD 及 RFC 8707 资源受众令牌与审计 client_id、transport/errors 跨服务错误映射、本地 smallstep HTTPS 网关及 Admin 全量 MCP 工具试点
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `9e2d644d` | feat(transport): add MCP server and error mapper |
+| `5c7599fb` | feat(api): add MCP contracts and CRUD type consts |
+| `d0196471` | feat(iam): add CIMD and RFC 8707 resource tokens |
+| `068febea` | feat(admin): add MCP endpoint and error mapping |
+| `b7295dd1` | chore(dev): add local TLS gateway and MCP docs |
+
+### Status
+
+[OK] **Completed**
