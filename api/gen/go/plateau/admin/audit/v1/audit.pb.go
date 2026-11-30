@@ -11,6 +11,7 @@ import (
 	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -129,21 +130,30 @@ func (x *GetEventRequest) GetName() string {
 }
 
 type ListEventsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	StartTime     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
-	EndTime       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	Category      v1.AuditCategory       `protobuf:"varint,3,opt,name=category,proto3,enum=plateau.security.audit.v1.AuditCategory" json:"category,omitempty"`
-	Service       string                 `protobuf:"bytes,4,opt,name=service,proto3" json:"service,omitempty"`
-	EventType     string                 `protobuf:"bytes,5,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"`
-	Operation     string                 `protobuf:"bytes,6,opt,name=operation,proto3" json:"operation,omitempty"`
-	ActorType     string                 `protobuf:"bytes,7,opt,name=actor_type,json=actorType,proto3" json:"actor_type,omitempty"`
-	ActorId       string                 `protobuf:"bytes,8,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	ResourceType  string                 `protobuf:"bytes,9,opt,name=resource_type,json=resourceType,proto3" json:"resource_type,omitempty"`
-	ResourceName  string                 `protobuf:"bytes,10,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
-	Success       *bool                  `protobuf:"varint,11,opt,name=success,proto3,oneof" json:"success,omitempty"`
-	TraceId       string                 `protobuf:"bytes,12,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
-	PageSize      int32                  `protobuf:"varint,13,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,14,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	StartTime *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	Category  v1.AuditCategory       `protobuf:"varint,3,opt,name=category,proto3,enum=plateau.security.audit.v1.AuditCategory" json:"category,omitempty"`
+	// Exact producer service identifier (e.g. "//admin.service", "//iam.service").
+	Service string `protobuf:"bytes,4,opt,name=service,proto3" json:"service,omitempty"`
+	// Exact CloudEvents type (e.g. "plateau.audit.rpc.v1").
+	EventType string `protobuf:"bytes,5,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"`
+	// Exact RPC operation or HTTP route subject (e.g. "/plateau.admin.user.v1.UserService/SetUserPassword").
+	Operation string `protobuf:"bytes,6,opt,name=operation,proto3" json:"operation,omitempty"`
+	// Exact actor type ("human", "service", or "anonymous").
+	ActorType string `protobuf:"bytes,7,opt,name=actor_type,json=actorType,proto3" json:"actor_type,omitempty"`
+	// Exact actor identifier (e.g. user UUIDv7).
+	ActorId string `protobuf:"bytes,8,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
+	// Exact AIP resource type (e.g. "iam.plateau.dev/User").
+	ResourceType string `protobuf:"bytes,9,opt,name=resource_type,json=resourceType,proto3" json:"resource_type,omitempty"`
+	// Exact canonical resource name (e.g. "users/{user}").
+	ResourceName string `protobuf:"bytes,10,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
+	Success      *bool  `protobuf:"varint,11,opt,name=success,proto3,oneof" json:"success,omitempty"`
+	TraceId      string `protobuf:"bytes,12,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
+	PageSize     int32  `protobuf:"varint,13,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken    string `protobuf:"bytes,14,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// Exact OAuth 2.1 client_id or CIMD metadata URL.
+	ClientId      string `protobuf:"bytes,15,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -272,6 +282,13 @@ func (x *ListEventsRequest) GetPageSize() int32 {
 func (x *ListEventsRequest) GetPageToken() string {
 	if x != nil {
 		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListEventsRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
 	}
 	return ""
 }
@@ -412,10 +429,10 @@ var File_plateau_admin_audit_v1_audit_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_audit_v1_audit_proto_rawDesc = "" +
 	"\n" +
-	"\"plateau/admin/audit/v1/audit.proto\x12\x16plateau.admin.audit.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"plateau/audit/event/v1/event.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"G\n" +
+	"\"plateau/admin/audit/v1/audit.proto\x12\x16plateau.admin.audit.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"plateau/audit/event/v1/event.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"G\n" +
 	"\x0fGetEventRequest\x124\n" +
 	"\x04name\x18\x01 \x01(\tB \xe2A\x01\x02\xfaA\x19\n" +
-	"\x17audit.plateau.dev/EventR\x04name\"\xfc\x04\n" +
+	"\x17audit.plateau.dev/EventR\x04name\"\x9f\x05\n" +
 	"\x11ListEventsRequest\x12?\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\tstartTime\x12;\n" +
@@ -435,7 +452,8 @@ const file_plateau_admin_audit_v1_audit_proto_rawDesc = "" +
 	"\btrace_id\x18\f \x01(\tB\x04\xe2A\x01\x01R\atraceId\x12!\n" +
 	"\tpage_size\x18\r \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
-	"page_token\x18\x0e \x01(\tB\x04\xe2A\x01\x01R\tpageTokenB\n" +
+	"page_token\x18\x0e \x01(\tB\x04\xe2A\x01\x01R\tpageToken\x12!\n" +
+	"\tclient_id\x18\x0f \x01(\tB\x04\xe2A\x01\x01R\bclientIdB\n" +
 	"\n" +
 	"\b_success\"s\n" +
 	"\x12ListEventsResponse\x125\n" +
@@ -449,13 +467,13 @@ const file_plateau_admin_audit_v1_audit_proto_rawDesc = "" +
 	"(ADMIN_AUDIT_ERROR_REASON_EVENT_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x124\n" +
 	")ADMIN_AUDIT_ERROR_REASON_INVALID_ARGUMENT\x10\x02\x1a\x05\xa8\xd4\x18\x90\x03\x126\n" +
 	"+ADMIN_AUDIT_ERROR_REASON_INVALID_PAGE_TOKEN\x10\x03\x1a\x05\xa8\xd4\x18\x90\x03\x12:\n" +
-	"/ADMIN_AUDIT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xed\x03\n" +
+	"/ADMIN_AUDIT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xf3\x03\n" +
 	"\fAuditService\x12\x9a\x01\n" +
 	"\n" +
 	"ListEvents\x12).plateau.admin.audit.v1.ListEventsRequest\x1a*.plateau.admin.audit.v1.ListEventsResponse\"5\xdaA\x14page_size,page_token\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/admin/audit/events\x12\x82\x01\n" +
 	"\bGetEvent\x12'.plateau.admin.audit.v1.GetEventRequest\x1a\x1d.plateau.audit.event.v1.Event\".\xdaA\x04name\x82\xd3\xe4\x93\x02!\x12\x1f/v1/admin/audit/{name=events/*}\x12\x8b\x01\n" +
-	"\fListServices\x12+.plateau.admin.audit.v1.ListServicesRequest\x1a,.plateau.admin.audit.v1.ListServicesResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/admin/audit/services\x1a-\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x1d\b\x02\x12\n" +
-	"read_audit\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1;adminauditv1b\x06proto3"
+	"\fListServices\x12+.plateau.admin.audit.v1.ListServicesRequest\x1a,.plateau.admin.audit.v1.ListServicesResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/admin/audit/services\x1a3\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x1d\b\x02\x12\n" +
+	"read_audit\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1;adminauditv1b\x06proto3"
 
 var (
 	file_plateau_admin_audit_v1_audit_proto_rawDescOnce sync.Once

@@ -125,6 +125,8 @@ func (m *Event) validate(all bool) error {
 
 	// no validation rules for DetailJson
 
+	// no validation rules for ClientId
+
 	if len(errors) > 0 {
 		return EventMultiError(errors)
 	}
@@ -405,6 +407,8 @@ func (m *ListEventsRequest) validate(all bool) error {
 	// no validation rules for PageSize
 
 	// no validation rules for PageToken
+
+	// no validation rules for ClientId
 
 	if m.Success != nil {
 		// no validation rules for Success

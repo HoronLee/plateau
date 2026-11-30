@@ -60,6 +60,10 @@ func (m *OIDC) Apply() error {
 	if m.AuthRequestTtl == nil {
 		m.AuthRequestTtl = durationpb.New(1800000000000)
 	}
+	if m.CimdEnabled == nil {
+		value := true
+		m.CimdEnabled = &value
+	}
 	for i, v := range m.Clients {
 		if v == nil {
 			return fmt.Errorf("%s[%d]: nil message", "clients", i)

@@ -243,6 +243,8 @@ func (m *ListEventsRequest) validate(all bool) error {
 
 	// no validation rules for PageToken
 
+	// no validation rules for ClientId
+
 	if m.Success != nil {
 		// no validation rules for Success
 	}

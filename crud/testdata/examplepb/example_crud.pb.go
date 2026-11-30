@@ -9,6 +9,9 @@ import (
 	strings "strings"
 )
 
+// UserResourceType is the canonical AIP resource type for User.
+const UserResourceType = "example.servora.dev/User"
+
 // UserCRUDDescriptor returns the official protobuf descriptor for User.
 func UserCRUDDescriptor() protoreflect.MessageDescriptor {
 	return (&User{}).ProtoReflect().Descriptor()

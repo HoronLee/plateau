@@ -14,12 +14,15 @@ export type AdminIdentityProviderErrorReason =
   | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND'
   | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_UNSPECIFIED';
 export type ListIdentityProvidersRequest = {
+  // AIP-160 filter using snake_case paths: idp_id, template (unquoted IdentityProviderTemplate), status (unquoted IdentityProviderStatus), display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy (unquoted EmailLinkingPolicy), create_time, update_time. String fields accept "*" edge wildcards with = or !=.
   //
   // Behaviors: OPTIONAL
   filter?: string;
+  // Populate total_size count in response when true.
   //
   // Behaviors: OPTIONAL
   includeTotal?: boolean;
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): template, status, display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy, create_time, update_time.
   //
   // Behaviors: OPTIONAL
   orderBy?: string;
@@ -130,18 +133,22 @@ export type GetIdentityProviderRequest = {
 };
 
 export type CreateIdentityProviderRequest = {
+  // Identity provider configuration; template, displayName, clientId, and clientSecret are required on creation.
   //
   // Behaviors: REQUIRED
   identityProvider?: plateauiamidpv1_IdentityProvider;
+  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
   //
   // Behaviors: OPTIONAL
   identityProviderId?: string;
 };
 
 export type UpdateIdentityProviderRequest = {
+  // Target identity provider carrying name ("identityProviders/{identity_provider}"), current etag, and mutable fields (set clientSecret only when rotating secret).
   //
   // Behaviors: REQUIRED
   identityProvider?: plateauiamidpv1_IdentityProvider;
+  // Optional explicit field mask in lowerCamelCase (e.g. "displayName,allowAutoSignup,clientSecret"); omitted mask updates explicitly set mutable fields.
   //
   // Behaviors: OPTIONAL
   updateMask?: wellKnownFieldMask;

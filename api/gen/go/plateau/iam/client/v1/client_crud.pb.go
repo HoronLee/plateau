@@ -9,6 +9,9 @@ import (
 	strings "strings"
 )
 
+// OAuthClientResourceType is the canonical AIP resource type for OAuthClient.
+const OAuthClientResourceType = "iam.plateau.dev/OAuthClient"
+
 // OAuthClientCRUDDescriptor returns the official protobuf descriptor for OAuthClient.
 func OAuthClientCRUDDescriptor() protoreflect.MessageDescriptor {
 	return (&OAuthClient{}).ProtoReflect().Descriptor()

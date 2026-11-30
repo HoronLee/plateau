@@ -9,6 +9,7 @@ import (
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	authzpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	mcppb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
 	redactv3 "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	proto "google.golang.org/protobuf/proto"
@@ -26,6 +27,7 @@ var _ iamuserv1.UserProfile
 var _ auditpb.AuditRule
 var _ authnpb.AuthnRule
 var _ authzpb.AuthzRule
+var _ mcppb.ToolRule
 var _ redactv3.FieldRules
 
 // Redact returns a redacted representation without mutating x.

@@ -14,6 +14,7 @@ import "plateau/iam/client/v1/client.proto";
 import "plateau/security/audit/v1/annotations.proto";
 import "plateau/security/authn/v1/annotations.proto";
 import "plateau/security/authz/v1/annotations.proto";
+import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 import "servora/redact/v3/redact.proto";
 
@@ -32,6 +33,7 @@ service OAuthClientService {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
+  option (plateau.security.mcp.v1.service_default) = {mode: MCP_MODE_ENABLED};
 
   // ListOAuthClients 分页查询静态与动态 OAuth 客户端。
   rpc ListOAuthClients(ListOAuthClientsRequest) returns (ListOAuthClientsResponse) {
@@ -63,6 +65,10 @@ service OAuthClientService {
       body: "oauth_client"
     };
     option (google.api.method_signature) = "oauth_client,update_mask";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
   }
 
   // DisableOAuthClient 禁用动态 OAuth 客户端并撤销其活跃令牌与在途流程。
@@ -72,6 +78,10 @@ service OAuthClientService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 
   // EnableOAuthClient 重新启用已禁用的动态 OAuth 客户端。
@@ -81,12 +91,20 @@ service OAuthClientService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
   }
 
   // DeleteOAuthClient 永久删除动态 OAuth 客户端并级联清理其密钥、授权记录与活跃会话。
   rpc DeleteOAuthClient(DeleteOAuthClientRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/admin/{name=oauthClients/*}"};
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 
   // CreateOAuthClientSecret 为机密动态客户端新增一把密钥并一次性返回明文。
@@ -102,6 +120,10 @@ service OAuthClientService {
   rpc DeleteOAuthClientSecret(DeleteOAuthClientSecretRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/admin/{name=oauthClients/*}/secrets/{secret_id}"};
     option (google.api.method_signature) = "name,secret_id";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 }
 
@@ -124,8 +146,11 @@ enum AdminClientErrorReason {
 message ListOAuthClientsRequest {
   int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
   string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  // AIP-160 filter using snake_case paths: client_id, source (unquoted ClientSource), status (unquoted ClientStatus), display_name, description, logo_uri, application_type (unquoted ApplicationType), token_endpoint_auth_method (unquoted TokenEndpointAuthMethod), trusted, create_time, update_time. String fields accept "*" edge wildcards with = or !=.
   string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): client_id, source, status, display_name, description, logo_uri, application_type, token_endpoint_auth_method, trusted, create_time, update_time.
   string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Populate total_size count in response when true.
   bool include_total = 5 [(google.api.field_behavior) = OPTIONAL];
 }
 
@@ -158,7 +183,9 @@ message CreateOAuthClientResponse {
 }
 
 message UpdateOAuthClientRequest {
+  // Target dynamic OAuth client carrying name ("oauthClients/{oauth_client}"), current etag, and mutable fields.
   plateau.iam.client.v1.OAuthClient oauth_client = 1 [(google.api.field_behavior) = REQUIRED];
+  // Optional explicit field mask in lowerCamelCase (e.g. "displayName,redirectUris"); omitted mask updates explicitly set mutable fields.
   google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
 }
 

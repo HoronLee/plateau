@@ -18,21 +18,29 @@ export type GetEventRequest = {
 };
 
 export type ListEventsRequest = {
+  // Exact actor identifier (e.g. user UUIDv7).
   //
   // Behaviors: OPTIONAL
   actorId?: string;
+  // Exact actor type ("human", "service", or "anonymous").
   //
   // Behaviors: OPTIONAL
   actorType?: string;
   //
   // Behaviors: OPTIONAL
   category?: plateausecurityauditv1_AuditCategory;
+  // Exact OAuth 2.1 client_id or CIMD metadata URL.
+  //
+  // Behaviors: OPTIONAL
+  clientId?: string;
   //
   // Behaviors: OPTIONAL
   endTime?: wellKnownTimestamp;
+  // Exact CloudEvents type (e.g. "plateau.audit.rpc.v1").
   //
   // Behaviors: OPTIONAL
   eventType?: string;
+  // Exact RPC operation or HTTP route subject (e.g. "/plateau.admin.user.v1.UserService/SetUserPassword").
   //
   // Behaviors: OPTIONAL
   operation?: string;
@@ -42,12 +50,15 @@ export type ListEventsRequest = {
   //
   // Behaviors: OPTIONAL
   pageToken?: string;
+  // Exact canonical resource name (e.g. "users/{user}").
   //
   // Behaviors: OPTIONAL
   resourceName?: string;
+  // Exact AIP resource type (e.g. "iam.plateau.dev/User").
   //
   // Behaviors: OPTIONAL
   resourceType?: string;
+  // Exact producer service identifier (e.g. "//admin.service", "//iam.service").
   //
   // Behaviors: OPTIONAL
   service?: string;
@@ -89,6 +100,9 @@ export type plateauauditeventv1_Event = {
   //
   // Behaviors: OUTPUT_ONLY
   category?: plateausecurityauditv1_AuditCategory;
+  //
+  // Behaviors: OUTPUT_ONLY
+  clientId?: string;
   //
   // Behaviors: OUTPUT_ONLY
   clientIp?: string;
@@ -239,6 +253,11 @@ export function createAuditServiceClient(
       if (request.pageToken !== undefined && request.pageToken !== null) {
         queryParams.push(
           `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.clientId !== undefined && request.clientId !== null) {
+        queryParams.push(
+          `clientId=${encodeURIComponent(request.clientId.toString())}`,
         );
       }
       let uri = path;

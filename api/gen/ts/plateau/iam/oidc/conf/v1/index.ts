@@ -3,7 +3,11 @@
 
 // OIDC configures the Plateau IAM OpenID Provider.
 export type OIDC = {
+  // RFC 8707 target resource URIs permitted by this authorization server.
+  allowedResources?: string[];
   authRequestTtl?: wellKnownDuration;
+  // Enables OAuth Client ID Metadata Documents (CIMD) for external public clients.
+  cimdEnabled?: boolean;
   // 静态应用注册；允许的用户或机器流程由各客户端的授权类型决定。
   clients?: OAuthClient[];
   // Stable zitadel/oidc provider crypto-key path, distinct from signing and TLS keys.

@@ -16,7 +16,7 @@ import {
   ResourceNameError,
   rawFilterValue,
 } from "@servora/plateau-utils/crud";
-import { UserName } from "./fixtures/example.crud.ts";
+import { UserName, UserResourceType } from "./fixtures/example.crud.ts";
 
 interface ResourceNameVectors {
   valid: Array<{ name: string; tenant: string; user: string }>;
@@ -217,6 +217,7 @@ test("pager helpers clone requests and terminate on an empty token", () => {
 });
 
 test("generated UserName matches the shared Go/TypeScript vectors", () => {
+  assert.equal(UserResourceType, "example.servora.dev/User");
   for (const vector of nameVectors.valid) {
     assert.deepEqual(UserName.parse(vector.name), {
       tenant: vector.tenant,

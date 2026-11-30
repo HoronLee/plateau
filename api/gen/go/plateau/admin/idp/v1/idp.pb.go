@@ -12,6 +12,7 @@ import (
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -93,12 +94,15 @@ func (AdminIdentityProviderErrorReason) EnumDescriptor() ([]byte, []int) {
 }
 
 type ListIdentityProvidersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	Filter        string                 `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
-	OrderBy       string                 `protobuf:"bytes,4,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
-	IncludeTotal  bool                   `protobuf:"varint,5,opt,name=include_total,json=includeTotal,proto3" json:"include_total,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	PageSize  int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// AIP-160 filter using snake_case paths: idp_id, template (unquoted IdentityProviderTemplate), status (unquoted IdentityProviderStatus), display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy (unquoted EmailLinkingPolicy), create_time, update_time. String fields accept "*" edge wildcards with = or !=.
+	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
+	// Comma-separated snake_case sort terms (e.g. "create_time desc"): template, status, display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy, create_time, update_time.
+	OrderBy string `protobuf:"bytes,4,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
+	// Populate total_size count in response when true.
+	IncludeTotal  bool `protobuf:"varint,5,opt,name=include_total,json=includeTotal,proto3" json:"include_total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,11 +277,13 @@ func (x *GetIdentityProviderRequest) GetName() string {
 }
 
 type CreateIdentityProviderRequest struct {
-	state              protoimpl.MessageState `protogen:"open.v1"`
-	IdentityProviderId string                 `protobuf:"bytes,1,opt,name=identity_provider_id,json=identityProviderId,proto3" json:"identity_provider_id,omitempty"`
-	IdentityProvider   *v1.IdentityProvider   `protobuf:"bytes,2,opt,name=identity_provider,json=identityProvider,proto3" json:"identity_provider,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
+	IdentityProviderId string `protobuf:"bytes,1,opt,name=identity_provider_id,json=identityProviderId,proto3" json:"identity_provider_id,omitempty"`
+	// Identity provider configuration; template, displayName, clientId, and clientSecret are required on creation.
+	IdentityProvider *v1.IdentityProvider `protobuf:"bytes,2,opt,name=identity_provider,json=identityProvider,proto3" json:"identity_provider,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *CreateIdentityProviderRequest) Reset() {
@@ -325,11 +331,13 @@ func (x *CreateIdentityProviderRequest) GetIdentityProvider() *v1.IdentityProvid
 }
 
 type UpdateIdentityProviderRequest struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	IdentityProvider *v1.IdentityProvider   `protobuf:"bytes,1,opt,name=identity_provider,json=identityProvider,proto3" json:"identity_provider,omitempty"`
-	UpdateMask       *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Target identity provider carrying name ("identityProviders/{identity_provider}"), current etag, and mutable fields (set clientSecret only when rotating secret).
+	IdentityProvider *v1.IdentityProvider `protobuf:"bytes,1,opt,name=identity_provider,json=identityProvider,proto3" json:"identity_provider,omitempty"`
+	// Optional explicit field mask in lowerCamelCase (e.g. "displayName,allowAutoSignup,clientSecret"); omitted mask updates explicitly set mutable fields.
+	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *UpdateIdentityProviderRequest) Reset() {
@@ -536,7 +544,7 @@ var File_plateau_admin_idp_v1_idp_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_idp_v1_idp_proto_rawDesc = "" +
 	"\n" +
-	"\x1eplateau/admin/idp/v1/idp.proto\x12\x14plateau.admin.idp.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1cplateau/iam/idp/v1/idp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xd0\x01\n" +
+	"\x1eplateau/admin/idp/v1/idp.proto\x12\x14plateau.admin.idp.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1cplateau/iam/idp/v1/idp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xd0\x01\n" +
 	"\x1cListIdentityProvidersRequest\x12!\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
@@ -579,15 +587,15 @@ const file_plateau_admin_idp_v1_idp_proto_rawDesc = "" +
 	"3ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG\x10\x03\x1a\x05\xa8\xd4\x18\x90\x03\x12=\n" +
 	"2ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE\x10\x04\x1a\x05\xa8\xd4\x18\x99\x03\x12=\n" +
 	"2ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH\x10\x05\x1a\x05\xa8\xd4\x18\x99\x03\x12F\n" +
-	";ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\x06\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\x87\v\n" +
+	";ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\x06\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xad\v\n" +
 	"\x17IdentityProviderService\x12\xd3\x01\n" +
 	"\x15ListIdentityProviders\x122.plateau.admin.idp.v1.ListIdentityProvidersRequest\x1a3.plateau.admin.idp.v1.ListIdentityProvidersResponse\"Q\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/admin/identity-providers\x12\xa8\x01\n" +
 	"\x13GetIdentityProvider\x120.plateau.admin.idp.v1.GetIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"9\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02&\x12$/v1/admin/{name=identityProviders/*}\x12\xc5\x01\n" +
-	"\x16CreateIdentityProvider\x123.plateau.admin.idp.v1.CreateIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"P\xdaA&identity_provider,identity_provider_id\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/admin/identity-providers\x12\xe6\x01\n" +
-	"\x16UpdateIdentityProvider\x123.plateau.admin.idp.v1.UpdateIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"q\xdaA\x1didentity_provider,update_mask\x82\xd3\xe4\x93\x02K:\x11identity_provider26/v1/admin/{identity_provider.name=identityProviders/*}\x12\xb5\x01\n" +
-	"\x17DisableIdentityProvider\x124.plateau.admin.idp.v1.DisableIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\">\xdaA\x04name\x82\xd3\xe4\x93\x021:\x01*\",/v1/admin/{name=identityProviders/*}:disable\x12\xb2\x01\n" +
-	"\x16EnableIdentityProvider\x123.plateau.admin.idp.v1.EnableIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"=\xdaA\x04name\x82\xd3\xe4\x93\x020:\x01*\"+/v1/admin/{name=identityProviders/*}:enable\x12\x9a\x01\n" +
-	"\x16DeleteIdentityProvider\x123.plateau.admin.idp.v1.DeleteIdentityProviderRequest\x1a\x16.google.protobuf.Empty\"3\xdaA\x04name\x82\xd3\xe4\x93\x02&*$/v1/admin/{name=identityProviders/*}\x1a0\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x1e\b\x02\x12\vmanage_idps\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02BKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1;adminidpv1b\x06proto3"
+	"\x16CreateIdentityProvider\x123.plateau.admin.idp.v1.CreateIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"P\xdaA&identity_provider,identity_provider_id\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/admin/identity-providers\x12\xee\x01\n" +
+	"\x16UpdateIdentityProvider\x123.plateau.admin.idp.v1.UpdateIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"y\xdaA\x1didentity_provider,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02K:\x11identity_provider26/v1/admin/{identity_provider.name=identityProviders/*}\x12\xbd\x01\n" +
+	"\x17DisableIdentityProvider\x124.plateau.admin.idp.v1.DisableIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"F\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x021:\x01*\",/v1/admin/{name=identityProviders/*}:disable\x12\xba\x01\n" +
+	"\x16EnableIdentityProvider\x123.plateau.admin.idp.v1.EnableIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"E\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x020:\x01*\"+/v1/admin/{name=identityProviders/*}:enable\x12\xa2\x01\n" +
+	"\x16DeleteIdentityProvider\x123.plateau.admin.idp.v1.DeleteIdentityProviderRequest\x1a\x16.google.protobuf.Empty\";\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02&*$/v1/admin/{name=identityProviders/*}\x1a6\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x1e\b\x02\x12\vmanage_idps\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1;adminidpv1b\x06proto3"
 
 var (
 	file_plateau_admin_idp_v1_idp_proto_rawDescOnce sync.Once

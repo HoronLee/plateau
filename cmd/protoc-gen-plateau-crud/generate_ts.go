@@ -33,6 +33,8 @@ func generateTypeScriptResource(g *protogen.GeneratedFile, resource *resourceInf
 	name := resource.message.GoIdent.GoName
 	partsType := name + "NameParts"
 	multiPattern := len(resource.patterns) > 1
+	g.P("export const ", name, "ResourceType = ", strconv.Quote(resource.descriptor.GetType()), " as const;")
+	g.P()
 	g.P("export type ", partsType, " =")
 	for index, pattern := range resource.patterns {
 		if !multiPattern && index > 0 {

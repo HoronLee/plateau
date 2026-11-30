@@ -8,6 +8,8 @@ function assertResourceSegment(resource: string, variable: string, value: string
   }
 }
 
+export const EventResourceType = "audit.plateau.dev/Event" as const;
+
 export type EventNameParts =
   {
     readonly event: string;
@@ -57,6 +59,7 @@ export const EventFields = {
   clientIp: "client_ip",
   userAgent: "user_agent",
   detailJson: "detail_json",
+  clientId: "client_id",
 } as const;
 
 export const EventUpdateFields = {

@@ -13,6 +13,7 @@ import "plateau/iam/idp/v1/idp.proto";
 import "plateau/security/audit/v1/annotations.proto";
 import "plateau/security/authn/v1/annotations.proto";
 import "plateau/security/authz/v1/annotations.proto";
+import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 
 option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1;adminidpv1";
@@ -30,6 +31,7 @@ service IdentityProviderService {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
+  option (plateau.security.mcp.v1.service_default) = {mode: MCP_MODE_ENABLED};
 
   // ListIdentityProviders 分页查询外部身份提供商列表。
   rpc ListIdentityProviders(ListIdentityProvidersRequest) returns (ListIdentityProvidersResponse) {
@@ -61,6 +63,10 @@ service IdentityProviderService {
       body: "identity_provider"
     };
     option (google.api.method_signature) = "identity_provider,update_mask";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
   }
 
   // DisableIdentityProvider 停用外部身份提供商并保留既有用户绑定。
@@ -70,6 +76,10 @@ service IdentityProviderService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 
   // EnableIdentityProvider 重新启用已停用的外部身份提供商。
@@ -79,12 +89,20 @@ service IdentityProviderService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
   }
 
   // DeleteIdentityProvider 永久删除外部身份提供商并级联清理关联的用户绑定。
   rpc DeleteIdentityProvider(DeleteIdentityProviderRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/admin/{name=identityProviders/*}"};
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 }
 
@@ -104,8 +122,11 @@ enum AdminIdentityProviderErrorReason {
 message ListIdentityProvidersRequest {
   int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
   string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  // AIP-160 filter using snake_case paths: idp_id, template (unquoted IdentityProviderTemplate), status (unquoted IdentityProviderStatus), display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy (unquoted EmailLinkingPolicy), create_time, update_time. String fields accept "*" edge wildcards with = or !=.
   string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): template, status, display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy, create_time, update_time.
   string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Populate total_size count in response when true.
   bool include_total = 5 [(google.api.field_behavior) = OPTIONAL];
 }
 
@@ -123,16 +144,20 @@ message GetIdentityProviderRequest {
 }
 
 message CreateIdentityProviderRequest {
+  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
   string identity_provider_id = 1 [
     (google.api.field_behavior) = OPTIONAL,
     (buf.validate.field).string.pattern = "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
+  // Identity provider configuration; template, displayName, clientId, and clientSecret are required on creation.
   plateau.iam.idp.v1.IdentityProvider identity_provider = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
 message UpdateIdentityProviderRequest {
+  // Target identity provider carrying name ("identityProviders/{identity_provider}"), current etag, and mutable fields (set clientSecret only when rotating secret).
   plateau.iam.idp.v1.IdentityProvider identity_provider = 1 [(google.api.field_behavior) = REQUIRED];
+  // Optional explicit field mask in lowerCamelCase (e.g. "displayName,allowAutoSignup,clientSecret"); omitted mask updates explicitly set mutable fields.
   google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
 }
 

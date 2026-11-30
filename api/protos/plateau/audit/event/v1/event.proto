@@ -84,6 +84,8 @@ message Event {
 
   // Normalized JSON object string ("{}" when empty).
   string detail_json = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+
+  string client_id = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 message GetEventRequest {
@@ -108,6 +110,7 @@ message ListEventsRequest {
   string trace_id = 12 [(google.api.field_behavior) = OPTIONAL];
   int32 page_size = 13 [(google.api.field_behavior) = OPTIONAL];
   string page_token = 14 [(google.api.field_behavior) = OPTIONAL];
+  string client_id = 15 [(google.api.field_behavior) = OPTIONAL];
 }
 
 message ListEventsResponse {

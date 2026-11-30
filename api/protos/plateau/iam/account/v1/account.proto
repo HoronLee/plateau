@@ -145,8 +145,12 @@ service AccountService {
   // RevokeAuthorizedApp revokes stored consent and active OAuth sessions for one application.
   rpc RevokeAuthorizedApp(RevokeAuthorizedAppRequest) returns (RevokeAuthorizedAppResponse) {
     option (google.api.http) = {
-      post: "/v1/iam/account/applications/{client_id}:revoke"
+      post: "/v1/iam/account/applications:revoke"
       body: "*"
+      additional_bindings: {
+        post: "/v1/iam/account/applications/{client_id}:revoke"
+        body: "*"
+      }
     };
     option (google.api.method_signature) = "client_id";
     option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};

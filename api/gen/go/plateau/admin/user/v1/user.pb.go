@@ -12,6 +12,7 @@ import (
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -100,13 +101,17 @@ func (AdminUserErrorReason) EnumDescriptor() ([]byte, []int) {
 }
 
 type ListUsersRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	Filter        string                 `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
-	OrderBy       string                 `protobuf:"bytes,4,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
-	ShowDeleted   bool                   `protobuf:"varint,5,opt,name=show_deleted,json=showDeleted,proto3" json:"show_deleted,omitempty"`
-	IncludeTotal  bool                   `protobuf:"varint,6,opt,name=include_total,json=includeTotal,proto3" json:"include_total,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	PageSize  int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// AIP-160 filter using snake_case paths: user_id, email, email_verified, status (unquoted UserStatus), create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale. String fields accept "*" edge wildcards with = or !=.
+	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
+	// Comma-separated snake_case sort terms (e.g. "create_time desc"): user_id, status, create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale.
+	OrderBy string `protobuf:"bytes,4,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
+	// Include soft-deleted users in results when true.
+	ShowDeleted bool `protobuf:"varint,5,opt,name=show_deleted,json=showDeleted,proto3" json:"show_deleted,omitempty"`
+	// Populate total_size count in response when true.
+	IncludeTotal  bool `protobuf:"varint,6,opt,name=include_total,json=includeTotal,proto3" json:"include_total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -488,8 +493,10 @@ func (*SendUserVerificationEmailResponse) Descriptor() ([]byte, []int) {
 }
 
 type UpdateUserRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	User          *v1.User               `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Target user carrying name ("users/{user}"), current etag, and updated profile fields.
+	User *v1.User `protobuf:"bytes,1,opt,name=user,proto3" json:"user,omitempty"`
+	// Editable profile paths in lowerCamelCase: profile.name, profile.givenName, profile.familyName, profile.nickname, profile.preferredUsername, profile.picture, profile.locale.
 	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -955,7 +962,7 @@ var File_plateau_admin_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_user_v1_user_proto_rawDesc = "" +
 	"\n" +
-	" plateau/admin/user/v1/user.proto\x12\x15plateau.admin.user.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xed\x01\n" +
+	" plateau/admin/user/v1/user.proto\x12\x15plateau.admin.user.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xed\x01\n" +
 	"\x10ListUsersRequest\x12!\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
@@ -988,7 +995,7 @@ const file_plateau_admin_user_v1_user_proto_rawDesc = "" +
 	"!SendUserVerificationEmailResponse\"\x8b\x01\n" +
 	"\x11UpdateUserRequest\x123\n" +
 	"\x04user\x18\x01 \x01(\v2\x19.plateau.iam.user.v1.UserB\x04\xe2A\x01\x02R\x04user\x12A\n" +
-	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\x04\xe2A\x01\x01R\n" +
+	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\x04\xe2A\x01\x02R\n" +
 	"updateMask\"\x84\x01\n" +
 	"\x16SetUserPasswordRequest\x121\n" +
 	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
@@ -1026,24 +1033,24 @@ const file_plateau_admin_user_v1_user_proto_rawDesc = "" +
 	"%ADMIN_USER_ERROR_REASON_INVALID_STATE\x10\x05\x1a\x05\xa8\xd4\x18\x99\x03\x120\n" +
 	"%ADMIN_USER_ERROR_REASON_ETAG_MISMATCH\x10\x06\x1a\x05\xa8\xd4\x18\x99\x03\x12<\n" +
 	"1ADMIN_USER_ERROR_REASON_VERIFICATION_EMAIL_FAILED\x10\a\x1a\x05\xa8\xd4\x18\xf7\x03\x129\n" +
-	".ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\b\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\x96\x0f\n" +
+	".ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\b\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xdd\x0f\n" +
 	"\vUserService\x12\xa4\x01\n" +
 	"\tListUsers\x12'.plateau.admin.user.v1.ListUsersRequest\x1a(.plateau.admin.user.v1.ListUsersResponse\"D\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/admin/users\x12z\n" +
 	"\aGetUser\x12%.plateau.admin.user.v1.GetUserRequest\x1a\x19.plateau.iam.user.v1.User\"-\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/admin/{name=users/*}\x12\x95\x01\n" +
 	"\n" +
 	"CreateUser\x12(.plateau.admin.user.v1.CreateUserRequest\x1a).plateau.admin.user.v1.CreateUserResponse\"2\xdaA\x15user,user_id,password\x82\xd3\xe4\x93\x02\x14:\x01*\"\x0f/v1/admin/users\x12\xd0\x01\n" +
-	"\x19SendUserVerificationEmail\x127.plateau.admin.user.v1.SendUserVerificationEmailRequest\x1a8.plateau.admin.user.v1.SendUserVerificationEmailResponse\"@\xdaA\x04name\x82\xd3\xe4\x93\x023:\x01*\"./v1/admin/{name=users/*}:sendVerificationEmail\x12\x91\x01\n" +
+	"\x19SendUserVerificationEmail\x127.plateau.admin.user.v1.SendUserVerificationEmailRequest\x1a8.plateau.admin.user.v1.SendUserVerificationEmailResponse\"@\xdaA\x04name\x82\xd3\xe4\x93\x023:\x01*\"./v1/admin/{name=users/*}:sendVerificationEmail\x12\x99\x01\n" +
 	"\n" +
-	"UpdateUser\x12(.plateau.admin.user.v1.UpdateUserRequest\x1a\x19.plateau.iam.user.v1.User\">\xdaA\x10user,update_mask\x82\xd3\xe4\x93\x02%:\x04user2\x1d/v1/admin/{user.name=users/*}\x12\xb5\x01\n" +
-	"\x0fSetUserPassword\x12-.plateau.admin.user.v1.SetUserPasswordRequest\x1a..plateau.admin.user.v1.SetUserPasswordResponse\"C\xdaA\x11name,new_password\x82\xd3\xe4\x93\x02):\x01*\"$/v1/admin/{name=users/*}:setPassword\x12\xb4\x01\n" +
-	"\x12RevokeUserSessions\x120.plateau.admin.user.v1.RevokeUserSessionsRequest\x1a1.plateau.admin.user.v1.RevokeUserSessionsResponse\"9\xdaA\x04name\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=users/*}:revokeSessions\x12\x87\x01\n" +
-	"\vDisableUser\x12).plateau.admin.user.v1.DisableUserRequest\x1a\x19.plateau.iam.user.v1.User\"2\xdaA\x04name\x82\xd3\xe4\x93\x02%:\x01*\" /v1/admin/{name=users/*}:disable\x12\x84\x01\n" +
+	"UpdateUser\x12(.plateau.admin.user.v1.UpdateUserRequest\x1a\x19.plateau.iam.user.v1.User\"F\xdaA\x10user,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02%:\x04user2\x1d/v1/admin/{user.name=users/*}\x12\xbd\x01\n" +
+	"\x0fSetUserPassword\x12-.plateau.admin.user.v1.SetUserPasswordRequest\x1a..plateau.admin.user.v1.SetUserPasswordResponse\"K\xdaA\x11name,new_password\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02):\x01*\"$/v1/admin/{name=users/*}:setPassword\x12\xbc\x01\n" +
+	"\x12RevokeUserSessions\x120.plateau.admin.user.v1.RevokeUserSessionsRequest\x1a1.plateau.admin.user.v1.RevokeUserSessionsResponse\"A\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=users/*}:revokeSessions\x12\x8f\x01\n" +
+	"\vDisableUser\x12).plateau.admin.user.v1.DisableUserRequest\x1a\x19.plateau.iam.user.v1.User\":\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02%:\x01*\" /v1/admin/{name=users/*}:disable\x12\x8c\x01\n" +
 	"\n" +
-	"EnableUser\x12(.plateau.admin.user.v1.EnableUserRequest\x1a\x19.plateau.iam.user.v1.User\"1\xdaA\x04name\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/admin/{name=users/*}:enable\x12z\n" +
+	"EnableUser\x12(.plateau.admin.user.v1.EnableUserRequest\x1a\x19.plateau.iam.user.v1.User\"9\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/admin/{name=users/*}:enable\x12\x82\x01\n" +
 	"\n" +
-	"DeleteUser\x12(.plateau.admin.user.v1.DeleteUserRequest\x1a\x19.plateau.iam.user.v1.User\"'\xdaA\x04name\x82\xd3\xe4\x93\x02\x1a*\x18/v1/admin/{name=users/*}\x12\x8a\x01\n" +
-	"\fUndeleteUser\x12*.plateau.admin.user.v1.UndeleteUserRequest\x1a\x19.plateau.iam.user.v1.User\"3\xdaA\x04name\x82\xd3\xe4\x93\x02&:\x01*\"!/v1/admin/{name=users/*}:undelete\x12\xa8\x01\n" +
-	"\vExpungeUser\x12).plateau.admin.user.v1.ExpungeUserRequest\x1a\x16.google.protobuf.Empty\"V\xdaA\x04name\xc2\xc1\x18 \b\x02\x12\rexpunge_users\x1a\x05admin\"\x06global\x82\xd3\xe4\x93\x02%:\x01*\" /v1/admin/{name=users/*}:expunge\x1a1\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x1f\b\x02\x12\fmanage_users\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02BMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1;adminuserv1b\x06proto3"
+	"DeleteUser\x12(.plateau.admin.user.v1.DeleteUserRequest\x1a\x19.plateau.iam.user.v1.User\"/\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02\x1a*\x18/v1/admin/{name=users/*}\x12\x92\x01\n" +
+	"\fUndeleteUser\x12*.plateau.admin.user.v1.UndeleteUserRequest\x1a\x19.plateau.iam.user.v1.User\";\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02&:\x01*\"!/v1/admin/{name=users/*}:undelete\x12\xb0\x01\n" +
+	"\vExpungeUser\x12).plateau.admin.user.v1.ExpungeUserRequest\x1a\x16.google.protobuf.Empty\"^\xdaA\x04name\xc2\xc1\x18 \b\x02\x12\rexpunge_users\x1a\x05admin\"\x06global\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02%:\x01*\" /v1/admin/{name=users/*}:expunge\x1a7\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x1f\b\x02\x12\fmanage_users\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1;adminuserv1b\x06proto3"
 
 var (
 	file_plateau_admin_user_v1_user_proto_rawDescOnce sync.Once

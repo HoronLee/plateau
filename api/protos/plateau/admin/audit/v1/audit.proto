@@ -11,6 +11,7 @@ import "plateau/audit/event/v1/event.proto";
 import "plateau/security/audit/v1/annotations.proto";
 import "plateau/security/authn/v1/annotations.proto";
 import "plateau/security/authz/v1/annotations.proto";
+import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 
 option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1;adminauditv1";
@@ -25,6 +26,7 @@ service AuditService {
     resource_id: "global"
   };
   option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+  option (plateau.security.mcp.v1.service_default) = {mode: MCP_MODE_ENABLED};
 
   // ListEvents 分页检索全平台审计事件。
   rpc ListEvents(ListEventsRequest) returns (ListEventsResponse) {
@@ -66,17 +68,26 @@ message ListEventsRequest {
   google.protobuf.Timestamp start_time = 1 [(google.api.field_behavior) = OPTIONAL];
   google.protobuf.Timestamp end_time = 2 [(google.api.field_behavior) = OPTIONAL];
   plateau.security.audit.v1.AuditCategory category = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Exact producer service identifier (e.g. "//admin.service", "//iam.service").
   string service = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Exact CloudEvents type (e.g. "plateau.audit.rpc.v1").
   string event_type = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Exact RPC operation or HTTP route subject (e.g. "/plateau.admin.user.v1.UserService/SetUserPassword").
   string operation = 6 [(google.api.field_behavior) = OPTIONAL];
+  // Exact actor type ("human", "service", or "anonymous").
   string actor_type = 7 [(google.api.field_behavior) = OPTIONAL];
+  // Exact actor identifier (e.g. user UUIDv7).
   string actor_id = 8 [(google.api.field_behavior) = OPTIONAL];
+  // Exact AIP resource type (e.g. "iam.plateau.dev/User").
   string resource_type = 9 [(google.api.field_behavior) = OPTIONAL];
+  // Exact canonical resource name (e.g. "users/{user}").
   string resource_name = 10 [(google.api.field_behavior) = OPTIONAL];
   optional bool success = 11 [(google.api.field_behavior) = OPTIONAL];
   string trace_id = 12 [(google.api.field_behavior) = OPTIONAL];
   int32 page_size = 13 [(google.api.field_behavior) = OPTIONAL];
   string page_token = 14 [(google.api.field_behavior) = OPTIONAL];
+  // Exact OAuth 2.1 client_id or CIMD metadata URL.
+  string client_id = 15 [(google.api.field_behavior) = OPTIONAL];
 }
 
 message ListEventsResponse {

@@ -29,6 +29,9 @@ func generateGoFile(gen *protogen.Plugin, file *protogen.File, resources []*reso
 func generateGoResource(g *protogen.GeneratedFile, resource *resourceInfo) {
 	name := resource.message.GoIdent.GoName
 	fieldPath := name + "FieldPath"
+	g.P("// ", name, "ResourceType is the canonical AIP resource type for ", name, ".")
+	g.P("const ", name, "ResourceType = ", fmt.Sprintf("%q", resource.descriptor.GetType()))
+	g.P()
 	g.P("// ", name, "CRUDDescriptor returns the official protobuf descriptor for ", name, ".")
 	g.P("func ", name, "CRUDDescriptor() ", qualified(g, protoreflectImport, "MessageDescriptor"), " {")
 	g.P("return (&", name, "{}).ProtoReflect().Descriptor()")

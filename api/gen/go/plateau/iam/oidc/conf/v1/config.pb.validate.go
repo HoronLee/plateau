@@ -160,6 +160,10 @@ func (m *OIDC) validate(all bool) error {
 		// no validation rules for CryptoKeyPath
 	}
 
+	if m.CimdEnabled != nil {
+		// no validation rules for CimdEnabled
+	}
+
 	if len(errors) > 0 {
 		return OIDCMultiError(errors)
 	}

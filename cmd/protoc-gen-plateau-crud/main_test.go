@@ -35,6 +35,7 @@ func TestGenerateGoCompanionForValidResource(t *testing.T) {
 	}
 	for _, expected := range []string{
 		`"github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"`,
+		`const UserResourceType = "test.dev/User"`,
 		"func UserCRUDDescriptor() protoreflect.MessageDescriptor",
 		"type UserFieldPath struct",
 		"var UserFields = struct",
@@ -90,7 +91,7 @@ func TestGenerateTypeScriptCompanionIsLightweight(t *testing.T) {
 		t.Fatalf("generate: %v", err)
 	}
 	content := generatedFiles(plugin)["test/v1/user.crud.ts"]
-	for _, expected := range []string{"ResourceNameError", "export const UserName", "tryParse", "export const UserFields", "export const UserUpdateFields", "segments[1]!"} {
+	for _, expected := range []string{"ResourceNameError", `export const UserResourceType = "test.dev/User" as const;`, "export const UserName", "tryParse", "export const UserFields", "export const UserUpdateFields", "segments[1]!"} {
 		if !strings.Contains(content, expected) {
 			t.Fatalf("generated TypeScript missing %q:\n%s", expected, content)
 		}

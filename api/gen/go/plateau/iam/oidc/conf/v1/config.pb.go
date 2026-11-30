@@ -38,8 +38,12 @@ type OIDC struct {
 	Clients               []*OAuthClient       `protobuf:"bytes,4,rep,name=clients,proto3" json:"clients,omitempty"`
 	ServiceAccessTokenTtl *durationpb.Duration `protobuf:"bytes,5,opt,name=service_access_token_ttl,json=serviceAccessTokenTtl,proto3" json:"service_access_token_ttl,omitempty"`
 	AuthRequestTtl        *durationpb.Duration `protobuf:"bytes,6,opt,name=auth_request_ttl,json=authRequestTtl,proto3" json:"auth_request_ttl,omitempty"`
-	unknownFields         protoimpl.UnknownFields
-	sizeCache             protoimpl.SizeCache
+	// RFC 8707 target resource URIs permitted by this authorization server.
+	AllowedResources []string `protobuf:"bytes,7,rep,name=allowed_resources,json=allowedResources,proto3" json:"allowed_resources,omitempty"`
+	// Enables OAuth Client ID Metadata Documents (CIMD) for external public clients.
+	CimdEnabled   *bool `protobuf:"varint,8,opt,name=cimd_enabled,json=cimdEnabled,proto3,oneof" json:"cimd_enabled,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OIDC) Reset() {
@@ -112,6 +116,20 @@ func (x *OIDC) GetAuthRequestTtl() *durationpb.Duration {
 		return x.AuthRequestTtl
 	}
 	return nil
+}
+
+func (x *OIDC) GetAllowedResources() []string {
+	if x != nil {
+		return x.AllowedResources
+	}
+	return nil
+}
+
+func (x *OIDC) GetCimdEnabled() bool {
+	if x != nil && x.CimdEnabled != nil {
+		return *x.CimdEnabled
+	}
+	return false
 }
 
 // OAuthClient 配置启动期协调的静态引导应用。
@@ -265,7 +283,7 @@ var File_plateau_iam_oidc_conf_v1_config_proto protoreflect.FileDescriptor
 
 const file_plateau_iam_oidc_conf_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"%plateau/iam/oidc/conf/v1/config.proto\x12\x18plateau.iam.oidc.conf.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a!servora/conf/v1/annotations.proto\x1a\x1eservora/redact/v3/redact.proto\"\xd5\x03\n" +
+	"%plateau/iam/oidc/conf/v1/config.proto\x12\x18plateau.iam.oidc.conf.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a!servora/conf/v1/annotations.proto\x1a\x1eservora/redact/v3/redact.proto\"\xc7\x04\n" +
 	"\x04OIDC\x12*\n" +
 	"\x06issuer\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\x06issuer\x88\x01\x01\x12<\n" +
 	"\x10signing_key_path\x18\x02 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x01R\x0esigningKeyPath\x88\x01\x01\x12:\n" +
@@ -274,10 +292,15 @@ const file_plateau_iam_oidc_conf_v1_config_proto_rawDesc = "" +
 	"\x18service_access_token_ttl\x18\x05 \x01(\v2\x19.google.protobuf.DurationB\b\x8a\xce\x18\x04\n" +
 	"\x025mR\x15serviceAccessTokenTtl\x12N\n" +
 	"\x10auth_request_ttl\x18\x06 \x01(\v2\x19.google.protobuf.DurationB\t\x8a\xce\x18\x05\n" +
-	"\x0330mR\x0eauthRequestTtl:\x04\x80\xce\x18\x01B\t\n" +
+	"\x0330mR\x0eauthRequestTtl\x12+\n" +
+	"\x11allowed_resources\x18\a \x03(\tR\x10allowedResources\x122\n" +
+	"\fcimd_enabled\x18\b \x01(\bB\n" +
+	"\x8a\xce\x18\x06\n" +
+	"\x04trueH\x03R\vcimdEnabled\x88\x01\x01:\x04\x80\xce\x18\x01B\t\n" +
 	"\a_issuerB\x13\n" +
 	"\x11_signing_key_pathB\x12\n" +
-	"\x10_crypto_key_path\"\xcc\x05\n" +
+	"\x10_crypto_key_pathB\x0f\n" +
+	"\r_cimd_enabled\"\xcc\x05\n" +
 	"\vOAuthClient\x12/\n" +
 	"\tclient_id\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\bclientId\x88\x01\x01\x120\n" +
 	"\rclient_secret\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00H\x01R\fclientSecret\x88\x01\x01\x12#\n" +

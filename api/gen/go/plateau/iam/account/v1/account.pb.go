@@ -1680,7 +1680,7 @@ const file_plateau_iam_account_v1_account_proto_rawDesc = "" +
 	",ACCOUNT_ERROR_REASON_IDENTITY_ALREADY_LINKED\x10\t\x1a\x05\xa8\xd4\x18\x99\x03\x12/\n" +
 	"$ACCOUNT_ERROR_REASON_REAUTH_REQUIRED\x10\n" +
 	"\x1a\x05\xa8\xd4\x18\x93\x03\x125\n" +
-	"*ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL\x10\v\x1a\x05\xa8\xd4\x18\x90\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xe9\x14\n" +
+	"*ACCOUNT_ERROR_REASON_INVALID_CONFIRM_EMAIL\x10\v\x1a\x05\xa8\xd4\x18\x90\x03\x1a\x05\xa0\xd4\x18\xf4\x032\x93\x15\n" +
 	"\x0eAccountService\x12\xb3\x01\n" +
 	"\bRegister\x12'.plateau.iam.account.v1.RegisterRequest\x1a(.plateau.iam.account.v1.RegisterResponse\"T\xdaA email,password,profile,cap_token\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1d:\x01*\"\x18/v1/iam/account/register\x12\x9d\x01\n" +
 	"\vVerifyEmail\x12*.plateau.iam.account.v1.VerifyEmailRequest\x1a+.plateau.iam.account.v1.VerifyEmailResponse\"5\xdaA\x05token\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/iam/account/verify-email\x12\xd2\x01\n" +
@@ -1693,8 +1693,8 @@ const file_plateau_iam_account_v1_account_proto_rawDesc = "" +
 	"\x14RequestPasswordReset\x123.plateau.iam.account.v1.RequestPasswordResetRequest\x1a4.plateau.iam.account.v1.RequestPasswordResetResponse\"I\xdaA\x0femail,cap_token\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/iam/account/password-reset/request\x12\xcf\x01\n" +
 	"\x14ConfirmPasswordReset\x123.plateau.iam.account.v1.ConfirmPasswordResetRequest\x1a4.plateau.iam.account.v1.ConfirmPasswordResetResponse\"L\xdaA\x12token,new_password\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/iam/account/password-reset/confirm\x12\xb0\x01\n" +
 	"\rDeleteAccount\x12,.plateau.iam.account.v1.DeleteAccountRequest\x1a-.plateau.iam.account.v1.DeleteAccountResponse\"B\xdaA\x10current_password\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\x1b:\x01*\"\x16/v1/iam/account/delete\x12\xad\x01\n" +
-	"\x12ListAuthorizedApps\x121.plateau.iam.account.v1.ListAuthorizedAppsRequest\x1a2.plateau.iam.account.v1.ListAuthorizedAppsResponse\"0\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/iam/account/applications\x12\xd4\x01\n" +
-	"\x13RevokeAuthorizedApp\x122.plateau.iam.account.v1.RevokeAuthorizedAppRequest\x1a3.plateau.iam.account.v1.RevokeAuthorizedAppResponse\"T\xdaA\tclient_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x024:\x01*\"//v1/iam/account/applications/{client_id}:revoke\x12\xb7\x01\n" +
+	"\x12ListAuthorizedApps\x121.plateau.iam.account.v1.ListAuthorizedAppsRequest\x1a2.plateau.iam.account.v1.ListAuthorizedAppsResponse\"0\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/iam/account/applications\x12\xfe\x01\n" +
+	"\x13RevokeAuthorizedApp\x122.plateau.iam.account.v1.RevokeAuthorizedAppRequest\x1a3.plateau.iam.account.v1.RevokeAuthorizedAppResponse\"~\xdaA\tclient_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02^:\x01*Z4:\x01*\"//v1/iam/account/applications/{client_id}:revoke\"#/v1/iam/account/applications:revoke\x12\xb7\x01\n" +
 	"\x16ListExternalIdentities\x125.plateau.iam.account.v1.ListExternalIdentitiesRequest\x1a6.plateau.iam.account.v1.ListExternalIdentitiesResponse\".\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/iam/account/identities\x12\xcb\x01\n" +
 	"\x16UnlinkExternalIdentity\x125.plateau.iam.account.v1.UnlinkExternalIdentityRequest\x1a6.plateau.iam.account.v1.UnlinkExternalIdentityResponse\"B\xdaA\x06idp_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02%*#/v1/iam/account/identities/{idp_id}\x1a\x0e\xaa\xbb\x18\x04\b\x02\x10\x01\xca\xc1\x18\x02\b\x01BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/iam/account/v1;iamaccountv1b\x06proto3"
 

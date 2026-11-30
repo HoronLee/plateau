@@ -77,6 +77,7 @@ func RegisterAccountServiceHTTPServer(s *http.Server, srv AccountServiceHTTPServ
 	r.Handle("POST", "/v1/iam/account/delete", _AccountService_DeleteAccount0_HTTP_Handler(srv))
 	r.Handle("GET", "/v1/iam/account/applications", _AccountService_ListAuthorizedApps0_HTTP_Handler(srv))
 	r.Handle("POST", "/v1/iam/account/applications/{client_id}:revoke", _AccountService_RevokeAuthorizedApp0_HTTP_Handler(srv))
+	r.Handle("POST", "/v1/iam/account/applications:revoke", _AccountService_RevokeAuthorizedApp1_HTTP_Handler(srv))
 	r.Handle("GET", "/v1/iam/account/identities", _AccountService_ListExternalIdentities0_HTTP_Handler(srv))
 	r.Handle("DELETE", "/v1/iam/account/identities/{idp_id}", _AccountService_UnlinkExternalIdentity0_HTTP_Handler(srv))
 }
@@ -300,6 +301,25 @@ func _AccountService_RevokeAuthorizedApp0_HTTP_Handler(srv AccountServiceHTTPSer
 			return err
 		}
 		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationAccountServiceRevokeAuthorizedApp)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.RevokeAuthorizedApp(ctx, req.(*RevokeAuthorizedAppRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*RevokeAuthorizedAppResponse)
+		return ctx.Result(200, reply)
+	}
+}
+
+func _AccountService_RevokeAuthorizedApp1_HTTP_Handler(srv AccountServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in RevokeAuthorizedAppRequest
+		if err := ctx.Bind(&in); err != nil {
 			return err
 		}
 		http.SetOperation(ctx, OperationAccountServiceRevokeAuthorizedApp)
@@ -557,7 +577,7 @@ func (c *AccountServiceHTTPClientImpl) ResendVerificationEmail(ctx context.Conte
 // RevokeAuthorizedApp RevokeAuthorizedApp revokes stored consent and active OAuth sessions for one application.
 func (c *AccountServiceHTTPClientImpl) RevokeAuthorizedApp(ctx context.Context, in *RevokeAuthorizedAppRequest, opts ...http.CallOption) (*RevokeAuthorizedAppResponse, error) {
 	var out RevokeAuthorizedAppResponse
-	pattern := "/v1/iam/account/applications/{client_id}:revoke"
+	pattern := "/v1/iam/account/applications:revoke"
 	path := http.BuildPath(pattern, in)
 	opts = append([]http.CallOption{
 		http.Accept("application/protojson"),

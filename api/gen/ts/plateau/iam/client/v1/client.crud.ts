@@ -8,6 +8,8 @@ function assertResourceSegment(resource: string, variable: string, value: string
   }
 }
 
+export const OAuthClientResourceType = "iam.plateau.dev/OAuthClient" as const;
+
 export type OAuthClientNameParts =
   {
     readonly oauth_client: string;

@@ -17,12 +17,15 @@ export type AdminClientErrorReason =
   | 'ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE'
   | 'ADMIN_CLIENT_ERROR_REASON_UNSPECIFIED';
 export type ListOAuthClientsRequest = {
+  // AIP-160 filter using snake_case paths: client_id, source (unquoted ClientSource), status (unquoted ClientStatus), display_name, description, logo_uri, application_type (unquoted ApplicationType), token_endpoint_auth_method (unquoted TokenEndpointAuthMethod), trusted, create_time, update_time. String fields accept "*" edge wildcards with = or !=.
   //
   // Behaviors: OPTIONAL
   filter?: string;
+  // Populate total_size count in response when true.
   //
   // Behaviors: OPTIONAL
   includeTotal?: boolean;
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): client_id, source, status, display_name, description, logo_uri, application_type, token_endpoint_auth_method, trusted, create_time, update_time.
   //
   // Behaviors: OPTIONAL
   orderBy?: string;
@@ -177,9 +180,11 @@ export type CreateOAuthClientResponse = {
 };
 
 export type UpdateOAuthClientRequest = {
+  // Target dynamic OAuth client carrying name ("oauthClients/{oauth_client}"), current etag, and mutable fields.
   //
   // Behaviors: REQUIRED
   oauthClient?: plateauiamclientv1_OAuthClient;
+  // Optional explicit field mask in lowerCamelCase (e.g. "displayName,redirectUris"); omitted mask updates explicitly set mutable fields.
   //
   // Behaviors: OPTIONAL
   updateMask?: wellKnownFieldMask;

@@ -596,7 +596,7 @@ export function createAccountServiceClient(
       if (request.clientId === undefined || request.clientId === null || request.clientId === '') {
         throw new Error('missing required field request.client_id');
       }
-      const path = `v1/iam/account/applications/${encodePathSegment(request.clientId)}:revoke`;
+      const path = `v1/iam/account/applications:revoke`;
       const body = JSON.stringify(request);
       return transport.unary<RevokeAuthorizedAppResponse>(path, 'POST', body, {
         service: 'AccountService',

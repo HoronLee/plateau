@@ -8,6 +8,8 @@ function assertResourceSegment(resource: string, variable: string, value: string
   }
 }
 
+export const UserResourceType = "example.servora.dev/User" as const;
+
 export type UserNameParts =
   {
     readonly tenant: string;

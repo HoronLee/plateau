@@ -21,6 +21,9 @@ export type Event = {
   category?: plateausecurityauditv1_AuditCategory;
   //
   // Behaviors: OUTPUT_ONLY
+  clientId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
   clientIp?: string;
   // Normalized JSON object string ("{}" when empty).
   //
@@ -97,6 +100,9 @@ export type ListEventsRequest = {
   //
   // Behaviors: OPTIONAL
   category?: plateausecurityauditv1_AuditCategory;
+  //
+  // Behaviors: OPTIONAL
+  clientId?: string;
   //
   // Behaviors: OPTIONAL
   endTime?: wellKnownTimestamp;

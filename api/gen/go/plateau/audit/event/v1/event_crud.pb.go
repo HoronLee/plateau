@@ -9,6 +9,9 @@ import (
 	strings "strings"
 )
 
+// EventResourceType is the canonical AIP resource type for Event.
+const EventResourceType = "audit.plateau.dev/Event"
+
 // EventCRUDDescriptor returns the official protobuf descriptor for Event.
 func EventCRUDDescriptor() protoreflect.MessageDescriptor {
 	return (&Event{}).ProtoReflect().Descriptor()
@@ -65,6 +68,7 @@ var EventFields = struct {
 	ClientIp     EventFieldPath
 	UserAgent    EventFieldPath
 	DetailJson   EventFieldPath
+	ClientId     EventFieldPath
 }{
 	Name:         EventFieldPath{path: "name"},
 	EventId:      EventFieldPath{path: "event_id"},
@@ -85,6 +89,7 @@ var EventFields = struct {
 	ClientIp:     EventFieldPath{path: "client_ip"},
 	UserAgent:    EventFieldPath{path: "user_agent"},
 	DetailJson:   EventFieldPath{path: "detail_json"},
+	ClientId:     EventFieldPath{path: "client_id"},
 }
 
 // EventName is the typed parts value for a canonical Event resource name.

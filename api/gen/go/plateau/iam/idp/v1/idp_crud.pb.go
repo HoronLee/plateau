@@ -9,6 +9,9 @@ import (
 	strings "strings"
 )
 
+// IdentityProviderResourceType is the canonical AIP resource type for IdentityProvider.
+const IdentityProviderResourceType = "iam.plateau.dev/IdentityProvider"
+
 // IdentityProviderCRUDDescriptor returns the official protobuf descriptor for IdentityProvider.
 func IdentityProviderCRUDDescriptor() protoreflect.MessageDescriptor {
 	return (&IdentityProvider{}).ProtoReflect().Descriptor()

@@ -12,6 +12,7 @@ import (
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -104,12 +105,15 @@ func (AdminClientErrorReason) EnumDescriptor() ([]byte, []int) {
 }
 
 type ListOAuthClientsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	PageSize      int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
-	PageToken     string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	Filter        string                 `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
-	OrderBy       string                 `protobuf:"bytes,4,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
-	IncludeTotal  bool                   `protobuf:"varint,5,opt,name=include_total,json=includeTotal,proto3" json:"include_total,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	PageSize  int32                  `protobuf:"varint,1,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,2,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// AIP-160 filter using snake_case paths: client_id, source (unquoted ClientSource), status (unquoted ClientStatus), display_name, description, logo_uri, application_type (unquoted ApplicationType), token_endpoint_auth_method (unquoted TokenEndpointAuthMethod), trusted, create_time, update_time. String fields accept "*" edge wildcards with = or !=.
+	Filter string `protobuf:"bytes,3,opt,name=filter,proto3" json:"filter,omitempty"`
+	// Comma-separated snake_case sort terms (e.g. "create_time desc"): client_id, source, status, display_name, description, logo_uri, application_type, token_endpoint_auth_method, trusted, create_time, update_time.
+	OrderBy string `protobuf:"bytes,4,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
+	// Populate total_size count in response when true.
+	IncludeTotal  bool `protobuf:"varint,5,opt,name=include_total,json=includeTotal,proto3" json:"include_total,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -396,8 +400,10 @@ func (x *CreateOAuthClientResponse) GetClientSecret() string {
 }
 
 type UpdateOAuthClientRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	OauthClient   *v1.OAuthClient        `protobuf:"bytes,1,opt,name=oauth_client,json=oauthClient,proto3" json:"oauth_client,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Target dynamic OAuth client carrying name ("oauthClients/{oauth_client}"), current etag, and mutable fields.
+	OauthClient *v1.OAuthClient `protobuf:"bytes,1,opt,name=oauth_client,json=oauthClient,proto3" json:"oauth_client,omitempty"`
+	// Optional explicit field mask in lowerCamelCase (e.g. "displayName,redirectUris"); omitted mask updates explicitly set mutable fields.
 	UpdateMask    *fieldmaskpb.FieldMask `protobuf:"bytes,2,opt,name=update_mask,json=updateMask,proto3" json:"update_mask,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -771,7 +777,7 @@ var File_plateau_admin_client_v1_client_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_client_v1_client_proto_rawDesc = "" +
 	"\n" +
-	"$plateau/admin/client/v1/client.proto\x12\x17plateau.admin.client.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"plateau/iam/client/v1/client.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xcb\x01\n" +
+	"$plateau/admin/client/v1/client.proto\x12\x17plateau.admin.client.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"plateau/iam/client/v1/client.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xcb\x01\n" +
 	"\x17ListOAuthClientsRequest\x12!\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
@@ -834,17 +840,17 @@ const file_plateau_admin_client_v1_client_proto_rawDesc = "" +
 	"'ADMIN_CLIENT_ERROR_REASON_ETAG_MISMATCH\x10\x06\x1a\x05\xa8\xd4\x18\x99\x03\x12:\n" +
 	"/ADMIN_CLIENT_ERROR_REASON_SECRET_LIMIT_EXCEEDED\x10\a\x1a\x05\xa8\xd4\x18\x99\x03\x127\n" +
 	",ADMIN_CLIENT_ERROR_REASON_LAST_ACTIVE_SECRET\x10\b\x1a\x05\xa8\xd4\x18\x99\x03\x12;\n" +
-	"0ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\t\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xad\r\n" +
+	"0ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\t\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xdb\r\n" +
 	"\x12OAuthClientService\x12\xc5\x01\n" +
 	"\x10ListOAuthClients\x120.plateau.admin.client.v1.ListOAuthClientsRequest\x1a1.plateau.admin.client.v1.ListOAuthClientsResponse\"L\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/admin/oauth-clients\x12\x9a\x01\n" +
 	"\x0eGetOAuthClient\x12..plateau.admin.client.v1.GetOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"4\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02!\x12\x1f/v1/admin/{name=oauthClients/*}\x12\xbd\x01\n" +
-	"\x11CreateOAuthClient\x121.plateau.admin.client.v1.CreateOAuthClientRequest\x1a2.plateau.admin.client.v1.CreateOAuthClientResponse\"A\xdaA\x1coauth_client,oauth_client_id\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/admin/oauth-clients\x12\xc9\x01\n" +
-	"\x11UpdateOAuthClient\x121.plateau.admin.client.v1.UpdateOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"]\xdaA\x18oauth_client,update_mask\x82\xd3\xe4\x93\x02<:\foauth_client2,/v1/admin/{oauth_client.name=oauthClients/*}\x12\xa7\x01\n" +
-	"\x12DisableOAuthClient\x122.plateau.admin.client.v1.DisableOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"9\xdaA\x04name\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=oauthClients/*}:disable\x12\xa4\x01\n" +
-	"\x11EnableOAuthClient\x121.plateau.admin.client.v1.EnableOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"8\xdaA\x04name\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/admin/{name=oauthClients/*}:enable\x12\x8e\x01\n" +
-	"\x11DeleteOAuthClient\x121.plateau.admin.client.v1.DeleteOAuthClientRequest\x1a\x16.google.protobuf.Empty\".\xdaA\x04name\x82\xd3\xe4\x93\x02!*\x1f/v1/admin/{name=oauthClients/*}\x12\xd3\x01\n" +
-	"\x17CreateOAuthClientSecret\x127.plateau.admin.client.v1.CreateOAuthClientSecretRequest\x1a8.plateau.admin.client.v1.CreateOAuthClientSecretResponse\"E\xdaA\x10name,secret_name\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=oauthClients/*}/secrets\x12\xb8\x01\n" +
-	"\x17DeleteOAuthClientSecret\x127.plateau.admin.client.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"L\xdaA\x0ename,secret_id\x82\xd3\xe4\x93\x025*3/v1/admin/{name=oauthClients/*}/secrets/{secret_id}\x1a3\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18!\b\x02\x12\x0emanage_clients\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02BQZOgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1;adminclientv1b\x06proto3"
+	"\x11CreateOAuthClient\x121.plateau.admin.client.v1.CreateOAuthClientRequest\x1a2.plateau.admin.client.v1.CreateOAuthClientResponse\"A\xdaA\x1coauth_client,oauth_client_id\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/admin/oauth-clients\x12\xd1\x01\n" +
+	"\x11UpdateOAuthClient\x121.plateau.admin.client.v1.UpdateOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"e\xdaA\x18oauth_client,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02<:\foauth_client2,/v1/admin/{oauth_client.name=oauthClients/*}\x12\xaf\x01\n" +
+	"\x12DisableOAuthClient\x122.plateau.admin.client.v1.DisableOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"A\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=oauthClients/*}:disable\x12\xac\x01\n" +
+	"\x11EnableOAuthClient\x121.plateau.admin.client.v1.EnableOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"@\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/admin/{name=oauthClients/*}:enable\x12\x96\x01\n" +
+	"\x11DeleteOAuthClient\x121.plateau.admin.client.v1.DeleteOAuthClientRequest\x1a\x16.google.protobuf.Empty\"6\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02!*\x1f/v1/admin/{name=oauthClients/*}\x12\xd3\x01\n" +
+	"\x17CreateOAuthClientSecret\x127.plateau.admin.client.v1.CreateOAuthClientSecretRequest\x1a8.plateau.admin.client.v1.CreateOAuthClientSecretResponse\"E\xdaA\x10name,secret_name\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=oauthClients/*}/secrets\x12\xc0\x01\n" +
+	"\x17DeleteOAuthClientSecret\x127.plateau.admin.client.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"T\xdaA\x0ename,secret_id\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x025*3/v1/admin/{name=oauthClients/*}/secrets/{secret_id}\x1a9\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18!\b\x02\x12\x0emanage_clients\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BQZOgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1;adminclientv1b\x06proto3"
 
 var (
 	file_plateau_admin_client_v1_client_proto_rawDescOnce sync.Once

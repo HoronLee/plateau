@@ -32,6 +32,10 @@ message OIDC {
   repeated OAuthClient clients = 4;
   google.protobuf.Duration service_access_token_ttl = 5 [(servora.conf.v1.field) = {default: "5m"}];
   google.protobuf.Duration auth_request_ttl = 6 [(servora.conf.v1.field) = {default: "30m"}];
+  // RFC 8707 target resource URIs permitted by this authorization server.
+  repeated string allowed_resources = 7;
+  // Enables OAuth Client ID Metadata Documents (CIMD) for external public clients.
+  optional bool cimd_enabled = 8 [(servora.conf.v1.field) = {default: "true"}];
 }
 
 // OAuthClient 配置启动期协调的静态引导应用。

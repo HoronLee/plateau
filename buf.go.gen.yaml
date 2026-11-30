@@ -53,6 +53,11 @@ plugins:
       out: api/gen/go
       opt: paths=source_relative
 
+    # generate MCP tool registration stubs from Plateau proto annotations
+    - local: ["go", "tool", "protoc-gen-plateau-mcp"]
+      out: api/gen/go
+      opt: paths=source_relative
+
     # generate typed CRUD descriptors, field paths, and resource-name helpers
     - local: ["go", "tool", "protoc-gen-plateau-crud"]
       out: api/gen/go

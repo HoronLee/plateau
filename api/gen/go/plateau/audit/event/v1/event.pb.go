@@ -106,6 +106,7 @@ type Event struct {
 	UserAgent    string                 `protobuf:"bytes,18,opt,name=user_agent,json=userAgent,proto3" json:"user_agent,omitempty"`
 	// Normalized JSON object string ("{}" when empty).
 	DetailJson    string `protobuf:"bytes,19,opt,name=detail_json,json=detailJson,proto3" json:"detail_json,omitempty"`
+	ClientId      string `protobuf:"bytes,20,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -273,6 +274,13 @@ func (x *Event) GetDetailJson() string {
 	return ""
 }
 
+func (x *Event) GetClientId() string {
+	if x != nil {
+		return x.ClientId
+	}
+	return ""
+}
+
 type GetEventRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -333,6 +341,7 @@ type ListEventsRequest struct {
 	TraceId       string                 `protobuf:"bytes,12,opt,name=trace_id,json=traceId,proto3" json:"trace_id,omitempty"`
 	PageSize      int32                  `protobuf:"varint,13,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken     string                 `protobuf:"bytes,14,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	ClientId      string                 `protobuf:"bytes,15,opt,name=client_id,json=clientId,proto3" json:"client_id,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -461,6 +470,13 @@ func (x *ListEventsRequest) GetPageSize() int32 {
 func (x *ListEventsRequest) GetPageToken() string {
 	if x != nil {
 		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListEventsRequest) GetClientId() string {
+	if x != nil {
+		return x.ClientId
 	}
 	return ""
 }
@@ -601,7 +617,7 @@ var File_plateau_audit_event_v1_event_proto protoreflect.FileDescriptor
 
 const file_plateau_audit_event_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\"plateau/audit/event/v1/event.proto\x12\x16plateau.audit.event.v1\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xbc\x06\n" +
+	"\"plateau/audit/event/v1/event.proto\x12\x16plateau.audit.event.v1\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xdf\x06\n" +
 	"\x05Event\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x1f\n" +
 	"\bevent_id\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\aeventId\x12#\n" +
@@ -628,11 +644,12 @@ const file_plateau_audit_event_v1_event_proto_rawDesc = "" +
 	"\n" +
 	"user_agent\x18\x12 \x01(\tB\x04\xe2A\x01\x03R\tuserAgent\x12%\n" +
 	"\vdetail_json\x18\x13 \x01(\tB\x04\xe2A\x01\x03R\n" +
-	"detailJson:;\xeaA8\n" +
+	"detailJson\x12!\n" +
+	"\tclient_id\x18\x14 \x01(\tB\x04\xe2A\x01\x03R\bclientId:;\xeaA8\n" +
 	"\x17audit.plateau.dev/Event\x12\x0eevents/{event}*\x06events2\x05event\"G\n" +
 	"\x0fGetEventRequest\x124\n" +
 	"\x04name\x18\x01 \x01(\tB \xe2A\x01\x02\xfaA\x19\n" +
-	"\x17audit.plateau.dev/EventR\x04name\"\xfc\x04\n" +
+	"\x17audit.plateau.dev/EventR\x04name\"\x9f\x05\n" +
 	"\x11ListEventsRequest\x12?\n" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\tstartTime\x12;\n" +
@@ -652,7 +669,8 @@ const file_plateau_audit_event_v1_event_proto_rawDesc = "" +
 	"\btrace_id\x18\f \x01(\tB\x04\xe2A\x01\x01R\atraceId\x12!\n" +
 	"\tpage_size\x18\r \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
-	"page_token\x18\x0e \x01(\tB\x04\xe2A\x01\x01R\tpageTokenB\n" +
+	"page_token\x18\x0e \x01(\tB\x04\xe2A\x01\x01R\tpageToken\x12!\n" +
+	"\tclient_id\x18\x0f \x01(\tB\x04\xe2A\x01\x01R\bclientIdB\n" +
 	"\n" +
 	"\b_success\"s\n" +
 	"\x12ListEventsResponse\x125\n" +

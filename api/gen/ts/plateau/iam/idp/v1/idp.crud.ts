@@ -8,6 +8,8 @@ function assertResourceSegment(resource: string, variable: string, value: string
   }
 }
 
+export const IdentityProviderResourceType = "iam.plateau.dev/IdentityProvider" as const;
+
 export type IdentityProviderNameParts =
   {
     readonly identity_provider: string;

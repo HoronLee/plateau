@@ -16,12 +16,15 @@ export type AdminUserErrorReason =
   | 'ADMIN_USER_ERROR_REASON_USER_NOT_FOUND'
   | 'ADMIN_USER_ERROR_REASON_VERIFICATION_EMAIL_FAILED';
 export type ListUsersRequest = {
+  // AIP-160 filter using snake_case paths: user_id, email, email_verified, status (unquoted UserStatus), create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale. String fields accept "*" edge wildcards with = or !=.
   //
   // Behaviors: OPTIONAL
   filter?: string;
+  // Populate total_size count in response when true.
   //
   // Behaviors: OPTIONAL
   includeTotal?: boolean;
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): user_id, status, create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale.
   //
   // Behaviors: OPTIONAL
   orderBy?: string;
@@ -31,6 +34,7 @@ export type ListUsersRequest = {
   //
   // Behaviors: OPTIONAL
   pageToken?: string;
+  // Include soft-deleted users in results when true.
   //
   // Behaviors: OPTIONAL
   showDeleted?: boolean;
@@ -165,9 +169,11 @@ export type SendUserVerificationEmailResponse = {
 };
 
 export type UpdateUserRequest = {
+  // Editable profile paths in lowerCamelCase: profile.name, profile.givenName, profile.familyName, profile.nickname, profile.preferredUsername, profile.picture, profile.locale.
   //
-  // Behaviors: OPTIONAL
+  // Behaviors: REQUIRED
   updateMask?: wellKnownFieldMask;
+  // Target user carrying name ("users/{user}"), current etag, and updated profile fields.
   //
   // Behaviors: REQUIRED
   user?: plateauiamuserv1_User;
@@ -397,6 +403,9 @@ export function createUserServiceClient(
       });
     },
     UpdateUser(request) {
+      if (request.updateMask === undefined || request.updateMask === null) {
+        throw new Error('missing required field request.update_mask');
+      }
       if (request.user?.name === undefined || request.user?.name === null || request.user?.name === '') {
         throw new Error('missing required field request.user.name');
       }

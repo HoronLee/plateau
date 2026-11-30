@@ -13,6 +13,7 @@ import "plateau/iam/user/v1/user.proto";
 import "plateau/security/audit/v1/annotations.proto";
 import "plateau/security/authn/v1/annotations.proto";
 import "plateau/security/authz/v1/annotations.proto";
+import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 import "servora/redact/v3/redact.proto";
 
@@ -31,6 +32,7 @@ service UserService {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
+  option (plateau.security.mcp.v1.service_default) = {mode: MCP_MODE_ENABLED};
 
   // ListUsers 分页查询 IAM 用户（支持回收站视图）。
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
@@ -71,6 +73,10 @@ service UserService {
       body: "user"
     };
     option (google.api.method_signature) = "user,update_mask";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
   }
 
   // SetUserPassword 直接重置指定用户密码并撤销其活跃会话。
@@ -80,6 +86,10 @@ service UserService {
       body: "*"
     };
     option (google.api.method_signature) = "name,new_password";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 
   // RevokeUserSessions 强制撤销指定用户的全部活跃会话。
@@ -89,6 +99,10 @@ service UserService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 
   // DisableUser 封禁指定用户并撤销其活跃会话。
@@ -98,6 +112,10 @@ service UserService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 
   // EnableUser 解封已封禁用户。
@@ -107,12 +125,20 @@ service UserService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
   }
 
   // DeleteUser 软删除指定用户。
   rpc DeleteUser(DeleteUserRequest) returns (plateau.iam.user.v1.User) {
     option (google.api.http) = {delete: "/v1/admin/{name=users/*}"};
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
   }
 
   // UndeleteUser 恢复已软删除的用户。
@@ -122,6 +148,10 @@ service UserService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
   }
 
   // ExpungeUser 显式永久删除已软删除的用户。
@@ -136,6 +166,10 @@ service UserService {
       action: "expunge_users"
       resource_type: "admin"
       resource_id: "global"
+    };
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
     };
   }
 }
@@ -158,9 +192,13 @@ enum AdminUserErrorReason {
 message ListUsersRequest {
   int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
   string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  // AIP-160 filter using snake_case paths: user_id, email, email_verified, status (unquoted UserStatus), create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale. String fields accept "*" edge wildcards with = or !=.
   string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): user_id, status, create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale.
   string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Include soft-deleted users in results when true.
   bool show_deleted = 5 [(google.api.field_behavior) = OPTIONAL];
+  // Populate total_size count in response when true.
   bool include_total = 6 [(google.api.field_behavior) = OPTIONAL];
 }
 
@@ -210,8 +248,10 @@ message SendUserVerificationEmailRequest {
 message SendUserVerificationEmailResponse {}
 
 message UpdateUserRequest {
+  // Target user carrying name ("users/{user}"), current etag, and updated profile fields.
   plateau.iam.user.v1.User user = 1 [(google.api.field_behavior) = REQUIRED];
-  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+  // Editable profile paths in lowerCamelCase: profile.name, profile.givenName, profile.familyName, profile.nickname, profile.preferredUsername, profile.picture, profile.locale.
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = REQUIRED];
 }
 
 message SetUserPasswordRequest {
