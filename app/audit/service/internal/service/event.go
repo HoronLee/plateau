@@ -61,6 +61,7 @@ func (s *EventService) ListEvents(ctx context.Context, req *auditeventpb.ListEve
 		Operation:    req.GetOperation(),
 		ActorType:    req.GetActorType(),
 		ActorID:      req.GetActorId(),
+		ClientID:     req.GetClientId(),
 		ResourceType: req.GetResourceType(),
 		ResourceName: req.GetResourceName(),
 		TraceID:      req.GetTraceId(),

@@ -13,15 +13,16 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/authflow"
-	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oidcauthorizationrequest"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/passwordauthenticator"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/user"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc/cimd"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type authFlowRepository struct {
 	ent    *entmodel.Client
+	cimd   *cimd.Resolver
 	mapper *crudmapper.ResourceMapper[*userpb.User, entmodel.User]
 }
 
@@ -33,7 +34,7 @@ func NewAuthFlowRepository(data *Data) (biz.AuthFlowRepo, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &authFlowRepository{ent: data.ent, mapper: mapper}, nil
+	return &authFlowRepository{ent: data.ent, cimd: data.cimd, mapper: mapper}, nil
 }
 
 func (repo *authFlowRepository) FindPendingOIDCRequest(
@@ -41,7 +42,7 @@ func (repo *authFlowRepository) FindPendingOIDCRequest(
 	requestID string,
 	now time.Time,
 ) (*authnpb.AuthFlowOidcContext, time.Time, error) {
-	req, client, err := loadPendingOIDCRequestAndClient(ctx, repo.ent, requestID, false, now.UTC())
+	req, client, err := loadPendingOIDCRequestAndClient(ctx, repo.ent, repo.cimd, requestID, false, true, now.UTC())
 	if err != nil {
 		return nil, time.Time{}, err
 	}
@@ -69,7 +70,7 @@ func (repo *authFlowRepository) Create(
 	)
 	err := inTx(ctx, repo.ent, func(tx *entmodel.Tx) error {
 		if oidcRequestID != "" {
-			req, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), oidcRequestID, false, now)
+			req, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), repo.cimd, oidcRequestID, false, true, now)
 			if errors.Is(err, biz.ErrNotFound) {
 				return biz.ErrOIDCRequestInvalid
 			}
@@ -200,7 +201,7 @@ func (repo *authFlowRepository) AdvanceAfterPassword(
 		var oidcCtx *authnpb.AuthFlowOidcContext
 		oidcRequestID := derefString(flowRow.OidcRequestID)
 		if oidcRequestID != "" {
-			_, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), oidcRequestID, false, now)
+			_, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), repo.cimd, oidcRequestID, false, true, now)
 			if errors.Is(err, biz.ErrNotFound) {
 				return biz.ErrOIDCRequestInvalid
 			}
@@ -518,7 +519,7 @@ func (repo *authFlowRepository) CompleteUpdatePassword(
 		var oidcCtx *authnpb.AuthFlowOidcContext
 		oidcRequestID := derefString(flowRow.OidcRequestID)
 		if oidcRequestID != "" {
-			_, client, reqErr := loadPendingOIDCRequestAndClient(ctx, tx.Client(), oidcRequestID, false, now)
+			_, client, reqErr := loadPendingOIDCRequestAndClient(ctx, tx.Client(), repo.cimd, oidcRequestID, false, true, now)
 			if reqErr == nil {
 				oidcCtx = toAuthFlowOIDCContext(client)
 			} else if !errors.Is(reqErr, biz.ErrNotFound) {
@@ -639,7 +640,7 @@ func (repo *authFlowRepository) Reset(
 
 		oidcRequestID := derefString(flowRow.OidcRequestID)
 		if oidcRequestID != "" {
-			_, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), oidcRequestID, false, now)
+			_, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), repo.cimd, oidcRequestID, false, true, now)
 			if errors.Is(err, biz.ErrNotFound) {
 				return biz.ErrOIDCRequestInvalid
 			}
@@ -736,7 +737,7 @@ func (repo *authFlowRepository) Cancel(
 
 		oidcRequestID := derefString(flowRow.OidcRequestID)
 		if oidcRequestID != "" {
-			req, _, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), oidcRequestID, false, now)
+			req, _, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), repo.cimd, oidcRequestID, false, false, now)
 			if err != nil && !errors.Is(err, biz.ErrNotFound) {
 				return err
 			}
@@ -759,47 +760,6 @@ func (repo *authFlowRepository) Cancel(
 func lockAuthFlow(ctx context.Context, tx *entmodel.Tx, flowID string) (*entmodel.AuthFlow, error) {
 	entity, err := tx.AuthFlow.Query().Where(authflow.IDEQ(flowID)).ForUpdate().Only(ctx)
 	return entity, translateEntError(err)
-}
-
-func loadPendingOIDCRequestAndClient(
-	ctx context.Context,
-	client *entmodel.Client,
-	requestID string,
-	lock bool,
-	now time.Time,
-) (*entmodel.OIDCAuthorizationRequest, *entmodel.OAuthClient, error) {
-	if requestID == "" {
-		return nil, nil, biz.ErrNotFound
-	}
-	query := client.OIDCAuthorizationRequest.Query().
-		Where(
-			oidcauthorizationrequest.IDEQ(requestID),
-			oidcauthorizationrequest.DoneEQ(false),
-			oidcauthorizationrequest.ExpiresTimeGT(now),
-		)
-	if lock {
-		query = query.ForUpdate()
-	}
-	entity, err := query.Only(ctx)
-	if err != nil {
-		return nil, nil, translateEntError(err)
-	}
-	oauthClient, err := client.OAuthClient.Get(ctx, entity.ClientID)
-	if err != nil {
-		return nil, nil, translateEntError(err)
-	}
-	if oauthClient.Status != biz.ClientStatusActive {
-		return nil, nil, biz.ErrNotFound
-	}
-	return entity, oauthClient, nil
-}
-
-func toAuthFlowOIDCContext(client *entmodel.OAuthClient) *authnpb.AuthFlowOidcContext {
-	return &authnpb.AuthFlowOidcContext{
-		ClientId:   client.ID,
-		ClientName: client.DisplayName,
-		LogoUri:    derefString(client.LogoURI),
-	}
 }
 
 func verifyLockedRequiredActionSnapshot(

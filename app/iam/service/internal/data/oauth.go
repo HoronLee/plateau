@@ -15,15 +15,19 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthrefreshtoken"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthtokensession"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oidcauthorizationrequest"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc/cimd"
 )
 
-type oauthRepository struct{ ent *entmodel.Client }
+type oauthRepository struct {
+	ent  *entmodel.Client
+	cimd *cimd.Resolver
+}
 
 func NewOAuthRepository(data *Data) (biz.OAuthRepo, error) {
 	if data == nil || data.ent == nil {
 		return nil, fmt.Errorf("OAuth repository: client is nil")
 	}
-	return &oauthRepository{ent: data.ent}, nil
+	return &oauthRepository{ent: data.ent, cimd: data.cimd}, nil
 }
 
 func (repo *oauthRepository) CompleteAuthorizationRequest(
@@ -83,18 +87,12 @@ func (repo *oauthRepository) CompleteAuthorizationRequest(
 		if err != nil {
 			return translateEntError(err)
 		}
-		oauthClient, err := tx.OAuthClient.Get(ctx, req.ClientID)
-		if entmodel.IsNotFound(err) {
-			return biz.ErrOAuthGrantInvalid
-		}
+		trusted, err := ensureActiveOAuthClientTx(ctx, tx, repo.cimd, req.ClientID)
 		if err != nil {
-			return translateEntError(err)
+			return err
 		}
-		if oauthClient.Status != biz.ClientStatusActive {
-			return biz.ErrOAuthGrantInvalid
-		}
-		if !oauthClient.Trusted {
-			required, err := consentRequiredTx(ctx, tx, req, oauthClient.ID, userID)
+		if !trusted {
+			required, err := consentRequiredTx(ctx, tx, req, req.ClientID, userID)
 			if err != nil {
 				return err
 			}
@@ -226,15 +224,8 @@ func (repo *oauthRepository) SaveAuthorizationCode(ctx context.Context, requestI
 		if !request.Done || !request.ExpiresTime.After(now) || request.Subject == nil || *request.Subject != subject || request.LoginSessionID == nil || *request.LoginSessionID == "" {
 			return biz.ErrOAuthGrantInvalid
 		}
-		oauthClient, err := tx.OAuthClient.Get(ctx, request.ClientID)
-		if entmodel.IsNotFound(err) {
-			return biz.ErrOAuthGrantInvalid
-		}
-		if err != nil {
-			return translateEntError(err)
-		}
-		if oauthClient.Status != biz.ClientStatusActive {
-			return biz.ErrOAuthGrantInvalid
+		if _, err := ensureActiveOAuthClientTx(ctx, tx, repo.cimd, request.ClientID); err != nil {
+			return err
 		}
 		login, err := tx.LoginSession.Get(ctx, *request.LoginSessionID)
 		if entmodel.IsNotFound(err) {
@@ -284,15 +275,8 @@ func (repo *oauthRepository) Issue(ctx context.Context, grant biz.OAuthGrant, is
 			}
 			return err
 		}
-		oauthClient, err := tx.OAuthClient.Get(ctx, grant.ClientID)
-		if entmodel.IsNotFound(err) {
-			return biz.ErrOAuthGrantInvalid
-		}
-		if err != nil {
-			return translateEntError(err)
-		}
-		if oauthClient.Status != biz.ClientStatusActive {
-			return biz.ErrOAuthGrantInvalid
+		if _, err := ensureActiveOAuthClientTx(ctx, tx, repo.cimd, grant.ClientID); err != nil {
+			return err
 		}
 		loginID := grant.LoginID
 		sessionID, familyID, parentID := grant.TokenSessionID, "", ""
@@ -366,8 +350,13 @@ func (repo *oauthRepository) Issue(ctx context.Context, grant biz.OAuthGrant, is
 			return biz.ErrOAuthGrantInvalid
 		}
 		if grant.TokenSessionID == "" {
+			resources := slices.Clone(grant.Resources)
+			if resources == nil {
+				resources = []string{}
+			}
 			_, err := tx.OAuthTokenSession.Create().SetID(sessionID).SetUserID(grant.Subject).SetClientID(grant.ClientID).
-				SetLoginSessionID(loginID).SetRefreshFamilyID(familyID).SetScopes(grant.Scopes).SetAuthTime(login.CreateTime).SetAmr(grant.AMR).Save(ctx)
+				SetLoginSessionID(loginID).SetRefreshFamilyID(familyID).SetScopes(grant.Scopes).SetResources(resources).
+				SetAuthTime(login.CreateTime).SetAmr(grant.AMR).Save(ctx)
 			if err != nil {
 				return err
 			}

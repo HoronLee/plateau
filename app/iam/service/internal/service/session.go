@@ -6,6 +6,7 @@ import (
 	"fmt"
 
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/session/v1"
+	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	iamauthn "github.com/Servora-Kit/plateau/app/iam/service/internal/authn"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -35,7 +36,7 @@ func (s *SessionService) Logout(ctx context.Context, _ *sessionpb.LogoutRequest)
 	if err != nil {
 		return nil, sessionpb.ErrorSessionErrorReasonRevoked("session is not active")
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
 	if err := s.sessions.Logout(ctx, login.ID); err != nil {
 		return nil, sessionError(err)
 	}

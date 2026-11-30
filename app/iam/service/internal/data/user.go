@@ -56,6 +56,7 @@ func NewUserRepository(data *Data) (biz.UserRepo, error) {
 		entcrud.Columns(user.ValidColumn),
 		entcrud.Bind(userpb.UserFields.UserId, user.FieldID).Filter().Order(),
 		entcrud.Custom(userpb.UserFields.Email, "email", emailFilterPredicate).Filter(),
+		entcrud.Custom(userpb.UserFields.EmailVerified, "email_verified", emailVerifiedFilterPredicate).Filter(),
 		entcrud.Bind(userpb.UserFields.Status, user.FieldStatus).Filter().Order().
 			WithQueryConverter(statusQueryConverter).
 			WithCursorConverter(statusCursorConverter),
@@ -154,29 +155,57 @@ func emailFilterPredicate(operator corecrud.FilterOperator, value corecrud.Filte
 		return nil, fmt.Errorf("unsupported email filter operator %q", operator)
 	}
 	return func(selector *entsql.Selector) *entsql.Predicate {
-		d := entsql.Dialect(selector.Dialect())
-		t := d.Table(loginidentifier.Table)
-		var valPred *entsql.Predicate
-		switch kind {
-		case corecrud.StringMatchExact:
-			valPred = entsql.EQ(t.C(loginidentifier.FieldCanonicalValue), canonical)
-		case corecrud.StringMatchPrefix:
-			valPred = entsql.HasPrefix(t.C(loginidentifier.FieldCanonicalValue), canonical)
-		case corecrud.StringMatchSuffix:
-			valPred = entsql.HasSuffix(t.C(loginidentifier.FieldCanonicalValue), canonical)
-		case corecrud.StringMatchContains:
-			valPred = entsql.Contains(t.C(loginidentifier.FieldCanonicalValue), canonical)
-		}
-		sub := d.Select(t.C(loginidentifier.FieldID)).From(t).Where(entsql.And(
-			entsql.ColumnsEQ(t.C(loginidentifier.FieldUserID), selector.C(user.FieldID)),
-			entsql.EQ(t.C(loginidentifier.FieldType), biz.LoginIdentifierEmail),
-			valPred,
-		))
+		exists := existsEmailIdentifierPredicate(selector, func(t *entsql.SelectTable) *entsql.Predicate {
+			switch kind {
+			case corecrud.StringMatchPrefix:
+				return entsql.HasPrefix(t.C(loginidentifier.FieldCanonicalValue), canonical)
+			case corecrud.StringMatchSuffix:
+				return entsql.HasSuffix(t.C(loginidentifier.FieldCanonicalValue), canonical)
+			case corecrud.StringMatchContains:
+				return entsql.Contains(t.C(loginidentifier.FieldCanonicalValue), canonical)
+			default:
+				return entsql.EQ(t.C(loginidentifier.FieldCanonicalValue), canonical)
+			}
+		})
 		if operator == corecrud.FilterOperatorNotEqual {
-			return entsql.Not(entsql.Exists(sub))
+			return entsql.Not(exists)
 		}
-		return entsql.Exists(sub)
+		return exists
 	}, nil
+}
+
+func emailVerifiedFilterPredicate(operator corecrud.FilterOperator, value corecrud.FilterValue) (entcrud.SelectorPredicate, error) {
+	wantVerified, ok := value.BoolValue()
+	if !ok {
+		return nil, fmt.Errorf("email_verified filter requires a boolean value")
+	}
+	switch operator {
+	case corecrud.FilterOperatorEqual:
+	case corecrud.FilterOperatorNotEqual:
+		wantVerified = !wantVerified
+	default:
+		return nil, fmt.Errorf("unsupported email_verified filter operator %q", operator)
+	}
+	return func(selector *entsql.Selector) *entsql.Predicate {
+		exists := existsEmailIdentifierPredicate(selector, func(t *entsql.SelectTable) *entsql.Predicate {
+			return entsql.NotNull(t.C(loginidentifier.FieldVerifiedTime))
+		})
+		if !wantVerified {
+			return entsql.Not(exists)
+		}
+		return exists
+	}, nil
+}
+
+func existsEmailIdentifierPredicate(selector *entsql.Selector, extra func(t *entsql.SelectTable) *entsql.Predicate) *entsql.Predicate {
+	d := entsql.Dialect(selector.Dialect())
+	t := d.Table(loginidentifier.Table)
+	sub := d.Select(t.C(loginidentifier.FieldID)).From(t).Where(entsql.And(
+		entsql.ColumnsEQ(t.C(loginidentifier.FieldUserID), selector.C(user.FieldID)),
+		entsql.EQ(t.C(loginidentifier.FieldType), biz.LoginIdentifierEmail),
+		extra(t),
+	))
+	return entsql.Exists(sub)
 }
 
 func (repo *userRepository) Create(ctx context.Context, resource *userpb.User, passwordHash, canonical string) (*userpb.User, error) {

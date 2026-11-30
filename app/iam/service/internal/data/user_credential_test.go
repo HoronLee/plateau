@@ -166,6 +166,42 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 		t.Fatalf("ListUsers(status = USER_STATUS_ACTIVE) = %#v, err=%v", byActive.Items(), err)
 	}
 
+	// Verify email_verified = false / true / != true filters against login_identifiers.verified_time.
+	qUnverified, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified = false"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	unverified, err := users.ListUsers(ctx, qUnverified, false)
+	if err != nil || len(unverified.Items()) != 1 || unverified.Items()[0].GetUserId() != activeID {
+		t.Fatalf("ListUsers(email_verified = false) = %#v, err=%v", unverified.Items(), err)
+	}
+	qVerifiedBefore, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified = true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	verifiedBefore, err := users.ListUsers(ctx, qVerifiedBefore, false)
+	if err != nil || len(verifiedBefore.Items()) != 0 {
+		t.Fatalf("ListUsers(email_verified = true before verify) = %#v, err=%v", verifiedBefore.Items(), err)
+	}
+	if _, err := client.LoginIdentifier.Update().
+		Where(loginidentifier.UserIDEQ(activeID), loginidentifier.TypeEQ(biz.LoginIdentifierEmail)).
+		SetVerifiedTime(now).
+		Save(ctx); err != nil {
+		t.Fatal(err)
+	}
+	verifiedAfter, err := users.ListUsers(ctx, qVerifiedBefore, false)
+	if err != nil || len(verifiedAfter.Items()) != 1 || verifiedAfter.Items()[0].GetUserId() != activeID || !verifiedAfter.Items()[0].GetEmailVerified() {
+		t.Fatalf("ListUsers(email_verified = true after verify) = %#v, err=%v", verifiedAfter.Items(), err)
+	}
+	qNotVerifiedAfter, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified != true"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	notVerifiedAfter, err := users.ListUsers(ctx, qNotVerifiedAfter, true)
+	if err != nil || len(notVerifiedAfter.Items()) != 1 || notVerifiedAfter.Items()[0].GetUserId() != deletedID {
+		t.Fatalf("ListUsers(email_verified != true, showDeleted=true) = %#v, err=%v", notVerifiedAfter.Items(), err)
+	}
+
 	// Unknown persisted required_actions string must fail rather than emitting UNSPECIFIED.
 	if _, err := client.User.UpdateOneID(activeID).SetRequiredActions([]string{"BOGUS_ACTION"}).Save(ctx); err != nil {
 		t.Fatal(err)

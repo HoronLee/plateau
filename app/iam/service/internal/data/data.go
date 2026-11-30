@@ -13,6 +13,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent"
 	_ "github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/runtime"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc/cimd"
 	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
 	infrakafka "github.com/Servora-Kit/plateau/infra/kafka"
 	fgapkg "github.com/Servora-Kit/plateau/infra/openfga"
@@ -35,11 +36,12 @@ type Data struct {
 	ent   *entmodel.Client
 	redis *redis.Client
 	fga   *fgaclient.OpenFgaClient
+	cimd  *cimd.Resolver
 	log   *slog.Logger
 }
 
-// NewData installs the generated database, Redis and official OpenFGA clients.
-func NewData(client *entmodel.Client, redis *redis.Client, openFGA *fgaclient.OpenFgaClient, l *slog.Logger) (*Data, error) {
+// NewData installs the generated database, Redis, OpenFGA, and CIMD resolver clients.
+func NewData(client *entmodel.Client, redis *redis.Client, openFGA *fgaclient.OpenFgaClient, cimdResolver *cimd.Resolver, l *slog.Logger) (*Data, error) {
 	if client == nil {
 		return nil, fmt.Errorf("ent client is nil")
 	}
@@ -52,7 +54,7 @@ func NewData(client *entmodel.Client, redis *redis.Client, openFGA *fgaclient.Op
 	if l == nil {
 		l = slog.Default()
 	}
-	return &Data{ent: client, redis: redis, fga: openFGA, log: l.With("scope", "iam/data")}, nil
+	return &Data{ent: client, redis: redis, fga: openFGA, cimd: cimdResolver, log: l.With("scope", "iam/data")}, nil
 }
 
 // NewCAPVerifier exposes CAP token validation through the biz-owned capability port.

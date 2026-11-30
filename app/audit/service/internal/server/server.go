@@ -2,6 +2,7 @@
 package server
 
 import (
+	"github.com/Servora-Kit/plateau/security/authn/jwt"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/registry"
 	"github.com/Servora-Kit/servora/obs/metrics"
@@ -12,7 +13,7 @@ import (
 var ProviderSet = wire.NewSet(
 	registry.NewRegistrar,
 	metrics.New,
-	NewServiceAuthenticator,
+	jwt.NewDefault,
 	openfga.NewDefault,
 	NewGRPCServer,
 	NewHTTPServer,

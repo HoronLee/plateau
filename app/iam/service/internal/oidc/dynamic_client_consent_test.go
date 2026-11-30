@@ -85,7 +85,14 @@ func newSQLiteOIDCFixture(t *testing.T, staticClients []*oidcconfv1.OAuthClient)
 	redisClient := goredis.NewClient(&goredis.Options{Addr: miniRedis.Addr()})
 	t.Cleanup(func() { _ = redisClient.Close() })
 
-	dataStore, err := data.NewData(client, redisClient, &fgaclient.OpenFgaClient{}, slog.Default())
+	cfg := testOIDCConfig(t)
+	cfg.Clients = staticClients
+	cimdResolver, err := NewCIMDResolver(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	dataStore, err := data.NewData(client, redisClient, &fgaclient.OpenFgaClient{}, cimdResolver, slog.Default())
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -151,9 +158,7 @@ func newSQLiteOIDCFixture(t *testing.T, staticClients []*oidcconfv1.OAuthClient)
 		t.Fatal(err)
 	}
 
-	cfg := testOIDCConfig(t)
-	cfg.Clients = staticClients
-	storage, err := NewOIDCStorage(client, cfg, oauthRepo)
+	storage, err := NewOIDCStorage(client, cfg, oauthRepo, cimdResolver)
 	if err != nil {
 		t.Fatal(err)
 	}

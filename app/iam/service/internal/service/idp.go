@@ -56,7 +56,7 @@ func (s *IdentityProviderService) CreateIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/IdentityProvider", filtered.GetName())
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, filtered.GetName())
 	return filtered, nil
 }
 
@@ -120,7 +120,7 @@ func (s *IdentityProviderService) UpdateIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/IdentityProvider", "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
 	prepared, err := s.plan.PrepareUpdate(
 		request.GetIdentityProvider(),
 		request.GetUpdateMask(),
@@ -144,7 +144,7 @@ func (s *IdentityProviderService) DisableIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/IdentityProvider", "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
 	resource, err := s.usecase.DisableIdentityProvider(ctx, name, request.GetEtag())
 	if err != nil {
 		return nil, idpError(err)
@@ -160,7 +160,7 @@ func (s *IdentityProviderService) EnableIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/IdentityProvider", "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
 	resource, err := s.usecase.EnableIdentityProvider(ctx, name, request.GetEtag())
 	if err != nil {
 		return nil, idpError(err)
@@ -176,7 +176,7 @@ func (s *IdentityProviderService) DeleteIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/IdentityProvider", "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
 	if err := s.usecase.DeleteIdentityProvider(ctx, name, request.GetEtag()); err != nil {
 		return nil, idpError(err)
 	}

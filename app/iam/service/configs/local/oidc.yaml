@@ -1,12 +1,14 @@
 oidc:
-  issuer: "${IAM_PUBLIC_ORIGIN:http://iam.plateau.localhost:8080}"
+  issuer: "${IAM_PUBLIC_ORIGIN:https://iam.plateau.localhost:8443}"
   signing_key_path: "${IAM_OIDC_SIGNING_KEY_PATH:./configs/local/secrets/oidc-signing.pem}"
   crypto_key_path: "${IAM_OIDC_CRYPTO_KEY_PATH:./configs/local/secrets/oidc-crypto.key}"
+  allowed_resources:
+    - "${ADMIN_MCP_RESOURCE_URI:https://admin.plateau.localhost:8443/mcp}"
   clients:
     - client_id: admin
       client_secret: "${IAM_ADMIN_CLIENT_SECRET:dev-admin-oidc-client-secret-32bytes}"
       redirect_uris:
-        - "${ADMIN_OIDC_REDIRECT_URI:http://admin.plateau.localhost:8080/v1/admin/auth/callback}"
+        - "${ADMIN_OIDC_REDIRECT_URI:https://admin.plateau.localhost:8443/v1/admin/auth/callback}"
       allowed_scopes:
         - openid
         - profile

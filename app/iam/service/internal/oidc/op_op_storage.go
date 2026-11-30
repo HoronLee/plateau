@@ -30,6 +30,13 @@ func clientAuthTransportFromContext(ctx context.Context) (string, bool) {
 func (storage *OIDCStorage) GetClientByClientID(ctx context.Context, clientID string) (op.Client, error) {
 	entity, err := storage.client.OAuthClient.Query().Where(oauthclient.IDEQ(clientID)).Only(ctx)
 	if entmodel.IsNotFound(err) {
+		if storage.cimd.IsClientID(clientID) {
+			meta, resolveErr := storage.cimd.Resolve(ctx, clientID)
+			if resolveErr != nil {
+				return nil, oidc.ErrInvalidClient().WithDescription("client metadata document could not be verified")
+			}
+			return newCIMDClient(meta), nil
+		}
 		return nil, storageNotFoundError{cause: fmt.Errorf("OAuth client %q not found", clientID)}
 	}
 	if err != nil {
@@ -163,7 +170,11 @@ func (storage *OIDCStorage) SetIntrospectionFromToken(
 	introspection.IssuedAt = oidc.FromTime(token.IssuedTime)
 	introspection.AuthTime = oidc.FromTime(session.AuthTime)
 	introspection.Subject = token.Subject
-	introspection.Audience = []string{token.ClientID}
+	if len(token.Audiences) > 0 {
+		introspection.Audience = slices.Clone(token.Audiences)
+	} else {
+		introspection.Audience = []string{token.ClientID}
+	}
 	introspection.AuthenticationMethodsReferences = slices.Clone(session.Amr)
 	introspection.JWTID = token.ID
 	introspection.SetUserInfo(userinfo)

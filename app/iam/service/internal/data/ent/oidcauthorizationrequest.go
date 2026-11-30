@@ -28,6 +28,8 @@ type OIDCAuthorizationRequest struct {
 	ResponseMode string `json:"response_mode,omitempty"`
 	// Scopes holds the value of the "scopes" field.
 	Scopes []string `json:"scopes,omitempty"`
+	// Resources holds the value of the "resources" field.
+	Resources []string `json:"resources,omitempty"`
 	// State holds the value of the "state" field.
 	State *string `json:"-"`
 	// Nonce holds the value of the "nonce" field.
@@ -66,7 +68,7 @@ func (*OIDCAuthorizationRequest) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case oidcauthorizationrequest.FieldScopes, oidcauthorizationrequest.FieldAmr, oidcauthorizationrequest.FieldPrompt:
+		case oidcauthorizationrequest.FieldScopes, oidcauthorizationrequest.FieldResources, oidcauthorizationrequest.FieldAmr, oidcauthorizationrequest.FieldPrompt:
 			values[i] = new([]byte)
 		case oidcauthorizationrequest.FieldConsentApproved, oidcauthorizationrequest.FieldDone:
 			values[i] = new(sql.NullBool)
@@ -125,6 +127,14 @@ func (_m *OIDCAuthorizationRequest) assignValues(columns []string, values []any)
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.Scopes); err != nil {
 					return fmt.Errorf("unmarshal field scopes: %w", err)
+				}
+			}
+		case oidcauthorizationrequest.FieldResources:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field resources", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Resources); err != nil {
+					return fmt.Errorf("unmarshal field resources: %w", err)
 				}
 			}
 		case oidcauthorizationrequest.FieldState:
@@ -277,6 +287,9 @@ func (_m *OIDCAuthorizationRequest) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("scopes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Scopes))
+	builder.WriteString(", ")
+	builder.WriteString("resources=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Resources))
 	builder.WriteString(", ")
 	builder.WriteString("state=<sensitive>")
 	builder.WriteString(", ")

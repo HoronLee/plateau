@@ -42,6 +42,18 @@ func (_u *OAuthTokenSessionUpdate) AppendScopes(v []string) *OAuthTokenSessionUp
 	return _u
 }
 
+// SetResources sets the "resources" field.
+func (_u *OAuthTokenSessionUpdate) SetResources(v []string) *OAuthTokenSessionUpdate {
+	_u.mutation.SetResources(v)
+	return _u
+}
+
+// AppendResources appends value to the "resources" field.
+func (_u *OAuthTokenSessionUpdate) AppendResources(v []string) *OAuthTokenSessionUpdate {
+	_u.mutation.AppendResources(v)
+	return _u
+}
+
 // SetAmr sets the "amr" field.
 func (_u *OAuthTokenSessionUpdate) SetAmr(v []string) *OAuthTokenSessionUpdate {
 	_u.mutation.SetAmr(v)
@@ -144,6 +156,14 @@ func (_u *OAuthTokenSessionUpdate) sqlSave(ctx context.Context) (_node int, err 
 			sqljson.Append(u, oauthtokensession.FieldScopes, value)
 		})
 	}
+	if value, ok := _u.mutation.Resources(); ok {
+		_spec.SetField(oauthtokensession.FieldResources, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedResources(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, oauthtokensession.FieldResources, value)
+		})
+	}
 	if value, ok := _u.mutation.Amr(); ok {
 		_spec.SetField(oauthtokensession.FieldAmr, field.TypeJSON, value)
 	}
@@ -192,6 +212,18 @@ func (_u *OAuthTokenSessionUpdateOne) SetScopes(v []string) *OAuthTokenSessionUp
 // AppendScopes appends value to the "scopes" field.
 func (_u *OAuthTokenSessionUpdateOne) AppendScopes(v []string) *OAuthTokenSessionUpdateOne {
 	_u.mutation.AppendScopes(v)
+	return _u
+}
+
+// SetResources sets the "resources" field.
+func (_u *OAuthTokenSessionUpdateOne) SetResources(v []string) *OAuthTokenSessionUpdateOne {
+	_u.mutation.SetResources(v)
+	return _u
+}
+
+// AppendResources appends value to the "resources" field.
+func (_u *OAuthTokenSessionUpdateOne) AppendResources(v []string) *OAuthTokenSessionUpdateOne {
+	_u.mutation.AppendResources(v)
 	return _u
 }
 
@@ -325,6 +357,14 @@ func (_u *OAuthTokenSessionUpdateOne) sqlSave(ctx context.Context) (_node *OAuth
 	if value, ok := _u.mutation.AppendedScopes(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, oauthtokensession.FieldScopes, value)
+		})
+	}
+	if value, ok := _u.mutation.Resources(); ok {
+		_spec.SetField(oauthtokensession.FieldResources, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedResources(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, oauthtokensession.FieldResources, value)
 		})
 	}
 	if value, ok := _u.mutation.Amr(); ok {

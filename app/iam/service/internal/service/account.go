@@ -84,7 +84,7 @@ func (s *AccountService) ConfirmPasswordReset(ctx context.Context, request *acco
 		return nil, accountError(err)
 	}
 	audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: userID})
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+userID)
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+userID)
 	return &accountpb.ConfirmPasswordResetResponse{}, nil
 }
 
@@ -108,7 +108,7 @@ func (s *AccountService) UpdateProfile(ctx context.Context, request *accountpb.U
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
 	profile, err := mergeProfile(user.GetProfile(), request.GetProfile(), request.GetUpdateMask())
 	if err != nil {
 		return nil, err
@@ -128,7 +128,7 @@ func (s *AccountService) ChangePassword(ctx context.Context, request *accountpb.
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
 	if err := s.account.ChangePassword(ctx, user.GetUserId(), loginSession.ID, request.GetCurrentPassword(), request.GetNewPassword()); err != nil {
 		return nil, accountError(err)
 	}
@@ -148,7 +148,7 @@ func (s *AccountService) SetPassword(ctx context.Context, request *accountpb.Set
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
 	if err := s.account.SetPassword(ctx, user.GetUserId(), loginSession.ID, request.GetNewPassword()); err != nil {
 		return nil, accountError(err)
 	}
@@ -168,7 +168,7 @@ func (s *AccountService) DeleteAccount(ctx context.Context, request *accountpb.D
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
 	if err := s.account.DeleteAccount(ctx, user.GetUserId(), loginSession, request.GetCurrentPassword(), request.GetConfirmEmail()); err != nil {
 		return nil, accountError(err)
 	}
@@ -205,7 +205,7 @@ func (s *AccountService) RevokeAuthorizedApp(
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
 	if err := s.account.RevokeAuthorizedApp(ctx, user.GetUserId(), clientID); err != nil {
 		return nil, accountError(err)
 	}
@@ -242,7 +242,7 @@ func (s *AccountService) UnlinkExternalIdentity(
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
 	if err := s.account.UnlinkExternalIdentity(ctx, user.GetUserId(), idpID); err != nil {
 		return nil, accountError(err)
 	}

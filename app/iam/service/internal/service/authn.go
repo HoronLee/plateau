@@ -6,6 +6,8 @@ import (
 	"fmt"
 
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
+	iamclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
+	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	iamauthn "github.com/Servora-Kit/plateau/app/iam/service/internal/authn"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
@@ -205,7 +207,7 @@ func (s *AuthnService) SubmitConsentDecision(
 	ownerToken := s.manager.GetString(ctx, iamauthn.AuthFlowOwnerKey)
 	redirectURI, clientID, err := s.authentication.SubmitConsentDecision(ctx, user, ownerToken, request.GetRequestId(), request.GetApproved())
 	if clientID != "" {
-		audit.SetResource(ctx, "iam.plateau.dev/OAuthClient", "oauthClients/"+clientID)
+		audit.SetResource(ctx, iamclientpb.OAuthClientResourceType, "oauthClients/"+clientID)
 	}
 	if err != nil {
 		return nil, authnError(err)
@@ -247,7 +249,7 @@ func enrichAuthnAudit(ctx context.Context, userID string) {
 		return
 	}
 	audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: userID})
-	audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+userID)
+	audit.SetResource(ctx, userpb.UserResourceType, "users/"+userID)
 }
 
 func authnError(err error) error {

@@ -22,6 +22,10 @@ func (OIDCAuthorizationRequest) Fields() []ent.Field {
 		field.String("response_type").NotEmpty().Immutable(),
 		field.String("response_mode").Optional().Default(""),
 		field.JSON("scopes", []string{}),
+		field.JSON("resources", []string{}).
+			Default([]string{}).
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
+			Annotations(entsql.Default("[]")),
 		field.String("state").Optional().Nillable().Sensitive(),
 		field.String("nonce").Optional().Nillable().Sensitive(),
 		field.String("pkce_challenge").NotEmpty().Sensitive(),

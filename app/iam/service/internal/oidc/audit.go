@@ -9,12 +9,14 @@ import (
 
 	"github.com/Servora-Kit/plateau/security/audit"
 	httptransport "github.com/go-kratos/kratos/v3/transport/http"
+	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
 
 const maxAuditDetailFieldBytes = 256
 
 var oidcRoutePaths = []string{
-	"/.well-known/openid-configuration",
+	oidc.DiscoveryEndpoint,
+	oidc.AuthorizationServerMetadataEndpoint,
 	"/authorize",
 	"/authorize/callback",
 	"/oauth/token",

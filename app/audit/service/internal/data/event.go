@@ -17,7 +17,7 @@ import (
 
 const selectEventColumns = `event_id, event_type, category, occurred_at, ingested_at,
        service, operation,
-       actor_type, actor_id,
+       actor_type, actor_id, client_id,
        resource_type, resource_name,
        success, error_code, error_message,
        trace_id, request_id, client_ip, user_agent, detail_json`
@@ -65,6 +65,7 @@ func (r *eventRepo) SaveBatch(ctx context.Context, events []*auditeventpb.Event)
 			Operation:    ev.GetOperation(),
 			ActorType:    ev.GetActorType(),
 			ActorID:      ev.GetActorId(),
+			ClientID:     ev.GetClientId(),
 			ResourceType: ev.GetResourceType(),
 			ResourceName: ev.GetResourceName(),
 			Success:      ev.GetSuccess(),
@@ -140,6 +141,10 @@ func (r *eventRepo) List(ctx context.Context, f biz.ListEventsFilter) ([]*audite
 	if f.ActorID != "" {
 		conds = append(conds, "actor_id = ?")
 		args = append(args, f.ActorID)
+	}
+	if f.ClientID != "" {
+		conds = append(conds, "client_id = ?")
+		args = append(args, f.ClientID)
 	}
 	if f.ResourceType != "" {
 		conds = append(conds, "resource_type = ?")
@@ -239,6 +244,7 @@ func toProto(row *schema.EventRow) *auditeventpb.Event {
 		Operation:    row.Operation,
 		ActorType:    row.ActorType,
 		ActorId:      row.ActorID,
+		ClientId:     row.ClientID,
 		ResourceType: row.ResourceType,
 		ResourceName: row.ResourceName,
 		Success:      row.Success,

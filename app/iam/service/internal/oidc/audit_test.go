@@ -12,6 +12,7 @@ import (
 	"sync"
 	"testing"
 
+	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	"github.com/Servora-Kit/plateau/security/audit"
 	httpsession "github.com/Servora-Kit/plateau/security/session"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
@@ -161,7 +162,7 @@ func TestOIDCNonIntrusiveHTTPHandlerAudit(t *testing.T) {
 	if cbEv.Extensions()[audit.ExtOutcome] != audit.OutcomeSuccess ||
 		cbEv.Extensions()[audit.ExtActorType] != "human" ||
 		cbEv.Extensions()[audit.ExtActorID] != fixture.userID ||
-		cbEv.Extensions()[audit.ExtResourceType] != "iam.plateau.dev/User" ||
+		cbEv.Extensions()[audit.ExtResourceType] != userpb.UserResourceType ||
 		cbEv.Extensions()[audit.ExtResourceName] != "users/"+fixture.userID {
 		t.Fatalf("unexpected authorize event extensions: %+v", cbEv.Extensions())
 	}

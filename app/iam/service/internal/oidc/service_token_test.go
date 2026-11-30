@@ -148,7 +148,7 @@ func TestServiceConfigValidation(t *testing.T) {
 	for _, ttl := range []time.Duration{0, -time.Second, 90 * time.Second} {
 		config := proto.Clone(f.config).(*oidcpb.OIDC)
 		config.ServiceAccessTokenTtl = durationpb.New(ttl)
-		storage, err := NewOIDCStorage(f.client, config, f.storage.tokens)
+		storage, err := NewOIDCStorage(f.client, config, f.storage.tokens, f.storage.cimd)
 		if ttl <= 0 && err == nil {
 			t.Fatal("nonpositive token lifetime accepted")
 		}
@@ -202,7 +202,7 @@ func TestServiceClaimsAndOverlappingSigningKeys(t *testing.T) {
 	}
 	// A new mounted signing key creates a second public record; old tokens remain verifiable.
 	config := testOIDCConfig(t)
-	newStorage, err := NewOIDCStorage(f.client, config, f.storage.tokens)
+	newStorage, err := NewOIDCStorage(f.client, config, f.storage.tokens, f.storage.cimd)
 	if err != nil {
 		t.Fatal(err)
 	}

@@ -22,6 +22,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginidentifier"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/loginsession"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/user"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc/cimd"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 	"github.com/Servora-Kit/plateau/security"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -29,6 +30,7 @@ import (
 
 type federatedIdentityRepository struct {
 	ent        *entmodel.Client
+	cimd       *cimd.Resolver
 	userMapper *crudmapper.ResourceMapper[*userpb.User, entmodel.User]
 }
 
@@ -43,6 +45,7 @@ func NewFederatedIdentityRepository(data *Data) (biz.FederatedIdentityRepo, erro
 	}
 	return &federatedIdentityRepository{
 		ent:        data.ent,
+		cimd:       data.cimd,
 		userMapper: mapper,
 	}, nil
 }
@@ -118,7 +121,7 @@ func (repo *federatedIdentityRepository) CompleteLoginCallback(
 				return err
 			}
 
-			flowRow, oidcCtx, oidcRequestID, err := lockAndValidateAuthenticateFlowTx(ctx, tx, flowID, ownerHash, now)
+			flowRow, oidcCtx, oidcRequestID, err := lockAndValidateAuthenticateFlowTx(ctx, tx, repo.cimd, flowID, ownerHash, now)
 			if err != nil {
 				return err
 			}
@@ -168,7 +171,7 @@ func (repo *federatedIdentityRepository) CompleteLoginCallback(
 				return biz.ErrIdpUserDisabled
 			}
 
-			flowRow, oidcCtx, oidcRequestID, err := lockAndValidateAuthenticateFlowTx(ctx, tx, flowID, ownerHash, now)
+			flowRow, oidcCtx, oidcRequestID, err := lockAndValidateAuthenticateFlowTx(ctx, tx, repo.cimd, flowID, ownerHash, now)
 			if err != nil {
 				return err
 			}
@@ -264,7 +267,7 @@ func (repo *federatedIdentityRepository) CompleteLoginCallback(
 			return biz.ErrIdpSignupDisabled
 		}
 
-		flowRow, oidcCtx, oidcRequestID, err := lockAndValidateAuthenticateFlowTx(ctx, tx, flowID, ownerHash, now)
+		flowRow, oidcCtx, oidcRequestID, err := lockAndValidateAuthenticateFlowTx(ctx, tx, repo.cimd, flowID, ownerHash, now)
 		if err != nil {
 			return err
 		}
@@ -354,7 +357,7 @@ func (repo *federatedIdentityRepository) ConfirmIdpLink(
 		var oidcCtx *authnpb.AuthFlowOidcContext
 		oidcRequestID := derefString(flowRow.OidcRequestID)
 		if oidcRequestID != "" {
-			_, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), oidcRequestID, false, now)
+			_, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), repo.cimd, oidcRequestID, false, true, now)
 			if errors.Is(err, biz.ErrNotFound) {
 				return biz.ErrOIDCRequestInvalid
 			}
@@ -812,6 +815,7 @@ func checkOwnedAuthenticateFlow(flowRow *entmodel.AuthFlow, ownerHash string, no
 func lockAndValidateAuthenticateFlowTx(
 	ctx context.Context,
 	tx *entmodel.Tx,
+	cimdResolver *cimd.Resolver,
 	flowID, ownerHash string,
 	now time.Time,
 ) (*entmodel.AuthFlow, *authnpb.AuthFlowOidcContext, string, error) {
@@ -828,7 +832,7 @@ func lockAndValidateAuthenticateFlowTx(
 	var oidcCtx *authnpb.AuthFlowOidcContext
 	oidcRequestID := derefString(flowRow.OidcRequestID)
 	if oidcRequestID != "" {
-		_, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), oidcRequestID, false, now)
+		_, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), cimdResolver, oidcRequestID, false, true, now)
 		if errors.Is(err, biz.ErrNotFound) {
 			return nil, nil, "", biz.ErrOIDCRequestInvalid
 		}

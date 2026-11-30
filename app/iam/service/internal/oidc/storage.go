@@ -9,6 +9,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oidcsigningkey"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc/cimd"
 )
 
 // OIDCStorage adapts IAM persistence to ZITADEL's OpenID Provider interfaces.
@@ -16,21 +17,37 @@ type OIDCStorage struct {
 	tokens                biz.OAuthRepo
 	serviceAccessTokenTTL time.Duration
 	authRequestTTL        time.Duration
+	insecure              bool
+	allowedResources      []string
+	cimd                  *cimd.Resolver
 	client                *entmodel.Client
 	now                   func() time.Time
 	signingPrivate        *signingKey
 	signingPublicJWK      string
 }
 
-func NewOIDCStorage(client *entmodel.Client, config *oidcconfpb.OIDC, tokens biz.OAuthRepo) (*OIDCStorage, error) {
+func NewOIDCStorage(
+	client *entmodel.Client,
+	config *oidcconfpb.OIDC,
+	tokens biz.OAuthRepo,
+	cimdResolver *cimd.Resolver,
+) (*OIDCStorage, error) {
 	if client == nil {
 		return nil, fmt.Errorf("OIDC Ent client is nil")
 	}
-	if config == nil || tokens == nil {
+	if config == nil || tokens == nil || cimdResolver == nil {
 		return nil, fmt.Errorf("OIDC configuration is nil")
 	}
 	if err := config.Apply(); err != nil {
 		return nil, fmt.Errorf("OIDC storage config: %w", err)
+	}
+	_, insecure, err := biz.NormalizeOIDCIssuer(config.GetIssuer())
+	if err != nil {
+		return nil, err
+	}
+	allowedResources, err := NormalizeAllowedResources(config.GetAllowedResources(), insecure)
+	if err != nil {
+		return nil, err
 	}
 	privateKey, keyID, publicJWK, err := LoadSigningKey(config.GetSigningKeyPath())
 	if err != nil {
@@ -56,6 +73,9 @@ func NewOIDCStorage(client *entmodel.Client, config *oidcconfpb.OIDC, tokens biz
 		tokens:                tokens,
 		serviceAccessTokenTTL: ttl,
 		authRequestTTL:        authReqTTL,
+		insecure:              insecure,
+		allowedResources:      allowedResources,
+		cimd:                  cimdResolver,
 		client:                client,
 		now:                   time.Now,
 		signingPrivate:        &signingKey{id: keyID, key: privateKey},

@@ -500,6 +500,7 @@ var (
 		{Name: "login_session_id", Type: field.TypeString},
 		{Name: "refresh_family_id", Type: field.TypeString},
 		{Name: "scopes", Type: field.TypeJSON},
+		{Name: "resources", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "auth_time", Type: field.TypeTime},
 		{Name: "amr", Type: field.TypeJSON},
 		{Name: "revoked_time", Type: field.TypeTime, Nullable: true},
@@ -515,12 +516,12 @@ var (
 			{
 				Name:    "oauthtokensession_login_session_id_revoked_time",
 				Unique:  false,
-				Columns: []*schema.Column{OauthTokenSessionsColumns[3], OauthTokenSessionsColumns[8]},
+				Columns: []*schema.Column{OauthTokenSessionsColumns[3], OauthTokenSessionsColumns[9]},
 			},
 			{
 				Name:    "oauthtokensession_user_id_revoked_time",
 				Unique:  false,
-				Columns: []*schema.Column{OauthTokenSessionsColumns[1], OauthTokenSessionsColumns[8]},
+				Columns: []*schema.Column{OauthTokenSessionsColumns[1], OauthTokenSessionsColumns[9]},
 			},
 			{
 				Name:    "oauthtokensession_client_id_user_id",
@@ -542,6 +543,7 @@ var (
 		{Name: "response_type", Type: field.TypeString},
 		{Name: "response_mode", Type: field.TypeString, Nullable: true, Default: ""},
 		{Name: "scopes", Type: field.TypeJSON},
+		{Name: "resources", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "state", Type: field.TypeString, Nullable: true},
 		{Name: "nonce", Type: field.TypeString, Nullable: true},
 		{Name: "pkce_challenge", Type: field.TypeString},
@@ -567,17 +569,17 @@ var (
 			{
 				Name:    "oidcauthorizationrequest_client_id_expires_time",
 				Unique:  false,
-				Columns: []*schema.Column{OidcAuthorizationRequestsColumns[1], OidcAuthorizationRequestsColumns[18]},
+				Columns: []*schema.Column{OidcAuthorizationRequestsColumns[1], OidcAuthorizationRequestsColumns[19]},
 			},
 			{
 				Name:    "oidcauthorizationrequest_subject_expires_time",
 				Unique:  false,
-				Columns: []*schema.Column{OidcAuthorizationRequestsColumns[10], OidcAuthorizationRequestsColumns[18]},
+				Columns: []*schema.Column{OidcAuthorizationRequestsColumns[11], OidcAuthorizationRequestsColumns[19]},
 			},
 			{
 				Name:    "oidcauthorizationrequest_expires_time",
 				Unique:  false,
-				Columns: []*schema.Column{OidcAuthorizationRequestsColumns[18]},
+				Columns: []*schema.Column{OidcAuthorizationRequestsColumns[19]},
 			},
 		},
 	}

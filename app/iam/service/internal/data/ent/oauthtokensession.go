@@ -28,6 +28,8 @@ type OAuthTokenSession struct {
 	RefreshFamilyID string `json:"refresh_family_id,omitempty"`
 	// Scopes holds the value of the "scopes" field.
 	Scopes []string `json:"scopes,omitempty"`
+	// Resources holds the value of the "resources" field.
+	Resources []string `json:"resources,omitempty"`
 	// AuthTime holds the value of the "auth_time" field.
 	AuthTime time.Time `json:"auth_time,omitempty"`
 	// Amr holds the value of the "amr" field.
@@ -46,7 +48,7 @@ func (*OAuthTokenSession) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case oauthtokensession.FieldScopes, oauthtokensession.FieldAmr:
+		case oauthtokensession.FieldScopes, oauthtokensession.FieldResources, oauthtokensession.FieldAmr:
 			values[i] = new([]byte)
 		case oauthtokensession.FieldID, oauthtokensession.FieldUserID, oauthtokensession.FieldClientID, oauthtokensession.FieldLoginSessionID, oauthtokensession.FieldRefreshFamilyID:
 			values[i] = new(sql.NullString)
@@ -103,6 +105,14 @@ func (_m *OAuthTokenSession) assignValues(columns []string, values []any) error 
 			} else if value != nil && len(*value) > 0 {
 				if err := json.Unmarshal(*value, &_m.Scopes); err != nil {
 					return fmt.Errorf("unmarshal field scopes: %w", err)
+				}
+			}
+		case oauthtokensession.FieldResources:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field resources", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Resources); err != nil {
+					return fmt.Errorf("unmarshal field resources: %w", err)
 				}
 			}
 		case oauthtokensession.FieldAuthTime:
@@ -188,6 +198,9 @@ func (_m *OAuthTokenSession) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("scopes=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Scopes))
+	builder.WriteString(", ")
+	builder.WriteString("resources=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Resources))
 	builder.WriteString(", ")
 	builder.WriteString("auth_time=")
 	builder.WriteString(_m.AuthTime.Format(time.ANSIC))

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc/cimd"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -47,23 +48,15 @@ func (client *client) AuthMethod() oidc.AuthMethod {
 }
 
 func (client *client) ResponseTypes() []oidc.ResponseType {
-	result := make([]oidc.ResponseType, len(client.entity.AllowedResponseTypes))
-	for index, value := range client.entity.AllowedResponseTypes {
-		result[index] = oidc.ResponseType(value)
-	}
-	return result
+	return toOIDCResponseTypes(client.entity.AllowedResponseTypes)
 }
 
 func (client *client) GrantTypes() []oidc.GrantType {
-	result := make([]oidc.GrantType, len(client.entity.AllowedGrantTypes))
-	for index, value := range client.entity.AllowedGrantTypes {
-		result[index] = oidc.GrantType(value)
-	}
-	return result
+	return toOIDCGrantTypes(client.entity.AllowedGrantTypes)
 }
 
 func (client *client) LoginURL(requestID string) string {
-	return "/authorize/callback?id=" + url.QueryEscape(requestID)
+	return loginCallbackURL(requestID)
 }
 
 func (client *client) AccessTokenType() op.AccessTokenType { return op.AccessTokenTypeJWT }
@@ -71,8 +64,112 @@ func (client *client) AccessTokenType() op.AccessTokenType { return op.AccessTok
 func (client *client) IDTokenLifetime() time.Duration { return idTokenTTL }
 
 func (client *client) DevMode() bool {
+	return hasLoopbackHTTPRedirect(slices.Concat(client.entity.RedirectUris, client.entity.PostLogoutRedirectUris))
+}
+
+func (client *client) RestrictAdditionalIdTokenScopes() func([]string) []string {
+	return cloneScopesFilter
+}
+
+func (client *client) RestrictAdditionalAccessTokenScopes() func([]string) []string {
+	return cloneScopesFilter
+}
+
+func (client *client) IsScopeAllowed(scope string) bool {
+	return slices.Contains(client.entity.AllowedScopes, scope)
+}
+
+func (client *client) IDTokenUserinfoClaimsAssertion() bool { return false }
+
+func (client *client) ClockSkew() time.Duration { return 0 }
+
+type cimdClient struct {
+	meta          *cimd.Metadata
+	allowedScopes []string
+}
+
+func newCIMDClient(meta *cimd.Metadata) *cimdClient {
+	declared := meta.AllowedScopes(supportedScopes)
+	allowed := make([]string, 0, len(declared))
+	for _, s := range declared {
+		if slices.Contains(supportedScopes, s) && !slices.Contains(allowed, s) {
+			allowed = append(allowed, s)
+		}
+	}
+	return &cimdClient{meta: meta, allowedScopes: allowed}
+}
+
+func (c *cimdClient) GetID() string { return c.meta.ClientID }
+
+func (c *cimdClient) RedirectURIs() []string { return slices.Clone(c.meta.RedirectURIs) }
+
+func (c *cimdClient) PostLogoutRedirectURIs() []string { return nil }
+
+func (c *cimdClient) ApplicationType() op.ApplicationType { return op.ApplicationTypeNative }
+
+func (c *cimdClient) AuthMethod() oidc.AuthMethod { return oidc.AuthMethodNone }
+
+func (c *cimdClient) ResponseTypes() []oidc.ResponseType {
+	return toOIDCResponseTypes(c.meta.AllowedResponseTypes())
+}
+
+func (c *cimdClient) GrantTypes() []oidc.GrantType {
+	return toOIDCGrantTypes(c.meta.AllowedGrantTypes())
+}
+
+func (c *cimdClient) LoginURL(requestID string) string {
+	return loginCallbackURL(requestID)
+}
+
+func (c *cimdClient) AccessTokenType() op.AccessTokenType { return op.AccessTokenTypeJWT }
+
+func (c *cimdClient) IDTokenLifetime() time.Duration { return idTokenTTL }
+
+func (c *cimdClient) DevMode() bool { return hasLoopbackHTTPRedirect(c.meta.RedirectURIs) }
+
+func (c *cimdClient) RestrictAdditionalIdTokenScopes() func([]string) []string {
+	return cloneScopesFilter
+}
+
+func (c *cimdClient) RestrictAdditionalAccessTokenScopes() func([]string) []string {
+	return cloneScopesFilter
+}
+
+func (c *cimdClient) IsScopeAllowed(scope string) bool {
+	return slices.Contains(c.allowedScopes, scope)
+}
+
+func (c *cimdClient) IDTokenUserinfoClaimsAssertion() bool { return false }
+
+func (c *cimdClient) ClockSkew() time.Duration { return 0 }
+
+func loginCallbackURL(requestID string) string {
+	return "/authorize/callback?id=" + url.QueryEscape(requestID)
+}
+
+func cloneScopesFilter(scopes []string) []string {
+	return slices.Clone(scopes)
+}
+
+func toOIDCResponseTypes(values []string) []oidc.ResponseType {
+	result := make([]oidc.ResponseType, len(values))
+	for i, v := range values {
+		result[i] = oidc.ResponseType(v)
+	}
+	return result
+}
+
+func toOIDCGrantTypes(values []string) []oidc.GrantType {
+	result := make([]oidc.GrantType, len(values))
+	for i, v := range values {
+		result[i] = oidc.GrantType(v)
+	}
+	return result
+}
+
+func hasLoopbackHTTPRedirect(uris []string) bool {
 	hasHTTP := false
-	for _, raw := range slices.Concat(client.entity.RedirectUris, client.entity.PostLogoutRedirectUris) {
+	for _, raw := range uris {
 		parsed, err := url.Parse(raw)
 		if err != nil {
 			return false
@@ -86,19 +183,3 @@ func (client *client) DevMode() bool {
 	}
 	return hasHTTP
 }
-
-func (client *client) RestrictAdditionalIdTokenScopes() func([]string) []string {
-	return func(scopes []string) []string { return slices.Clone(scopes) }
-}
-
-func (client *client) RestrictAdditionalAccessTokenScopes() func([]string) []string {
-	return func(scopes []string) []string { return slices.Clone(scopes) }
-}
-
-func (client *client) IsScopeAllowed(scope string) bool {
-	return slices.Contains(client.entity.AllowedScopes, scope)
-}
-
-func (client *client) IDTokenUserinfoClaimsAssertion() bool { return false }
-
-func (client *client) ClockSkew() time.Duration { return 0 }

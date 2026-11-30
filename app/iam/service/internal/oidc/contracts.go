@@ -29,6 +29,7 @@ var (
 	_ op.CanSetUserinfoFromRequest = (*OIDCStorage)(nil)
 	_ op.StorageNotFoundError      = storageNotFoundError{}
 	_ op.Client                    = (*client)(nil)
+	_ op.Client                    = (*cimdClient)(nil)
 	_ op.AuthRequest               = (*authorizationRequest)(nil)
 	_ op.RefreshTokenRequest       = (*refreshTokenRequest)(nil)
 	_ op.SigningKey                = (*signingKey)(nil)

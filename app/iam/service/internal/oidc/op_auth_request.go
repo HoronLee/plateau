@@ -11,6 +11,7 @@ import (
 type authorizationRequest struct {
 	entity              *entmodel.OIDCAuthorizationRequest
 	authorizationCodeID string
+	effectiveResources  []string
 }
 
 func (request *authorizationRequest) GetID() string { return request.entity.ID }
@@ -25,7 +26,22 @@ func (request *authorizationRequest) GetAMR() []string {
 }
 
 func (request *authorizationRequest) GetAudience() []string {
+	if len(request.effectiveResources) > 0 {
+		return slices.Clone(request.effectiveResources)
+	}
+	if len(request.entity.Resources) > 0 {
+		return slices.Clone(request.entity.Resources)
+	}
 	return []string{request.entity.ClientID}
+}
+
+func (request *authorizationRequest) applyRequestedResources(requested []string) error {
+	narrowed, err := narrowResources(request.entity.Resources, requested)
+	if err != nil {
+		return err
+	}
+	request.effectiveResources = narrowed
+	return nil
 }
 
 func (request *authorizationRequest) GetAuthTime() time.Time {

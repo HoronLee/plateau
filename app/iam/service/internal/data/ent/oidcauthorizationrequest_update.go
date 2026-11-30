@@ -62,6 +62,18 @@ func (_u *OIDCAuthorizationRequestUpdate) AppendScopes(v []string) *OIDCAuthoriz
 	return _u
 }
 
+// SetResources sets the "resources" field.
+func (_u *OIDCAuthorizationRequestUpdate) SetResources(v []string) *OIDCAuthorizationRequestUpdate {
+	_u.mutation.SetResources(v)
+	return _u
+}
+
+// AppendResources appends value to the "resources" field.
+func (_u *OIDCAuthorizationRequestUpdate) AppendResources(v []string) *OIDCAuthorizationRequestUpdate {
+	_u.mutation.AppendResources(v)
+	return _u
+}
+
 // SetState sets the "state" field.
 func (_u *OIDCAuthorizationRequestUpdate) SetState(v string) *OIDCAuthorizationRequestUpdate {
 	_u.mutation.SetState(v)
@@ -351,6 +363,14 @@ func (_u *OIDCAuthorizationRequestUpdate) sqlSave(ctx context.Context) (_node in
 			sqljson.Append(u, oidcauthorizationrequest.FieldScopes, value)
 		})
 	}
+	if value, ok := _u.mutation.Resources(); ok {
+		_spec.SetField(oidcauthorizationrequest.FieldResources, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedResources(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, oidcauthorizationrequest.FieldResources, value)
+		})
+	}
 	if value, ok := _u.mutation.State(); ok {
 		_spec.SetField(oidcauthorizationrequest.FieldState, field.TypeString, value)
 	}
@@ -469,6 +489,18 @@ func (_u *OIDCAuthorizationRequestUpdateOne) SetScopes(v []string) *OIDCAuthoriz
 // AppendScopes appends value to the "scopes" field.
 func (_u *OIDCAuthorizationRequestUpdateOne) AppendScopes(v []string) *OIDCAuthorizationRequestUpdateOne {
 	_u.mutation.AppendScopes(v)
+	return _u
+}
+
+// SetResources sets the "resources" field.
+func (_u *OIDCAuthorizationRequestUpdateOne) SetResources(v []string) *OIDCAuthorizationRequestUpdateOne {
+	_u.mutation.SetResources(v)
+	return _u
+}
+
+// AppendResources appends value to the "resources" field.
+func (_u *OIDCAuthorizationRequestUpdateOne) AppendResources(v []string) *OIDCAuthorizationRequestUpdateOne {
+	_u.mutation.AppendResources(v)
 	return _u
 }
 
@@ -789,6 +821,14 @@ func (_u *OIDCAuthorizationRequestUpdateOne) sqlSave(ctx context.Context) (_node
 	if value, ok := _u.mutation.AppendedScopes(); ok {
 		_spec.AddModifier(func(u *sql.UpdateBuilder) {
 			sqljson.Append(u, oidcauthorizationrequest.FieldScopes, value)
+		})
+	}
+	if value, ok := _u.mutation.Resources(); ok {
+		_spec.SetField(oidcauthorizationrequest.FieldResources, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedResources(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, oidcauthorizationrequest.FieldResources, value)
 		})
 	}
 	if value, ok := _u.mutation.State(); ok {

@@ -1,11 +1,9 @@
 package server
 
 import (
-	"context"
 	"log/slog"
 
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
-	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/service"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authn/jwt"
@@ -16,11 +14,6 @@ import (
 	"github.com/Servora-Kit/servora/transport/server/middleware"
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
 )
-
-// NewServiceAuthenticator constructs the Resource Server JWT authenticator for audit.service.
-func NewServiceAuthenticator(cfg *jwtconfpb.JwtAuthnConfig) (*jwt.Authenticator, func(), error) {
-	return jwt.New(context.Background(), cfg)
-}
 
 // NewGRPCServer constructs the internal gRPC server protected by Service JWT AuthN and OpenFGA AuthZ.
 func NewGRPCServer(

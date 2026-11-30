@@ -409,12 +409,16 @@ func init() {
 	oauthtokensessionDescRefreshFamilyID := oauthtokensessionFields[4].Descriptor()
 	// oauthtokensession.RefreshFamilyIDValidator is a validator for the "refresh_family_id" field. It is called by the builders before save.
 	oauthtokensession.RefreshFamilyIDValidator = oauthtokensessionDescRefreshFamilyID.Validators[0].(func(string) error)
+	// oauthtokensessionDescResources is the schema descriptor for resources field.
+	oauthtokensessionDescResources := oauthtokensessionFields[6].Descriptor()
+	// oauthtokensession.DefaultResources holds the default value on creation for the resources field.
+	oauthtokensession.DefaultResources = oauthtokensessionDescResources.Default.([]string)
 	// oauthtokensessionDescCreateTime is the schema descriptor for create_time field.
-	oauthtokensessionDescCreateTime := oauthtokensessionFields[9].Descriptor()
+	oauthtokensessionDescCreateTime := oauthtokensessionFields[10].Descriptor()
 	// oauthtokensession.DefaultCreateTime holds the default value on creation for the create_time field.
 	oauthtokensession.DefaultCreateTime = oauthtokensessionDescCreateTime.Default.(func() time.Time)
 	// oauthtokensessionDescUpdateTime is the schema descriptor for update_time field.
-	oauthtokensessionDescUpdateTime := oauthtokensessionFields[10].Descriptor()
+	oauthtokensessionDescUpdateTime := oauthtokensessionFields[11].Descriptor()
 	// oauthtokensession.DefaultUpdateTime holds the default value on creation for the update_time field.
 	oauthtokensession.DefaultUpdateTime = oauthtokensessionDescUpdateTime.Default.(func() time.Time)
 	// oauthtokensession.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
@@ -437,36 +441,40 @@ func init() {
 	oidcauthorizationrequestDescResponseMode := oidcauthorizationrequestFields[4].Descriptor()
 	// oidcauthorizationrequest.DefaultResponseMode holds the default value on creation for the response_mode field.
 	oidcauthorizationrequest.DefaultResponseMode = oidcauthorizationrequestDescResponseMode.Default.(string)
+	// oidcauthorizationrequestDescResources is the schema descriptor for resources field.
+	oidcauthorizationrequestDescResources := oidcauthorizationrequestFields[6].Descriptor()
+	// oidcauthorizationrequest.DefaultResources holds the default value on creation for the resources field.
+	oidcauthorizationrequest.DefaultResources = oidcauthorizationrequestDescResources.Default.([]string)
 	// oidcauthorizationrequestDescPkceChallenge is the schema descriptor for pkce_challenge field.
-	oidcauthorizationrequestDescPkceChallenge := oidcauthorizationrequestFields[8].Descriptor()
+	oidcauthorizationrequestDescPkceChallenge := oidcauthorizationrequestFields[9].Descriptor()
 	// oidcauthorizationrequest.PkceChallengeValidator is a validator for the "pkce_challenge" field. It is called by the builders before save.
 	oidcauthorizationrequest.PkceChallengeValidator = oidcauthorizationrequestDescPkceChallenge.Validators[0].(func(string) error)
 	// oidcauthorizationrequestDescPkceChallengeMethod is the schema descriptor for pkce_challenge_method field.
-	oidcauthorizationrequestDescPkceChallengeMethod := oidcauthorizationrequestFields[9].Descriptor()
+	oidcauthorizationrequestDescPkceChallengeMethod := oidcauthorizationrequestFields[10].Descriptor()
 	// oidcauthorizationrequest.DefaultPkceChallengeMethod holds the default value on creation for the pkce_challenge_method field.
 	oidcauthorizationrequest.DefaultPkceChallengeMethod = oidcauthorizationrequestDescPkceChallengeMethod.Default.(string)
 	// oidcauthorizationrequestDescAmr is the schema descriptor for amr field.
-	oidcauthorizationrequestDescAmr := oidcauthorizationrequestFields[13].Descriptor()
+	oidcauthorizationrequestDescAmr := oidcauthorizationrequestFields[14].Descriptor()
 	// oidcauthorizationrequest.DefaultAmr holds the default value on creation for the amr field.
 	oidcauthorizationrequest.DefaultAmr = oidcauthorizationrequestDescAmr.Default.([]string)
 	// oidcauthorizationrequestDescPrompt is the schema descriptor for prompt field.
-	oidcauthorizationrequestDescPrompt := oidcauthorizationrequestFields[14].Descriptor()
+	oidcauthorizationrequestDescPrompt := oidcauthorizationrequestFields[15].Descriptor()
 	// oidcauthorizationrequest.DefaultPrompt holds the default value on creation for the prompt field.
 	oidcauthorizationrequest.DefaultPrompt = oidcauthorizationrequestDescPrompt.Default.([]string)
 	// oidcauthorizationrequestDescConsentApproved is the schema descriptor for consent_approved field.
-	oidcauthorizationrequestDescConsentApproved := oidcauthorizationrequestFields[16].Descriptor()
+	oidcauthorizationrequestDescConsentApproved := oidcauthorizationrequestFields[17].Descriptor()
 	// oidcauthorizationrequest.DefaultConsentApproved holds the default value on creation for the consent_approved field.
 	oidcauthorizationrequest.DefaultConsentApproved = oidcauthorizationrequestDescConsentApproved.Default.(bool)
 	// oidcauthorizationrequestDescDone is the schema descriptor for done field.
-	oidcauthorizationrequestDescDone := oidcauthorizationrequestFields[17].Descriptor()
+	oidcauthorizationrequestDescDone := oidcauthorizationrequestFields[18].Descriptor()
 	// oidcauthorizationrequest.DefaultDone holds the default value on creation for the done field.
 	oidcauthorizationrequest.DefaultDone = oidcauthorizationrequestDescDone.Default.(bool)
 	// oidcauthorizationrequestDescCreateTime is the schema descriptor for create_time field.
-	oidcauthorizationrequestDescCreateTime := oidcauthorizationrequestFields[19].Descriptor()
+	oidcauthorizationrequestDescCreateTime := oidcauthorizationrequestFields[20].Descriptor()
 	// oidcauthorizationrequest.DefaultCreateTime holds the default value on creation for the create_time field.
 	oidcauthorizationrequest.DefaultCreateTime = oidcauthorizationrequestDescCreateTime.Default.(func() time.Time)
 	// oidcauthorizationrequestDescUpdateTime is the schema descriptor for update_time field.
-	oidcauthorizationrequestDescUpdateTime := oidcauthorizationrequestFields[20].Descriptor()
+	oidcauthorizationrequestDescUpdateTime := oidcauthorizationrequestFields[21].Descriptor()
 	// oidcauthorizationrequest.DefaultUpdateTime holds the default value on creation for the update_time field.
 	oidcauthorizationrequest.DefaultUpdateTime = oidcauthorizationrequestDescUpdateTime.Default.(func() time.Time)
 	// oidcauthorizationrequest.UpdateDefaultUpdateTime holds the default value on update for the update_time field.

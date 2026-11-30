@@ -58,6 +58,12 @@ func (_c *OIDCAuthorizationRequestCreate) SetScopes(v []string) *OIDCAuthorizati
 	return _c
 }
 
+// SetResources sets the "resources" field.
+func (_c *OIDCAuthorizationRequestCreate) SetResources(v []string) *OIDCAuthorizationRequestCreate {
+	_c.mutation.SetResources(v)
+	return _c
+}
+
 // SetState sets the "state" field.
 func (_c *OIDCAuthorizationRequestCreate) SetState(v string) *OIDCAuthorizationRequestCreate {
 	_c.mutation.SetState(v)
@@ -281,6 +287,10 @@ func (_c *OIDCAuthorizationRequestCreate) defaults() {
 		v := oidcauthorizationrequest.DefaultResponseMode
 		_c.mutation.SetResponseMode(v)
 	}
+	if _, ok := _c.mutation.Resources(); !ok {
+		v := oidcauthorizationrequest.DefaultResources
+		_c.mutation.SetResources(v)
+	}
 	if _, ok := _c.mutation.PkceChallengeMethod(); !ok {
 		v := oidcauthorizationrequest.DefaultPkceChallengeMethod
 		_c.mutation.SetPkceChallengeMethod(v)
@@ -339,6 +349,9 @@ func (_c *OIDCAuthorizationRequestCreate) check() error {
 	}
 	if _, ok := _c.mutation.Scopes(); !ok {
 		return &ValidationError{Name: "scopes", err: errors.New(`ent: missing required field "OIDCAuthorizationRequest.scopes"`)}
+	}
+	if _, ok := _c.mutation.Resources(); !ok {
+		return &ValidationError{Name: "resources", err: errors.New(`ent: missing required field "OIDCAuthorizationRequest.resources"`)}
 	}
 	if _, ok := _c.mutation.PkceChallenge(); !ok {
 		return &ValidationError{Name: "pkce_challenge", err: errors.New(`ent: missing required field "OIDCAuthorizationRequest.pkce_challenge"`)}
@@ -426,6 +439,10 @@ func (_c *OIDCAuthorizationRequestCreate) createSpec() (*OIDCAuthorizationReques
 	if value, ok := _c.mutation.Scopes(); ok {
 		_spec.SetField(oidcauthorizationrequest.FieldScopes, field.TypeJSON, value)
 		_node.Scopes = value
+	}
+	if value, ok := _c.mutation.Resources(); ok {
+		_spec.SetField(oidcauthorizationrequest.FieldResources, field.TypeJSON, value)
+		_node.Resources = value
 	}
 	if value, ok := _c.mutation.State(); ok {
 		_spec.SetField(oidcauthorizationrequest.FieldState, field.TypeString, value)

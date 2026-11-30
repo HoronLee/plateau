@@ -40,6 +40,7 @@ type ListEventsQuery struct {
 	Operation    string
 	ActorType    string
 	ActorID      string
+	ClientID     string
 	ResourceType string
 	ResourceName string
 	Success      *bool
@@ -58,6 +59,7 @@ type ListEventsFilter struct {
 	Operation    string
 	ActorType    string
 	ActorID      string
+	ClientID     string
 	ResourceType string
 	ResourceName string
 	Success      *bool
@@ -204,6 +206,7 @@ func (uc *EventUsecase) IngestEvents(ctx context.Context, rawEvents []cloudevent
 			Operation:    strings.TrimSpace(ev.Subject()),
 			ActorType:    strings.TrimSpace(extString(ev, audit.ExtActorType)),
 			ActorId:      strings.TrimSpace(extString(ev, audit.ExtActorID)),
+			ClientId:     strings.TrimSpace(extString(ev, audit.ExtClientID)),
 			ResourceType: strings.TrimSpace(extString(ev, audit.ExtResourceType)),
 			ResourceName: strings.TrimSpace(extString(ev, audit.ExtResourceName)),
 			Success:      success,
@@ -279,6 +282,7 @@ func (uc *EventUsecase) ListEvents(ctx context.Context, q ListEventsQuery) ([]*a
 		Operation:    strings.TrimSpace(q.Operation),
 		ActorType:    strings.TrimSpace(q.ActorType),
 		ActorID:      strings.TrimSpace(q.ActorID),
+		ClientID:     strings.TrimSpace(q.ClientID),
 		ResourceType: strings.TrimSpace(q.ResourceType),
 		ResourceName: strings.TrimSpace(q.ResourceName),
 		Success:      q.Success,
@@ -299,6 +303,7 @@ func (uc *EventUsecase) ListEvents(ctx context.Context, q ListEventsQuery) ([]*a
 		Operation:    normalizedQuery.Operation,
 		ActorType:    normalizedQuery.ActorType,
 		ActorID:      normalizedQuery.ActorID,
+		ClientID:     normalizedQuery.ClientID,
 		ResourceType: normalizedQuery.ResourceType,
 		ResourceName: normalizedQuery.ResourceName,
 		Success:      normalizedQuery.Success,

@@ -17,6 +17,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/server"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/service"
 	"github.com/Servora-Kit/plateau/infra/openfga"
+	"github.com/Servora-Kit/plateau/security/authn/jwt"
 	openfga2 "github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/registry"
@@ -42,7 +43,7 @@ func wireApp(runtime *bootstrap.Runtime, audit *auditconfv1.Audit, clickHouse *c
 	if err != nil {
 		return nil, nil, err
 	}
-	authenticator, cleanup2, err := server.NewServiceAuthenticator(jwtAuthnConfig)
+	authenticator, cleanup2, err := jwt.NewDefault(jwtAuthnConfig)
 	if err != nil {
 		cleanup()
 		return nil, nil, err

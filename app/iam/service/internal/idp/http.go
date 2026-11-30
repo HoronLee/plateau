@@ -9,6 +9,8 @@ import (
 	"strings"
 
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
+	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	iamauthn "github.com/Servora-Kit/plateau/app/iam/service/internal/authn"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security"
@@ -153,7 +155,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	idpID := strings.TrimSpace(r.PathValue("idp_id"))
-	audit.SetResource(ctx, "iam.plateau.dev/IdentityProvider", "identityProviders/"+idpID)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+idpID)
 
 	hs, err := h.handshake.Consume(w, r)
 	if err != nil {
@@ -203,7 +205,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 		}
 		linkedUserID = user.GetUserId()
 		audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: linkedUserID})
-		audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+linkedUserID)
+		audit.SetResource(ctx, userpb.UserResourceType, "users/"+linkedUserID)
 	}
 
 	query := r.URL.Query()
@@ -278,7 +280,7 @@ func (h *Handler) Callback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	if outcome.UserID != "" {
-		audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+outcome.UserID)
+		audit.SetResource(ctx, userpb.UserResourceType, "users/"+outcome.UserID)
 		if outcome.Flow.GetState() != authnpb.AuthFlowState_AUTH_FLOW_STATE_CONFIRM_IDP_LINK {
 			audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: outcome.UserID})
 		}

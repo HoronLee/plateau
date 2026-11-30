@@ -4,6 +4,7 @@ import (
 	"time"
 
 	"entgo.io/ent"
+	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/entsql"
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
@@ -21,6 +22,10 @@ func (OAuthTokenSession) Fields() []ent.Field {
 		field.String("login_session_id").NotEmpty().Immutable(),
 		field.String("refresh_family_id").NotEmpty().Immutable(),
 		field.JSON("scopes", []string{}),
+		field.JSON("resources", []string{}).
+			Default([]string{}).
+			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
+			Annotations(entsql.Default("[]")),
 		field.Time("auth_time").Immutable(),
 		field.JSON("amr", []string{}),
 		field.Time("revoked_time").Optional().Nillable(),

@@ -29,16 +29,24 @@ func (storage *OIDCStorage) ClientCredentialsTokenRequest(ctx context.Context, i
 	if err != nil {
 		return nil, err
 	}
-	registered := application.(*client).entity
+	registeredClient, ok := application.(*client)
+	if !ok {
+		return nil, oidc.ErrUnauthorizedClient()
+	}
+	registered := registeredClient.entity
 	if !slices.Contains(registered.AllowedGrantTypes, string(oidc.GrantTypeClientCredentials)) || len(registered.Audiences) == 0 {
 		return nil, oidc.ErrUnauthorizedClient()
+	}
+	audiences, err := narrowResources(registered.Audiences, requestedResourcesFromContext(ctx))
+	if err != nil {
+		return nil, err
 	}
 	for _, scope := range scopes {
 		if !application.IsScopeAllowed(scope) {
 			return nil, oidc.ErrInvalidScope()
 		}
 	}
-	return &serviceTokenRequest{clientID: id, scopes: slices.Clone(scopes), audiences: slices.Clone(registered.Audiences)}, nil
+	return &serviceTokenRequest{clientID: id, scopes: slices.Clone(scopes), audiences: audiences}, nil
 }
 
 func (storage *OIDCStorage) GetPrivateClaimsFromRequest(_ context.Context, request op.TokenRequest, _ []string) (map[string]any, error) {

@@ -390,16 +390,21 @@ func TestValidateAuthorizationRequest(t *testing.T) {
 	if err := validateAuthorizationRequest(valid()); err != nil {
 		t.Fatalf("valid request rejected: %v", err)
 	}
+	pureOAuth := valid()
+	pureOAuth.Scopes = nil
+	pureOAuth.Nonce = ""
+	if err := validateAuthorizationRequest(pureOAuth); err != nil {
+		t.Fatalf("pure OAuth 2.1 request without openid/nonce rejected: %v", err)
+	}
 	cases := map[string]func(*oidcprotocol.AuthRequest){
-		"implicit response": func(request *oidcprotocol.AuthRequest) { request.ResponseType = oidcprotocol.ResponseTypeIDToken },
-		"fragment response": func(request *oidcprotocol.AuthRequest) { request.ResponseMode = oidcprotocol.ResponseModeFragment },
-		"missing state":     func(request *oidcprotocol.AuthRequest) { request.State = "" },
-		"missing nonce":     func(request *oidcprotocol.AuthRequest) { request.Nonce = "" },
+		"implicit response":         func(request *oidcprotocol.AuthRequest) { request.ResponseType = oidcprotocol.ResponseTypeIDToken },
+		"fragment response":         func(request *oidcprotocol.AuthRequest) { request.ResponseMode = oidcprotocol.ResponseModeFragment },
+		"missing state":             func(request *oidcprotocol.AuthRequest) { request.State = "" },
+		"missing nonce with openid": func(request *oidcprotocol.AuthRequest) { request.Nonce = "" },
 		"plain PKCE": func(request *oidcprotocol.AuthRequest) {
 			request.CodeChallengeMethod = oidcprotocol.CodeChallengeMethodPlain
 		},
 		"request object": func(request *oidcprotocol.AuthRequest) { request.RequestParam = "jwt" },
-		"missing openid": func(request *oidcprotocol.AuthRequest) { request.Scopes = []string{"email"} },
 		"unknown scope":  func(request *oidcprotocol.AuthRequest) { request.Scopes = append(request.Scopes, "admin") },
 	}
 	for name, mutate := range cases {
@@ -457,7 +462,12 @@ func newProviderFixture(t *testing.T) *providerFixture {
 	miniRedis := miniredis.RunT(t)
 	redisClient := goredis.NewClient(&goredis.Options{Addr: miniRedis.Addr()})
 	t.Cleanup(func() { _ = redisClient.Close() })
-	dataStore, err := data.NewData(client, redisClient, &fgaclient.OpenFgaClient{}, slog.Default())
+	config := testOIDCConfig(t)
+	cimdResolver, err := NewCIMDResolver(config)
+	if err != nil {
+		t.Fatalf("create CIMD resolver: %v", err)
+	}
+	dataStore, err := data.NewData(client, redisClient, &fgaclient.OpenFgaClient{}, cimdResolver, slog.Default())
 	if err != nil {
 		t.Fatalf("create data store: %v", err)
 	}
@@ -557,8 +567,7 @@ func newProviderFixture(t *testing.T) *providerFixture {
 		t.Fatal(err)
 	}
 
-	config := testOIDCConfig(t)
-	storage, err := NewOIDCStorage(client, config, tokenSessionRepo)
+	storage, err := NewOIDCStorage(client, config, tokenSessionRepo, cimdResolver)
 	if err != nil {
 		t.Fatalf("create OIDC storage: %v", err)
 	}

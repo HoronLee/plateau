@@ -44,6 +44,25 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/RevokeAuthorizedAppResponse'
+    /v1/iam/account/applications:revoke:
+        post:
+            tags:
+                - AccountService
+            description: RevokeAuthorizedApp revokes stored consent and active OAuth sessions for one application.
+            operationId: AccountService_RevokeAuthorizedApp
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RevokeAuthorizedAppRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RevokeAuthorizedAppResponse'
     /v1/iam/account/change-password:
         post:
             tags:

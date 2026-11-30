@@ -1,6 +1,7 @@
 package main
 
 import (
+	"strings"
 	"testing"
 	"time"
 
@@ -56,6 +57,9 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			}
 			if len(oidc.GetClients()) == 0 || len(oidc.GetClients()[0].GetAudiences()) != 2 {
 				t.Fatalf("OIDC admin 客户端双受众未加载: %+v", oidc.GetClients())
+			}
+			if len(oidc.GetAllowedResources()) == 0 || !strings.HasSuffix(oidc.GetAllowedResources()[0], "/mcp") || !oidc.GetCimdEnabled() {
+				t.Fatalf("OIDC MCP allowed_resources / cimd_enabled 未加载: %+v", oidc)
 			}
 		})
 	}

@@ -64,6 +64,7 @@ func queryFingerprint(q ListEventsQuery) ([]byte, error) {
 		Operation:    q.Operation,
 		ActorType:    q.ActorType,
 		ActorId:      q.ActorID,
+		ClientId:     q.ClientID,
 		ResourceType: q.ResourceType,
 		ResourceName: q.ResourceName,
 		Success:      q.Success,

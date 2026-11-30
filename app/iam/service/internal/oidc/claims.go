@@ -35,14 +35,16 @@ func (storage *OIDCStorage) activeAccessToken(
 	if err != nil {
 		return nil, fmt.Errorf("query OAuth access token: %w", err)
 	}
-	clientActive, err := storage.client.OAuthClient.Query().
-		Where(oauthclient.IDEQ(token.ClientID), oauthclient.StatusEQ(biz.ClientStatusActive)).
-		Exist(ctx)
-	if err != nil {
-		return nil, fmt.Errorf("check OAuth client status: %w", err)
-	}
-	if !clientActive {
-		return nil, storageNotFoundError{cause: fmt.Errorf("OAuth client is inactive")}
+	if !storage.cimd.IsClientID(token.ClientID) {
+		clientActive, err := storage.client.OAuthClient.Query().
+			Where(oauthclient.IDEQ(token.ClientID), oauthclient.StatusEQ(biz.ClientStatusActive)).
+			Exist(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("check OAuth client status: %w", err)
+		}
+		if !clientActive {
+			return nil, storageNotFoundError{cause: fmt.Errorf("OAuth client is inactive")}
+		}
 	}
 	if token.ActorType == oauthaccesstoken.ActorTypeService {
 		return token, nil

@@ -23,6 +23,8 @@ const (
 	FieldRefreshFamilyID = "refresh_family_id"
 	// FieldScopes holds the string denoting the scopes field in the database.
 	FieldScopes = "scopes"
+	// FieldResources holds the string denoting the resources field in the database.
+	FieldResources = "resources"
 	// FieldAuthTime holds the string denoting the auth_time field in the database.
 	FieldAuthTime = "auth_time"
 	// FieldAmr holds the string denoting the amr field in the database.
@@ -45,6 +47,7 @@ var Columns = []string{
 	FieldLoginSessionID,
 	FieldRefreshFamilyID,
 	FieldScopes,
+	FieldResources,
 	FieldAuthTime,
 	FieldAmr,
 	FieldRevokedTime,
@@ -71,6 +74,8 @@ var (
 	LoginSessionIDValidator func(string) error
 	// RefreshFamilyIDValidator is a validator for the "refresh_family_id" field. It is called by the builders before save.
 	RefreshFamilyIDValidator func(string) error
+	// DefaultResources holds the default value on creation for the "resources" field.
+	DefaultResources []string
 	// DefaultCreateTime holds the default value on creation for the "create_time" field.
 	DefaultCreateTime func() time.Time
 	// DefaultUpdateTime holds the default value on creation for the "update_time" field.

@@ -11972,6 +11972,8 @@ type OAuthTokenSessionMutation struct {
 	refresh_family_id *string
 	scopes            *[]string
 	appendscopes      []string
+	resources         *[]string
+	appendresources   []string
 	auth_time         *time.Time
 	amr               *[]string
 	appendamr         []string
@@ -12283,6 +12285,57 @@ func (m *OAuthTokenSessionMutation) ResetScopes() {
 	m.appendscopes = nil
 }
 
+// SetResources sets the "resources" field.
+func (m *OAuthTokenSessionMutation) SetResources(s []string) {
+	m.resources = &s
+	m.appendresources = nil
+}
+
+// Resources returns the value of the "resources" field in the mutation.
+func (m *OAuthTokenSessionMutation) Resources() (r []string, exists bool) {
+	v := m.resources
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResources returns the old "resources" field's value of the OAuthTokenSession entity.
+// If the OAuthTokenSession object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthTokenSessionMutation) OldResources(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResources is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResources requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResources: %w", err)
+	}
+	return oldValue.Resources, nil
+}
+
+// AppendResources adds s to the "resources" field.
+func (m *OAuthTokenSessionMutation) AppendResources(s []string) {
+	m.appendresources = append(m.appendresources, s...)
+}
+
+// AppendedResources returns the list of values that were appended to the "resources" field in this mutation.
+func (m *OAuthTokenSessionMutation) AppendedResources() ([]string, bool) {
+	if len(m.appendresources) == 0 {
+		return nil, false
+	}
+	return m.appendresources, true
+}
+
+// ResetResources resets all changes to the "resources" field.
+func (m *OAuthTokenSessionMutation) ResetResources() {
+	m.resources = nil
+	m.appendresources = nil
+}
+
 // SetAuthTime sets the "auth_time" field.
 func (m *OAuthTokenSessionMutation) SetAuthTime(t time.Time) {
 	m.auth_time = &t
@@ -12525,7 +12578,7 @@ func (m *OAuthTokenSessionMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OAuthTokenSessionMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.user_id != nil {
 		fields = append(fields, oauthtokensession.FieldUserID)
 	}
@@ -12540,6 +12593,9 @@ func (m *OAuthTokenSessionMutation) Fields() []string {
 	}
 	if m.scopes != nil {
 		fields = append(fields, oauthtokensession.FieldScopes)
+	}
+	if m.resources != nil {
+		fields = append(fields, oauthtokensession.FieldResources)
 	}
 	if m.auth_time != nil {
 		fields = append(fields, oauthtokensession.FieldAuthTime)
@@ -12574,6 +12630,8 @@ func (m *OAuthTokenSessionMutation) Field(name string) (ent.Value, bool) {
 		return m.RefreshFamilyID()
 	case oauthtokensession.FieldScopes:
 		return m.Scopes()
+	case oauthtokensession.FieldResources:
+		return m.Resources()
 	case oauthtokensession.FieldAuthTime:
 		return m.AuthTime()
 	case oauthtokensession.FieldAmr:
@@ -12603,6 +12661,8 @@ func (m *OAuthTokenSessionMutation) OldField(ctx context.Context, name string) (
 		return m.OldRefreshFamilyID(ctx)
 	case oauthtokensession.FieldScopes:
 		return m.OldScopes(ctx)
+	case oauthtokensession.FieldResources:
+		return m.OldResources(ctx)
 	case oauthtokensession.FieldAuthTime:
 		return m.OldAuthTime(ctx)
 	case oauthtokensession.FieldAmr:
@@ -12656,6 +12716,13 @@ func (m *OAuthTokenSessionMutation) SetField(name string, value ent.Value) error
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetScopes(v)
+		return nil
+	case oauthtokensession.FieldResources:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResources(v)
 		return nil
 	case oauthtokensession.FieldAuthTime:
 		v, ok := value.(time.Time)
@@ -12765,6 +12832,9 @@ func (m *OAuthTokenSessionMutation) ResetField(name string) error {
 	case oauthtokensession.FieldScopes:
 		m.ResetScopes()
 		return nil
+	case oauthtokensession.FieldResources:
+		m.ResetResources()
+		return nil
 	case oauthtokensession.FieldAuthTime:
 		m.ResetAuthTime()
 		return nil
@@ -12844,6 +12914,8 @@ type OIDCAuthorizationRequestMutation struct {
 	response_mode         *string
 	scopes                *[]string
 	appendscopes          []string
+	resources             *[]string
+	appendresources       []string
 	state                 *string
 	nonce                 *string
 	pkce_challenge        *string
@@ -13177,6 +13249,57 @@ func (m *OIDCAuthorizationRequestMutation) AppendedScopes() ([]string, bool) {
 func (m *OIDCAuthorizationRequestMutation) ResetScopes() {
 	m.scopes = nil
 	m.appendscopes = nil
+}
+
+// SetResources sets the "resources" field.
+func (m *OIDCAuthorizationRequestMutation) SetResources(s []string) {
+	m.resources = &s
+	m.appendresources = nil
+}
+
+// Resources returns the value of the "resources" field in the mutation.
+func (m *OIDCAuthorizationRequestMutation) Resources() (r []string, exists bool) {
+	v := m.resources
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldResources returns the old "resources" field's value of the OIDCAuthorizationRequest entity.
+// If the OIDCAuthorizationRequest object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OIDCAuthorizationRequestMutation) OldResources(ctx context.Context) (v []string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldResources is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldResources requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldResources: %w", err)
+	}
+	return oldValue.Resources, nil
+}
+
+// AppendResources adds s to the "resources" field.
+func (m *OIDCAuthorizationRequestMutation) AppendResources(s []string) {
+	m.appendresources = append(m.appendresources, s...)
+}
+
+// AppendedResources returns the list of values that were appended to the "resources" field in this mutation.
+func (m *OIDCAuthorizationRequestMutation) AppendedResources() ([]string, bool) {
+	if len(m.appendresources) == 0 {
+		return nil, false
+	}
+	return m.appendresources, true
+}
+
+// ResetResources resets all changes to the "resources" field.
+func (m *OIDCAuthorizationRequestMutation) ResetResources() {
+	m.resources = nil
+	m.appendresources = nil
 }
 
 // SetState sets the "state" field.
@@ -13861,7 +13984,7 @@ func (m *OIDCAuthorizationRequestMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OIDCAuthorizationRequestMutation) Fields() []string {
-	fields := make([]string, 0, 20)
+	fields := make([]string, 0, 21)
 	if m.client_id != nil {
 		fields = append(fields, oidcauthorizationrequest.FieldClientID)
 	}
@@ -13876,6 +13999,9 @@ func (m *OIDCAuthorizationRequestMutation) Fields() []string {
 	}
 	if m.scopes != nil {
 		fields = append(fields, oidcauthorizationrequest.FieldScopes)
+	}
+	if m.resources != nil {
+		fields = append(fields, oidcauthorizationrequest.FieldResources)
 	}
 	if m.state != nil {
 		fields = append(fields, oidcauthorizationrequest.FieldState)
@@ -13940,6 +14066,8 @@ func (m *OIDCAuthorizationRequestMutation) Field(name string) (ent.Value, bool) 
 		return m.ResponseMode()
 	case oidcauthorizationrequest.FieldScopes:
 		return m.Scopes()
+	case oidcauthorizationrequest.FieldResources:
+		return m.Resources()
 	case oidcauthorizationrequest.FieldState:
 		return m.State()
 	case oidcauthorizationrequest.FieldNonce:
@@ -13989,6 +14117,8 @@ func (m *OIDCAuthorizationRequestMutation) OldField(ctx context.Context, name st
 		return m.OldResponseMode(ctx)
 	case oidcauthorizationrequest.FieldScopes:
 		return m.OldScopes(ctx)
+	case oidcauthorizationrequest.FieldResources:
+		return m.OldResources(ctx)
 	case oidcauthorizationrequest.FieldState:
 		return m.OldState(ctx)
 	case oidcauthorizationrequest.FieldNonce:
@@ -14062,6 +14192,13 @@ func (m *OIDCAuthorizationRequestMutation) SetField(name string, value ent.Value
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetScopes(v)
+		return nil
+	case oidcauthorizationrequest.FieldResources:
+		v, ok := value.([]string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetResources(v)
 		return nil
 	case oidcauthorizationrequest.FieldState:
 		v, ok := value.(string)
@@ -14276,6 +14413,9 @@ func (m *OIDCAuthorizationRequestMutation) ResetField(name string) error {
 		return nil
 	case oidcauthorizationrequest.FieldScopes:
 		m.ResetScopes()
+		return nil
+	case oidcauthorizationrequest.FieldResources:
+		m.ResetResources()
 		return nil
 	case oidcauthorizationrequest.FieldState:
 		m.ResetState()

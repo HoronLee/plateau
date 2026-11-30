@@ -24,7 +24,7 @@ var (
 	reIntervalSQL  = regexp.MustCompile(`(?i)INTERVAL\s+(\d+)\s+DAY`)
 )
 
-// EventRow maps 1:1 to the 19 columns of the ClickHouse events table via native ch struct tags.
+// EventRow maps 1:1 to the 20 columns of the ClickHouse events table via native ch struct tags.
 type EventRow struct {
 	EventID      string    `ch:"event_id"`
 	EventType    string    `ch:"event_type"`
@@ -35,6 +35,7 @@ type EventRow struct {
 	Operation    string    `ch:"operation"`
 	ActorType    string    `ch:"actor_type"`
 	ActorID      string    `ch:"actor_id"`
+	ClientID     string    `ch:"client_id"`
 	ResourceType string    `ch:"resource_type"`
 	ResourceName string    `ch:"resource_name"`
 	Success      bool      `ch:"success"`
@@ -73,6 +74,7 @@ CREATE TABLE IF NOT EXISTS %s (
 
     actor_type     LowCardinality(String),
     actor_id       String,
+    client_id      String,
 
     resource_type  LowCardinality(String),
     resource_name  String,
@@ -91,6 +93,7 @@ CREATE TABLE IF NOT EXISTS %s (
     INDEX idx_event_id event_id TYPE bloom_filter(0.01) GRANULARITY 1,
     INDEX idx_trace_id trace_id TYPE bloom_filter(0.01) GRANULARITY 1,
     INDEX idx_actor_id actor_id TYPE bloom_filter(0.01) GRANULARITY 1,
+    INDEX idx_client_id client_id TYPE bloom_filter(0.01) GRANULARITY 1,
     INDEX idx_resource_name resource_name TYPE bloom_filter(0.01) GRANULARITY 1
 ) ENGINE = ReplacingMergeTree(ingested_at)
 PARTITION BY toYYYYMM(occurred_at)
@@ -101,6 +104,15 @@ SETTINGS index_granularity = 8192
 
 	if err := conn.Exec(ddlCtx, createDDL); err != nil {
 		return fmt.Errorf("create %s table: %w", TableEvents, err)
+	}
+
+	addColumnDDL := fmt.Sprintf("ALTER TABLE %s ADD COLUMN IF NOT EXISTS client_id String DEFAULT '' AFTER actor_id", TableEvents)
+	if err := conn.Exec(ddlCtx, addColumnDDL); err != nil {
+		return fmt.Errorf("ensure %s.client_id column: %w", TableEvents, err)
+	}
+	addIndexDDL := fmt.Sprintf("ALTER TABLE %s ADD INDEX IF NOT EXISTS idx_client_id client_id TYPE bloom_filter(0.01) GRANULARITY 1", TableEvents)
+	if err := conn.Exec(ddlCtx, addIndexDDL); err != nil {
+		return fmt.Errorf("ensure %s.idx_client_id index: %w", TableEvents, err)
 	}
 
 	var engineFull string

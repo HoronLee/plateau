@@ -19,6 +19,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/service"
 	"github.com/Servora-Kit/plateau/security/audit"
+	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
@@ -95,13 +96,13 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 	}))
 	t.Cleanup(fgaSrv.Close)
 
-	jwtAuthn, cleanupJWT, err := NewServiceAuthenticator(&jwtconfpb.JwtAuthnConfig{
+	jwtAuthn, cleanupJWT, err := authnjwt.NewDefault(&jwtconfpb.JwtAuthnConfig{
 		Issuer:   issuer,
 		Audience: "audit",
 		Jwks:     &jwtkeypb.JWKS{Uri: jwksSrv.URL},
 	})
 	if err != nil {
-		t.Fatalf("NewServiceAuthenticator: %v", err)
+		t.Fatalf("authnjwt.NewDefault: %v", err)
 	}
 	t.Cleanup(cleanupJWT)
 

@@ -57,7 +57,7 @@ func (s *OAuthClientService) RegisterOAuthClient(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, "iam.plateau.dev/OAuthClient", filtered.GetName())
+	audit.SetResource(ctx, iamclientv1.OAuthClientResourceType, filtered.GetName())
 	return &iamclientv1.RegisterOAuthClientResponse{
 		Client:       filtered,
 		ClientSecret: rawSecret,

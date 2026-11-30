@@ -18,11 +18,13 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthclient"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthconsent"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthtokensession"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc/cimd"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type oauthConsentRepository struct {
-	ent *entmodel.Client
+	ent  *entmodel.Client
+	cimd *cimd.Resolver
 }
 
 // NewOAuthConsentRepository constructs the Ent-backed OAuthConsentRepo adapter.
@@ -30,7 +32,7 @@ func NewOAuthConsentRepository(data *Data) (biz.OAuthConsentRepo, error) {
 	if data == nil || data.ent == nil {
 		return nil, fmt.Errorf("oauth consent repository: data is nil")
 	}
-	return &oauthConsentRepository{ent: data.ent}, nil
+	return &oauthConsentRepository{ent: data.ent, cimd: data.cimd}, nil
 }
 
 func (repo *oauthConsentRepository) GetConsentView(
@@ -38,7 +40,7 @@ func (repo *oauthConsentRepository) GetConsentView(
 	userID, ownerHash, requestID string,
 	now time.Time,
 ) (*authnpb.ConsentView, error) {
-	req, client, err := loadPendingOIDCRequestAndClient(ctx, repo.ent, requestID, false, now.UTC())
+	req, client, err := loadPendingOIDCRequestAndClient(ctx, repo.ent, repo.cimd, requestID, false, true, now.UTC())
 	if errors.Is(err, biz.ErrNotFound) {
 		return nil, biz.ErrOIDCRequestInvalid
 	}
@@ -67,7 +69,7 @@ func (repo *oauthConsentRepository) GetConsentView(
 		RequestId:       req.ID,
 		ClientId:        client.ID,
 		ClientName:      client.DisplayName,
-		LogoUri:         derefString(client.LogoURI),
+		LogoUri:         client.LogoURI,
 		RequestedScopes: slices.Clone(req.Scopes),
 		GrantedScopes:   granted,
 	}, nil
@@ -98,7 +100,7 @@ func (repo *oauthConsentRepository) ApproveConsent(
 			return err
 		}
 
-		req, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), requestID, true, now)
+		req, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), repo.cimd, requestID, true, false, now)
 		if errors.Is(err, biz.ErrNotFound) {
 			return biz.ErrOIDCRequestInvalid
 		}
@@ -168,7 +170,7 @@ func (repo *oauthConsentRepository) DenyConsent(
 		clientID    string
 	)
 	err := inTx(ctx, repo.ent, func(tx *entmodel.Tx) error {
-		req, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), requestID, true, now)
+		req, client, err := loadPendingOIDCRequestAndClient(ctx, tx.Client(), repo.cimd, requestID, true, false, now)
 		if errors.Is(err, biz.ErrNotFound) {
 			return biz.ErrOIDCRequestInvalid
 		}
@@ -239,15 +241,33 @@ func (repo *oauthConsentRepository) ListAuthorizedApps(
 
 	apps := make([]*accountpb.AuthorizedApp, 0, len(consents))
 	for _, consent := range consents {
-		client, ok := clientsByID[consent.ClientID]
-		if !ok {
+		if client, ok := clientsByID[consent.ClientID]; ok {
+			apps = append(apps, &accountpb.AuthorizedApp{
+				ClientId:      client.ID,
+				ClientName:    client.DisplayName,
+				Description:   derefString(client.Description),
+				LogoUri:       derefString(client.LogoURI),
+				GrantedScopes: slices.Clone(consent.GrantedScopes),
+				CreateTime:    timestamppb.New(consent.CreateTime.UTC()),
+				UpdateTime:    timestamppb.New(consent.UpdateTime.UTC()),
+			})
 			continue
 		}
+		if !repo.cimd.IsClientID(consent.ClientID) {
+			continue
+		}
+		clientName := consent.ClientID
+		var description, logoURI string
+		if meta, err := repo.cimd.Resolve(ctx, consent.ClientID); err == nil {
+			clientName = meta.DisplayName()
+			description = meta.ClientURI
+			logoURI = meta.LogoURI
+		}
 		apps = append(apps, &accountpb.AuthorizedApp{
-			ClientId:      client.ID,
-			ClientName:    client.DisplayName,
-			Description:   derefString(client.Description),
-			LogoUri:       derefString(client.LogoURI),
+			ClientId:      consent.ClientID,
+			ClientName:    clientName,
+			Description:   description,
+			LogoUri:       logoURI,
 			GrantedScopes: slices.Clone(consent.GrantedScopes),
 			CreateTime:    timestamppb.New(consent.CreateTime.UTC()),
 			UpdateTime:    timestamppb.New(consent.UpdateTime.UTC()),

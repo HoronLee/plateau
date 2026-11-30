@@ -50,6 +50,12 @@ func (_c *OAuthTokenSessionCreate) SetScopes(v []string) *OAuthTokenSessionCreat
 	return _c
 }
 
+// SetResources sets the "resources" field.
+func (_c *OAuthTokenSessionCreate) SetResources(v []string) *OAuthTokenSessionCreate {
+	_c.mutation.SetResources(v)
+	return _c
+}
+
 // SetAuthTime sets the "auth_time" field.
 func (_c *OAuthTokenSessionCreate) SetAuthTime(v time.Time) *OAuthTokenSessionCreate {
 	_c.mutation.SetAuthTime(v)
@@ -145,6 +151,10 @@ func (_c *OAuthTokenSessionCreate) ExecX(ctx context.Context) {
 
 // defaults sets the default values of the builder before save.
 func (_c *OAuthTokenSessionCreate) defaults() {
+	if _, ok := _c.mutation.Resources(); !ok {
+		v := oauthtokensession.DefaultResources
+		_c.mutation.SetResources(v)
+	}
 	if _, ok := _c.mutation.CreateTime(); !ok {
 		v := oauthtokensession.DefaultCreateTime()
 		_c.mutation.SetCreateTime(v)
@@ -191,6 +201,9 @@ func (_c *OAuthTokenSessionCreate) check() error {
 	}
 	if _, ok := _c.mutation.Scopes(); !ok {
 		return &ValidationError{Name: "scopes", err: errors.New(`ent: missing required field "OAuthTokenSession.scopes"`)}
+	}
+	if _, ok := _c.mutation.Resources(); !ok {
+		return &ValidationError{Name: "resources", err: errors.New(`ent: missing required field "OAuthTokenSession.resources"`)}
 	}
 	if _, ok := _c.mutation.AuthTime(); !ok {
 		return &ValidationError{Name: "auth_time", err: errors.New(`ent: missing required field "OAuthTokenSession.auth_time"`)}
@@ -258,6 +271,10 @@ func (_c *OAuthTokenSessionCreate) createSpec() (*OAuthTokenSession, *sqlgraph.C
 	if value, ok := _c.mutation.Scopes(); ok {
 		_spec.SetField(oauthtokensession.FieldScopes, field.TypeJSON, value)
 		_node.Scopes = value
+	}
+	if value, ok := _c.mutation.Resources(); ok {
+		_spec.SetField(oauthtokensession.FieldResources, field.TypeJSON, value)
+		_node.Resources = value
 	}
 	if value, ok := _c.mutation.AuthTime(); ok {
 		_spec.SetField(oauthtokensession.FieldAuthTime, field.TypeTime, value)

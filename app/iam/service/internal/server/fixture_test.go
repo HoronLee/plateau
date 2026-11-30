@@ -120,7 +120,15 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 	}
 	fga, err := fgaclient.NewSdkClient(&fgaclient.ClientConfiguration{ApiUrl: fgaURL, StoreId: os.Getenv("IAM_TEST_FGA_STORE_ID"), AuthorizationModelId: os.Getenv("IAM_TEST_FGA_MODEL_ID")})
 	check(t, err)
-	d, err := data.NewData(client, rdb, fga, logger)
+	web := httptest.NewUnstartedServer(nil)
+	t.Cleanup(web.Close)
+	publicOrigin := "http://" + web.Listener.Addr().String()
+	app := &corepb.App{ExternalUrl: publicOrigin}
+	iamCfg := &iamconfpb.IAM{}
+	config := newProtocolConfig(t, publicOrigin)
+	cimdResolver, err := oidc.NewCIMDResolver(config)
+	check(t, err)
+	d, err := data.NewData(client, rdb, fga, cimdResolver, logger)
 	check(t, err)
 	users, err := data.NewUserRepository(d)
 	check(t, err)
@@ -149,14 +157,8 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 	t.Cleanup(closeSession)
 	captcha, err := cap.New(&cappb.CAP{SigningSecret: proto.String("test-cap-signing-secret-at-least-32-bytes"), RedisKeyPrefix: proto.String(schema + ":")}, rdb)
 	check(t, err)
-	web := httptest.NewUnstartedServer(nil)
-	t.Cleanup(web.Close)
-	publicOrigin := "http://" + web.Listener.Addr().String()
-	app := &corepb.App{ExternalUrl: publicOrigin}
 	idpRepo, err := data.NewIdentityProviderRepository(d, app)
 	check(t, err)
-	iamCfg := &iamconfpb.IAM{}
-	config := newProtocolConfig(t, publicOrigin)
 	secretAEAD, err := biz.NewSecretAEAD(config)
 	check(t, err)
 	idpUC, err := biz.NewIdentityProviderUsecase(idpRepo, secretAEAD, app)
@@ -192,7 +194,7 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 	check(t, err)
 	idpHandler, err := idp.NewHandler(idpRegistry, idpHandshake, authentication, accountUC, sessions, manager)
 	check(t, err)
-	storage, err := oidc.NewOIDCStorage(client, config, tokens)
+	storage, err := oidc.NewOIDCStorage(client, config, tokens, cimdResolver)
 	check(t, err)
 	initializer, err := oidc.NewOIDCInitializer(config, storage)
 	check(t, err)

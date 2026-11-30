@@ -87,7 +87,15 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 		cleanup()
 		return nil, nil, err
 	}
-	dataData, err := data.NewData(client, redisClient, openFgaClient, logger)
+	resolver, err := oidc.NewCIMDResolver(iamoidcconfv1OIDC)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	dataData, err := data.NewData(client, redisClient, openFgaClient, resolver, logger)
 	if err != nil {
 		cleanup4()
 		cleanup3()
@@ -103,7 +111,7 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 		cleanup()
 		return nil, nil, err
 	}
-	oidcStorage, err := oidc.NewOIDCStorage(client, iamoidcconfv1OIDC, oAuthRepo)
+	oidcStorage, err := oidc.NewOIDCStorage(client, iamoidcconfv1OIDC, oAuthRepo, resolver)
 	if err != nil {
 		cleanup4()
 		cleanup3()

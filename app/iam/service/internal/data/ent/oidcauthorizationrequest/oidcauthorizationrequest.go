@@ -23,6 +23,8 @@ const (
 	FieldResponseMode = "response_mode"
 	// FieldScopes holds the string denoting the scopes field in the database.
 	FieldScopes = "scopes"
+	// FieldResources holds the string denoting the resources field in the database.
+	FieldResources = "resources"
 	// FieldState holds the string denoting the state field in the database.
 	FieldState = "state"
 	// FieldNonce holds the string denoting the nonce field in the database.
@@ -65,6 +67,7 @@ var Columns = []string{
 	FieldResponseType,
 	FieldResponseMode,
 	FieldScopes,
+	FieldResources,
 	FieldState,
 	FieldNonce,
 	FieldPkceChallenge,
@@ -101,6 +104,8 @@ var (
 	ResponseTypeValidator func(string) error
 	// DefaultResponseMode holds the default value on creation for the "response_mode" field.
 	DefaultResponseMode string
+	// DefaultResources holds the default value on creation for the "resources" field.
+	DefaultResources []string
 	// PkceChallengeValidator is a validator for the "pkce_challenge" field. It is called by the builders before save.
 	PkceChallengeValidator func(string) error
 	// DefaultPkceChallengeMethod holds the default value on creation for the "pkce_challenge_method" field.

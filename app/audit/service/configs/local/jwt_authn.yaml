@@ -1,5 +1,5 @@
 jwt_authn_config:
-  issuer: "${IAM_PUBLIC_ORIGIN:http://iam.plateau.localhost:8080}"
+  issuer: "${IAM_PUBLIC_ORIGIN:https://iam.plateau.localhost:8443}"
   audience: audit
   jwks:
     uri: "${IAM_JWKS_URI:http://127.0.0.1:10000/keys}"

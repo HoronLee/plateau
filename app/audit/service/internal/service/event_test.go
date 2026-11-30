@@ -9,7 +9,9 @@ import (
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
 	securityauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
+	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/audit"
+	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -64,11 +66,15 @@ func TestEventServiceValidationAndErrorMapping(t *testing.T) {
 			if f.Success == nil || *f.Success {
 				t.Fatalf("expected Success=false filter, got %v", f.Success)
 			}
+			if f.ClientID != "https://claude.ai/oauth/client-metadata.json" {
+				t.Fatalf("expected ClientID filter, got %q", f.ClientID)
+			}
 			return []*auditeventpb.Event{{
 				Name:         "events/ev-1",
 				EventId:      "ev-1",
 				Category:     securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN,
 				OccurredTime: ts,
+				ClientId:     f.ClientID,
 				DetailJson:   "{}",
 			}}, nil
 		},
@@ -110,8 +116,9 @@ func TestEventServiceValidationAndErrorMapping(t *testing.T) {
 	listResp, err := svc.ListEvents(context.Background(), &auditeventpb.ListEventsRequest{
 		Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN,
 		Success:  &wantSuccess,
+		ClientId: "https://claude.ai/oauth/client-metadata.json",
 	})
-	if err != nil || len(listResp.GetEvents()) != 1 {
+	if err != nil || len(listResp.GetEvents()) != 1 || listResp.GetEvents()[0].GetClientId() != "https://claude.ai/oauth/client-metadata.json" {
 		t.Fatalf("ListEvents() = (%+v, %v)", listResp, err)
 	}
 
@@ -125,4 +132,31 @@ func TestEventServiceValidationAndErrorMapping(t *testing.T) {
 	if err != nil || len(svcResp.GetServices()) != 2 || svcResp.GetServices()[0] != "//admin.service" {
 		t.Fatalf("ListServices() = (%+v, %v)", svcResp, err)
 	}
+
+	var saved []*auditeventpb.Event
+	ingestUC, err := biz.NewEventUsecase(&stubRepoSave{saveFn: func(events []*auditeventpb.Event) error {
+		saved = events
+		return nil
+	}}, nil)
+	if err != nil {
+		t.Fatalf("NewEventUsecase: %v", err)
+	}
+	evCtx := security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeHuman, ID: "u-1"})
+	evCtx = security.WithClientID(evCtx, "https://claude.ai/oauth/client-metadata.json")
+	ce := audit.NewEvent(evCtx, audit.WithSource("//admin.service"), audit.WithSubject("/plateau.admin.user.v1.UserService/DisableUser"))
+	if err := ingestUC.IngestEvents(context.Background(), []cloudevents.Event{ce}); err != nil {
+		t.Fatalf("IngestEvents: %v", err)
+	}
+	if len(saved) != 1 || saved[0].GetClientId() != "https://claude.ai/oauth/client-metadata.json" {
+		t.Fatalf("ingested events = %+v, want client_id preserved", saved)
+	}
+}
+
+type stubRepoSave struct {
+	stubRepo
+	saveFn func([]*auditeventpb.Event) error
+}
+
+func (s *stubRepoSave) SaveBatch(_ context.Context, events []*auditeventpb.Event) error {
+	return s.saveFn(events)
 }

@@ -7,6 +7,7 @@ import (
 	"slices"
 	"time"
 
+	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/oauthauthorizationcode"
@@ -18,17 +19,28 @@ import (
 	"github.com/zitadel/oidc/v3/pkg/op"
 )
 
-func tokenGrantFromRequest(request op.TokenRequest) (biz.OAuthGrant, error) {
+type resourceBoundRequest interface {
+	applyRequestedResources(requested []string) error
+}
+
+func tokenGrantFromRequest(ctx context.Context, request op.TokenRequest) (biz.OAuthGrant, error) {
+	if bound, ok := request.(resourceBoundRequest); ok {
+		if err := bound.applyRequestedResources(requestedResourcesFromContext(ctx)); err != nil {
+			return biz.OAuthGrant{}, err
+		}
+	}
 	switch typed := request.(type) {
 	case *authorizationRequest:
 		if typed.authorizationCodeID == "" || !typed.Done() || typed.entity.LoginSessionID == nil {
 			return biz.OAuthGrant{}, biz.ErrOAuthGrantInvalid
 		}
 		return biz.OAuthGrant{CodeID: typed.authorizationCodeID, Subject: typed.GetSubject(), ClientID: typed.GetClientID(),
-			LoginID: *typed.entity.LoginSessionID, Scopes: typed.GetScopes(), Audiences: typed.GetAudience(), AuthTime: typed.GetAuthTime(), AMR: typed.GetAMR()}, nil
+			LoginID: *typed.entity.LoginSessionID, Scopes: typed.GetScopes(), Resources: slices.Clone(typed.entity.Resources),
+			Audiences: typed.GetAudience(), AuthTime: typed.GetAuthTime(), AMR: typed.GetAMR()}, nil
 	case *refreshTokenRequest:
 		return biz.OAuthGrant{RefreshTokenID: typed.tokenID, TokenSessionID: typed.tokenSessionID, Subject: typed.subject,
-			ClientID: typed.clientID, Scopes: typed.GetScopes(), Audiences: typed.GetAudience(), AuthTime: typed.authTime, AMR: typed.GetAMR()}, nil
+			ClientID: typed.clientID, Scopes: typed.GetScopes(), Resources: slices.Clone(typed.resources),
+			Audiences: typed.GetAudience(), AuthTime: typed.authTime, AMR: typed.GetAMR()}, nil
 	case *serviceTokenRequest:
 		return biz.OAuthGrant{Service: true, Subject: typed.clientID, ClientID: typed.clientID, Scopes: typed.GetScopes(), Audiences: typed.GetAudience()}, nil
 	default:
@@ -45,6 +57,17 @@ func (storage *OIDCStorage) CreateAuthRequest(
 	if err := validateAuthorizationRequest(request); err != nil {
 		return nil, err
 	}
+	resources, err := parseRequestedResources(rawResourcesFromContext(ctx), storage.allowedResources, storage.insecure)
+	if err != nil {
+		return nil, err
+	}
+	if resources == nil {
+		resources = []string{}
+	}
+	scopes := slices.Clone(request.Scopes)
+	if scopes == nil {
+		scopes = []string{}
+	}
 	id, err := biz.NewID()
 	if err != nil {
 		return nil, err
@@ -56,7 +79,8 @@ func (storage *OIDCStorage) CreateAuthRequest(
 		SetRedirectURI(request.RedirectURI).
 		SetResponseType(string(request.ResponseType)).
 		SetResponseMode(string(request.ResponseMode)).
-		SetScopes(slices.Clone(request.Scopes)).
+		SetScopes(scopes).
+		SetResources(resources).
 		SetPrompt(slices.Concat([]string{}, request.Prompt)).
 		SetPkceChallenge(request.CodeChallenge).
 		SetPkceChallengeMethod(string(request.CodeChallengeMethod)).
@@ -101,7 +125,7 @@ func (storage *OIDCStorage) CompleteAuthRequest(
 ) (bool, error) {
 	if userID != "" {
 		audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: userID})
-		audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+userID)
+		audit.SetResource(ctx, userpb.UserResourceType, "users/"+userID)
 	}
 	needsConsent, err := storage.tokens.CompleteAuthorizationRequest(
 		ctx,
@@ -171,7 +195,7 @@ func (storage *OIDCStorage) DeleteAuthRequest(ctx context.Context, requestID str
 
 // Token persistence is owned by the biz repository and implemented in data.
 func (storage *OIDCStorage) CreateAccessToken(ctx context.Context, request op.TokenRequest) (string, time.Time, error) {
-	grant, err := tokenGrantFromRequest(request)
+	grant, err := tokenGrantFromRequest(ctx, request)
 	if err != nil {
 		return "", time.Time{}, tokenGrantError(err)
 	}
@@ -192,9 +216,12 @@ func (storage *OIDCStorage) CreateAccessToken(ctx context.Context, request op.To
 }
 
 func (storage *OIDCStorage) CreateAccessAndRefreshTokens(ctx context.Context, request op.TokenRequest, _ string) (string, string, time.Time, error) {
-	grant, err := tokenGrantFromRequest(request)
-	if err != nil || grant.Service {
-		return "", "", time.Time{}, oidc.ErrInvalidGrant().WithParent(err)
+	grant, err := tokenGrantFromRequest(ctx, request)
+	if err != nil {
+		return "", "", time.Time{}, tokenGrantError(err)
+	}
+	if grant.Service {
+		return "", "", time.Time{}, oidc.ErrInvalidGrant()
 	}
 	accessID, err := biz.NewID()
 	if err != nil {
@@ -238,18 +265,28 @@ func (storage *OIDCStorage) TokenRequestByRefreshToken(ctx context.Context, refr
 	if token.RevokedTime != nil || session.RevokedTime != nil || !token.ExpiresTime.After(storage.now()) {
 		return nil, oidc.ErrInvalidGrant()
 	}
-	clientEntity, err := storage.client.OAuthClient.Get(ctx, session.ClientID)
-	if err != nil || clientEntity.Status != biz.ClientStatusActive {
-		return nil, oidc.ErrInvalidGrant()
+	if !storage.cimd.IsClientID(session.ClientID) {
+		clientEntity, err := storage.client.OAuthClient.Get(ctx, session.ClientID)
+		if err != nil || clientEntity.Status != biz.ClientStatusActive {
+			return nil, oidc.ErrInvalidGrant()
+		}
 	}
-	return &refreshTokenRequest{tokenID: token.ID, tokenSessionID: session.ID, clientID: session.ClientID,
-		subject: session.UserID, scopes: slices.Clone(session.Scopes), authTime: session.AuthTime, amr: slices.Clone(session.Amr)}, nil
+	return &refreshTokenRequest{
+		tokenID:        token.ID,
+		tokenSessionID: session.ID,
+		clientID:       session.ClientID,
+		subject:        session.UserID,
+		scopes:         slices.Clone(session.Scopes),
+		resources:      slices.Clone(session.Resources),
+		authTime:       session.AuthTime,
+		amr:            slices.Clone(session.Amr),
+	}, nil
 }
 
 func (storage *OIDCStorage) TerminateSession(ctx context.Context, userID, clientID string) error {
 	if userID != "" {
 		audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: userID})
-		audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+userID)
+		audit.SetResource(ctx, userpb.UserResourceType, "users/"+userID)
 	}
 	if clientID != "" {
 		audit.SetDetail(ctx, map[string]any{"client_id": clientID})
@@ -282,6 +319,10 @@ func (storage *OIDCStorage) GetRefreshTokenInfo(ctx context.Context, clientID, r
 }
 
 func tokenGrantError(err error) error {
+	var oidcErr *oidc.Error
+	if errors.As(err, &oidcErr) {
+		return oidcErr
+	}
 	var notFound storageNotFoundError
 	if errors.Is(err, biz.ErrOAuthGrantInvalid) || entmodel.IsNotFound(err) || errors.As(err, &notFound) {
 		return oidc.ErrInvalidGrant().WithParent(err)
