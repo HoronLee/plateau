@@ -54,3 +54,14 @@ func TestWithActorDoesNotValidateCarrier(t *testing.T) {
 		t.Fatal("invalid carrier unexpectedly became readable")
 	}
 }
+
+func TestClientIDContext(t *testing.T) {
+	ctx := WithClientID(context.Background(), "  https://claude.ai/oauth/client-metadata.json  ")
+	got, ok := ClientIDFrom(ctx)
+	if !ok || got != "https://claude.ai/oauth/client-metadata.json" {
+		t.Fatalf("ClientIDFrom() = (%q, %v), want exact trimmed URL", got, ok)
+	}
+	if _, ok := ClientIDFrom(WithClientID(context.Background(), "   ")); ok {
+		t.Fatal("ClientIDFrom() accepted blank client_id")
+	}
+}

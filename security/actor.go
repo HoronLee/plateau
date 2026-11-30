@@ -1,7 +1,10 @@
 // Package security provides shared Plateau security value types.
 package security
 
-import "context"
+import (
+	"context"
+	"strings"
+)
 
 // ActorType identifies an execution actor category.
 type ActorType string
@@ -48,4 +51,28 @@ func ActorFrom(ctx context.Context) (Actor, bool) {
 		return Actor{}, false
 	}
 	return actor, true
+}
+
+type clientIDContextKey struct{}
+
+// WithClientID stores a verified OAuth client identifier in ctx for downstream
+// accountability (such as audit events and MCP introspection). Empty values are ignored.
+func WithClientID(ctx context.Context, clientID string) context.Context {
+	trimmed := strings.TrimSpace(clientID)
+	if trimmed == "" {
+		return ctx
+	}
+	return context.WithValue(ctx, clientIDContextKey{}, trimmed)
+}
+
+// ClientIDFrom returns the verified OAuth client identifier stored in ctx.
+func ClientIDFrom(ctx context.Context) (string, bool) {
+	if ctx == nil {
+		return "", false
+	}
+	clientID, ok := ctx.Value(clientIDContextKey{}).(string)
+	if !ok || clientID == "" {
+		return "", false
+	}
+	return clientID, true
 }

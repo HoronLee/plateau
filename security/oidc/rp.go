@@ -14,7 +14,6 @@ import (
 	"net/url"
 	"slices"
 	"strings"
-	"sync/atomic"
 	"time"
 
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
@@ -23,7 +22,6 @@ import (
 	httphelper "github.com/zitadel/oidc/v3/pkg/http"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"golang.org/x/oauth2"
-	"golang.org/x/sync/singleflight"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -40,9 +38,6 @@ func withNonce(ctx context.Context, nonce string) context.Context {
 }
 
 func nonceFromContext(ctx context.Context) string {
-	if ctx == nil {
-		return ""
-	}
 	val, _ := ctx.Value(nonceContextKey{}).(string)
 	return val
 }
@@ -55,25 +50,18 @@ type handshakeState struct {
 }
 
 // RelyingParty manages browser OAuth 2.1 / OIDC Authorization Code + PKCE S256
-// login handshakes using short-lived HKDF-encrypted cookies and lazy discovery.
+// login handshakes using short-lived HKDF-encrypted cookies and fail-fast OIDC discovery.
 type RelyingParty struct {
-	issuer       string
-	clientID     string
-	clientSecret string
-	redirectURI  string
-	scopes       []string
-	cookieName   string
-	cookies      *httphelper.CookieHandler
-	httpClient   *http.Client
-	timeout      time.Duration
-
-	rp atomic.Pointer[rp.RelyingParty]
-	sf singleflight.Group
+	issuer     string
+	scopes     []string
+	cookieName string
+	cookies    *httphelper.CookieHandler
+	rp         rp.RelyingParty
 }
 
-// NewRelyingParty validates local OIDC RP configuration and derives independent
-// HMAC and AES-256 cookie keys via HKDF without making network calls at startup.
-func NewRelyingParty(config *oidcv1.OIDCClient, opts ...Option) (*RelyingParty, error) {
+// NewRelyingParty validates OIDC RP configuration, derives independent HMAC and AES-256
+// cookie keys via HKDF, and performs eager OIDC discovery against the configured issuer.
+func NewRelyingParty(ctx context.Context, config *oidcv1.OIDCClient, opts ...Option) (*RelyingParty, error) {
 	if config == nil {
 		return nil, fmt.Errorf("oidc: config is nil")
 	}
@@ -138,16 +126,32 @@ func NewRelyingParty(config *oidcv1.OIDCClient, opts ...Option) (*RelyingParty, 
 	timeout := cfg.GetHttpTimeout().AsDuration()
 	httpClient := resolveHTTPClient(o.httpClient, http.Client{Timeout: timeout})
 
+	issuer := strings.TrimRight(issuerURL.String(), "/")
+	discCtx, cancel := context.WithTimeout(ctx, timeout)
+	defer cancel()
+
+	discovered, err := rp.NewRelyingPartyOIDC(
+		discCtx,
+		issuer,
+		cfg.GetClientId(),
+		cfg.GetClientSecret(),
+		redirectURL.String(),
+		scopes,
+		rp.WithHTTPClient(httpClient),
+		rp.WithAuthStyle(oauth2.AuthStyleInHeader),
+		rp.WithSigningAlgsFromDiscovery(),
+		rp.WithVerifierOpts(rp.WithNonce(nonceFromContext)),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("%w: discovery failed: %w", ErrProviderUnavailable, err)
+	}
+
 	return &RelyingParty{
-		issuer:       strings.TrimRight(issuerURL.String(), "/"),
-		clientID:     cfg.GetClientId(),
-		clientSecret: cfg.GetClientSecret(),
-		redirectURI:  redirectURL.String(),
-		scopes:       scopes,
-		cookieName:   cookieName,
-		cookies:      httphelper.NewCookieHandler(hashKey, encryptKey, cookieOpts...),
-		httpClient:   httpClient,
-		timeout:      timeout,
+		issuer:     issuer,
+		scopes:     scopes,
+		cookieName: cookieName,
+		cookies:    httphelper.NewCookieHandler(hashKey, encryptKey, cookieOpts...),
+		rp:         discovered,
 	}, nil
 }
 
@@ -158,10 +162,6 @@ func (p *RelyingParty) BeginLogin(w http.ResponseWriter, r *http.Request, defaul
 		return fmt.Errorf("oidc: request and response writer are required")
 	}
 	w.Header().Set("Cache-Control", "no-store")
-	relyingParty, err := p.discover(r.Context())
-	if err != nil {
-		return err
-	}
 
 	fallback := sanitizeReturnTo(defaultReturnTo, "/")
 	returnTo := sanitizeReturnTo(r.URL.Query().Get("return_to"), fallback)
@@ -194,7 +194,7 @@ func (p *RelyingParty) BeginLogin(w http.ResponseWriter, r *http.Request, defaul
 
 	authURL := rp.AuthURL(
 		state,
-		relyingParty,
+		p.rp,
 		rp.WithCodeChallenge(oidc.NewSHACodeChallenge(codeVerifier)),
 		func() []oauth2.AuthCodeOption {
 			return []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("nonce", nonce)}
@@ -246,13 +246,9 @@ func (p *RelyingParty) CompleteLogin(w http.ResponseWriter, r *http.Request) (*u
 		return nil, "", fmt.Errorf("%w: missing authorization code", ErrHandshakeInvalid)
 	}
 	code := codeValues[0]
-	relyingParty, err := p.discover(r.Context())
-	if err != nil {
-		return nil, "", err
-	}
 
 	ctx := withNonce(r.Context(), hs.Nonce)
-	tokens, err := rp.CodeExchange[*oidc.IDTokenClaims](ctx, code, relyingParty, rp.WithCodeVerifier(hs.CodeVerifier))
+	tokens, err := rp.CodeExchange[*oidc.IDTokenClaims](ctx, code, p.rp, rp.WithCodeVerifier(hs.CodeVerifier))
 	if err != nil {
 		if ctxErr := r.Context().Err(); ctxErr != nil {
 			return nil, "", ctxErr
@@ -291,12 +287,12 @@ func (p *RelyingParty) CompleteLogin(w http.ResponseWriter, r *http.Request) (*u
 			preferredUsername == "" &&
 			picture == "" &&
 			locale == "")
-	if needsUserinfo && relyingParty.UserinfoEndpoint() != "" && tokens.AccessToken != "" {
+	if needsUserinfo && p.rp.UserinfoEndpoint() != "" && tokens.AccessToken != "" {
 		tokenType := tokens.TokenType
 		if tokenType == "" {
 			tokenType = oidc.BearerToken
 		}
-		info, err := rp.Userinfo[*oidc.UserInfo](r.Context(), tokens.AccessToken, tokenType, subject, relyingParty)
+		info, err := rp.Userinfo[*oidc.UserInfo](r.Context(), tokens.AccessToken, tokenType, subject, p.rp)
 		if err != nil {
 			if ctxErr := r.Context().Err(); ctxErr != nil {
 				return nil, "", ctxErr
@@ -378,51 +374,6 @@ func (p *RelyingParty) CompleteLogin(w http.ResponseWriter, r *http.Request) (*u
 	}
 
 	return u, sanitizeReturnTo(hs.ReturnTo, "/"), nil
-}
-
-func (p *RelyingParty) discover(ctx context.Context) (rp.RelyingParty, error) {
-	if err := ctx.Err(); err != nil {
-		return nil, err
-	}
-	if cached := p.rp.Load(); cached != nil {
-		return *cached, nil
-	}
-
-	ch := p.sf.DoChan("discovery", func() (any, error) {
-		if cached := p.rp.Load(); cached != nil {
-			return *cached, nil
-		}
-		discCtx, cancel := context.WithTimeout(context.Background(), p.timeout)
-		defer cancel()
-
-		discovered, err := rp.NewRelyingPartyOIDC(
-			discCtx,
-			p.issuer,
-			p.clientID,
-			p.clientSecret,
-			p.redirectURI,
-			p.scopes,
-			rp.WithHTTPClient(p.httpClient),
-			rp.WithAuthStyle(oauth2.AuthStyleInHeader),
-			rp.WithSigningAlgsFromDiscovery(),
-			rp.WithVerifierOpts(rp.WithNonce(nonceFromContext)),
-		)
-		if err != nil {
-			return nil, fmt.Errorf("%w: discovery failed", ErrProviderUnavailable)
-		}
-		p.rp.Store(&discovered)
-		return discovered, nil
-	})
-
-	select {
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	case res := <-ch:
-		if res.Err != nil {
-			return nil, res.Err
-		}
-		return res.Val.(rp.RelyingParty), nil
-	}
 }
 
 func classifyExchangeError(err error) error {

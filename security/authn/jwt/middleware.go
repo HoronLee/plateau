@@ -55,11 +55,15 @@ func Server[T jwtlib.Claims](authenticator *Authenticator, newClaims func() T, m
 			if header == nil {
 				return nil, apiError(fmt.Errorf("jwt authn: request header is missing"))
 			}
-			actor, err := Authenticate(ctx, authenticator, header.Get("Authorization"), newClaims, mapActor)
+			claims, actor, err := AuthenticateClaims(ctx, authenticator, header.Get("Authorization"), newClaims, mapActor)
 			if err != nil {
 				return nil, apiError(err)
 			}
-			return handler(security.WithActor(ctx, actor), request)
+			nextCtx := security.WithActor(ctx, actor)
+			if carrier, ok := any(claims).(interface{ GetClientID() string }); ok {
+				nextCtx = security.WithClientID(nextCtx, carrier.GetClientID())
+			}
+			return handler(nextCtx, request)
 		}
 	}
 }

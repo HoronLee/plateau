@@ -36,6 +36,11 @@ func WithVerifier(verifier *securityjwt.Verifier) Option {
 	return func(o *options) { o.verifier = verifier; o.injected++ }
 }
 
+// NewDefault constructs a Resource Server Authenticator using context.Background() for Wire injection.
+func NewDefault(config *jwtconfpb.JwtAuthnConfig) (*Authenticator, func(), error) {
+	return New(context.Background(), config)
+}
+
 // New discovers or loads a verifier. Cleanup releases owned refresh workers.
 func New(ctx context.Context, config *jwtconfpb.JwtAuthnConfig, opts ...Option) (*Authenticator, func(), error) {
 	if ctx == nil || config == nil {
@@ -97,52 +102,65 @@ type ActorClaims[T any] interface {
 
 // AuthenticateFor validates one Authorization header using a self-mapping ActorClaims struct type T.
 func AuthenticateFor[T any, P ActorClaims[T]](ctx context.Context, authenticator *Authenticator, authorization string) (security.Actor, error) {
-	return Authenticate(ctx, authenticator, authorization, func() P { return P(new(T)) }, P.Actor)
+	_, actor, err := AuthenticateClaimsFor[T, P](ctx, authenticator, authorization)
+	return actor, err
+}
+
+// AuthenticateClaimsFor validates one Authorization header and returns both verified claims and mapped Actor.
+func AuthenticateClaimsFor[T any, P ActorClaims[T]](ctx context.Context, authenticator *Authenticator, authorization string) (P, security.Actor, error) {
+	return AuthenticateClaims(ctx, authenticator, authorization, func() P { return P(new(T)) }, P.Actor)
 }
 
 // Authenticate validates one Authorization header and maps fresh verified claims to one stable Actor.
 func Authenticate[T jwt.Claims](ctx context.Context, authenticator *Authenticator, authorization string, newClaims func() T, mapActor func(T) (security.Actor, error)) (security.Actor, error) {
+	_, actor, err := AuthenticateClaims(ctx, authenticator, authorization, newClaims, mapActor)
+	return actor, err
+}
+
+// AuthenticateClaims validates one Authorization header and returns both the fresh verified claims and mapped Actor.
+func AuthenticateClaims[T jwt.Claims](ctx context.Context, authenticator *Authenticator, authorization string, newClaims func() T, mapActor func(T) (security.Actor, error)) (T, security.Actor, error) {
+	var zero T
 	if ctx == nil {
-		return security.Actor{}, fmt.Errorf("jwt authn: context is nil")
+		return zero, security.Actor{}, fmt.Errorf("jwt authn: context is nil")
 	}
 	if err := ctx.Err(); err != nil {
-		return security.Actor{}, err
+		return zero, security.Actor{}, err
 	}
 	if !validAuthenticator(authenticator) {
-		return security.Actor{}, fmt.Errorf("jwt authn: authenticator is invalid")
+		return zero, security.Actor{}, fmt.Errorf("jwt authn: authenticator is invalid")
 	}
 	if newClaims == nil {
-		return security.Actor{}, fmt.Errorf("jwt authn: claims factory is nil")
+		return zero, security.Actor{}, fmt.Errorf("jwt authn: claims factory is nil")
 	}
 	if mapActor == nil {
-		return security.Actor{}, fmt.Errorf("jwt authn: actor mapper is nil")
+		return zero, security.Actor{}, fmt.Errorf("jwt authn: actor mapper is nil")
 	}
 	tokenString, err := bearerToken(authorization)
 	if err != nil {
-		return security.Actor{}, err
+		return zero, security.Actor{}, err
 	}
 	claims, err := claimsFromFactory(newClaims)
 	if err != nil {
-		return security.Actor{}, err
+		return zero, security.Actor{}, err
 	}
 	token, err := authenticator.verifier.VerifySignature(ctx, tokenString, claims)
 	if err != nil {
-		return security.Actor{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
+		return zero, security.Actor{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
 	}
 	if err := validateTokenType(token); err != nil {
-		return security.Actor{}, err
+		return zero, security.Actor{}, err
 	}
 	if err := authenticator.claimsValidator.Validate(claims); err != nil {
-		return security.Actor{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
+		return zero, security.Actor{}, fmt.Errorf("%w: %w", ErrInvalidToken, err)
 	}
 	actor, err := mapActor(claims)
 	if err != nil {
-		return security.Actor{}, fmt.Errorf("%w: %w", ErrActorMapping, err)
+		return zero, security.Actor{}, fmt.Errorf("%w: %w", ErrActorMapping, err)
 	}
 	if !actor.Valid() || actor.Type == security.ActorTypeAnonymous {
-		return security.Actor{}, fmt.Errorf("%w: mapper returned invalid authenticated Actor", ErrActorMapping)
+		return zero, security.Actor{}, fmt.Errorf("%w: mapper returned invalid authenticated Actor", ErrActorMapping)
 	}
-	return actor, nil
+	return claims, actor, nil
 }
 
 func claimsFromFactory[T jwt.Claims](factory func() T) (claims T, err error) {

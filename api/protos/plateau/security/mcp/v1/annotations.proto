@@ -1,0 +1,39 @@
+syntax = "proto3";
+
+package plateau.security.mcp.v1;
+
+import "google/protobuf/descriptor.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1;mcppb";
+
+// McpMode defines whether an unary RPC method is exposed as an MCP tool.
+enum McpMode {
+  MCP_MODE_UNSPECIFIED = 0;
+  MCP_MODE_DISABLED = 1;
+  MCP_MODE_ENABLED = 2;
+}
+
+// ToolSafety declares MCP ToolAnnotations behavioral hints for an exposed RPC.
+enum ToolSafety {
+  TOOL_SAFETY_UNSPECIFIED = 0;
+  TOOL_SAFETY_READ_ONLY = 1;
+  TOOL_SAFETY_NON_DESTRUCTIVE = 2;
+  TOOL_SAFETY_IDEMPOTENT = 3;
+  TOOL_SAFETY_DESTRUCTIVE = 4;
+}
+
+// ToolRule configures MCP tool exposure and metadata for a service or method.
+message ToolRule {
+  McpMode mode = 1;
+  string name = 2;
+  string description = 3;
+  ToolSafety safety = 4;
+}
+
+extend google.protobuf.MethodOptions {
+  ToolRule rule = 50400;
+}
+
+extend google.protobuf.ServiceOptions {
+  ToolRule service_default = 50401;
+}

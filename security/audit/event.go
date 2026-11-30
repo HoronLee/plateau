@@ -41,6 +41,7 @@ const (
 	ExtCategory     = "category"
 	ExtActorType    = "actortype"
 	ExtActorID      = "actorid"
+	ExtClientID     = "clientid"
 	ExtResourceType = "resourcetype"
 	ExtResourceName = "resourcename"
 	ExtOutcome      = "outcome"
@@ -104,6 +105,15 @@ func WithActor(actor security.Actor) EventOption {
 			e.SetExtension(ExtActorID, actor.ID)
 		} else {
 			e.SetExtension(ExtActorID, nil)
+		}
+	}
+}
+
+// WithClientID sets the OAuth client identifier extension when non-empty.
+func WithClientID(clientID string) EventOption {
+	return func(e *cloudevents.Event) {
+		if trimmed := strings.TrimSpace(clientID); trimmed != "" {
+			e.SetExtension(ExtClientID, trimmed)
 		}
 	}
 }
@@ -205,6 +215,9 @@ func NewEvent(ctx context.Context, opts ...EventOption) cloudevents.Event {
 
 	actor, _ := security.ActorFrom(ctx)
 	WithActor(actor)(&e)
+	if clientID, ok := security.ClientIDFrom(ctx); ok {
+		WithClientID(clientID)(&e)
+	}
 
 	if span := trace.SpanFromContext(ctx); span != nil {
 		sc := span.SpanContext()

@@ -50,6 +50,7 @@ func TestNewEventActorTypesTraceAndDualProtocolMetadata(t *testing.T) {
 		app := kratos.New(kratos.Name("admin.service"))
 		ctx := kratos.NewContext(context.Background(), app)
 		ctx = security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "01950000-0000-7000-8000-000000000001"})
+		ctx = security.WithClientID(ctx, "https://claude.ai/oauth/client-metadata.json")
 		ctx = trace.ContextWithSpanContext(ctx, unsampledSC)
 
 		httpReq := httptest.NewRequest(http.MethodPost, "http://admin.local/v1/admin/users", nil)
@@ -73,6 +74,9 @@ func TestNewEventActorTypesTraceAndDualProtocolMetadata(t *testing.T) {
 		exts := ev.Extensions()
 		if exts[ExtActorType] != "human" || exts[ExtActorID] != "01950000-0000-7000-8000-000000000001" {
 			t.Fatalf("actor extensions = (%v, %v)", exts[ExtActorType], exts[ExtActorID])
+		}
+		if exts[ExtClientID] != "https://claude.ai/oauth/client-metadata.json" {
+			t.Fatalf("clientid extension = %v, want CIMD URL", exts[ExtClientID])
 		}
 		wantTP := "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-00"
 		if exts[ExtTraceParent] != wantTP {

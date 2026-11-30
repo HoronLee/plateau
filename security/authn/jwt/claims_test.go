@@ -168,6 +168,13 @@ func TestServerForAndEmbeddedCustomClaims(t *testing.T) {
 	if err != nil || gotHum != (security.Actor{Type: security.ActorTypeHuman, ID: "user-99"}) {
 		t.Fatalf("ServerFor[HumanClaims] actor=%+v err=%v", gotHum, err)
 	}
+	var gotClientID string
+	if _, err := humMiddleware(func(ctx context.Context, _ any) (any, error) {
+		gotClientID, _ = security.ClientIDFrom(ctx)
+		return nil, nil
+	})(middlewareContext("Bearer "+humToken), nil); err != nil || gotClientID != "admin" {
+		t.Fatalf("ServerFor[HumanClaims] client_id=%q err=%v, want \"admin\"", gotClientID, err)
+	}
 	if _, err := invokeMiddleware(t, humMiddleware, middlewareContext("Bearer "+svcToken)); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
 		t.Fatalf("ServerFor[HumanClaims] accepted service token or wrong error: %v", err)
 	}

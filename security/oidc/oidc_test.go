@@ -208,8 +208,8 @@ func newMockOP(t *testing.T) *mockOP {
 	return op
 }
 
-func TestRelyingPartyValidationAndLazyDiscovery(t *testing.T) {
-	if _, err := NewRelyingParty(&oidcv1.OIDCClient{
+func TestRelyingPartyValidationAndEagerDiscovery(t *testing.T) {
+	if _, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
 		Issuer:       new("https://iam.example.com"),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
@@ -218,7 +218,7 @@ func TestRelyingPartyValidationAndLazyDiscovery(t *testing.T) {
 	}); err == nil {
 		t.Fatal("expected short cookie_secret to be rejected")
 	}
-	if _, err := NewRelyingParty(&oidcv1.OIDCClient{
+	if _, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
 		Issuer:       new("https://iam.example.com"),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
@@ -230,22 +230,42 @@ func TestRelyingPartyValidationAndLazyDiscovery(t *testing.T) {
 	}
 
 	var networkCalls atomic.Int32
-	client := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+	failingClient := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		networkCalls.Add(1)
-		return nil, errors.New("unexpected startup network call")
+		return nil, errors.New("upstream unavailable")
 	})}
-	relyingParty, err := NewRelyingParty(&oidcv1.OIDCClient{
+	if _, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
 		Issuer:       new("https://iam.example.com"),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
 		RedirectUri:  "https://admin.example.com/v1/admin/auth/callback",
 		CookieSecret: testCookieSecret,
-	}, WithHTTPClient(client))
+	}, WithHTTPClient(failingClient)); !errors.Is(err, ErrProviderUnavailable) {
+		t.Fatalf("NewRelyingParty(unreachable OP) err = %v, want ErrProviderUnavailable", err)
+	}
+	if networkCalls.Load() != 1 {
+		t.Fatalf("NewRelyingParty() made %d network calls during construction, want 1", networkCalls.Load())
+	}
+
+	const httpsIssuer = "https://iam.example.com"
+	okClient := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+		return &http.Response{
+			StatusCode: http.StatusOK,
+			Header:     http.Header{"Content-Type": []string{"application/json"}},
+			Body: io.NopCloser(strings.NewReader(
+				`{"issuer":"` + httpsIssuer + `","authorization_endpoint":"` + httpsIssuer + `/authorize","token_endpoint":"` + httpsIssuer + `/oauth/token","jwks_uri":"` + httpsIssuer + `/keys"}`,
+			)),
+		}, nil
+	})}
+	relyingParty, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
+		Issuer:       new(httpsIssuer),
+		ClientId:     new("admin"),
+		ClientSecret: new(testClientSecret),
+		RedirectUri:  "https://admin.example.com/v1/admin/auth/callback",
+		CookieSecret: testCookieSecret,
+	}, WithHTTPClient(okClient))
 	if err != nil {
 		t.Fatalf("NewRelyingParty() error = %v", err)
-	}
-	if networkCalls.Load() != 0 {
-		t.Fatalf("NewRelyingParty() made %d network calls during construction", networkCalls.Load())
 	}
 	if relyingParty.cookieName != "__Host-admin_oidc_handshake" {
 		t.Fatalf("https cookieName = %q, want __Host-admin_oidc_handshake", relyingParty.cookieName)
@@ -254,7 +274,7 @@ func TestRelyingPartyValidationAndLazyDiscovery(t *testing.T) {
 
 func TestRelyingPartyHandshakePKCENonceAndOpenRedirect(t *testing.T) {
 	op := newMockOP(t)
-	rpClient, err := NewRelyingParty(&oidcv1.OIDCClient{
+	rpClient, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
 		Issuer:       new(op.server.URL),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
@@ -424,7 +444,7 @@ func TestCompleteLoginUserAndProfileExtraction(t *testing.T) {
 	op := newMockOP(t)
 
 	// Case 0: openid-only scope with minimal ID token leaves Email and Profile nil without calling /userinfo.
-	minimalRP, err := NewRelyingParty(&oidcv1.OIDCClient{
+	minimalRP, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
 		Issuer:       new(op.server.URL),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
@@ -458,7 +478,7 @@ func TestCompleteLoginUserAndProfileExtraction(t *testing.T) {
 	}
 
 	// Case 1: /userinfo fallback populates all 7 UserProfile fields when absent from ID token.
-	rpClient, err := NewRelyingParty(&oidcv1.OIDCClient{
+	rpClient, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
 		Issuer:       new(op.server.URL),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),

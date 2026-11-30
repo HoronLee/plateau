@@ -18,6 +18,11 @@ type AccessClaims struct {
 	ActorType security.ActorType `json:"actor_type"`
 }
 
+// GetClientID returns the verified OAuth client identifier carried by AccessClaims.
+func (c *AccessClaims) GetClientID() string {
+	return c.ClientID
+}
+
 // Validate enforces the shared access token invariants (token_use=access, iat, jti).
 func (c *AccessClaims) Validate() error {
 	if c == nil {
