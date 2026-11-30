@@ -17,14 +17,14 @@
 
 > 本项目是 [Servora](https://github.com/Servora-Kit/servora) 框架的最佳实践。
 
-**Plateau** 是一套面向生产场景构建的 Go 微服务平台底座与参考实现，开箱内置身份认证中心（IAM / OIDC）、细粒度关系授权（OpenFGA ReBAC）、全平台异步审计（Kafka + ClickHouse）、管理后台（Vue Vben Admin）以及完整的可观测基础设施。
+**Plateau** 是一套面向生产场景构建的 Go 微服务平台底座与参考实现，开箱内置身份认证中心（IAM / OIDC）、细粒度关系授权（OpenFGA ReBAC）、全平台异步审计（Kafka + ClickHouse）、声明式 MCP 服务端工具包、管理后台（Vue Vben Admin）以及完整的可观测基础设施。
 
 ## 系统架构
 
 ```mermaid
 flowchart TB
   subgraph Edge["边缘网关"]
-    traefik["Traefik v3.6 (:8080 · *.localhost)"]
+    traefik["Traefik v3.6 (:8443 HTTPS · *.localhost)"]
   end
 
   subgraph Web["前端应用"]
@@ -48,7 +48,7 @@ flowchart TB
 
   traefik -->|"iam.plateau.localhost API / OIDC"| iam
   traefik -->|"iam.plateau.localhost 页面"| iamWeb
-  traefik -->|"admin.plateau.localhost /v1"| admin
+  traefik -->|"admin.plateau.localhost /v1 · /mcp"| admin
   traefik -->|"admin.plateau.localhost 页面"| adminWeb
   iamWeb -->|"HTTP / OIDC"| iam
   adminWeb -->|"HTTP"| admin
@@ -75,15 +75,15 @@ flowchart TB
 
 | 应用 | 核心职责 | HTTP | gRPC | Web | 文档 |
 | --- | --- | --- | --- | --- | --- |
-| **IAM** | 邮箱登录、SCS 会话、邮件验证、CAP PoW、OIDC Provider、全局用户主数据 | `10000` | `10001` | `10002` | [`docs/iam.md`](./docs/iam.md) · [`app/iam/web/README.md`](./app/iam/web/README.md) |
-| **Admin** | 平台管理控制面与 BFF，编排全局用户管理与全平台只读审计查询 | `10010` | `10011`（预留） | `10012` | `docs/admin.md`（规划中） |
+| **IAM** | 邮箱登录、外部 IdP 联邦、SCS 会话、邮件验证、CAP PoW、OIDC / OAuth 2.1 Provider、全局用户主数据 | `10000` | `10001` | `10002` | [`docs/iam.md`](./docs/iam.md) · [`app/iam/web/README.md`](./app/iam/web/README.md) |
+| **Admin** | 平台管理控制面与 BFF，编排用户/客户端/外部 IdP 管理、只读审计查询与 `/mcp` 端点 | `10010` | `10011`（预留） | `10012` | `docs/admin.md`（规划中） |
 | **Audit** | 全平台问责审计消费入库（ClickHouse）与只读查询服务 | `10020`（内部运维） | `10021` | `10022`（预留） | `docs/audit.md`（规划中） |
 
 ## 核心特性
 
-### 声明式安全与审计契约
+### 声明式安全、CRUD 与 MCP 契约
 
-Plateau 在 [`cmd/`](./cmd) 下内置四款 `protoc` 插件（`protoc-gen-plateau-authn`、`protoc-gen-plateau-authz`、`protoc-gen-plateau-audit`、`protoc-gen-plateau-crud`），配合 [`security/`](./security) 共享中间件与 [`crud/`](./crud) 运行时，直接通过 `.proto` 注解声明接口级认证、OpenFGA 授权、异步审计策略及 AIP 资源契约：
+Plateau 在 [`cmd/`](./cmd) 下内置五款 `protoc` 插件（`protoc-gen-plateau-authn`、`protoc-gen-plateau-authz`、`protoc-gen-plateau-audit`、`protoc-gen-plateau-crud`、`protoc-gen-plateau-mcp`），配合 [`security/`](./security) 共享中间件、[`crud/`](./crud) 运行时与 [`transport/server/mcp/`](./transport/server/mcp) 适配层，直接通过 `.proto` 注解声明接口级认证、OpenFGA 授权、异步审计策略、AIP 资源契约与 MCP 工具暴露：
 
 ```proto
 service UserService {
@@ -98,17 +98,32 @@ service UserService {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
+  option (plateau.security.mcp.v1.service_default) = {mode: MCP_MODE_ENABLED};
 
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
     option (google.api.http) = {get: "/v1/admin/users"};
     option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
+
+  rpc DeleteUser(DeleteUserRequest) returns (plateau.iam.user.v1.User) {
+    option (google.api.http) = {delete: "/v1/admin/{name=users/*}"};
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
+  }
 }
 ```
 
+### 声明式 MCP 平台工具包（`protoc-gen-plateau-mcp`）
+
+- **编译期工具桩与 Schema 生成**：`protoc-gen-plateau-mcp` 解析 `plateau.security.mcp.v1` 注解，生成 `*_mcp.pb.go`（`<Service>MCPServer` 接口、`Register*MCPServer` 注册桩）与符合 Draft 2020-12 的输入 JSON Schema——按 `protojson` `lowerCamelCase` 映射属性，自动剔除 `OUTPUT_ONLY` 字段，按创建与局部更新（`FieldMask`）语义处理 `name` / `etag` / `REQUIRED` 约束，并提取 `google.api.resource_reference` 与 `buf.validate` 校验规则。
+- **无状态 Streamable HTTP 与凭据隔离**：[`transport/server/mcp/`](./transport/server/mcp) 基于官方 `github.com/modelcontextprotocol/go-sdk` 暴露 `/mcp` 与 RFC 9728 受保护资源元数据（`/.well-known/oauth-protected-resource`），联动 IAM 的 OAuth 2.1、RFC 8707 `resource` 受众限定与 CIMD（Client ID Metadata Documents，经 [`security/safehttp/`](./security/safehttp) 防护 SSRF）。
+- **双阶段 OpenFGA 鉴权与全链路审计**：`tools/list` 通过 `openfga.NewOperationFilter` 批量按权限裁剪工具列表；`tools/call` 穿过独立 Kratos 中间件链完成参数校验、OpenFGA 鉴权、敏感字段脱敏与携带 `clientid` 扩展属性的 CloudEvents 审计。详见 [`docs/mcp.md`](./docs/mcp.md)。
+
 ### 身份中心与 ReBAC 授权（IAM + OpenFGA）
 
-- **双通道认证**：浏览器侧基于 `SCS` Cookie 会话、Argon2id 密码哈希、CAP PoW 验证码与邮箱验证流；内部服务调用基于 OIDC `client_credentials` + JWKS（RS256）校验服务令牌。
+- **多通道认证与联邦登录**：浏览器侧基于 `SCS` Cookie 会话、Argon2id 密码哈希、CAP PoW 验证码、邮箱验证流与外部 IdP 联邦登录（Generic OIDC / Google / GitHub）；内部服务调用基于 OIDC `client_credentials` + JWKS（RS256）校验服务令牌；外部智能体可通过 OAuth 2.1 + RFC 8707 + CIMD 获取受众受限的委托人类访问令牌。
 - **统一授权模型**：全平台 OpenFGA 关系模型集中维护在 [`manifests/openfga/`](./manifests/openfga)，支持本地声明式单元测试（`just openfga-model-test`）。细节见 [`docs/iam.md`](./docs/iam.md)。
 
 ### 全平台异步审计（Kafka + ClickHouse）
@@ -130,7 +145,7 @@ service UserService {
 
 - **Go 1.27.3+**（以 [`go.mod`](./go.mod) 为准）
 - **Docker**（含 Compose 插件）
-- **[mise](https://mise.jdx.dev/)**（建议启用 [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise)；自动安装 [`mise.toml`](./mise.toml) 锁定的 `just`、`process-compose`、`buf`、`fga`、`node`、`pnpm`、`air`、`golangci-lint`、`prek`）
+- **[mise](https://mise.jdx.dev/)**（建议启用 [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise)；自动安装 [`mise.toml`](./mise.toml) 锁定的 `just`、`process-compose`、`buf`、`fga`、`step`、`node`、`pnpm`、`air`、`golangci-lint`、`prek`）
 
 ### 1. 初始化工具链与依赖
 
@@ -177,7 +192,7 @@ just web::admin::dev
 
 ### 本地访问入口
 
-默认通过本地 Traefik 网关使用 RFC 6761 `*.plateau.localhost` 回环域名（主流操作系统与浏览器原生解析至 `127.0.0.1`/`::1`，免改 `/etc/hosts`；若开启系统全局代理，请将 `*.localhost` 加入 `NO_PROXY`）：
+默认通过本地 Traefik 网关（`:8443` HTTPS，`:8080` 自动跳转，由 `just init` 调用 `smallstep/cli` 生成并安装本地根证书）使用 RFC 6761 `*.plateau.localhost` 回环域名（主流操作系统与浏览器原生解析至 `127.0.0.1`/`::1`，免改 `/etc/hosts`；若开启系统全局代理，请将 `*.localhost` 加入 `NO_PROXY`）：
 
 | 服务 / 工具 | 默认地址 | 说明 |
 | --- | --- | --- |
@@ -197,8 +212,8 @@ just web::admin::dev
 
 | 产物 | 坐标 | 发布触发 | 核心内容 |
 | --- | --- | --- | --- |
-| **Go 平台模块** | `github.com/Servora-Kit/plateau` | Git tag `v*`（`release.yml`，`ci-ok` 通过后串行推送 BSR 标签并创建 GitHub Release） | `security`、`crud`、`infra`、`transport/server/kafka` 与 `api/gen/go/**`（生产构建默认 `CGO_ENABLED=0`） |
-| **BSR Proto 模块** | `buf.build/servora/plateau` | `main` 推送（`buf-ci.yml`）与 `v*` tag（`release.yml` 于 `ci-ok` 后推送） | `api/protos/plateau/**` 统一命名空间（`plateau.*.*.v1`），涵盖安全/CRUD/基础设施及 `iam`、`admin`、`audit` 服务与配置契约 |
+| **Go 平台模块** | `github.com/Servora-Kit/plateau` | Git tag `v*`（`release.yml`，`ci-ok` 通过后串行推送 BSR 标签并创建 GitHub Release） | `cmd/protoc-gen-plateau-*`、`security`、`crud`、`infra`、`transport`（`server/kafka`、`server/mcp`、`errors`）与 `api/gen/go/**`（生产构建默认 `CGO_ENABLED=0`） |
+| **BSR Proto 模块** | `buf.build/servora/plateau` | `main` 推送（`buf-ci.yml`）与 `v*` tag（`release.yml` 于 `ci-ok` 后推送） | `api/protos/plateau/**` 统一命名空间（`plateau.*.*.v1`），涵盖安全/MCP/CRUD/基础设施及 `iam`、`admin`、`audit` 服务与配置契约 |
 | **前端工具包** | `@servora/plateau-utils` | Git tag `plateau-utils/v*`（OIDC Provenance） | HTTP/SSE/WebSocket 传输客户端、AIP CRUD 查询构建与平台错误码枚举 |
 
 ## 仓库结构
@@ -210,24 +225,25 @@ plateau/
 │   ├── iam/                 # 身份与认证中心（Go service + Next.js web）
 │   ├── admin/               # 平台管理控制面（Go service + Vue Vben web）
 │   └── audit/               # 平台问责审计服务（Go service）
-├── cmd/                     # 自研 protoc 插件（authn / authz / audit / crud）
+├── cmd/                     # 自研 protoc 插件（authn / authz / audit / crud / mcp）
 ├── crud/                    # AIP 标准 CRUD 运行时、ResourceMapper 读投影与跨语言测试向量
 ├── internal/codegen/        # 代码生成共享实现
-├── security/                # 共享安全能力（actor、authn、authz、audit、oidc、session、cap、jwt、password）
+├── security/                # 共享安全能力（actor、authn、authz、audit、oidc、session、cap、jwt、password、safehttp）
 ├── infra/                   # 共享基础设施封装（openfga、clickhouse、kafka、redis、cache、entgo、gorm）
-├── transport/               # 平台传输扩展（非泛型 Kafka 批消费 Server）
+├── transport/               # 平台传输扩展（Kafka 批消费 Server、Streamable HTTP MCP Server、跨服务错误映射）
 ├── web/packages/plateau-utils/ # 统一前端工具包（@servora/plateau-utils：client / crud / error-reasons）
 ├── manifests/               # OpenFGA 模型、初始化脚本与网关/可观测配置
 ├── just/                    # 共享 Just 任务与服务注册表
 ├── process-compose.yaml     # 本地全栈进程编排与内置 SSE MCP Server 配置
-└── docs/                    # 按服务拆分的专题文档
+└── docs/                    # 平台能力与服务专题文档
 ```
 
 ## 常用命令
 
 | 命令 | 说明 |
 | --- | --- |
-| `just init` | 安装 mise 工具、Git hooks 以及根 workspace 与 Admin Web 依赖 |
+| `just init` | 安装 mise 工具、Git hooks、前端依赖并生成安装本地开发根证书 |
+| `just tls-gen` / `just tls-install` / `just tls-remove` | 生成本地开发证书、安装或卸载系统根证书信任 |
 | `just dev` / `just dev-up` / `just dev-down` | 启动交互式全栈开发 TUI / 后台守护启动 / 停止本地应用进程 |
 | `just service::iam::keygen` | 幂等校验或生成 IAM OIDC 签名私钥与加密密钥（`-force` 强制轮换） |
 | `just --list --list-submodules` | 查看根级及各服务/前端子模块全部任务 |
@@ -242,16 +258,16 @@ plateau/
 
 ## 文档导航
 
-服务专题文档按“一服务一文档”组织：
-
-- IAM 认证、授权与服务调用：[`docs/iam.md`](./docs/iam.md)
+- MCP 平台工具包与 `protoc-gen-plateau-mcp`：[`docs/mcp.md`](./docs/mcp.md)
+- AIP CRUD 生态与 `protoc-gen-plateau-crud`：[`docs/crud.md`](./docs/crud.md)
+- IAM 认证、授权、外部 IdP 与服务调用：[`docs/iam.md`](./docs/iam.md)
 - IAM Web 本地开发与同源代理：[`app/iam/web/README.md`](./app/iam/web/README.md)
-- Admin / Audit 服务文档将按同规范补充至 `docs/admin.md`、`docs/audit.md`
+- Admin / Audit 服务文档将按“一服务一文档”规范补充至 `docs/admin.md`、`docs/audit.md`
 
 ## 鸣谢
 
 - 感谢 [Servora](https://github.com/Servora-Kit/servora) 与 [go-kratos](https://github.com/go-kratos/kratos) 提供核心框架与传输能力支撑。
-- 感谢 [OpenFGA](https://openfga.dev/)、[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Next.js](https://nextjs.org/)、[ClickHouse](https://clickhouse.com/) 与开源社区的支持。
+- 感谢 [OpenFGA](https://openfga.dev/)、[Model Context Protocol Go SDK](https://github.com/modelcontextprotocol/go-sdk)、[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Next.js](https://nextjs.org/)、[ClickHouse](https://clickhouse.com/) 与开源社区的支持。
 
 ## 许可证
 
