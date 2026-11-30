@@ -31,7 +31,7 @@ require (
 	github.com/MicahParks/keyfunc/v3 v3.8.2
 	github.com/Servora-Kit/servora v0.13.0
 	github.com/alexedwards/argon2id v1.0.0
-	github.com/alexedwards/scs/postgresstore v0.0.0-20251002162104-209de6e426de
+	github.com/alexedwards/scs/postgresstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alicebob/miniredis/v2 v2.38.0
 	github.com/cloudevents/sdk-go/v2 v2.16.2
