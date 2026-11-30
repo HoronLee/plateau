@@ -11,7 +11,7 @@
   - `ListEvents(ListEventsRequest) returns (ListEventsResponse)`
   - `ListServices(ListServicesRequest) returns (ListServicesResponse)`
 - **ClickHouse 一表一文件 Schema（`internal/data/schema/event.go`）**：
-  - `type EventRow struct { ... ch:"<column>" }`（与表全部 19 列包含 `ingested_at` 1:1 对齐）
+  - `type EventRow struct { ... ch:"<column>" }`（与表全部 20 列包含 `client_id`、`ingested_at` 1:1 对齐；存量库由 `EnsureEventsTable` 幂等执行 `ADD COLUMN/INDEX IF NOT EXISTS` 升级）
   - `EnsureEventsTable(ctx context.Context, conn driver.Conn, retentionDays int32) error`
 - **入站装配（`internal/server/kafka.go`）**：
   - `NewKafkaServer(kafkaCfg *kafkapb.Kafka, auditCfg *auditconfv1.Audit, events *service.EventService, l *slog.Logger) (*svrkafka.Server, error)`
@@ -68,6 +68,6 @@
 
 #### Correct
 ```go
-// EventRow 完整包含全部 19 列（含 IngestedAt ch:"ingested_at"），统一复用于 AppendStruct 与 Select；
+// EventRow 完整包含全部 20 列（含 ClientID ch:"client_id" 与 IngestedAt ch:"ingested_at"），统一复用于 AppendStruct 与 Select；
 // NewClickHouseConn 在 conn == nil 时直接返回错误阻止服务启动。
 ```

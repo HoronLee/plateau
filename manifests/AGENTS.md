@@ -21,6 +21,9 @@ manifests/
 │   ├── openfga/
 │   │   ├── openfga.sh                # Unix OpenFGA store / model / sync-tuples 脚本
 │   │   └── openfga.ps1               # Windows PowerShell 等价实现
+│   ├── tls/
+│   │   ├── local-tls.sh              # 基于 smallstep/cli 幂等生成、安装与卸载本地开发 TLS 证书
+│   │   └── local-tls.ps1             # Windows PowerShell 等价实现
 │   ├── kafka/                        # Compose Kafka 平台 Topic 预建脚本
 │   ├── postgres/                     # Compose PostgreSQL 多库与角色初始化脚本
 │   └── ci/                           # CI 辅助脚本

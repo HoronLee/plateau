@@ -30,7 +30,7 @@
 
 - **CloudEvents v1.0 标准与扩展属性**（扩展名全小写字母数字）：
   - 标准属性：`specversion = "1.0"`、`id = <UUIDv7>`、`time = <UTC>`、`source = "//" + appName`、`type`（默认 `"plateau.audit.rpc.v1"`，403 拒绝为 `"plateau.security.authz.denied.v1"`）、`subject = <RPC operation>`。
-  - 扩展属性：`category`（`authn`/`resource`/`authz`）、`actortype`（`human`/`service`/`anonymous`）、`actorid`（`anonymous` 时严禁伪造填充）、`resourcetype`、`resourcename`、`outcome`（`success`/`failure`）、`errorcode`（优先取 Kratos `*errors.Error.Reason`，否则取标准大写状态码名）、`errormessage`（仅对 `<500` 的结构化业务错误保留消息，5xx 或未包装内部错误统一脱敏为 `"internal server error"`）、`traceparent` / `tracestate`（只要 `SpanContext.IsValid()` 即写入，不依赖 `IsSampled()`）、`requestid`、`clientip`、`useragent`、`partitionkey`。
+  - 扩展属性：`category`（`authn`/`resource`/`authz`）、`actortype`（`human`/`service`/`anonymous`）、`actorid`（`anonymous` 时严禁伪造填充）、`clientid`（当 `security.ClientIDFrom(ctx)` 非空或显式传入 `WithClientID` 时自动写入 OAuth 客户端标识）、`resourcetype`、`resourcename`、`outcome`（`success`/`failure`）、`errorcode`（优先取 Kratos `*errors.Error.Reason`，否则取标准大写状态码名）、`errormessage`（仅对 `<500` 的结构化业务错误保留消息，5xx 或未包装内部错误统一脱敏为 `"internal server error"`）、`traceparent` / `tracestate`（只要 `SpanContext.IsValid()` 即写入，不依赖 `IsSampled()`）、`requestid`、`clientip`、`useragent`、`partitionkey`。
   - `data`：对请求消息执行 `RedactClone`（递归调用 `protoc-gen-redact` 生成的 `RedactFields()`）后再序列化为规范 ProtoJSON，绝不修改调用方原始请求对象。
 - **中间件顺序契约**：
   - 必须位于 `AuthN` 之后、`AuthZ`（`openfga.Server`）之前：`AuthN → Audit → AuthZ → Handler`。

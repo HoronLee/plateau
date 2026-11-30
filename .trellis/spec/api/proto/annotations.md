@@ -4,7 +4,7 @@ Proto 定义注解与业务声明，生成器负责解释，运行时负责执�
 
 ## Plateau 安全规则
 
-[AuthN](../../../../api/protos/plateau/security/authn/v1/annotations.proto) 有 UNSPECIFIED/PUBLIC/REQUIRED；[AuthZ](../../../../api/protos/plateau/security/authz/v1/annotations.proto) 有 UNSPECIFIED/NONE/REQUIRED；[Audit](../../../../api/protos/plateau/security/audit/v1/annotations.proto) 有 UNSPECIFIED/DISABLED/ENABLED 及可选 `AuditCategory`。各自提供 method rule 与 service_default。
+[AuthN](../../../../api/protos/plateau/security/authn/v1/annotations.proto) 有 UNSPECIFIED/PUBLIC/REQUIRED；[AuthZ](../../../../api/protos/plateau/security/authz/v1/annotations.proto) 有 UNSPECIFIED/NONE/REQUIRED；[Audit](../../../../api/protos/plateau/security/audit/v1/annotations.proto) 有 UNSPECIFIED/DISABLED/ENABLED 及可选 `AuditCategory`；[MCP](../../../../api/protos/plateau/security/mcp/v1/annotations.proto) 有 `McpMode`（UNSPECIFIED/DISABLED/ENABLED）与 `ToolSafety`（UNSPECIFIED/READ_ONLY/NON_DESTRUCTIVE/IDEMPOTENT/DESTRUCTIVE，扩展号 `50400` `rule` / `50401` `service_default`）。各自提供 method rule 与 service_default。
 
 | 方法声明 | 有效 service default | 合并结果 |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Proto 定义注解与业务声明，生成器负责解释，运行时负责执�
 | 缺失或零 mode | 非零 mode | 继承整个 default |
 | 缺失或零 mode | 无 | 不生成该方法规则 |
 
-AuthZ 的 REQUIRED 必须带 action、resource_type 和 oneof target 中一个非空目标：静态 resource_id，或 resource_id_field。后者使用 Proto 字段名点路径，终点支持字符串/整数，中间不能经过 repeated/map/真实 oneof。方法改 mode 后不会从 default 补齐 action 或 target。
+AuthZ 的 REQUIRED 必须带 action、resource_type 和 oneof target 中一个非空目标：静态 resource_id，或 resource_id_field。后者使用 Proto 字段名点路径，终点支持字符串/整数，中间不能经过 repeated/map/真实 oneof。方法改 mode 后不会从 default 补齐 action 或 target。MCP 声明 `name`、`description` 或 `safety` 时必须同时显式指定非零 `mode`（防止 `optionmerge` 忽略零 `mode` 导致高危安全提示丢失），且流式 RPC 严禁声明 `MCP_MODE_ENABLED`。
 
 PUBLIC 与 NONE 是不同维度：公开认证路由不自动关闭授权，NONE 不自动授予登录身份。接入路由 middleware 时缺规则会失败，源声明与装配必须一起审阅。
 

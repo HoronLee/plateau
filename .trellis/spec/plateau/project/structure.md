@@ -5,17 +5,17 @@
 ## 目录与文件归属
 
 - `api/`：平台领域 Proto 与共享生成产物。
-  - `protos/`：单一 BSR 模块（`buf.build/servora/plateau`）源定义，全部 29 个公开 `.proto` 统一位于 `api/protos/plateau/{crud,infra,security,iam,admin,audit}/**`（包名 `plateau.*.*.v1`），包含平台共享契约与平台服务及配置契约。
+  - `protos/`：单一 BSR 模块（`buf.build/servora/plateau`）源定义，全部 30 个公开 `.proto` 统一位于 `api/protos/plateau/{crud,infra,security,iam,admin,audit}/**`（包名 `plateau.*.*.v1`），包含平台共享契约与平台服务及配置契约。
   - `gen/go/`：根 `api/protos` 全量 Go Proto 输出。
   - `gen/ts/`：共享 TypeScript HTTP client、error reason 与 CRUD helper 输出。
   - `gen/package.json`：`@plateau/api` 的依赖及 exports；`gen/go/` 属于仓库根 Go module。
 - `app/<应用>/service|web`：平台业务端；服务目录与职责见 [layout](../../service/backend/layout.md) 和 [layers](../../service/backend/layers.md)。
-- `cmd/protoc-gen-plateau-authn/`、`cmd/protoc-gen-plateau-authz/`、`cmd/protoc-gen-plateau-audit/`、`cmd/protoc-gen-plateau-crud/`：平台安全与 CRUD 生成器，在根 `go.mod` `tool` 声明并由 Buf 调用。
+- `cmd/protoc-gen-plateau-authn/`、`cmd/protoc-gen-plateau-authz/`、`cmd/protoc-gen-plateau-audit/`、`cmd/protoc-gen-plateau-crud/`、`cmd/protoc-gen-plateau-mcp/`：平台安全、CRUD 与 MCP 生成器，在根 `go.mod` `tool` 声明并由 Buf 调用。
 - `crud/`：AIP CRUD 运行时、`crud/mapper` 读投影及 `crud/testdata/` 跨 Go/TS 一致性向量与 `examplepb` 测试夹具。
 - `internal/codegen/`：`optionmerge`、`ruleplan`、`plugintest`、`protoreach` 共享实现；命令入口和校验见 [codegen](../codegen/index.md)。
-- `security/`：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`authn/`、`authz/`、`audit/`、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`。公共安全错误源在 `api/protos/plateau/security/errors/v1/`，当前没有手写 `security/errors/`。
+- `security/`：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/`、`authz/`、`audit/`、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`。公共安全错误源在 `api/protos/plateau/security/errors/v1/`，当前没有手写 `security/errors/`。
 - `infra/`：共享基础设施（`openfga/`、`clickhouse/`、`kafka/`、`redis/`、`cache/`、`entgo/` 通用 driver/tracing/crud/mixin、`gorm/`）。
-- `transport/server/kafka/`：与 `servora/transport/server/{http,grpc}` 同构的非泛型 Kafka 入站批消费 `transport.Server`。
+- `transport/errors/`、`transport/server/kafka/`、`transport/server/mcp/`：分别为跨服务下游错误映射与 503 故障隔离辅助包、非泛型 Kafka 入站批消费 `transport.Server` 与无状态 Streamable HTTP MCP 服务端适配（仅依赖 `go-sdk`、Kratos、Protobuf 与基础 `security`）。
 - `web/packages/plateau-utils/`：单一公开前端工具包 `@servora/plateau-utils`（`client`、`crud`、`error-reasons/*`），规则见 [plateau-utils](../../web/plateau-utils/index.md)。
 - `just/`：共享 Just settings、应用注册和 service/web 命令实现；根 `justfile` 是项目入口。
 - `manifests/`：scripts（含 `openfga.{sh,ps1}`、postgres 与 kafka 初始化）、openfga（模型与 `tuples/platform-services.yaml` 平台服务元组）、traefik（`traefik.yaml` 启用 Consul Catalog + File，`routes.yaml` 仅作纯前端兜底，Go 后端路由归各自 `bootstrap.yaml` 的 `registry.consul.tags`）、grafana、prometheus、otel、loki 等部署资源。

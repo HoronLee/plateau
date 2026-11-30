@@ -5,7 +5,7 @@
 ## 不变量
 
 - `human` 和 `service` 必须有非空 ID；`anonymous` 的 ID 必须为空；其他类型无效。
-- `WithActor` 只保存 context 值，不验证凭据、不授权、不查询业务事实。
+- `WithActor` 只保存 context 值，不验证凭据、不授权、不查询业务事实；同文件的 `WithClientID` / `ClientIDFrom` 用于传递经认证层核验的 OAuth `client_id`（自动去除首尾空白，空串不写入）。
 - `ActorFrom` 对 nil context、缺失或无效 Actor 返回失败；调用方必须检查 bool。
 - AuthN 的应用 mapper 只在凭据已验证后映射 Actor。认证成功不能返回 anonymous；PUBLIC 路由显式写入 anonymous。
 - 人类 ID 与服务 ID 的语义由各应用的可信 mapper 确定。不能把浏览器传入的角色、Header 或任意用户 ID 经 WithActor 直接变为可信身份。

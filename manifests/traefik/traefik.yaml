@@ -5,6 +5,16 @@ ping: {}
 entryPoints:
   web:
     address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: ":8443"
+          scheme: https
+          permanent: false
+  websecure:
+    address: ":443"
+    http:
+      tls: {}
   # Prometheus 拉取指标用（仅容器内网）
   metrics:
     address: ":8082"
@@ -33,7 +43,7 @@ providers:
       scheme: http
       datacenter: dc1
     exposedByDefault: false
-    refreshInterval: 5s
+    refreshInterval: 1s
     prefix: traefik
   file:
     filename: /etc/traefik/routes.yaml

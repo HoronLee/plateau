@@ -6,7 +6,7 @@
 
 - 从 `10000` 起，每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留；IAM、Admin、Audit 依次使用前三个段。新增服务从 `10030` 起按 10 端口段顺序登记，不重排已有编号。
 - 此约定用于本地监听和 Docker 宿主机映射；容器内部端口、共享中间件端口和生产公开端口不受影响。同一应用的原生运行与容器映射不可同时占用相同端口。
-- 本地全栈开发默认经 Docker Traefik（`:8080`）使用 RFC 6761 回环域名 `http://iam.plateau.localhost:8080` 与 `http://admin.plateau.localhost:8080`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `10000–10029` 不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动 IAM 或 Admin 公开入口时，同步 `IAM_PUBLIC_ORIGIN` / `ADMIN_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
+- 本地全栈开发默认经 Docker Traefik（`:8443` HTTPS，`:8080` 自动跳转，由 `smallstep/cli` 签发本地证书）使用 RFC 6761 回环域名 `https://iam.plateau.localhost:8443` 与 `https://admin.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `10000–10029` 不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动 IAM 或 Admin 公开入口时，同步 `IAM_PUBLIC_ORIGIN` / `ADMIN_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
 
 | 应用 | 端口段 | HTTP | gRPC | Web |
 | --- | --- | --- | --- | --- |
@@ -17,24 +17,24 @@
 ## 目录结构
 
 - `api/` 平台领域 Proto 与生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
-  - `protos/` 全平台集中式 Proto 定义（单一 BSR 模块 `buf.build/servora/plateau`，全部 29 个公开 `.proto` 统一位于 `api/protos/plateau/{security,crud,infra,iam,admin,audit}/**/v1`，包名 `plateau.*.*.v1`）
+  - `protos/` 全平台集中式 Proto 定义（单一 BSR 模块 `buf.build/servora/plateau`，全部 30 个公开 `.proto` 统一位于 `api/protos/plateau/{security,crud,infra,iam,admin,audit}/**/v1`，包名 `plateau.*.*.v1`）
   - `gen/go/` 所有微服务的 Go Proto 生成输出目录
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
   - `gen/package.json` 管理共享 TS 包依赖与 exports
 - `app/` 平台微服务，均在 `app/{ServiceName}/` 下（服务结构见 [app/AGENTS.md](app/AGENTS.md)）
 - `cmd/` 平台级命令工具
-  - `protoc-gen-plateau-authz/`、`protoc-gen-plateau-authn/`、`protoc-gen-plateau-audit/`、`protoc-gen-plateau-crud/` 安全与 CRUD 代码生成插件；与其余 protoc 插件统一在根 `go.mod` `tool` 声明，由 buf 模板经 `go tool` 调用
+  - `protoc-gen-plateau-authz/`、`protoc-gen-plateau-authn/`、`protoc-gen-plateau-audit/`、`protoc-gen-plateau-crud/`、`protoc-gen-plateau-mcp/` 安全、CRUD 与 MCP 代码生成插件；与其余 protoc 插件统一在根 `go.mod` `tool` 声明，由 buf 模板经 `go tool` 调用
 - `crud/` 后端中立的 AIP CRUD 生命周期、FieldMask、List 预处理、分页令牌、`crud/mapper/` 读投影及 `crud/testdata/` 跨语言测试向量（详见 [`docs/crud.md`](docs/crud.md)）
 - `internal/codegen/` 共享代码生成实现（`optionmerge`、`ruleplan`、`plugintest`、`protoreach`）
-- `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `api/protos/plateau/security/errors/v1/`
+- `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `api/protos/plateau/security/errors/v1/`
 - `infra/` 共享基础设施：`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
-- `transport/` 平台传输扩展：`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`
+- `transport/` 平台传输扩展：`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
 - `web/packages/plateau-utils/` 平台统一前端工具包 `@servora/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
 - `just/` 平台共享 Just settings、registry 与 service 实现
 - `manifests/` 部署资源文件（`scripts/`、`openfga/`、`grafana/`、`prometheus/`、`otel/`、`traefik/`、`loki/`）
 - `docs/adr/` 架构决策记录
 - `justfile` 项目级 Just 命令入口
-- `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、process-compose、prek、node、pnpm、air）；Go 版本以 `go.mod` 为准
+- `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、step、process-compose、prek、node、pnpm、air）；Go 版本以 `go.mod` 为准
 - `prek.toml` 根 Git 钩子配置（`pre-commit` / `pre-push` / `commit-msg`）；`app/admin/web/prek.toml` 为 Vben 子项目钩子配置
 - `pnpm-workspace.yaml` 统一纳管 `api/gen`、平台原生 Web 与 `web/packages/*`；`app/admin/web` 保留 Vben 独立 workspace 和 lockfile，并通过 `link:` 引用 `@plateau/api`、`@servora/plateau-utils`
 - `pnpm-lock.yaml` Platform workspace 共享依赖锁文件
@@ -53,7 +53,10 @@
 ## 命令
 
 ```bash
-just init              # mise install + prek install + 根 workspace 与 Admin Web 依赖安装
+just init              # mise install + prek install + 依赖安装 + 本地开发根证书生成与安装
+just tls-gen           # 幂等生成本地根证书与 *.plateau.localhost 证书（compose-up 自动调用）
+just tls-install       # 将本地开发根证书安装至系统信任库
+just tls-remove        # 从系统信任库卸载本地开发根证书并清理证书文件
 just dev               # process-compose TUI 全栈启动（含 compose-up、keygen、openfga-setup 与 5 个应用）
 just dev-up            # 后台守护模式启动全栈开发环境
 just dev-down          # 停止本地应用进程（保留 Docker 中间件容器）

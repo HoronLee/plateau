@@ -181,9 +181,9 @@ just web::admin::dev
 
 | 服务 / 工具 | 默认地址 | 说明 |
 | --- | --- | --- |
-| **IAM 认证中心** | `http://iam.plateau.localhost:8080` | 登录、账户管理与 OIDC Provider 统一同源入口（前端直连端口 `:10002`） |
-| **Admin 管理后台** | `http://admin.plateau.localhost:8080` | 平台管理后台：全局用户与全平台审计日志（前端直连端口 `:10012`） |
-| **OpenAPI 文档** | `http://iam.plateau.localhost:8080/docs/` · `http://admin.plateau.localhost:8080/docs/` | IAM / Admin Scalar 接口文档（直连 `:10000/docs/` · `:10010/docs/`） |
+| **IAM 认证中心** | `https://iam.plateau.localhost:8443` | 登录、账户管理与 OIDC Provider 统一同源入口（前端直连端口 `:10002`） |
+| **Admin 管理后台** | `https://admin.plateau.localhost:8443` | 平台管理后台（含 `/mcp` 端点，前端直连端口 `:10012`） |
+| **OpenAPI 文档** | `https://iam.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` | IAM / Admin Scalar 接口文档（直连 `:10000/docs/` · `:10010/docs/`） |
 | **process-compose** | `http://127.0.0.1:18090` · `http://127.0.0.1:18091/sse` | 本地进程编排 REST API 与内置 SSE MCP Server |
 | **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件 |
 | **OpenFGA Playground** | `http://localhost:3002` | 授权模型与关系元组调试 |

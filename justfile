@@ -20,6 +20,9 @@ OPENFGA_TESTS := env("OPENFGA_TESTS", "manifests/openfga/*.fga.yaml")
 OPENFGA_TUPLES := env("OPENFGA_TUPLES", "manifests/openfga/tuples/platform-services.yaml")
 OPENFGA_SCRIPT_UNIX := env("OPENFGA_SCRIPT_UNIX", join(ROOT_DIR, "manifests/scripts/openfga/openfga.sh"))
 OPENFGA_SCRIPT_WINDOWS := env("OPENFGA_SCRIPT_WINDOWS", join(ROOT_DIR, "manifests/scripts/openfga/openfga.ps1"))
+TLS_CERT_DIR := env("TLS_CERT_DIR", join(ROOT_DIR, "manifests/traefik/certs"))
+TLS_SCRIPT_UNIX := env("TLS_SCRIPT_UNIX", join(ROOT_DIR, "manifests/scripts/tls/local-tls.sh"))
+TLS_SCRIPT_WINDOWS := env("TLS_SCRIPT_WINDOWS", join(ROOT_DIR, "manifests/scripts/tls/local-tls.ps1"))
 VERSION_ENV := env("VERSION", "")
 VERSION := if VERSION_ENV != "" { VERSION_ENV } else { `git describe --tags --always --dirty` }
 GOVERSION := `go version`
@@ -40,6 +43,7 @@ init:
     @prek install
     @"{{ PNPM }}" install --frozen-lockfile
     @"{{ JUST }}" --justfile "{{ join(ROOT_DIR, "justfile") }}" web::install
+    @"{{ JUST }}" --justfile "{{ join(ROOT_DIR, "justfile") }}" tls-install
 
 [windows]
 init:
@@ -47,6 +51,7 @@ init:
     @prek install
     @& "{{ PNPM }}" install --frozen-lockfile
     @& "{{ JUST }}" --justfile "{{ join(ROOT_DIR, "justfile") }}" web::install
+    @& "{{ JUST }}" --justfile "{{ join(ROOT_DIR, "justfile") }}" tls-install
 
 api: api-go api-ts
 
@@ -207,7 +212,31 @@ dev-up:
 dev-down:
     @process-compose down -p 18090
 
-compose-up:
+[unix]
+tls-gen:
+    @bash "{{ TLS_SCRIPT_UNIX }}" generate --cert-dir "{{ TLS_CERT_DIR }}"
+
+[windows]
+tls-gen:
+    @powershell -NoProfile -ExecutionPolicy Bypass -File "{{ TLS_SCRIPT_WINDOWS }}" generate -CertDir "{{ TLS_CERT_DIR }}"
+
+[unix]
+tls-install:
+    @bash "{{ TLS_SCRIPT_UNIX }}" install --cert-dir "{{ TLS_CERT_DIR }}"
+
+[windows]
+tls-install:
+    @powershell -NoProfile -ExecutionPolicy Bypass -File "{{ TLS_SCRIPT_WINDOWS }}" install -CertDir "{{ TLS_CERT_DIR }}"
+
+[unix]
+tls-remove:
+    @bash "{{ TLS_SCRIPT_UNIX }}" remove --cert-dir "{{ TLS_CERT_DIR }}"
+
+[windows]
+tls-remove:
+    @powershell -NoProfile -ExecutionPolicy Bypass -File "{{ TLS_SCRIPT_WINDOWS }}" remove -CertDir "{{ TLS_CERT_DIR }}"
+
+compose-up: tls-gen
     @{{ COMPOSE }} {{ COMPOSE_FILES }} up -d {{ COMPOSE_SERVICES }}
 
 compose-stop:

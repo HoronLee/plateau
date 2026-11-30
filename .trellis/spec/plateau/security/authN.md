@@ -13,11 +13,11 @@
 
 ## JWT profile
 
-[JWT Authenticator](../../../../security/authn/jwt/authn.go) 固定一个 issuer/audience。构造时注入 verifier、静态 verification_keys、显式 JWKS 只能选择一种；没有显式来源时走 issuer discovery。构造返回的 cleanup 用于自有刷新资源，交给应用启动装配。
+[JWT Authenticator](../../../../security/authn/jwt/authn.go) 固定一个 issuer/audience（微服务 Wire 直接使用 `jwt.NewDefault(cfg)` 启动期快速失败装配，自定义上下文或注入测试 verifier 时使用 `jwt.New(ctx, cfg, opts...)`）。构造时注入 verifier、静态 verification_keys、显式 JWKS 只能选择一种；没有显式来源时走 issuer discovery。构造返回的 cleanup 用于自有刷新资源，交给应用启动装配。
 
 每次认证必须从工厂得到一个已初始化、非 nil 的 claims 指针，不能并发复用 claims。流程为解析 Bearer → 验签 → `typ=JWT` → issuer/audience/exp/iat 及 `ClaimsValidator` 校验 → 映射非匿名 Actor。底层 [JWT verifier](credentials.md) 只负责签名，不能代替 AuthN 的 claims policy。
 
-- 声明结构体实现 `ActorClaims[T]`（`*T` 同时满足 `jwt.Claims` 与 `Actor() (security.Actor, error)`）后，直接通过 `jwt.AuthenticateFor[T]` / `jwt.ServerFor[T]` 装配，无需重复编写工厂与映射回调。
+- 声明结构体实现 `ActorClaims[T]`（`*T` 同时满足 `jwt.Claims` 与 `Actor() (security.Actor, error)`）后，直接通过 `jwt.AuthenticateFor[T]` / `jwt.AuthenticateClaimsFor[T]` / `jwt.ServerFor[T]` 装配，无需重复编写工厂与映射回调；若已验签声明实现 `GetClientID() string`（如 `AccessClaims`），`jwt.Server` 会自动调用 `security.WithClientID` 注入请求 `ctx`，原生 HTTP 入口（如 MCP Bearer 校验）则通过 `AuthenticateClaimsFor` 同时取出 `claims` 与 `Actor`。
 - [claims.go](../../../../security/authn/jwt/claims.go) 提供公共内嵌底座 `AccessClaims`（强制 `token_use=access`、`iat != nil`、`jti != ""`）以及开箱即用的 `ServiceClaims`（`actor_type=service` 且 `sub == client_id != ""`）与 `HumanClaims`（`actor_type=human` 且 `sub != ""`）；扩展业务私有声明时直接内嵌 `HumanClaims`、`ServiceClaims` 或 `AccessClaims`。
 
 ## Session profile

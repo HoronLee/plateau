@@ -4,7 +4,7 @@ IAM HTTP 提供登录、注销、账户与 OIDC 协议入口；UserService 管�
 
 ## 运行配置
 
-本机读取 `app/iam/service/configs/local/`（默认通过本地 Traefik 暴露 RFC 6761 回环域名 `http://iam.plateau.localhost:8080`，免改 `/etc/hosts`），容器读取 `configs/docker/`。两者使用相同配置结构，数据库、Redis、邮件和 OpenFGA 地址分别指向本机端口或 Compose 服务名。非回环生产环境要求公开 HTTPS 入口可从调用方访问，并挂载 OIDC 签名密钥与提供方加密密钥。
+本机读取 `app/iam/service/configs/local/`（默认通过本地 Traefik 暴露 RFC 6761 回环域名 `https://iam.plateau.localhost:8443`，免改 `/etc/hosts`），容器读取 `configs/docker/`。两者使用相同配置结构，数据库、Redis、邮件和 OpenFGA 地址分别指向本机端口或 Compose 服务名。非回环生产环境要求公开 HTTPS 入口可从调用方访问，并挂载 OIDC 签名密钥与提供方加密密钥。
 
 ```yaml
 iam:

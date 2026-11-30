@@ -8,6 +8,7 @@
 - `Check` 返回是否允许；拒绝与 provider 故障分开表达。
 - `BatchCheck` 用输入序号作为 correlation ID，按原输入顺序返回。数量、ID、allowed 或单项错误异常使整个调用失败，不能把缺结果默认为拒绝或允许。
 - `ListAllowed` 调用 ListObjects，要求返回 object 前缀精确匹配资源类型，剥离后返回裸 ID；不把跨类型对象混入结果。
+- `NewOperationFilter`（[filter.go](../../../../security/authz/openfga/filter.go)）面向 MCP `tools/list` 等批量能力发现：未配置规则默认拒绝（`false`），`AUTHZ_MODE_NONE` 与动态 `resource_id_field` 返回 `true`（留待调用期 `openfga.Server` 校验具体实例），静态 `resource_id` 按 `(action, resource_type, resource_id)` 去重执行一次 `BatchCheck`。
 - mapper 输出必须是合法的直接 subject，禁止 wildcard/userset 代替执行主体。调用参数须满足当前 relation/type/object 校验，不用静默 trim 掩盖错误。
 
 ## 路由中间件

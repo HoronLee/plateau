@@ -83,6 +83,7 @@ just api-ts  # TypeScript message/client、error sidecar 与 CRUD companion
 
 Go companion 提供：
 
+- `UserResourceType`；
 - `UserCRUDDescriptor()`；
 - `UserFields` 和 descriptor-backed `UserFieldPath`；
 - `UserName`、`NewUserName`、`ParseUserName` 等 canonical name helper（解析或校验失败直接返回 `400 CRUD_ERROR_REASON_INVALID_RESOURCE_NAME`）。
@@ -506,10 +507,10 @@ CRUD 不提供 `WithTx`、`TxFromContext` 或事务 runner。事务边界、roll
 
 ## TypeScript 客户端
 
-`protoc-gen-plateau-crud target=ts` 生成资源名与字段常量，不复制 Proto 类型或 HTTP transport：
+`protoc-gen-plateau-crud target=ts` 生成资源类型、资源名与字段常量，不复制 Proto 类型或 HTTP transport：
 
 ```ts
-import { UserName, UserFields, UserUpdateFields } from "./user.crud"
+import { UserResourceType, UserName, UserFields, UserUpdateFields } from "./user.crud"
 import {
   buildFilter,
   buildOrderBy,

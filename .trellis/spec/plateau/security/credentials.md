@@ -28,7 +28,7 @@ PostgreSQL 会话持久化统一使用 [HTTPSessionMixin](../../../../infra/entg
 ## OIDC 客户端工具
 
 [security/oidc](../../../../security/oidc/rp.go) 基于 `plateau.security.oidc.v1.OIDCClient`（`oidc_client` 配置段）提供两类共享能力：
-- `NewRelyingParty`：使用 HKDF（SHA-256）从不少于 32 字节的 `cookie_secret` 派生独立签名与加密密钥，维护可配置 `handshake_ttl`（默认 30m，不少于 1s）的单次加密握手 Cookie（`{state, nonce, code_verifier, return_to}`），单飞惰性执行 OIDC Discovery；`BeginLogin` 与 `CompleteLogin` 写入 `Cache-Control: no-store`，`CompleteLogin` 严格按「消费握手 Cookie → 校验 `state` → 校验 RFC 9207 `iss` 等于配置 `issuer` → 区分 `error=access_denied`（返回 `ErrAccessDenied`）与其他错误 → PKCE 换码、签名、`nonce` 与站内相对 `return_to` 校验」顺序执行，并在需要时经 `/userinfo` 补齐邮箱与资料声明。
+- `NewRelyingParty`：接收 `ctx` 与 `*oidcv1.OIDCClient`，使用 HKDF（SHA-256）从不少于 32 字节的 `cookie_secret` 派生独立签名与加密密钥，维护可配置 `handshake_ttl`（默认 30m，不少于 1s）的单次加密握手 Cookie（`{state, nonce, code_verifier, return_to}`），并在构造期快速失败完成 OIDC Discovery（上游不可达返回 `ErrProviderUnavailable`）；`BeginLogin` 与 `CompleteLogin` 写入 `Cache-Control: no-store`，`CompleteLogin` 严格按「消费握手 Cookie → 校验 `state` → 校验 RFC 9207 `iss` 等于配置 `issuer` → 区分 `error=access_denied`（返回 `ErrAccessDenied`）与其他错误 → PKCE 换码、签名、`nonce` 与站内相对 `return_to` 校验」顺序执行，并在需要时经 `/userinfo` 补齐邮箱与资料声明。
 - `NewServiceTokenMiddleware`：维护进程内共享的 `client_credentials` 令牌源，通过 `singleflight` 合并冷启动/续期请求并监听当前请求 `ctx.Done()` 立即中断等待；取令牌失败统一包装为脱敏的 `ErrTokenSourceUnavailable`。
 
 检查入口：`go test ./security/...`。
