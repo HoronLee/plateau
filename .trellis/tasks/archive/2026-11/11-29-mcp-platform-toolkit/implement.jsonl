@@ -1,0 +1,15 @@
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "平台总体目录结构、模块职责归属与开发命令规范"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "新增共享包（security/safehttp、security/oidc/cimd、transport/server/mcp、cmd/protoc-gen-plateau-mcp）归属规则"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "Plateau 与 Servora 职责划分及身份与业务所有权规则"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "Proto 契约、注解声明与生成产物规范入口"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "Plateau 安全规则 optionmerge 语义与自定义注解规范"}
+{"file": ".trellis/spec/plateau/codegen/index.md", "reason": "protoc-gen-plateau-* 代码生成插件与 ruleplan 规范"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "Actor、AuthN、AuthZ、Audit 与凭据共享实现规范"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "infra/cache 与 ClickHouse 基础设施使用规范"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务分层（server/service/biz/data）与装配规范"}
+{"file": ".trellis/spec/iam/index.md", "reason": "IAM 应用架构、OIDC 提供方、客户端与授权同意规范"}
+{"file": ".trellis/spec/audit/index.md", "reason": "Audit 应用 ClickHouse 入库、查询与分页规范"}
+{"file": ".trellis/spec/admin/index.md", "reason": "Admin BFF 后端编排与前端审计页规范"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto、生成物、后端与前端的数据流一致性指南"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "共享组件提炼与避免过度设计指南"}
+{"file": ".trellis/tasks/11-29-mcp-platform-toolkit/research/cimd-libraries.md", "reason": "CIMD 与防 SSRF 开源库选型依据"}

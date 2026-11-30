@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "核对目录归属、生成无漂移与质量门禁"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "核对 MCP 注解三态声明、合并行为与装配一致性"}
+{"file": ".trellis/spec/plateau/codegen/index.md", "reason": "核对插件生成确定性、未知枚举校验与单测覆盖"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "核对默认拒绝、Actor/ClientID 隔离、OpenFGA 批量过滤与审计完整性"}
+{"file": ".trellis/spec/iam/index.md", "reason": "核对 IAM OAuth 2.1、RFC 8707、CIMD 与存量 OIDC 兼容性"}
+{"file": ".trellis/spec/audit/index.md", "reason": "核对 ClickHouse 扩列兼容性与分页游标指纹"}
+{"file": ".trellis/spec/admin/index.md", "reason": "核对 Admin 路由凭据隔离与前端审计筛选展示"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "全链路跨层契约检查"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "检查是否存在重复私有辅助函数或无意义防御判空"}
