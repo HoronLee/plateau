@@ -29,7 +29,7 @@ func TestAuthFlowSchemaNoSecretColumns(t *testing.T) {
 func TestPostgresAuthFlowSnapshotsResetAndCancel(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	creator, err := NewInitialUserCreator(d)
 	if err != nil {
 		t.Fatal(err)
@@ -179,7 +179,7 @@ func TestPostgresAuthFlowConcurrentUpdatePasswordCompetition(t *testing.T) {
 	ctx, cancel := context.WithTimeout(t.Context(), 10*time.Second)
 	defer cancel()
 
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	creator, err := NewInitialUserCreator(d)
 	if err != nil {
 		t.Fatal(err)

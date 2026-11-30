@@ -13,6 +13,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/data/ent/user"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc/cimd"
 	"github.com/Servora-Kit/plateau/security/password"
 	_ "github.com/mattn/go-sqlite3"
 	"google.golang.org/protobuf/proto"
@@ -33,6 +34,15 @@ func newTestEntClient(t *testing.T) *entmodel.Client {
 	}
 	t.Cleanup(cleanup)
 	return client
+}
+
+func newTestData(t *testing.T, client *entmodel.Client) *Data {
+	t.Helper()
+	resolver, err := cimd.NewResolver(cimd.WithEnabled(false))
+	if err != nil {
+		t.Fatalf("create test CIMD resolver: %v", err)
+	}
+	return &Data{ent: client, cimd: resolver}
 }
 
 func TestSchemaCreateIsIdempotentAndNonDestructive(t *testing.T) {
@@ -75,7 +85,7 @@ func TestNewDBClientClosesDriverWhenMigrationFails(t *testing.T) {
 func TestInTxCommitsRollsBackAndSupportsConditionalUpdate(t *testing.T) {
 
 	client := newTestEntClient(t)
-	data := &Data{ent: client}
+	data := newTestData(t, client)
 	ctx := t.Context()
 
 	rollbackErr := errors.New("rollback transaction")
@@ -157,7 +167,7 @@ func TestInTxRejectsNilFunction(t *testing.T) {
 
 func TestUserAndCredentialRepositoriesCreateAndFind(t *testing.T) {
 	client := newTestEntClient(t)
-	data := &Data{ent: client}
+	data := newTestData(t, client)
 	users, err := NewUserRepository(data)
 	if err != nil {
 		t.Fatalf("NewUserRepository() error = %v", err)
@@ -206,7 +216,7 @@ func TestUserAndCredentialRepositoriesCreateAndFind(t *testing.T) {
 
 func TestUserRepositoryUpdateClearsOnlySelectedProfileFields(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
-	users, err := NewUserRepository(&Data{ent: client})
+	users, err := NewUserRepository(newTestData(t, client))
 	if err != nil {
 		t.Fatalf("NewUserRepository() error = %v", err)
 	}
@@ -260,7 +270,7 @@ func TestUserRepositoryUpdateClearsOnlySelectedProfileFields(t *testing.T) {
 
 func TestBootstrapUserCreatorCreatesActiveVerifiedUser(t *testing.T) {
 	client := newTestEntClient(t)
-	data := &Data{ent: client}
+	data := newTestData(t, client)
 	creator, err := NewInitialUserCreator(data)
 	if err != nil {
 		t.Fatalf("NewInitialUserCreator() error = %v", err)
@@ -286,7 +296,7 @@ func TestBootstrapUserCreatorCreatesActiveVerifiedUser(t *testing.T) {
 
 func TestPasswordResetTokenConsumptionReplacesPasswordOnce(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
-	data := &Data{ent: client}
+	data := newTestData(t, client)
 	users, err := NewUserRepository(data)
 	if err != nil {
 		t.Fatalf("NewUserRepository() error = %v", err)

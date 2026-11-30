@@ -95,7 +95,7 @@ func TestPostgresSCSStoreUsesEntSchema(t *testing.T) {
 
 func seedLoginState(t *testing.T, client *entmodel.Client) (*userpb.User, biz.UserRepo, biz.SessionRepo, biz.CredentialRepo, []*biz.LoginSession) {
 	t.Helper()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	users, err := NewUserRepository(d)
 	if err != nil {
 		t.Fatal(err)
@@ -201,7 +201,7 @@ func TestPostgresSessionReplacementPreservesIdentity(t *testing.T) {
 	if _, err := logins.Find(ctx, previous[0].ID); !errors.Is(err, biz.ErrNotFound) {
 		t.Fatalf("old login survived replacement: %v", err)
 	}
-	flows, err := NewAuthFlowRepository(&Data{ent: client})
+	flows, err := NewAuthFlowRepository(newTestData(t, client))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -227,7 +227,7 @@ func TestPostgresIdentityMutationsAreAtomic(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			reset, err := NewPasswordResetTokenRepository(&Data{ent: client})
+			reset, err := NewPasswordResetTokenRepository(newTestData(t, client))
 			if err != nil {
 				t.Fatal(err)
 			}

@@ -31,7 +31,7 @@ import (
 func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *testing.T) {
 	client := newTestEntClient(t)
 	ctx := t.Context()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	users, err := NewUserRepository(d)
 	if err != nil {
 		t.Fatal(err)
@@ -214,7 +214,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 func TestUserSoftDeleteUndeleteAndExpungeLifecycle(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	users, err := NewUserRepository(d)
 	if err != nil {
 		t.Fatal(err)
@@ -590,7 +590,7 @@ func TestUserSoftDeleteUndeleteAndExpungeLifecycle(t *testing.T) {
 func TestUserStatusTransitionsAndAdminPasswordOnDisabledUser(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	users, err := NewUserRepository(d)
 	if err != nil {
 		t.Fatal(err)
@@ -669,7 +669,7 @@ func TestUserStatusTransitionsAndAdminPasswordOnDisabledUser(t *testing.T) {
 func TestOAuthRepositoryRejectsUsersWithPendingRequiredActionsOrDeletedState(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	creator, err := NewInitialUserCreator(d)
 	if err != nil {
 		t.Fatal(err)

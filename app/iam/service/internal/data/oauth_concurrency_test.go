@@ -19,7 +19,7 @@ func TestPostgresOAuthIssuanceSerializesWithLogout(t *testing.T) {
 			t.Run(grantKind+"/"+first, func(t *testing.T) {
 				client, _ := newPostgresTestClient(t)
 				_, _, sessions, _, logins := seedLoginState(t, client)
-				repo, err := NewOAuthRepository(&Data{ent: client})
+				repo, err := NewOAuthRepository(newTestData(t, client))
 				if err != nil {
 					t.Fatal(err)
 				}

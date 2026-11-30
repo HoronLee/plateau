@@ -23,7 +23,7 @@ import (
 func TestOAuthClientRepositoryCRUDListFilterAndSecretLifecycle(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	repo, err := NewOAuthClientRepository(d)
 	if err != nil {
 		t.Fatal(err)
@@ -225,7 +225,7 @@ func TestOAuthClientRepositoryCRUDListFilterAndSecretLifecycle(t *testing.T) {
 func TestOAuthClientDisableDeleteAndStaticPurgeCascadeRevocation(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	clientRepo, err := NewOAuthClientRepository(d)
 	if err != nil {
 		t.Fatal(err)
@@ -471,7 +471,7 @@ func TestOAuthClientDisableDeleteAndStaticPurgeCascadeRevocation(t *testing.T) {
 func TestOAuthConsentRepositoryLifecycleAndAuthorizedAppRevocation(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
-	d := &Data{ent: client}
+	d := newTestData(t, client)
 	consents, err := NewOAuthConsentRepository(d)
 	if err != nil {
 		t.Fatal(err)
