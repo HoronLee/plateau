@@ -77,22 +77,3 @@ func (uc *AuthUsecase) Permissions(ctx context.Context, actor security.Actor) ([
 	}
 	return perms, nil
 }
-
-func requireHumanActor(ctx context.Context) (security.Actor, error) {
-	actor, ok := security.ActorFrom(ctx)
-	if !ok || actor.Type != security.ActorTypeHuman {
-		return security.Actor{}, ErrUnauthenticated
-	}
-	return actor, nil
-}
-
-type canonicalNameFormatter interface {
-	Format() (string, error)
-}
-
-func formatForHumanActor(ctx context.Context, name canonicalNameFormatter) (string, error) {
-	if _, err := requireHumanActor(ctx); err != nil {
-		return "", err
-	}
-	return name.Format()
-}

@@ -1,4 +1,4 @@
-// Package data implements Admin persistence, OpenFGA seed storage, and IAM gRPC clients.
+// Package data implements Admin persistence, OpenFGA seed storage, and IAM/Audit gRPC clients.
 package data
 
 import (
@@ -27,11 +27,10 @@ import (
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	fgaclient "github.com/openfga/go-sdk/client"
-	gogrpc "google.golang.org/grpc"
-	"google.golang.org/grpc/connectivity"
+	"google.golang.org/grpc"
 )
 
-// ProviderSet provides the Admin database, SCS session store, OpenFGA client, and IAM gRPC client.
+// ProviderSet provides the Admin database, SCS session store, OpenFGA client, and IAM/Audit gRPC clients.
 var ProviderSet = wire.NewSet(
 	NewSQLDB,
 	NewEntDriver,
@@ -67,6 +66,19 @@ func NewData(dialer *grpcclient.Dialer, client *entmodel.Client, fga *fgaclient.
 		return nil, fmt.Errorf("admin data: OpenFGA client is nil")
 	}
 	return &Data{grpcDialer: dialer, ent: client, fga: fga}, nil
+}
+
+// TODO(servora-grpc): servora/transport/client/grpc.Dialer.Dial 每次调用都会新建独立的 ClientConn 与服务发现 Watcher（当前 Admin 访问 iam.service 的三个 Repo 会重复建 3 条连接）。
+// 待底层 Dialer 支持按 target 幂等复用连接并随 NewDialer cleanup 统一关闭后，移除 dialService 及各 Repo 的独立 cleanup，直接通过 dialer 共享连接。
+func (d *Data) dialService(serviceName string) (*grpc.ClientConn, func(), error) {
+	if d == nil || d.grpcDialer == nil {
+		return nil, nil, fmt.Errorf("admin data: grpc dialer is nil")
+	}
+	conn, err := d.grpcDialer.Dial(context.Background(), serviceName)
+	if err != nil {
+		return nil, nil, fmt.Errorf("dial %s: %w", serviceName, err)
+	}
+	return conn, func() { _ = conn.Close() }, nil
 }
 
 // NewSQLDB opens and pings the PostgreSQL pool shared by Ent schema migration and SCS.
@@ -145,22 +157,4 @@ func NewDialer(
 		grpcclient.WithMiddleware(mw...),
 	)
 	return dialer, cleanup, nil
-}
-
-func recoverConnTransientFailure(ctx context.Context, conn *gogrpc.ClientConn) {
-	if conn.GetState() != connectivity.TransientFailure {
-		return
-	}
-	conn.ResetConnectBackoff()
-	waitCtx, cancel := context.WithTimeout(ctx, 250*time.Millisecond)
-	defer cancel()
-	for waitCtx.Err() == nil {
-		state := conn.GetState()
-		if state == connectivity.Ready {
-			return
-		}
-		if !conn.WaitForStateChange(waitCtx, state) {
-			return
-		}
-	}
 }

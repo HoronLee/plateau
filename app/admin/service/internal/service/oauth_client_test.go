@@ -126,11 +126,6 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Unauthenticated context -> 401 SECURITY_ERROR_REASON_UNAUTHENTICATED.
-	if _, err := svc.ListOAuthClients(context.Background(), &adminclientpb.ListOAuthClientsRequest{}); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
-		t.Fatalf("ListOAuthClients(unauth) err = %v, want 401 UNAUTHENTICATED", err)
-	}
-
 	adminCtx := security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
 
 	// Request validation checks before downstream RPC.
@@ -647,7 +642,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 			exts[audit.ExtCategory] != audit.CategoryResource ||
 			exts[audit.ExtActorType] != "human" ||
 			exts[audit.ExtActorID] != "admin-1" ||
-			exts[audit.ExtResourceType] != oauthClientResourceType ||
+			exts[audit.ExtResourceType] != iamclientpb.OAuthClientResourceType ||
 			exts[audit.ExtResourceName] != want.resName ||
 			exts[audit.ExtOutcome] != want.outcome {
 			t.Fatalf("event[%d] mismatch: subject=%q exts=%+v, want %+v", i, ev.Subject(), exts, want)

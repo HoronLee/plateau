@@ -11,6 +11,7 @@ import (
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
+	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
@@ -21,6 +22,7 @@ import (
 	"github.com/Servora-Kit/plateau/infra/kafka"
 	"github.com/Servora-Kit/plateau/infra/openfga"
 	kafka2 "github.com/Servora-Kit/plateau/security/audit/kafka"
+	"github.com/Servora-Kit/plateau/security/authn/jwt"
 	"github.com/Servora-Kit/plateau/security/authn/session"
 	openfga2 "github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/bootstrap"
@@ -35,7 +37,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
 	corev1Bootstrap := runtime.Bootstrap
 	corev1Registry := corev1Bootstrap.Registry
 	registrar := registry.NewRegistrar(corev1Registry)
@@ -323,7 +325,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metricsMetrics, sessionManager, v, auditor, authorizer, authService, userService, oAuthClientService, identityProviderService, auditService, logger)
+	authenticator, cleanup11, err := jwt.NewDefault(jwtAuthnConfig)
 	if err != nil {
 		cleanup10()
 		cleanup9()
@@ -337,8 +339,39 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	initializer, err := startup.NewInitializer(seedInitializer, logger)
+	mcpServer, err := server.NewMCPServer(observability, app, jwtAuthnConfig, metricsMetrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, auditService, logger)
 	if err != nil {
+		cleanup11()
+		cleanup10()
+		cleanup9()
+		cleanup8()
+		cleanup7()
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metricsMetrics, sessionManager, v, auditor, authorizer, authService, userService, oAuthClientService, identityProviderService, auditService, mcpServer, logger)
+	if err != nil {
+		cleanup11()
+		cleanup10()
+		cleanup9()
+		cleanup8()
+		cleanup7()
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	initializer, err := startup.NewInitializer(seedInitializer)
+	if err != nil {
+		cleanup11()
 		cleanup10()
 		cleanup9()
 		cleanup8()
@@ -353,6 +386,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 	}
 	kratosApp := newApp(runtime, registrar, httpServer, initializer, dataData)
 	return kratosApp, func() {
+		cleanup11()
 		cleanup10()
 		cleanup9()
 		cleanup8()

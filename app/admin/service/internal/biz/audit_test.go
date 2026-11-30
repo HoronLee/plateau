@@ -7,7 +7,6 @@ import (
 	"time"
 
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
-	"github.com/Servora-Kit/plateau/security"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -63,19 +62,7 @@ func TestAuditUsecaseValidationAndPassThrough(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Reject unauthenticated or service actor contexts.
-	if _, err := uc.ListEvents(context.Background(), nil); !errors.Is(err, ErrUnauthenticated) {
-		t.Fatalf("ListEvents(unauth) err = %v, want ErrUnauthenticated", err)
-	}
-	svcCtx := security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeService, ID: "admin"})
-	if _, err := uc.GetEvent(svcCtx, auditeventpb.NewEventName("ev-1")); !errors.Is(err, ErrUnauthenticated) {
-		t.Fatalf("GetEvent(service actor) err = %v, want ErrUnauthenticated", err)
-	}
-	if _, err := uc.ListServices(svcCtx); !errors.Is(err, ErrUnauthenticated) {
-		t.Fatalf("ListServices(service actor) err = %v, want ErrUnauthenticated", err)
-	}
-
-	adminCtx := security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
+	adminCtx := t.Context()
 
 	// Reject negative page_size and inverted time range.
 	if _, err := uc.ListEvents(adminCtx, &auditeventpb.ListEventsRequest{PageSize: -5}); !errors.Is(err, ErrInvalidAuditArgument) {

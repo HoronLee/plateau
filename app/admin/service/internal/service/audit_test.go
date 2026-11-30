@@ -162,19 +162,36 @@ func (a *authCaptureAuditor) Emit(_ context.Context, ev cloudevents.Event) error
 	return nil
 }
 
+func newStubOIDCDiscoveryServer(t *testing.T) string {
+	t.Helper()
+	var opURL string
+	opSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path == "/.well-known/openid-configuration" {
+			w.Header().Set("Content-Type", "application/json")
+			_, _ = w.Write([]byte(`{"issuer":"` + opURL + `","authorization_endpoint":"` + opURL + `/authorize","token_endpoint":"` + opURL + `/oauth/token","jwks_uri":"` + opURL + `/keys"}`))
+			return
+		}
+		http.NotFound(w, r)
+	}))
+	t.Cleanup(opSrv.Close)
+	opURL = opSrv.URL
+	return opURL
+}
+
 func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
+	opURL := newStubOIDCDiscoveryServer(t)
 	mgr := scs.New()
 	mgr.Store = memstore.NewWithCleanupInterval(0)
 
 	oidcCfg := &oidcpb.OIDCClient{
-		Issuer:       proto.String("http://127.0.0.1:1"),
+		Issuer:       proto.String(opURL),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String("{{SECRET_0006testsecret}}"),
 		RedirectUri:  "http://localhost:10012/v1/admin/auth/callback",
 		CookieSecret: "0123456789abcdef0123456789abcdef",
 		Scopes:       []string{"openid", "profile", "email"},
 	}
-	rp, err := securityoidc.NewRelyingParty(oidcCfg)
+	rp, err := securityoidc.NewRelyingParty(t.Context(), oidcCfg)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -268,28 +285,18 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 	if logoutEv.Subject() != adminauthpb.OperationAuthServiceLogout ||
 		logoutEv.Extensions()[audit.ExtActorType] != "human" ||
 		logoutEv.Extensions()[audit.ExtActorID] != "admin-42" ||
-		logoutEv.Extensions()[audit.ExtResourceType] != "iam.plateau.dev/User" ||
+		logoutEv.Extensions()[audit.ExtResourceType] != userpb.UserResourceType ||
 		logoutEv.Extensions()[audit.ExtResourceName] != "users/admin-42" {
 		t.Fatalf("unexpected logout audit event: %+v", logoutEv)
 	}
 }
 
 func TestAuthServiceCallbackCancelledVsForgedError(t *testing.T) {
-	var opURL string
-	opSrv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/.well-known/openid-configuration" {
-			w.Header().Set("Content-Type", "application/json")
-			_, _ = w.Write([]byte(`{"issuer":"` + opURL + `","authorization_endpoint":"` + opURL + `/authorize","token_endpoint":"` + opURL + `/oauth/token","jwks_uri":"` + opURL + `/keys"}`))
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer opSrv.Close()
-	opURL = opSrv.URL
+	opURL := newStubOIDCDiscoveryServer(t)
 
 	mgr := scs.New()
 	mgr.Store = memstore.NewWithCleanupInterval(0)
-	rp, err := securityoidc.NewRelyingParty(&oidcpb.OIDCClient{
+	rp, err := securityoidc.NewRelyingParty(t.Context(), &oidcpb.OIDCClient{
 		Issuer:       proto.String(opURL),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String("admin-client-secret-for-callback-test"),

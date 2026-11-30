@@ -9,11 +9,10 @@ import (
 	iamclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security/audit"
+	terrors "github.com/Servora-Kit/plateau/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
-
-const oauthClientResourceType = "iam.plateau.dev/OAuthClient"
 
 var (
 	_ adminclientpb.OAuthClientServiceServer     = (*OAuthClientService)(nil)
@@ -60,7 +59,7 @@ func (s *OAuthClientService) CreateOAuthClient(ctx context.Context, req *admincl
 	}
 	if candidateID := strings.TrimSpace(req.GetOauthClientId()); candidateID != "" {
 		if candidateName, err := iamclientpb.NewOAuthClientName(candidateID).Format(); err == nil {
-			audit.SetResource(ctx, oauthClientResourceType, candidateName)
+			audit.SetResource(ctx, iamclientpb.OAuthClientResourceType, candidateName)
 		}
 	}
 	resp, err := s.uc.CreateOAuthClient(ctx, req)
@@ -68,7 +67,7 @@ func (s *OAuthClientService) CreateOAuthClient(ctx context.Context, req *admincl
 		return nil, oauthClientError(ctx, err)
 	}
 	if createdName := resp.GetClient().GetName(); createdName != "" {
-		audit.SetResource(ctx, oauthClientResourceType, createdName)
+		audit.SetResource(ctx, iamclientpb.OAuthClientResourceType, createdName)
 	}
 	return resp, nil
 }
@@ -160,36 +159,36 @@ func parseAndAuditOAuthClientName(ctx context.Context, raw string) (iamclientpb.
 	if err != nil {
 		return iamclientpb.OAuthClientName{}, err
 	}
-	audit.SetResource(ctx, oauthClientResourceType, "oauthClients/"+name.OauthClient)
+	audit.SetResource(ctx, iamclientpb.OAuthClientResourceType, "oauthClients/"+name.OauthClient)
 	return name, nil
 }
 
 func oauthClientError(ctx context.Context, err error) error {
-	if pre := commonPrecheckError(ctx, err); pre != nil {
-		return pre
-	}
-	se := kerrors.FromError(err)
-
-	switch {
-	case iamclientpb.IsClientErrorReasonNotFound(err):
-		return adminclientpb.ErrorAdminClientErrorReasonNotFound("oauth client or secret not found").WithCause(err)
-	case iamclientpb.IsClientErrorReasonAlreadyExists(err):
-		return adminclientpb.ErrorAdminClientErrorReasonAlreadyExists("oauth client already exists").WithCause(err)
-	case iamclientpb.IsClientErrorReasonStaticClientImmutable(err):
-		return adminclientpb.ErrorAdminClientErrorReasonStaticClientImmutable("static oauth client is managed by configuration and cannot be modified").WithCause(err)
-	case iamclientpb.IsClientErrorReasonInvalidConfig(err):
-		return adminclientpb.ErrorAdminClientErrorReasonInvalidConfig("%s", downstreamMessage(se, "invalid oauth client configuration")).WithCause(err)
-	case iamclientpb.IsClientErrorReasonInvalidState(err):
-		return adminclientpb.ErrorAdminClientErrorReasonInvalidState("oauth client state does not allow this operation").WithCause(err)
-	case iamclientpb.IsClientErrorReasonEtagMismatch(err):
-		return adminclientpb.ErrorAdminClientErrorReasonEtagMismatch("oauth client etag does not match").WithCause(err)
-	case iamclientpb.IsClientErrorReasonSecretLimitExceeded(err):
-		return adminclientpb.ErrorAdminClientErrorReasonSecretLimitExceeded("oauth client secret limit exceeded").WithCause(err)
-	case iamclientpb.IsClientErrorReasonLastActiveSecret(err):
-		return adminclientpb.ErrorAdminClientErrorReasonLastActiveSecret("cannot delete the last active secret of a confidential oauth client").WithCause(err)
-	}
-	if badReq := commonBadRequestError(se, err); badReq != nil {
-		return badReq
-	}
-	return adminclientpb.ErrorAdminClientErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable").WithCause(err)
+	return terrors.Map(
+		ctx,
+		err,
+		adminclientpb.ErrorAdminClientErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable"),
+		func(err error, se *kerrors.Error) *kerrors.Error {
+			switch {
+			case iamclientpb.IsClientErrorReasonNotFound(err):
+				return adminclientpb.ErrorAdminClientErrorReasonNotFound("oauth client or secret not found")
+			case iamclientpb.IsClientErrorReasonAlreadyExists(err):
+				return adminclientpb.ErrorAdminClientErrorReasonAlreadyExists("oauth client already exists")
+			case iamclientpb.IsClientErrorReasonStaticClientImmutable(err):
+				return adminclientpb.ErrorAdminClientErrorReasonStaticClientImmutable("static oauth client is managed by configuration and cannot be modified")
+			case iamclientpb.IsClientErrorReasonInvalidConfig(err):
+				return adminclientpb.ErrorAdminClientErrorReasonInvalidConfig("%s", terrors.Message(se, "invalid oauth client configuration"))
+			case iamclientpb.IsClientErrorReasonInvalidState(err):
+				return adminclientpb.ErrorAdminClientErrorReasonInvalidState("oauth client state does not allow this operation")
+			case iamclientpb.IsClientErrorReasonEtagMismatch(err):
+				return adminclientpb.ErrorAdminClientErrorReasonEtagMismatch("oauth client etag does not match")
+			case iamclientpb.IsClientErrorReasonSecretLimitExceeded(err):
+				return adminclientpb.ErrorAdminClientErrorReasonSecretLimitExceeded("oauth client secret limit exceeded")
+			case iamclientpb.IsClientErrorReasonLastActiveSecret(err):
+				return adminclientpb.ErrorAdminClientErrorReasonLastActiveSecret("cannot delete the last active secret of a confidential oauth client")
+			default:
+				return nil
+			}
+		},
+	)
 }

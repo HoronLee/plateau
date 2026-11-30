@@ -35,30 +35,37 @@ paths:
                     format: enum
                 - name: service
                   in: query
+                  description: Exact producer service identifier (e.g. "//admin.service", "//iam.service").
                   schema:
                     type: string
                 - name: eventType
                   in: query
+                  description: Exact CloudEvents type (e.g. "plateau.audit.rpc.v1").
                   schema:
                     type: string
                 - name: operation
                   in: query
+                  description: Exact RPC operation or HTTP route subject (e.g. "/plateau.admin.user.v1.UserService/SetUserPassword").
                   schema:
                     type: string
                 - name: actorType
                   in: query
+                  description: Exact actor type ("human", "service", or "anonymous").
                   schema:
                     type: string
                 - name: actorId
                   in: query
+                  description: Exact actor identifier (e.g. user UUIDv7).
                   schema:
                     type: string
                 - name: resourceType
                   in: query
+                  description: Exact AIP resource type (e.g. "iam.plateau.dev/User").
                   schema:
                     type: string
                 - name: resourceName
                   in: query
+                  description: Exact canonical resource name (e.g. "users/{user}").
                   schema:
                     type: string
                 - name: success
@@ -76,6 +83,11 @@ paths:
                     format: int32
                 - name: pageToken
                   in: query
+                  schema:
+                    type: string
+                - name: clientId
+                  in: query
+                  description: Exact OAuth 2.1 client_id or CIMD metadata URL.
                   schema:
                     type: string
             responses:
@@ -168,14 +180,17 @@ paths:
                     type: string
                 - name: filter
                   in: query
+                  description: 'AIP-160 filter using snake_case paths: idp_id, template (unquoted IdentityProviderTemplate), status (unquoted IdentityProviderStatus), display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy (unquoted EmailLinkingPolicy), create_time, update_time. String fields accept "*" edge wildcards with = or !=.'
                   schema:
                     type: string
                 - name: orderBy
                   in: query
+                  description: 'Comma-separated snake_case sort terms (e.g. "create_time desc"): template, status, display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy, create_time, update_time.'
                   schema:
                     type: string
                 - name: includeTotal
                   in: query
+                  description: Populate total_size count in response when true.
                   schema:
                     type: boolean
             responses:
@@ -257,6 +272,7 @@ paths:
                     type: string
                 - name: updateMask
                   in: query
+                  description: Optional explicit field mask in lowerCamelCase (e.g. "displayName,allowAutoSignup,clientSecret"); omitted mask updates explicitly set mutable fields.
                   schema:
                     type: string
                     format: field-mask
@@ -343,14 +359,17 @@ paths:
                     type: string
                 - name: filter
                   in: query
+                  description: 'AIP-160 filter using snake_case paths: client_id, source (unquoted ClientSource), status (unquoted ClientStatus), display_name, description, logo_uri, application_type (unquoted ApplicationType), token_endpoint_auth_method (unquoted TokenEndpointAuthMethod), trusted, create_time, update_time. String fields accept "*" edge wildcards with = or !=.'
                   schema:
                     type: string
                 - name: orderBy
                   in: query
+                  description: 'Comma-separated snake_case sort terms (e.g. "create_time desc"): client_id, source, status, display_name, description, logo_uri, application_type, token_endpoint_auth_method, trusted, create_time, update_time.'
                   schema:
                     type: string
                 - name: includeTotal
                   in: query
+                  description: Populate total_size count in response when true.
                   schema:
                     type: boolean
             responses:
@@ -432,6 +451,7 @@ paths:
                     type: string
                 - name: updateMask
                   in: query
+                  description: Optional explicit field mask in lowerCamelCase (e.g. "displayName,redirectUris"); omitted mask updates explicitly set mutable fields.
                   schema:
                     type: string
                     format: field-mask
@@ -572,18 +592,22 @@ paths:
                     type: string
                 - name: filter
                   in: query
+                  description: 'AIP-160 filter using snake_case paths: user_id, email, email_verified, status (unquoted UserStatus), create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale. String fields accept "*" edge wildcards with = or !=.'
                   schema:
                     type: string
                 - name: orderBy
                   in: query
+                  description: 'Comma-separated snake_case sort terms (e.g. "create_time desc"): user_id, status, create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale.'
                   schema:
                     type: string
                 - name: showDeleted
                   in: query
+                  description: Include soft-deleted users in results when true.
                   schema:
                     type: boolean
                 - name: includeTotal
                   in: query
+                  description: Populate total_size count in response when true.
                   schema:
                     type: boolean
             responses:
@@ -664,6 +688,7 @@ paths:
                     type: string
                 - name: updateMask
                   in: query
+                  description: 'Editable profile paths in lowerCamelCase: profile.name, profile.givenName, profile.familyName, profile.nickname, profile.preferredUsername, profile.picture, profile.locale.'
                   schema:
                     type: string
                     format: field-mask
@@ -1054,6 +1079,9 @@ components:
                     readOnly: true
                     type: string
                     description: Normalized JSON object string ("{}" when empty).
+                clientId:
+                    readOnly: true
+                    type: string
             description: Event represents one immutable platform accountability record.
         ExpungeUserRequest:
             required:

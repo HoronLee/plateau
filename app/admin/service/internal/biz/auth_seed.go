@@ -88,7 +88,7 @@ func (s *SeedInitializer) Ensure(ctx context.Context) error {
 			}
 		}
 		if len(matched) == 0 {
-			s.log.WarnContext(ctx, "bootstrap admin user not found in IAM yet; will retry lazily", "email", s.displayEmail)
+			s.log.InfoContext(ctx, "bootstrap admin user not registered in IAM yet; will retry on login callback", "email", s.displayEmail)
 			return nil, nil
 		}
 		if len(matched) > 1 {

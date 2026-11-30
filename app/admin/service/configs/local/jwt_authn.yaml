@@ -1,0 +1,5 @@
+jwt_authn_config:
+  issuer: "${IAM_PUBLIC_ORIGIN:https://iam.plateau.localhost:8443}"
+  audience: "${ADMIN_MCP_RESOURCE_URI:https://admin.plateau.localhost:8443/mcp}"
+  jwks:
+    uri: "${IAM_JWKS_URI:http://127.0.0.1:10000/keys}"

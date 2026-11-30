@@ -33,12 +33,6 @@ func NewAuditUsecase(repo AuditEventRepo) (*AuditUsecase, error) {
 
 // ListEvents validates basic query constraints and delegates pagination/filtering to audit.service.
 func (uc *AuditUsecase) ListEvents(ctx context.Context, req *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {
-	if _, err := requireHumanActor(ctx); err != nil {
-		return nil, err
-	}
-	if req == nil {
-		req = &auditeventpb.ListEventsRequest{}
-	}
 	if req.GetPageSize() < 0 {
 		return nil, fmt.Errorf("%w: page_size must not be negative", ErrInvalidAuditArgument)
 	}
@@ -60,9 +54,6 @@ func (uc *AuditUsecase) ListEvents(ctx context.Context, req *auditeventpb.ListEv
 
 // GetEvent retrieves one platform audit event by validated resource name.
 func (uc *AuditUsecase) GetEvent(ctx context.Context, name auditeventpb.EventName) (*auditeventpb.Event, error) {
-	if _, err := requireHumanActor(ctx); err != nil {
-		return nil, err
-	}
 	formatted, err := name.Format()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidAuditArgument, err)
@@ -72,9 +63,6 @@ func (uc *AuditUsecase) GetEvent(ctx context.Context, name auditeventpb.EventNam
 
 // ListServices retrieves distinct producer service identifiers for human administrators.
 func (uc *AuditUsecase) ListServices(ctx context.Context) ([]string, error) {
-	if _, err := requireHumanActor(ctx); err != nil {
-		return nil, err
-	}
 	resp, err := uc.repo.ListServices(ctx, &auditeventpb.ListServicesRequest{})
 	if err != nil {
 		return nil, err

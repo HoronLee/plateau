@@ -443,6 +443,20 @@ function handleFilterTraceInList() {
             </Button>
           </div>
         </Descriptions.Item>
+        <Descriptions.Item v-if="activeEvent.clientId" label="OAuth 客户端">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <span class="break-all font-mono text-xs">
+              {{ activeEvent.clientId }}
+            </span>
+            <Button
+              size="small"
+              type="link"
+              @click="copyText(activeEvent.clientId, '客户端 ID')"
+            >
+              复制
+            </Button>
+          </div>
+        </Descriptions.Item>
         <Descriptions.Item label="目标资源">
           <div class="flex flex-wrap items-center justify-between gap-2">
             <Space direction="vertical" :size="2">

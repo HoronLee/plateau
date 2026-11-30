@@ -35,6 +35,8 @@ import (
 	iamclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
+	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
@@ -42,8 +44,10 @@ import (
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/startup"
 	"github.com/Servora-Kit/plateau/security/audit"
+	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
 	authnsession "github.com/Servora-Kit/plateau/security/authn/session"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	securityoidc "github.com/Servora-Kit/plateau/security/oidc"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"
@@ -652,7 +656,7 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	startupInit, err := startup.NewInitializer(seedInit, logger)
+	startupInit, err := startup.NewInitializer(seedInit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -681,6 +685,7 @@ func buildAdminInstance(
 		t.Fatal(err)
 	}
 	auditor := audit.Noop()
+	mcpSrv := mustNewTestMCPServer(t, iamOrigin, adminOrigin, nil, auditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
 
 	httpServer, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
@@ -696,6 +701,7 @@ func buildAdminInstance(
 		oauthClientSvc,
 		idpSvc,
 		auditSvc,
+		mcpSrv,
 		logger,
 	)
 	if err != nil {
@@ -942,16 +948,26 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 	t.Cleanup(closeAdminDB)
 
-	// Start Admin BEFORE IAM is running to prove non-blocking startup & lazy seed sync on OIDC callback (AC-B1)!
-	adminApp := buildAdminInstance(t, adminDB, adminDataCfg, iamOrigin, iamGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, adminUnstarted)
-	if err := adminApp.init.Initialize(t.Context()); err != nil {
-		t.Fatalf("non-blocking startup Initialize failed while IAM was down: %v", err)
+	// Verify Fail-Fast startup checks when IAM is not yet reachable.
+	if _, rpErr := securityoidc.NewRelyingParty(t.Context(), &oidcpb.OIDCClient{
+		Issuer:       proto.String(iamOrigin),
+		ClientId:     proto.String("admin"),
+		ClientSecret: proto.String(oidcClientSecret),
+		RedirectUri:  adminOrigin + "/v1/admin/auth/callback",
+		CookieSecret: oidcCookieSecret,
+		HttpTimeout:  durationpb.New(500 * time.Millisecond),
+	}); rpErr == nil {
+		t.Fatal("expected NewRelyingParty to fail fast while IAM is unreachable")
 	}
-	if adminApp.seed.Seeded() {
-		t.Fatal("expected seed.Seeded() == false while IAM was unreachable at startup")
+	if _, _, jwtErr := authnjwt.NewDefault(&jwtconfpb.JwtAuthnConfig{
+		Issuer:   iamOrigin,
+		Audience: adminOrigin + "/mcp",
+		Jwks:     &jwtkeypb.JWKS{Uri: iamOrigin + "/keys"},
+	}); jwtErr == nil {
+		t.Fatal("expected jwt.NewDefault to fail fast while IAM is unreachable")
 	}
 
-	// Now start the real IAM server process.
+	// Start the real IAM server process before booting Admin (matching orchestration depends_on).
 	_, initialPassword := startRealIAMProcess(
 		t,
 		iamBin,
@@ -962,6 +978,14 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		smtp.addr,
 		adminOrigin+"/v1/admin/auth/callback",
 	)
+
+	adminApp := buildAdminInstance(t, adminDB, adminDataCfg, iamOrigin, iamGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, adminUnstarted)
+	if err := adminApp.init.Initialize(t.Context()); err != nil {
+		t.Fatalf("startup Initialize failed after IAM became healthy: %v", err)
+	}
+	if !adminApp.seed.Seeded() {
+		t.Fatal("expected seed.Seeded() == true after startup Ensure-Seed against healthy IAM")
+	}
 
 	// Unauthenticated Admin requests must return 401 SECURITY_ERROR_REASON_UNAUTHENTICATED.
 	res, raw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "")
@@ -1592,9 +1616,12 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	getDelCliRes, getDelCliRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+dynamicClientName, adminOrigin, "", adminCookie)
 	assertErrorReason(t, getDelCliRes.StatusCode, getDelCliRaw, http.StatusNotFound, "ADMIN_CLIENT_ERROR_REASON_NOT_FOUND")
 
-	// AC-B7: Misconfigured service client_secret -> 503 DOWNSTREAM_UNAVAILABLE, preserves Admin session, leaks zero secrets!
+	// AC-B7: Misconfigured service client_secret fails fast at startup Initialize AND maps runtime calls to 503 DOWNSTREAM_UNAVAILABLE while preserving Admin session!
 	badSecretVal := "wrong-client-secret-must-not-leak-32b"
 	badSecretAdmin := buildAdminInstance(t, adminDB, adminDataCfg, iamOrigin, iamGRPCAddr, badSecretVal, fgaURL, storeID, modelID, nil)
+	if err := badSecretAdmin.init.Initialize(t.Context()); err == nil {
+		t.Fatal("expected Initialize to fail fast with invalid IAM client_secret")
+	}
 	badCredRes, badCredRaw := doJSON(t, http.MethodGet, badSecretAdmin.origin+"/v1/admin/users", badSecretAdmin.origin, "", adminCookie)
 	assertErrorReason(t, badCredRes.StatusCode, badCredRaw, http.StatusServiceUnavailable, "ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE")
 

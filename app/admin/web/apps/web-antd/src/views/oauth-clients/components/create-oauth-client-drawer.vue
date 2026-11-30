@@ -87,7 +87,7 @@ const redirectPlaceholder = computed(() => {
   if (form.value.applicationType === 'APPLICATION_TYPE_NATIVE') {
     return '每行填写一个回调地址，例如：\nmyapp://callback\nhttp://127.0.0.1:8080/callback';
   }
-  return '每行填写一个精确匹配的回调地址，例如：\nhttps://app.example.com/auth/callback\nhttp://app.plateau.localhost:8080/auth/callback';
+  return '每行填写一个精确匹配的回调地址，例如：\nhttps://app.example.com/auth/callback\nhttps://app.plateau.localhost:8443/auth/callback';
 });
 
 function selectPreset(presetKey: OAuthClientPresetKey) {

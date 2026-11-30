@@ -8,8 +8,8 @@ import (
 
 	adminauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1"
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	terrors "github.com/Servora-Kit/plateau/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 
@@ -28,28 +28,27 @@ func NewAuditService(uc *biz.AuditUsecase) (*AuditService, error) {
 }
 
 func (s *AuditService) ListEvents(ctx context.Context, req *adminauditpb.ListEventsRequest) (*adminauditpb.ListEventsResponse, error) {
-	var downstreamReq *auditeventpb.ListEventsRequest
-	if req == nil {
-		downstreamReq = &auditeventpb.ListEventsRequest{}
-	} else {
-		downstreamReq = &auditeventpb.ListEventsRequest{
-			StartTime:    req.GetStartTime(),
-			EndTime:      req.GetEndTime(),
-			Category:     req.GetCategory(),
-			Service:      req.GetService(),
-			EventType:    req.GetEventType(),
-			Operation:    req.GetOperation(),
-			ActorType:    req.GetActorType(),
-			ActorId:      req.GetActorId(),
-			ResourceType: req.GetResourceType(),
-			ResourceName: req.GetResourceName(),
-			Success:      req.Success,
-			TraceId:      req.GetTraceId(),
-			PageSize:     req.GetPageSize(),
-			PageToken:    req.GetPageToken(),
-		}
+	var success *bool
+	if req != nil {
+		success = req.Success
 	}
-	resp, err := s.uc.ListEvents(ctx, downstreamReq)
+	resp, err := s.uc.ListEvents(ctx, &auditeventpb.ListEventsRequest{
+		StartTime:    req.GetStartTime(),
+		EndTime:      req.GetEndTime(),
+		Category:     req.GetCategory(),
+		Service:      req.GetService(),
+		EventType:    req.GetEventType(),
+		Operation:    req.GetOperation(),
+		ActorType:    req.GetActorType(),
+		ActorId:      req.GetActorId(),
+		ClientId:     req.GetClientId(),
+		ResourceType: req.GetResourceType(),
+		ResourceName: req.GetResourceName(),
+		Success:      success,
+		TraceId:      req.GetTraceId(),
+		PageSize:     req.GetPageSize(),
+		PageToken:    req.GetPageToken(),
+	})
 	if err != nil {
 		return nil, auditError(ctx, err)
 	}
@@ -80,29 +79,28 @@ func (s *AuditService) ListServices(ctx context.Context, _ *adminauditpb.ListSer
 }
 
 func auditError(ctx context.Context, err error) error {
-	var ctxErr error
-	if ctx != nil {
-		ctxErr = ctx.Err()
-	}
-	se := kerrors.FromError(err)
-
-	switch {
-	case errors.Is(ctxErr, context.Canceled):
-		return kerrors.ClientClosed("CLIENT_CLOSED", "client closed request").WithCause(err)
-	case errors.Is(ctxErr, context.DeadlineExceeded):
-		return kerrors.GatewayTimeout("GATEWAY_TIMEOUT", "request deadline exceeded").WithCause(err)
-	case errors.Is(err, biz.ErrUnauthenticated):
-		return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authentication required").WithCause(err)
-	case auditeventpb.IsEventErrorReasonNotFound(err):
-		return adminauditpb.ErrorAdminAuditErrorReasonEventNotFound("audit event not found").WithCause(err)
-	case auditeventpb.IsEventErrorReasonInvalidPageToken(err):
-		return adminauditpb.ErrorAdminAuditErrorReasonInvalidPageToken("invalid page_token").WithCause(err)
-	case errors.Is(err, biz.ErrInvalidAuditArgument),
-		auditeventpb.IsEventErrorReasonInvalidArgument(err),
-		se != nil && strings.HasPrefix(se.Reason, "CRUD_ERROR_REASON_"),
-		se != nil && se.Code == 400:
-		return adminauditpb.ErrorAdminAuditErrorReasonInvalidArgument("invalid audit query argument").WithCause(err)
-	default:
-		return adminauditpb.ErrorAdminAuditErrorReasonDownstreamUnavailable("downstream audit service is temporarily unavailable").WithCause(err)
-	}
+	return terrors.Map(
+		ctx,
+		err,
+		adminauditpb.ErrorAdminAuditErrorReasonDownstreamUnavailable("downstream audit service is temporarily unavailable"),
+		func(err error, se *kerrors.Error) *kerrors.Error {
+			switch {
+			case auditeventpb.IsEventErrorReasonNotFound(err):
+				return adminauditpb.ErrorAdminAuditErrorReasonEventNotFound("audit event not found")
+			case auditeventpb.IsEventErrorReasonInvalidPageToken(err):
+				return adminauditpb.ErrorAdminAuditErrorReasonInvalidPageToken("invalid page_token")
+			case errors.Is(err, biz.ErrInvalidAuditArgument):
+				msg := strings.TrimSpace(strings.TrimPrefix(err.Error(), biz.ErrInvalidAuditArgument.Error()+":"))
+				if msg == "" || msg == biz.ErrInvalidAuditArgument.Error() {
+					msg = "invalid audit query argument"
+				}
+				return adminauditpb.ErrorAdminAuditErrorReasonInvalidArgument("%s", msg)
+			case auditeventpb.IsEventErrorReasonInvalidArgument(err),
+				se.Code == 400:
+				return adminauditpb.ErrorAdminAuditErrorReasonInvalidArgument("%s", terrors.Message(se, "invalid audit query argument"))
+			default:
+				return nil
+			}
+		},
+	)
 }

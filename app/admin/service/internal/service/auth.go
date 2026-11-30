@@ -8,6 +8,7 @@ import (
 	"net/http"
 
 	adminauthpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1"
+	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
@@ -15,6 +16,7 @@ import (
 	"github.com/Servora-Kit/plateau/security/audit"
 	"github.com/Servora-Kit/plateau/security/authn/session"
 	securityoidc "github.com/Servora-Kit/plateau/security/oidc"
+	terrors "github.com/Servora-Kit/plateau/transport/errors"
 	"github.com/alexedwards/scs/v2"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
@@ -47,7 +49,7 @@ func NewAuthService(
 	if uc == nil || seed == nil || manager == nil {
 		return nil, fmt.Errorf("admin auth service: dependency is nil")
 	}
-	oidcRP, err := securityoidc.NewRelyingParty(oidcCfg)
+	oidcRP, err := securityoidc.NewRelyingParty(context.Background(), oidcCfg)
 	if err != nil {
 		return nil, fmt.Errorf("admin auth service: %w", err)
 	}
@@ -110,11 +112,11 @@ func (s *AuthService) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	audit.SetActor(r.Context(), security.Actor{Type: security.ActorTypeHuman, ID: user.GetUserId()})
-	audit.SetResource(r.Context(), "iam.plateau.dev/User", "users/"+user.GetUserId())
+	audit.SetResource(r.Context(), userpb.UserResourceType, "users/"+user.GetUserId())
 
 	if !s.seed.Seeded() {
 		if seedErr := s.seed.Ensure(r.Context()); seedErr != nil {
-			s.log.WarnContext(r.Context(), "lazy admin seed sync failed during callback", "err", seedErr)
+			s.log.WarnContext(r.Context(), "bootstrap admin seed sync failed during callback", "err", seedErr)
 		}
 	}
 
@@ -155,13 +157,7 @@ func (s *AuthService) GetSession(ctx context.Context, _ *adminauthpb.GetSessionR
 
 	perms, err := s.uc.Permissions(ctx, actor)
 	if err != nil {
-		if errors.Is(ctx.Err(), context.Canceled) {
-			return nil, kerrors.ClientClosed("CLIENT_CLOSED", "client closed request").WithCause(err)
-		}
-		if errors.Is(ctx.Err(), context.DeadlineExceeded) {
-			return nil, kerrors.GatewayTimeout("GATEWAY_TIMEOUT", "request deadline exceeded").WithCause(err)
-		}
-		return nil, securityerrorspb.ErrorSecurityErrorReasonUnavailable("authorization service unavailable").WithCause(err)
+		return nil, terrors.Map(ctx, err, securityerrorspb.ErrorSecurityErrorReasonUnavailable("authorization service unavailable"), nil)
 	}
 
 	return &adminauthpb.GetSessionResponse{
@@ -172,7 +168,7 @@ func (s *AuthService) GetSession(ctx context.Context, _ *adminauthpb.GetSessionR
 
 func (s *AuthService) Logout(ctx context.Context, _ *adminauthpb.LogoutRequest) (*adminauthpb.LogoutResponse, error) {
 	if actor, ok := security.ActorFrom(ctx); ok && actor.Type == security.ActorTypeHuman && actor.ID != "" {
-		audit.SetResource(ctx, "iam.plateau.dev/User", "users/"+actor.ID)
+		audit.SetResource(ctx, userpb.UserResourceType, "users/"+actor.ID)
 	}
 	if err := s.manager.Destroy(ctx); err != nil {
 		return nil, kerrors.InternalServer("SESSION_DESTROY_FAILED", "failed to destroy local admin session").WithCause(err)

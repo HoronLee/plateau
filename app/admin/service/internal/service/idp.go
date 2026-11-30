@@ -9,11 +9,10 @@ import (
 	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security/audit"
+	terrors "github.com/Servora-Kit/plateau/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
-
-const identityProviderResourceType = "iam.plateau.dev/IdentityProvider"
 
 var (
 	_ adminidpv1.IdentityProviderServiceServer     = (*IdentityProviderService)(nil)
@@ -55,13 +54,13 @@ func (s *IdentityProviderService) GetIdentityProvider(ctx context.Context, req *
 }
 
 func (s *IdentityProviderService) CreateIdentityProvider(ctx context.Context, req *adminidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
-	audit.SetResource(ctx, identityProviderResourceType, "")
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "")
 	if req.GetIdentityProvider() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "identity_provider is required")
 	}
 	if candidateID := strings.TrimSpace(req.GetIdentityProviderId()); candidateID != "" {
 		if candidateName, err := iamidpv1.NewIdentityProviderName(candidateID).Format(); err == nil {
-			audit.SetResource(ctx, identityProviderResourceType, candidateName)
+			audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, candidateName)
 		}
 	}
 	created, err := s.uc.CreateIdentityProvider(ctx, req)
@@ -69,13 +68,13 @@ func (s *IdentityProviderService) CreateIdentityProvider(ctx context.Context, re
 		return nil, identityProviderError(ctx, err)
 	}
 	if createdName := created.GetName(); createdName != "" {
-		audit.SetResource(ctx, identityProviderResourceType, createdName)
+		audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, createdName)
 	}
 	return created, nil
 }
 
 func (s *IdentityProviderService) UpdateIdentityProvider(ctx context.Context, req *adminidpv1.UpdateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
-	audit.SetResource(ctx, identityProviderResourceType, "")
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "")
 	if req.GetIdentityProvider() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "identity_provider is required")
 	}
@@ -130,30 +129,30 @@ func parseAndAuditIdentityProviderName(ctx context.Context, raw string) (iamidpv
 	if err != nil {
 		return iamidpv1.IdentityProviderName{}, err
 	}
-	audit.SetResource(ctx, identityProviderResourceType, "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
 	return name, nil
 }
 
 func identityProviderError(ctx context.Context, err error) error {
-	if pre := commonPrecheckError(ctx, err); pre != nil {
-		return pre
-	}
-	se := kerrors.FromError(err)
-
-	switch {
-	case iamidpv1.IsIdentityProviderErrorReasonNotFound(err):
-		return adminidpv1.ErrorAdminIdentityProviderErrorReasonNotFound("identity provider not found").WithCause(err)
-	case iamidpv1.IsIdentityProviderErrorReasonAlreadyExists(err):
-		return adminidpv1.ErrorAdminIdentityProviderErrorReasonAlreadyExists("identity provider already exists").WithCause(err)
-	case iamidpv1.IsIdentityProviderErrorReasonInvalidConfig(err):
-		return adminidpv1.ErrorAdminIdentityProviderErrorReasonInvalidConfig("%s", downstreamMessage(se, "invalid identity provider configuration")).WithCause(err)
-	case iamidpv1.IsIdentityProviderErrorReasonInvalidState(err):
-		return adminidpv1.ErrorAdminIdentityProviderErrorReasonInvalidState("identity provider state does not allow this operation").WithCause(err)
-	case iamidpv1.IsIdentityProviderErrorReasonEtagMismatch(err):
-		return adminidpv1.ErrorAdminIdentityProviderErrorReasonEtagMismatch("identity provider etag does not match").WithCause(err)
-	}
-	if badReq := commonBadRequestError(se, err); badReq != nil {
-		return badReq
-	}
-	return adminidpv1.ErrorAdminIdentityProviderErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable").WithCause(err)
+	return terrors.Map(
+		ctx,
+		err,
+		adminidpv1.ErrorAdminIdentityProviderErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable"),
+		func(err error, se *kerrors.Error) *kerrors.Error {
+			switch {
+			case iamidpv1.IsIdentityProviderErrorReasonNotFound(err):
+				return adminidpv1.ErrorAdminIdentityProviderErrorReasonNotFound("identity provider not found")
+			case iamidpv1.IsIdentityProviderErrorReasonAlreadyExists(err):
+				return adminidpv1.ErrorAdminIdentityProviderErrorReasonAlreadyExists("identity provider already exists")
+			case iamidpv1.IsIdentityProviderErrorReasonInvalidConfig(err):
+				return adminidpv1.ErrorAdminIdentityProviderErrorReasonInvalidConfig("%s", terrors.Message(se, "invalid identity provider configuration"))
+			case iamidpv1.IsIdentityProviderErrorReasonInvalidState(err):
+				return adminidpv1.ErrorAdminIdentityProviderErrorReasonInvalidState("identity provider state does not allow this operation")
+			case iamidpv1.IsIdentityProviderErrorReasonEtagMismatch(err):
+				return adminidpv1.ErrorAdminIdentityProviderErrorReasonEtagMismatch("identity provider etag does not match")
+			default:
+				return nil
+			}
+		},
+	)
 }

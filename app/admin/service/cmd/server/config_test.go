@@ -1,6 +1,9 @@
 package main
 
 import (
+	"io"
+	"net/http"
+	"strings"
 	"testing"
 	"time"
 
@@ -8,6 +11,7 @@ import (
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
+	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	securityoidc "github.com/Servora-Kit/plateau/security/oidc"
@@ -16,6 +20,12 @@ import (
 	"github.com/Servora-Kit/servora/core/bootstrap/config"
 	"github.com/alexedwards/scs/v2/memstore"
 )
+
+type roundTripFunc func(*http.Request) (*http.Response, error)
+
+func (fn roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
+	return fn(r)
+}
 
 func TestDevelopmentConfigScan(t *testing.T) {
 	for _, environment := range []string{"local", "docker"} {
@@ -38,7 +48,8 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			httpSession := new(sessionpb.Session)
 			kafkaCfg := new(kafkapb.Kafka)
 			auditCfg := new(auditpb.AuditEmitter)
-			if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, adminCfg, oidcCfg, openFGA, httpSession, kafkaCfg, auditCfg); err != nil {
+			jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
+			if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, adminCfg, oidcCfg, openFGA, httpSession, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
 				t.Fatal(err)
 			}
 
@@ -47,12 +58,21 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			wantSecure := environment == "docker"
-			if manager.Lifetime != 24*time.Hour || manager.IdleTimeout != 8*time.Hour || manager.Cookie.Secure != wantSecure || !manager.Cookie.HttpOnly {
+			if manager.Lifetime != 24*time.Hour || manager.IdleTimeout != 8*time.Hour || !manager.Cookie.Secure || !manager.Cookie.HttpOnly {
 				t.Fatalf("unexpected session manager config for %s: lifetime=%v idle=%v secure=%v", environment, manager.Lifetime, manager.IdleTimeout, manager.Cookie.Secure)
 			}
 
-			if _, err := securityoidc.NewRelyingParty(oidcCfg); err != nil {
+			issuer := strings.TrimRight(oidcCfg.GetIssuer(), "/")
+			stubHTTP := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
+				return &http.Response{
+					StatusCode: http.StatusOK,
+					Header:     http.Header{"Content-Type": []string{"application/json"}},
+					Body: io.NopCloser(strings.NewReader(
+						`{"issuer":"` + issuer + `","authorization_endpoint":"` + issuer + `/authorize","token_endpoint":"` + issuer + `/oauth/token","jwks_uri":"` + issuer + `/keys"}`,
+					)),
+				}, nil
+			})}
+			if _, err := securityoidc.NewRelyingParty(t.Context(), oidcCfg, securityoidc.WithHTTPClient(stubHTTP)); err != nil {
 				t.Fatalf("NewRelyingParty(%s) error = %v", environment, err)
 			}
 			if _, cleanup, err := securityoidc.NewServiceTokenMiddleware(oidcCfg); err != nil {
@@ -72,6 +92,9 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			}
 			if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
 				t.Fatalf("AuditEmitter config did not load: %+v", auditCfg)
+			}
+			if jwtAuthnCfg.GetIssuer() == "" || !strings.HasSuffix(jwtAuthnCfg.GetAudience(), "/mcp") || jwtAuthnCfg.GetJwks().GetUri() == "" {
+				t.Fatalf("JwtAuthnConfig did not load: %+v", jwtAuthnCfg)
 			}
 			if len(bc.GetData().GetClient().GetServices()) < 2 {
 				t.Fatalf("expected iam.service and audit.service in data.client.services, got %+v", bc.GetData().GetClient().GetServices())

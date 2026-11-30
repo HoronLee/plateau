@@ -206,6 +206,7 @@ const [Grid, gridApi] = useVbenVxeGrid<Event, AuditSearchFormValues>({
       const resetValues: AuditSearchFormValues = {
         actorId: '',
         actorType: '',
+        clientId: '',
         operation: '',
         outcome: '',
         resourceName: '',
@@ -531,6 +532,7 @@ async function handleFilterByTraceId(traceId: string) {
   await syncProgrammaticFormValues({
     actorId: '',
     actorType: '',
+    clientId: '',
     operation: '',
     outcome: '',
     resourceName: '',
@@ -565,6 +567,7 @@ watch(
   () => [
     route.query.actorId,
     route.query.actorType,
+    route.query.clientId,
     route.query.operation,
     route.query.resourceName,
     route.query.service,
@@ -592,6 +595,7 @@ watch(
     await syncProgrammaticFormValues({
       actorId: parsed.actorId ?? '',
       actorType: parsed.actorType ?? '',
+      clientId: parsed.clientId ?? '',
       operation: parsed.operation ?? '',
       outcome: '',
       resourceName: parsed.resourceName ?? '',
@@ -709,23 +713,35 @@ onMounted(() => {
           </template>
 
           <template #actor="{ row }">
-            <div class="flex items-center gap-1.5">
-              <Tag
-                class="m-0 shrink-0"
-                :color="getActorBadge(row.actorType).color"
-              >
-                {{ getActorBadge(row.actorType).text }}
-              </Tag>
-              <span
-                v-if="row.actorType === 'anonymous'"
-                class="text-muted-foreground text-xs"
-              >
-                匿名请求
-              </span>
-              <Tooltip v-else :title="row.actorId || undefined">
-                <span class="truncate font-mono text-xs">
-                  {{ row.actorId || '—' }}
+            <div class="flex min-w-0 flex-col gap-0.5 py-0.5 text-left">
+              <div class="flex items-center gap-1.5">
+                <Tag
+                  class="m-0 shrink-0"
+                  :color="getActorBadge(row.actorType).color"
+                >
+                  {{ getActorBadge(row.actorType).text }}
+                </Tag>
+                <span
+                  v-if="row.actorType === 'anonymous'"
+                  class="text-muted-foreground text-xs"
+                >
+                  匿名请求
                 </span>
+                <Tooltip v-else :title="row.actorId || undefined">
+                  <span class="truncate font-mono text-xs">
+                    {{ row.actorId || '—' }}
+                  </span>
+                </Tooltip>
+              </div>
+              <Tooltip
+                v-if="row.clientId && row.clientId !== row.actorId"
+                :title="row.clientId"
+              >
+                <div
+                  class="text-muted-foreground truncate font-mono text-xs leading-4"
+                >
+                  客户端 · {{ row.clientId }}
+                </div>
               </Tooltip>
             </div>
           </template>

@@ -35,9 +35,6 @@ func NewIdentityProviderUsecase(repo IAMIdentityProviderRepo) (*IdentityProvider
 }
 
 func (uc *IdentityProviderUsecase) ListIdentityProviders(ctx context.Context, req *adminidpv1.ListIdentityProvidersRequest) (*adminidpv1.ListIdentityProvidersResponse, error) {
-	if _, err := requireHumanActor(ctx); err != nil {
-		return nil, err
-	}
 	resp, err := uc.repo.ListIdentityProviders(ctx, &iamidpv1.ListIdentityProvidersRequest{
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
@@ -56,7 +53,7 @@ func (uc *IdentityProviderUsecase) ListIdentityProviders(ctx context.Context, re
 }
 
 func (uc *IdentityProviderUsecase) GetIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName) (*iamidpv1.IdentityProvider, error) {
-	formatted, err := formatForHumanActor(ctx, name)
+	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
 	}
@@ -64,9 +61,6 @@ func (uc *IdentityProviderUsecase) GetIdentityProvider(ctx context.Context, name
 }
 
 func (uc *IdentityProviderUsecase) CreateIdentityProvider(ctx context.Context, req *adminidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
-	if _, err := requireHumanActor(ctx); err != nil {
-		return nil, err
-	}
 	return uc.repo.CreateIdentityProvider(ctx, &iamidpv1.CreateIdentityProviderRequest{
 		IdentityProvider:   req.GetIdentityProvider(),
 		IdentityProviderId: req.GetIdentityProviderId(),
@@ -74,14 +68,11 @@ func (uc *IdentityProviderUsecase) CreateIdentityProvider(ctx context.Context, r
 }
 
 func (uc *IdentityProviderUsecase) UpdateIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName, idp *iamidpv1.IdentityProvider, mask *fieldmaskpb.FieldMask) (*iamidpv1.IdentityProvider, error) {
-	formatted, err := formatForHumanActor(ctx, name)
+	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
 	}
 	sanitized := proto.CloneOf(idp)
-	if sanitized == nil {
-		sanitized = &iamidpv1.IdentityProvider{}
-	}
 	sanitized.Name = formatted
 
 	return uc.repo.UpdateIdentityProvider(ctx, &iamidpv1.UpdateIdentityProviderRequest{
@@ -91,7 +82,7 @@ func (uc *IdentityProviderUsecase) UpdateIdentityProvider(ctx context.Context, n
 }
 
 func (uc *IdentityProviderUsecase) DisableIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName, etag string) (*iamidpv1.IdentityProvider, error) {
-	formatted, err := formatForHumanActor(ctx, name)
+	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
 	}
@@ -102,7 +93,7 @@ func (uc *IdentityProviderUsecase) DisableIdentityProvider(ctx context.Context, 
 }
 
 func (uc *IdentityProviderUsecase) EnableIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName, etag string) (*iamidpv1.IdentityProvider, error) {
-	formatted, err := formatForHumanActor(ctx, name)
+	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
 	}
@@ -113,7 +104,7 @@ func (uc *IdentityProviderUsecase) EnableIdentityProvider(ctx context.Context, n
 }
 
 func (uc *IdentityProviderUsecase) DeleteIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName, etag string) error {
-	formatted, err := formatForHumanActor(ctx, name)
+	formatted, err := name.Format()
 	if err != nil {
 		return err
 	}

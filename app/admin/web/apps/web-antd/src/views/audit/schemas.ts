@@ -66,6 +66,7 @@ export const DEFAULT_AUDIT_RELATIVE_TIME_PRESET: AuditRelativeTimePresetKey =
 export interface AuditSearchFormValues {
   actorId?: string;
   actorType?: AuditActorTypeOption;
+  clientId?: string;
   operation?: string;
   outcome?: AuditOutcomeOption;
   resourceName?: string;
@@ -84,6 +85,7 @@ export interface AuditCursorState {
 
 const PRECISE_QUERY_KEYS = [
   'actorId',
+  'clientId',
   'event',
   'operation',
   'resourceName',
@@ -92,6 +94,7 @@ const PRECISE_QUERY_KEYS = [
 
 const FOLDED_FILTER_KEYS = [
   'actorId',
+  'clientId',
   'operation',
   'resourceName',
   'traceId',
@@ -109,6 +112,7 @@ export function extractAuditInitialQuery(
 ): Partial<AuditSearchFormValues> & { eventName?: string } {
   const actorId = firstQueryString(query.actorId);
   const actorTypeRaw = firstQueryString(query.actorType);
+  const clientId = firstQueryString(query.clientId);
   const operation = firstQueryString(query.operation);
   const resourceName = firstQueryString(query.resourceName);
   const service = firstQueryString(query.service);
@@ -125,6 +129,7 @@ export function extractAuditInitialQuery(
   return {
     ...(actorId ? { actorId } : {}),
     ...(actorType ? { actorType } : {}),
+    ...(clientId ? { clientId } : {}),
     ...(eventName ? { eventName } : {}),
     ...(operation ? { operation } : {}),
     ...(resourceName ? { resourceName } : {}),
@@ -332,6 +337,7 @@ export function buildAuditListRequest(
   const service = normalizeServiceFilter(formValues.service, knownRawServices);
   const actorType = formValues.actorType?.trim() || undefined;
   const actorId = formValues.actorId?.trim() || undefined;
+  const clientId = formValues.clientId?.trim() || undefined;
   const resourceName = formValues.resourceName?.trim() || undefined;
   const operation = formValues.operation?.trim() || undefined;
   const traceId = formValues.traceId?.trim().toLowerCase() || undefined;
@@ -341,6 +347,7 @@ export function buildAuditListRequest(
     ...(actorId ? { actorId } : {}),
     ...(actorType ? { actorType } : {}),
     ...(category ? { category } : {}),
+    ...(clientId ? { clientId } : {}),
     ...(endTime ? { endTime } : {}),
     ...(operation ? { operation } : {}),
     pageSize,
@@ -370,6 +377,7 @@ export function buildAuditQuerySignature(
     actorId: normalized.actorId ?? '',
     actorType: normalized.actorType ?? '',
     category: normalized.category ?? '',
+    clientId: normalized.clientId ?? '',
     endTime: normalized.endTime ?? '',
     operation: normalized.operation ?? '',
     pageSize: normalized.pageSize ?? 20,
@@ -629,11 +637,21 @@ export function getAuditSearchFormSchema(options: {
       component: 'Input',
       componentProps: {
         allowClear: true,
-        placeholder: '精确匹配主体 ID（如用户 ID 或 client_id）',
+        placeholder: '精确匹配主体 ID（如用户 ID）',
       },
       defaultValue: initialValues.actorId ?? '',
       fieldName: 'actorId',
       label: '主体 ID',
+    },
+    {
+      component: 'Input',
+      componentProps: {
+        allowClear: true,
+        placeholder: '如客户端标识或元数据 URL',
+      },
+      defaultValue: initialValues.clientId ?? '',
+      fieldName: 'clientId',
+      label: '客户端 ID',
     },
     {
       component: 'Input',

@@ -2,13 +2,11 @@ package biz
 
 import (
 	"context"
-	"errors"
 	"slices"
 	"testing"
 
 	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
 	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
-	"github.com/Servora-Kit/plateau/security"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
@@ -116,37 +114,7 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 	}
 
 	targetName := iamidpv1.NewIdentityProviderName("google")
-	for _, badCtx := range []context.Context{
-		context.Background(),
-		security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeService, ID: "admin"}),
-	} {
-		if _, err := uc.ListIdentityProviders(badCtx, &adminidpv1.ListIdentityProvidersRequest{}); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("ListIdentityProviders err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.GetIdentityProvider(badCtx, targetName); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("GetIdentityProvider err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.CreateIdentityProvider(badCtx, &adminidpv1.CreateIdentityProviderRequest{}); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("CreateIdentityProvider err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.UpdateIdentityProvider(badCtx, targetName, &iamidpv1.IdentityProvider{}, nil); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("UpdateIdentityProvider err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.DisableIdentityProvider(badCtx, targetName, "e1"); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("DisableIdentityProvider err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.EnableIdentityProvider(badCtx, targetName, "e1"); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("EnableIdentityProvider err = %v, want ErrUnauthenticated", err)
-		}
-		if err := uc.DeleteIdentityProvider(badCtx, targetName, "e1"); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("DeleteIdentityProvider err = %v, want ErrUnauthenticated", err)
-		}
-	}
-	if repo.calls != 0 {
-		t.Fatalf("downstream repo called %d times for non-human actors, want 0", repo.calls)
-	}
-
-	adminCtx := security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
+	adminCtx := t.Context()
 
 	listResp, err := uc.ListIdentityProviders(adminCtx, &adminidpv1.ListIdentityProvidersRequest{
 		PageSize:     20,

@@ -10,6 +10,8 @@ import (
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	"github.com/Servora-Kit/plateau/security/audit"
+	terrors "github.com/Servora-Kit/plateau/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -51,6 +53,11 @@ func (s *UserService) GetUser(ctx context.Context, req *adminuserpb.GetUserReque
 func (s *UserService) CreateUser(ctx context.Context, req *adminuserpb.CreateUserRequest) (*adminuserpb.CreateUserResponse, error) {
 	if req.GetUser() == nil || strings.TrimSpace(req.GetUser().GetEmail()) == "" {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "user.email is required")
+	}
+	if candidateID := strings.TrimSpace(req.GetUserId()); candidateID != "" {
+		if candidateName, err := userpb.NewUserName(candidateID).Format(); err == nil {
+			audit.SetResource(ctx, userpb.UserResourceType, candidateName)
+		}
 	}
 	user, sent, err := s.uc.CreateUser(ctx, req)
 	if err != nil {
@@ -170,40 +177,33 @@ func (s *UserService) ExpungeUser(ctx context.Context, req *adminuserpb.ExpungeU
 }
 
 func userError(ctx context.Context, err error) error {
-	var ctxErr error
-	if ctx != nil {
-		ctxErr = ctx.Err()
-	}
-	se := kerrors.FromError(err)
-
-	switch {
-	case errors.Is(ctxErr, context.Canceled), errors.Is(err, context.Canceled), se != nil && se.Code == 499:
-		return kerrors.ClientClosed("CLIENT_CLOSED", "client closed request").WithCause(err)
-	case errors.Is(ctxErr, context.DeadlineExceeded), errors.Is(err, context.DeadlineExceeded), se != nil && se.Code == 504:
-		return kerrors.GatewayTimeout("GATEWAY_TIMEOUT", "request deadline exceeded").WithCause(err)
-	case errors.Is(err, biz.ErrUnauthenticated):
-		return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authentication required").WithCause(err)
-	case errors.Is(err, biz.ErrSelfActionForbidden):
-		return adminuserpb.ErrorAdminUserErrorReasonSelfActionForbidden("cannot disable or delete your own account").WithCause(err)
-	case errors.Is(err, biz.ErrTargetIsAdmin):
-		return adminuserpb.ErrorAdminUserErrorReasonTargetIsAdmin("cannot disable or delete an administrator account").WithCause(err)
-	case errors.Is(err, biz.ErrInvalidUpdateMask):
-		return kerrors.BadRequest("INVALID_ARGUMENT", "update_mask must be non-empty and contain only editable profile fields").WithCause(err)
-	case userpb.IsUserErrorReasonNotFound(err):
-		return adminuserpb.ErrorAdminUserErrorReasonUserNotFound("user not found").WithCause(err)
-	case userpb.IsUserErrorReasonAlreadyExists(err):
-		return adminuserpb.ErrorAdminUserErrorReasonUserAlreadyExists("user already exists or email is already registered").WithCause(err)
-	case userpb.IsUserErrorReasonInvalidState(err):
-		return adminuserpb.ErrorAdminUserErrorReasonInvalidState("user lifecycle state does not allow this operation").WithCause(err)
-	case userpb.IsUserErrorReasonEtagMismatch(err):
-		return adminuserpb.ErrorAdminUserErrorReasonEtagMismatch("user etag does not match").WithCause(err)
-	case userpb.IsUserErrorReasonVerificationEmailFailed(err):
-		return adminuserpb.ErrorAdminUserErrorReasonVerificationEmailFailed("verification email delivery failed").WithCause(err)
-	case se != nil && strings.HasPrefix(se.Reason, "CRUD_ERROR_REASON_"):
-		return kerrors.BadRequest(se.Reason, "invalid request parameters").WithCause(err)
-	case se != nil && se.Code == 400:
-		return kerrors.BadRequest("INVALID_ARGUMENT", "invalid request argument").WithCause(err)
-	default:
-		return adminuserpb.ErrorAdminUserErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable").WithCause(err)
-	}
+	return terrors.Map(
+		ctx,
+		err,
+		adminuserpb.ErrorAdminUserErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable"),
+		func(err error, _ *kerrors.Error) *kerrors.Error {
+			switch {
+			case errors.Is(err, biz.ErrUnauthenticated):
+				return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authentication required")
+			case errors.Is(err, biz.ErrSelfActionForbidden):
+				return adminuserpb.ErrorAdminUserErrorReasonSelfActionForbidden("cannot disable or delete your own account")
+			case errors.Is(err, biz.ErrTargetIsAdmin):
+				return adminuserpb.ErrorAdminUserErrorReasonTargetIsAdmin("cannot disable or delete an administrator account")
+			case errors.Is(err, biz.ErrInvalidUpdateMask):
+				return kerrors.BadRequest("INVALID_ARGUMENT", "update_mask must be non-empty and contain only editable profile fields")
+			case userpb.IsUserErrorReasonNotFound(err):
+				return adminuserpb.ErrorAdminUserErrorReasonUserNotFound("user not found")
+			case userpb.IsUserErrorReasonAlreadyExists(err):
+				return adminuserpb.ErrorAdminUserErrorReasonUserAlreadyExists("user already exists or email is already registered")
+			case userpb.IsUserErrorReasonInvalidState(err):
+				return adminuserpb.ErrorAdminUserErrorReasonInvalidState("user lifecycle state does not allow this operation")
+			case userpb.IsUserErrorReasonEtagMismatch(err):
+				return adminuserpb.ErrorAdminUserErrorReasonEtagMismatch("user etag does not match")
+			case userpb.IsUserErrorReasonVerificationEmailFailed(err):
+				return adminuserpb.ErrorAdminUserErrorReasonVerificationEmailFailed("verification email delivery failed")
+			default:
+				return nil
+			}
+		},
+	)
 }

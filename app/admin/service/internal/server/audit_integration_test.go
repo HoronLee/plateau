@@ -604,7 +604,7 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	startupInit, err := startup.NewInitializer(seedInit, logger)
+	startupInit, err := startup.NewInitializer(seedInit)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -632,6 +632,7 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
+	mcpSrv := mustNewTestMCPServer(t, iamOrigin, adminOrigin, obsCfg, realAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
 
 	httpServer, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
@@ -647,6 +648,7 @@ func buildAuditEnabledAdminInstance(
 		oauthClientSvc,
 		idpSvc,
 		auditSvc,
+		mcpSrv,
 		logger,
 	)
 	if err != nil {

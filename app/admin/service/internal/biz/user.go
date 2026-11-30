@@ -188,9 +188,9 @@ func (uc *UserUsecase) ExpungeUser(ctx context.Context, name userpb.UserName) er
 }
 
 func (uc *UserUsecase) ensureTargetNotProtected(ctx context.Context, targetUserID string) error {
-	actor, err := requireHumanActor(ctx)
-	if err != nil {
-		return err
+	actor, ok := security.ActorFrom(ctx)
+	if !ok || actor.Type != security.ActorTypeHuman {
+		return ErrUnauthenticated
 	}
 	if actor.ID == targetUserID {
 		return ErrSelfActionForbidden

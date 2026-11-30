@@ -4,8 +4,10 @@ import (
 	"context"
 	"errors"
 	"testing"
+	"time"
 
 	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
+	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
@@ -13,23 +15,38 @@ import (
 )
 
 func TestUserErrorMatrixMapping(t *testing.T) {
+	canceledCtx, cancel := context.WithCancel(context.Background())
+	cancel()
+	expiredCtx, cancelDeadline := context.WithDeadline(context.Background(), time.Now().Add(-time.Second))
+	defer cancelDeadline()
+
 	cases := []struct {
-		name       string
-		err        error
-		wantCode   int32
-		wantReason string
+		name        string
+		ctx         context.Context
+		err         error
+		wantCode    int32
+		wantReason  string
+		wantMessage string
 	}{
 		{
-			name:       "canceled maps to 499 CLIENT_CLOSED",
-			err:        errors.Join(context.Canceled, errors.New("canceled")),
+			name:       "caller canceled maps to 499 CLIENT_CLOSED",
+			ctx:        canceledCtx,
+			err:        context.Canceled,
 			wantCode:   499,
 			wantReason: "CLIENT_CLOSED",
 		},
 		{
-			name:       "deadline exceeded maps to 504 GATEWAY_TIMEOUT",
-			err:        errors.Join(context.DeadlineExceeded, errors.New("timeout")),
+			name:       "caller deadline exceeded maps to 504 GATEWAY_TIMEOUT",
+			ctx:        expiredCtx,
+			err:        context.DeadlineExceeded,
 			wantCode:   504,
 			wantReason: "GATEWAY_TIMEOUT",
+		},
+		{
+			name:       "downstream deadline exceeded with live caller ctx maps to 503 DOWNSTREAM_UNAVAILABLE",
+			err:        context.DeadlineExceeded,
+			wantCode:   503,
+			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "unauthenticated maps to 401 SECURITY_ERROR_REASON_UNAUTHENTICATED",
@@ -54,6 +71,20 @@ func TestUserErrorMatrixMapping(t *testing.T) {
 			err:        biz.ErrInvalidUpdateMask,
 			wantCode:   400,
 			wantReason: "INVALID_ARGUMENT",
+		},
+		{
+			name:        "CRUD_ERROR_REASON_INVALID_FILTER preserves downstream diagnostic message",
+			err:         crudpb.ErrorCrudErrorReasonInvalidFilter("undeclared identifier 'displayName'"),
+			wantCode:    400,
+			wantReason:  crudpb.CrudErrorReason_CRUD_ERROR_REASON_INVALID_FILTER.String(),
+			wantMessage: "undeclared identifier 'displayName'",
+		},
+		{
+			name:        "downstream 400 INVALID_ARGUMENT preserves policy message",
+			err:         kerrors.New(400, "INVALID_ARGUMENT", "password does not meet policy"),
+			wantCode:    400,
+			wantReason:  "INVALID_ARGUMENT",
+			wantMessage: "password does not meet policy",
 		},
 		{
 			name:       "downstream IAM not found maps to 404 USER_NOT_FOUND",
@@ -101,13 +132,20 @@ func TestUserErrorMatrixMapping(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			mapped := userError(context.Background(), tc.err)
+			ctx := tc.ctx
+			if ctx == nil {
+				ctx = context.Background()
+			}
+			mapped := userError(ctx, tc.err)
 			se := kerrors.FromError(mapped)
 			if se == nil {
 				t.Fatalf("userError(%v) returned non-Kratos error: %v", tc.err, mapped)
 			}
 			if se.Code != tc.wantCode || se.Reason != tc.wantReason {
 				t.Fatalf("userError(%v) = (%d, %q), want (%d, %q)", tc.err, se.Code, se.Reason, tc.wantCode, tc.wantReason)
+			}
+			if tc.wantMessage != "" && se.Message != tc.wantMessage {
+				t.Fatalf("userError(%v) message = %q, want %q", tc.err, se.Message, tc.wantMessage)
 			}
 			if se.Message == "raw sql/secret internal failure" {
 				t.Fatal("userError leaked raw internal error message")

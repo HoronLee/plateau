@@ -56,7 +56,7 @@ registry:
       - "traefik.enable=true"
       - "traefik.http.routers.admin-api.entrypoints=web"
       - "traefik.http.routers.admin-api.priority=100"
-      - "traefik.http.routers.admin-api.rule=Host(`admin.plateau.local`) && (PathPrefix(`/v1/`) || Path(`/docs`) || PathPrefix(`/docs/`))"
+      - "traefik.http.routers.admin-api.rule=Host(`admin.plateau.local`) && (PathPrefix(`/v1/`) || Path(`/mcp`) || PathPrefix(`/.well-known/`) || Path(`/docs`) || PathPrefix(`/docs/`))"
       - "traefik.http.routers.admin-api.service=admin-api"
       - "traefik.http.services.admin-api.loadbalancer.passhostheader=true"
       - "traefik.http.services.admin-api.loadbalancer.server.port=10010"

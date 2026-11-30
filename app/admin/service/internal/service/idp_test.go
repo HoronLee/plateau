@@ -27,7 +27,6 @@ import (
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
-	"github.com/go-kratos/kratos/v3/middleware"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	fgaclient "github.com/openfga/go-sdk/client"
 	"google.golang.org/grpc/codes"
@@ -108,34 +107,6 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 	svc, err := NewIdentityProviderService(uc)
 	if err != nil {
 		t.Fatal(err)
-	}
-
-	// Non-human actors (anonymous and service) -> 401 SECURITY_ERROR_REASON_UNAUTHENTICATED across methods.
-	for _, badCtx := range []context.Context{
-		context.Background(),
-		security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeService, ID: "admin"}),
-	} {
-		if _, err := svc.ListIdentityProviders(badCtx, &adminidpv1.ListIdentityProvidersRequest{}); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
-			t.Fatalf("ListIdentityProviders(non-human) err = %v, want 401 UNAUTHENTICATED", err)
-		}
-		if _, err := svc.GetIdentityProvider(badCtx, &adminidpv1.GetIdentityProviderRequest{Name: "identityProviders/google"}); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
-			t.Fatalf("GetIdentityProvider(non-human) err = %v, want 401 UNAUTHENTICATED", err)
-		}
-		if _, err := svc.CreateIdentityProvider(badCtx, &adminidpv1.CreateIdentityProviderRequest{IdentityProvider: &iamidpv1.IdentityProvider{}}); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
-			t.Fatalf("CreateIdentityProvider(non-human) err = %v, want 401 UNAUTHENTICATED", err)
-		}
-		if _, err := svc.UpdateIdentityProvider(badCtx, &adminidpv1.UpdateIdentityProviderRequest{IdentityProvider: &iamidpv1.IdentityProvider{Name: "identityProviders/google"}}); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
-			t.Fatalf("UpdateIdentityProvider(non-human) err = %v, want 401 UNAUTHENTICATED", err)
-		}
-		if _, err := svc.DisableIdentityProvider(badCtx, &adminidpv1.DisableIdentityProviderRequest{Name: "identityProviders/google"}); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
-			t.Fatalf("DisableIdentityProvider(non-human) err = %v, want 401 UNAUTHENTICATED", err)
-		}
-		if _, err := svc.EnableIdentityProvider(badCtx, &adminidpv1.EnableIdentityProviderRequest{Name: "identityProviders/google"}); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
-			t.Fatalf("EnableIdentityProvider(non-human) err = %v, want 401 UNAUTHENTICATED", err)
-		}
-		if _, err := svc.DeleteIdentityProvider(badCtx, &adminidpv1.DeleteIdentityProviderRequest{Name: "identityProviders/google"}); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {
-			t.Fatalf("DeleteIdentityProvider(non-human) err = %v, want 401 UNAUTHENTICATED", err)
-		}
 	}
 
 	adminCtx := security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
@@ -378,7 +349,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 		}
 		_ = json.NewDecoder(r.Body).Decode(&payload)
 		w.Header().Set("Content-Type", "application/json")
-		allowed := (payload.TupleKey.User == "user:admin-1" || payload.TupleKey.User == "service:m2m-caller") &&
+		allowed := payload.TupleKey.User == "user:admin-1" &&
 			payload.TupleKey.Relation == "manage_idps" &&
 			payload.TupleKey.Object == "admin:global"
 		if allowed {
@@ -493,21 +464,10 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 		t.Fatal(err)
 	}
 
-	// Optional test header hook ONLY used in one sub-assertion to prove non-human actors reaching the usecase are rejected even if AuthN/AuthZ were satisfied.
-	serviceActorInjector := func(next middleware.Handler) middleware.Handler {
-		return func(ctx context.Context, req any) (any, error) {
-			if tr, ok := khttp.RequestFromServerContext(ctx); ok && tr.Header.Get("X-Test-Service-Actor") == "1" {
-				ctx = security.WithActor(ctx, security.Actor{Type: security.ActorTypeService, ID: "m2m-caller"})
-			}
-			return next(ctx, req)
-		}
-	}
-
 	srv := khttp.NewServer(
 		khttp.Filter(browserFilter),
 		khttp.Middleware(
 			authnsession.Server(userAuthn, security.WithRulesFuncs(adminidpv1.AuthnRules)),
-			serviceActorInjector,
 			audit.Server(recAuditor, security.WithRulesFuncs(adminidpv1.AuditRules)),
 			openfga.Server(authorizer, security.WithRulesFuncs(adminidpv1.AuthzRules)),
 		),
@@ -535,14 +495,11 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 		return nil
 	}
 
-	execHTTP := func(method, path, body string, ck *http.Cookie, extraHeaders ...string) *httptest.ResponseRecorder {
+	execHTTP := func(method, path, body string, ck *http.Cookie) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, adminOrigin+path, strings.NewReader(body))
 		if method != http.MethodGet && method != http.MethodHead {
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Origin", adminOrigin)
-		}
-		for i := 0; i+1 < len(extraHeaders); i += 2 {
-			req.Header.Set(extraHeaders[i], extraHeaders[i+1])
 		}
 		if ck != nil {
 			req.AddCookie(ck)
@@ -568,14 +525,9 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 		t.Fatalf("expected 1 authz denied event for viewer-1, got %+v", recAuditor.events)
 	}
 
-	// 3. Non-human actor reaching handler -> 401 SECURITY_ERROR_REASON_UNAUTHENTICATED enforced by requireHumanActor.
+	// 3. Authorized human admin read-only endpoints -> 200 OK & zero audit events.
 	recAuditor.events = nil
 	adminCookie := issueSessionCookie("admin-1", "admin@plateau.local")
-	if w := execHTTP(http.MethodGet, "/v1/admin/identity-providers", "", adminCookie, "X-Test-Service-Actor", "1"); w.Code != http.StatusUnauthorized {
-		t.Fatalf("non-human actor status = %d body = %s, want 401", w.Code, w.Body.String())
-	}
-
-	// 4. Authorized human admin read-only endpoints -> 200 OK & zero audit events.
 	if w := execHTTP(http.MethodGet, "/v1/admin/identity-providers?pageSize=20&includeTotal=true", "", adminCookie); w.Code != http.StatusOK {
 		t.Fatalf("ListIdentityProviders status = %d body = %s", w.Code, w.Body.String())
 	}
@@ -685,7 +637,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 			exts[audit.ExtCategory] != audit.CategoryResource ||
 			exts[audit.ExtActorType] != "human" ||
 			exts[audit.ExtActorID] != "admin-1" ||
-			exts[audit.ExtResourceType] != identityProviderResourceType ||
+			exts[audit.ExtResourceType] != iamidpv1.IdentityProviderResourceType ||
 			exts[audit.ExtResourceName] != want.resName ||
 			exts[audit.ExtOutcome] != want.outcome {
 			t.Fatalf("event[%d] mismatch: subject=%q exts=%+v, want %+v", i, ev.Subject(), exts, want)

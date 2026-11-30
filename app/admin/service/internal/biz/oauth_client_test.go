@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"encoding/json"
-	"errors"
 	"net/http"
 	"slices"
 	"testing"
@@ -145,45 +144,8 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// Unauthenticated and service actors must be rejected across all 9 methods without calling downstream.
 	targetName := iamclientpb.NewOAuthClientName("blog-web")
-	for _, badCtx := range []context.Context{
-		context.Background(),
-		security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeService, ID: "admin"}),
-	} {
-		if _, err := uc.ListOAuthClients(badCtx, &adminclientpb.ListOAuthClientsRequest{}); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("ListOAuthClients err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.GetOAuthClient(badCtx, targetName); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("GetOAuthClient err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.CreateOAuthClient(badCtx, &adminclientpb.CreateOAuthClientRequest{}); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("CreateOAuthClient err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.UpdateOAuthClient(badCtx, targetName, &iamclientpb.OAuthClient{}, nil); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("UpdateOAuthClient err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.DisableOAuthClient(badCtx, targetName, "e1"); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("DisableOAuthClient err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.EnableOAuthClient(badCtx, targetName, "e1"); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("EnableOAuthClient err = %v, want ErrUnauthenticated", err)
-		}
-		if err := uc.DeleteOAuthClient(badCtx, targetName, "e1"); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("DeleteOAuthClient err = %v, want ErrUnauthenticated", err)
-		}
-		if _, err := uc.CreateOAuthClientSecret(badCtx, targetName, "k", nil); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("CreateOAuthClientSecret err = %v, want ErrUnauthenticated", err)
-		}
-		if err := uc.DeleteOAuthClientSecret(badCtx, targetName, "sec-1"); !errors.Is(err, ErrUnauthenticated) {
-			t.Fatalf("DeleteOAuthClientSecret err = %v, want ErrUnauthenticated", err)
-		}
-	}
-	if repo.calls != 0 {
-		t.Fatalf("downstream repo called %d times for unauthorized actors, want 0", repo.calls)
-	}
-
-	adminCtx := security.WithActor(context.Background(), security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
+	adminCtx := t.Context()
 
 	// 1. ListOAuthClients forwards pagination/filtering/sorting and preserves optional TotalSize.
 	listResp, err := uc.ListOAuthClients(adminCtx, &adminclientpb.ListOAuthClientsRequest{

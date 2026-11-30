@@ -1,49 +1,42 @@
-// Package startup coordinates non-blocking Admin startup initialization.
+// Package startup coordinates Admin startup initialization before traffic is served.
 package startup
 
 import (
 	"context"
 	"fmt"
-	"log/slog"
 	"time"
 
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/google/wire"
 )
 
-const startupSeedTimeout = 3 * time.Second
+const startupSeedTimeout = 10 * time.Second
 
 // ProviderSet provides Admin startup initialization hooks.
 var ProviderSet = wire.NewSet(NewInitializer)
 
-// Initializer runs a non-blocking Ensure-Seed attempt during Kratos BeforeStart.
+// Initializer reconciles bootstrap administrator privileges during Kratos BeforeStart.
 type Initializer struct {
 	seed *biz.SeedInitializer
-	log  *slog.Logger
 }
 
 // NewInitializer constructs Initializer for bootstrap administrator seed synchronization.
-func NewInitializer(seed *biz.SeedInitializer, l *slog.Logger) (*Initializer, error) {
+func NewInitializer(seed *biz.SeedInitializer) (*Initializer, error) {
 	if seed == nil {
 		return nil, fmt.Errorf("admin startup initializer: seed initializer is nil")
 	}
-	if l == nil {
-		l = slog.Default()
-	}
-	return &Initializer{
-		seed: seed,
-		log:  l.With("scope", "admin/startup"),
-	}, nil
+	return &Initializer{seed: seed}, nil
 }
 
-// Initialize attempts to seed bootstrap_admin_email with a 3s timeout; if IAM or OpenFGA
-// is still warming up, it logs a warning and allows startup to proceed (lazy retry happens on login callback).
+// Initialize reconciles bootstrap_admin_email against IAM and OpenFGA before traffic is served.
+// Downstream IAM or OpenFGA failures fail fast; when the configured user has not registered in IAM yet,
+// SeedInitializer returns nil and retries on OIDC login callback.
 func (i *Initializer) Initialize(ctx context.Context) error {
 	seedCtx, cancel := context.WithTimeout(ctx, startupSeedTimeout)
 	defer cancel()
 
 	if err := i.seed.Ensure(seedCtx); err != nil {
-		i.log.WarnContext(ctx, "startup admin seed sync deferred until OIDC callback", "err", err)
+		return fmt.Errorf("admin startup seed: %w", err)
 	}
 	return nil
 }

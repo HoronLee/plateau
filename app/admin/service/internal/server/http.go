@@ -15,6 +15,7 @@ import (
 	"github.com/Servora-Kit/plateau/security/authn/session"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	httpsession "github.com/Servora-Kit/plateau/security/session"
+	platmcp "github.com/Servora-Kit/plateau/transport/server/mcp"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
@@ -39,6 +40,7 @@ func NewHTTPServer(
 	oauthClientSvc *service.OAuthClientService,
 	idpSvc *service.IdentityProviderService,
 	auditSvc *service.AuditService,
+	mcpSrv *platmcp.Server,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
 	browserFilter, err := httpsession.NewFilter(manager, httpsession.FilterConfig{
@@ -73,6 +75,7 @@ func NewHTTPServer(
 			adminclientpb.RegisterOAuthClientServiceHTTPServer(s, oauthClientSvc)
 			adminidpv1.RegisterIdentityProviderServiceHTTPServer(s, idpSvc)
 			adminauditpb.RegisterAuditServiceHTTPServer(s, auditSvc)
+			platmcp.RegisterHTTPServer(s, mcpSrv)
 		}),
 	}
 	if c.GetHttp() != nil {
