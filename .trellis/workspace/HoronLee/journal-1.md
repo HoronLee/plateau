@@ -667,3 +667,28 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 22: 重构 Servora v0.13.0 与 Plateau Transport 层及 Dialer 连接共享复用
+<!-- trellis-session: v=2 fp=6679fb79cbc4a881 -->
+
+**Date**: 2026-11-30
+**Task**: 重构 Servora v0.13.0 与 Plateau Transport 层及 Dialer 连接共享复用
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+在 servora/transport 实现 gRPC/HTTP Dialer 按 target 共享实例与统一 Close 生命周期，废除双端 ChainBuilder、清理零调用死代码与单测专用钩子、消除构造期 panic 并发布 v0.13.0；在 plateau 升级依赖、对齐 MCP/Kafka 与三服务服务端装配、移除 Admin 数据层 dialService 与各下游仓储独立 cleanup 并通过全量 GOWORK=off 门禁
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `d1140f00` | refactor(transport): adopt servora dialer reuse and server options |
+| `6b06533a` | docs(spec): sync transport and mcp assembly guidelines |
+| `56b481b2` | build(deps): bump servora to v0.13.0 |
+
+### Status
+
+[OK] **Completed**

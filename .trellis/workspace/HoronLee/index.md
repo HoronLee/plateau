@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 21
+- **Total Sessions**: 22
 - **Last Active**: 2026-11-30
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~669 | Active |
+| `journal-1.md` | ~694 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 22 | 2026-11-30 | 重构 Servora v0.13.0 与 Plateau Transport 层及 Dialer 连接共享复用 | `d1140f00`, `6b06533a`, `56b481b2` | `main` |
 | 21 | 2026-11-30 | MCP 平台工具包与 Admin 试点落地 | `9e2d644d`, `5c7599fb`, `d0196471`, `068febea`, `b7295dd1` | `main` |
 | 20 | 2026-11-29 | 外部 IdP 连接器落地与三服务文件命名整理 | `0e43475`, `f2e1d56`, `fb02549`, `addcc4c`, `dac82e3` | `main` |
 | 19 | 2026-11-28 | 动态 OAuth Client 管理全栈落地 | `98a876e`, `d8fe703`, `c9c6f95`, `2c344ce`, `ec01735` | `main` |
