@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/servora/framework/observability.md", "reason": "验证 obs/{logger,tracing,metrics} 变更符合契约"}
+{"file": ".trellis/spec/servora/framework/bootstrap.md", "reason": "验证 Runtime.Metrics 生命周期与 LIFO 关闭顺序"}
+{"file": ".trellis/spec/servora/proto/index.md", "reason": "验证 Proto lint/fmt/gen-check"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "验证 GOWORK=off / go.work 门禁与端口规范"}
