@@ -25,6 +25,14 @@ http:
       priority: 10
       service: admin-web
 
+    blog-web:
+      rule: 'Host(`{{ env "BLOG_TRAEFIK_HOST" | default "blog.plateau.localhost" }}`) && !Path(`/metrics`) && !Path(`/healthz`) && !Path(`/readyz`)'
+      entryPoints:
+        - websecure
+      tls: {}
+      priority: 10
+      service: blog-web
+
   services:
     iam-web:
       loadBalancer:
@@ -37,3 +45,9 @@ http:
         passHostHeader: true
         servers:
           - url: '{{ env "ADMIN_WEB_UPSTREAM" | default "http://host.docker.internal:10012" }}'
+
+    blog-web:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: '{{ env "BLOG_WEB_UPSTREAM" | default "http://host.docker.internal:10032" }}'

@@ -1,0 +1,1503 @@
+# Generated with protoc-gen-openapi
+# https://github.com/google/gnostic/tree/master/cmd/protoc-gen-openapi
+
+openapi: 3.0.3
+info:
+    title: ""
+    version: 0.0.1
+paths:
+    /v1/blog/auth/logout:
+        post:
+            tags:
+                - AuthService
+            description: Logout destroys only the local blog SCS session without revoking upstream IAM sessions.
+            operationId: AuthService_Logout
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LogoutRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LogoutResponse'
+    /v1/blog/auth/profile:
+        get:
+            tags:
+                - ProfileService
+            description: GetMyProfile returns the signed-in user's OIDC defaults and blog persona overrides.
+            operationId: ProfileService_GetMyProfile
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Profile'
+        patch:
+            tags:
+                - ProfileService
+            description: UpdateProfile updates the signed-in user's blog persona overrides.
+            operationId: ProfileService_UpdateProfile
+            parameters:
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Profile'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Profile'
+    /v1/blog/auth/profiles/{profile}:
+        patch:
+            tags:
+                - ProfileService
+            description: UpdateProfile updates the signed-in user's blog persona overrides.
+            operationId: ProfileService_UpdateProfile
+            parameters:
+                - name: profile
+                  in: path
+                  description: The profile id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Profile'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Profile'
+    /v1/blog/auth/session:
+        get:
+            tags:
+                - AuthService
+            description: GetSession returns the signed-in IAM user, active blog role, and merged persona.
+            operationId: AuthService_GetSession
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetSessionResponse'
+    /v1/blog/public/archives:
+        get:
+            tags:
+                - PostService
+            description: ListArchives returns published posts grouped chronologically by year.
+            operationId: PostService_ListArchives
+            parameters:
+                - name: categorySlug
+                  in: query
+                  schema:
+                    type: string
+                - name: tagSlug
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListArchivesResponse'
+    /v1/blog/public/authors:
+        get:
+            tags:
+                - ProfileService
+            description: ListPublicAuthors returns active blog creators with published post counts.
+            operationId: ProfileService_ListPublicAuthors
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPublicAuthorsResponse'
+    /v1/blog/public/authors/{slug}:
+        get:
+            tags:
+                - ProfileService
+            description: GetPublicAuthor returns one creator persona by public slug.
+            operationId: ProfileService_GetPublicAuthor
+            parameters:
+                - name: slug
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetPublicAuthorResponse'
+    /v1/blog/public/categories:
+        get:
+            tags:
+                - CategoryService
+            description: ListPublicCategories returns all categories ordered by sort_order with published post counts.
+            operationId: CategoryService_ListPublicCategories
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPublicCategoriesResponse'
+    /v1/blog/public/posts:
+        get:
+            tags:
+                - PostService
+            description: ListPublicPosts returns a page of published posts ordered with pinned items first.
+            operationId: PostService_ListPublicPosts
+            parameters:
+                - name: page
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: categorySlug
+                  in: query
+                  schema:
+                    type: string
+                - name: tagSlug
+                  in: query
+                  schema:
+                    type: string
+                - name: authorSlug
+                  in: query
+                  schema:
+                    type: string
+                - name: pinnedFirst
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPublicPostsResponse'
+    /v1/blog/public/posts/{slug}:
+        get:
+            tags:
+                - PostService
+            description: GetPublicPost returns one published post by current or historical SEO slug.
+            operationId: PostService_GetPublicPost
+            parameters:
+                - name: slug
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetPublicPostResponse'
+    /v1/blog/public/search:
+        get:
+            tags:
+                - PostService
+            description: SearchPublicPosts searches published posts through Meilisearch with highlighted snippets.
+            operationId: PostService_SearchPublicPosts
+            parameters:
+                - name: query
+                  in: query
+                  schema:
+                    type: string
+                - name: limit
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: categorySlug
+                  in: query
+                  schema:
+                    type: string
+                - name: tagSlug
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SearchPublicPostsResponse'
+    /v1/blog/public/site:
+        get:
+            tags:
+                - SiteService
+            description: GetPublicSite returns public site settings and aggregate content counts.
+            operationId: SiteService_GetPublicSite
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetPublicSiteResponse'
+    /v1/blog/public/tags:
+        get:
+            tags:
+                - TagService
+            description: ListPublicTags returns all tags ordered by display_name with published post counts.
+            operationId: TagService_ListPublicTags
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPublicTagsResponse'
+    /v1/blog/studio/categories:
+        get:
+            tags:
+                - CategoryService
+            description: ListCategories lists categories for studio editors and admins.
+            operationId: CategoryService_ListCategories
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListCategoriesResponse'
+        post:
+            tags:
+                - CategoryService
+            description: CreateCategory creates a site category (site admin only).
+            operationId: CategoryService_CreateCategory
+            parameters:
+                - name: categoryId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Category'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Category'
+    /v1/blog/studio/categories/{category}:
+        get:
+            tags:
+                - CategoryService
+            description: GetCategory returns one category by canonical resource name.
+            operationId: CategoryService_GetCategory
+            parameters:
+                - name: category
+                  in: path
+                  description: The category id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Category'
+        delete:
+            tags:
+                - CategoryService
+            description: DeleteCategory deletes an unused site category (site admin only).
+            operationId: CategoryService_DeleteCategory
+            parameters:
+                - name: category
+                  in: path
+                  description: The category id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - CategoryService
+            description: UpdateCategory updates a site category (site admin only).
+            operationId: CategoryService_UpdateCategory
+            parameters:
+                - name: category
+                  in: path
+                  description: The category id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Category'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Category'
+    /v1/blog/studio/posts:
+        get:
+            tags:
+                - PostService
+            description: ListPosts returns studio posts (own posts by default; all posts when site admin requests all).
+            operationId: PostService_ListPosts
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+                - name: allAuthors
+                  in: query
+                  description: When true and caller is site admin, returns posts across all authors; otherwise scopes to caller's own posts.
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPostsResponse'
+        post:
+            tags:
+                - PostService
+            description: CreatePost creates a new draft post owned by the signed-in author.
+            operationId: PostService_CreatePost
+            parameters:
+                - name: postId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Post'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Post'
+    /v1/blog/studio/posts/{post}:
+        get:
+            tags:
+                - PostService
+            description: GetPost returns one studio post when the caller can manage it.
+            operationId: PostService_GetPost
+            parameters:
+                - name: post
+                  in: path
+                  description: The post id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Post'
+        delete:
+            tags:
+                - PostService
+            description: DeletePost soft-deletes a post and removes it from public search.
+            operationId: PostService_DeletePost
+            parameters:
+                - name: post
+                  in: path
+                  description: The post id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - PostService
+            description: UpdatePost updates mutable fields on a post with optimistic etag concurrency control.
+            operationId: PostService_UpdatePost
+            parameters:
+                - name: post
+                  in: path
+                  description: The post id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Post'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Post'
+    /v1/blog/studio/posts/{post}:archive:
+        post:
+            tags:
+                - PostService
+            description: ArchivePost transitions a published post to ARCHIVED and removes it from public search.
+            operationId: PostService_ArchivePost
+            parameters:
+                - name: post
+                  in: path
+                  description: The post id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ArchivePostRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Post'
+    /v1/blog/studio/posts/{post}:publish:
+        post:
+            tags:
+                - PostService
+            description: PublishPost transitions a draft or archived post to PUBLISHED and indexes it in search.
+            operationId: PostService_PublishPost
+            parameters:
+                - name: post
+                  in: path
+                  description: The post id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/PublishPostRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Post'
+    /v1/blog/studio/posts:rebuildIndex:
+        post:
+            tags:
+                - PostService
+            description: RebuildPostIndex triggers a full reindex of all published posts into Meilisearch (site admin only).
+            operationId: PostService_RebuildPostIndex
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RebuildPostIndexRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RebuildPostIndexResponse'
+    /v1/blog/studio/site:
+        get:
+            tags:
+                - SiteService
+            description: GetSite returns global site configuration for studio admins.
+            operationId: SiteService_GetSite
+            parameters:
+                - name: name
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Site'
+        patch:
+            tags:
+                - SiteService
+            description: UpdateSite updates global site configuration.
+            operationId: SiteService_UpdateSite
+            parameters:
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Site'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Site'
+    /v1/blog/studio/sites/{site}:
+        get:
+            tags:
+                - SiteService
+            description: GetSite returns global site configuration for studio admins.
+            operationId: SiteService_GetSite
+            parameters:
+                - name: site
+                  in: path
+                  description: The site id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Site'
+        patch:
+            tags:
+                - SiteService
+            description: UpdateSite updates global site configuration.
+            operationId: SiteService_UpdateSite
+            parameters:
+                - name: site
+                  in: path
+                  description: The site id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Site'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Site'
+    /v1/blog/studio/tags:
+        get:
+            tags:
+                - TagService
+            description: ListTags lists tags for studio editors and admins.
+            operationId: TagService_ListTags
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListTagsResponse'
+        post:
+            tags:
+                - TagService
+            description: CreateTag creates a tag (open to all blog authors for frictionless writing).
+            operationId: TagService_CreateTag
+            parameters:
+                - name: tagId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Tag'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Tag'
+    /v1/blog/studio/tags/{tag}:
+        get:
+            tags:
+                - TagService
+            description: GetTag returns one tag by canonical resource name.
+            operationId: TagService_GetTag
+            parameters:
+                - name: tag
+                  in: path
+                  description: The tag id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Tag'
+        delete:
+            tags:
+                - TagService
+            description: DeleteTag deletes a tag and detaches post associations (site admin only).
+            operationId: TagService_DeleteTag
+            parameters:
+                - name: tag
+                  in: path
+                  description: The tag id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - TagService
+            description: UpdateTag updates a tag (site admin only).
+            operationId: TagService_UpdateTag
+            parameters:
+                - name: tag
+                  in: path
+                  description: The tag id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Tag'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Tag'
+    /v1/blog/studio/users:
+        get:
+            tags:
+                - SiteService
+            description: ListSiteUsers returns users who have signed into the blog paired with their direct site role.
+            operationId: SiteService_ListSiteUsers
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListSiteUsersResponse'
+    /v1/blog/studio/users/{userId}/role:
+        put:
+            tags:
+                - SiteService
+            description: UpdateSiteUserRole sets or clears a user's direct site role (ADMIN, AUTHOR, or READER).
+            operationId: SiteService_UpdateSiteUserRole
+            parameters:
+                - name: userId
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UpdateSiteUserRoleRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/SiteUser'
+components:
+    schemas:
+        AdjacentPost:
+            type: object
+            properties:
+                slug:
+                    type: string
+                title:
+                    type: string
+            description: AdjacentPost summarizes a neighboring published post in chronological order.
+        ArchivePostRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
+        ArchiveYearGroup:
+            type: object
+            properties:
+                year:
+                    type: integer
+                    format: int32
+                posts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PostSummary'
+            description: ArchiveYearGroup groups published post summaries under a calendar year.
+        Author:
+            type: object
+            properties:
+                userId:
+                    type: string
+                slug:
+                    type: string
+                displayName:
+                    type: string
+                avatarUri:
+                    type: string
+                bio:
+                    type: string
+                socialLinks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SocialLink'
+                postCount:
+                    type: string
+            description: Author is the privacy-safe public persona projected for readers.
+        Category:
+            required:
+                - displayName
+            type: object
+            properties:
+                name:
+                    type: string
+                categoryId:
+                    readOnly: true
+                    type: string
+                slug:
+                    type: string
+                displayName:
+                    type: string
+                description:
+                    type: string
+                sortOrder:
+                    type: integer
+                    format: int32
+                postCount:
+                    readOnly: true
+                    type: string
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Category is a shared site-level post classification resource.
+        GetPublicAuthorResponse:
+            type: object
+            properties:
+                author:
+                    $ref: '#/components/schemas/Author'
+        GetPublicPostResponse:
+            type: object
+            properties:
+                post:
+                    $ref: '#/components/schemas/Post'
+                redirected:
+                    type: boolean
+                    description: True when request slug matched previous_slugs and callers should 301 redirect to post.slug.
+                previousPost:
+                    $ref: '#/components/schemas/AdjacentPost'
+                nextPost:
+                    $ref: '#/components/schemas/AdjacentPost'
+        GetPublicSiteResponse:
+            type: object
+            properties:
+                site:
+                    $ref: '#/components/schemas/Site'
+                publishedPostCount:
+                    type: string
+                categoryCount:
+                    type: string
+                tagCount:
+                    type: string
+        GetSessionResponse:
+            type: object
+            properties:
+                user:
+                    $ref: '#/components/schemas/User'
+                role:
+                    enum:
+                        - BLOG_ROLE_UNSPECIFIED
+                        - BLOG_ROLE_READER
+                        - BLOG_ROLE_AUTHOR
+                        - BLOG_ROLE_ADMIN
+                    type: string
+                    format: enum
+                profile:
+                    $ref: '#/components/schemas/Profile'
+        ListArchivesResponse:
+            type: object
+            properties:
+                groups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ArchiveYearGroup'
+                totalSize:
+                    type: string
+        ListCategoriesResponse:
+            type: object
+            properties:
+                categories:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Category'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+        ListPostsResponse:
+            type: object
+            properties:
+                posts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Post'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+        ListPublicAuthorsResponse:
+            type: object
+            properties:
+                authors:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Author'
+        ListPublicCategoriesResponse:
+            type: object
+            properties:
+                categories:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Category'
+        ListPublicPostsResponse:
+            type: object
+            properties:
+                posts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PostSummary'
+                totalSize:
+                    type: string
+                page:
+                    type: integer
+                    format: int32
+                pageSize:
+                    type: integer
+                    format: int32
+        ListPublicTagsResponse:
+            type: object
+            properties:
+                tags:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Tag'
+        ListSiteUsersResponse:
+            type: object
+            properties:
+                users:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SiteUser'
+        ListTagsResponse:
+            type: object
+            properties:
+                tags:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Tag'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+        LogoutRequest:
+            type: object
+            properties: {}
+        LogoutResponse:
+            type: object
+            properties: {}
+        Post:
+            required:
+                - title
+            type: object
+            properties:
+                name:
+                    type: string
+                postId:
+                    readOnly: true
+                    type: string
+                slug:
+                    type: string
+                previousSlugs:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                title:
+                    type: string
+                summary:
+                    type: string
+                coverUri:
+                    type: string
+                contentMarkdown:
+                    type: string
+                readingTimeMinutes:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                wordCount:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                pinned:
+                    type: boolean
+                status:
+                    readOnly: true
+                    enum:
+                        - POST_STATUS_UNSPECIFIED
+                        - POST_STATUS_DRAFT
+                        - POST_STATUS_PUBLISHED
+                        - POST_STATUS_ARCHIVED
+                    type: string
+                    format: enum
+                category:
+                    type: string
+                tags:
+                    type: array
+                    items:
+                        type: string
+                categoryDetail:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/Category'
+                tagDetails:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Tag'
+                owner:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/Author'
+                etag:
+                    type: string
+                publishTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Post is the canonical article resource.
+        PostSummary:
+            type: object
+            properties:
+                postId:
+                    type: string
+                slug:
+                    type: string
+                title:
+                    type: string
+                summary:
+                    type: string
+                coverUri:
+                    type: string
+                readingTimeMinutes:
+                    type: integer
+                    format: int32
+                wordCount:
+                    type: integer
+                    format: int32
+                pinned:
+                    type: boolean
+                category:
+                    $ref: '#/components/schemas/Category'
+                tags:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Tag'
+                owner:
+                    $ref: '#/components/schemas/Author'
+                publishTime:
+                    type: string
+                    format: date-time
+                updateTime:
+                    type: string
+                    format: date-time
+            description: PostSummary is the lightweight published-post projection for feeds and lists.
+        Profile:
+            type: object
+            properties:
+                name:
+                    type: string
+                userId:
+                    readOnly: true
+                    type: string
+                oidcProfile:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/UserProfile'
+                slug:
+                    type: string
+                displayNameOverride:
+                    type: string
+                avatarOverride:
+                    type: string
+                bio:
+                    type: string
+                socialLinks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SocialLink'
+                effectiveAuthor:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/Author'
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Profile pairs OIDC upstream defaults with blog-scoped persona overrides for a user.
+        PublishPostRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
+        RebuildPostIndexRequest:
+            type: object
+            properties: {}
+        RebuildPostIndexResponse:
+            type: object
+            properties:
+                indexedCount:
+                    type: string
+        SearchPostHit:
+            type: object
+            properties:
+                postId:
+                    type: string
+                slug:
+                    type: string
+                title:
+                    type: string
+                highlightedTitle:
+                    type: string
+                snippet:
+                    type: string
+                categoryName:
+                    type: string
+                categorySlug:
+                    type: string
+                tagNames:
+                    type: array
+                    items:
+                        type: string
+                authorName:
+                    type: string
+                authorSlug:
+                    type: string
+                publishUnix:
+                    type: string
+            description: SearchPostHit represents one highlighted search result for a published post.
+        SearchPublicPostsResponse:
+            type: object
+            properties:
+                hits:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SearchPostHit'
+                estimatedTotal:
+                    type: string
+        Site:
+            required:
+                - title
+            type: object
+            properties:
+                name:
+                    type: string
+                siteId:
+                    readOnly: true
+                    type: string
+                title:
+                    type: string
+                subtitle:
+                    type: string
+                description:
+                    type: string
+                logoUri:
+                    type: string
+                faviconUri:
+                    type: string
+                announcement:
+                    type: string
+                footerText:
+                    type: string
+                socialLinks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/SocialLink'
+                etag:
+                    type: string
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Site represents the global publication settings and branding of a blog instance.
+        SiteUser:
+            type: object
+            properties:
+                profile:
+                    $ref: '#/components/schemas/Author'
+                role:
+                    enum:
+                        - BLOG_ROLE_UNSPECIFIED
+                        - BLOG_ROLE_READER
+                        - BLOG_ROLE_AUTHOR
+                        - BLOG_ROLE_ADMIN
+                    type: string
+                    format: enum
+                createTime:
+                    type: string
+                    format: date-time
+            description: SiteUser pairs a local user profile with its direct site-level role.
+        SocialLink:
+            type: object
+            properties:
+                platform:
+                    type: string
+                uri:
+                    type: string
+                label:
+                    type: string
+            description: SocialLink represents one public external or feed link.
+        Tag:
+            required:
+                - displayName
+            type: object
+            properties:
+                name:
+                    type: string
+                tagId:
+                    readOnly: true
+                    type: string
+                slug:
+                    type: string
+                displayName:
+                    type: string
+                postCount:
+                    readOnly: true
+                    type: string
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Tag is a fine-grained topic label attached to posts.
+        UpdateSiteUserRoleRequest:
+            type: object
+            properties:
+                userId:
+                    type: string
+                role:
+                    enum:
+                        - BLOG_ROLE_UNSPECIFIED
+                        - BLOG_ROLE_READER
+                        - BLOG_ROLE_AUTHOR
+                        - BLOG_ROLE_ADMIN
+                    type: string
+                    format: enum
+        User:
+            required:
+                - email
+            type: object
+            properties:
+                name:
+                    type: string
+                userId:
+                    readOnly: true
+                    type: string
+                    description: Stable, never-reused UUIDv7 identity identifier generated by IAM.
+                email:
+                    type: string
+                    description: Email Login Identifier; service applies trim, Unicode NFC and Unicode case folding for lookup.
+                profile:
+                    allOf:
+                        - $ref: '#/components/schemas/UserProfile'
+                    description: OIDC standard profile fields only; no Tenant, Membership, role or metadata.
+                status:
+                    readOnly: true
+                    enum:
+                        - USER_STATUS_UNSPECIFIED
+                        - USER_STATUS_PENDING_EMAIL_VERIFICATION
+                        - USER_STATUS_ACTIVE
+                        - USER_STATUS_DISABLED
+                    type: string
+                    format: enum
+                emailVerified:
+                    readOnly: true
+                    type: boolean
+                    description: True only after the one-time email verification flow succeeds.
+                emailVerifiedTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                etag:
+                    readOnly: true
+                    type: string
+                deleteTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                purgeTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                requiredActions:
+                    readOnly: true
+                    type: array
+                    items:
+                        enum:
+                            - USER_REQUIRED_ACTION_UNSPECIFIED
+                            - USER_REQUIRED_ACTION_UPDATE_PASSWORD
+                        type: string
+                        format: enum
+            description: User is the globally unique IAM identity resource.
+        UserProfile:
+            type: object
+            properties:
+                name:
+                    type: string
+                givenName:
+                    type: string
+                familyName:
+                    type: string
+                nickname:
+                    type: string
+                preferredUsername:
+                    type: string
+                picture:
+                    type: string
+                locale:
+                    type: string
+            description: UserProfile contains the OIDC standard profile fields supported by IAM.
+tags:
+    - name: AuthService
+      description: AuthService manages local blog browser sessions.
+    - name: CategoryService
+      description: CategoryService manages studio categories and public category listings.
+    - name: PostService
+      description: PostService manages studio article lifecycle, search indexing, and public reading feeds.
+    - name: ProfileService
+      description: ProfileService manages user-owned blog persona overrides and public author directories.
+    - name: SiteService
+      description: SiteService manages global blog configuration, minimal site role assignments, and public site metadata.
+    - name: TagService
+      description: TagService manages studio tags and public tag listings.

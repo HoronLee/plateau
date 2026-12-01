@@ -1,0 +1,5 @@
+session:
+  lifetime: 86400s
+  idle_timeout: 28800s
+  cookie:
+    name: __Host-blog_session

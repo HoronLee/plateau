@@ -1,0 +1,122 @@
+:root {
+  --start: left;
+  --end: right;
+  --transform-start-far: translateX(-100%);
+  --transform-end-far: translateX(100%);
+  --delay: 0.2s;
+  --z-index-popover: 100;
+  --text-shadow-black: 0 0.1em 0.1em #0004, 0 0.1em 0.25em #0005;
+  --box-shadow-1: 0 0.1em 0.25em var(--ld-shadow);
+  --box-shadow-2: 0 0.2em 0.6em var(--ld-shadow);
+  --box-shadow-3: 0 0.5em 1.2em var(--ld-shadow);
+
+  overflow-wrap: break-word;
+  background-color: var(--c-bg-1);
+  font-family: var(--font-basic);
+  line-height: 1.5;
+  text-size-adjust: none;
+  color: var(--c-text-1);
+  scroll-padding: 2rem;
+  scrollbar-color: var(--c-text-3) transparent;
+  -webkit-tap-highlight-color: var(--c-primary-soft);
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+}
+
+::selection {
+  background-color: var(--c-primary-soft);
+}
+
+a {
+  text-decoration: none;
+  color: currentcolor;
+}
+
+code,
+pre {
+  font-family: var(--font-monospace);
+}
+
+menu,
+ol,
+ul {
+  list-style: none;
+}
+
+mark {
+  padding: 0 0.15em;
+  border-radius: 0.2em;
+  background-color: var(--c-primary-soft);
+  color: var(--c-primary);
+}
+
+button {
+  border: none;
+  background: none;
+  font: inherit;
+  color: currentcolor;
+  cursor: pointer;
+}
+
+button:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+}
+
+input,
+textarea,
+select {
+  font: inherit;
+  color: currentcolor;
+}
+
+:where(.iconify) {
+  display: inline-block;
+  flex-shrink: 0;
+  font-size: 1.15em;
+  vertical-align: -0.18em;
+}
+
+img {
+  display: inline-block;
+  max-width: 100%;
+}
+
+.katex-display,
+article > .katex,
+.math.block {
+  display: block;
+  overflow: auto hidden;
+  margin: 1rem 0;
+  padding: 0.25rem 0;
+  scrollbar-width: thin;
+}
+
+.shiki {
+  overflow-x: auto;
+  padding: 0.9rem 1rem;
+  border-radius: 0.6rem;
+  background-color: var(--c-bg-2) !important;
+  font-size: 0.875rem;
+  line-height: 1.65;
+  scrollbar-width: thin;
+}
+
+.dark .shiki,
+.dark .shiki span {
+  color: var(--shiki-dark) !important;
+  background-color: transparent !important;
+  font-style: var(--shiki-dark-font-style) !important;
+  font-weight: var(--shiki-dark-font-weight) !important;
+  text-decoration: var(--shiki-dark-text-decoration) !important;
+}
+
+.dark .shiki {
+  background-color: var(--c-bg-2) !important;
+}

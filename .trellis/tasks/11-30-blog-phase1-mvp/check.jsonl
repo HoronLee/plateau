@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "核验目录归属、端口 10030-10032 与构建配置登记"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "核验 service/biz/data 单包文件命名与 Ent 无前缀单数表定义"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "核验 AIP CRUD 组件构造期校验与 FieldMask/etag 行为"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "核验公开 PUBLIC 与工作台 REQUIRED 安全注解完整性"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "核验 OpenFGA 站点与单篇文章鉴权闭环及集合元组过滤"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "核验 Nuxt 4 SSR/CSR 双通道对共享工具包的规范使用"}

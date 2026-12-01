@@ -1,0 +1,12 @@
+module blog
+
+type blog
+  relations
+    define admin: [user, admin#admin]
+    define author: [user] or admin
+
+type blog_post
+  relations
+    define site: [blog]
+    define owner: [user]
+    define can_manage: owner or admin from site

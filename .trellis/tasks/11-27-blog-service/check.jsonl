@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "检查端口、目录与模块注册是否符合项目结构规范"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "检查身份、授权、管理后台与业务领域职责是否越界"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "检查 app/blog/service 分层、Ent 表命名与代码质量"}
+{"file": ".trellis/spec/plateau/infra/openfga.md", "reason": "检查 blog.fga 模型与平台静态元组约定一致性"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "检查 API 资源、双标识与 CRUD 契约合规性"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "检查 Nuxt 4 前端对共享客户端与错误处理的规范使用"}

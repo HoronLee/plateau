@@ -31,7 +31,7 @@ services:
       PGUSER: "${POSTGRES_USER:-postgres}"
       PGPASSWORD: "${POSTGRES_PASSWORD:-postgres}"
       PGDATABASE: "${POSTGRES_DB:-postgres}"
-      POSTGRES_SERVICE_DATABASES: "${POSTGRES_SERVICE_DATABASES:-openfga,iam,admin}"
+      POSTGRES_SERVICE_DATABASES: "${POSTGRES_SERVICE_DATABASES:-openfga,iam,admin,blog}"
       IAM_DATABASE_NAME: "${IAM_DATABASE_NAME:-iam}"
       IAM_DATABASE_ROLE: "${IAM_DATABASE_ROLE:-iam}"
       IAM_DATABASE_PASSWORD: "${IAM_DATABASE_PASSWORD:-iam}"
@@ -300,6 +300,26 @@ services:
     volumes:
       - redis-data:/data
 
+  meilisearch:
+    image: getmeili/meilisearch:v1.58
+    restart: unless-stopped
+    environment:
+      MEILI_MASTER_KEY: "${MEILI_MASTER_KEY:-dev-meili-master-key-plateau}"
+      MEILI_NO_ANALYTICS: "true"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:7700/health >/dev/null 2>&1 || wget -qO- http://127.0.0.1:7700/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+    ports:
+      - "127.0.0.1:${MEILI_PORT:-7700}:7700"
+    volumes:
+      - meilisearch-data:/meili_data
+
 volumes:
   postgres-data:
   consul-data:
@@ -309,3 +329,4 @@ volumes:
   kafka-data:
   clickhouse-data:
   redis-data:
+  meilisearch-data:

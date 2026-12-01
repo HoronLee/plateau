@@ -1,12 +1,13 @@
 import "settings.just"
 
 mod admin '../app/admin/web/justfile'
+mod blog '../app/blog/web/justfile'
 mod iam '../app/iam/web/justfile'
 
 install: admin::install
 
-build: admin::build iam::build
+build: admin::build blog::build iam::build
 
-lint: admin::lint iam::lint
+lint: admin::lint blog::lint iam::lint
 
-test: admin::test iam::test
+test: admin::test blog::test iam::test

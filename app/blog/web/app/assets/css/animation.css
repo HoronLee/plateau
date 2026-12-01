@@ -1,0 +1,40 @@
+:root {
+  --motion-duration: 0.26s;
+  --motion-fade-duration: 0.18s;
+  --motion-easing: ease-out;
+  scroll-behavior: smooth;
+}
+
+@keyframes float-in {
+  0% {
+    opacity: 0;
+    transform: translateY(10px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes content-in {
+  from {
+    opacity: 0;
+  }
+}
+
+.article,
+.post-header {
+  animation: content-in var(--motion-duration) var(--motion-easing);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

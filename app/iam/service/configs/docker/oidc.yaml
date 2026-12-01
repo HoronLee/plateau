@@ -14,5 +14,15 @@ oidc:
       trusted: true
       allowed_grant_types: [authorization_code, client_credentials]
       audiences: [iam, audit]
+    - client_id: blog
+      client_secret: "${IAM_BLOG_CLIENT_SECRET}"
+      redirect_uris:
+        - "${BLOG_OIDC_REDIRECT_URI:https://blog.plateau.local/v1/blog/auth/callback}"
+      allowed_scopes:
+        - openid
+        - profile
+        - email
+      trusted: true
+      allowed_grant_types: [authorization_code]
   allowed_resources:
     - "${ADMIN_MCP_RESOURCE_URI:https://admin.plateau.local/mcp}"

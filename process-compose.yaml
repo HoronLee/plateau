@@ -14,7 +14,7 @@ processes:
       just compose-up
       for i in $(seq 1 90); do
         unhealthy=0
-        for svc in postgres redis kafka clickhouse consul traefik; do
+        for svc in postgres redis kafka clickhouse consul meilisearch traefik; do
           cid="$(docker compose -f docker-compose.yaml ps -q "$svc" 2>/dev/null || true)"
           status="$( [ -n "$cid" ] && docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true )"
           if [ "$status" != "healthy" ]; then
@@ -125,7 +125,7 @@ processes:
         host: 127.0.0.1
         scheme: http
         port: 10002
-        path: /
+        path: /api/healthz
       initial_delay_seconds: 2
       period_seconds: 2
       timeout_seconds: 3
@@ -175,5 +175,49 @@ processes:
       initial_delay_seconds: 2
       period_seconds: 2
       timeout_seconds: 3
+      success_threshold: 1
+      failure_threshold: 20
+
+  blog-service:
+    command: just service::blog::dev
+    depends_on:
+      iam-service:
+        condition: process_healthy
+      audit-service:
+        condition: process_healthy
+    availability:
+      restart: on_failure
+      backoff_seconds: 2
+      max_restarts: 5
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        scheme: http
+        port: 10030
+        path: /readyz
+      initial_delay_seconds: 2
+      period_seconds: 2
+      timeout_seconds: 2
+      success_threshold: 1
+      failure_threshold: 20
+
+  blog-web:
+    command: just web::blog::dev
+    depends_on:
+      blog-service:
+        condition: process_healthy
+    availability:
+      restart: on_failure
+      backoff_seconds: 2
+      max_restarts: 5
+    readiness_probe:
+      http_get:
+        host: 127.0.0.1
+        scheme: http
+        port: 10032
+        path: /api/healthz
+      initial_delay_seconds: 2
+      period_seconds: 2
+      timeout_seconds: 5
       success_threshold: 1
       failure_threshold: 20

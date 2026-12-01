@@ -1,0 +1,167 @@
+syntax = "proto3";
+
+package plateau.blog.category.v1;
+
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1;blogcategoryv1";
+
+// CategoryErrorReason classifies domain failures returned by CategoryService.
+enum CategoryErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  CATEGORY_ERROR_REASON_UNSPECIFIED = 0;
+  CATEGORY_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  CATEGORY_ERROR_REASON_SLUG_ALREADY_EXISTS = 2 [(servora.errors.v1.code) = 409];
+  CATEGORY_ERROR_REASON_CATEGORY_IN_USE = 3 [(servora.errors.v1.code) = 409];
+  CATEGORY_ERROR_REASON_ETAG_MISMATCH = 4 [(servora.errors.v1.code) = 409];
+}
+
+// Category is a shared site-level post classification resource.
+message Category {
+  option (google.api.resource) = {
+    type: "blog.plateau.dev/Category"
+    pattern: "categories/{category}"
+    singular: "category"
+    plural: "categories"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string category_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string slug = 3 [(google.api.field_behavior) = OPTIONAL];
+  optional string display_name = 4 [(google.api.field_behavior) = REQUIRED];
+  optional string description = 5 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 sort_order = 6 [(google.api.field_behavior) = OPTIONAL];
+  int64 post_count = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 8;
+  google.protobuf.Timestamp create_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// CategoryService manages studio categories and public category listings.
+service CategoryService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {
+    mode: AUTHZ_MODE_REQUIRED
+    action: "admin"
+    resource_type: "blog"
+    resource_id: "default"
+  };
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreateCategory creates a site category (site admin only).
+  rpc CreateCategory(CreateCategoryRequest) returns (Category) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/categories"
+      body: "category"
+    };
+    option (google.api.method_signature) = "category,category_id";
+  }
+
+  // GetCategory returns one category by canonical resource name.
+  rpc GetCategory(GetCategoryRequest) returns (Category) {
+    option (google.api.http) = {get: "/v1/blog/studio/{name=categories/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "author"
+      resource_type: "blog"
+      resource_id: "default"
+    };
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ListCategories lists categories for studio editors and admins.
+  rpc ListCategories(ListCategoriesRequest) returns (ListCategoriesResponse) {
+    option (google.api.http) = {get: "/v1/blog/studio/categories"};
+    option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "author"
+      resource_type: "blog"
+      resource_id: "default"
+    };
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UpdateCategory updates a site category (site admin only).
+  rpc UpdateCategory(UpdateCategoryRequest) returns (Category) {
+    option (google.api.http) = {
+      patch: "/v1/blog/studio/{category.name=categories/*}"
+      body: "category"
+    };
+    option (google.api.method_signature) = "category,update_mask";
+  }
+
+  // DeleteCategory deletes an unused site category (site admin only).
+  rpc DeleteCategory(DeleteCategoryRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/blog/studio/{name=categories/*}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // ListPublicCategories returns all categories ordered by sort_order with published post counts.
+  rpc ListPublicCategories(ListPublicCategoriesRequest) returns (ListPublicCategoriesResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/categories"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+}
+
+message CreateCategoryRequest {
+  Category category = 1 [(google.api.field_behavior) = REQUIRED];
+  string category_id = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message GetCategoryRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Category"}
+  ];
+}
+
+message ListCategoriesRequest {
+  int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 5 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListCategoriesResponse {
+  repeated Category categories = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+message UpdateCategoryRequest {
+  Category category = 1 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message DeleteCategoryRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Category"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListPublicCategoriesRequest {}
+
+message ListPublicCategoriesResponse {
+  repeated Category categories = 1;
+}

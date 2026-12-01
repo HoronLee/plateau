@@ -3,3 +3,4 @@ contents:
   - iam.fga
   - admin.fga
   - audit.fga
+  - blog.fga

@@ -13,3 +13,6 @@
 - user: service:admin
   relation: read_events
   object: audit:global
+- user: admin:global#admin
+  relation: admin
+  object: blog:default

@@ -1,0 +1,170 @@
+syntax = "proto3";
+
+package plateau.blog.tag.v1;
+
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1;blogtagv1";
+
+// TagErrorReason classifies domain failures returned by TagService.
+enum TagErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  TAG_ERROR_REASON_UNSPECIFIED = 0;
+  TAG_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  TAG_ERROR_REASON_SLUG_ALREADY_EXISTS = 2 [(servora.errors.v1.code) = 409];
+  TAG_ERROR_REASON_ETAG_MISMATCH = 3 [(servora.errors.v1.code) = 409];
+}
+
+// Tag is a fine-grained topic label attached to posts.
+message Tag {
+  option (google.api.resource) = {
+    type: "blog.plateau.dev/Tag"
+    pattern: "tags/{tag}"
+    singular: "tag"
+    plural: "tags"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string tag_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string slug = 3 [(google.api.field_behavior) = OPTIONAL];
+  optional string display_name = 4 [(google.api.field_behavior) = REQUIRED];
+  int64 post_count = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 6;
+  google.protobuf.Timestamp create_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// TagService manages studio tags and public tag listings.
+service TagService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {
+    mode: AUTHZ_MODE_REQUIRED
+    action: "admin"
+    resource_type: "blog"
+    resource_id: "default"
+  };
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreateTag creates a tag (open to all blog authors for frictionless writing).
+  rpc CreateTag(CreateTagRequest) returns (Tag) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/tags"
+      body: "tag"
+    };
+    option (google.api.method_signature) = "tag,tag_id";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "author"
+      resource_type: "blog"
+      resource_id: "default"
+    };
+  }
+
+  // GetTag returns one tag by canonical resource name.
+  rpc GetTag(GetTagRequest) returns (Tag) {
+    option (google.api.http) = {get: "/v1/blog/studio/{name=tags/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "author"
+      resource_type: "blog"
+      resource_id: "default"
+    };
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ListTags lists tags for studio editors and admins.
+  rpc ListTags(ListTagsRequest) returns (ListTagsResponse) {
+    option (google.api.http) = {get: "/v1/blog/studio/tags"};
+    option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "author"
+      resource_type: "blog"
+      resource_id: "default"
+    };
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UpdateTag updates a tag (site admin only).
+  rpc UpdateTag(UpdateTagRequest) returns (Tag) {
+    option (google.api.http) = {
+      patch: "/v1/blog/studio/{tag.name=tags/*}"
+      body: "tag"
+    };
+    option (google.api.method_signature) = "tag,update_mask";
+  }
+
+  // DeleteTag deletes a tag and detaches post associations (site admin only).
+  rpc DeleteTag(DeleteTagRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/blog/studio/{name=tags/*}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // ListPublicTags returns all tags ordered by display_name with published post counts.
+  rpc ListPublicTags(ListPublicTagsRequest) returns (ListPublicTagsResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/tags"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+}
+
+message CreateTagRequest {
+  Tag tag = 1 [(google.api.field_behavior) = REQUIRED];
+  string tag_id = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message GetTagRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Tag"}
+  ];
+}
+
+message ListTagsRequest {
+  int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 5 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListTagsResponse {
+  repeated Tag tags = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+message UpdateTagRequest {
+  Tag tag = 1 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message DeleteTagRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Tag"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListPublicTagsRequest {}
+
+message ListPublicTagsResponse {
+  repeated Tag tags = 1;
+}

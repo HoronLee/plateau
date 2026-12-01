@@ -1,0 +1,11 @@
+{"file": ".trellis/tasks/11-27-blog-service/prd.md", "reason": "父任务总体产品需求与范围定义"}
+{"file": ".trellis/tasks/11-27-blog-service/design.md", "reason": "父任务总体架构选型与组件版本约束"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "平台目录归属与模块注册规范"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Go 微服务后端分层、单包命名、CRUD 与持久化规范入口"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "后端四层单包文件命名与 schema 单数命名约定"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "ResourcePlan、ListPreparer、ResourceMapper 与 ClearHelper 使用规范"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "Proto 资源命名、字段行为与错误枚举规范"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "AuthN/AuthZ/Audit Proto 注解合并规则"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "OpenFGA Authorizer 与路由中间件校验语义"}
+{"file": ".trellis/spec/plateau/security/audit.md", "reason": "CloudEvents 控制面审计事件上报规范"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "前端 @servora/plateau-utils 客户端与错误处理规范"}

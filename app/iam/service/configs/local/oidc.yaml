@@ -16,3 +16,13 @@ oidc:
       trusted: true
       allowed_grant_types: [authorization_code, client_credentials]
       audiences: [iam, audit]
+    - client_id: blog
+      client_secret: "${IAM_BLOG_CLIENT_SECRET:dev-blog-oidc-client-secret-32bytes}"
+      redirect_uris:
+        - "${BLOG_OIDC_REDIRECT_URI:https://blog.plateau.localhost:8443/v1/blog/auth/callback}"
+      allowed_scopes:
+        - openid
+        - profile
+        - email
+      trusted: true
+      allowed_grant_types: [authorization_code]

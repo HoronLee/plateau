@@ -14,4 +14,5 @@ minimumReleaseAgeExclude:
   - "@servora/proto-utils"
 
 allowBuilds:
+  esbuild: false
   sharp: true

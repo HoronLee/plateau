@@ -1,0 +1,54 @@
+:root,
+.light {
+  --hue-theme: 220deg;
+  --c-text: hsl(var(--hue-theme) 0% 4%);
+  --c-text-1: hsl(var(--hue-theme) 8% 18%);
+  --c-text-2: hsl(var(--hue-theme) 6% 42%);
+  --c-text-3: hsl(var(--hue-theme) 6% 68%);
+  --c-bg: hsl(var(--hue-theme) 0% 100%);
+  --c-bg-1: hsl(var(--hue-theme) 20% 98%);
+  --c-bg-2: hsl(var(--hue-theme) 12% 95%);
+  --c-bg-3: hsl(var(--hue-theme) 12% 91%);
+  --c-bg-soft: hsl(var(--hue-theme) 20% 20% / 8%);
+  --c-border: hsl(var(--hue-theme) 12% 90%);
+  --c-bg-a50: hsl(var(--hue-theme) 20% 98% / 50%);
+  --c-bg-a80: hsl(var(--hue-theme) 20% 98% / 82%);
+  --c-primary: hsl(var(--hue-theme) 92% 54%);
+  --c-primary-soft: hsl(var(--hue-theme) 95% 58% / 14%);
+  --c-accent: hsl(186deg 72% 46%);
+  --ld-bg-blur: var(--c-bg-a80);
+  --ld-bg-card: var(--c-bg);
+  --ld-bg-active: var(--c-bg);
+  --ld-shadow: hsl(var(--hue-theme) 20% 15% / 7%);
+  --c-success: #2f9e66;
+  --c-success-soft: rgb(47 158 102 / 14%);
+  --c-warning: #d9822b;
+  --c-warning-soft: rgb(217 130 43 / 14%);
+  --c-error: #d64545;
+  --c-error-soft: rgb(214 69 69 / 14%);
+
+  color-scheme: light;
+}
+
+.dark {
+  --c-text: hsl(var(--hue-theme) 0% 98%);
+  --c-text-1: hsl(var(--hue-theme) 8% 90%);
+  --c-text-2: hsl(var(--hue-theme) 6% 68%);
+  --c-text-3: hsl(var(--hue-theme) 6% 48%);
+  --c-bg: hsl(var(--hue-theme) 10% 8%);
+  --c-bg-1: hsl(var(--hue-theme) 10% 11%);
+  --c-bg-2: hsl(var(--hue-theme) 10% 15%);
+  --c-bg-3: hsl(var(--hue-theme) 10% 19%);
+  --c-bg-soft: hsl(var(--hue-theme) 80% 95% / 12%);
+  --c-border: hsl(var(--hue-theme) 10% 21%);
+  --c-bg-a50: hsl(var(--hue-theme) 10% 10% / 55%);
+  --c-bg-a80: hsl(var(--hue-theme) 10% 11% / 82%);
+  --c-primary: hsl(var(--hue-theme) 96% 70%);
+  --c-primary-soft: hsl(var(--hue-theme) 96% 64% / 20%);
+  --ld-bg-blur: var(--c-bg-a80);
+  --ld-bg-card: var(--c-bg-2);
+  --ld-bg-active: var(--c-primary-soft);
+  --ld-shadow: rgb(0 0 0 / 35%);
+
+  color-scheme: dark;
+}

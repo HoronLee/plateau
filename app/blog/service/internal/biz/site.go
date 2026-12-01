@@ -1,0 +1,159 @@
+package biz
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
+	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
+	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
+	corecrud "github.com/Servora-Kit/plateau/crud"
+	"github.com/Servora-Kit/plateau/security"
+)
+
+// SiteRepo manages global blog instance configuration and aggregate site counts.
+type SiteRepo interface {
+	GetSite(ctx context.Context, siteID string) (*blogsitev1.Site, error)
+	UpdateSite(ctx context.Context, siteID string, prepared *corecrud.PreparedUpdate[*blogsitev1.Site], newETag string) (*blogsitev1.Site, error)
+	CountPublicStats(ctx context.Context) (posts, categories, tags int64, err error)
+}
+
+// RoleRepo manages direct OpenFGA relations on the blog instance and individual posts.
+type RoleRepo interface {
+	ListDirectSiteRoles(ctx context.Context, siteID string) (map[string]blogauthv1.BlogRole, error)
+	SetDirectSiteRole(ctx context.Context, siteID, userID string, role blogauthv1.BlogRole) error
+	BindPostOwner(ctx context.Context, siteID, postID, ownerUserID string) error
+	UnbindPost(ctx context.Context, siteID, postID, ownerUserID string) error
+}
+
+// SiteUsecase manages global blog settings, minimal site role assignments, and public site metadata.
+type SiteUsecase struct {
+	siteID   string
+	siteRepo SiteRepo
+	profiles ProfileRepo
+	roles    RoleRepo
+}
+
+// NewSiteUsecase constructs SiteUsecase.
+func NewSiteUsecase(
+	cfg *blogconfpb.Blog,
+	siteRepo SiteRepo,
+	profiles ProfileRepo,
+	roles RoleRepo,
+) (*SiteUsecase, error) {
+	if siteRepo == nil || profiles == nil || roles == nil {
+		return nil, fmt.Errorf("blog site usecase: dependency is nil")
+	}
+	return &SiteUsecase{
+		siteID:   resolveSiteID(cfg),
+		siteRepo: siteRepo,
+		profiles: profiles,
+		roles:    roles,
+	}, nil
+}
+
+// DefaultSiteID returns the configured canonical site ID (defaulting to "default").
+func (uc *SiteUsecase) DefaultSiteID() string {
+	return uc.siteID
+}
+
+func (uc *SiteUsecase) validateTargetSite(name blogsitev1.SiteName) error {
+	if name.Site != uc.siteID {
+		return ErrNotFound
+	}
+	return nil
+}
+
+func (uc *SiteUsecase) GetSite(ctx context.Context, name blogsitev1.SiteName) (*blogsitev1.Site, error) {
+	if err := uc.validateTargetSite(name); err != nil {
+		return nil, err
+	}
+	return uc.siteRepo.GetSite(ctx, uc.siteID)
+}
+
+func (uc *SiteUsecase) UpdateSite(ctx context.Context, name blogsitev1.SiteName, prepared *corecrud.PreparedUpdate[*blogsitev1.Site]) (*blogsitev1.Site, error) {
+	if err := uc.validateTargetSite(name); err != nil {
+		return nil, err
+	}
+	res := prepared.Resource()
+	if slices.Contains(prepared.WriteMask().GetPaths(), blogsitev1.SiteFields.Title.String()) {
+		title := strings.TrimSpace(res.GetTitle())
+		if title == "" {
+			return nil, fmt.Errorf("%w: site title cannot be empty", ErrInvalidArgument)
+		}
+	}
+	newETag, err := NewETag()
+	if err != nil {
+		return nil, err
+	}
+	return uc.siteRepo.UpdateSite(ctx, uc.siteID, prepared, newETag)
+}
+
+func (uc *SiteUsecase) GetPublicSite(ctx context.Context) (*blogsitev1.GetPublicSiteResponse, error) {
+	site, err := uc.siteRepo.GetSite(ctx, uc.siteID)
+	if err != nil {
+		return nil, err
+	}
+	posts, categories, tags, err := uc.siteRepo.CountPublicStats(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &blogsitev1.GetPublicSiteResponse{
+		Site:               site,
+		PublishedPostCount: posts,
+		CategoryCount:      categories,
+		TagCount:           tags,
+	}, nil
+}
+
+func (uc *SiteUsecase) ListSiteUsers(ctx context.Context) ([]*blogsitev1.SiteUser, error) {
+	users, err := uc.profiles.ListAllSiteProfiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	roleMap, err := uc.roles.ListDirectSiteRoles(ctx, uc.siteID)
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
+	}
+	for _, u := range users {
+		if r, ok := roleMap[u.GetProfile().GetUserId()]; ok {
+			u.Role = r
+		} else {
+			u.Role = blogauthv1.BlogRole_BLOG_ROLE_READER
+		}
+	}
+	return users, nil
+}
+
+func (uc *SiteUsecase) UpdateSiteUserRole(ctx context.Context, actor security.Actor, targetUserID string, role blogauthv1.BlogRole) (*blogsitev1.SiteUser, error) {
+	targetID := strings.TrimSpace(targetUserID)
+	if targetID == "" {
+		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidArgument)
+	}
+	if actor.ID == targetID && role != blogauthv1.BlogRole_BLOG_ROLE_ADMIN {
+		return nil, ErrSelfDemotionForbidden
+	}
+
+	users, err := uc.profiles.ListAllSiteProfiles(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var target *blogsitev1.SiteUser
+	for _, u := range users {
+		if u.GetProfile().GetUserId() == targetID {
+			target = u
+			break
+		}
+	}
+	if target == nil {
+		return nil, ErrUserProfileNotFound
+	}
+
+	if err := uc.roles.SetDirectSiteRole(ctx, uc.siteID, targetID, role); err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
+	}
+	target.Role = role
+	return target, nil
+}

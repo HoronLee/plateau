@@ -1,0 +1,28 @@
+{
+  "id": "blog-service",
+  "name": "blog-service",
+  "title": "博客服务技术选型与 Roadmap",
+  "description": "完成单站多作者/出版物模式博客服务（app/blog）的技术选型与分阶段 Roadmap 规划",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": "plateau",
+  "priority": "P2",
+  "creator": "HoronLee",
+  "assignee": "HoronLee",
+  "createdAt": "2026-11-27",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "11-30-blog-phase1-mvp"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

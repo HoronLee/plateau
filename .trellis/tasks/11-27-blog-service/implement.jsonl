@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "平台总体规范索引与目录归属入口"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "核对 api/protos、app/、infra/ 与 manifests/ 目录规范"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "核对身份与业务领域所有权、生成与消费职责划分"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Go 微服务后端分层、布局、CRUD 与持久化规范入口"}
+{"file": ".trellis/spec/plateau/infra/openfga.md", "reason": "核对 OpenFGA 模块化模型与静态/动态元组分层规则"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "核对 OpenFGA 静态与动态 resource_id_field 授权语义"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "核对平台 Proto 资源命名、etag 与字段行为契约规范"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "前端 @servora/plateau-utils 请求客户端与 CRUD 辅助规范"}
+{"file": ".trellis/spec/admin/architecture.md", "reason": "核对平台管理后台与业务应用工作台的职责切分"}

@@ -1,0 +1,11 @@
+oidc_client:
+  issuer: "${IAM_PUBLIC_ORIGIN:https://iam.plateau.local}"
+  client_id: blog
+  client_secret: "${IAM_BLOG_CLIENT_SECRET}"
+  redirect_uri: "${BLOG_OIDC_REDIRECT_URI:https://blog.plateau.local/v1/blog/auth/callback}"
+  cookie_secret: "${BLOG_OIDC_COOKIE_SECRET}"
+  scopes:
+    - openid
+    - profile
+    - email
+  http_timeout: 5s
