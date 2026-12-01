@@ -27,7 +27,10 @@ func TestNewValidation(t *testing.T) {
 		{name: "nil"},
 		{name: "missing api url", cfg: &openfgaconfpb.OpenFGA{StoreId: proto.String(testStoreID)}},
 		{name: "missing store", cfg: &openfgaconfpb.OpenFGA{ApiUrl: proto.String("http://127.0.0.1")}},
+		{name: "empty store id without store name", cfg: &openfgaconfpb.OpenFGA{ApiUrl: proto.String("http://127.0.0.1"), StoreId: proto.String("")}},
+		{name: "whitespace store name", cfg: &openfgaconfpb.OpenFGA{ApiUrl: proto.String("http://127.0.0.1"), StoreName: "   "}},
 		{name: "token over HTTP", cfg: &openfgaconfpb.OpenFGA{ApiUrl: proto.String("http://openfga.example"), StoreId: proto.String(testStoreID), ApiToken: "secret-token"}},
+		{name: "token over HTTP with store name", cfg: &openfgaconfpb.OpenFGA{ApiUrl: proto.String("http://openfga.example"), StoreName: "plateau", ApiToken: "secret-token"}},
 		{name: "token without hostname", cfg: &openfgaconfpb.OpenFGA{ApiUrl: proto.String("https://:443"), StoreId: proto.String(testStoreID), ApiToken: "secret-token"}},
 	}
 	for _, test := range tests {
@@ -109,5 +112,182 @@ func TestNewLeavesEmptyModelUnset(t *testing.T) {
 	modelID, err := client.GetAuthorizationModelId()
 	if err != nil || modelID != "" {
 		t.Fatalf("modelID=%q error=%v", modelID, err)
+	}
+}
+
+func TestNewStoreIDTakesPrecedenceOverStoreNameWithoutNetwork(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { t.Fatal("constructor performed network request") }))
+	defer server.Close()
+	client, err := New(&openfgaconfpb.OpenFGA{
+		ApiUrl:    proto.String(server.URL),
+		StoreId:   proto.String(testStoreID),
+		StoreName: "plateau",
+		ModelId:   testModelID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeID, err := client.GetStoreId()
+	if err != nil || storeID != testStoreID {
+		t.Fatalf("storeID=%q error=%v", storeID, err)
+	}
+	modelID, err := client.GetAuthorizationModelId()
+	if err != nil || modelID != testModelID {
+		t.Fatalf("modelID=%q error=%v", modelID, err)
+	}
+}
+
+func TestNewDiscoversStoreAndLatestModelByStoreName(t *testing.T) {
+	var listCalls, modelCalls atomic.Int32
+	capturedCheck := make(chan string, 1)
+	server := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		if r.Header.Get("Authorization") != "Bearer secret-token" {
+			t.Errorf("unexpected authorization header: %q", r.Header.Get("Authorization"))
+		}
+		w.Header().Set("Content-Type", "application/json")
+		switch {
+		case r.Method == http.MethodGet && r.URL.Path == "/stores":
+			listCalls.Add(1)
+			if r.URL.Query().Get("name") != "plateau" {
+				t.Errorf("unexpected store name query: %q", r.URL.Query().Get("name"))
+			}
+			if r.URL.Query().Get("continuation_token") == "" {
+				_, _ = w.Write([]byte(`{"stores":[{"id":"01OTHER","name":"other"},{"id":"01DELETED","name":"plateau","deleted_at":"2026-01-01T00:00:00Z"}],"continuation_token":"page-2"}`))
+				return
+			}
+			_, _ = w.Write([]byte(`{"stores":[{"id":"` + testStoreID + `","name":"plateau"}],"continuation_token":""}`))
+		case r.Method == http.MethodGet && r.URL.Path == "/stores/"+testStoreID+"/authorization-models":
+			modelCalls.Add(1)
+			_, _ = w.Write([]byte(`{"authorization_models":[{"id":"` + testModelID + `","schema_version":"1.1","type_definitions":[]}]}`))
+		case r.Method == http.MethodPost && r.URL.Path == "/stores/"+testStoreID+"/check":
+			body, _ := io.ReadAll(r.Body)
+			capturedCheck <- string(body)
+			_, _ = w.Write([]byte(`{"allowed":true}`))
+		default:
+			t.Errorf("unexpected request: %s %s", r.Method, r.URL.String())
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	defer server.Close()
+
+	previousDefault := http.DefaultClient
+	http.DefaultClient = server.Client()
+	defer func() { http.DefaultClient = previousDefault }()
+
+	cfg := &openfgaconfpb.OpenFGA{
+		ApiUrl:    proto.String(server.URL),
+		StoreId:   proto.String(""),
+		StoreName: "plateau",
+		ApiToken:  "secret-token",
+	}
+	before := proto.Clone(cfg)
+
+	client, err := New(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if !proto.Equal(cfg, before) {
+		t.Fatal("input config was mutated")
+	}
+	if listCalls.Load() != 2 || modelCalls.Load() != 1 {
+		t.Fatalf("listCalls=%d modelCalls=%d", listCalls.Load(), modelCalls.Load())
+	}
+	storeID, err := client.GetStoreId()
+	if err != nil || storeID != testStoreID {
+		t.Fatalf("storeID=%q error=%v", storeID, err)
+	}
+	modelID, err := client.GetAuthorizationModelId()
+	if err != nil || modelID != testModelID {
+		t.Fatalf("modelID=%q error=%v", modelID, err)
+	}
+
+	resp, err := client.Check(context.Background()).Body(fgaclient.ClientCheckRequest{
+		User: "user:alice", Relation: "reader", Object: "document:doc-1",
+	}).Execute()
+	if err != nil || !resp.GetAllowed() {
+		t.Fatalf("allowed=%v error=%v", resp.GetAllowed(), err)
+	}
+	if body := <-capturedCheck; !strings.Contains(body, testModelID) {
+		t.Fatalf("check body missing discovered model ID: %s", body)
+	}
+}
+
+func TestNewDiscoversStoreOnlyWhenModelIDConfigured(t *testing.T) {
+	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if r.Method == http.MethodGet && r.URL.Path == "/stores" {
+			_, _ = w.Write([]byte(`{"stores":[{"id":"` + testStoreID + `","name":"plateau"}],"continuation_token":""}`))
+			return
+		}
+		t.Fatalf("unexpected request: %s %s", r.Method, r.URL.Path)
+	}))
+	defer server.Close()
+
+	client, err := New(&openfgaconfpb.OpenFGA{
+		ApiUrl:    proto.String(server.URL),
+		StoreName: "plateau",
+		ModelId:   testModelID,
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	storeID, err := client.GetStoreId()
+	if err != nil || storeID != testStoreID {
+		t.Fatalf("storeID=%q error=%v", storeID, err)
+	}
+	modelID, err := client.GetAuthorizationModelId()
+	if err != nil || modelID != testModelID {
+		t.Fatalf("modelID=%q error=%v", modelID, err)
+	}
+}
+
+func TestNewStoreNameDiscoveryErrors(t *testing.T) {
+	tests := []struct {
+		name    string
+		handler http.HandlerFunc
+		wantErr string
+	}{
+		{
+			name: "not found",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"stores":[],"continuation_token":""}`))
+			},
+			wantErr: "not found",
+		},
+		{
+			name: "multiple matches",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				_, _ = w.Write([]byte(`{"stores":[{"id":"01A","name":"plateau"},{"id":"01B","name":"plateau"}],"continuation_token":""}`))
+			},
+			wantErr: "multiple stores",
+		},
+		{
+			name: "no authorization model",
+			handler: func(w http.ResponseWriter, r *http.Request) {
+				w.Header().Set("Content-Type", "application/json")
+				if r.URL.Path == "/stores" {
+					_, _ = w.Write([]byte(`{"stores":[{"id":"` + testStoreID + `","name":"plateau"}],"continuation_token":""}`))
+					return
+				}
+				_, _ = w.Write([]byte(`{"authorization_models":[]}`))
+			},
+			wantErr: "no authorization model",
+		},
+	}
+
+	for _, tc := range tests {
+		t.Run(tc.name, func(t *testing.T) {
+			server := httptest.NewServer(tc.handler)
+			defer server.Close()
+			client, err := New(&openfgaconfpb.OpenFGA{
+				ApiUrl:    proto.String(server.URL),
+				StoreName: "plateau",
+			})
+			if err == nil || client != nil || !strings.Contains(err.Error(), tc.wantErr) {
+				t.Fatalf("client=%v err=%v, want substring %q", client, err, tc.wantErr)
+			}
+		})
 	}
 }

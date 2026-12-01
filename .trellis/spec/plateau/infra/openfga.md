@@ -2,7 +2,9 @@
 
 本包只将 Plateau 配置映射到官方 SDK client，不封装业务授权数据面。具体主体、资源、检查结果归 [AuthZ](../security/authZ.md)。
 
-[New](../../../../infra/openfga/client.go) 接收生成的 OpenFGA 配置并执行 Apply，将 api_url、store_id、model_id 传给 SDK。model_id 可留空，不能据此宣称已固定模型版本。构造不执行 model apply 或授权请求。
+[New](../../../../infra/openfga/client.go) 接收生成的 OpenFGA 配置并执行 Apply，将 api_url、store_id、model_id 传给 SDK。`store_id` 与 `store_name` 至少须配置一项：
+- 显式配置 `store_id` 时优先使用 `store_id`，构造期不发起任何网络请求，空 `model_id` 保持未设置（不能据此宣称已固定模型版本）。
+- 仅配置 `store_name`（未填 `store_id`）时，构造期会带 10s 超时分页调用 `ListStores` 按精确名称唯一匹配 Store（0 个或多个均 fail-fast），并在 `model_id` 留空时调用 `ReadLatestAuthorizationModel` 自动锁定当前最新模型版本（无模型时 fail-fast）；发现请求复用相同的 HTTPS / 禁重定向 / Bearer token 安全约束。构造仍不执行 model apply 或业务授权请求。
 
 配置 api_token 时要求合法 HTTPS URL、有效 hostname 且不含 userinfo；克隆 HTTP client 并禁用重定向，避免凭据随重定向泄漏。不修改全局默认 HTTP client，也不为了开发便利放宽带 token 的明文 URL。
 

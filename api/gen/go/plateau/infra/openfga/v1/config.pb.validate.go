@@ -60,6 +60,8 @@ func (m *OpenFGA) validate(all bool) error {
 
 	// no validation rules for ApiToken
 
+	// no validation rules for StoreName
+
 	if m.ApiUrl != nil {
 		// no validation rules for ApiUrl
 	}

@@ -18,9 +18,6 @@ func (m *OpenFGA) Apply() error {
 	if m.ApiUrl == nil {
 		return fmt.Errorf("api_url is required")
 	}
-	if m.StoreId == nil {
-		return fmt.Errorf("store_id is required")
-	}
 	if err := protovalidate.Validate(m, protovalidate.WithFilter(protovalidate.FilterFunc(func(current protoreflect.Message, _ protoreflect.Descriptor) bool {
 		return current.Interface() == m
 	}))); err != nil {

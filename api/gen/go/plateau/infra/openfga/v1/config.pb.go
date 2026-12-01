@@ -30,6 +30,7 @@ type OpenFGA struct {
 	StoreId       *string                `protobuf:"bytes,2,opt,name=store_id,json=storeId,proto3,oneof" json:"store_id,omitempty"`
 	ModelId       string                 `protobuf:"bytes,3,opt,name=model_id,json=modelId,proto3" json:"model_id,omitempty"`
 	ApiToken      string                 `protobuf:"bytes,4,opt,name=api_token,json=apiToken,proto3" json:"api_token,omitempty"`
+	StoreName     string                 `protobuf:"bytes,5,opt,name=store_name,json=storeName,proto3" json:"store_name,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -92,16 +93,26 @@ func (x *OpenFGA) GetApiToken() string {
 	return ""
 }
 
+func (x *OpenFGA) GetStoreName() string {
+	if x != nil {
+		return x.StoreName
+	}
+	return ""
+}
+
 var File_plateau_infra_openfga_v1_config_proto protoreflect.FileDescriptor
 
 const file_plateau_infra_openfga_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"%plateau/infra/openfga/v1/config.proto\x12\x18plateau.infra.openfga.v1\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"\xbc\x01\n" +
+	"%plateau/infra/openfga/v1/config.proto\x12\x18plateau.infra.openfga.v1\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"\xe5\x02\n" +
 	"\aOpenFGA\x12+\n" +
-	"\aapi_url\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\x06apiUrl\x88\x01\x01\x12-\n" +
-	"\bstore_id\x18\x02 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x01R\astoreId\x88\x01\x01\x12\x19\n" +
+	"\aapi_url\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\x06apiUrl\x88\x01\x01\x12\x1e\n" +
+	"\bstore_id\x18\x02 \x01(\tH\x01R\astoreId\x88\x01\x01\x12\x19\n" +
 	"\bmodel_id\x18\x03 \x01(\tR\amodelId\x12\x1b\n" +
-	"\tapi_token\x18\x04 \x01(\tR\bapiToken:\x04\x80\xce\x18\x01B\n" +
+	"\tapi_token\x18\x04 \x01(\tR\bapiToken\x12\x1d\n" +
+	"\n" +
+	"store_name\x18\x05 \x01(\tR\tstoreName:\x9c\x01\xbaH\x94\x01\x1a\x91\x01\n" +
+	"\x1dopenfga.store_target_required\x12\"store_id or store_name is required\x1aL(has(this.store_id) && size(this.store_id) > 0) || size(this.store_name) > 0\x80\xce\x18\x01B\n" +
 	"\n" +
 	"\b_api_urlB\v\n" +
 	"\t_store_idBRZPgithub.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1;openfgaconfpbb\x06proto3"
