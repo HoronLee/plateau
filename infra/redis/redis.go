@@ -7,11 +7,13 @@ import (
 	"errors"
 	"fmt"
 	"net"
+	"strings"
 	"time"
 
 	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
 	svrtls "github.com/Servora-Kit/servora/security/tls"
 	goredis "github.com/redis/go-redis/v9"
+	"google.golang.org/protobuf/proto"
 )
 
 type Config struct {
@@ -30,6 +32,7 @@ func configFromProto(cfg *redispb.Redis) (*Config, error) {
 	if cfg == nil {
 		return nil, nil
 	}
+	cfg = proto.Clone(cfg).(*redispb.Redis)
 	if err := cfg.Apply(); err != nil {
 		return nil, fmt.Errorf("redis: config: %w", err)
 	}
@@ -59,6 +62,19 @@ func configFromProto(cfg *redispb.Redis) (*Config, error) {
 	}
 	config.TLSConfig = tlsConfig
 	return config, nil
+}
+
+// NewOptional constructs an optional Redis client from the shared Redis configuration.
+//
+// Return semantics:
+//   - (nil, nil, nil) — Redis is not configured (cfg nil or blank addr).
+//   - (nil, nil, err) — invalid configuration or connection failure.
+//   - (client, cleanup, nil) — connected successfully; caller invokes cleanup on shutdown.
+func NewOptional(cfg *redispb.Redis) (*goredis.Client, func(), error) {
+	if cfg == nil || strings.TrimSpace(cfg.GetAddr()) == "" {
+		return nil, nil, nil
+	}
+	return New(cfg)
 }
 
 // New creates a Redis client from the shared Redis configuration, verifies the connection, and returns cleanup.

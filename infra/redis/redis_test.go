@@ -7,8 +7,30 @@ import (
 
 	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
 	tlspb "github.com/Servora-Kit/servora/api/gen/go/servora/security/tls/v1"
+	"github.com/alicebob/miniredis/v2"
 	"google.golang.org/protobuf/types/known/durationpb"
 )
+
+func TestNewOptionalNilOrBlankAddr(t *testing.T) {
+	t.Parallel()
+
+	client, cleanup, err := NewOptional(nil)
+	if err != nil || client != nil || cleanup != nil {
+		t.Fatalf("NewOptional(nil) = (%v, %t, %v), want (nil, false, nil)", client, cleanup != nil, err)
+	}
+
+	client, cleanup, err = NewOptional(&redispb.Redis{Addr: "   "})
+	if err != nil || client != nil || cleanup != nil {
+		t.Fatalf("NewOptional(blank) = (%v, %t, %v), want (nil, false, nil)", client, cleanup != nil, err)
+	}
+
+	mr := miniredis.RunT(t)
+	client, cleanup, err = NewOptional(&redispb.Redis{Addr: mr.Addr()})
+	if err != nil || client == nil || cleanup == nil {
+		t.Fatalf("NewOptional(miniredis) = (%v, %t, %v), want connected client", client, cleanup != nil, err)
+	}
+	cleanup()
+}
 
 func TestConfigFromProtoPlaintext(t *testing.T) {
 	t.Parallel()

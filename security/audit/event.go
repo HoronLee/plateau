@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net"
 	"net/http"
 	"strings"
 	"time"
@@ -13,11 +12,8 @@ import (
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	kratos "github.com/go-kratos/kratos/v3"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
-	"github.com/go-kratos/kratos/v3/transport"
-	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/google/uuid"
 	"go.opentelemetry.io/otel/trace"
-	"google.golang.org/grpc/peer"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
 )
@@ -170,18 +166,12 @@ func WithPartitionKey(key string) EventOption {
 // *http.Request (useful for non-Kratos HTTP handlers such as OIDC endpoints).
 func WithHTTPRequest(r *http.Request) EventOption {
 	return func(e *cloudevents.Event) {
-		if r == nil {
-			return
-		}
-		if reqID := strings.TrimSpace(r.Header.Get("X-Request-Id")); reqID != "" {
+		reqID, ip, ua := security.ClientMetaFromHTTPRequest(r)
+		if reqID != "" {
 			e.SetExtension(ExtRequestID, reqID)
 		}
-		if ua := strings.TrimSpace(r.UserAgent()); ua != "" {
+		if ua != "" {
 			e.SetExtension(ExtUserAgent, ua)
-		}
-		ip := forwardedIP(r.Header.Get("X-Forwarded-For"), r.Header.Get("X-Real-Ip"))
-		if ip == "" {
-			ip = stripPort(r.RemoteAddr)
 		}
 		if ip != "" {
 			e.SetExtension(ExtClientIP, ip)
@@ -296,40 +286,5 @@ func extractErrorInfo(err error) (code, safeMsg string) {
 }
 
 func extractClientMeta(ctx context.Context) (requestID, clientIP, userAgent string) {
-	if tr, ok := transport.FromServerContext(ctx); ok && tr != nil {
-		if hdr := tr.RequestHeader(); hdr != nil {
-			requestID = strings.TrimSpace(hdr.Get("X-Request-Id"))
-			userAgent = strings.TrimSpace(hdr.Get("User-Agent"))
-			clientIP = forwardedIP(hdr.Get("X-Forwarded-For"), hdr.Get("X-Real-Ip"))
-		}
-		if clientIP == "" {
-			if ht, isHTTP := tr.(khttp.Transporter); isHTTP && ht.Request() != nil {
-				clientIP = stripPort(ht.Request().RemoteAddr)
-			}
-		}
-	}
-	if clientIP == "" {
-		if p, ok := peer.FromContext(ctx); ok && p != nil && p.Addr != nil {
-			clientIP = stripPort(p.Addr.String())
-		}
-	}
-	return requestID, clientIP, userAgent
-}
-
-func forwardedIP(xff, xri string) string {
-	if xff != "" {
-		first, _, _ := strings.Cut(xff, ",")
-		if ip := stripPort(first); ip != "" {
-			return ip
-		}
-	}
-	return stripPort(xri)
-}
-
-func stripPort(addr string) string {
-	addr = strings.TrimSpace(addr)
-	if host, _, err := net.SplitHostPort(addr); err == nil {
-		return host
-	}
-	return addr
+	return security.ClientMetaFromContext(ctx)
 }
