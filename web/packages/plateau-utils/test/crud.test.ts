@@ -3,18 +3,29 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import {
   advancePager,
+  applyCursorPage,
   applyPager,
   buildFilter,
   buildOrderBy,
+  buildUpdatePatch,
+  createCursorPagination,
+  currentCursorToken,
+  enumFilterValue,
   type FilterOperator,
   type FilterValue,
   filterContains,
   filterPrefix,
   filterSuffix,
   firstPage,
+  hasNextCursorPage,
+  hasPrevCursorPage,
   makeUpdateMask,
+  nextCursorPage,
+  parseTotalSize,
+  prevCursorPage,
   ResourceNameError,
   rawFilterValue,
+  resetCursorPagination,
 } from "@servora/plateau-utils/crud";
 import { UserName, UserResourceType } from "./fixtures/example.crud.ts";
 
@@ -235,4 +246,132 @@ test("generated UserName matches the shared Go/TypeScript vectors", () => {
   for (const parts of nameVectors.invalidParts) {
     assert.throws(() => UserName.format(parts), ResourceNameError);
   }
+});
+
+test("buildUpdatePatch diffs fields and omits clearable empty values from body", () => {
+  const updateFields = {
+    title: "title",
+    summary: "summary",
+    coverUri: "cover_uri",
+    tags: "tags",
+    socialLinks: "social_links",
+  } as const;
+
+  const initial = {
+    title: "Original",
+    summary: "Keep me?",
+    coverUri: "",
+    tags: ["tags/a", "tags/b"],
+    socialLinks: [{ label: "GitHub", uri: "https://github.com/a" }],
+  };
+
+  const unchanged = buildUpdatePatch(
+    updateFields,
+    initial,
+    {
+      title: "Original",
+      summary: "Keep me?",
+      coverUri: null,
+      tags: ["tags/a", "tags/b"],
+      socialLinks: [{ label: "GitHub", uri: "https://github.com/a" }],
+    },
+    { clearableFields: ["summary", "coverUri"] },
+  );
+  assert.equal(unchanged.hasChanges, false);
+  assert.equal(unchanged.updateMask, "");
+  assert.deepEqual(unchanged.body, {});
+
+  const changed = buildUpdatePatch(
+    updateFields,
+    initial,
+    {
+      title: "Updated",
+      summary: "",
+      coverUri: "",
+      tags: ["tags/a", "tags/c"],
+      socialLinks: [{ label: "GitHub", uri: "https://github.com/a" }],
+    },
+    { clearableFields: ["summary", "coverUri"] },
+  );
+  assert.equal(changed.hasChanges, true);
+  assert.equal(changed.updateMask, "title,summary,tags");
+  assert.deepEqual(changed.body, {
+    title: "Updated",
+    tags: ["tags/a", "tags/c"],
+  });
+  assert.equal(Object.hasOwn(changed.body, "summary"), false);
+
+  assert.throws(
+    () =>
+      buildUpdatePatch(
+        updateFields,
+        initial,
+        { title: "x" },
+        { clearableFields: ["unknown" as "title"] },
+      ),
+    /unknown clearable field/,
+  );
+});
+
+test("enumFilterValue builds typed raw filter tokens", () => {
+  type DemoStatus = "DEMO_STATUS_DRAFT" | "DEMO_STATUS_PUBLISHED";
+  const status: DemoStatus = "DEMO_STATUS_PUBLISHED";
+  assert.equal(
+    buildFilter(fields, {
+      field: "tenant_plan",
+      operator: "=",
+      value: enumFilterValue<DemoStatus>(status),
+    }),
+    "tenant_plan = DEMO_STATUS_PUBLISHED",
+  );
+});
+
+test("cursor pagination supports forward/back navigation and empty-page fallback", () => {
+  assert.equal(parseTotalSize("42"), 42);
+  assert.equal(parseTotalSize(12.9), 12);
+  assert.equal(parseTotalSize(7n), 7);
+  assert.equal(parseTotalSize("-5"), 0);
+  assert.equal(parseTotalSize(undefined), 0);
+
+  let state = createCursorPagination(10);
+  assert.equal(currentCursorToken(state), undefined);
+  assert.equal(hasPrevCursorPage(state), false);
+  assert.equal(hasNextCursorPage(state), false);
+  assert.equal(prevCursorPage(state), null);
+  assert.equal(nextCursorPage(state), null);
+
+  let applied = applyCursorPage(state, {
+    itemCount: 10,
+    nextPageToken: "tok-page-2",
+    totalSize: "25",
+  });
+  assert.equal(applied.fallbackToPreviousPage, false);
+  state = applied.state;
+  assert.equal(state.totalSize, 25);
+  assert.equal(hasNextCursorPage(state), true);
+
+  const page2 = nextCursorPage(state);
+  assert.ok(page2);
+  state = page2;
+  assert.equal(state.currentPageIndex, 1);
+  assert.equal(currentCursorToken(state), "tok-page-2");
+  assert.equal(hasPrevCursorPage(state), true);
+
+  // Deleting last item on page 2 triggers rollback to page 1.
+  applied = applyCursorPage(state, {
+    itemCount: 0,
+    nextPageToken: "",
+    totalSize: "10",
+  });
+  assert.equal(applied.fallbackToPreviousPage, true);
+  state = applied.state;
+  assert.equal(state.currentPageIndex, 0);
+  assert.equal(currentCursorToken(state), undefined);
+  assert.deepEqual(state.cursorStack, [""]);
+
+  // Reset restores clean first page with preserved or overridden pageSize.
+  const reset = resetCursorPagination(state, 50);
+  assert.equal(reset.pageSize, 50);
+  assert.equal(reset.totalSize, 0);
+  assert.equal(reset.currentPageIndex, 0);
 });

@@ -15,12 +15,8 @@ import {
   AdminUserErrorReason,
   isAdminUserErrorReason,
 } from '@plateau/api/plateau/admin/user/v1/user.errors';
-import { isCrudErrorReason } from '@servora/plateau-utils/error-reasons/plateau/crud/v1/errors';
-import {
-  isSecurityErrorReason,
-  SecurityErrorReason,
-} from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
-import { ApiError, parseKratosErrorBody } from '@servora/proto-utils/errors';
+import { classifyApiError } from '@servora/plateau-utils/client';
+import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
 
 export type AdminErrorAction =
   | 'create'
@@ -76,7 +72,6 @@ function baseResult(
 
 function resolveKnownReason(
   reason: string | undefined,
-  httpStatus: number | undefined,
   action: AdminErrorAction,
 ): null | ResolvedAdminError {
   if (isAdminUserErrorReason(reason)) {
@@ -285,45 +280,6 @@ function resolveKnownReason(
     }
   }
 
-  if (isSecurityErrorReason(reason)) {
-    switch (reason) {
-      case SecurityErrorReason.SECURITY_ERROR_REASON_INVALID_ARGUMENT: {
-        return baseResult(
-          'invalid_argument',
-          '提交的参数格式不符合要求，请检查输入项',
-        );
-      }
-      case SecurityErrorReason.SECURITY_ERROR_REASON_PERMISSION_DENIED: {
-        return baseResult('forbidden', '当前账号缺少执行该操作的权限');
-      }
-      case SecurityErrorReason.SECURITY_ERROR_REASON_UNAUTHENTICATED: {
-        return baseResult('unauthenticated', '管理会话已过期，请重新登录', {
-          preserveSession: false,
-        });
-      }
-      case SecurityErrorReason.SECURITY_ERROR_REASON_UNAVAILABLE: {
-        return baseResult(
-          'unavailable',
-          '下游身份或权限服务暂时不可用，当前管理会话仍有效，请稍后重试',
-        );
-      }
-      default: {
-        break;
-      }
-    }
-  }
-
-  if (isCrudErrorReason(reason) || reason === 'INVALID_ARGUMENT') {
-    return baseResult(
-      'invalid_argument',
-      '提交的参数格式不符合要求，请检查输入项',
-    );
-  }
-
-  if (reason === 'GATEWAY_TIMEOUT' || httpStatus === 504) {
-    return baseResult('timeout', '请求超时，请检查服务响应后重试');
-  }
-
   return null;
 }
 
@@ -331,11 +287,9 @@ export function resolveAdminApiError(
   error: unknown,
   action: AdminErrorAction = 'default',
 ): ResolvedAdminError {
-  if (!(error instanceof ApiError)) {
-    return baseResult('unknown', '服务处理异常，请稍后重试');
-  }
+  const info = classifyApiError(error);
 
-  switch (error.kind) {
+  switch (info.kind) {
     case 'cancelled': {
       return baseResult('cancelled', '', { silent: true });
     }
@@ -348,18 +302,55 @@ export function resolveAdminApiError(
     case 'timeout': {
       return baseResult('timeout', '请求超时，请检查服务响应后重试');
     }
+    case 'unknown': {
+      return baseResult('unknown', '服务处理异常，请稍后重试');
+    }
     case 'http': {
-      const kratos = parseKratosErrorBody(error.responseBody);
-      const matched = resolveKnownReason(
-        kratos?.reason,
-        error.httpStatus,
-        action,
-      );
+      const matched = resolveKnownReason(info.reason, action);
       if (matched) {
         return matched;
       }
 
-      switch (error.httpStatus) {
+      if (info.securityReason) {
+        switch (info.securityReason) {
+          case SecurityErrorReason.SECURITY_ERROR_REASON_INVALID_ARGUMENT: {
+            return baseResult(
+              'invalid_argument',
+              '提交的参数格式不符合要求，请检查输入项',
+            );
+          }
+          case SecurityErrorReason.SECURITY_ERROR_REASON_PERMISSION_DENIED: {
+            return baseResult('forbidden', '当前账号缺少执行该操作的权限');
+          }
+          case SecurityErrorReason.SECURITY_ERROR_REASON_UNAUTHENTICATED: {
+            return baseResult('unauthenticated', '管理会话已过期，请重新登录', {
+              preserveSession: false,
+            });
+          }
+          case SecurityErrorReason.SECURITY_ERROR_REASON_UNAVAILABLE: {
+            return baseResult(
+              'unavailable',
+              '下游身份或权限服务暂时不可用，当前管理会话仍有效，请稍后重试',
+            );
+          }
+          default: {
+            break;
+          }
+        }
+      }
+
+      if (info.isCrudError || info.reason === 'INVALID_ARGUMENT') {
+        return baseResult(
+          'invalid_argument',
+          '提交的参数格式不符合要求，请检查输入项',
+        );
+      }
+
+      if (info.isTimeout) {
+        return baseResult('timeout', '请求超时，请检查服务响应后重试');
+      }
+
+      switch (info.httpStatus) {
         case 400:
         case 415: {
           return baseResult(

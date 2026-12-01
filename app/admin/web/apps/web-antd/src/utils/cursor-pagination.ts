@@ -1,19 +1,16 @@
-export interface CursorPaginationState {
-  currentPageIndex: number;
-  cursorStack: string[];
-  nextPageToken: string;
-  pageSize: number;
-  totalSize: number;
-}
+import type { CursorPaginationState } from '@servora/plateau-utils/crud';
+
+import {
+  applyCursorPage,
+  createCursorPagination,
+  nextCursorPage,
+  prevCursorPage,
+} from '@servora/plateau-utils/crud';
+
+export type { CursorPaginationState };
 
 export function createInitialCursorState(pageSize = 20): CursorPaginationState {
-  return {
-    currentPageIndex: 0,
-    cursorStack: [''],
-    nextPageToken: '',
-    pageSize,
-    totalSize: 0,
-  };
+  return createCursorPagination(pageSize);
 }
 
 export function applyCursorPageResult(
@@ -22,62 +19,23 @@ export function applyCursorPageResult(
   nextPageToken: string | undefined,
   totalSize: string | undefined,
 ): { fallbackToPreviousPage: boolean; state: CursorPaginationState } {
-  const parsedTotal = Number.parseInt(totalSize ?? '0', 10);
-  const safeTotal =
-    Number.isFinite(parsedTotal) && parsedTotal >= 0 ? parsedTotal : 0;
-
-  if (itemsCount === 0 && state.currentPageIndex > 0) {
-    const prevIndex = state.currentPageIndex - 1;
-    return {
-      fallbackToPreviousPage: true,
-      state: {
-        ...state,
-        currentPageIndex: prevIndex,
-        cursorStack: state.cursorStack.slice(0, prevIndex + 1),
-        nextPageToken: '',
-        totalSize: safeTotal,
-      },
-    };
-  }
-
-  return {
-    fallbackToPreviousPage: false,
-    state: {
-      ...state,
-      nextPageToken: nextPageToken ?? '',
-      totalSize: safeTotal,
-    },
-  };
+  return applyCursorPage(state, {
+    itemCount: itemsCount,
+    nextPageToken,
+    totalSize,
+  });
 }
 
 export function stepCursorNext(
   state: CursorPaginationState,
 ): CursorPaginationState | null {
-  if (!state.nextPageToken) {
-    return null;
-  }
-  const nextIndex = state.currentPageIndex + 1;
-  const nextStack = state.cursorStack.slice(0, nextIndex);
-  nextStack.push(state.nextPageToken);
-  return {
-    ...state,
-    currentPageIndex: nextIndex,
-    cursorStack: nextStack,
-    nextPageToken: '',
-  };
+  return nextCursorPage(state);
 }
 
 export function stepCursorPrev(
   state: CursorPaginationState,
 ): CursorPaginationState | null {
-  if (state.currentPageIndex <= 0) {
-    return null;
-  }
-  return {
-    ...state,
-    currentPageIndex: state.currentPageIndex - 1,
-    nextPageToken: '',
-  };
+  return prevCursorPage(state);
 }
 
 export function isLoopbackHost(hostname: string): boolean {

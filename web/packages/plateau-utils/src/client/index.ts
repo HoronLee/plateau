@@ -8,6 +8,11 @@ import type {
   TransportMeta,
 } from "./types.js";
 
+export { classifyApiError } from "./errors.js";
+export type {
+  ClassifiedApiError,
+  ClassifiedApiErrorKind,
+} from "./errors.js";
 export { createHttpClient } from "./http.js";
 export type {
   HttpClient,

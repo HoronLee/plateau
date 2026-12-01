@@ -8,4 +8,11 @@
 
 `createTransport` 为 unary 调用设置 `Accept: application/json`；对所有非安全方法（非 `GET`/`HEAD`，含无请求体的 `POST`/`DELETE`）始终设置 `Content-Type: application/json`，并将同一 `AbortSignal` 传给 HTTP、SSE 和 WebSocket。
 
+`./client` 同时导出无 UI 文案的 `classifyApiError(error)`，统一聚合 `ApiError` 传输分类（支持跨独立 workspace / 跨 Realm 的结构化实例识别）、`parseKratosErrorBody` 解析以及 `CrudErrorReason` / `SecurityErrorReason` 类型守卫，应用层只需叠加自身领域的 `*.errors` 守卫与本地化提示文案。
+
+`./crud` 除基础 `makeUpdateMask`、`buildFilter`、`buildOrderBy`、`Pager` 外，还提供：
+- `buildUpdatePatch(fields, initial, current, { clearableFields })`：基于生成的 `*UpdateFields` 对比初始快照与当前表单（支持数组与普通对象深比较），仅输出发生变更的最小 payload 与有序 `updateMask`；位于 `clearableFields` 中的空字符串 / `null` 保留在 `updateMask` 中并从请求体省略，与后端 `entcrud.ClearHelper` 语义精准对齐。
+- `enumFilterValue<T>(value)`：编译期受 Proto 枚举联合类型约束的过滤值助手。
+- `CursorPaginationState` 双向游标分页状态机（`createCursorPagination`、`currentCursorToken`、`hasPrevCursorPage`、`hasNextCursorPage`、`applyCursorPage`、`nextCursorPage`、`prevCursorPage`、`resetCursorPagination`）与 `parseTotalSize`，内置末页删空自动回退上一页能力。
+
 选择共享 client 前确认应用的运行时、代理和既有 adapter；生成 API 和错误 sidecar 的来源规则见 [API 生成规范](../../api/proto/generation.md)，应用不手写同名契约。
