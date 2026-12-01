@@ -162,7 +162,7 @@ just init
 ### 2. 一键启动全栈开发环境
 
 ```bash
-# 打开交互式 TUI：自动拉起 Docker 中间件、生成本地 OIDC 密钥、同步 OpenFGA 模型与服务元组，并按探针顺序启动全部后端（air 热重载）与前端
+# 打开交互式 TUI：自动拉起 Docker 中间件、生成本地 OIDC 密钥、同步 OpenFGA 模型与服务元组，并按探针顺序启动全部后端（直接构建运行，单服务热重载用 just service::<name>::dev）与前端
 just dev
 ```
 
@@ -231,8 +231,10 @@ plateau/
 ├── infra/                   # 共享基础设施封装（openfga、clickhouse、kafka、redis、cache、entgo、gorm）
 ├── transport/               # 平台传输扩展（Kafka 批消费 Server、Streamable HTTP MCP Server、跨服务错误映射）
 ├── web/packages/plateau-utils/ # 统一前端工具包（@servora/plateau-utils：client / crud / error-reasons）
-├── manifests/               # OpenFGA 模型、初始化脚本与网关/可观测配置
+├── manifests/               # OpenFGA 模型、初始化脚本与本地网关/可观测配置
+├── deploy/                  # 框架级 Dockerfile、自托管生产 Compose 与 k3s Kustomize 基础骨架
 ├── just/                    # 共享 Just 任务与服务注册表
+├── docker-compose.yaml      # 共享基础设施与可观测编排（开发端口与 Mailpit 位于 docker-compose.override.yaml）
 ├── process-compose.yaml     # 本地全栈进程编排与内置 SSE MCP Server 配置
 └── docs/                    # 平台能力与服务专题文档
 ```

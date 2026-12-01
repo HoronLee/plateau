@@ -32,7 +32,8 @@
 - `transport/` 平台传输扩展：`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
 - `web/packages/plateau-utils/` 平台统一前端工具包 `@servora/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
 - `just/` 平台共享 Just settings、registry 与 service 实现
-- `manifests/` 部署资源文件（`scripts/`、`openfga/`、`otel/`、`traefik/`）
+- `manifests/` 部署与初始化资源文件（`scripts/`、`openfga/`、`otel/`、`traefik/`）
+- `deploy/` 容器化构建与部署编排（`docker/` 框架级多阶段 Dockerfile、`compose/` 自托管生产 Compose、`k3s/` 原生 Kustomize 基础骨架）
 - `docs/adr/` 架构决策记录
 - `justfile` 项目级 Just 命令入口
 - `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、step、process-compose、prek、node、pnpm、air）；Go 版本以 `go.mod` 为准
@@ -47,8 +48,9 @@
 - `go.mod`、`go.sum` 统一管理平台根代码、`api/gen/go` 与各服务 Go 后端的依赖
 - 生产构建统一执行 `CGO_ENABLED=0` 门禁（三处一致：`just/service.just` `_build` 默认值、`prek.toml` `pre-push` `go-build-nocgo`、`.github/workflows/ci.yml` `go` 任务）；`just test` 保持默认 CGO 环境以支持 `-race` 与测试专用 `mattn/go-sqlite3`
 - 跨仓源码联调（如与 Servora）可在本地共同父目录自建 `go.work` / `pnpm-workspace.yaml`，不提交到仓库；父级 pnpm workspace 需排除 `plateau/app/admin/web`。仓库门禁以 `GOWORK=off` 的独立检查为准，联调通过不代表门禁通过
-- `docker-compose.yaml` 本地基础设施编排
-- `process-compose.yaml` 本地全栈进程编排（REST `:18090`，内置 SSE MCP `:18091`）
+- `docker-compose.yaml` 共享基础设施与可观测编排（不含 `mailpit` 与开发宿主机端口）
+- `docker-compose.override.yaml` 本地开发叠加层（宿主机 `127.0.0.1` 端口、`mailpit`、OpenFGA Playground 与开发态 Traefik；显式 `-f` 生产组合不会加载）
+- `process-compose.yaml` 本地全栈开发进程编排（Go 后端经 `just service::<name>::run` 直接构建运行，REST `:18090`，内置 SSE MCP `:18091`）
 - `.mcp.json` 项目级 MCP 服务声明（含 `process-compose` SSE 接入）
 
 ## 命令
@@ -58,7 +60,7 @@ just init              # mise install + prek install + 依赖安装 + 本地开�
 just tls-gen           # 幂等生成本地根证书与 *.plateau.localhost 证书（compose-up 自动调用）
 just tls-install       # 将本地开发根证书安装至系统信任库
 just tls-remove        # 从系统信任库卸载本地开发根证书并清理证书文件
-just dev               # process-compose TUI 全栈启动（含 compose-up、keygen、openfga-setup 与 5 个应用）
+just dev               # process-compose TUI 全栈启动（含 compose-up、keygen、openfga-setup 与全部 7 个前后端应用；Go 走 run 直接运行）
 just dev-up            # 后台守护模式启动全栈开发环境
 just dev-down          # 停止本地应用进程（保留 Docker 中间件容器）
 just gen

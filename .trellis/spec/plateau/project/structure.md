@@ -23,8 +23,9 @@
 - `pnpm-workspace.yaml`、`pnpm-lock.yaml`：根依赖 workspace 和共享锁文件；独立第三方 workspace 保留自己的依赖边界。
 - `buf.yaml`：单一模块（`buf.build/servora/plateau`）、依赖、lint 和 breaking 配置；`buf.go.gen.yaml`、`buf.typescript.gen.yaml`、`buf.openapi.gen.yaml`：仓库根级统一生成模板（Go、TS 与各服务 OpenAPI）。`buf.es.gen.yaml` 当前停用，只作参考。
 - `go.mod`、`go.sum`：统一管理共享代码与所有服务后端；父级 `go.work` 仅用于本机跨仓联调，仓库不跟踪它。
-- `docker-compose.yaml`：本地基础设施编排。
-- `process-compose.yaml`：本地全栈开发进程拓扑、健康探针与内置 SSE MCP Server 配置；项目级 MCP 客户端配置位于 `.mcp.json`。
+- `docker-compose.yaml`、`docker-compose.override.yaml`：共享基础设施/可观测编排与本地开发叠加层（开发端口、`mailpit` 与开发态 Traefik 仅留在 `override`）。
+- `deploy/`：容器化构建与自托管部署资源（`docker/` 按框架参数化的多阶段 Dockerfile、`compose/` 自托管生产叠层与网关配置、`k3s/` 原生 Kustomize 基础骨架）。
+- `process-compose.yaml`：本地全栈开发进程拓扑（按 `namespace` 分组、Go 走 `run`、`shutdown` 优雅停机）、健康探针与内置 SSE MCP Server 配置；项目级 MCP 客户端配置位于 `.mcp.json`。
 - `.trellis/`：规范、任务和工作记录；应用 spec 按 `spec/<应用>/{index,architecture,frontend,backend}.md` 及实际专题组织，文件按需建立，规则见 [规范索引](../../index.md)。一个应用 package 可以同时包含 Go 与前端源码，不要求等同单个 Go/Node 包。
 
 ## 新增目录时检查

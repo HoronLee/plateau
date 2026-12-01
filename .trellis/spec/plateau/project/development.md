@@ -19,7 +19,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `just init` | 依次执行 `mise install`、`prek install`、根 `pnpm install --frozen-lockfile` 与 `just web::install`（`app/admin/web`），完成工具链、Git 钩子及全部前端依赖准备 |
-| `just dev`／`dev-up`／`dev-down` | 通过 `process-compose`（REST `:18090`、SSE MCP `127.0.0.1:18091`）编排 `compose-up`、`iam-keygen`、`openfga-setup` 与 5 个前后端进程；`dev-down` 仅停止本地应用进程并保留 Docker 容器 |
+| `just dev`／`dev-up`／`dev-down` | 通过 `process-compose`（REST `:18090`、SSE MCP `127.0.0.1:18091`）编排 `compose-up --wait`、`iam-keygen`、`openfga-setup` 与全部 7 个前后端进程（Go 后端调用 `just service::<name>::run` 直接构建并 `exec` 运行，单服务 `just service::<name>::dev` 保留 `air`）；`dev-down` 仅停止本地应用进程并保留 Docker 容器 |
 | `just gen` | 根 API 生成后执行各服务 OpenAPI、Wire、Ent；修改 Proto 后使用（沿用当前 Go 环境，支持父级 `go.work` 联调） |
 | `just gen-check` | 在 `GOWORK=off` 下运行 `just gen`，并对生成路径校验 `git diff --exit-code` 与未跟踪文件 |
 | `just wire` | 各服务 Wire 装配刷新 |
@@ -41,6 +41,8 @@
 - 所有 protoc 插件（含 Plateau AuthN/AuthZ/Audit/CRUD 与 Servora 插件）及 Wire/Ent 均在根 `go.mod` 的 `tool` 块声明并通过 `go tool` 执行；不再使用 `just plugin`/`just cli` 安装，Servora 插件版本随 `go.mod` 中的 `github.com/Servora-Kit/servora` 同步。生成路径与入口详见 [generation](../../api/proto/generation.md)。
 - 依赖与工具版本由 Renovate 跟踪更新。
 - 根 justfile 启用了 `set export` 与 `set dotenv-override`：所有 Just 变量都会导出给 recipe 及其子进程，读取外部环境变量的 Just 变量不能与服务配置、测试使用的环境变量同名，否则空默认值会覆盖配置里的 `${VAR:默认值}`；支持自定义 `ENV_FILE` 的 recipe 在嵌套调用 `just` 时须显式透传 `--dotenv-path "{{ ENV_FILE }}"`，防止子 `just` 重新加载默认 `.env` 覆盖目标文件变量。
+- Kratos `WithResolveActualTypes(true)` 在展开字符串中的 `${VAR:default}` 时，若结果可解析为 bool/int 会替换整个标量类型；因此 YAML 字符串数组（如 `registry.consul.tags`）不得使用默认值为 bool/int 的子串占位符。
+- Compose 分层：`docker-compose.yaml` 仅保留共享基础设施与可观测性（锁定明确版本、不含 `mailpit`、不暴露宿主机开发端口）；开发端口、`mailpit`、OpenFGA Playground 与开发态 Traefik 位于 `docker-compose.override.yaml`（不传 `-f` 时自动合并，保障 CI 与 `just compose-up` 零破坏兼容；显式 `-f docker-compose.yaml -f deploy/compose/docker-compose.prod.yaml` 不加载 `override`）。`scratch` 镜像（如 `openobserve`）不配 `CMD-SHELL` `healthcheck`；无下游 `service_completed_successfully` 依赖的一次性初始化容器（如 `kafka-provision`）在 `--wait` 后通过 `docker compose run --rm --no-deps` 执行。
 
 ## 本地钩子分层（prek）
 
