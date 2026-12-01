@@ -1,0 +1,11 @@
+# Protobuf 生成的 Go / TypeScript 代码
+/api/gen/go/
+/api/gen/ts/
+/web/packages/plateau-utils/src/gen/
+
+# Ent 生成的 Go 代码（保留手写的 internal/data/schema/）
+/app/*/service/internal/data/ent/
+
+# 可选：其他自动生成代码（按需取消注释）
+# **/wire_gen.go
+# /app/*/service/**/openapi.yaml
