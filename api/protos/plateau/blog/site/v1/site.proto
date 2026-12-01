@@ -51,13 +51,15 @@ message Site {
   repeated plateau.blog.profile.v1.SocialLink social_links = 10 [(google.api.field_behavior) = OPTIONAL];
   string etag = 11;
   google.protobuf.Timestamp update_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional bool allow_anonymous_comment = 13 [(google.api.field_behavior) = OPTIONAL];
 }
 
-// SiteUser pairs a local user profile with its direct site-level role.
+// SiteUser pairs a local user profile with its effective and direct site-level role.
 message SiteUser {
   plateau.blog.profile.v1.Author profile = 1;
   plateau.blog.auth.v1.BlogRole role = 2;
   google.protobuf.Timestamp create_time = 3;
+  bool inherited_admin = 4;
 }
 
 // SiteService manages global blog configuration, minimal site role assignments, and public site metadata.
@@ -159,4 +161,5 @@ message GetPublicSiteResponse {
   int64 tag_count = 4;
   int64 total_word_count = 5;
   google.protobuf.Timestamp established_time = 6;
+  google.protobuf.Timestamp last_updated_time = 7;
 }

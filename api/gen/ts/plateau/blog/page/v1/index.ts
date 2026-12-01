@@ -20,6 +20,9 @@ export type PageStatus =
 export type Page = {
   //
   // Behaviors: OPTIONAL
+  allowComment?: boolean;
+  //
+  // Behaviors: OPTIONAL
   contentMarkdown?: string;
   //
   // Behaviors: OPTIONAL

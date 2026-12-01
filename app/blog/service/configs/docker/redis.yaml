@@ -1,0 +1,8 @@
+redis:
+  network: tcp
+  addr: "${BLOG_REDIS_ADDR:redis:6379}"
+  password: "${BLOG_REDIS_PASSWORD:redis}"
+  db: 1
+  dial_timeout: 5s
+  read_timeout: 3s
+  write_timeout: 3s

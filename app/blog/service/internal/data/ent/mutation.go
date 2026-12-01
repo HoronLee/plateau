@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/attachment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/comment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/httpsession"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/linkgroup"
@@ -37,6 +38,7 @@ const (
 	// Node types.
 	TypeAttachment  = "Attachment"
 	TypeCategory    = "Category"
+	TypeComment     = "Comment"
 	TypeFriendLink  = "FriendLink"
 	TypeHTTPSession = "HTTPSession"
 	TypeLinkGroup   = "LinkGroup"
@@ -1614,6 +1616,1148 @@ func (m *CategoryMutation) ClearEdge(name string) error {
 // It returns an error if the edge is not defined in the schema.
 func (m *CategoryMutation) ResetEdge(name string) error {
 	return fmt.Errorf("unknown Category edge %s", name)
+}
+
+// CommentMutation represents an operation that mutates the Comment nodes in the graph.
+type CommentMutation struct {
+	config
+	op               Op
+	typ              string
+	id               *string
+	target_type      *string
+	target_id        *string
+	post_owner_id    *string
+	root_id          *string
+	parent_id        *string
+	reply_to_name    *string
+	owner_id         *string
+	guest_name       *string
+	guest_email      *string
+	guest_website    *string
+	content_markdown *string
+	pinned           *bool
+	deleted          *bool
+	client_ip        *string
+	create_time      *time.Time
+	update_time      *time.Time
+	clearedFields    map[string]struct{}
+	done             bool
+	oldValue         func(context.Context) (*Comment, error)
+	predicates       []predicate.Comment
+}
+
+var _ ent.Mutation = (*CommentMutation)(nil)
+
+// commentOption allows management of the mutation configuration using functional options.
+type commentOption func(*CommentMutation)
+
+// newCommentMutation creates new mutation for the Comment entity.
+func newCommentMutation(c config, op Op, opts ...commentOption) *CommentMutation {
+	m := &CommentMutation{
+		config:        c,
+		op:            op,
+		typ:           TypeComment,
+		clearedFields: make(map[string]struct{}),
+	}
+	for _, opt := range opts {
+		opt(m)
+	}
+	return m
+}
+
+// withCommentID sets the ID field of the mutation.
+func withCommentID(id string) commentOption {
+	return func(m *CommentMutation) {
+		var (
+			err   error
+			once  sync.Once
+			value *Comment
+		)
+		m.oldValue = func(ctx context.Context) (*Comment, error) {
+			once.Do(func() {
+				if m.done {
+					err = errors.New("querying old values post mutation is not allowed")
+				} else {
+					value, err = m.Client().Comment.Get(ctx, id)
+				}
+			})
+			return value, err
+		}
+		m.id = &id
+	}
+}
+
+// withComment sets the old Comment of the mutation.
+func withComment(node *Comment) commentOption {
+	return func(m *CommentMutation) {
+		m.oldValue = func(context.Context) (*Comment, error) {
+			return node, nil
+		}
+		m.id = &node.ID
+	}
+}
+
+// Client returns a new `ent.Client` from the mutation. If the mutation was
+// executed in a transaction (ent.Tx), a transactional client is returned.
+func (m CommentMutation) Client() *Client {
+	client := &Client{config: m.config}
+	client.init()
+	return client
+}
+
+// Tx returns an `ent.Tx` for mutations that were executed in transactions;
+// it returns an error otherwise.
+func (m CommentMutation) Tx() (*Tx, error) {
+	if _, ok := m.driver.(*txDriver); !ok {
+		return nil, errors.New("ent: mutation is not running in a transaction")
+	}
+	tx := &Tx{config: m.config}
+	tx.init()
+	return tx, nil
+}
+
+// SetID sets the value of the id field. Note that this
+// operation is only accepted on creation of Comment entities.
+func (m *CommentMutation) SetID(id string) {
+	m.id = &id
+}
+
+// ID returns the ID value in the mutation. Note that the ID is only available
+// if it was provided to the builder or after it was returned from the database.
+func (m *CommentMutation) ID() (id string, exists bool) {
+	if m.id == nil {
+		return
+	}
+	return *m.id, true
+}
+
+// IDs queries the database and returns the entity ids that match the mutation's predicate.
+// That means, if the mutation is applied within a transaction with an isolation level such
+// as sql.LevelSerializable, the returned ids match the ids of the rows that will be updated
+// or updated by the mutation.
+func (m *CommentMutation) IDs(ctx context.Context) ([]string, error) {
+	switch {
+	case m.op.Is(OpUpdateOne | OpDeleteOne):
+		id, exists := m.ID()
+		if exists {
+			return []string{id}, nil
+		}
+		fallthrough
+	case m.op.Is(OpUpdate | OpDelete):
+		return m.Client().Comment.Query().Where(m.predicates...).IDs(ctx)
+	default:
+		return nil, fmt.Errorf("IDs is not allowed on %s operations", m.op)
+	}
+}
+
+// SetTargetType sets the "target_type" field.
+func (m *CommentMutation) SetTargetType(s string) {
+	m.target_type = &s
+}
+
+// TargetType returns the value of the "target_type" field in the mutation.
+func (m *CommentMutation) TargetType() (r string, exists bool) {
+	v := m.target_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetType returns the old "target_type" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldTargetType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetType: %w", err)
+	}
+	return oldValue.TargetType, nil
+}
+
+// ResetTargetType resets all changes to the "target_type" field.
+func (m *CommentMutation) ResetTargetType() {
+	m.target_type = nil
+}
+
+// SetTargetID sets the "target_id" field.
+func (m *CommentMutation) SetTargetID(s string) {
+	m.target_id = &s
+}
+
+// TargetID returns the value of the "target_id" field in the mutation.
+func (m *CommentMutation) TargetID() (r string, exists bool) {
+	v := m.target_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldTargetID returns the old "target_id" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldTargetID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldTargetID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldTargetID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldTargetID: %w", err)
+	}
+	return oldValue.TargetID, nil
+}
+
+// ResetTargetID resets all changes to the "target_id" field.
+func (m *CommentMutation) ResetTargetID() {
+	m.target_id = nil
+}
+
+// SetPostOwnerID sets the "post_owner_id" field.
+func (m *CommentMutation) SetPostOwnerID(s string) {
+	m.post_owner_id = &s
+}
+
+// PostOwnerID returns the value of the "post_owner_id" field in the mutation.
+func (m *CommentMutation) PostOwnerID() (r string, exists bool) {
+	v := m.post_owner_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPostOwnerID returns the old "post_owner_id" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldPostOwnerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPostOwnerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPostOwnerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPostOwnerID: %w", err)
+	}
+	return oldValue.PostOwnerID, nil
+}
+
+// ResetPostOwnerID resets all changes to the "post_owner_id" field.
+func (m *CommentMutation) ResetPostOwnerID() {
+	m.post_owner_id = nil
+}
+
+// SetRootID sets the "root_id" field.
+func (m *CommentMutation) SetRootID(s string) {
+	m.root_id = &s
+}
+
+// RootID returns the value of the "root_id" field in the mutation.
+func (m *CommentMutation) RootID() (r string, exists bool) {
+	v := m.root_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRootID returns the old "root_id" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldRootID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRootID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRootID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRootID: %w", err)
+	}
+	return oldValue.RootID, nil
+}
+
+// ResetRootID resets all changes to the "root_id" field.
+func (m *CommentMutation) ResetRootID() {
+	m.root_id = nil
+}
+
+// SetParentID sets the "parent_id" field.
+func (m *CommentMutation) SetParentID(s string) {
+	m.parent_id = &s
+}
+
+// ParentID returns the value of the "parent_id" field in the mutation.
+func (m *CommentMutation) ParentID() (r string, exists bool) {
+	v := m.parent_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldParentID returns the old "parent_id" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldParentID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldParentID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldParentID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldParentID: %w", err)
+	}
+	return oldValue.ParentID, nil
+}
+
+// ResetParentID resets all changes to the "parent_id" field.
+func (m *CommentMutation) ResetParentID() {
+	m.parent_id = nil
+}
+
+// SetReplyToName sets the "reply_to_name" field.
+func (m *CommentMutation) SetReplyToName(s string) {
+	m.reply_to_name = &s
+}
+
+// ReplyToName returns the value of the "reply_to_name" field in the mutation.
+func (m *CommentMutation) ReplyToName() (r string, exists bool) {
+	v := m.reply_to_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldReplyToName returns the old "reply_to_name" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldReplyToName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldReplyToName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldReplyToName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldReplyToName: %w", err)
+	}
+	return oldValue.ReplyToName, nil
+}
+
+// ResetReplyToName resets all changes to the "reply_to_name" field.
+func (m *CommentMutation) ResetReplyToName() {
+	m.reply_to_name = nil
+}
+
+// SetOwnerID sets the "owner_id" field.
+func (m *CommentMutation) SetOwnerID(s string) {
+	m.owner_id = &s
+}
+
+// OwnerID returns the value of the "owner_id" field in the mutation.
+func (m *CommentMutation) OwnerID() (r string, exists bool) {
+	v := m.owner_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldOwnerID returns the old "owner_id" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldOwnerID(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldOwnerID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldOwnerID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldOwnerID: %w", err)
+	}
+	return oldValue.OwnerID, nil
+}
+
+// ResetOwnerID resets all changes to the "owner_id" field.
+func (m *CommentMutation) ResetOwnerID() {
+	m.owner_id = nil
+}
+
+// SetGuestName sets the "guest_name" field.
+func (m *CommentMutation) SetGuestName(s string) {
+	m.guest_name = &s
+}
+
+// GuestName returns the value of the "guest_name" field in the mutation.
+func (m *CommentMutation) GuestName() (r string, exists bool) {
+	v := m.guest_name
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGuestName returns the old "guest_name" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldGuestName(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGuestName is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGuestName requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGuestName: %w", err)
+	}
+	return oldValue.GuestName, nil
+}
+
+// ResetGuestName resets all changes to the "guest_name" field.
+func (m *CommentMutation) ResetGuestName() {
+	m.guest_name = nil
+}
+
+// SetGuestEmail sets the "guest_email" field.
+func (m *CommentMutation) SetGuestEmail(s string) {
+	m.guest_email = &s
+}
+
+// GuestEmail returns the value of the "guest_email" field in the mutation.
+func (m *CommentMutation) GuestEmail() (r string, exists bool) {
+	v := m.guest_email
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGuestEmail returns the old "guest_email" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldGuestEmail(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGuestEmail is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGuestEmail requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGuestEmail: %w", err)
+	}
+	return oldValue.GuestEmail, nil
+}
+
+// ResetGuestEmail resets all changes to the "guest_email" field.
+func (m *CommentMutation) ResetGuestEmail() {
+	m.guest_email = nil
+}
+
+// SetGuestWebsite sets the "guest_website" field.
+func (m *CommentMutation) SetGuestWebsite(s string) {
+	m.guest_website = &s
+}
+
+// GuestWebsite returns the value of the "guest_website" field in the mutation.
+func (m *CommentMutation) GuestWebsite() (r string, exists bool) {
+	v := m.guest_website
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldGuestWebsite returns the old "guest_website" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldGuestWebsite(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldGuestWebsite is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldGuestWebsite requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldGuestWebsite: %w", err)
+	}
+	return oldValue.GuestWebsite, nil
+}
+
+// ResetGuestWebsite resets all changes to the "guest_website" field.
+func (m *CommentMutation) ResetGuestWebsite() {
+	m.guest_website = nil
+}
+
+// SetContentMarkdown sets the "content_markdown" field.
+func (m *CommentMutation) SetContentMarkdown(s string) {
+	m.content_markdown = &s
+}
+
+// ContentMarkdown returns the value of the "content_markdown" field in the mutation.
+func (m *CommentMutation) ContentMarkdown() (r string, exists bool) {
+	v := m.content_markdown
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldContentMarkdown returns the old "content_markdown" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldContentMarkdown(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldContentMarkdown is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldContentMarkdown requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldContentMarkdown: %w", err)
+	}
+	return oldValue.ContentMarkdown, nil
+}
+
+// ResetContentMarkdown resets all changes to the "content_markdown" field.
+func (m *CommentMutation) ResetContentMarkdown() {
+	m.content_markdown = nil
+}
+
+// SetPinned sets the "pinned" field.
+func (m *CommentMutation) SetPinned(b bool) {
+	m.pinned = &b
+}
+
+// Pinned returns the value of the "pinned" field in the mutation.
+func (m *CommentMutation) Pinned() (r bool, exists bool) {
+	v := m.pinned
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldPinned returns the old "pinned" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldPinned(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldPinned is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldPinned requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldPinned: %w", err)
+	}
+	return oldValue.Pinned, nil
+}
+
+// ResetPinned resets all changes to the "pinned" field.
+func (m *CommentMutation) ResetPinned() {
+	m.pinned = nil
+}
+
+// SetDeleted sets the "deleted" field.
+func (m *CommentMutation) SetDeleted(b bool) {
+	m.deleted = &b
+}
+
+// Deleted returns the value of the "deleted" field in the mutation.
+func (m *CommentMutation) Deleted() (r bool, exists bool) {
+	v := m.deleted
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldDeleted returns the old "deleted" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldDeleted(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldDeleted is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldDeleted requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldDeleted: %w", err)
+	}
+	return oldValue.Deleted, nil
+}
+
+// ResetDeleted resets all changes to the "deleted" field.
+func (m *CommentMutation) ResetDeleted() {
+	m.deleted = nil
+}
+
+// SetClientIP sets the "client_ip" field.
+func (m *CommentMutation) SetClientIP(s string) {
+	m.client_ip = &s
+}
+
+// ClientIP returns the value of the "client_ip" field in the mutation.
+func (m *CommentMutation) ClientIP() (r string, exists bool) {
+	v := m.client_ip
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldClientIP returns the old "client_ip" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldClientIP(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldClientIP is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldClientIP requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldClientIP: %w", err)
+	}
+	return oldValue.ClientIP, nil
+}
+
+// ResetClientIP resets all changes to the "client_ip" field.
+func (m *CommentMutation) ResetClientIP() {
+	m.client_ip = nil
+}
+
+// SetCreateTime sets the "create_time" field.
+func (m *CommentMutation) SetCreateTime(t time.Time) {
+	m.create_time = &t
+}
+
+// CreateTime returns the value of the "create_time" field in the mutation.
+func (m *CommentMutation) CreateTime() (r time.Time, exists bool) {
+	v := m.create_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldCreateTime returns the old "create_time" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldCreateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldCreateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldCreateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldCreateTime: %w", err)
+	}
+	return oldValue.CreateTime, nil
+}
+
+// ResetCreateTime resets all changes to the "create_time" field.
+func (m *CommentMutation) ResetCreateTime() {
+	m.create_time = nil
+}
+
+// SetUpdateTime sets the "update_time" field.
+func (m *CommentMutation) SetUpdateTime(t time.Time) {
+	m.update_time = &t
+}
+
+// UpdateTime returns the value of the "update_time" field in the mutation.
+func (m *CommentMutation) UpdateTime() (r time.Time, exists bool) {
+	v := m.update_time
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldUpdateTime returns the old "update_time" field's value of the Comment entity.
+// If the Comment object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *CommentMutation) OldUpdateTime(ctx context.Context) (v time.Time, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldUpdateTime is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldUpdateTime requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldUpdateTime: %w", err)
+	}
+	return oldValue.UpdateTime, nil
+}
+
+// ResetUpdateTime resets all changes to the "update_time" field.
+func (m *CommentMutation) ResetUpdateTime() {
+	m.update_time = nil
+}
+
+// Where appends a list predicates to the CommentMutation builder.
+func (m *CommentMutation) Where(ps ...predicate.Comment) {
+	m.predicates = append(m.predicates, ps...)
+}
+
+// WhereP appends storage-level predicates to the CommentMutation builder. Using this method,
+// users can use type-assertion to append predicates that do not depend on any generated package.
+func (m *CommentMutation) WhereP(ps ...func(*sql.Selector)) {
+	p := make([]predicate.Comment, len(ps))
+	for i := range ps {
+		p[i] = ps[i]
+	}
+	m.Where(p...)
+}
+
+// Op returns the operation name.
+func (m *CommentMutation) Op() Op {
+	return m.op
+}
+
+// SetOp allows setting the mutation operation.
+func (m *CommentMutation) SetOp(op Op) {
+	m.op = op
+}
+
+// Type returns the node type of this mutation (Comment).
+func (m *CommentMutation) Type() string {
+	return m.typ
+}
+
+// Fields returns all fields that were changed during this mutation. Note that in
+// order to get all numeric fields that were incremented/decremented, call
+// AddedFields().
+func (m *CommentMutation) Fields() []string {
+	fields := make([]string, 0, 16)
+	if m.target_type != nil {
+		fields = append(fields, comment.FieldTargetType)
+	}
+	if m.target_id != nil {
+		fields = append(fields, comment.FieldTargetID)
+	}
+	if m.post_owner_id != nil {
+		fields = append(fields, comment.FieldPostOwnerID)
+	}
+	if m.root_id != nil {
+		fields = append(fields, comment.FieldRootID)
+	}
+	if m.parent_id != nil {
+		fields = append(fields, comment.FieldParentID)
+	}
+	if m.reply_to_name != nil {
+		fields = append(fields, comment.FieldReplyToName)
+	}
+	if m.owner_id != nil {
+		fields = append(fields, comment.FieldOwnerID)
+	}
+	if m.guest_name != nil {
+		fields = append(fields, comment.FieldGuestName)
+	}
+	if m.guest_email != nil {
+		fields = append(fields, comment.FieldGuestEmail)
+	}
+	if m.guest_website != nil {
+		fields = append(fields, comment.FieldGuestWebsite)
+	}
+	if m.content_markdown != nil {
+		fields = append(fields, comment.FieldContentMarkdown)
+	}
+	if m.pinned != nil {
+		fields = append(fields, comment.FieldPinned)
+	}
+	if m.deleted != nil {
+		fields = append(fields, comment.FieldDeleted)
+	}
+	if m.client_ip != nil {
+		fields = append(fields, comment.FieldClientIP)
+	}
+	if m.create_time != nil {
+		fields = append(fields, comment.FieldCreateTime)
+	}
+	if m.update_time != nil {
+		fields = append(fields, comment.FieldUpdateTime)
+	}
+	return fields
+}
+
+// Field returns the value of a field with the given name. The second boolean
+// return value indicates that this field was not set, or was not defined in the
+// schema.
+func (m *CommentMutation) Field(name string) (ent.Value, bool) {
+	switch name {
+	case comment.FieldTargetType:
+		return m.TargetType()
+	case comment.FieldTargetID:
+		return m.TargetID()
+	case comment.FieldPostOwnerID:
+		return m.PostOwnerID()
+	case comment.FieldRootID:
+		return m.RootID()
+	case comment.FieldParentID:
+		return m.ParentID()
+	case comment.FieldReplyToName:
+		return m.ReplyToName()
+	case comment.FieldOwnerID:
+		return m.OwnerID()
+	case comment.FieldGuestName:
+		return m.GuestName()
+	case comment.FieldGuestEmail:
+		return m.GuestEmail()
+	case comment.FieldGuestWebsite:
+		return m.GuestWebsite()
+	case comment.FieldContentMarkdown:
+		return m.ContentMarkdown()
+	case comment.FieldPinned:
+		return m.Pinned()
+	case comment.FieldDeleted:
+		return m.Deleted()
+	case comment.FieldClientIP:
+		return m.ClientIP()
+	case comment.FieldCreateTime:
+		return m.CreateTime()
+	case comment.FieldUpdateTime:
+		return m.UpdateTime()
+	}
+	return nil, false
+}
+
+// OldField returns the old value of the field from the database. An error is
+// returned if the mutation operation is not UpdateOne, or the query to the
+// database failed.
+func (m *CommentMutation) OldField(ctx context.Context, name string) (ent.Value, error) {
+	switch name {
+	case comment.FieldTargetType:
+		return m.OldTargetType(ctx)
+	case comment.FieldTargetID:
+		return m.OldTargetID(ctx)
+	case comment.FieldPostOwnerID:
+		return m.OldPostOwnerID(ctx)
+	case comment.FieldRootID:
+		return m.OldRootID(ctx)
+	case comment.FieldParentID:
+		return m.OldParentID(ctx)
+	case comment.FieldReplyToName:
+		return m.OldReplyToName(ctx)
+	case comment.FieldOwnerID:
+		return m.OldOwnerID(ctx)
+	case comment.FieldGuestName:
+		return m.OldGuestName(ctx)
+	case comment.FieldGuestEmail:
+		return m.OldGuestEmail(ctx)
+	case comment.FieldGuestWebsite:
+		return m.OldGuestWebsite(ctx)
+	case comment.FieldContentMarkdown:
+		return m.OldContentMarkdown(ctx)
+	case comment.FieldPinned:
+		return m.OldPinned(ctx)
+	case comment.FieldDeleted:
+		return m.OldDeleted(ctx)
+	case comment.FieldClientIP:
+		return m.OldClientIP(ctx)
+	case comment.FieldCreateTime:
+		return m.OldCreateTime(ctx)
+	case comment.FieldUpdateTime:
+		return m.OldUpdateTime(ctx)
+	}
+	return nil, fmt.Errorf("unknown Comment field %s", name)
+}
+
+// SetField sets the value of a field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CommentMutation) SetField(name string, value ent.Value) error {
+	switch name {
+	case comment.FieldTargetType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetType(v)
+		return nil
+	case comment.FieldTargetID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetTargetID(v)
+		return nil
+	case comment.FieldPostOwnerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPostOwnerID(v)
+		return nil
+	case comment.FieldRootID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRootID(v)
+		return nil
+	case comment.FieldParentID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetParentID(v)
+		return nil
+	case comment.FieldReplyToName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetReplyToName(v)
+		return nil
+	case comment.FieldOwnerID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetOwnerID(v)
+		return nil
+	case comment.FieldGuestName:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGuestName(v)
+		return nil
+	case comment.FieldGuestEmail:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGuestEmail(v)
+		return nil
+	case comment.FieldGuestWebsite:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetGuestWebsite(v)
+		return nil
+	case comment.FieldContentMarkdown:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetContentMarkdown(v)
+		return nil
+	case comment.FieldPinned:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetPinned(v)
+		return nil
+	case comment.FieldDeleted:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetDeleted(v)
+		return nil
+	case comment.FieldClientIP:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetClientIP(v)
+		return nil
+	case comment.FieldCreateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetCreateTime(v)
+		return nil
+	case comment.FieldUpdateTime:
+		v, ok := value.(time.Time)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetUpdateTime(v)
+		return nil
+	}
+	return fmt.Errorf("unknown Comment field %s", name)
+}
+
+// AddedFields returns all numeric fields that were incremented/decremented during
+// this mutation.
+func (m *CommentMutation) AddedFields() []string {
+	return nil
+}
+
+// AddedField returns the numeric value that was incremented/decremented on a field
+// with the given name. The second boolean return value indicates that this field
+// was not set, or was not defined in the schema.
+func (m *CommentMutation) AddedField(name string) (ent.Value, bool) {
+	return nil, false
+}
+
+// AddField adds the value to the field with the given name. It returns an error if
+// the field is not defined in the schema, or if the type mismatched the field
+// type.
+func (m *CommentMutation) AddField(name string, value ent.Value) error {
+	switch name {
+	}
+	return fmt.Errorf("unknown Comment numeric field %s", name)
+}
+
+// ClearedFields returns all nullable fields that were cleared during this
+// mutation.
+func (m *CommentMutation) ClearedFields() []string {
+	return nil
+}
+
+// FieldCleared returns a boolean indicating if a field with the given name was
+// cleared in this mutation.
+func (m *CommentMutation) FieldCleared(name string) bool {
+	_, ok := m.clearedFields[name]
+	return ok
+}
+
+// ClearField clears the value of the field with the given name. It returns an
+// error if the field is not defined in the schema.
+func (m *CommentMutation) ClearField(name string) error {
+	return fmt.Errorf("unknown Comment nullable field %s", name)
+}
+
+// ResetField resets all changes in the mutation for the field with the given name.
+// It returns an error if the field is not defined in the schema.
+func (m *CommentMutation) ResetField(name string) error {
+	switch name {
+	case comment.FieldTargetType:
+		m.ResetTargetType()
+		return nil
+	case comment.FieldTargetID:
+		m.ResetTargetID()
+		return nil
+	case comment.FieldPostOwnerID:
+		m.ResetPostOwnerID()
+		return nil
+	case comment.FieldRootID:
+		m.ResetRootID()
+		return nil
+	case comment.FieldParentID:
+		m.ResetParentID()
+		return nil
+	case comment.FieldReplyToName:
+		m.ResetReplyToName()
+		return nil
+	case comment.FieldOwnerID:
+		m.ResetOwnerID()
+		return nil
+	case comment.FieldGuestName:
+		m.ResetGuestName()
+		return nil
+	case comment.FieldGuestEmail:
+		m.ResetGuestEmail()
+		return nil
+	case comment.FieldGuestWebsite:
+		m.ResetGuestWebsite()
+		return nil
+	case comment.FieldContentMarkdown:
+		m.ResetContentMarkdown()
+		return nil
+	case comment.FieldPinned:
+		m.ResetPinned()
+		return nil
+	case comment.FieldDeleted:
+		m.ResetDeleted()
+		return nil
+	case comment.FieldClientIP:
+		m.ResetClientIP()
+		return nil
+	case comment.FieldCreateTime:
+		m.ResetCreateTime()
+		return nil
+	case comment.FieldUpdateTime:
+		m.ResetUpdateTime()
+		return nil
+	}
+	return fmt.Errorf("unknown Comment field %s", name)
+}
+
+// AddedEdges returns all edge names that were set/added in this mutation.
+func (m *CommentMutation) AddedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// AddedIDs returns all IDs (to other nodes) that were added for the given edge
+// name in this mutation.
+func (m *CommentMutation) AddedIDs(name string) []ent.Value {
+	return nil
+}
+
+// RemovedEdges returns all edge names that were removed in this mutation.
+func (m *CommentMutation) RemovedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// RemovedIDs returns all IDs (to other nodes) that were removed for the edge with
+// the given name in this mutation.
+func (m *CommentMutation) RemovedIDs(name string) []ent.Value {
+	return nil
+}
+
+// ClearedEdges returns all edge names that were cleared in this mutation.
+func (m *CommentMutation) ClearedEdges() []string {
+	edges := make([]string, 0, 0)
+	return edges
+}
+
+// EdgeCleared returns a boolean which indicates if the edge with the given name
+// was cleared in this mutation.
+func (m *CommentMutation) EdgeCleared(name string) bool {
+	return false
+}
+
+// ClearEdge clears the value of the edge with the given name. It returns an error
+// if that edge is not defined in the schema.
+func (m *CommentMutation) ClearEdge(name string) error {
+	return fmt.Errorf("unknown Comment unique edge %s", name)
+}
+
+// ResetEdge resets all changes to the edge with the given name in this mutation.
+// It returns an error if the edge is not defined in the schema.
+func (m *CommentMutation) ResetEdge(name string) error {
+	return fmt.Errorf("unknown Comment edge %s", name)
 }
 
 // FriendLinkMutation represents an operation that mutates the FriendLink nodes in the graph.
@@ -3969,6 +5113,7 @@ type PageMutation struct {
 	publish_time            *time.Time
 	create_time             *time.Time
 	update_time             *time.Time
+	allow_comment           *bool
 	clearedFields           map[string]struct{}
 	done                    bool
 	oldValue                func(context.Context) (*Page, error)
@@ -4792,6 +5937,42 @@ func (m *PageMutation) ResetUpdateTime() {
 	m.update_time = nil
 }
 
+// SetAllowComment sets the "allow_comment" field.
+func (m *PageMutation) SetAllowComment(b bool) {
+	m.allow_comment = &b
+}
+
+// AllowComment returns the value of the "allow_comment" field in the mutation.
+func (m *PageMutation) AllowComment() (r bool, exists bool) {
+	v := m.allow_comment
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowComment returns the old "allow_comment" field's value of the Page entity.
+// If the Page object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *PageMutation) OldAllowComment(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowComment is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowComment requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowComment: %w", err)
+	}
+	return oldValue.AllowComment, nil
+}
+
+// ResetAllowComment resets all changes to the "allow_comment" field.
+func (m *PageMutation) ResetAllowComment() {
+	m.allow_comment = nil
+}
+
 // Where appends a list predicates to the PageMutation builder.
 func (m *PageMutation) Where(ps ...predicate.Page) {
 	m.predicates = append(m.predicates, ps...)
@@ -4826,7 +6007,7 @@ func (m *PageMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *PageMutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 18)
 	if m.slug != nil {
 		fields = append(fields, page.FieldSlug)
 	}
@@ -4878,6 +6059,9 @@ func (m *PageMutation) Fields() []string {
 	if m.update_time != nil {
 		fields = append(fields, page.FieldUpdateTime)
 	}
+	if m.allow_comment != nil {
+		fields = append(fields, page.FieldAllowComment)
+	}
 	return fields
 }
 
@@ -4920,6 +6104,8 @@ func (m *PageMutation) Field(name string) (ent.Value, bool) {
 		return m.CreateTime()
 	case page.FieldUpdateTime:
 		return m.UpdateTime()
+	case page.FieldAllowComment:
+		return m.AllowComment()
 	}
 	return nil, false
 }
@@ -4963,6 +6149,8 @@ func (m *PageMutation) OldField(ctx context.Context, name string) (ent.Value, er
 		return m.OldCreateTime(ctx)
 	case page.FieldUpdateTime:
 		return m.OldUpdateTime(ctx)
+	case page.FieldAllowComment:
+		return m.OldAllowComment(ctx)
 	}
 	return nil, fmt.Errorf("unknown Page field %s", name)
 }
@@ -5090,6 +6278,13 @@ func (m *PageMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetUpdateTime(v)
+		return nil
+	case page.FieldAllowComment:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowComment(v)
 		return nil
 	}
 	return fmt.Errorf("unknown Page field %s", name)
@@ -5244,6 +6439,9 @@ func (m *PageMutation) ResetField(name string) error {
 		return nil
 	case page.FieldUpdateTime:
 		m.ResetUpdateTime()
+		return nil
+	case page.FieldAllowComment:
+		m.ResetAllowComment()
 		return nil
 	}
 	return fmt.Errorf("unknown Page field %s", name)
@@ -8414,24 +9612,25 @@ func (m *ProfileMutation) ResetEdge(name string) error {
 // SiteSettingMutation represents an operation that mutates the SiteSetting nodes in the graph.
 type SiteSettingMutation struct {
 	config
-	op                 Op
-	typ                string
-	id                 *string
-	title              *string
-	subtitle           *string
-	description        *string
-	logo_uri           *string
-	favicon_uri        *string
-	announcement       *string
-	footer_text        *string
-	social_links       *[]schema.SocialLinkItem
-	appendsocial_links []schema.SocialLinkItem
-	etag               *string
-	update_time        *time.Time
-	clearedFields      map[string]struct{}
-	done               bool
-	oldValue           func(context.Context) (*SiteSetting, error)
-	predicates         []predicate.SiteSetting
+	op                      Op
+	typ                     string
+	id                      *string
+	title                   *string
+	subtitle                *string
+	description             *string
+	logo_uri                *string
+	favicon_uri             *string
+	announcement            *string
+	footer_text             *string
+	social_links            *[]schema.SocialLinkItem
+	appendsocial_links      []schema.SocialLinkItem
+	etag                    *string
+	update_time             *time.Time
+	allow_anonymous_comment *bool
+	clearedFields           map[string]struct{}
+	done                    bool
+	oldValue                func(context.Context) (*SiteSetting, error)
+	predicates              []predicate.SiteSetting
 }
 
 var _ ent.Mutation = (*SiteSettingMutation)(nil)
@@ -8913,6 +10112,42 @@ func (m *SiteSettingMutation) ResetUpdateTime() {
 	m.update_time = nil
 }
 
+// SetAllowAnonymousComment sets the "allow_anonymous_comment" field.
+func (m *SiteSettingMutation) SetAllowAnonymousComment(b bool) {
+	m.allow_anonymous_comment = &b
+}
+
+// AllowAnonymousComment returns the value of the "allow_anonymous_comment" field in the mutation.
+func (m *SiteSettingMutation) AllowAnonymousComment() (r bool, exists bool) {
+	v := m.allow_anonymous_comment
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldAllowAnonymousComment returns the old "allow_anonymous_comment" field's value of the SiteSetting entity.
+// If the SiteSetting object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *SiteSettingMutation) OldAllowAnonymousComment(ctx context.Context) (v bool, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldAllowAnonymousComment is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldAllowAnonymousComment requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldAllowAnonymousComment: %w", err)
+	}
+	return oldValue.AllowAnonymousComment, nil
+}
+
+// ResetAllowAnonymousComment resets all changes to the "allow_anonymous_comment" field.
+func (m *SiteSettingMutation) ResetAllowAnonymousComment() {
+	m.allow_anonymous_comment = nil
+}
+
 // Where appends a list predicates to the SiteSettingMutation builder.
 func (m *SiteSettingMutation) Where(ps ...predicate.SiteSetting) {
 	m.predicates = append(m.predicates, ps...)
@@ -8947,7 +10182,7 @@ func (m *SiteSettingMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *SiteSettingMutation) Fields() []string {
-	fields := make([]string, 0, 10)
+	fields := make([]string, 0, 11)
 	if m.title != nil {
 		fields = append(fields, sitesetting.FieldTitle)
 	}
@@ -8978,6 +10213,9 @@ func (m *SiteSettingMutation) Fields() []string {
 	if m.update_time != nil {
 		fields = append(fields, sitesetting.FieldUpdateTime)
 	}
+	if m.allow_anonymous_comment != nil {
+		fields = append(fields, sitesetting.FieldAllowAnonymousComment)
+	}
 	return fields
 }
 
@@ -9006,6 +10244,8 @@ func (m *SiteSettingMutation) Field(name string) (ent.Value, bool) {
 		return m.Etag()
 	case sitesetting.FieldUpdateTime:
 		return m.UpdateTime()
+	case sitesetting.FieldAllowAnonymousComment:
+		return m.AllowAnonymousComment()
 	}
 	return nil, false
 }
@@ -9035,6 +10275,8 @@ func (m *SiteSettingMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldEtag(ctx)
 	case sitesetting.FieldUpdateTime:
 		return m.OldUpdateTime(ctx)
+	case sitesetting.FieldAllowAnonymousComment:
+		return m.OldAllowAnonymousComment(ctx)
 	}
 	return nil, fmt.Errorf("unknown SiteSetting field %s", name)
 }
@@ -9114,6 +10356,13 @@ func (m *SiteSettingMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetUpdateTime(v)
 		return nil
+	case sitesetting.FieldAllowAnonymousComment:
+		v, ok := value.(bool)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetAllowAnonymousComment(v)
+		return nil
 	}
 	return fmt.Errorf("unknown SiteSetting field %s", name)
 }
@@ -9192,6 +10441,9 @@ func (m *SiteSettingMutation) ResetField(name string) error {
 		return nil
 	case sitesetting.FieldUpdateTime:
 		m.ResetUpdateTime()
+		return nil
+	case sitesetting.FieldAllowAnonymousComment:
+		m.ResetAllowAnonymousComment()
 		return nil
 	}
 	return fmt.Errorf("unknown SiteSetting field %s", name)

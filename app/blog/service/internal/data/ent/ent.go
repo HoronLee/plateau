@@ -14,6 +14,7 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/attachment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/comment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/httpsession"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/linkgroup"
@@ -85,6 +86,7 @@ func checkColumn(t, c string) error {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
 			attachment.Table:  attachment.ValidColumn,
 			category.Table:    category.ValidColumn,
+			comment.Table:     comment.ValidColumn,
 			friendlink.Table:  friendlink.ValidColumn,
 			httpsession.Table: httpsession.ValidColumn,
 			linkgroup.Table:   linkgroup.ValidColumn,

@@ -52,6 +52,7 @@ export const SiteFields = {
   socialLinks: "social_links",
   etag: "etag",
   updateTime: "update_time",
+  allowAnonymousComment: "allow_anonymous_comment",
 } as const;
 
 export const SiteUpdateFields = {
@@ -63,4 +64,5 @@ export const SiteUpdateFields = {
   announcement: "announcement",
   footerText: "footer_text",
   socialLinks: "social_links",
+  allowAnonymousComment: "allow_anonymous_comment",
 } as const;

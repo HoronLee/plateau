@@ -181,3 +181,53 @@ func (r *openFGARoleRepo) BindAttachmentOwner(ctx context.Context, siteID, attac
 func (r *openFGARoleRepo) UnbindAttachment(ctx context.Context, _, attachmentID, _ string) error {
 	return r.unbindOwnedResource(ctx, biz.AttachmentResourceType, attachmentID)
 }
+
+func (r *openFGARoleRepo) BindComment(ctx context.Context, siteID, commentID, postID, ownerUserID string) error {
+	obj := biz.CommentResourceType + ":" + commentID
+	writes := []fgaclient.ClientTupleKey{
+		{User: biz.BlogResourceType + ":" + siteID, Relation: biz.RelationSite, Object: obj},
+	}
+	if postID != "" {
+		writes = append(writes, fgaclient.ClientTupleKey{
+			User: biz.PostResourceType + ":" + postID, Relation: biz.RelationPost, Object: obj,
+		})
+	}
+	if ownerUserID != "" {
+		writes = append(writes, fgaclient.ClientTupleKey{
+			User: "user:" + ownerUserID, Relation: biz.RelationOwner, Object: obj,
+		})
+	}
+	_, err := r.fga.Write(ctx).Body(fgaclient.ClientWriteRequest{Writes: writes}).Execute()
+	if err != nil {
+		return fmt.Errorf("bind OpenFGA comment tuples: %w", err)
+	}
+	return nil
+}
+
+func (r *openFGARoleRepo) UnbindComments(ctx context.Context, commentIDs []string) error {
+	for _, id := range commentIDs {
+		if err := r.unbindOwnedResource(ctx, biz.CommentResourceType, id); err != nil {
+			return err
+		}
+	}
+	return nil
+}
+
+func (r *openFGARoleRepo) UnbindCommentOwner(ctx context.Context, commentID, ownerUserID string) error {
+	if ownerUserID == "" {
+		return nil
+	}
+	_, err := r.fga.Write(ctx).Body(fgaclient.ClientWriteRequest{
+		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{
+			{
+				User:     "user:" + ownerUserID,
+				Relation: biz.RelationOwner,
+				Object:   biz.CommentResourceType + ":" + commentID,
+			},
+		},
+	}).Execute()
+	if err != nil {
+		return fmt.Errorf("unbind OpenFGA comment owner tuple: %w", err)
+	}
+	return nil
+}

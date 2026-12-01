@@ -24,6 +24,7 @@ var ProviderSet = wire.NewSet(
 	NewAttachmentService,
 	NewPageService,
 	NewLinkService,
+	NewCommentService,
 )
 
 func resolveResourceID(explicit string) (string, error) {

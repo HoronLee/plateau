@@ -92,21 +92,22 @@ func (SiteErrorReason) EnumDescriptor() ([]byte, []int) {
 
 // Site represents the global publication settings and branding of a blog instance.
 type Site struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	SiteId        string                 `protobuf:"bytes,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
-	Title         *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
-	Subtitle      *string                `protobuf:"bytes,4,opt,name=subtitle,proto3,oneof" json:"subtitle,omitempty"`
-	Description   *string                `protobuf:"bytes,5,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	LogoUri       *string                `protobuf:"bytes,6,opt,name=logo_uri,json=logoUri,proto3,oneof" json:"logo_uri,omitempty"`
-	FaviconUri    *string                `protobuf:"bytes,7,opt,name=favicon_uri,json=faviconUri,proto3,oneof" json:"favicon_uri,omitempty"`
-	Announcement  *string                `protobuf:"bytes,8,opt,name=announcement,proto3,oneof" json:"announcement,omitempty"`
-	FooterText    *string                `protobuf:"bytes,9,opt,name=footer_text,json=footerText,proto3,oneof" json:"footer_text,omitempty"`
-	SocialLinks   []*v1.SocialLink       `protobuf:"bytes,10,rep,name=social_links,json=socialLinks,proto3" json:"social_links,omitempty"`
-	Etag          string                 `protobuf:"bytes,11,opt,name=etag,proto3" json:"etag,omitempty"`
-	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state                 protoimpl.MessageState `protogen:"open.v1"`
+	Name                  string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	SiteId                string                 `protobuf:"bytes,2,opt,name=site_id,json=siteId,proto3" json:"site_id,omitempty"`
+	Title                 *string                `protobuf:"bytes,3,opt,name=title,proto3,oneof" json:"title,omitempty"`
+	Subtitle              *string                `protobuf:"bytes,4,opt,name=subtitle,proto3,oneof" json:"subtitle,omitempty"`
+	Description           *string                `protobuf:"bytes,5,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	LogoUri               *string                `protobuf:"bytes,6,opt,name=logo_uri,json=logoUri,proto3,oneof" json:"logo_uri,omitempty"`
+	FaviconUri            *string                `protobuf:"bytes,7,opt,name=favicon_uri,json=faviconUri,proto3,oneof" json:"favicon_uri,omitempty"`
+	Announcement          *string                `protobuf:"bytes,8,opt,name=announcement,proto3,oneof" json:"announcement,omitempty"`
+	FooterText            *string                `protobuf:"bytes,9,opt,name=footer_text,json=footerText,proto3,oneof" json:"footer_text,omitempty"`
+	SocialLinks           []*v1.SocialLink       `protobuf:"bytes,10,rep,name=social_links,json=socialLinks,proto3" json:"social_links,omitempty"`
+	Etag                  string                 `protobuf:"bytes,11,opt,name=etag,proto3" json:"etag,omitempty"`
+	UpdateTime            *timestamppb.Timestamp `protobuf:"bytes,12,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	AllowAnonymousComment *bool                  `protobuf:"varint,13,opt,name=allow_anonymous_comment,json=allowAnonymousComment,proto3,oneof" json:"allow_anonymous_comment,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Site) Reset() {
@@ -223,14 +224,22 @@ func (x *Site) GetUpdateTime() *timestamppb.Timestamp {
 	return nil
 }
 
-// SiteUser pairs a local user profile with its direct site-level role.
+func (x *Site) GetAllowAnonymousComment() bool {
+	if x != nil && x.AllowAnonymousComment != nil {
+		return *x.AllowAnonymousComment
+	}
+	return false
+}
+
+// SiteUser pairs a local user profile with its effective and direct site-level role.
 type SiteUser struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Profile       *v1.Author             `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
-	Role          v11.BlogRole           `protobuf:"varint,2,opt,name=role,proto3,enum=plateau.blog.auth.v1.BlogRole" json:"role,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	Profile        *v1.Author             `protobuf:"bytes,1,opt,name=profile,proto3" json:"profile,omitempty"`
+	Role           v11.BlogRole           `protobuf:"varint,2,opt,name=role,proto3,enum=plateau.blog.auth.v1.BlogRole" json:"role,omitempty"`
+	CreateTime     *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	InheritedAdmin bool                   `protobuf:"varint,4,opt,name=inherited_admin,json=inheritedAdmin,proto3" json:"inherited_admin,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *SiteUser) Reset() {
@@ -282,6 +291,13 @@ func (x *SiteUser) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *SiteUser) GetInheritedAdmin() bool {
+	if x != nil {
+		return x.InheritedAdmin
+	}
+	return false
 }
 
 type GetSiteRequest struct {
@@ -556,6 +572,7 @@ type GetPublicSiteResponse struct {
 	TagCount           int64                  `protobuf:"varint,4,opt,name=tag_count,json=tagCount,proto3" json:"tag_count,omitempty"`
 	TotalWordCount     int64                  `protobuf:"varint,5,opt,name=total_word_count,json=totalWordCount,proto3" json:"total_word_count,omitempty"`
 	EstablishedTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=established_time,json=establishedTime,proto3" json:"established_time,omitempty"`
+	LastUpdatedTime    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=last_updated_time,json=lastUpdatedTime,proto3" json:"last_updated_time,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -632,11 +649,18 @@ func (x *GetPublicSiteResponse) GetEstablishedTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *GetPublicSiteResponse) GetLastUpdatedTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.LastUpdatedTime
+	}
+	return nil
+}
+
 var File_plateau_blog_site_v1_site_proto protoreflect.FileDescriptor
 
 const file_plateau_blog_site_v1_site_proto_rawDesc = "" +
 	"\n" +
-	"\x1fplateau/blog/site/v1/site.proto\x12\x14plateau.blog.site.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fplateau/blog/auth/v1/auth.proto\x1a%plateau/blog/profile/v1/profile.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xa2\x05\n" +
+	"\x1fplateau/blog/site/v1/site.proto\x12\x14plateau.blog.site.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1fplateau/blog/auth/v1/auth.proto\x1a%plateau/blog/profile/v1/profile.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\x81\x06\n" +
 	"\x04Site\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x1d\n" +
 	"\asite_id\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x06siteId\x12\x1f\n" +
@@ -653,7 +677,8 @@ const file_plateau_blog_site_v1_site_proto_rawDesc = "" +
 	" \x03(\v2#.plateau.blog.profile.v1.SocialLinkB\x04\xe2A\x01\x01R\vsocialLinks\x12\x12\n" +
 	"\x04etag\x18\v \x01(\tR\x04etag\x12A\n" +
 	"\vupdate_time\x18\f \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"updateTime:5\xeaA2\n" +
+	"updateTime\x12A\n" +
+	"\x17allow_anonymous_comment\x18\r \x01(\bB\x04\xe2A\x01\x01H\aR\x15allowAnonymousComment\x88\x01\x01:5\xeaA2\n" +
 	"\x15blog.plateau.dev/Site\x12\fsites/{site}*\x05sites2\x04siteB\b\n" +
 	"\x06_titleB\v\n" +
 	"\t_subtitleB\x0e\n" +
@@ -661,12 +686,14 @@ const file_plateau_blog_site_v1_site_proto_rawDesc = "" +
 	"\t_logo_uriB\x0e\n" +
 	"\f_favicon_uriB\x0f\n" +
 	"\r_announcementB\x0e\n" +
-	"\f_footer_text\"\xb6\x01\n" +
+	"\f_footer_textB\x1a\n" +
+	"\x18_allow_anonymous_comment\"\xdf\x01\n" +
 	"\bSiteUser\x129\n" +
 	"\aprofile\x18\x01 \x01(\v2\x1f.plateau.blog.profile.v1.AuthorR\aprofile\x122\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x1e.plateau.blog.auth.v1.BlogRoleR\x04role\x12;\n" +
 	"\vcreate_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\n" +
-	"createTime\"D\n" +
+	"createTime\x12'\n" +
+	"\x0finherited_admin\x18\x04 \x01(\bR\x0einheritedAdmin\"D\n" +
 	"\x0eGetSiteRequest\x122\n" +
 	"\x04name\x18\x01 \x01(\tB\x1e\xe2A\x01\x02\xfaA\x17\n" +
 	"\x15blog.plateau.dev/SiteR\x04name\"\x8c\x01\n" +
@@ -681,14 +708,15 @@ const file_plateau_blog_site_v1_site_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\x12>\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x1e.plateau.blog.auth.v1.BlogRoleB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04role\"\x16\n" +
-	"\x14GetPublicSiteRequest\"\xae\x02\n" +
+	"\x14GetPublicSiteRequest\"\xf6\x02\n" +
 	"\x15GetPublicSiteResponse\x12.\n" +
 	"\x04site\x18\x01 \x01(\v2\x1a.plateau.blog.site.v1.SiteR\x04site\x120\n" +
 	"\x14published_post_count\x18\x02 \x01(\x03R\x12publishedPostCount\x12%\n" +
 	"\x0ecategory_count\x18\x03 \x01(\x03R\rcategoryCount\x12\x1b\n" +
 	"\ttag_count\x18\x04 \x01(\x03R\btagCount\x12(\n" +
 	"\x10total_word_count\x18\x05 \x01(\x03R\x0etotalWordCount\x12E\n" +
-	"\x10established_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x0festablishedTime*\xaf\x02\n" +
+	"\x10established_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x0festablishedTime\x12F\n" +
+	"\x11last_updated_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampR\x0flastUpdatedTime*\xaf\x02\n" +
 	"\x0fSiteErrorReason\x12!\n" +
 	"\x1dSITE_ERROR_REASON_UNSPECIFIED\x10\x00\x12&\n" +
 	"\x1bSITE_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x123\n" +
@@ -747,21 +775,22 @@ var file_plateau_blog_site_v1_site_proto_depIdxs = []int32{
 	13, // 8: plateau.blog.site.v1.UpdateSiteUserRoleRequest.role:type_name -> plateau.blog.auth.v1.BlogRole
 	1,  // 9: plateau.blog.site.v1.GetPublicSiteResponse.site:type_name -> plateau.blog.site.v1.Site
 	11, // 10: plateau.blog.site.v1.GetPublicSiteResponse.established_time:type_name -> google.protobuf.Timestamp
-	3,  // 11: plateau.blog.site.v1.SiteService.GetSite:input_type -> plateau.blog.site.v1.GetSiteRequest
-	4,  // 12: plateau.blog.site.v1.SiteService.UpdateSite:input_type -> plateau.blog.site.v1.UpdateSiteRequest
-	5,  // 13: plateau.blog.site.v1.SiteService.ListSiteUsers:input_type -> plateau.blog.site.v1.ListSiteUsersRequest
-	7,  // 14: plateau.blog.site.v1.SiteService.UpdateSiteUserRole:input_type -> plateau.blog.site.v1.UpdateSiteUserRoleRequest
-	8,  // 15: plateau.blog.site.v1.SiteService.GetPublicSite:input_type -> plateau.blog.site.v1.GetPublicSiteRequest
-	1,  // 16: plateau.blog.site.v1.SiteService.GetSite:output_type -> plateau.blog.site.v1.Site
-	1,  // 17: plateau.blog.site.v1.SiteService.UpdateSite:output_type -> plateau.blog.site.v1.Site
-	6,  // 18: plateau.blog.site.v1.SiteService.ListSiteUsers:output_type -> plateau.blog.site.v1.ListSiteUsersResponse
-	2,  // 19: plateau.blog.site.v1.SiteService.UpdateSiteUserRole:output_type -> plateau.blog.site.v1.SiteUser
-	9,  // 20: plateau.blog.site.v1.SiteService.GetPublicSite:output_type -> plateau.blog.site.v1.GetPublicSiteResponse
-	16, // [16:21] is the sub-list for method output_type
-	11, // [11:16] is the sub-list for method input_type
-	11, // [11:11] is the sub-list for extension type_name
-	11, // [11:11] is the sub-list for extension extendee
-	0,  // [0:11] is the sub-list for field type_name
+	11, // 11: plateau.blog.site.v1.GetPublicSiteResponse.last_updated_time:type_name -> google.protobuf.Timestamp
+	3,  // 12: plateau.blog.site.v1.SiteService.GetSite:input_type -> plateau.blog.site.v1.GetSiteRequest
+	4,  // 13: plateau.blog.site.v1.SiteService.UpdateSite:input_type -> plateau.blog.site.v1.UpdateSiteRequest
+	5,  // 14: plateau.blog.site.v1.SiteService.ListSiteUsers:input_type -> plateau.blog.site.v1.ListSiteUsersRequest
+	7,  // 15: plateau.blog.site.v1.SiteService.UpdateSiteUserRole:input_type -> plateau.blog.site.v1.UpdateSiteUserRoleRequest
+	8,  // 16: plateau.blog.site.v1.SiteService.GetPublicSite:input_type -> plateau.blog.site.v1.GetPublicSiteRequest
+	1,  // 17: plateau.blog.site.v1.SiteService.GetSite:output_type -> plateau.blog.site.v1.Site
+	1,  // 18: plateau.blog.site.v1.SiteService.UpdateSite:output_type -> plateau.blog.site.v1.Site
+	6,  // 19: plateau.blog.site.v1.SiteService.ListSiteUsers:output_type -> plateau.blog.site.v1.ListSiteUsersResponse
+	2,  // 20: plateau.blog.site.v1.SiteService.UpdateSiteUserRole:output_type -> plateau.blog.site.v1.SiteUser
+	9,  // 21: plateau.blog.site.v1.SiteService.GetPublicSite:output_type -> plateau.blog.site.v1.GetPublicSiteResponse
+	17, // [17:22] is the sub-list for method output_type
+	12, // [12:17] is the sub-list for method input_type
+	12, // [12:12] is the sub-list for extension type_name
+	12, // [12:12] is the sub-list for extension extendee
+	0,  // [0:12] is the sub-list for field type_name
 }
 
 func init() { file_plateau_blog_site_v1_site_proto_init() }

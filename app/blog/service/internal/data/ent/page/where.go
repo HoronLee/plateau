@@ -144,6 +144,11 @@ func UpdateTime(v time.Time) predicate.Page {
 	return predicate.Page(sql.FieldEQ(FieldUpdateTime, v))
 }
 
+// AllowComment applies equality check predicate on the "allow_comment" field. It's identical to AllowCommentEQ.
+func AllowComment(v bool) predicate.Page {
+	return predicate.Page(sql.FieldEQ(FieldAllowComment, v))
+}
+
 // SlugEQ applies the EQ predicate on the "slug" field.
 func SlugEQ(v string) predicate.Page {
 	return predicate.Page(sql.FieldEQ(FieldSlug, v))
@@ -997,6 +1002,16 @@ func UpdateTimeLT(v time.Time) predicate.Page {
 // UpdateTimeLTE applies the LTE predicate on the "update_time" field.
 func UpdateTimeLTE(v time.Time) predicate.Page {
 	return predicate.Page(sql.FieldLTE(FieldUpdateTime, v))
+}
+
+// AllowCommentEQ applies the EQ predicate on the "allow_comment" field.
+func AllowCommentEQ(v bool) predicate.Page {
+	return predicate.Page(sql.FieldEQ(FieldAllowComment, v))
+}
+
+// AllowCommentNEQ applies the NEQ predicate on the "allow_comment" field.
+func AllowCommentNEQ(v bool) predicate.Page {
+	return predicate.Page(sql.FieldNEQ(FieldAllowComment, v))
 }
 
 // And groups predicates with the AND operator between them.

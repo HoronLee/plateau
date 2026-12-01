@@ -33,13 +33,17 @@ const displayName = computed(() =>
         </NuxtLink>
 
         <nav v-if="isAuthenticated" class="studio-nav">
-          <NuxtLink to="/studio" class="studio-nav-link" :class="{ active: route.path === '/studio' || route.path.startsWith('/studio/posts') }">
+          <NuxtLink v-if="canWrite" to="/studio" class="studio-nav-link" :class="{ active: route.path === '/studio' || route.path.startsWith('/studio/posts') }">
             <BlogIcon name="tabler:article" />
             <span>文章管理</span>
           </NuxtLink>
           <NuxtLink v-if="canWrite" to="/studio/attachments" class="studio-nav-link" :class="{ active: route.path.startsWith('/studio/attachments') }">
             <BlogIcon name="tabler:cloud-upload" />
             <span>附件中心</span>
+          </NuxtLink>
+          <NuxtLink v-if="canWrite" to="/studio/comments" class="studio-nav-link" :class="{ active: route.path.startsWith('/studio/comments') }">
+            <BlogIcon name="tabler:messages" />
+            <span>评论管理</span>
           </NuxtLink>
           <NuxtLink v-if="isAdmin" to="/studio/pages" class="studio-nav-link" :class="{ active: route.path.startsWith('/studio/pages') }">
             <BlogIcon name="tabler:files" />
@@ -53,9 +57,13 @@ const displayName = computed(() =>
             <BlogIcon name="tabler:tags" />
             <span>分类与标签</span>
           </NuxtLink>
-          <NuxtLink to="/studio/settings" class="studio-nav-link" :class="{ active: route.path === '/studio/settings' }">
+          <NuxtLink v-if="isAdmin" to="/studio/settings" class="studio-nav-link" :class="{ active: route.path === '/studio/settings' }">
             <BlogIcon name="tabler:settings" />
-            <span>{{ isAdmin ? '个人与站点设置' : '个人画像' }}</span>
+            <span>站点设置</span>
+          </NuxtLink>
+          <NuxtLink to="/studio/profile" class="studio-nav-link" :class="{ active: route.path === '/studio/profile' }">
+            <BlogIcon name="tabler:user-circle" />
+            <span>个人画像</span>
           </NuxtLink>
         </nav>
       </div>

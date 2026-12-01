@@ -157,6 +157,10 @@ func (m *Site) validate(all bool) error {
 		// no validation rules for FooterText
 	}
 
+	if m.AllowAnonymousComment != nil {
+		// no validation rules for AllowAnonymousComment
+	}
+
 	if len(errors) > 0 {
 		return SiteMultiError(errors)
 	}
@@ -315,6 +319,8 @@ func (m *SiteUser) validate(all bool) error {
 			}
 		}
 	}
+
+	// no validation rules for InheritedAdmin
 
 	if len(errors) > 0 {
 		return SiteUserMultiError(errors)
@@ -1183,6 +1189,35 @@ func (m *GetPublicSiteResponse) validate(all bool) error {
 		if err := v.Validate(); err != nil {
 			return GetPublicSiteResponseValidationError{
 				field:  "EstablishedTime",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetLastUpdatedTime()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, GetPublicSiteResponseValidationError{
+					field:  "LastUpdatedTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, GetPublicSiteResponseValidationError{
+					field:  "LastUpdatedTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetLastUpdatedTime()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return GetPublicSiteResponseValidationError{
+				field:  "LastUpdatedTime",
 				reason: "embedded message failed validation",
 				cause:  err,
 			}

@@ -29,18 +29,22 @@ var ProviderSet = wire.NewSet(
 	NewAttachmentUsecase,
 	NewPageUsecase,
 	NewLinkUsecase,
+	NewCommentUsecase,
 )
 
 const (
 	BlogResourceType       = "blog"
 	PostResourceType       = "blog_post"
 	AttachmentResourceType = "blog_attachment"
+	CommentResourceType    = "blog_comment"
 
-	RelationAdmin     = "admin"
-	RelationAuthor    = "author"
-	RelationSite      = "site"
-	RelationOwner     = "owner"
-	RelationCanManage = "can_manage"
+	RelationAdmin       = "admin"
+	RelationAuthor      = "author"
+	RelationSite        = "site"
+	RelationPost        = "post"
+	RelationOwner       = "owner"
+	RelationCanManage   = "can_manage"
+	RelationCanModerate = "can_moderate"
 
 	PostStatusDraft     = "draft"
 	PostStatusPublished = "published"
@@ -55,6 +59,10 @@ const (
 	AttachmentKindImage = "image"
 	AttachmentKindMedia = "media"
 	AttachmentKindFile  = "file"
+
+	CommentTargetPost  = "post"
+	CommentTargetPage  = "page"
+	CommentTargetLinks = "links"
 )
 
 var (
@@ -73,17 +81,23 @@ var (
 	ErrFileTooLarge          = errors.New("attachment file exceeds maximum size")
 	ErrCategoryInUse         = errors.New("category is referenced by active posts")
 	ErrSelfDemotionForbidden = errors.New("cannot remove own site admin role")
+	ErrTargetNotFound        = errors.New("comment target not found")
+	ErrCommentsDisabled      = errors.New("comments are disabled on target")
+	ErrAnonymousDisabled     = errors.New("anonymous comments are disabled")
+	ErrRateLimited           = errors.New("comment submission rate limited")
+	ErrInvalidParent         = errors.New("invalid parent comment")
+	ErrSpamRejected          = errors.New("spam comment rejected")
 	ErrInvalidArgument       = errors.New("invalid argument")
 	ErrDownstreamUnavailable = errors.New("downstream dependency unavailable")
 )
 
-func checkCanManageResource(
+func checkRelationOnResource(
 	ctx context.Context,
 	authorizer *openfga.Authorizer,
 	actor security.Actor,
-	resourceType, resourceID, label string,
+	relation, resourceType, resourceID, label string,
 ) error {
-	allowed, err := authorizer.Check(ctx, actor, RelationCanManage, resourceType, resourceID)
+	allowed, err := authorizer.Check(ctx, actor, relation, resourceType, resourceID)
 	if err != nil {
 		return fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
 	}
@@ -91,6 +105,15 @@ func checkCanManageResource(
 		return securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("permission denied on %s %s", label, resourceID)
 	}
 	return nil
+}
+
+func checkCanManageResource(
+	ctx context.Context,
+	authorizer *openfga.Authorizer,
+	actor security.Actor,
+	resourceType, resourceID, label string,
+) error {
+	return checkRelationOnResource(ctx, authorizer, actor, RelationCanManage, resourceType, resourceID, label)
 }
 
 func checkIsSiteAdmin(

@@ -89,6 +89,11 @@ if (!detail.value?.page && ssrEvent) {
     />
 
     <BlogMarkdown :content="page.contentMarkdown" @toc="handleTocUpdate" />
+    <PostComment
+      v-if="page.allowComment !== false"
+      target-type="COMMENT_TARGET_TYPE_PAGE"
+      :target-id="page.pageId"
+    />
   </div>
 
   <div v-else class="not-found-card card">

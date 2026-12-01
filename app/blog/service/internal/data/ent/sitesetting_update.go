@@ -161,6 +161,20 @@ func (_u *SiteSettingUpdate) SetUpdateTime(v time.Time) *SiteSettingUpdate {
 	return _u
 }
 
+// SetAllowAnonymousComment sets the "allow_anonymous_comment" field.
+func (_u *SiteSettingUpdate) SetAllowAnonymousComment(v bool) *SiteSettingUpdate {
+	_u.mutation.SetAllowAnonymousComment(v)
+	return _u
+}
+
+// SetNillableAllowAnonymousComment sets the "allow_anonymous_comment" field if the given value is not nil.
+func (_u *SiteSettingUpdate) SetNillableAllowAnonymousComment(v *bool) *SiteSettingUpdate {
+	if v != nil {
+		_u.SetAllowAnonymousComment(*v)
+	}
+	return _u
+}
+
 // Mutation returns the SiteSettingMutation object of the builder.
 func (_u *SiteSettingUpdate) Mutation() *SiteSettingMutation {
 	return _u.mutation
@@ -269,6 +283,9 @@ func (_u *SiteSettingUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	}
 	if value, ok := _u.mutation.UpdateTime(); ok {
 		_spec.SetField(sitesetting.FieldUpdateTime, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.AllowAnonymousComment(); ok {
+		_spec.SetField(sitesetting.FieldAllowAnonymousComment, field.TypeBool, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -422,6 +439,20 @@ func (_u *SiteSettingUpdateOne) SetUpdateTime(v time.Time) *SiteSettingUpdateOne
 	return _u
 }
 
+// SetAllowAnonymousComment sets the "allow_anonymous_comment" field.
+func (_u *SiteSettingUpdateOne) SetAllowAnonymousComment(v bool) *SiteSettingUpdateOne {
+	_u.mutation.SetAllowAnonymousComment(v)
+	return _u
+}
+
+// SetNillableAllowAnonymousComment sets the "allow_anonymous_comment" field if the given value is not nil.
+func (_u *SiteSettingUpdateOne) SetNillableAllowAnonymousComment(v *bool) *SiteSettingUpdateOne {
+	if v != nil {
+		_u.SetAllowAnonymousComment(*v)
+	}
+	return _u
+}
+
 // Mutation returns the SiteSettingMutation object of the builder.
 func (_u *SiteSettingUpdateOne) Mutation() *SiteSettingMutation {
 	return _u.mutation
@@ -560,6 +591,9 @@ func (_u *SiteSettingUpdateOne) sqlSave(ctx context.Context) (_node *SiteSetting
 	}
 	if value, ok := _u.mutation.UpdateTime(); ok {
 		_spec.SetField(sitesetting.FieldUpdateTime, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.AllowAnonymousComment(); ok {
+		_spec.SetField(sitesetting.FieldAllowAnonymousComment, field.TypeBool, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &SiteSetting{config: _u.config}

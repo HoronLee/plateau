@@ -109,6 +109,11 @@ func UpdateTime(v time.Time) predicate.SiteSetting {
 	return predicate.SiteSetting(sql.FieldEQ(FieldUpdateTime, v))
 }
 
+// AllowAnonymousComment applies equality check predicate on the "allow_anonymous_comment" field. It's identical to AllowAnonymousCommentEQ.
+func AllowAnonymousComment(v bool) predicate.SiteSetting {
+	return predicate.SiteSetting(sql.FieldEQ(FieldAllowAnonymousComment, v))
+}
+
 // TitleEQ applies the EQ predicate on the "title" field.
 func TitleEQ(v string) predicate.SiteSetting {
 	return predicate.SiteSetting(sql.FieldEQ(FieldTitle, v))
@@ -667,6 +672,16 @@ func UpdateTimeLT(v time.Time) predicate.SiteSetting {
 // UpdateTimeLTE applies the LTE predicate on the "update_time" field.
 func UpdateTimeLTE(v time.Time) predicate.SiteSetting {
 	return predicate.SiteSetting(sql.FieldLTE(FieldUpdateTime, v))
+}
+
+// AllowAnonymousCommentEQ applies the EQ predicate on the "allow_anonymous_comment" field.
+func AllowAnonymousCommentEQ(v bool) predicate.SiteSetting {
+	return predicate.SiteSetting(sql.FieldEQ(FieldAllowAnonymousComment, v))
+}
+
+// AllowAnonymousCommentNEQ applies the NEQ predicate on the "allow_anonymous_comment" field.
+func AllowAnonymousCommentNEQ(v bool) predicate.SiteSetting {
+	return predicate.SiteSetting(sql.FieldNEQ(FieldAllowAnonymousComment, v))
 }
 
 // And groups predicates with the AND operator between them.

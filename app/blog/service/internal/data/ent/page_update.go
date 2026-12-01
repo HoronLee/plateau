@@ -277,6 +277,20 @@ func (_u *PageUpdate) SetUpdateTime(v time.Time) *PageUpdate {
 	return _u
 }
 
+// SetAllowComment sets the "allow_comment" field.
+func (_u *PageUpdate) SetAllowComment(v bool) *PageUpdate {
+	_u.mutation.SetAllowComment(v)
+	return _u
+}
+
+// SetNillableAllowComment sets the "allow_comment" field if the given value is not nil.
+func (_u *PageUpdate) SetNillableAllowComment(v *bool) *PageUpdate {
+	if v != nil {
+		_u.SetAllowComment(*v)
+	}
+	return _u
+}
+
 // Mutation returns the PageMutation object of the builder.
 func (_u *PageUpdate) Mutation() *PageMutation {
 	return _u.mutation
@@ -423,6 +437,9 @@ func (_u *PageUpdate) sqlSave(ctx context.Context) (_node int, err error) {
 	}
 	if value, ok := _u.mutation.UpdateTime(); ok {
 		_spec.SetField(page.FieldUpdateTime, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.AllowComment(); ok {
+		_spec.SetField(page.FieldAllowComment, field.TypeBool, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	if _node, err = sqlgraph.UpdateNodes(ctx, _u.driver, _spec); err != nil {
@@ -693,6 +710,20 @@ func (_u *PageUpdateOne) SetUpdateTime(v time.Time) *PageUpdateOne {
 	return _u
 }
 
+// SetAllowComment sets the "allow_comment" field.
+func (_u *PageUpdateOne) SetAllowComment(v bool) *PageUpdateOne {
+	_u.mutation.SetAllowComment(v)
+	return _u
+}
+
+// SetNillableAllowComment sets the "allow_comment" field if the given value is not nil.
+func (_u *PageUpdateOne) SetNillableAllowComment(v *bool) *PageUpdateOne {
+	if v != nil {
+		_u.SetAllowComment(*v)
+	}
+	return _u
+}
+
 // Mutation returns the PageMutation object of the builder.
 func (_u *PageUpdateOne) Mutation() *PageMutation {
 	return _u.mutation
@@ -869,6 +900,9 @@ func (_u *PageUpdateOne) sqlSave(ctx context.Context) (_node *Page, err error) {
 	}
 	if value, ok := _u.mutation.UpdateTime(); ok {
 		_spec.SetField(page.FieldUpdateTime, field.TypeTime, value)
+	}
+	if value, ok := _u.mutation.AllowComment(); ok {
+		_spec.SetField(page.FieldAllowComment, field.TypeBool, value)
 	}
 	_spec.AddModifiers(_u.modifiers...)
 	_node = &Page{config: _u.config}

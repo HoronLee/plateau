@@ -113,6 +113,12 @@ await Promise.all([siteSuspense, linksQuery])
         </template>
       </MdcTab>
     </div>
+
+    <PostComment
+      v-if="guidePage?.allowComment !== false"
+      target-type="COMMENT_TARGET_TYPE_LINKS"
+      target-id="links"
+    />
   </div>
 </template>
 

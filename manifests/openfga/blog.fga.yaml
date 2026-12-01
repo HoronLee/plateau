@@ -28,6 +28,27 @@ tuples:
   - user: user:writer_alice
     relation: owner
     object: blog_attachment:att_1
+  - user: blog:default
+    relation: site
+    object: blog_comment:cmt_reader
+  - user: blog_post:post_1
+    relation: post
+    object: blog_comment:cmt_reader
+  - user: user:reader_eve
+    relation: owner
+    object: blog_comment:cmt_reader
+  - user: blog:default
+    relation: site
+    object: blog_comment:cmt_guest
+  - user: blog_post:post_1
+    relation: post
+    object: blog_comment:cmt_guest
+  - user: blog:default
+    relation: site
+    object: blog_comment:cmt_page_reader
+  - user: user:reader_eve
+    relation: owner
+    object: blog_comment:cmt_page_reader
 tests:
   - name: platform admin and dedicated blog admins both get blog admin and author capabilities without granting platform admin to blog leads
     check:
@@ -107,3 +128,50 @@ tests:
         object: blog_attachment:att_1
         assertions:
           can_manage: false
+  - name: comment owner can manage own comment while post owner and site admins can moderate and manage both user and guest comments
+    check:
+      - user: user:reader_eve
+        object: blog_comment:cmt_reader
+        assertions:
+          can_manage: true
+          can_moderate: false
+      - user: user:writer_alice
+        object: blog_comment:cmt_reader
+        assertions:
+          can_manage: true
+          can_moderate: true
+      - user: user:blog_lead
+        object: blog_comment:cmt_reader
+        assertions:
+          can_manage: true
+          can_moderate: true
+      - user: user:writer_bob
+        object: blog_comment:cmt_reader
+        assertions:
+          can_manage: false
+          can_moderate: false
+      - user: user:writer_alice
+        object: blog_comment:cmt_guest
+        assertions:
+          can_manage: true
+          can_moderate: true
+      - user: user:reader_eve
+        object: blog_comment:cmt_guest
+        assertions:
+          can_manage: false
+          can_moderate: false
+      - user: user:reader_eve
+        object: blog_comment:cmt_page_reader
+        assertions:
+          can_manage: true
+          can_moderate: false
+      - user: user:writer_alice
+        object: blog_comment:cmt_page_reader
+        assertions:
+          can_manage: false
+          can_moderate: false
+      - user: user:blog_lead
+        object: blog_comment:cmt_page_reader
+        assertions:
+          can_manage: true
+          can_moderate: true

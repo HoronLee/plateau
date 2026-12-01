@@ -38,8 +38,10 @@ type SiteSetting struct {
 	// Etag holds the value of the "etag" field.
 	Etag string `json:"etag,omitempty"`
 	// UpdateTime holds the value of the "update_time" field.
-	UpdateTime   time.Time `json:"update_time,omitempty"`
-	selectValues sql.SelectValues
+	UpdateTime time.Time `json:"update_time,omitempty"`
+	// AllowAnonymousComment holds the value of the "allow_anonymous_comment" field.
+	AllowAnonymousComment bool `json:"allow_anonymous_comment,omitempty"`
+	selectValues          sql.SelectValues
 }
 
 // scanValues returns the types for scanning values from sql.Rows.
@@ -49,6 +51,8 @@ func (*SiteSetting) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case sitesetting.FieldSocialLinks:
 			values[i] = new([]byte)
+		case sitesetting.FieldAllowAnonymousComment:
+			values[i] = new(sql.NullBool)
 		case sitesetting.FieldID, sitesetting.FieldTitle, sitesetting.FieldSubtitle, sitesetting.FieldDescription, sitesetting.FieldLogoURI, sitesetting.FieldFaviconURI, sitesetting.FieldAnnouncement, sitesetting.FieldFooterText, sitesetting.FieldEtag:
 			values[i] = new(sql.NullString)
 		case sitesetting.FieldUpdateTime:
@@ -136,6 +140,12 @@ func (_m *SiteSetting) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.UpdateTime = value.Time
 			}
+		case sitesetting.FieldAllowAnonymousComment:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field allow_anonymous_comment", values[i])
+			} else if value.Valid {
+				_m.AllowAnonymousComment = value.Bool
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -201,6 +211,9 @@ func (_m *SiteSetting) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("update_time=")
 	builder.WriteString(_m.UpdateTime.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("allow_anonymous_comment=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AllowAnonymousComment))
 	builder.WriteByte(')')
 	return builder.String()
 }

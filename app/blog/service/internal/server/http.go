@@ -7,6 +7,7 @@ import (
 	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
+	blogcommentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/comment/v1"
 	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
 	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
@@ -46,6 +47,7 @@ func NewHTTPServer(
 	attachmentSvc *service.AttachmentService,
 	pageSvc *service.PageService,
 	linkSvc *service.LinkService,
+	commentSvc *service.CommentService,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
 	// Scope SCS LoadAndSave strictly to /v1/blog/auth/ and /v1/blog/studio/ so public reader traffic stays zero-session-IO.
@@ -72,6 +74,7 @@ func NewHTTPServer(
 				blogattachmentv1.AuthnRules,
 				blogpagev1.AuthnRules,
 				bloglinkv1.AuthnRules,
+				blogcommentv1.AuthnRules,
 			)),
 			audit.Server(auditor, security.WithRulesFuncs(
 				blogauthv1.AuditRules,
@@ -83,6 +86,7 @@ func NewHTTPServer(
 				blogattachmentv1.AuditRules,
 				blogpagev1.AuditRules,
 				bloglinkv1.AuditRules,
+				blogcommentv1.AuditRules,
 			)),
 			openfga.Server(authorizer, security.WithRulesFuncs(
 				blogauthv1.AuthzRules,
@@ -94,6 +98,7 @@ func NewHTTPServer(
 				blogattachmentv1.AuthzRules,
 				blogpagev1.AuthzRules,
 				bloglinkv1.AuthzRules,
+				blogcommentv1.AuthzRules,
 			)),
 		),
 		svrhttp.WithHealthCheck(health.NewHandler()),
@@ -108,6 +113,7 @@ func NewHTTPServer(
 			blogattachmentv1.RegisterAttachmentServiceHTTPServer(s, attachmentSvc)
 			blogpagev1.RegisterPageServiceHTTPServer(s, pageSvc)
 			bloglinkv1.RegisterLinkServiceHTTPServer(s, linkSvc)
+			blogcommentv1.RegisterCommentServiceHTTPServer(s, commentSvc)
 		}),
 	)
 }

@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import type { BlogRole } from '@plateau/api/plateau/blog/auth/v1'
-import type { Profile, SocialLink } from '@plateau/api/plateau/blog/profile/v1'
-import { ProfileUpdateFields } from '@plateau/api/plateau/blog/profile/v1/profile.crud'
+import type { SocialLink } from '@plateau/api/plateau/blog/profile/v1'
 import type { Site, SiteUser } from '@plateau/api/plateau/blog/site/v1'
 import { SiteName, SiteUpdateFields } from '@plateau/api/plateau/blog/site/v1/site.crud'
 import { buildUpdatePatch } from '@servora/plateau-utils/crud'
@@ -13,30 +12,14 @@ definePageMeta({
 })
 
 useSeoMeta({
-  title: '个人与站点设置 | 创作工作台',
+  title: '站点设置 | 创作工作台',
 })
 
 const api = useBlogApi()
-const { session, isAuthenticated, isAdmin, fetchSession, loginHref } = useBlogSession()
+const { session, isAuthenticated, isAdmin, loginHref } = useBlogSession()
 
-const activeTab = ref('profile')
+const activeTab = ref<'site' | 'roles'>('site')
 const feedback = ref<{ type: 'error' | 'success'; text: string } | null>(null)
-
-const myProfile = ref<Profile | null>(null)
-const profileForm = reactive({
-  slug: '',
-  displayNameOverride: '',
-  avatarOverride: '',
-  bio: '',
-  socialLinks: [] as SocialLink[],
-})
-const profileInitial = ref<{
-  slug: string
-  displayNameOverride: string
-  avatarOverride: string
-  bio: string
-  socialLinks: SocialLink[]
-} | null>(null)
 
 const siteData = ref<Site | null>(null)
 const siteForm = reactive({
@@ -47,6 +30,7 @@ const siteForm = reactive({
   faviconUri: '',
   announcement: '',
   footerText: '',
+  allowAnonymousComment: true,
   socialLinks: [] as SocialLink[],
 })
 const siteInitial = ref<{
@@ -57,6 +41,7 @@ const siteInitial = ref<{
   faviconUri: string
   announcement: string
   footerText: string
+  allowAnonymousComment: boolean
   socialLinks: SocialLink[]
 } | null>(null)
 const rebuildingIndex = ref(false)
@@ -73,22 +58,6 @@ function normalizeSocialLinks(links?: SocialLink[]): SocialLink[] {
     }))
 }
 
-function syncProfileForm(prof: Profile) {
-  myProfile.value = prof
-  profileForm.slug = prof.slug || ''
-  profileForm.displayNameOverride = prof.displayNameOverride || ''
-  profileForm.avatarOverride = prof.avatarOverride || ''
-  profileForm.bio = prof.bio || ''
-  profileForm.socialLinks = normalizeSocialLinks(prof.socialLinks)
-  profileInitial.value = {
-    slug: profileForm.slug.trim(),
-    displayNameOverride: profileForm.displayNameOverride.trim(),
-    avatarOverride: profileForm.avatarOverride.trim(),
-    bio: profileForm.bio.trim(),
-    socialLinks: normalizeSocialLinks(profileForm.socialLinks),
-  }
-}
-
 function syncSiteForm(site: Site) {
   siteData.value = site
   siteForm.title = site.title || ''
@@ -98,6 +67,7 @@ function syncSiteForm(site: Site) {
   siteForm.faviconUri = site.faviconUri || ''
   siteForm.announcement = site.announcement || ''
   siteForm.footerText = site.footerText || ''
+  siteForm.allowAnonymousComment = site.allowAnonymousComment ?? true
   siteForm.socialLinks = normalizeSocialLinks(site.socialLinks)
   siteInitial.value = {
     title: siteForm.title.trim(),
@@ -107,67 +77,28 @@ function syncSiteForm(site: Site) {
     faviconUri: siteForm.faviconUri.trim(),
     announcement: siteForm.announcement.trim(),
     footerText: siteForm.footerText.trim(),
+    allowAnonymousComment: siteForm.allowAnonymousComment,
     socialLinks: normalizeSocialLinks(siteForm.socialLinks),
   }
 }
 
-async function loadSettings() {
-  if (!isAuthenticated.value) return
+async function loadSiteSettings() {
+  if (!isAuthenticated.value || !isAdmin.value) return
   try {
-    const prof = await api.profile.GetMyProfile({})
-    syncProfileForm(prof)
-    if (isAdmin.value) {
-      const [site, usersRes] = await Promise.all([
-        api.site.GetSite({ name: SiteName.format({ site: 'default' }) }),
-        api.site.ListSiteUsers({}),
-      ])
-      syncSiteForm(site)
-      siteUsers.value = usersRes.users ?? []
-    }
+    const [site, usersRes] = await Promise.all([
+      api.site.GetSite({ name: SiteName.format({ site: 'default' }) }),
+      api.site.ListSiteUsers({}),
+    ])
+    syncSiteForm(site)
+    siteUsers.value = usersRes.users ?? []
   } catch (err) {
     feedback.value = { type: 'error', text: resolveBlogApiError(err).message }
   }
 }
 
 onMounted(() => {
-  loadSettings()
+  loadSiteSettings()
 })
-
-async function saveProfile() {
-  if (!myProfile.value?.name) return
-  try {
-    const current = {
-      slug: profileForm.slug.trim(),
-      displayNameOverride: profileForm.displayNameOverride.trim(),
-      avatarOverride: profileForm.avatarOverride.trim(),
-      bio: profileForm.bio.trim(),
-      socialLinks: normalizeSocialLinks(profileForm.socialLinks),
-    }
-    const patch = buildUpdatePatch(
-      ProfileUpdateFields,
-      profileInitial.value ?? {},
-      current,
-      { clearableFields: ['displayNameOverride', 'avatarOverride', 'bio'] },
-    )
-    if (!patch.hasChanges) {
-      feedback.value = { type: 'success', text: '个人画像未发生变化。' }
-      return
-    }
-    const updated = await api.profile.UpdateProfile({
-      profile: {
-        name: myProfile.value.name,
-        etag: myProfile.value.etag,
-        ...patch.body,
-      },
-      updateMask: patch.updateMask,
-    })
-    syncProfileForm(updated)
-    await fetchSession(true)
-    feedback.value = { type: 'success', text: '个人博客画像已保存。' }
-  } catch (err) {
-    feedback.value = { type: 'error', text: resolveBlogApiError(err).message }
-  }
-}
 
 async function saveSite() {
   if (!siteData.value?.name) return
@@ -180,6 +111,7 @@ async function saveSite() {
       faviconUri: siteForm.faviconUri.trim(),
       announcement: siteForm.announcement.trim(),
       footerText: siteForm.footerText.trim(),
+      allowAnonymousComment: siteForm.allowAnonymousComment,
       socialLinks: normalizeSocialLinks(siteForm.socialLinks),
     }
     const patch = buildUpdatePatch(
@@ -239,8 +171,14 @@ async function changeUserRole(user: SiteUser, nextRole: string) {
 <template>
   <div v-if="!isAuthenticated" class="card" style="max-width: 520px; margin: 3rem auto; padding: 2.5rem; text-align: center;">
     <h1 class="text-creative">请先登录</h1>
-    <p class="text-muted" style="margin: 0.5rem 0 1rem;">登录后可自定义个人博客昵称、头像与简介。</p>
+    <p class="text-muted" style="margin: 0.5rem 0 1rem;">请使用具备站长权限的账号登录访问站点设置。</p>
     <a :href="loginHref('/studio/settings')" class="btn btn-primary">OIDC 登录</a>
+  </div>
+
+  <div v-else-if="!isAdmin" class="card" style="max-width: 520px; margin: 3rem auto; padding: 2.5rem; text-align: center;">
+    <h1 class="text-creative">仅站长可配置站点</h1>
+    <p class="text-muted" style="margin: 0.5rem 0 1rem;">站点全局配置与成员角色仅开放给博客站长管理；如需修改个人笔名或头像请前往个人画像。</p>
+    <NuxtLink to="/studio/profile" class="btn btn-primary">前往个人画像</NuxtLink>
   </div>
 
   <div v-else class="settings-page">
@@ -251,64 +189,15 @@ async function changeUserRole(user: SiteUser, nextRole: string) {
 
     <TabsRoot v-model="activeTab" class="settings-tabs">
       <TabsList class="settings-tab-list">
-        <TabsTrigger value="profile" class="settings-tab-trigger">个人画像</TabsTrigger>
-        <TabsTrigger v-if="isAdmin" value="site" class="settings-tab-trigger">站点全局配置</TabsTrigger>
-        <TabsTrigger v-if="isAdmin" value="roles" class="settings-tab-trigger">成员角色管理</TabsTrigger>
+        <TabsTrigger value="site" class="settings-tab-trigger">站点全局配置</TabsTrigger>
+        <TabsTrigger value="roles" class="settings-tab-trigger">成员角色管理</TabsTrigger>
       </TabsList>
 
-      <TabsContent value="profile" class="card settings-card">
-        <h2 class="text-creative">个人博客画像</h2>
-        <p class="field-hint" style="margin-bottom: 1.2rem;">
-          留空笔名或头像覆盖字段时，自动回退展示 IAM OIDC 资料（当前上游默认名称：{{ myProfile?.oidcProfile?.name || myProfile?.oidcProfile?.preferredUsername || '未设置' }}）。
-        </p>
-
-        <form class="settings-form" @submit.prevent="saveProfile">
-          <div class="form-grid-2">
-            <div class="field-group">
-              <label class="field-label">作者主页短链（Slug）</label>
-              <input v-model="profileForm.slug" type="text" class="field-input" placeholder="例如 zhangsan">
-            </div>
-            <div class="field-group">
-              <label class="field-label">博客笔名覆盖（留空回退 OIDC 姓名）</label>
-              <input v-model="profileForm.displayNameOverride" type="text" class="field-input" placeholder="自定义公开展示笔名">
-            </div>
-          </div>
-
-          <div class="field-group">
-            <label class="field-label">头像外链覆盖（留空回退 OIDC 头像）</label>
-            <input v-model="profileForm.avatarOverride" type="url" class="field-input" placeholder="https://example.com/avatar.png">
-          </div>
-
-          <div class="field-group">
-            <label class="field-label">个人简介（Bio）</label>
-            <textarea v-model="profileForm.bio" class="field-textarea" placeholder="一句话介绍你的研究方向或技术领域…" />
-          </div>
-
-          <div class="field-group">
-            <div class="social-header">
-              <label class="field-label">公开社交链接</label>
-              <button type="button" class="btn btn-sm" @click="profileForm.socialLinks.push({ platform: 'github', label: 'GitHub', uri: '' })">
-                添加链接
-              </button>
-            </div>
-            <div v-for="(link, idx) in profileForm.socialLinks" :key="idx" class="social-row">
-              <input v-model="link.label" type="text" class="field-input" style="max-width: 150px;" placeholder="显示名称">
-              <input v-model="link.uri" type="url" class="field-input" placeholder="https://github.com/username">
-              <button type="button" class="btn btn-danger btn-sm" @click="profileForm.socialLinks.splice(idx, 1)">移除</button>
-            </div>
-          </div>
-
-          <div>
-            <button type="submit" class="btn btn-primary">保存个人画像</button>
-          </div>
-        </form>
-      </TabsContent>
-
-      <TabsContent v-if="isAdmin" value="site" class="card settings-card">
+      <TabsContent value="site" class="card settings-card">
         <div class="site-card-header">
           <div>
             <h2 class="text-creative">站点全局配置</h2>
-            <p class="field-hint">配置博客标题、副标题、公告横幅、页脚文案与全文检索索引。</p>
+            <p class="field-hint">配置博客标题、副标题、公告横幅、页脚文案、匿名评论开关与全文检索索引。</p>
           </div>
           <button type="button" class="btn btn-sm" :disabled="rebuildingIndex" @click="triggerRebuildIndex">
             <BlogIcon name="tabler:refresh" />
@@ -355,16 +244,35 @@ async function changeUserRole(user: SiteUser, nextRole: string) {
             </div>
           </div>
 
+          <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.88rem; cursor: pointer;">
+            <input v-model="siteForm.allowAnonymousComment" type="checkbox">
+            <span>允许未登录访客发表匿名评论（自动受 Redis IP 频率限制保护）</span>
+          </label>
+
+          <div class="field-group">
+            <div class="social-header">
+              <label class="field-label">站点底部与导航社交链接</label>
+              <button type="button" class="btn btn-sm" @click="siteForm.socialLinks.push({ platform: 'github', label: 'GitHub', uri: '' })">
+                添加链接
+              </button>
+            </div>
+            <div v-for="(link, idx) in siteForm.socialLinks" :key="idx" class="social-row">
+              <input v-model="link.label" type="text" class="field-input" style="max-width: 150px;" placeholder="显示名称">
+              <input v-model="link.uri" type="url" class="field-input" placeholder="https://github.com/org">
+              <button type="button" class="btn btn-danger btn-sm" @click="siteForm.socialLinks.splice(idx, 1)">移除</button>
+            </div>
+          </div>
+
           <div>
             <button type="submit" class="btn btn-primary">保存站点设置</button>
           </div>
         </form>
       </TabsContent>
 
-      <TabsContent v-if="isAdmin" value="roles" class="card settings-card">
+      <TabsContent value="roles" class="card settings-card">
         <h2 class="text-creative">成员角色管理</h2>
         <p class="field-hint" style="margin-bottom: 1rem;">
-          已通过 OIDC 登录过博客的用户会自动出现在下方列表。平台全局管理员天然具备站长权限；当前登录账号禁止自降权。
+          已通过 OIDC 登录过博客的用户会自动出现在下方列表。平台全局管理员通过 <code>admin:global#admin</code> 自动继承博客站长权限；当前登录账号禁止自降权。
         </p>
 
         <div class="studio-table-wrap">
@@ -374,7 +282,7 @@ async function changeUserRole(user: SiteUser, nextRole: string) {
                 <th>用户名称</th>
                 <th>主页短链</th>
                 <th>已发布文章</th>
-                <th>直接站点角色</th>
+                <th>站点角色</th>
               </tr>
             </thead>
             <tbody>
@@ -385,8 +293,12 @@ async function changeUserRole(user: SiteUser, nextRole: string) {
                 </td>
                 <td class="text-muted">{{ item.profile?.slug || '—' }}</td>
                 <td>{{ item.profile?.postCount ?? '0' }}</td>
-                <td style="max-width: 220px;">
+                <td style="max-width: 260px;">
+                  <span v-if="item.inheritedAdmin" class="inherited-admin-badge">
+                    站长（平台全局管理员继承）
+                  </span>
                   <select
+                    v-else
                     class="field-select"
                     :value="item.role || 'BLOG_ROLE_READER'"
                     :disabled="item.profile?.userId === session?.user?.userId && item.role === 'BLOG_ROLE_ADMIN'"
@@ -481,5 +393,17 @@ async function changeUserRole(user: SiteUser, nextRole: string) {
   display: flex;
   gap: 0.45rem;
   margin-top: 0.35rem;
+}
+
+.inherited-admin-badge {
+  display: inline-flex;
+  align-items: center;
+  padding: 0.32rem 0.7rem;
+  border: 1px solid var(--c-primary);
+  border-radius: 0.5rem;
+  background-color: var(--c-primary-soft);
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: var(--c-primary);
 }
 </style>

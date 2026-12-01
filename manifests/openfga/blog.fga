@@ -16,3 +16,11 @@ type blog_attachment
     define site: [blog]
     define owner: [user]
     define can_manage: owner or admin from site
+
+type blog_comment
+  relations
+    define site: [blog]
+    define post: [blog_post]
+    define owner: [user]
+    define can_moderate: can_manage from post or admin from site
+    define can_manage: owner or can_moderate

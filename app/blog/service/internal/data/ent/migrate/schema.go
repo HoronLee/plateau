@@ -65,6 +65,54 @@ var (
 			},
 		},
 	}
+	// CommentsColumns holds the columns for the "comments" table.
+	CommentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "target_type", Type: field.TypeString},
+		{Name: "target_id", Type: field.TypeString, Default: ""},
+		{Name: "post_owner_id", Type: field.TypeString, Default: ""},
+		{Name: "root_id", Type: field.TypeString, Default: ""},
+		{Name: "parent_id", Type: field.TypeString, Default: ""},
+		{Name: "reply_to_name", Type: field.TypeString, Default: ""},
+		{Name: "owner_id", Type: field.TypeString, Default: ""},
+		{Name: "guest_name", Type: field.TypeString, Default: ""},
+		{Name: "guest_email", Type: field.TypeString, Default: ""},
+		{Name: "guest_website", Type: field.TypeString, Default: ""},
+		{Name: "content_markdown", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "pinned", Type: field.TypeBool, Default: false},
+		{Name: "deleted", Type: field.TypeBool, Default: false},
+		{Name: "client_ip", Type: field.TypeString, Default: ""},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "update_time", Type: field.TypeTime},
+	}
+	// CommentsTable holds the schema information for the "comments" table.
+	CommentsTable = &schema.Table{
+		Name:       "comments",
+		Columns:    CommentsColumns,
+		PrimaryKey: []*schema.Column{CommentsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "comment_target_type_target_id_root_id_pinned_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{CommentsColumns[1], CommentsColumns[2], CommentsColumns[4], CommentsColumns[12], CommentsColumns[15]},
+			},
+			{
+				Name:    "comment_root_id_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{CommentsColumns[4], CommentsColumns[15]},
+			},
+			{
+				Name:    "comment_post_owner_id_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{CommentsColumns[3], CommentsColumns[15]},
+			},
+			{
+				Name:    "comment_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{CommentsColumns[15]},
+			},
+		},
+	}
 	// FriendLinksColumns holds the columns for the "friend_links" table.
 	FriendLinksColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -162,6 +210,7 @@ var (
 		{Name: "publish_time", Type: field.TypeTime, Nullable: true},
 		{Name: "create_time", Type: field.TypeTime},
 		{Name: "update_time", Type: field.TypeTime},
+		{Name: "allow_comment", Type: field.TypeBool, Default: true},
 	}
 	// PagesTable holds the schema information for the "pages" table.
 	PagesTable = &schema.Table{
@@ -310,6 +359,7 @@ var (
 		{Name: "social_links", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "etag", Type: field.TypeString},
 		{Name: "update_time", Type: field.TypeTime},
+		{Name: "allow_anonymous_comment", Type: field.TypeBool, Default: true},
 	}
 	// SiteSettingsTable holds the schema information for the "site_settings" table.
 	SiteSettingsTable = &schema.Table{
@@ -348,6 +398,7 @@ var (
 	Tables = []*schema.Table{
 		AttachmentsTable,
 		CategoriesTable,
+		CommentsTable,
 		FriendLinksTable,
 		SessionsTable,
 		LinkGroupsTable,
@@ -366,6 +417,9 @@ func init() {
 	}
 	CategoriesTable.Annotation = &entsql.Annotation{
 		Table: "categories",
+	}
+	CommentsTable.Annotation = &entsql.Annotation{
+		Table: "comments",
 	}
 	FriendLinksTable.Annotation = &entsql.Annotation{
 		Table: "friend_links",

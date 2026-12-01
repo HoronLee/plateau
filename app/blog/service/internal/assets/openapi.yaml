@@ -6,6 +6,61 @@ info:
     title: ""
     version: 0.0.1
 paths:
+    /v1/blog/auth/comments:
+        post:
+            tags:
+                - CommentService
+            description: SubmitComment posts a comment or reply as a signed-in OIDC user.
+            operationId: CommentService_SubmitComment
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SubmitCommentRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Comment'
+    /v1/blog/auth/comments/{comment}:
+        delete:
+            tags:
+                - CommentService
+            description: DeleteComment deletes a comment (tombstoning if self-deleting a root thread with replies; cascading for moderators).
+            operationId: CommentService_DeleteComment
+            parameters:
+                - name: comment
+                  in: path
+                  description: The comment id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+    /v1/blog/auth/comments:anonymous:
+        post:
+            tags:
+                - CommentService
+            description: SubmitAnonymousComment posts a comment or reply as an unauthenticated guest when enabled on the site.
+            operationId: CommentService_SubmitAnonymousComment
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SubmitAnonymousCommentRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Comment'
     /v1/blog/auth/logout:
         post:
             tags:
@@ -181,6 +236,43 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ListPublicCategoriesResponse'
+    /v1/blog/public/comments:
+        get:
+            tags:
+                - CommentService
+            description: ListPublicComments returns top-level comment threads with flattened 2nd-level replies.
+            operationId: CommentService_ListPublicComments
+            parameters:
+                - name: targetType
+                  in: query
+                  schema:
+                    enum:
+                        - COMMENT_TARGET_TYPE_UNSPECIFIED
+                        - COMMENT_TARGET_TYPE_POST
+                        - COMMENT_TARGET_TYPE_PAGE
+                        - COMMENT_TARGET_TYPE_LINKS
+                    type: string
+                    format: enum
+                - name: targetId
+                  in: query
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPublicCommentsResponse'
     /v1/blog/public/links:
         get:
             tags:
@@ -602,6 +694,69 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Category'
+    /v1/blog/studio/comments:
+        get:
+            tags:
+                - CommentService
+            description: ListStudioComments lists comments across all targets (for site admins) or own posts (for authors).
+            operationId: CommentService_ListStudioComments
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: targetType
+                  in: query
+                  schema:
+                    enum:
+                        - COMMENT_TARGET_TYPE_UNSPECIFIED
+                        - COMMENT_TARGET_TYPE_POST
+                        - COMMENT_TARGET_TYPE_PAGE
+                        - COMMENT_TARGET_TYPE_LINKS
+                    type: string
+                    format: enum
+                - name: keyword
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListStudioCommentsResponse'
+    /v1/blog/studio/comments/{comment}:pin:
+        post:
+            tags:
+                - CommentService
+            description: SetCommentPinned pins or unpins a top-level comment (post owner or site admin only).
+            operationId: CommentService_SetCommentPinned
+            parameters:
+                - name: comment
+                  in: path
+                  description: The comment id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetCommentPinnedRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Comment'
     /v1/blog/studio/friendLinks:
         get:
             tags:
@@ -1586,6 +1741,82 @@ components:
                     type: string
                     format: date-time
             description: Category is a shared site-level post classification resource.
+        Comment:
+            type: object
+            properties:
+                name:
+                    type: string
+                commentId:
+                    readOnly: true
+                    type: string
+                targetType:
+                    readOnly: true
+                    enum:
+                        - COMMENT_TARGET_TYPE_UNSPECIFIED
+                        - COMMENT_TARGET_TYPE_POST
+                        - COMMENT_TARGET_TYPE_PAGE
+                        - COMMENT_TARGET_TYPE_LINKS
+                    type: string
+                    format: enum
+                targetId:
+                    readOnly: true
+                    type: string
+                rootId:
+                    readOnly: true
+                    type: string
+                parentId:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                avatarUri:
+                    readOnly: true
+                    type: string
+                websiteUri:
+                    readOnly: true
+                    type: string
+                authorSlug:
+                    readOnly: true
+                    type: string
+                ownerUserId:
+                    readOnly: true
+                    type: string
+                authorBadge:
+                    readOnly: true
+                    enum:
+                        - COMMENT_AUTHOR_BADGE_UNSPECIFIED
+                        - COMMENT_AUTHOR_BADGE_ADMIN
+                        - COMMENT_AUTHOR_BADGE_AUTHOR
+                        - COMMENT_AUTHOR_BADGE_GUEST
+                    type: string
+                    format: enum
+                replyToName:
+                    readOnly: true
+                    type: string
+                contentMarkdown:
+                    readOnly: true
+                    type: string
+                pinned:
+                    readOnly: true
+                    type: boolean
+                deleted:
+                    readOnly: true
+                    type: boolean
+                replies:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Comment'
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Comment is the privacy-safe public comment projection (never contains raw email or IP).
         CompleteAttachmentUploadRequest:
             required:
                 - name
@@ -1708,6 +1939,9 @@ components:
                 totalWordCount:
                     type: string
                 establishedTime:
+                    type: string
+                    format: date-time
+                lastUpdatedTime:
                     type: string
                     format: date-time
         GetSessionResponse:
@@ -1847,6 +2081,17 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Category'
+        ListPublicCommentsResponse:
+            type: object
+            properties:
+                comments:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Comment'
+                nextPageToken:
+                    type: string
+                totalCount:
+                    type: string
         ListPublicLinksResponse:
             type: object
             properties:
@@ -1896,6 +2141,17 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/SiteUser'
+        ListStudioCommentsResponse:
+            type: object
+            properties:
+                comments:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/StudioComment'
+                nextPageToken:
+                    type: string
+                totalCount:
+                    type: string
         ListTagsResponse:
             type: object
             properties:
@@ -1988,6 +2244,8 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
+                allowComment:
+                    type: boolean
             description: Page represents a standalone Markdown/MDC page served at root path /:slug (or /links guide tab).
         Post:
             required:
@@ -2206,6 +2464,15 @@ components:
                         $ref: '#/components/schemas/SearchPostHit'
                 estimatedTotal:
                     type: string
+        SetCommentPinnedRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                pinned:
+                    type: boolean
         Site:
             required:
                 - title
@@ -2240,6 +2507,8 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
+                allowAnonymousComment:
+                    type: boolean
             description: Site represents the global publication settings and branding of a blog instance.
         SiteUser:
             type: object
@@ -2257,7 +2526,9 @@ components:
                 createTime:
                     type: string
                     format: date-time
-            description: SiteUser pairs a local user profile with its direct site-level role.
+                inheritedAdmin:
+                    type: boolean
+            description: SiteUser pairs a local user profile with its effective and direct site-level role.
         SocialLink:
             type: object
             properties:
@@ -2268,6 +2539,62 @@ components:
                 label:
                     type: string
             description: SocialLink represents one public external or feed link.
+        StudioComment:
+            type: object
+            properties:
+                comment:
+                    $ref: '#/components/schemas/Comment'
+                targetTitle:
+                    type: string
+                targetPath:
+                    type: string
+                guestEmail:
+                    type: string
+                clientIp:
+                    type: string
+            description: StudioComment enriches a comment with target navigation and guest metadata for moderation.
+        SubmitAnonymousCommentRequest:
+            type: object
+            properties:
+                targetType:
+                    enum:
+                        - COMMENT_TARGET_TYPE_UNSPECIFIED
+                        - COMMENT_TARGET_TYPE_POST
+                        - COMMENT_TARGET_TYPE_PAGE
+                        - COMMENT_TARGET_TYPE_LINKS
+                    type: string
+                    format: enum
+                targetId:
+                    type: string
+                parentId:
+                    type: string
+                guestName:
+                    type: string
+                guestEmail:
+                    type: string
+                guestWebsite:
+                    type: string
+                contentMarkdown:
+                    type: string
+                honeypot:
+                    type: string
+        SubmitCommentRequest:
+            type: object
+            properties:
+                targetType:
+                    enum:
+                        - COMMENT_TARGET_TYPE_UNSPECIFIED
+                        - COMMENT_TARGET_TYPE_POST
+                        - COMMENT_TARGET_TYPE_PAGE
+                        - COMMENT_TARGET_TYPE_LINKS
+                    type: string
+                    format: enum
+                targetId:
+                    type: string
+                parentId:
+                    type: string
+                contentMarkdown:
+                    type: string
         Tag:
             required:
                 - displayName
@@ -2398,6 +2725,8 @@ tags:
       description: AuthService manages local blog browser sessions.
     - name: CategoryService
       description: CategoryService manages studio categories and public category listings.
+    - name: CommentService
+      description: CommentService manages dual-mode (OIDC + anonymous) nested comments and studio moderation.
     - name: LinkService
       description: LinkService manages structured friend link groups and cards for studio admins and public /links.
     - name: PageService

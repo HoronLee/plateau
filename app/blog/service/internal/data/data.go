@@ -16,6 +16,7 @@ import (
 	infrakafka "github.com/Servora-Kit/plateau/infra/kafka"
 	inframeili "github.com/Servora-Kit/plateau/infra/meilisearch"
 	fgapkg "github.com/Servora-Kit/plateau/infra/openfga"
+	infraredis "github.com/Servora-Kit/plateau/infra/redis"
 	infras3 "github.com/Servora-Kit/plateau/infra/s3"
 	sessions "github.com/Servora-Kit/plateau/security/session"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
@@ -24,6 +25,7 @@ import (
 	_ "github.com/jackc/pgx/v5/stdlib"
 	meilisdk "github.com/meilisearch/meilisearch-go"
 	fgaclient "github.com/openfga/go-sdk/client"
+	goredis "github.com/redis/go-redis/v9"
 )
 
 // ProviderSet wires shared blog persistence resources and repository implementations.
@@ -43,17 +45,20 @@ var ProviderSet = wire.NewSet(
 	NewAttachmentRepo,
 	NewPageRepo,
 	NewLinkRepo,
+	NewCommentRepo,
 	fgapkg.New,
 	infrakafka.New,
 	inframeili.NewOptional,
+	infraredis.NewOptional,
 	infras3.NewOptional,
 )
 
-// Data bundles shared Ent, OpenFGA, optional Meilisearch, and optional S3 clients.
+// Data bundles shared Ent, OpenFGA, optional Meilisearch, optional Redis, and optional S3 clients.
 type Data struct {
 	ent         *entmodel.Client
 	fga         *fgaclient.OpenFgaClient
 	meili       meilisdk.ServiceManager
+	redis       *goredis.Client
 	s3          *infras3.Client
 	indexPrefix string
 }
@@ -65,6 +70,7 @@ func NewData(
 	meili meilisdk.ServiceManager,
 	meiliCfg *meilisearchpb.Meilisearch,
 	s3Client *infras3.Client,
+	redisClient *goredis.Client,
 ) (*Data, error) {
 	if client == nil {
 		return nil, fmt.Errorf("blog data: ent client is nil")
@@ -80,6 +86,7 @@ func NewData(
 		ent:         client,
 		fga:         fga,
 		meili:       meili,
+		redis:       redisClient,
 		s3:          s3Client,
 		indexPrefix: prefix,
 	}, nil

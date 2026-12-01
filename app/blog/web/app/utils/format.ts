@@ -46,6 +46,21 @@ export function formatElapsedDuration(iso?: string): string {
   return months > 0 ? `${years} 年 ${months} 个月` : `${years} 年`
 }
 
+export function formatRelativeTime(iso?: string, nowMs = Date.now()): string {
+  if (!iso) return '—'
+  const ts = new Date(iso).getTime()
+  if (Number.isNaN(ts)) return '—'
+  const diffSec = Math.max(0, Math.floor((nowMs - ts) / 1000))
+  if (diffSec < 60) return '刚刚'
+  const mins = Math.floor(diffSec / 60)
+  if (mins < 60) return `${mins} 分钟前`
+  const hours = Math.floor(mins / 60)
+  if (hours < 24) return `${hours} 小时前`
+  const days = Math.floor(hours / 24)
+  if (days < 30) return `${days} 天前`
+  return formatDate(iso)
+}
+
 const MARK_OPEN_TOKEN = '\u0000MARK_OPEN\u0000'
 const MARK_CLOSE_TOKEN = '\u0000MARK_CLOSE\u0000'
 

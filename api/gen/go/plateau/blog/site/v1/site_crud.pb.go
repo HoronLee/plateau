@@ -49,31 +49,33 @@ func resolveSiteFieldPath(path string) protoreflect.FieldDescriptor {
 
 // SiteFields contains every supported resource field path.
 var SiteFields = struct {
-	Name         SiteFieldPath
-	SiteId       SiteFieldPath
-	Title        SiteFieldPath
-	Subtitle     SiteFieldPath
-	Description  SiteFieldPath
-	LogoUri      SiteFieldPath
-	FaviconUri   SiteFieldPath
-	Announcement SiteFieldPath
-	FooterText   SiteFieldPath
-	SocialLinks  SiteFieldPath
-	Etag         SiteFieldPath
-	UpdateTime   SiteFieldPath
+	Name                  SiteFieldPath
+	SiteId                SiteFieldPath
+	Title                 SiteFieldPath
+	Subtitle              SiteFieldPath
+	Description           SiteFieldPath
+	LogoUri               SiteFieldPath
+	FaviconUri            SiteFieldPath
+	Announcement          SiteFieldPath
+	FooterText            SiteFieldPath
+	SocialLinks           SiteFieldPath
+	Etag                  SiteFieldPath
+	UpdateTime            SiteFieldPath
+	AllowAnonymousComment SiteFieldPath
 }{
-	Name:         SiteFieldPath{path: "name"},
-	SiteId:       SiteFieldPath{path: "site_id"},
-	Title:        SiteFieldPath{path: "title"},
-	Subtitle:     SiteFieldPath{path: "subtitle"},
-	Description:  SiteFieldPath{path: "description"},
-	LogoUri:      SiteFieldPath{path: "logo_uri"},
-	FaviconUri:   SiteFieldPath{path: "favicon_uri"},
-	Announcement: SiteFieldPath{path: "announcement"},
-	FooterText:   SiteFieldPath{path: "footer_text"},
-	SocialLinks:  SiteFieldPath{path: "social_links"},
-	Etag:         SiteFieldPath{path: "etag"},
-	UpdateTime:   SiteFieldPath{path: "update_time"},
+	Name:                  SiteFieldPath{path: "name"},
+	SiteId:                SiteFieldPath{path: "site_id"},
+	Title:                 SiteFieldPath{path: "title"},
+	Subtitle:              SiteFieldPath{path: "subtitle"},
+	Description:           SiteFieldPath{path: "description"},
+	LogoUri:               SiteFieldPath{path: "logo_uri"},
+	FaviconUri:            SiteFieldPath{path: "favicon_uri"},
+	Announcement:          SiteFieldPath{path: "announcement"},
+	FooterText:            SiteFieldPath{path: "footer_text"},
+	SocialLinks:           SiteFieldPath{path: "social_links"},
+	Etag:                  SiteFieldPath{path: "etag"},
+	UpdateTime:            SiteFieldPath{path: "update_time"},
+	AllowAnonymousComment: SiteFieldPath{path: "allow_anonymous_comment"},
 }
 
 // SiteName is the typed parts value for a canonical Site resource name.

@@ -90,6 +90,10 @@ func NewPageRepo(data *Data) (biz.PageRepo, error) {
 			m.SetShowInNav(false)
 			return nil
 		}),
+		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.AllowComment, func(m *entmodel.PageMutation) error {
+			m.SetAllowComment(true)
+			return nil
+		}),
 		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.SortOrder, func(m *entmodel.PageMutation) error {
 			m.SetSortOrder(0)
 			return nil
@@ -146,6 +150,7 @@ func (r *pageRepo) CreatePage(ctx context.Context, params biz.PageCreateParams) 
 		SetWordCount(params.Meta.WordCount).
 		SetReadingTimeMinutes(params.Meta.ReadingTimeMinutes).
 		SetShowInNav(params.ShowInNav).
+		SetAllowComment(params.AllowComment).
 		SetSortOrder(params.SortOrder).
 		SetStatus(params.Status).
 		SetEtag(params.ETag)
@@ -250,6 +255,10 @@ func (r *pageRepo) UpdatePage(
 			case blogpagev1.PageFields.ShowInNav.String():
 				if res.ShowInNav != nil {
 					builder.SetShowInNav(res.GetShowInNav())
+				}
+			case blogpagev1.PageFields.AllowComment.String():
+				if res.AllowComment != nil {
+					builder.SetAllowComment(res.GetAllowComment())
 				}
 			case blogpagev1.PageFields.SortOrder.String():
 				if res.SortOrder != nil {

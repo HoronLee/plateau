@@ -34,6 +34,8 @@ const (
 	FieldEtag = "etag"
 	// FieldUpdateTime holds the string denoting the update_time field in the database.
 	FieldUpdateTime = "update_time"
+	// FieldAllowAnonymousComment holds the string denoting the allow_anonymous_comment field in the database.
+	FieldAllowAnonymousComment = "allow_anonymous_comment"
 	// Table holds the table name of the sitesetting in the database.
 	Table = "site_settings"
 )
@@ -51,6 +53,7 @@ var Columns = []string{
 	FieldSocialLinks,
 	FieldEtag,
 	FieldUpdateTime,
+	FieldAllowAnonymousComment,
 }
 
 // ValidColumn reports if the column name is valid (part of the table columns).
@@ -86,6 +89,8 @@ var (
 	DefaultUpdateTime func() time.Time
 	// UpdateDefaultUpdateTime holds the default value on update for the "update_time" field.
 	UpdateDefaultUpdateTime func() time.Time
+	// DefaultAllowAnonymousComment holds the default value on creation for the "allow_anonymous_comment" field.
+	DefaultAllowAnonymousComment bool
 )
 
 // OrderOption defines the ordering options for the SiteSetting queries.
@@ -139,4 +144,9 @@ func ByEtag(opts ...sql.OrderTermOption) OrderOption {
 // ByUpdateTime orders the results by the update_time field.
 func ByUpdateTime(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldUpdateTime, opts...).ToFunc()
+}
+
+// ByAllowAnonymousComment orders the results by the allow_anonymous_comment field.
+func ByAllowAnonymousComment(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldAllowAnonymousComment, opts...).ToFunc()
 }

@@ -7,6 +7,7 @@ import (
 
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/attachment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/comment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/linkgroup"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
@@ -94,6 +95,74 @@ func init() {
 	category.DefaultUpdateTime = categoryDescUpdateTime.Default.(func() time.Time)
 	// category.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
 	category.UpdateDefaultUpdateTime = categoryDescUpdateTime.UpdateDefault.(func() time.Time)
+	commentFields := schema.Comment{}.Fields()
+	_ = commentFields
+	// commentDescTargetType is the schema descriptor for target_type field.
+	commentDescTargetType := commentFields[1].Descriptor()
+	// comment.TargetTypeValidator is a validator for the "target_type" field. It is called by the builders before save.
+	comment.TargetTypeValidator = commentDescTargetType.Validators[0].(func(string) error)
+	// commentDescTargetID is the schema descriptor for target_id field.
+	commentDescTargetID := commentFields[2].Descriptor()
+	// comment.DefaultTargetID holds the default value on creation for the target_id field.
+	comment.DefaultTargetID = commentDescTargetID.Default.(string)
+	// commentDescPostOwnerID is the schema descriptor for post_owner_id field.
+	commentDescPostOwnerID := commentFields[3].Descriptor()
+	// comment.DefaultPostOwnerID holds the default value on creation for the post_owner_id field.
+	comment.DefaultPostOwnerID = commentDescPostOwnerID.Default.(string)
+	// commentDescRootID is the schema descriptor for root_id field.
+	commentDescRootID := commentFields[4].Descriptor()
+	// comment.DefaultRootID holds the default value on creation for the root_id field.
+	comment.DefaultRootID = commentDescRootID.Default.(string)
+	// commentDescParentID is the schema descriptor for parent_id field.
+	commentDescParentID := commentFields[5].Descriptor()
+	// comment.DefaultParentID holds the default value on creation for the parent_id field.
+	comment.DefaultParentID = commentDescParentID.Default.(string)
+	// commentDescReplyToName is the schema descriptor for reply_to_name field.
+	commentDescReplyToName := commentFields[6].Descriptor()
+	// comment.DefaultReplyToName holds the default value on creation for the reply_to_name field.
+	comment.DefaultReplyToName = commentDescReplyToName.Default.(string)
+	// commentDescOwnerID is the schema descriptor for owner_id field.
+	commentDescOwnerID := commentFields[7].Descriptor()
+	// comment.DefaultOwnerID holds the default value on creation for the owner_id field.
+	comment.DefaultOwnerID = commentDescOwnerID.Default.(string)
+	// commentDescGuestName is the schema descriptor for guest_name field.
+	commentDescGuestName := commentFields[8].Descriptor()
+	// comment.DefaultGuestName holds the default value on creation for the guest_name field.
+	comment.DefaultGuestName = commentDescGuestName.Default.(string)
+	// commentDescGuestEmail is the schema descriptor for guest_email field.
+	commentDescGuestEmail := commentFields[9].Descriptor()
+	// comment.DefaultGuestEmail holds the default value on creation for the guest_email field.
+	comment.DefaultGuestEmail = commentDescGuestEmail.Default.(string)
+	// commentDescGuestWebsite is the schema descriptor for guest_website field.
+	commentDescGuestWebsite := commentFields[10].Descriptor()
+	// comment.DefaultGuestWebsite holds the default value on creation for the guest_website field.
+	comment.DefaultGuestWebsite = commentDescGuestWebsite.Default.(string)
+	// commentDescContentMarkdown is the schema descriptor for content_markdown field.
+	commentDescContentMarkdown := commentFields[11].Descriptor()
+	// comment.DefaultContentMarkdown holds the default value on creation for the content_markdown field.
+	comment.DefaultContentMarkdown = commentDescContentMarkdown.Default.(string)
+	// commentDescPinned is the schema descriptor for pinned field.
+	commentDescPinned := commentFields[12].Descriptor()
+	// comment.DefaultPinned holds the default value on creation for the pinned field.
+	comment.DefaultPinned = commentDescPinned.Default.(bool)
+	// commentDescDeleted is the schema descriptor for deleted field.
+	commentDescDeleted := commentFields[13].Descriptor()
+	// comment.DefaultDeleted holds the default value on creation for the deleted field.
+	comment.DefaultDeleted = commentDescDeleted.Default.(bool)
+	// commentDescClientIP is the schema descriptor for client_ip field.
+	commentDescClientIP := commentFields[14].Descriptor()
+	// comment.DefaultClientIP holds the default value on creation for the client_ip field.
+	comment.DefaultClientIP = commentDescClientIP.Default.(string)
+	// commentDescCreateTime is the schema descriptor for create_time field.
+	commentDescCreateTime := commentFields[15].Descriptor()
+	// comment.DefaultCreateTime holds the default value on creation for the create_time field.
+	comment.DefaultCreateTime = commentDescCreateTime.Default.(func() time.Time)
+	// commentDescUpdateTime is the schema descriptor for update_time field.
+	commentDescUpdateTime := commentFields[16].Descriptor()
+	// comment.DefaultUpdateTime holds the default value on creation for the update_time field.
+	comment.DefaultUpdateTime = commentDescUpdateTime.Default.(func() time.Time)
+	// comment.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	comment.UpdateDefaultUpdateTime = commentDescUpdateTime.UpdateDefault.(func() time.Time)
 	friendlinkFields := schema.FriendLink{}.Fields()
 	_ = friendlinkFields
 	// friendlinkDescGroupID is the schema descriptor for group_id field.
@@ -262,6 +331,10 @@ func init() {
 	page.DefaultUpdateTime = pageDescUpdateTime.Default.(func() time.Time)
 	// page.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
 	page.UpdateDefaultUpdateTime = pageDescUpdateTime.UpdateDefault.(func() time.Time)
+	// pageDescAllowComment is the schema descriptor for allow_comment field.
+	pageDescAllowComment := pageFields[18].Descriptor()
+	// page.DefaultAllowComment holds the default value on creation for the allow_comment field.
+	page.DefaultAllowComment = pageDescAllowComment.Default.(bool)
 	postMixin := schema.Post{}.Mixin()
 	postMixinHooks0 := postMixin[0].Hooks()
 	post.Hooks[0] = postMixinHooks0[0]
@@ -409,6 +482,10 @@ func init() {
 	sitesetting.DefaultUpdateTime = sitesettingDescUpdateTime.Default.(func() time.Time)
 	// sitesetting.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
 	sitesetting.UpdateDefaultUpdateTime = sitesettingDescUpdateTime.UpdateDefault.(func() time.Time)
+	// sitesettingDescAllowAnonymousComment is the schema descriptor for allow_anonymous_comment field.
+	sitesettingDescAllowAnonymousComment := sitesettingFields[11].Descriptor()
+	// sitesetting.DefaultAllowAnonymousComment holds the default value on creation for the allow_anonymous_comment field.
+	sitesetting.DefaultAllowAnonymousComment = sitesettingDescAllowAnonymousComment.Default.(bool)
 	tagFields := schema.Tag{}.Fields()
 	_ = tagFields
 	// tagDescSlug is the schema descriptor for slug field.

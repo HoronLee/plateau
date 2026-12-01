@@ -5,6 +5,7 @@ import (
 
 	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
+	blogcommentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/comment/v1"
 	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
 	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
@@ -38,6 +39,7 @@ func NewGRPCServer(
 	attachmentSvc *service.AttachmentService,
 	pageSvc *service.PageService,
 	linkSvc *service.LinkService,
+	commentSvc *service.CommentService,
 	l *slog.Logger,
 ) (*kgrpc.Server, error) {
 	return svrgrpc.NewServer(
@@ -53,6 +55,7 @@ func NewGRPCServer(
 				blogattachmentv1.AuthnRules,
 				blogpagev1.AuthnRules,
 				bloglinkv1.AuthnRules,
+				blogcommentv1.AuthnRules,
 			)),
 			audit.Server(auditor, security.WithRulesFuncs(
 				blogprofilev1.AuditRules,
@@ -63,6 +66,7 @@ func NewGRPCServer(
 				blogattachmentv1.AuditRules,
 				blogpagev1.AuditRules,
 				bloglinkv1.AuditRules,
+				blogcommentv1.AuditRules,
 			)),
 			openfga.Server(authorizer, security.WithRulesFuncs(
 				blogprofilev1.AuthzRules,
@@ -73,6 +77,7 @@ func NewGRPCServer(
 				blogattachmentv1.AuthzRules,
 				blogpagev1.AuthzRules,
 				bloglinkv1.AuthzRules,
+				blogcommentv1.AuthzRules,
 			)),
 		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
@@ -84,6 +89,7 @@ func NewGRPCServer(
 			blogattachmentv1.RegisterAttachmentServiceServer(s, attachmentSvc)
 			blogpagev1.RegisterPageServiceServer(s, pageSvc)
 			bloglinkv1.RegisterLinkServiceServer(s, linkSvc)
+			blogcommentv1.RegisterCommentServiceServer(s, commentSvc)
 		}),
 	)
 }

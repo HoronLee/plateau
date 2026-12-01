@@ -67,6 +67,7 @@ var PageFields = struct {
 	PublishTime        PageFieldPath
 	CreateTime         PageFieldPath
 	UpdateTime         PageFieldPath
+	AllowComment       PageFieldPath
 }{
 	Name:               PageFieldPath{path: "name"},
 	PageId:             PageFieldPath{path: "page_id"},
@@ -86,6 +87,7 @@ var PageFields = struct {
 	PublishTime:        PageFieldPath{path: "publish_time"},
 	CreateTime:         PageFieldPath{path: "create_time"},
 	UpdateTime:         PageFieldPath{path: "update_time"},
+	AllowComment:       PageFieldPath{path: "allow_comment"},
 }
 
 // PageName is the typed parts value for a canonical Page resource name.

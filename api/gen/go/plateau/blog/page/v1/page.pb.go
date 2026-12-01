@@ -157,6 +157,7 @@ type Page struct {
 	PublishTime        *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=publish_time,json=publishTime,proto3" json:"publish_time,omitempty"`
 	CreateTime         *timestamppb.Timestamp `protobuf:"bytes,17,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	UpdateTime         *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	AllowComment       *bool                  `protobuf:"varint,19,opt,name=allow_comment,json=allowComment,proto3,oneof" json:"allow_comment,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -315,6 +316,13 @@ func (x *Page) GetUpdateTime() *timestamppb.Timestamp {
 		return x.UpdateTime
 	}
 	return nil
+}
+
+func (x *Page) GetAllowComment() bool {
+	if x != nil && x.AllowComment != nil {
+		return *x.AllowComment
+	}
+	return false
 }
 
 // NavPageItem is a lightweight published standalone page entry rendered in reader navigation.
@@ -902,7 +910,7 @@ var File_plateau_blog_page_v1_page_proto protoreflect.FileDescriptor
 
 const file_plateau_blog_page_v1_page_proto_rawDesc = "" +
 	"\n" +
-	"\x1fplateau/blog/page/v1/page.proto\x12\x14plateau.blog.page.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xd0\a\n" +
+	"\x1fplateau/blog/page/v1/page.proto\x12\x14plateau.blog.page.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\x92\b\n" +
 	"\x04Page\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x1d\n" +
 	"\apage_id\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x06pageId\x12\x1d\n" +
@@ -926,7 +934,8 @@ const file_plateau_blog_page_v1_page_proto_rawDesc = "" +
 	"\vcreate_time\x18\x11 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
 	"createTime\x12A\n" +
 	"\vupdate_time\x18\x12 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"updateTime:5\xeaA2\n" +
+	"updateTime\x12.\n" +
+	"\rallow_comment\x18\x13 \x01(\bB\x04\xe2A\x01\x01H\tR\fallowComment\x88\x01\x01:5\xeaA2\n" +
 	"\x15blog.plateau.dev/Page\x12\fpages/{page}*\x05pages2\x04pageB\a\n" +
 	"\x05_slugB\b\n" +
 	"\x06_titleB\n" +
@@ -938,7 +947,8 @@ const file_plateau_blog_page_v1_page_proto_rawDesc = "" +
 	"\x11_content_markdownB\x0e\n" +
 	"\f_show_in_navB\r\n" +
 	"\v_sort_orderB\t\n" +
-	"\a_status\"j\n" +
+	"\a_statusB\x10\n" +
+	"\x0e_allow_comment\"j\n" +
 	"\vNavPageItem\x12\x12\n" +
 	"\x04slug\x18\x01 \x01(\tR\x04slug\x12\x14\n" +
 	"\x05title\x18\x02 \x01(\tR\x05title\x12\x12\n" +

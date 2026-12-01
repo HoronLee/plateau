@@ -16,6 +16,9 @@ export type SiteErrorReason =
 export type Site = {
   //
   // Behaviors: OPTIONAL
+  allowAnonymousComment?: boolean;
+  //
+  // Behaviors: OPTIONAL
   announcement?: string;
   //
   // Behaviors: OPTIONAL
@@ -62,9 +65,10 @@ export type plateaublogprofilev1_SocialLink = {
 // Offsets other than "Z" are also accepted.
 type wellKnownTimestamp = string;
 
-// SiteUser pairs a local user profile with its direct site-level role.
+// SiteUser pairs a local user profile with its effective and direct site-level role.
 export type SiteUser = {
   createTime?: wellKnownTimestamp;
+  inheritedAdmin?: boolean;
   profile?: plateaublogprofilev1_Author;
   role?: plateaublogauthv1_BlogRole;
 };
@@ -147,6 +151,7 @@ export type GetPublicSiteRequest = {
 export type GetPublicSiteResponse = {
   categoryCount?: string;
   establishedTime?: wellKnownTimestamp;
+  lastUpdatedTime?: wellKnownTimestamp;
   publishedPostCount?: string;
   site?: Site;
   tagCount?: string;

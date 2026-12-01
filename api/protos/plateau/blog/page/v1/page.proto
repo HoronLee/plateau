@@ -62,6 +62,7 @@ message Page {
   google.protobuf.Timestamp publish_time = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional bool allow_comment = 19 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // NavPageItem is a lightweight published standalone page entry rendered in reader navigation.

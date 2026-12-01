@@ -5,6 +5,7 @@
 当前父任务按 Phase 1 → Phase 2 → Phase 3 拆分子任务依次推进：
 - **Phase 1 子任务（已完成，暂不归档）**：[11-30-blog-phase1-mvp](../11-30-blog-phase1-mvp/prd.md)
 - **Phase 2 子任务（已完成，暂不归档）**：[12-01-blog-phase2-attachments-pages](../12-01-blog-phase2-attachments-pages/prd.md)
+- **Phase 3 子任务（规划中）**：[12-01-blog-phase3-comments-stats](../12-01-blog-phase3-comments-stats/prd.md)
 
 ---
 
@@ -21,9 +22,8 @@
 - [x] **2.2 独立页面与结构化友链**：新增 `pages`、`link_groups`、`friend_links` 表，支持根级 `/:slug` 独立页（如 `/about`）与 `/links` 友链页（复刻 `blog-v3` `FeedGroup` / `FeedCard` 与底部双标签页）；不做审稿发布流。
 - [x] **2.3 公开阅读端补齐 `blog-v3` 视觉与交互一致性**：补齐首页 `PostSlide` 轮播、`PostOrderToggle`、粘性伸缩分页、归档页描边渐变年份与密度调节、详情页文字分享与滚动高亮 `Toc`、`:video-embed` 与图片灯箱 `BlogLightbox`、左下角三段主题胶囊与右下角悬浮 `BlogPanel`。
 
-### Phase 3：社区互动与运营增强（依赖 Phase 1 完成）
-- [ ] **3.1 站内评论与防刷**：新增 `comments` 表，支持全体 OIDC 登录用户发表嵌套评论，提供审核删除与 Redis 频率限制。
-- [ ] **3.2 轻量阅读统计**：文章阅读计数防抖汇总与热门内容挂件。
+### Phase 3：自托管双模站内评论与轻量限流（子任务：`12-01-blog-phase3-comments-stats`）
+- [x] **3.1 自托管双模评论与 Redis 轻量限流（对标 `blog-v3` Twikoo 体验）**：新增 `comments` 表与 `CommentService`，同时支持 OIDC 登录用户与匿名访客在文章、独立页及友链页发表先发后审的二级嵌套评论（公开接口零邮箱泄露、站点匿名开关、Redis 按匿名 IP / 登录用户双档限流 + 隐藏蜜罐字段、Markdown 编辑预览、`站长`/`作者` 认证角标、评论置顶、外链跳转确认气泡），支持登录用户自删与作者/站长在公开页及 `/studio/comments` 管理删除；顺手补齐右侧统计卡片「上次更新」字段。
 
 ### 远期可选扩展（Backlog，暂不排入前三期）
 - [ ] 单篇文章多人协作者（`blog_post#editor`）与文章历史版本快照回滚（`post_revisions`）。

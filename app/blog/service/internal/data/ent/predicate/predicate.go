@@ -12,6 +12,9 @@ type Attachment func(*sql.Selector)
 // Category is the predicate function for category builders.
 type Category func(*sql.Selector)
 
+// Comment is the predicate function for comment builders.
+type Comment func(*sql.Selector)
+
 // FriendLink is the predicate function for friendlink builders.
 type FriendLink func(*sql.Selector)
 

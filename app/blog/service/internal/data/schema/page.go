@@ -37,6 +37,7 @@ func (Page) Fields() []ent.Field {
 		field.Time("publish_time").Optional().Nillable(),
 		field.Time("create_time").Default(time.Now).Immutable(),
 		field.Time("update_time").Default(time.Now).UpdateDefault(time.Now),
+		field.Bool("allow_comment").Default(true),
 	}
 }
 

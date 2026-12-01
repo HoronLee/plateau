@@ -2,7 +2,7 @@
 import type { GetPublicSiteResponse } from '@plateau/api/plateau/blog/site/v1'
 import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
 import type { TocItem } from '~/utils/markdown'
-import { formatElapsedDuration, formatNumber } from '~/utils/format'
+import { formatDate, formatElapsedDuration, formatNumber, formatRelativeTime } from '~/utils/format'
 
 defineProps<{
   siteBundle?: GetPublicSiteResponse | null
@@ -126,7 +126,15 @@ watch(() => activeToc.value, () => {
       <dl class="blog-stats-dl">
         <div>
           <dt>运营时长</dt>
-          <dd>{{ formatElapsedDuration(siteBundle?.establishedTime) }}</dd>
+          <dd :title="siteBundle?.establishedTime ? `上线于 ${formatDate(siteBundle.establishedTime)}` : undefined">
+            {{ formatElapsedDuration(siteBundle?.establishedTime) }}
+          </dd>
+        </div>
+        <div>
+          <dt>上次更新</dt>
+          <dd :title="siteBundle?.lastUpdatedTime ? formatDate(siteBundle.lastUpdatedTime, true) : undefined">
+            {{ formatRelativeTime(siteBundle?.lastUpdatedTime) }}
+          </dd>
         </div>
         <div>
           <dt>文章篇数</dt>
@@ -139,14 +147,6 @@ watch(() => activeToc.value, () => {
         <div>
           <dt>全站字数</dt>
           <dd>{{ formatNumber(siteBundle?.totalWordCount) }}</dd>
-        </div>
-        <div>
-          <dt>分类 / 标签</dt>
-          <dd>
-            <NuxtLink to="/categories" @click="closeMobileDrawer">{{ siteBundle?.categoryCount ?? '0' }}</NuxtLink>
-            <span> / </span>
-            <NuxtLink to="/tags" @click="closeMobileDrawer">{{ siteBundle?.tagCount ?? '0' }}</NuxtLink>
-          </dd>
         </div>
       </dl>
     </BlogWidget>

@@ -226,6 +226,20 @@ func (_c *PageCreate) SetNillableUpdateTime(v *time.Time) *PageCreate {
 	return _c
 }
 
+// SetAllowComment sets the "allow_comment" field.
+func (_c *PageCreate) SetAllowComment(v bool) *PageCreate {
+	_c.mutation.SetAllowComment(v)
+	return _c
+}
+
+// SetNillableAllowComment sets the "allow_comment" field if the given value is not nil.
+func (_c *PageCreate) SetNillableAllowComment(v *bool) *PageCreate {
+	if v != nil {
+		_c.SetAllowComment(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *PageCreate) SetID(v string) *PageCreate {
 	_c.mutation.SetID(v)
@@ -315,6 +329,10 @@ func (_c *PageCreate) defaults() {
 		v := page.DefaultUpdateTime()
 		_c.mutation.SetUpdateTime(v)
 	}
+	if _, ok := _c.mutation.AllowComment(); !ok {
+		v := page.DefaultAllowComment
+		_c.mutation.SetAllowComment(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -378,6 +396,9 @@ func (_c *PageCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdateTime(); !ok {
 		return &ValidationError{Name: "update_time", err: errors.New(`ent: missing required field "Page.update_time"`)}
+	}
+	if _, ok := _c.mutation.AllowComment(); !ok {
+		return &ValidationError{Name: "allow_comment", err: errors.New(`ent: missing required field "Page.allow_comment"`)}
 	}
 	return nil
 }
@@ -481,6 +502,10 @@ func (_c *PageCreate) createSpec() (*Page, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdateTime(); ok {
 		_spec.SetField(page.FieldUpdateTime, field.TypeTime, value)
 		_node.UpdateTime = value
+	}
+	if value, ok := _c.mutation.AllowComment(); ok {
+		_spec.SetField(page.FieldAllowComment, field.TypeBool, value)
+		_node.AllowComment = value
 	}
 	return _node, _spec
 }

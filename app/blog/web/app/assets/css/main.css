@@ -29,6 +29,10 @@
   padding: 0;
 }
 
+[hidden] {
+  display: none !important;
+}
+
 ::selection {
   background-color: var(--c-primary-soft);
 }

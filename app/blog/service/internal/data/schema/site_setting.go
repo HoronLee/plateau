@@ -29,6 +29,7 @@ func (SiteSetting) Fields() []ent.Field {
 			Annotations(entsql.Default("[]")),
 		field.String("etag").NotEmpty(),
 		field.Time("update_time").Default(time.Now).UpdateDefault(time.Now),
+		field.Bool("allow_anonymous_comment").Default(true),
 	}
 }
 

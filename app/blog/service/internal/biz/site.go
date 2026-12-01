@@ -12,6 +12,7 @@ import (
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
+	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -22,6 +23,7 @@ type PublicSiteStats struct {
 	Tags            int64
 	TotalWordCount  int64
 	EstablishedTime *time.Time
+	LastUpdatedTime *time.Time
 }
 
 // SiteRepo manages global blog instance configuration and aggregate site counts.
@@ -39,14 +41,18 @@ type RoleRepo interface {
 	UnbindPost(ctx context.Context, siteID, postID, ownerUserID string) error
 	BindAttachmentOwner(ctx context.Context, siteID, attachmentID, ownerUserID string) error
 	UnbindAttachment(ctx context.Context, siteID, attachmentID, ownerUserID string) error
+	BindComment(ctx context.Context, siteID, commentID, postID, ownerUserID string) error
+	UnbindCommentOwner(ctx context.Context, commentID, ownerUserID string) error
+	UnbindComments(ctx context.Context, commentIDs []string) error
 }
 
 // SiteUsecase manages global blog settings, minimal site role assignments, and public site metadata.
 type SiteUsecase struct {
-	siteID   string
-	siteRepo SiteRepo
-	profiles ProfileRepo
-	roles    RoleRepo
+	siteID     string
+	siteRepo   SiteRepo
+	profiles   ProfileRepo
+	roles      RoleRepo
+	authorizer *openfga.Authorizer
 }
 
 // NewSiteUsecase constructs SiteUsecase.
@@ -55,15 +61,17 @@ func NewSiteUsecase(
 	siteRepo SiteRepo,
 	profiles ProfileRepo,
 	roles RoleRepo,
+	authorizer *openfga.Authorizer,
 ) (*SiteUsecase, error) {
-	if siteRepo == nil || profiles == nil || roles == nil {
+	if siteRepo == nil || profiles == nil || roles == nil || authorizer == nil {
 		return nil, fmt.Errorf("blog site usecase: dependency is nil")
 	}
 	return &SiteUsecase{
-		siteID:   resolveSiteID(cfg),
-		siteRepo: siteRepo,
-		profiles: profiles,
-		roles:    roles,
+		siteID:     resolveSiteID(cfg),
+		siteRepo:   siteRepo,
+		profiles:   profiles,
+		roles:      roles,
+		authorizer: authorizer,
 	}, nil
 }
 
@@ -125,6 +133,11 @@ func (uc *SiteUsecase) GetPublicSite(ctx context.Context) (*blogsitev1.GetPublic
 	} else if site.GetUpdateTime() != nil {
 		resp.EstablishedTime = site.GetUpdateTime()
 	}
+	if stats.LastUpdatedTime != nil {
+		resp.LastUpdatedTime = timestamppb.New(*stats.LastUpdatedTime)
+	} else if site.GetUpdateTime() != nil {
+		resp.LastUpdatedTime = site.GetUpdateTime()
+	}
 	return resp, nil
 }
 
@@ -138,10 +151,21 @@ func (uc *SiteUsecase) ListSiteUsers(ctx context.Context) ([]*blogsitev1.SiteUse
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
 	}
 	for _, u := range users {
-		if r, ok := roleMap[u.GetProfile().GetUserId()]; ok {
+		uid := u.GetProfile().GetUserId()
+		if r, ok := roleMap[uid]; ok {
 			u.Role = r
 		} else {
 			u.Role = blogauthv1.BlogRole_BLOG_ROLE_READER
+		}
+		if u.Role != blogauthv1.BlogRole_BLOG_ROLE_ADMIN && uid != "" {
+			isAdmin, err := checkIsSiteAdmin(ctx, uc.authorizer, security.Actor{Type: security.ActorTypeHuman, ID: uid}, uc.siteID)
+			if err != nil {
+				return nil, err
+			}
+			if isAdmin {
+				u.Role = blogauthv1.BlogRole_BLOG_ROLE_ADMIN
+				u.InheritedAdmin = true
+			}
 		}
 	}
 	return users, nil

@@ -189,6 +189,10 @@ func (m *Page) validate(all bool) error {
 		// no validation rules for Status
 	}
 
+	if m.AllowComment != nil {
+		// no validation rules for AllowComment
+	}
+
 	if len(errors) > 0 {
 		return PageMultiError(errors)
 	}

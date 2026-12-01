@@ -16,6 +16,8 @@ type Tx struct {
 	Attachment *AttachmentClient
 	// Category is the client for interacting with the Category builders.
 	Category *CategoryClient
+	// Comment is the client for interacting with the Comment builders.
+	Comment *CommentClient
 	// FriendLink is the client for interacting with the FriendLink builders.
 	FriendLink *FriendLinkClient
 	// HTTPSession is the client for interacting with the HTTPSession builders.
@@ -167,6 +169,7 @@ func (tx *Tx) Client() *Client {
 func (tx *Tx) init() {
 	tx.Attachment = NewAttachmentClient(tx.config)
 	tx.Category = NewCategoryClient(tx.config)
+	tx.Comment = NewCommentClient(tx.config)
 	tx.FriendLink = NewFriendLinkClient(tx.config)
 	tx.HTTPSession = NewHTTPSessionClient(tx.config)
 	tx.LinkGroup = NewLinkGroupClient(tx.config)

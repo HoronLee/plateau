@@ -71,6 +71,7 @@ type PageCreateParams struct {
 	Icon            string
 	ContentMarkdown string
 	ShowInNav       bool
+	AllowComment    bool
 	SortOrder       int32
 	Status          string
 	Meta            DerivedContentMeta
@@ -145,6 +146,10 @@ func (uc *PageUsecase) CreatePage(
 	if err != nil {
 		return nil, err
 	}
+	allowComment := true
+	if res.AllowComment != nil {
+		allowComment = res.GetAllowComment()
+	}
 	return uc.repo.CreatePage(ctx, PageCreateParams{
 		ID:              name.Page,
 		Slug:            slug,
@@ -153,6 +158,7 @@ func (uc *PageUsecase) CreatePage(
 		Icon:            strings.TrimSpace(res.GetIcon()),
 		ContentMarkdown: res.GetContentMarkdown(),
 		ShowInNav:       res.GetShowInNav(),
+		AllowComment:    allowComment,
 		SortOrder:       res.GetSortOrder(),
 		Status:          status,
 		Meta:            meta,

@@ -137,6 +137,20 @@ func (_c *SiteSettingCreate) SetNillableUpdateTime(v *time.Time) *SiteSettingCre
 	return _c
 }
 
+// SetAllowAnonymousComment sets the "allow_anonymous_comment" field.
+func (_c *SiteSettingCreate) SetAllowAnonymousComment(v bool) *SiteSettingCreate {
+	_c.mutation.SetAllowAnonymousComment(v)
+	return _c
+}
+
+// SetNillableAllowAnonymousComment sets the "allow_anonymous_comment" field if the given value is not nil.
+func (_c *SiteSettingCreate) SetNillableAllowAnonymousComment(v *bool) *SiteSettingCreate {
+	if v != nil {
+		_c.SetAllowAnonymousComment(*v)
+	}
+	return _c
+}
+
 // SetID sets the "id" field.
 func (_c *SiteSettingCreate) SetID(v string) *SiteSettingCreate {
 	_c.mutation.SetID(v)
@@ -210,6 +224,10 @@ func (_c *SiteSettingCreate) defaults() {
 		v := sitesetting.DefaultUpdateTime()
 		_c.mutation.SetUpdateTime(v)
 	}
+	if _, ok := _c.mutation.AllowAnonymousComment(); !ok {
+		v := sitesetting.DefaultAllowAnonymousComment
+		_c.mutation.SetAllowAnonymousComment(v)
+	}
 }
 
 // check runs all checks and user-defined validators on the builder.
@@ -253,6 +271,9 @@ func (_c *SiteSettingCreate) check() error {
 	}
 	if _, ok := _c.mutation.UpdateTime(); !ok {
 		return &ValidationError{Name: "update_time", err: errors.New(`ent: missing required field "SiteSetting.update_time"`)}
+	}
+	if _, ok := _c.mutation.AllowAnonymousComment(); !ok {
+		return &ValidationError{Name: "allow_anonymous_comment", err: errors.New(`ent: missing required field "SiteSetting.allow_anonymous_comment"`)}
 	}
 	return nil
 }
@@ -328,6 +349,10 @@ func (_c *SiteSettingCreate) createSpec() (*SiteSetting, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.UpdateTime(); ok {
 		_spec.SetField(sitesetting.FieldUpdateTime, field.TypeTime, value)
 		_node.UpdateTime = value
+	}
+	if value, ok := _c.mutation.AllowAnonymousComment(); ok {
+		_spec.SetField(sitesetting.FieldAllowAnonymousComment, field.TypeBool, value)
+		_node.AllowAnonymousComment = value
 	}
 	return _node, _spec
 }

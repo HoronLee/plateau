@@ -7,6 +7,10 @@ import {
   isCategoryErrorReason,
 } from '@plateau/api/plateau/blog/category/v1/category.errors'
 import {
+  CommentErrorReason,
+  isCommentErrorReason,
+} from '@plateau/api/plateau/blog/comment/v1/comment.errors'
+import {
   isLinkErrorReason,
   LinkErrorReason,
 } from '@plateau/api/plateau/blog/link/v1/link.errors'
@@ -188,6 +192,29 @@ function resolveDomainReason(reason: string | undefined, status: number | undefi
     }
   }
 
+  if (isCommentErrorReason(reason)) {
+    switch (reason) {
+      case CommentErrorReason.COMMENT_ERROR_REASON_RATE_LIMITED:
+        return buildResult('发送太频繁，请稍后再试。', { status, reason })
+      case CommentErrorReason.COMMENT_ERROR_REASON_ANONYMOUS_DISABLED:
+        return buildResult('当前站点已关闭匿名评论，请先通过 OIDC 登录后再发表评论。', { status, reason })
+      case CommentErrorReason.COMMENT_ERROR_REASON_COMMENTS_DISABLED:
+        return buildResult('当前页面已关闭评论功能。', { status, reason })
+      case CommentErrorReason.COMMENT_ERROR_REASON_INVALID_PARENT:
+        return buildResult('回复的目标评论不存在或已被删除，请刷新页面后重试。', { status, reason })
+      case CommentErrorReason.COMMENT_ERROR_REASON_SPAM_REJECTED:
+        return buildResult('评论提交未通过校验，请重试。', { status, reason })
+      case CommentErrorReason.COMMENT_ERROR_REASON_TARGET_NOT_FOUND:
+        return buildResult('评论所属内容不存在或尚未发布。', { status, reason })
+      case CommentErrorReason.COMMENT_ERROR_REASON_NOT_FOUND:
+        return buildResult('目标评论不存在或已被删除。', { status, reason })
+      case CommentErrorReason.COMMENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE:
+        return buildResult('评论权限或缓存服务暂时不可用，请稍后重试。', { status, reason })
+      default:
+        break
+    }
+  }
+
   return null
 }
 
@@ -278,6 +305,9 @@ export function resolveBlogApiError(err: unknown): ResolvedBlogError {
       reason: info.reason,
       isEtagMismatch: true,
     })
+  }
+  if (info.httpStatus === 429) {
+    return buildResult('操作过于频繁，请稍后再试。', { status: 429, reason: info.reason })
   }
   if (info.httpStatus === 502 || info.httpStatus === 503) {
     return buildResult('服务暂时不可用，请稍后重试。', {

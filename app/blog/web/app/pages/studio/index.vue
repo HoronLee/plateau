@@ -157,7 +157,7 @@ async function confirmDelete() {
       您已成功登录，当前账号尚未开通博客创作者权限。您可以先完善个人博客画像，并联系站点管理员在「成员角色」中将您的账号设为创作者（Author）。
     </p>
     <div style="display: flex; gap: 0.65rem; margin-top: 0.75rem;">
-      <NuxtLink to="/studio/settings" class="btn btn-primary">编辑个人画像</NuxtLink>
+      <NuxtLink to="/studio/profile" class="btn btn-primary">编辑个人画像</NuxtLink>
       <NuxtLink to="/" class="btn">返回阅读首页</NuxtLink>
     </div>
   </div>

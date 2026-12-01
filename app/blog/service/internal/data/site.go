@@ -7,6 +7,7 @@ import (
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
@@ -60,6 +61,10 @@ func NewSiteRepo(data *Data) (biz.SiteRepo, error) {
 		}),
 		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.FooterText, func(m *entmodel.SiteSettingMutation) error {
 			m.SetFooterText("")
+			return nil
+		}),
+		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.AllowAnonymousComment, func(m *entmodel.SiteSettingMutation) error {
+			m.SetAllowAnonymousComment(true)
 			return nil
 		}),
 	)
@@ -159,6 +164,10 @@ func (r *siteRepo) UpdateSite(ctx context.Context, siteID string, prepared *core
 				}
 			case blogsitev1.SiteFields.SocialLinks.String():
 				upd.SetSocialLinks(socialLinksFromProto(res.GetSocialLinks()))
+			case blogsitev1.SiteFields.AllowAnonymousComment.String():
+				if res.AllowAnonymousComment != nil {
+					upd.SetAllowAnonymousComment(res.GetAllowAnonymousComment())
+				}
 			}
 		}
 		saved, err := upd.Save(ctx)
@@ -177,7 +186,7 @@ func (r *siteRepo) UpdateSite(ctx context.Context, siteID string, prepared *core
 func (r *siteRepo) CountPublicStats(ctx context.Context) (biz.PublicSiteStats, error) {
 	rows, err := r.ent.Post.Query().
 		Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil()).
-		Select(post.FieldWordCount, post.FieldPublishTime, post.FieldCreateTime).
+		Select(post.FieldWordCount, post.FieldPublishTime, post.FieldCreateTime, post.FieldUpdateTime).
 		All(ctx)
 	if err != nil {
 		return biz.PublicSiteStats{}, err
@@ -194,6 +203,22 @@ func (r *siteRepo) CountPublicStats(ctx context.Context) (biz.PublicSiteStats, e
 			earliest := ts
 			stats.EstablishedTime = &earliest
 		}
+		if stats.LastUpdatedTime == nil || row.UpdateTime.After(*stats.LastUpdatedTime) {
+			latest := row.UpdateTime
+			stats.LastUpdatedTime = &latest
+		}
+	}
+	latestPage, err := r.ent.Page.Query().
+		Where(page.StatusEQ(biz.PageStatusPublished)).
+		Order(entmodel.Desc(page.FieldUpdateTime)).
+		Select(page.FieldUpdateTime).
+		First(ctx)
+	if err != nil && !entmodel.IsNotFound(err) {
+		return biz.PublicSiteStats{}, err
+	}
+	if latestPage != nil && (stats.LastUpdatedTime == nil || latestPage.UpdateTime.After(*stats.LastUpdatedTime)) {
+		latest := latestPage.UpdateTime
+		stats.LastUpdatedTime = &latest
 	}
 	cats, err := r.ent.Category.Query().Count(ctx)
 	if err != nil {

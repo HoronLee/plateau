@@ -11,6 +11,7 @@ import (
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
+	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
@@ -22,6 +23,7 @@ import (
 	"github.com/Servora-Kit/plateau/infra/kafka"
 	"github.com/Servora-Kit/plateau/infra/meilisearch"
 	"github.com/Servora-Kit/plateau/infra/openfga"
+	"github.com/Servora-Kit/plateau/infra/redis"
 	"github.com/Servora-Kit/plateau/infra/s3"
 	kafka2 "github.com/Servora-Kit/plateau/security/audit/kafka"
 	"github.com/Servora-Kit/plateau/security/authn/session"
@@ -37,7 +39,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, redispbRedis *redispb.Redis, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
 	corev1Bootstrap := runtime.Bootstrap
 	corev1Registry := corev1Bootstrap.Registry
 	registrar := registry.NewRegistrar(corev1Registry)
@@ -122,8 +124,19 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 		cleanup()
 		return nil, nil, err
 	}
-	dataData, err := data.NewData(client, openFgaClient, serviceManager, meilisearchpbMeilisearch, s3Client)
+	redisClient, cleanup7, err := redis.NewOptional(redispbRedis)
 	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	dataData, err := data.NewData(client, openFgaClient, serviceManager, meilisearchpbMeilisearch, s3Client, redisClient)
+	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -134,6 +147,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	profileRepo, err := data.NewProfileRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -144,6 +158,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	roleRepo, err := data.NewRoleRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -154,6 +169,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	profileUsecase, err := biz.NewProfileUsecase(blog, profileRepo, roleRepo)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -164,6 +180,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	authUsecase, err := biz.NewAuthUsecase(blog, profileUsecase, authorizer)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -174,6 +191,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	authService, err := service.NewAuthService(authUsecase, oidcClient, sessionManager, logger)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -184,6 +202,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	profileService, err := service.NewProfileService(profileUsecase)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -194,6 +213,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	siteRepo, err := data.NewSiteRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -202,8 +222,9 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 		cleanup()
 		return nil, nil, err
 	}
-	siteUsecase, err := biz.NewSiteUsecase(blog, siteRepo, profileRepo, roleRepo)
+	siteUsecase, err := biz.NewSiteUsecase(blog, siteRepo, profileRepo, roleRepo, authorizer)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -214,6 +235,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	siteService, err := service.NewSiteService(siteUsecase)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -224,6 +246,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	categoryRepo, err := data.NewCategoryRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -234,6 +257,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	categoryUsecase, err := biz.NewCategoryUsecase(categoryRepo)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -244,6 +268,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	categoryService, err := service.NewCategoryService(categoryUsecase)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -254,6 +279,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	tagRepo, err := data.NewTagRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -264,6 +290,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	tagUsecase, err := biz.NewTagUsecase(tagRepo)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -274,6 +301,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	tagService, err := service.NewTagService(tagUsecase)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -284,6 +312,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	postRepo, err := data.NewPostRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -294,6 +323,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	postSearchRepo, err := data.NewPostSearchRepo(dataData, postRepo)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -304,6 +334,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	postUsecase, err := biz.NewPostUsecase(blog, postRepo, roleRepo, postSearchRepo, authorizer, logger)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -314,6 +345,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	postService, err := service.NewPostService(postUsecase)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -324,6 +356,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	attachmentRepo, err := data.NewAttachmentRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -334,6 +367,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	attachmentUsecase, err := biz.NewAttachmentUsecase(blog, attachmentRepo, roleRepo, authorizer, logger)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -344,6 +378,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	attachmentService, err := service.NewAttachmentService(attachmentUsecase)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -354,6 +389,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	pageRepo, err := data.NewPageRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -364,6 +400,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	pageUsecase, err := biz.NewPageUsecase(pageRepo)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -374,6 +411,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	pageService, err := service.NewPageService(pageUsecase)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -384,6 +422,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	linkRepo, err := data.NewLinkRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -394,6 +433,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	linkUsecase, err := biz.NewLinkUsecase(blog, app, siteRepo, linkRepo)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -404,6 +444,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	linkService, err := service.NewLinkService(linkUsecase)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -412,8 +453,9 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, logger)
+	commentRepo, err := data.NewCommentRepo(dataData)
 	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -422,8 +464,42 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metrics, v, auditor, authorizer, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, logger)
+	commentUsecase, err := biz.NewCommentUsecase(blog, siteRepo, commentRepo, roleRepo, authorizer, logger)
 	if err != nil {
+		cleanup7()
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	commentService, err := service.NewCommentService(commentUsecase)
+	if err != nil {
+		cleanup7()
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, commentService, logger)
+	if err != nil {
+		cleanup7()
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metrics, v, auditor, authorizer, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, commentService, logger)
+	if err != nil {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -434,6 +510,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	kratosApp := newApp(runtime, registrar, httpServer, grpcServer, dataData)
 	return kratosApp, func() {
+		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()

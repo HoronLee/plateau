@@ -51,7 +51,9 @@ type Page struct {
 	// CreateTime holds the value of the "create_time" field.
 	CreateTime time.Time `json:"create_time,omitempty"`
 	// UpdateTime holds the value of the "update_time" field.
-	UpdateTime   time.Time `json:"update_time,omitempty"`
+	UpdateTime time.Time `json:"update_time,omitempty"`
+	// AllowComment holds the value of the "allow_comment" field.
+	AllowComment bool `json:"allow_comment,omitempty"`
 	selectValues sql.SelectValues
 }
 
@@ -62,7 +64,7 @@ func (*Page) scanValues(columns []string) ([]any, error) {
 		switch columns[i] {
 		case page.FieldPreviousSlugs:
 			values[i] = new([]byte)
-		case page.FieldShowInNav:
+		case page.FieldShowInNav, page.FieldAllowComment:
 			values[i] = new(sql.NullBool)
 		case page.FieldReadingTimeMinutes, page.FieldWordCount, page.FieldSortOrder:
 			values[i] = new(sql.NullInt64)
@@ -197,6 +199,12 @@ func (_m *Page) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.UpdateTime = value.Time
 			}
+		case page.FieldAllowComment:
+			if value, ok := values[i].(*sql.NullBool); !ok {
+				return fmt.Errorf("unexpected type %T for field allow_comment", values[i])
+			} else if value.Valid {
+				_m.AllowComment = value.Bool
+			}
 		default:
 			_m.selectValues.Set(columns[i], values[i])
 		}
@@ -287,6 +295,9 @@ func (_m *Page) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("update_time=")
 	builder.WriteString(_m.UpdateTime.Format(time.ANSIC))
+	builder.WriteString(", ")
+	builder.WriteString("allow_comment=")
+	builder.WriteString(fmt.Sprintf("%v", _m.AllowComment))
 	builder.WriteByte(')')
 	return builder.String()
 }

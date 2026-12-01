@@ -58,6 +58,7 @@ export const PageFields = {
   publishTime: "publish_time",
   createTime: "create_time",
   updateTime: "update_time",
+  allowComment: "allow_comment",
 } as const;
 
 export const PageUpdateFields = {
@@ -70,4 +71,5 @@ export const PageUpdateFields = {
   showInNav: "show_in_nav",
   sortOrder: "sort_order",
   status: "status",
+  allowComment: "allow_comment",
 } as const;

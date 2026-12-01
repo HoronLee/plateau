@@ -125,6 +125,11 @@ if (!detail.value?.post && ssrEvent) {
 
     <PostFooter :tags="post.tagDetails" :owner="post.owner" />
     <PostSurround :previous-post="detail?.previousPost" :next-post="detail?.nextPost" />
+    <PostComment
+      target-type="COMMENT_TARGET_TYPE_POST"
+      :target-id="post.postId"
+      :post-owner-id="post.owner?.userId"
+    />
   </div>
 
   <div v-else class="not-found-card card">

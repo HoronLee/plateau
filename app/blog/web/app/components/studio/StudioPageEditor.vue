@@ -32,6 +32,7 @@ interface PageFormSnapshot {
   icon: string
   contentMarkdown: string
   showInNav: boolean
+  allowComment: boolean
   sortOrder: number
   status: PageStatus
 }
@@ -47,6 +48,7 @@ const summary = ref('')
 const coverUri = ref('')
 const icon = ref('tabler:file-text')
 const showInNav = ref(true)
+const allowComment = ref(true)
 const sortOrder = ref(0)
 const status = ref<PageStatus>('PAGE_STATUS_DRAFT')
 const contentMarkdown = ref('')
@@ -62,6 +64,7 @@ function snapshotCurrentForm(): PageFormSnapshot {
     icon: icon.value.trim(),
     contentMarkdown: contentMarkdown.value,
     showInNav: showInNav.value,
+    allowComment: allowComment.value,
     sortOrder: Number(sortOrder.value) || 0,
     status: status.value,
   }
@@ -77,6 +80,7 @@ function hydrateFromPage(page: Page) {
   coverUri.value = page.coverUri || ''
   icon.value = page.icon || 'tabler:file-text'
   showInNav.value = Boolean(page.showInNav)
+  allowComment.value = page.allowComment ?? true
   sortOrder.value = page.sortOrder ?? 0
   status.value = page.status || 'PAGE_STATUS_DRAFT'
   contentMarkdown.value = page.contentMarkdown || ''
@@ -130,6 +134,7 @@ async function persistPage(targetStatus?: PageStatus) {
           coverUri: coverUri.value.trim() || undefined,
           icon: icon.value.trim() || undefined,
           showInNav: showInNav.value,
+          allowComment: allowComment.value,
           sortOrder: Number(sortOrder.value) || 0,
           status: status.value,
           contentMarkdown: contentMarkdown.value,
@@ -318,6 +323,11 @@ async function copyLocalContent() {
             <label class="checkbox-row">
               <input v-model="showInNav" type="checkbox">
               <span>显示在博客左侧导航栏与页脚菜单中</span>
+            </label>
+
+            <label class="checkbox-row">
+              <input v-model="allowComment" type="checkbox">
+              <span>开启本页面底部评论互动区</span>
             </label>
 
             <div class="field-group">

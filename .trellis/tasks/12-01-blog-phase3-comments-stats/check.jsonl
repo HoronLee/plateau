@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "核验 infra/redis.NewOptional 构造与不二次封装 KV 规范"}
+{"file": ".trellis/spec/blog/index.md", "reason": "核验博客全栈质量门禁"}
+{"file": ".trellis/spec/blog/backend.md", "reason": "核验后端分层、无意义判空清理与 OpenFGA 归属鉴权"}
+{"file": ".trellis/spec/blog/frontend.md", "reason": "核验 Clarity 视觉一致性、零邮箱泄露与工作台交互规范"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "核验单包文件命名与表名无偏离"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "核验双模 OPTIONAL 与管理 REQUIRED 安全注解完整性"}
+{"file": ".trellis/spec/web/plateau-utils/architecture.md", "reason": "核验前端统一复用共享 CRUD 与错误解析工具"}
