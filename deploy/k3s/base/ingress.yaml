@@ -1,0 +1,165 @@
+# 使用 k3s 默认内置的 Traefik Ingress Controller。
+# 部署前请通过 overlay 或 patch 将 hosts 替换为实际域名，并按需配置 TLS（例如 cert-manager）。
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: plateau-ingress
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+  annotations:
+    traefik.ingress.kubernetes.io/router.entrypoints: websecure
+    traefik.ingress.kubernetes.io/router.tls: "true"
+    # 如集群已安装 cert-manager，取消下方注释：
+    # cert-manager.io/cluster-issuer: letsencrypt-prod
+spec:
+  ingressClassName: traefik
+  rules:
+    - host: iam.example.com
+      http:
+        paths:
+          - path: /v1/
+            pathType: Prefix
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /cap/
+            pathType: Prefix
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /.well-known/
+            pathType: Prefix
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /keys
+            pathType: Exact
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /authorize
+            pathType: Prefix
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /oauth/
+            pathType: Prefix
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /userinfo
+            pathType: Exact
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /revoke
+            pathType: Exact
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /end_session
+            pathType: Exact
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: iam-service
+                port:
+                  number: 10000
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: iam-web
+                port:
+                  number: 10002
+    - host: admin.example.com
+      http:
+        paths:
+          - path: /v1/
+            pathType: Prefix
+            backend:
+              service:
+                name: admin-service
+                port:
+                  number: 10010
+          - path: /mcp
+            pathType: Exact
+            backend:
+              service:
+                name: admin-service
+                port:
+                  number: 10010
+          - path: /.well-known/
+            pathType: Prefix
+            backend:
+              service:
+                name: admin-service
+                port:
+                  number: 10010
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: admin-service
+                port:
+                  number: 10010
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: admin-web
+                port:
+                  number: 8080
+    - host: blog.example.com
+      http:
+        paths:
+          - path: /v1/
+            pathType: Prefix
+            backend:
+              service:
+                name: blog-service
+                port:
+                  number: 10030
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: blog-service
+                port:
+                  number: 10030
+          - path: /
+            pathType: Prefix
+            backend:
+              service:
+                name: blog-web
+                port:
+                  number: 10032
+  # tls:
+  #   - hosts:
+  #       - iam.example.com
+  #       - admin.example.com
+  #       - blog.example.com
+  #     secretName: plateau-tls

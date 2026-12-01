@@ -1,0 +1,87 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: iam-web
+  namespace: plateau
+  labels:
+    app.kubernetes.io/name: iam-web
+    app.kubernetes.io/part-of: plateau
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: iam-web
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: iam-web
+        app.kubernetes.io/part-of: plateau
+    spec:
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: iam-web
+          image: plateau/iam-web:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 10002
+          env:
+            - name: PORT
+              value: "10002"
+            - name: HOSTNAME
+              value: "0.0.0.0"
+          volumeMounts:
+            - name: tmp
+              mountPath: /tmp
+            - name: next-cache
+              mountPath: /app/app/iam/web/.next/cache
+          livenessProbe:
+            httpGet:
+              path: /api/healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+          readinessProbe:
+            httpGet:
+              path: /api/healthz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          resources:
+            requests:
+              cpu: 50m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: tmp
+          emptyDir: {}
+        - name: next-cache
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: iam-web
+  namespace: plateau
+  labels:
+    app.kubernetes.io/name: iam-web
+    app.kubernetes.io/part-of: plateau
+spec:
+  selector:
+    app.kubernetes.io/name: iam-web
+  ports:
+    - name: http
+      port: 10002
+      targetPort: http
