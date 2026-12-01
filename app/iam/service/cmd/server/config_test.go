@@ -8,6 +8,7 @@ import (
 	iampb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/conf/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/oidc/conf/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
+	mailpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/mail/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
@@ -31,9 +32,22 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = loaded.Close() })
 			iam, oidc, httpSession, openFGA := new(iampb.IAM), new(oidcpb.OIDC), new(sessionpb.Session), new(openfgapb.OpenFGA)
-			kafkaCfg, auditCfg := new(kafkapb.Kafka), new(auditpb.AuditEmitter)
-			if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, iam, oidc, httpSession, openFGA, kafkaCfg, auditCfg); err != nil {
+			kafkaCfg, auditCfg, mailCfg := new(kafkapb.Kafka), new(auditpb.AuditEmitter), new(mailpb.Mail)
+			if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, iam, oidc, httpSession, openFGA, kafkaCfg, auditCfg, mailCfg); err != nil {
 				t.Fatal(err)
+			}
+			if mailCfg.GetSmtp().GetPort() <= 0 {
+				t.Fatalf("Mail SMTP 配置段未加载: %+v", mailCfg)
+			}
+			if environment == "docker" {
+				if mailCfg.GetSmtp().GetPort() != 587 || !mailCfg.GetSmtp().GetTls() {
+					t.Fatalf("docker mail.yaml 默认端口/TLS 未展开: port=%d tls=%v", mailCfg.GetSmtp().GetPort(), mailCfg.GetSmtp().GetTls())
+				}
+				for _, tag := range bc.GetRegistry().GetConsul().GetTags() {
+					if strings.Contains(tag, "${") {
+						t.Fatalf("docker bootstrap.yaml consul tag 未展开占位符: %q", tag)
+					}
+				}
 			}
 			store := memstore.NewWithCleanupInterval(0)
 			manager, err := session.New(httpSession, store)
@@ -46,7 +60,7 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			if oidc.GetServiceAccessTokenTtl().AsDuration() != 5*time.Minute || iam.GetBootstrapUserEmail() != "seed@example.com" || oidc.GetIssuer() != bc.GetApp().GetExternalUrl() {
 				t.Fatal("IAM configuration/defaults disagree")
 			}
-			if openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetApiUrl() == "" {
+			if openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetStoreName() != "plateau" || openFGA.GetApiUrl() == "" {
 				t.Fatal("OpenFGA 配置段未加载")
 			}
 			if len(kafkaCfg.GetBrokers()) == 0 || kafkaCfg.GetClientId() != "iam.service" {
@@ -62,5 +76,27 @@ func TestDevelopmentConfigScan(t *testing.T) {
 				t.Fatalf("OIDC MCP allowed_resources / cimd_enabled 未加载: %+v", oidc)
 			}
 		})
+	}
+}
+
+func TestDockerConfigAllowsStoreNameDiscoveryWithoutStoreID(t *testing.T) {
+	t.Setenv("IAM_ADMIN_CLIENT_SECRET", "admin-secret-at-least-32-bytes")
+	t.Setenv("IAM_CAP_SIGNING_SECRET", "cap-signing-secret-at-least-32-bytes")
+	t.Setenv("IAM_BOOTSTRAP_USER_EMAIL", "seed@example.com")
+	t.Setenv("FGA_STORE_ID", "")
+	t.Setenv("FGA_MODEL_ID", "")
+
+	bc, loaded, err := config.LoadBootstrap("../../configs/docker", "iam.service", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { _ = loaded.Close() })
+
+	openFGA := new(openfgapb.OpenFGA)
+	if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, openFGA); err != nil {
+		t.Fatal(err)
+	}
+	if openFGA.GetStoreId() != "" || openFGA.GetModelId() != "" || openFGA.GetStoreName() != "plateau" {
+		t.Fatalf("expected empty store/model IDs with store_name=plateau, got %+v", openFGA)
 	}
 }

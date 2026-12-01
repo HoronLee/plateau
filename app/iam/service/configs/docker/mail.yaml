@@ -1,11 +1,11 @@
 mail:
   smtp:
-    host: "${IAM_SMTP_HOST:mailpit}"
-    port: 1025
+    host: "${IAM_SMTP_HOST:smtp.example.com}"
+    port: "${IAM_SMTP_PORT:587}"
     username: "${IAM_SMTP_USERNAME:}"
     password: "${IAM_SMTP_PASSWORD:}"
-    tls: false
-    skip_verify_ssl: false
+    tls: "${IAM_SMTP_TLS:true}"
+    skip_verify_ssl: "${IAM_SMTP_SKIP_VERIFY_SSL:false}"
     send_timeout: 10s
   from:
     address: "${IAM_MAIL_FROM_ADDRESS:no-reply@plateau.local}"

@@ -1,7 +1,7 @@
 server:
   http:
     api_docs:
-      enable: true
+      enable: "${API_DOCS_ENABLE:true}"
     listen:
       addr: "0.0.0.0:10000"
       timeout: 30s
@@ -17,8 +17,8 @@ data:
 
 app:
   name: iam.service
-  version: dev
-  env: dev
+  version: "${APP_VERSION:dev}"
+  env: "${APP_ENV:prod}"
   external_url: "${IAM_PUBLIC_ORIGIN:https://iam.plateau.local}"
 
 obs:
@@ -26,7 +26,7 @@ obs:
     endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:otel-collector:4317}"
     insecure: true
   log:
-    level: LOG_LEVEL_DEBUG
+    level: "${LOG_LEVEL:LOG_LEVEL_INFO}"
     backends:
       - stdout: {}
       - otel: {}
@@ -47,9 +47,10 @@ registry:
     datacenter: "${REGISTRY_CONSUL_DC:dc1}"
     tags:
       - "traefik.enable=true"
-      - "traefik.http.routers.iam-api.entrypoints=web"
+      - "traefik.http.routers.iam-api.entrypoints=${TRAEFIK_ENTRYPOINT:websecure}"
+      - "traefik.http.routers.iam-api.tls=true"
       - "traefik.http.routers.iam-api.priority=100"
-      - "traefik.http.routers.iam-api.rule=Host(`iam.plateau.local`) && (PathPrefix(`/v1/`) || PathPrefix(`/cap/`) || PathPrefix(`/.well-known/`) || Path(`/keys`) || Path(`/authorize`) || PathPrefix(`/authorize/`) || PathPrefix(`/oauth/`) || Path(`/userinfo`) || Path(`/revoke`) || Path(`/end_session`) || Path(`/docs`) || PathPrefix(`/docs/`))"
+      - "traefik.http.routers.iam-api.rule=Host(`${IAM_TRAEFIK_HOST:iam.plateau.local}`) && (PathPrefix(`/v1/`) || PathPrefix(`/cap/`) || PathPrefix(`/.well-known/`) || Path(`/keys`) || Path(`/authorize`) || PathPrefix(`/authorize/`) || PathPrefix(`/oauth/`) || Path(`/userinfo`) || Path(`/revoke`) || Path(`/end_session`) || Path(`/docs`) || PathPrefix(`/docs/`))"
       - "traefik.http.routers.iam-api.service=iam-api"
       - "traefik.http.services.iam-api.loadbalancer.passhostheader=true"
       - "traefik.http.services.iam-api.loadbalancer.server.port=10000"

@@ -1,6 +1,6 @@
 s3:
   endpoint: "${BLOG_S3_ENDPOINT:http://rustfs:9000}"
-  public_endpoint: "${BLOG_S3_PUBLIC_ENDPOINT:https://s3.plateau.localhost:8443}"
+  public_endpoint: "${BLOG_S3_PUBLIC_ENDPOINT:https://s3.plateau.local}"
   region: "${BLOG_S3_REGION:us-east-1}"
   access_key_id: "${RUSTFS_ACCESS_KEY}"
   secret_access_key: "${RUSTFS_SECRET_KEY}"

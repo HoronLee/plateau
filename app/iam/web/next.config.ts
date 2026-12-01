@@ -22,6 +22,7 @@ const contentSecurityPolicy = [
 ].join("; ")
 
 const nextConfig: NextConfig = {
+  output: "standalone",
   trailingSlash: true,
   skipTrailingSlashRedirect: true,
   outputFileTracingRoot: workspaceRoot,

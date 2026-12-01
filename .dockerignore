@@ -1,16 +1,56 @@
+# 版本控制与协作元数据
 .git
 .gitignore
-.DS_Store
-
-.worktrees/
-worktrees/
-
-coverage.out
-dist/
-tmp/
-
-docs/
+.gitnexus
+.trellis
+.agents
+.agent
 .claude
+.codex
 .omc
 .vscode
 .idea
+.DS_Store
+.worktrees/
+worktrees/
+
+# 文档与测试缓存
+docs/
+coverage.out
+*.log
+*.test
+.cache/
+
+# 本地环境与敏感密钥/证书（严禁进入构建上下文；保留前端打包所需的 .env.production）
+/.env
+/.env.*
+!/.env.example
+**/.env.local
+**/.env.*.local
+deploy/compose/.env
+deploy/compose/.env.*
+!deploy/compose/.env.prod.example
+*.key
+*.pem
+*.crt
+*.cert
+configs/keys/
+manifests/traefik/certs/
+
+# Go 本地工作区与编译产物
+go.work
+go.work.sum
+app/*/service/bin/
+app/*/service/tmp/
+app/*/service/logs/
+app/*/service/server
+
+# 前端依赖与构建缓存
+**/node_modules/
+**/.next/
+**/.nuxt/
+**/.output/
+**/.turbo/
+**/dist/
+tmp/
+*.tsbuildinfo

@@ -1,0 +1,79 @@
+# 生产/演示自托管 Traefik 静态配置（关闭 api.insecure，仅开放 80/443）
+ping: {}
+
+experimental:
+  otlpLogs: true
+
+entryPoints:
+  web:
+    address: ":80"
+    http:
+      redirections:
+        entryPoint:
+          to: websecure
+          scheme: https
+          permanent: true
+  websecure:
+    address: ":443"
+    http:
+      tls: {}
+      # 如需自动通过 Let's Encrypt 申请公网证书，请取消下方 certResolver 注释，
+      # 并在 certificatesResolvers 段设置有效邮箱，同时确保 80/443 可被公网访问：
+      # tls:
+      #   certResolver: letsencrypt
+
+# certificatesResolvers:
+#   letsencrypt:
+#     acme:
+#       email: "${TRAEFIK_ACME_EMAIL:-ops@example.com}"
+#       storage: /letsencrypt/acme.json
+#       httpChallenge:
+#         entryPoint: web
+
+tracing:
+  serviceName: traefik
+  sampleRate: 1.0
+  otlp:
+    grpc:
+      endpoint: otel-collector:4317
+      insecure: true
+
+metrics:
+  otlp:
+    serviceName: traefik
+    pushInterval: 15s
+    addEntryPointsLabels: true
+    addRoutersLabels: true
+    addServicesLabels: true
+    grpc:
+      endpoint: otel-collector:4317
+      insecure: true
+
+providers:
+  consulCatalog:
+    endpoint:
+      address: consul:8500
+      scheme: http
+      datacenter: dc1
+    exposedByDefault: false
+    refreshInterval: 2s
+    prefix: traefik
+  file:
+    filename: /etc/traefik/routes.yaml
+    watch: true
+
+log:
+  level: INFO
+  otlp:
+    serviceName: traefik
+    grpc:
+      endpoint: otel-collector:4317
+      insecure: true
+
+accessLog:
+  dualOutput: true
+  otlp:
+    serviceName: traefik
+    grpc:
+      endpoint: otel-collector:4317
+      insecure: true
