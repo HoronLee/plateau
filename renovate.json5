@@ -103,6 +103,21 @@
         "before 6am on the first day of the month"
       ]
     },
+    // TODO: Remove this rule once vue-tsc (Vue Language Tools v4 / TS 7.1+ Content Mappers)
+    // and rolldown-plugin-dts support TypeScript 7, then allow admin-web to upgrade to TS 7+.
+    {
+      "description": "Hold admin-web TypeScript on 6.x until vue-tsc and rolldown-plugin-dts support TypeScript 7",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "app/admin/web/**"
+      ],
+      "matchPackageNames": [
+        "typescript"
+      ],
+      "allowedVersions": "<7.0.0"
+    },
     {
       "description": "Group Docker Compose image updates without pinning latest digests",
       "matchManagers": [
