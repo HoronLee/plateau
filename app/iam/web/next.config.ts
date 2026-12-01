@@ -29,6 +29,7 @@ const nextConfig: NextConfig = {
   logging: {
     incomingRequests: {
       ignore: [
+        /^\/api\/healthz\/?(?:\?|$)/u,
         /^\/login\/?(?:\?|$)/u,
         /^\/consent\/?(?:\?|$)/u,
         /^\/authorize\/callback\/?(?:\?|$)/u,
