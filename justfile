@@ -11,7 +11,7 @@ BUF_BREAKING_AGAINST := env("BUF_BREAKING_AGAINST", ".git#ref=origin/main")
 API_TS_PACKAGE := env("API_TS_PACKAGE", "@plateau/api")
 PNPM := env("PNPM", "pnpm")
 COMPOSE := env("COMPOSE", "docker compose")
-COMPOSE_FILES := env("COMPOSE_FILES", "-f docker-compose.yaml")
+COMPOSE_FILES := env("COMPOSE_FILES", "")
 COMPOSE_SERVICES := env("COMPOSE_SERVICES", "")
 ENV_FILE := env("ENV_FILE", join(ROOT_DIR, ".env"))
 OPENFGA_API_URL := env("FGA_API_URL", "")
@@ -236,8 +236,8 @@ tls-remove:
 tls-remove:
     @powershell -NoProfile -ExecutionPolicy Bypass -File "{{ TLS_SCRIPT_WINDOWS }}" remove -CertDir "{{ TLS_CERT_DIR }}"
 
-compose-up: tls-gen
-    @{{ COMPOSE }} {{ COMPOSE_FILES }} up -d {{ COMPOSE_SERVICES }}
+compose-up *args: tls-gen
+    @{{ COMPOSE }} {{ COMPOSE_FILES }} up -d {{ args }} {{ COMPOSE_SERVICES }}
 
 compose-stop:
     @{{ COMPOSE }} {{ COMPOSE_FILES }} stop {{ COMPOSE_SERVICES }}

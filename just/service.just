@@ -72,9 +72,15 @@ _build:
 
 build: gen _build
 
+[unix]
 [working-directory(COMPONENT_DIR)]
 run:
-    -@go run {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" ./cmd/server -conf "{{ CONF }}"
+    @mkdir -p ./tmp && go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./tmp/server ./cmd/server && exec ./tmp/server -conf "{{ CONF }}"
+
+[windows]
+[working-directory(COMPONENT_DIR)]
+run:
+    @New-Item -ItemType Directory -Force -Path ./tmp | Out-Null; go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./tmp/server.exe ./cmd/server; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & ./tmp/server.exe -conf "{{ CONF }}"
 
 [working-directory(COMPONENT_DIR)]
 dev:

@@ -16,8 +16,6 @@ services:
       timeout: 3s
       retries: 10
       start_period: 10s
-    ports:
-      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
     volumes:
       # PostgreSQL 18 在 major-version 子目录存储数据，挂载父目录。
       - postgres-data:/var/lib/postgresql
@@ -71,10 +69,17 @@ services:
       - postgres
       - --datastore-uri
       - "postgres://${POSTGRES_USER:-postgres}:${POSTGRES_PASSWORD:-postgres}@postgres:5432/${OPENFGA_DATABASE_NAME:-openfga}?sslmode=disable"
-    ports:
-      - "127.0.0.1:${OPENFGA_HTTP_PORT:-18080}:8080"
-      - "127.0.0.1:${OPENFGA_GRPC_PORT:-18081}:8081"
-      - "127.0.0.1:${OPENFGA_PLAYGROUND_PORT:-3002}:3000"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "/usr/local/bin/grpc_health_probe",
+          "-addr=127.0.0.1:8081",
+        ]
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
 
   consul:
     image: consul:1.15.4
@@ -92,9 +97,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - "127.0.0.1:${CONSUL_HTTP_PORT:-8500}:8500"
-      - "127.0.0.1:${CONSUL_DNS_PORT:-8600}:8600/udp"
     volumes:
       - consul-data:/consul/data
 
@@ -111,14 +113,11 @@ services:
       ZO_DISK_CACHE_ENABLED: "false"
       ZO_MAX_FILE_SIZE_IN_MEMORY: "32"
       ZO_MEM_TABLE_MAX_SIZE: "128"
-    ports:
-      - "127.0.0.1:${OPENOBSERVE_HTTP_PORT:-5080}:5080"
-      - "127.0.0.1:${OPENOBSERVE_GRPC_PORT:-5081}:5081"
     volumes:
       - openobserve-data:/data
 
   otel-collector:
-    image: otel/opentelemetry-collector-contrib:latest
+    image: otel/opentelemetry-collector-contrib:0.166.0
     restart: unless-stopped
     command: ["--config=/etc/otelcol/config.yaml"]
     environment:
@@ -137,43 +136,18 @@ services:
       start_period: 10s
     volumes:
       - ./manifests/otel/otel-collector.yaml:/etc/otelcol/config.yaml:ro
-    ports:
-      - "127.0.0.1:${OTEL_COLLECTOR_GRPC_PORT:-4317}:4317"
-      - "127.0.0.1:${OTEL_COLLECTOR_HTTP_PORT:-4318}:4318"
     depends_on:
       - openobserve
 
-  traefik:
-    image: traefik:v3.7
-    restart: unless-stopped
-    depends_on:
-      consul:
-        condition: service_healthy
-      otel-collector:
-        condition: service_healthy
-    extra_hosts:
-      - "host.docker.internal:host-gateway"
-    ports:
-      - "${TRAEFIK_HTTP_PORT:-8080}:80"
-      - "${TRAEFIK_HTTPS_PORT:-8443}:443"
-      - "127.0.0.1:${TRAEFIK_DASHBOARD_PORT:-8081}:8080"
-    volumes:
-      - ./manifests/traefik:/etc/traefik:ro
-    healthcheck:
-      test: ["CMD", "traefik", "healthcheck", "--ping"]
-      interval: 10s
-      timeout: 5s
-      retries: 10
-
   kafka:
-    image: apache/kafka:latest
+    image: apache/kafka:4.4.0
     restart: unless-stopped
     environment:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
-      KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:29092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_EXTERNAL_PORT:-29092}"
-      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+      KAFKA_LISTENERS: PLAINTEXT://:9092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
       KAFKA_INTER_BROKER_LISTENER_NAME: PLAINTEXT
@@ -196,14 +170,11 @@ services:
       timeout: 5s
       retries: 20
       start_period: 20s
-    ports:
-      - "127.0.0.1:${KAFKA_INTERNAL_PORT:-9092}:9092"
-      - "127.0.0.1:${KAFKA_EXTERNAL_PORT:-29092}:29092"
     volumes:
       - kafka-data:/var/lib/kafka/data
 
   kafka-provision:
-    image: apache/kafka:latest
+    image: apache/kafka:4.4.0
     restart: "no"
     environment:
       KAFKA_BOOTSTRAP_SERVER: "kafka:9092"
@@ -217,7 +188,7 @@ services:
       - ./manifests/scripts/kafka:/provision:ro
 
   clickhouse:
-    image: clickhouse/clickhouse-server:latest
+    image: clickhouse/clickhouse-server:26.11
     restart: unless-stopped
     environment:
       CLICKHOUSE_DB: "${CLICKHOUSE_DB:-audit}"
@@ -234,18 +205,8 @@ services:
       timeout: 5s
       retries: 20
       start_period: 20s
-    ports:
-      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-18123}:8123"
-      - "127.0.0.1:${CLICKHOUSE_NATIVE_PORT:-19000}:9000"
     volumes:
       - clickhouse-data:/var/lib/clickhouse
-
-  mailpit:
-    image: axllent/mailpit:latest
-    restart: unless-stopped
-    ports:
-      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025" # SMTP —— IAM 的 config 指向 mailpit:1025
-      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025" # Web UI —— 本地点链接 http://localhost:8025
 
   redis:
     image: redis:8.6.1-alpine
@@ -267,8 +228,6 @@ services:
       interval: 10s
       timeout: 5s
       retries: 5
-    ports:
-      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     volumes:
       - redis-data:/data
 
@@ -288,20 +247,18 @@ services:
       interval: 10s
       timeout: 5s
       retries: 10
-    ports:
-      - "127.0.0.1:${MEILI_PORT:-7700}:7700"
     volumes:
       - meilisearch-data:/meili_data
 
   rustfs:
-    image: rustfs/rustfs:latest
+    image: rustfs/rustfs:1.0.7
     restart: unless-stopped
     environment:
       RUSTFS_ADDRESS: "0.0.0.0:9000"
       RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
-      RUSTFS_CONSOLE_ENABLE: "true"
-      RUSTFS_CORS_ALLOWED_ORIGINS: "*"
-      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
+      RUSTFS_CONSOLE_ENABLE: "${RUSTFS_CONSOLE_ENABLE:-true}"
+      RUSTFS_CORS_ALLOWED_ORIGINS: "${RUSTFS_CORS_ALLOWED_ORIGINS:-*}"
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "${RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS:-*}"
       RUSTFS_ACCESS_KEY: "${RUSTFS_ACCESS_KEY:-rustfsplateau}"
       RUSTFS_SECRET_KEY: "${RUSTFS_SECRET_KEY:-rustfsplateau}"
       RUSTFS_VOLUMES: "/data"
@@ -315,9 +272,6 @@ services:
       timeout: 5s
       retries: 10
       start_period: 10s
-    ports:
-      - "127.0.0.1:${RUSTFS_PORT:-9000}:9000"
-      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"
     volumes:
       - rustfs-data:/data
 

@@ -8,65 +8,26 @@ mcp_server:
 
 processes:
   compose-up:
-    is_template_disabled: true
+    namespace: infra
     command: |
       set -euo pipefail
-      just compose-up
-      for i in $(seq 1 90); do
-        unhealthy=0
-        for svc in postgres redis kafka clickhouse consul meilisearch rustfs traefik; do
-          cid="$(docker compose -f docker-compose.yaml ps -q "$svc" 2>/dev/null || true)"
-          status="$( [ -n "$cid" ] && docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true )"
-          if [ "$status" != "healthy" ]; then
-            unhealthy=1
-            break
-          fi
-        done
-        if [ "$unhealthy" -eq 0 ]; then
-          for svc in postgres-provision kafka-provision; do
-            cid="$(docker compose -f docker-compose.yaml ps -a -q "$svc" 2>/dev/null || true)"
-            state="$( [ -n "$cid" ] && docker inspect -f '{{.State.Status}}:{{.State.ExitCode}}' "$cid" 2>/dev/null || true )"
-            if [ "$state" = "exited:0" ]; then
-              continue
-            fi
-            case "$state" in
-              exited:*)
-                echo "Provision service $svc failed ($state)" >&2
-                exit 1
-                ;;
-            esac
-            unhealthy=1
-            break
-          done
-        fi
-        if [ "$unhealthy" -eq 0 ]; then
-          exit 0
-        fi
-        sleep 1
-      done
-      echo "Timed out waiting for Docker infrastructure containers to become healthy" >&2
-      exit 1
+      just compose-up --wait --wait-timeout 90 postgres openfga consul openobserve otel-collector traefik kafka clickhouse redis meilisearch rustfs mailpit
+      docker compose run --rm --no-deps kafka-provision
 
   iam-keygen:
+    namespace: infra
     command: just service::iam::keygen
 
   openfga-setup:
-    command: |
-      set -euo pipefail
-      for i in $(seq 1 60); do
-        if curl -fsS http://127.0.0.1:18080/healthz >/dev/null 2>&1; then
-          exec just openfga-setup
-        fi
-        sleep 1
-      done
-      echo "Timed out waiting for OpenFGA (:18080/healthz)" >&2
-      exit 1
+    namespace: infra
+    command: just openfga-setup
     depends_on:
       compose-up:
         condition: process_completed_successfully
 
   iam-service:
-    command: just service::iam::dev
+    namespace: iam
+    command: just service::iam::run
     depends_on:
       compose-up:
         condition: process_completed_successfully
@@ -74,6 +35,9 @@ processes:
         condition: process_completed_successfully
       openfga-setup:
         condition: process_completed_successfully
+    shutdown:
+      signal: 15
+      timeout_seconds: 10
     availability:
       restart: on_failure
       backoff_seconds: 2
@@ -88,13 +52,17 @@ processes:
       period_seconds: 2
       timeout_seconds: 2
       success_threshold: 1
-      failure_threshold: 20
+      failure_threshold: 40
 
   audit-service:
-    command: just service::audit::dev
+    namespace: audit
+    command: just service::audit::run
     depends_on:
       iam-service:
         condition: process_healthy
+    shutdown:
+      signal: 15
+      timeout_seconds: 10
     availability:
       restart: on_failure
       backoff_seconds: 2
@@ -109,13 +77,17 @@ processes:
       period_seconds: 2
       timeout_seconds: 2
       success_threshold: 1
-      failure_threshold: 20
+      failure_threshold: 40
 
   iam-web:
+    namespace: iam
     command: just web::iam::dev
     depends_on:
       iam-service:
         condition: process_healthy
+    shutdown:
+      signal: 15
+      timeout_seconds: 10
     availability:
       restart: on_failure
       backoff_seconds: 2
@@ -130,17 +102,19 @@ processes:
       period_seconds: 2
       timeout_seconds: 3
       success_threshold: 1
-      failure_threshold: 20
+      failure_threshold: 40
 
   admin-service:
-    command: just service::admin::dev
+    namespace: admin
+    command: just service::admin::run
     depends_on:
       iam-service:
         condition: process_healthy
       audit-service:
         condition: process_healthy
-      iam-web:
-        condition: process_healthy
+    shutdown:
+      signal: 15
+      timeout_seconds: 10
     availability:
       restart: on_failure
       backoff_seconds: 2
@@ -155,13 +129,17 @@ processes:
       period_seconds: 2
       timeout_seconds: 2
       success_threshold: 1
-      failure_threshold: 20
+      failure_threshold: 40
 
   admin-web:
+    namespace: admin
     command: just web::admin::dev
     depends_on:
       admin-service:
         condition: process_healthy
+    shutdown:
+      signal: 15
+      timeout_seconds: 10
     availability:
       restart: on_failure
       backoff_seconds: 2
@@ -176,15 +154,19 @@ processes:
       period_seconds: 2
       timeout_seconds: 3
       success_threshold: 1
-      failure_threshold: 20
+      failure_threshold: 45
 
   blog-service:
-    command: just service::blog::dev
+    namespace: blog
+    command: just service::blog::run
     depends_on:
       iam-service:
         condition: process_healthy
       audit-service:
         condition: process_healthy
+    shutdown:
+      signal: 15
+      timeout_seconds: 10
     availability:
       restart: on_failure
       backoff_seconds: 2
@@ -199,13 +181,17 @@ processes:
       period_seconds: 2
       timeout_seconds: 2
       success_threshold: 1
-      failure_threshold: 20
+      failure_threshold: 40
 
   blog-web:
+    namespace: blog
     command: just web::blog::dev
     depends_on:
       blog-service:
         condition: process_healthy
+    shutdown:
+      signal: 15
+      timeout_seconds: 10
     availability:
       restart: on_failure
       backoff_seconds: 2
@@ -220,4 +206,4 @@ processes:
       period_seconds: 2
       timeout_seconds: 5
       success_threshold: 1
-      failure_threshold: 20
+      failure_threshold: 45

@@ -1,0 +1,90 @@
+# 本地开发叠加层：默认由 `docker compose`（含 CI 集成测试与 `just compose-up`）自动合并。
+# 生产自托管显式传 `-f docker-compose.yaml -f deploy/compose/docker-compose.prod.yaml` 时，
+# Docker Compose 不会加载此文件，天然隔离开发宿主机端口、Mailpit 与本地开发网关。
+services:
+  postgres:
+    ports:
+      - "127.0.0.1:${POSTGRES_PORT:-5432}:5432"
+
+  openfga:
+    ports:
+      - "127.0.0.1:${OPENFGA_HTTP_PORT:-18080}:8080"
+      - "127.0.0.1:${OPENFGA_GRPC_PORT:-18081}:8081"
+      - "127.0.0.1:${OPENFGA_PLAYGROUND_PORT:-3002}:3000"
+
+  consul:
+    ports:
+      - "127.0.0.1:${CONSUL_HTTP_PORT:-8500}:8500"
+      - "127.0.0.1:${CONSUL_DNS_PORT:-8600}:8600/udp"
+
+  openobserve:
+    ports:
+      - "127.0.0.1:${OPENOBSERVE_HTTP_PORT:-5080}:5080"
+      - "127.0.0.1:${OPENOBSERVE_GRPC_PORT:-5081}:5081"
+
+  otel-collector:
+    ports:
+      - "127.0.0.1:${OTEL_COLLECTOR_GRPC_PORT:-4317}:4317"
+      - "127.0.0.1:${OTEL_COLLECTOR_HTTP_PORT:-4318}:4318"
+
+  traefik:
+    image: traefik:v3.7
+    restart: unless-stopped
+    depends_on:
+      consul:
+        condition: service_healthy
+      otel-collector:
+        condition: service_healthy
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    ports:
+      - "${TRAEFIK_HTTP_PORT:-8080}:80"
+      - "${TRAEFIK_HTTPS_PORT:-8443}:443"
+      - "127.0.0.1:${TRAEFIK_DASHBOARD_PORT:-8081}:8080"
+    volumes:
+      - ./manifests/traefik:/etc/traefik:ro
+    healthcheck:
+      test: ["CMD", "traefik", "healthcheck", "--ping"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+
+  kafka:
+    environment:
+      KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:29092,CONTROLLER://:9093
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_EXTERNAL_PORT:-29092}"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
+    ports:
+      - "127.0.0.1:${KAFKA_INTERNAL_PORT:-9092}:9092"
+      - "127.0.0.1:${KAFKA_EXTERNAL_PORT:-29092}:29092"
+
+  clickhouse:
+    ports:
+      - "127.0.0.1:${CLICKHOUSE_HTTP_PORT:-18123}:8123"
+      - "127.0.0.1:${CLICKHOUSE_NATIVE_PORT:-19000}:9000"
+
+  mailpit:
+    image: axllent/mailpit:v1.34.0
+    restart: unless-stopped
+    healthcheck:
+      test: ["CMD", "/mailpit", "readyz"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
+    ports:
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025" # SMTP —— 本地 IAM 指向 localhost:1025
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025" # Web UI —— http://localhost:8025
+
+  redis:
+    ports:
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+
+  meilisearch:
+    ports:
+      - "127.0.0.1:${MEILI_PORT:-7700}:7700"
+
+  rustfs:
+    ports:
+      - "127.0.0.1:${RUSTFS_PORT:-9000}:9000"
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"
