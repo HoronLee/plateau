@@ -301,7 +301,7 @@ services:
       - redis-data:/data
 
   meilisearch:
-    image: getmeili/meilisearch:v1.58
+    image: getmeili/meilisearch:v1.59.0
     restart: unless-stopped
     environment:
       MEILI_MASTER_KEY: "${MEILI_MASTER_KEY:-dev-meili-master-key-plateau}"
