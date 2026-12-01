@@ -741,3 +741,31 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 25: 本地开发编排优化与容器化部署体系
+<!-- trellis-session: v=2 fp=dfd235abfc4d6efb -->
+
+**Date**: 2026-12-01
+**Task**: 本地开发编排优化与容器化部署体系
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+协同 servora(0e24ee84) 新增 WithAPIDocsData 并完成 Plateau 3 个服务 OpenAPI 内嵌；优化 just/process-compose 与开发 Compose 叠层拆分；实现 OpenFGA 客户端按 store_name 自动发现最新 Store/Model；补齐框架级非 root Dockerfile、生产自托管 Compose、k3s Kustomize 基础骨架与全量验证。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b4abebce` | feat(server): 接入 OpenAPI 内嵌并升级 servora 依赖 |
+| `42446d6a` | chore(dev): 优化 process-compose 编排并拆分开发 Compose 叠层 |
+| `e46a92e9` | feat(openfga): 支持按 store_name 自动发现 Store 与最新模型 |
+| `5f1b5e60` | feat(deploy): 新增框架级 Dockerfile、生产自托管 Compose 与容器配置参数化 |
+| `2ddcf843` | feat(deploy): 新增 k3s Kustomize 单机部署基础骨架 |
+| `5898bf73` | docs: 同步开发编排与容器化部署文档 |
+
+### Status
+
+[OK] **Completed**
