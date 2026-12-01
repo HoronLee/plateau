@@ -32,7 +32,7 @@
 - `transport/` 平台传输扩展：`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
 - `web/packages/plateau-utils/` 平台统一前端工具包 `@servora/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
 - `just/` 平台共享 Just settings、registry 与 service 实现
-- `manifests/` 部署资源文件（`scripts/`、`openfga/`、`grafana/`、`prometheus/`、`otel/`、`traefik/`、`loki/`）
+- `manifests/` 部署资源文件（`scripts/`、`openfga/`、`otel/`、`traefik/`）
 - `docs/adr/` 架构决策记录
 - `justfile` 项目级 Just 命令入口
 - `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、step、process-compose、prek、node、pnpm、air）；Go 版本以 `go.mod` 为准

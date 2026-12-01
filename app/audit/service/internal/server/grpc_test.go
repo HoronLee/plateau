@@ -269,11 +269,15 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 
 func TestHTTPServerExposesOnlyInternalOpsRoutes(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mtc, cleanupMtc, err := metrics.New(&corepb.Observability{Metrics: &corepb.Metrics{Enable: true}}, &corepb.App{Name: "audit.service"}, logger)
+	mtc, cleanupMtc, err := metrics.New(&corepb.Observability{
+		Metrics: &corepb.Metrics{
+			Prometheus: &corepb.Metrics_Prometheus{Enable: true},
+		},
+	}, &corepb.App{Name: "audit.service"})
 	if err != nil {
 		t.Fatalf("metrics.New: %v", err)
 	}
-	t.Cleanup(cleanupMtc)
+	t.Cleanup(func() { _ = cleanupMtc(context.Background()) })
 
 	hs, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Addr: new("127.0.0.1:0")}}},

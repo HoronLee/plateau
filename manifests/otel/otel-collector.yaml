@@ -7,20 +7,20 @@ receivers:
         endpoint: 0.0.0.0:4318
 
 processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 256
+    spike_limit_mib: 64
   batch:
-  attributes/log_hints:
-    actions:
-      - action: insert
-        key: loki.attribute.labels
-        value: service.name,level,module,operation
+    timeout: 2s
+    send_batch_size: 1024
 
 exporters:
-  otlp_grpc/jaeger:
-    endpoint: jaeger:4317
-    tls:
-      insecure: true
-  otlp_http/loki:
-    endpoint: http://loki:3100/otlp
+  otlp_http/openobserve:
+    endpoint: http://openobserve:5080/api/default
+    headers:
+      Authorization: "${env:OPENOBSERVE_OTLP_AUTH}"
+    compression: gzip
 
 extensions:
   health_check:
@@ -28,21 +28,16 @@ extensions:
 
 service:
   extensions: [health_check]
-  telemetry:
-    metrics:
-      level: basic
-      readers:
-        - pull:
-            exporter:
-              prometheus:
-                host: 0.0.0.0
-                port: 8888
   pipelines:
     traces:
       receivers: [otlp]
-      processors: [batch]
-      exporters: [otlp_grpc/jaeger]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/openobserve]
     logs:
       receivers: [otlp]
-      processors: [attributes/log_hints, batch]
-      exporters: [otlp_http/loki]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/openobserve]
+    metrics:
+      receivers: [otlp]
+      processors: [memory_limiter, batch]
+      exporters: [otlp_http/openobserve]

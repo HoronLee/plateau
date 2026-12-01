@@ -21,7 +21,6 @@ import (
 	openfga2 "github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/registry"
-	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-kratos/kratos/v3"
 )
 
@@ -37,87 +36,71 @@ func wireApp(runtime *bootstrap.Runtime, audit *auditconfv1.Audit, clickHouse *c
 	registrar := registry.NewRegistrar(corev1Registry)
 	corev1Server := corev1Bootstrap.Server
 	observability := corev1Bootstrap.Obs
-	app := corev1Bootstrap.App
-	logger := runtime.Logger
-	metricsMetrics, cleanup, err := metrics.New(observability, app, logger)
+	metrics := runtime.Metrics
+	authenticator, cleanup, err := jwt.NewDefault(jwtAuthnConfig)
 	if err != nil {
-		return nil, nil, err
-	}
-	authenticator, cleanup2, err := jwt.NewDefault(jwtAuthnConfig)
-	if err != nil {
-		cleanup()
 		return nil, nil, err
 	}
 	openFgaClient, err := openfga.New(openFGA)
 	if err != nil {
-		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	authorizer, err := openfga2.NewDefault(openFgaClient)
 	if err != nil {
-		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	conn, cleanup3, err := data.NewClickHouseConn(clickHouse, logger)
+	logger := runtime.Logger
+	conn, cleanup2, err := data.NewClickHouseConn(clickHouse, logger)
 	if err != nil {
-		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	dataData, err := data.NewData(conn, audit, logger)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	eventRepo, err := data.NewEventRepo(dataData)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	eventUsecase, err := biz.NewEventUsecase(eventRepo, logger)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	eventService, err := service.NewEventService(eventUsecase)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metricsMetrics, authenticator, authorizer, eventService, logger)
+	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metrics, authenticator, authorizer, eventService, logger)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, metricsMetrics, logger)
+	httpServer, err := server.NewHTTPServer(corev1Server, observability, metrics, logger)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	kafkaServer, err := server.NewKafkaServer(kafka, audit, eventService, logger)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	kratosApp := newApp(runtime, registrar, grpcServer, httpServer, kafkaServer, dataData)
-	return kratosApp, func() {
-		cleanup3()
+	app := newApp(runtime, registrar, grpcServer, httpServer, kafkaServer, dataData)
+	return app, func() {
 		cleanup2()
 		cleanup()
 	}, nil

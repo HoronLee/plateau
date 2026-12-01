@@ -14,21 +14,23 @@ app:
   env: dev
 
 obs:
+  otlp:
+    endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:otel-collector:4317}"
+    insecure: true
   log:
-    level: 1
+    level: LOG_LEVEL_DEBUG
     backends:
       - stdout: {}
-      - file:
-          path: "./logs/audit.service.log"
-          max_size: 20
-          max_age: 30
-          max_backups: 10
+      - otel: {}
   trace:
-    endpoint: "otel-collector:4317"
-    insecure: true
+    enable: true
     sampling_ratio: 1.0
   metrics:
-    enable: true
+    prometheus:
+      enable: true
+    otlp:
+      enable: true
+      export_interval: 15s
 
 registry:
   consul:

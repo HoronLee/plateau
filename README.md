@@ -137,7 +137,7 @@ service UserService {
 
 ### 开箱即用的本地基础设施与可观测栈
 
-- [`docker-compose.yaml`](./docker-compose.yaml) 一键编排 PostgreSQL 18、Redis 8.6、OpenFGA、Kafka（KRaft）、ClickHouse、Mailpit、Consul、Traefik v3.6 以及 OpenTelemetry（OTel Collector + Jaeger + Loki + Prometheus + Grafana）；[`process-compose.yaml`](./process-compose.yaml) 按依赖拓扑与健康探针统一编排全栈进程，并暴露内置 SSE MCP Server（`127.0.0.1:18091/sse`）供终端与 AI Agent 协同控制。
+- [`docker-compose.yaml`](./docker-compose.yaml) 一键编排 PostgreSQL 18、Redis 8.6、OpenFGA、Kafka（KRaft）、ClickHouse、Mailpit、Consul、Traefik v3.7 以及 OpenTelemetry（OTel Collector + OpenObserve）；[`process-compose.yaml`](./process-compose.yaml) 按依赖拓扑与健康探针统一编排全栈进程，并暴露内置 SSE MCP Server（`127.0.0.1:18091/sse`）供终端与 AI Agent 协同控制。
 
 ## 快速开始
 
@@ -202,8 +202,7 @@ just web::admin::dev
 | **process-compose** | `http://127.0.0.1:18090` · `http://127.0.0.1:18091/sse` | 本地进程编排 REST API 与内置 SSE MCP Server |
 | **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件 |
 | **OpenFGA Playground** | `http://localhost:3002` | 授权模型与关系元组调试 |
-| **Grafana** | `http://localhost:3001` | Metrics / Logs / Traces 看板（默认 `admin` / `admin`） |
-| **Jaeger / Prometheus** | `http://localhost:16686` · `http://localhost:9090` | 链路追踪与指标查询 |
+| **OpenObserve** | `http://localhost:5080` | Traces / Logs / Metrics 统一查询与内置看板（默认 `root@plateau.local` / `Plateau@2026`） |
 | **Consul / Traefik** | `http://localhost:8500` · `http://localhost:8081` | 服务发现与 Traefik 路由调试面板 |
 
 ## 对外发布与下游接入

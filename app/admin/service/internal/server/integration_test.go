@@ -398,11 +398,9 @@ app:
   external_url: %q
 obs:
   log:
-    level: 0
+    level: LOG_LEVEL_UNSPECIFIED
     backends:
       - stdout: {}
-  metrics:
-    enable: false
 `, iamHTTPAddr, iamGRPCAddr, iamDSN, iamOrigin),
 		"iam.yaml": fmt.Sprintf("iam:\n  bootstrap_user_email: %q\n", adminBootstrapEml),
 		"oidc.yaml": fmt.Sprintf(`oidc:

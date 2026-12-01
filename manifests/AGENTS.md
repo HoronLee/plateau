@@ -1,7 +1,7 @@
 # AGENTS.md - manifests/
 
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-03-15 | Updated: 2026-11-25 -->
+<!-- Generated: 2026-03-15 | Updated: 2026-12-01 -->
 
 ## 目录定位
 
@@ -30,10 +30,7 @@ manifests/
 ├── traefik/
 │   ├── traefik.yaml                  # 本地开发网关静态配置（Consul Catalog + File Provider）
 │   └── routes.yaml                   # 纯前端进程（iam-web / admin-web）低优先级页面兜底路由
-├── otel/                             # OpenTelemetry Collector 配置
-├── prometheus/                       # Prometheus 抓取配置
-├── loki/                             # Loki 日志存储配置
-└── grafana/                          # Grafana 数据源与预置看板
+└── otel/                             # OpenTelemetry Collector 配置（纯 OTLP 三管线转发至 OpenObserve）
 ```
 
 ## WHERE TO LOOK

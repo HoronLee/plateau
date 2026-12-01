@@ -2,6 +2,9 @@ api:
   insecure: true
 ping: {}
 
+experimental:
+  otlpLogs: true
+
 entryPoints:
   web:
     address: ":80"
@@ -15,11 +18,8 @@ entryPoints:
     address: ":443"
     http:
       tls: {}
-  # Prometheus 拉取指标用（仅容器内网）
-  metrics:
-    address: ":8082"
 
-# 接入 OpenTelemetry Collector，链路在 Jaeger/Grafana 中查看
+# 接入 OpenTelemetry Collector，Traces / Metrics / Access Logs 统一进入 OpenObserve
 tracing:
   serviceName: traefik
   sampleRate: 1.0
@@ -28,13 +28,16 @@ tracing:
       endpoint: otel-collector:4317
       insecure: true
 
-# 暴露 Prometheus 指标，由 Prometheus 抓取后可在 Grafana 制图
 metrics:
-  prometheus:
+  otlp:
+    serviceName: traefik
+    pushInterval: 15s
     addEntryPointsLabels: true
     addRoutersLabels: true
     addServicesLabels: true
-    entryPoint: metrics
+    grpc:
+      endpoint: otel-collector:4317
+      insecure: true
 
 providers:
   consulCatalog:
@@ -51,5 +54,16 @@ providers:
 
 log:
   level: INFO
+  otlp:
+    serviceName: traefik
+    grpc:
+      endpoint: otel-collector:4317
+      insecure: true
 
-accessLog: {}
+accessLog:
+  dualOutput: true
+  otlp:
+    serviceName: traefik
+    grpc:
+      endpoint: otel-collector:4317
+      insecure: true

@@ -93,23 +93,36 @@ services:
       timeout: 5s
       retries: 10
     ports:
-      - "8500:8500"
-      - "8600:8600/udp"
+      - "127.0.0.1:${CONSUL_HTTP_PORT:-8500}:8500"
+      - "127.0.0.1:${CONSUL_DNS_PORT:-8600}:8600/udp"
     volumes:
       - consul-data:/consul/data
 
-  jaeger:
-    image: jaegertracing/jaeger:latest
+  openobserve:
+    image: openobserve/openobserve:v1.2.0
     restart: unless-stopped
     environment:
-      JAEGER_LISTEN_HOST: 0.0.0.0
+      ZO_DATA_DIR: /data
+      ZO_ROOT_USER_EMAIL: "${OPENOBSERVE_ROOT_EMAIL:-root@plateau.local}"
+      ZO_ROOT_USER_PASSWORD: "${OPENOBSERVE_ROOT_PASSWORD:-Plateau@2026}"
+      ZO_MEMORY_CACHE_ENABLED: "false"
+      ZO_MEMORY_CACHE_MAX_SIZE: "128"
+      ZO_MEMORY_CACHE_DATAFUSION_MAX_SIZE: "128"
+      ZO_DISK_CACHE_ENABLED: "false"
+      ZO_MAX_FILE_SIZE_IN_MEMORY: "32"
+      ZO_MEM_TABLE_MAX_SIZE: "128"
     ports:
-      - "16686:16686"
+      - "127.0.0.1:${OPENOBSERVE_HTTP_PORT:-5080}:5080"
+      - "127.0.0.1:${OPENOBSERVE_GRPC_PORT:-5081}:5081"
+    volumes:
+      - openobserve-data:/data
 
   otel-collector:
     image: otel/opentelemetry-collector-contrib:latest
     restart: unless-stopped
     command: ["--config=/etc/otelcol/config.yaml"]
+    environment:
+      OPENOBSERVE_OTLP_AUTH: "${OPENOBSERVE_OTLP_AUTH:-Basic cm9vdEBwbGF0ZWF1LmxvY2FsOlBsYXRlYXVAMjAyNg==}"
     healthcheck:
       test:
         [
@@ -125,66 +138,25 @@ services:
     volumes:
       - ./manifests/otel/otel-collector.yaml:/etc/otelcol/config.yaml:ro
     ports:
-      - "4317:4317"
-      - "4318:4318"
+      - "127.0.0.1:${OTEL_COLLECTOR_GRPC_PORT:-4317}:4317"
+      - "127.0.0.1:${OTEL_COLLECTOR_HTTP_PORT:-4318}:4318"
     depends_on:
-      - jaeger
-      - loki
-
-  loki:
-    image: grafana/loki:latest
-    restart: unless-stopped
-    command: ["-config.file=/etc/loki/config.yaml"]
-    ports:
-      - "16685:3100"
-    volumes:
-      - ./manifests/loki/loki.yaml:/etc/loki/config.yaml:ro
-      - loki-data:/loki
-
-  prometheus:
-    image: prom/prometheus:latest
-    restart: unless-stopped
-    command:
-      - --config.file=/etc/prometheus/prometheus.yml
-      - --storage.tsdb.path=/prometheus
-    ports:
-      - "9090:9090"
-    volumes:
-      - ./manifests/prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
-      - prometheus-data:/prometheus
-
-  grafana:
-    image: grafana/grafana:latest
-    restart: unless-stopped
-    environment:
-      GF_SECURITY_ADMIN_USER: "${GRAFANA_ADMIN_USER:-admin}"
-      GF_SECURITY_ADMIN_PASSWORD: "${GRAFANA_ADMIN_PASSWORD:-admin}"
-      GF_METRICS_ENABLED: "true"
-      GF_USERS_ALLOW_SIGN_UP: "false"
-    ports:
-      - "3001:3000"
-    volumes:
-      - ./manifests/grafana/provisioning:/etc/grafana/provisioning:ro
-      - ./manifests/grafana/dashboards:/var/lib/grafana/dashboards:ro
-      - grafana-data:/var/lib/grafana
-    depends_on:
-      - prometheus
-      - loki
-      - jaeger
+      - openobserve
 
   traefik:
-    image: traefik:v3.6
+    image: traefik:v3.7
     restart: unless-stopped
     depends_on:
       consul:
         condition: service_healthy
+      otel-collector:
+        condition: service_healthy
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
-      - "8080:80"
-      - "8443:443"
-      - "8081:8080"
-      - "8082:8082"
+      - "${TRAEFIK_HTTP_PORT:-8080}:80"
+      - "${TRAEFIK_HTTPS_PORT:-8443}:443"
+      - "127.0.0.1:${TRAEFIK_DASHBOARD_PORT:-8081}:8080"
     volumes:
       - ./manifests/traefik:/etc/traefik:ro
     healthcheck:
@@ -200,7 +172,7 @@ services:
       KAFKA_NODE_ID: 1
       KAFKA_PROCESS_ROLES: broker,controller
       KAFKA_LISTENERS: PLAINTEXT://:9092,EXTERNAL://:29092,CONTROLLER://:9093
-      KAFKA_ADVERTISED_LISTENERS: PLAINTEXT://kafka:9092,EXTERNAL://localhost:29092
+      KAFKA_ADVERTISED_LISTENERS: "PLAINTEXT://kafka:9092,EXTERNAL://localhost:${KAFKA_EXTERNAL_PORT:-29092}"
       KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: PLAINTEXT:PLAINTEXT,EXTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT
       KAFKA_CONTROLLER_QUORUM_VOTERS: 1@localhost:9093
       KAFKA_CONTROLLER_LISTENER_NAMES: CONTROLLER
@@ -225,8 +197,8 @@ services:
       retries: 20
       start_period: 20s
     ports:
-      - "9092:9092"
-      - "29092:29092"
+      - "127.0.0.1:${KAFKA_INTERNAL_PORT:-9092}:9092"
+      - "127.0.0.1:${KAFKA_EXTERNAL_PORT:-29092}:29092"
     volumes:
       - kafka-data:/var/lib/kafka/data
 
@@ -272,8 +244,8 @@ services:
     image: axllent/mailpit:latest
     restart: unless-stopped
     ports:
-      - "1025:1025" # SMTP —— IAM 的 config 指向 mailpit:1025
-      - "8025:8025" # Web UI —— 本地点链接 http://localhost:8025
+      - "127.0.0.1:${MAILPIT_SMTP_PORT:-1025}:1025" # SMTP —— IAM 的 config 指向 mailpit:1025
+      - "127.0.0.1:${MAILPIT_UI_PORT:-8025}:8025" # Web UI —— 本地点链接 http://localhost:8025
 
   redis:
     image: redis:8.6.1-alpine
@@ -306,6 +278,7 @@ services:
     environment:
       MEILI_MASTER_KEY: "${MEILI_MASTER_KEY:-dev-meili-master-key-plateau}"
       MEILI_NO_ANALYTICS: "true"
+      MEILI_UPGRADE_DB: "true"
     healthcheck:
       test:
         [
@@ -320,13 +293,40 @@ services:
     volumes:
       - meilisearch-data:/meili_data
 
+  rustfs:
+    image: rustfs/rustfs:latest
+    restart: unless-stopped
+    environment:
+      RUSTFS_ADDRESS: "0.0.0.0:9000"
+      RUSTFS_CONSOLE_ADDRESS: "0.0.0.0:9001"
+      RUSTFS_CONSOLE_ENABLE: "true"
+      RUSTFS_CORS_ALLOWED_ORIGINS: "*"
+      RUSTFS_CONSOLE_CORS_ALLOWED_ORIGINS: "*"
+      RUSTFS_ACCESS_KEY: "${RUSTFS_ACCESS_KEY:-rustfsplateau}"
+      RUSTFS_SECRET_KEY: "${RUSTFS_SECRET_KEY:-rustfsplateau}"
+      RUSTFS_VOLUMES: "/data"
+    healthcheck:
+      test:
+        [
+          "CMD-SHELL",
+          "curl -fsS http://127.0.0.1:9000/health >/dev/null 2>&1 || wget -qO- http://127.0.0.1:9000/health >/dev/null 2>&1 || exit 1",
+        ]
+      interval: 10s
+      timeout: 5s
+      retries: 10
+      start_period: 10s
+    ports:
+      - "127.0.0.1:${RUSTFS_PORT:-9000}:9000"
+      - "127.0.0.1:${RUSTFS_CONSOLE_PORT:-9001}:9001"
+    volumes:
+      - rustfs-data:/data
+
 volumes:
   postgres-data:
   consul-data:
-  loki-data:
-  prometheus-data:
-  grafana-data:
+  openobserve-data:
   kafka-data:
   clickhouse-data:
   redis-data:
   meilisearch-data:
+  rustfs-data:

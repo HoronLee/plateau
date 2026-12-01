@@ -234,16 +234,16 @@ app:
   env: test
   external_url: %q
 obs:
+  otlp:
+    endpoint: %q
+    insecure: true
   log:
-    level: 0
+    level: LOG_LEVEL_UNSPECIFIED
     backends:
       - stdout: {}
   trace:
-    endpoint: %q
-    insecure: true
+    enable: true
     sampling_ratio: 1.0
-  metrics:
-    enable: false
 `, iamHTTPAddr, iamGRPCAddr, iamDSN, iamOrigin, traceEndpoint),
 		"iam.yaml": fmt.Sprintf("iam:\n  bootstrap_user_email: %q\n", adminBootstrapEml),
 		"oidc.yaml": fmt.Sprintf(`oidc:
@@ -347,11 +347,9 @@ app:
   env: test
 obs:
   log:
-    level: 0
+    level: LOG_LEVEL_UNSPECIFIED
     backends:
       - stdout: {}
-  metrics:
-    enable: false
 `, auditHTTPAddr, auditGRPCAddr),
 		"audit.yaml": fmt.Sprintf(`audit:
   topic: %q
@@ -449,9 +447,12 @@ func buildAuditEnabledAdminInstance(
 
 	adminOrigin := "http://" + listener.Listener.Addr().String()
 	obsCfg := &corepb.Observability{
+		Otlp: &corepb.Otlp{
+			Endpoint: traceEndpoint,
+			Insecure: true,
+		},
 		Trace: &corepb.Trace{
-			Endpoint:      traceEndpoint,
-			Insecure:      true,
+			Enable:        true,
 			SamplingRatio: proto.Float64(1.0),
 		},
 	}

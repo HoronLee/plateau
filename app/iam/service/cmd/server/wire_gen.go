@@ -32,7 +32,6 @@ import (
 	cap2 "github.com/Servora-Kit/plateau/security/cap"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/registry"
-	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-kratos/kratos/v3"
 )
 
@@ -48,40 +47,30 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	registrar := registry.NewRegistrar(corev1Registry)
 	corev1Server := corev1Bootstrap.Server
 	observability := corev1Bootstrap.Obs
-	app := corev1Bootstrap.App
-	logger := runtime.Logger
-	metricsMetrics, cleanup, err := metrics.New(observability, app, logger)
-	if err != nil {
-		return nil, nil, err
-	}
+	metrics := runtime.Metrics
 	corev1Data := corev1Bootstrap.Data
-	db, cleanup2, err := data.NewSQLDB(corev1Data)
+	db, cleanup, err := data.NewSQLDB(corev1Data)
 	if err != nil {
-		cleanup()
 		return nil, nil, err
 	}
 	driver, err := data.NewEntDriver(corev1Data, db)
 	if err != nil {
-		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	client, cleanup3, err := data.NewDBClient(driver)
+	client, cleanup2, err := data.NewDBClient(driver)
 	if err != nil {
-		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	redisClient, cleanup4, err := data.NewRedisClient(redis)
+	redisClient, cleanup3, err := data.NewRedisClient(redis)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	openFgaClient, err := openfga.New(openFGA)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -89,15 +78,14 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	resolver, err := oidc.NewCIMDResolver(iamoidcconfv1OIDC)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
+	logger := runtime.Logger
 	dataData, err := data.NewData(client, redisClient, openFgaClient, resolver, logger)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -105,7 +93,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	oAuthRepo, err := data.NewOAuthRepository(dataData)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -113,7 +100,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	oidcStorage, err := oidc.NewOIDCStorage(client, iamoidcconfv1OIDC, oAuthRepo, resolver)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -121,23 +107,20 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	verifier, err := oidc.NewJWTVerifier(oidcStorage)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	authenticator, cleanup5, err := authn.NewServiceAuthenticator(iamoidcconfv1OIDC, verifier)
+	authenticator, cleanup4, err := authn.NewServiceAuthenticator(iamoidcconfv1OIDC, verifier)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	kgoClient, cleanup6, err := kafka.New(kafkapbKafka, logger)
+	kgoClient, cleanup5, err := kafka.New(kafkapbKafka, logger)
 	if err != nil {
-		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -146,7 +129,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	auditor, err := kafka2.NewDefault(auditEmitter, kgoClient, logger)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -156,7 +138,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	authorizer, err := openfga2.NewDefault(openFgaClient)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -166,7 +147,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	userRepo, err := data.NewUserRepository(dataData)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -176,7 +156,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	credentialRepo, err := data.NewCredentialRepository(dataData)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -186,7 +165,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	verificationTokenRepo, err := data.NewVerificationTokenRepo(dataData)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -196,7 +174,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	passwordResetTokenRepo, err := data.NewPasswordResetTokenRepository(dataData)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -206,7 +183,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	oAuthConsentRepo, err := data.NewOAuthConsentRepository(dataData)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -216,7 +192,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	federatedIdentityRepo, err := data.NewFederatedIdentityRepository(dataData)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -226,7 +201,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	capCap, err := cap2.New(capv1CAP, redisClient)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -237,7 +211,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	capVerifier := data.NewCAPVerifier(capCap)
 	sender, err := mail.NewSender(mailpbMail)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -247,7 +220,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	from, err := mail.NewFrom(mailpbMail)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -257,7 +229,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	templates, err := mail.NewTemplates()
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -267,7 +238,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	mailer, err := mail.NewMailer(sender, from, templates)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -276,9 +246,9 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 		return nil, nil, err
 	}
 	mailSender := mail.NewMailSender(mailer)
+	app := corev1Bootstrap.App
 	accountUsecase, err := biz.NewAccountUsecase(iam, userRepo, credentialRepo, verificationTokenRepo, passwordResetTokenRepo, oAuthConsentRepo, federatedIdentityRepo, capVerifier, mailSender, app)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -288,7 +258,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	sessionRepo, err := data.NewSessionRepository(dataData)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -298,7 +267,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	userUsecase, err := biz.NewUserUsecase(accountUsecase, userRepo, credentialRepo, sessionRepo)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -308,7 +276,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	userService, err := service.NewUserService(userUsecase)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -318,7 +285,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	oAuthClientRepo, err := data.NewOAuthClientRepository(dataData)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -328,7 +294,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(oAuthClientRepo)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -338,7 +303,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	oAuthClientService, err := service.NewOAuthClientService(oAuthClientUsecase)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -348,7 +312,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	identityProviderRepo, err := data.NewIdentityProviderRepository(dataData, app)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -358,7 +321,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	secretAEAD, err := biz.NewSecretAEAD(iamoidcconfv1OIDC)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -368,7 +330,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	identityProviderUsecase, err := biz.NewIdentityProviderUsecase(identityProviderRepo, secretAEAD, app)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -378,7 +339,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	identityProviderService, err := service.NewIdentityProviderService(identityProviderUsecase)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -386,9 +346,8 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metricsMetrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, logger)
+	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, logger)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -398,7 +357,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	sessionUsecase, err := biz.NewSessionUsecase(userRepo, sessionRepo)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -406,9 +364,8 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 		cleanup()
 		return nil, nil, err
 	}
-	sessionManager, cleanup7, err := data.NewHTTPSessionManager(session, db, client)
+	sessionManager, cleanup6, err := data.NewHTTPSessionManager(session, db, client)
 	if err != nil {
-		cleanup6()
 		cleanup5()
 		cleanup4()
 		cleanup3()
@@ -418,7 +375,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	iamProvider, err := oidc.NewIAMProvider(iamoidcconfv1OIDC, oidcStorage, sessionUsecase, sessionManager)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -429,7 +385,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	idpRegistry, err := idp.NewDefaultRegistry(identityProviderUsecase)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -440,7 +395,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	handshakeManager, err := idp.NewHandshakeManager(iam, iamoidcconfv1OIDC, app)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -451,7 +405,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	authFlowRepo, err := data.NewAuthFlowRepository(dataData)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -462,7 +415,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	authenticationUsecase, err := biz.NewAuthenticationUsecase(iam, iamoidcconfv1OIDC, userRepo, credentialRepo, sessionUsecase, authFlowRepo, oAuthConsentRepo, identityProviderRepo, federatedIdentityRepo)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -473,7 +425,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	handler, err := idp.NewHandler(idpRegistry, handshakeManager, authenticationUsecase, accountUsecase, sessionUsecase, sessionManager)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -484,7 +435,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	v, err := authn.NewSessionAuthenticator(sessionUsecase, sessionManager)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -495,7 +445,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	authnService, err := service.NewAuthnService(authenticationUsecase, sessionManager)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -506,7 +455,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	sessionService, err := service.NewSessionService(sessionUsecase, sessionManager)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -517,7 +465,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	accountService, err := service.NewAccountService(accountUsecase, sessionManager)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -526,9 +473,8 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metricsMetrics, capCap, iamProvider, handler, sessionManager, v, auditor, authorizer, authnService, sessionService, accountService, logger)
+	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, capCap, iamProvider, handler, sessionManager, v, auditor, authorizer, authnService, sessionService, accountService, logger)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -539,7 +485,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	initialUserCreator, err := data.NewInitialUserCreator(dataData)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -550,7 +495,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	userInitializer, err := biz.NewUserInitializer(iam, userRepo, initialUserCreator, logger)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -561,7 +505,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	oidcInitializer, err := oidc.NewOIDCInitializer(iamoidcconfv1OIDC, oidcStorage)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -572,7 +515,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	initializer, err := startup.NewInitializer(userInitializer, oidcInitializer)
 	if err != nil {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
@@ -583,7 +525,6 @@ func wireApp(runtime *bootstrap.Runtime, iam *iamconfv1.IAM, iamoidcconfv1OIDC *
 	}
 	kratosApp := newApp(runtime, registrar, grpcServer, httpServer, initializer, dataData)
 	return kratosApp, func() {
-		cleanup7()
 		cleanup6()
 		cleanup5()
 		cleanup4()
