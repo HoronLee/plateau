@@ -692,3 +692,26 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 23: 迁移可观测栈至 OpenObserve 并重构 Servora 可观测模块
+<!-- trellis-session: v=2 fp=a6e0739ec02681a8 -->
+
+**Date**: 2026-12-01
+**Task**: 迁移可观测栈至 OpenObserve 并重构 Servora 可观测模块
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+重构 servora 可观测性 Proto 与三信号对称 OTLP 运行时并由 bootstrap.Runtime 统一托管（85ddfb19）；将 plateau 本地可观测栈从 5 容器精简为 OpenObserve + OTel Collector 2 容器，升级 Traefik v3.7 全信号 OTLP，迁移 4 个 Go 服务配置与 Wire，统一 docker-compose/.env 并完成端到端实测验证。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `80b89752` | feat(obs): 迁移本地可观测栈至 OpenObserve、全量接入 OTLP 并统一环境配置 |
+
+### Status
+
+[OK] **Completed**
