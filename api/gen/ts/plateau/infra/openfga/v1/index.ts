@@ -7,6 +7,7 @@ export type OpenFGA = {
   apiUrl?: string;
   modelId?: string;
   storeId?: string;
+  storeName?: string;
 };
 
 
