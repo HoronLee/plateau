@@ -7,6 +7,7 @@ import (
 	accountpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/account/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/session/v1"
+	"github.com/Servora-Kit/plateau/app/iam/service/internal/assets"
 	iamauthn "github.com/Servora-Kit/plateau/app/iam/service/internal/authn"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/idp"
 	"github.com/Servora-Kit/plateau/app/iam/service/internal/oidc"
@@ -39,6 +40,7 @@ func NewHTTPServer(c *corepb.Server, obs *corepb.Observability, app *corepb.App,
 
 	return svrhttp.NewServer(
 		svrhttp.WithConfig(c.GetHttp()),
+		svrhttp.WithAPIDocsData(assets.OpenAPI),
 		svrhttp.WithObservability(obs, m, l.With("scope", "iam/server/http")),
 		svrhttp.WithFilter(browserFilter),
 		svrhttp.WithMiddleware(

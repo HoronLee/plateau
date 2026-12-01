@@ -9,6 +9,7 @@ import (
 	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
 	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
 	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
+	"github.com/Servora-Kit/plateau/app/admin/service/internal/assets"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -52,6 +53,7 @@ func NewHTTPServer(
 
 	return svrhttp.NewServer(
 		svrhttp.WithConfig(c.GetHttp()),
+		svrhttp.WithAPIDocsData(assets.OpenAPI),
 		svrhttp.WithObservability(obs, m, l.With("scope", "admin/server/http")),
 		svrhttp.WithFilter(browserFilter),
 		svrhttp.WithMiddleware(

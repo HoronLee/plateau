@@ -2,7 +2,6 @@ server:
   http:
     api_docs:
       enable: true
-      path: "./internal/assets/openapi.yaml"
     listen:
       addr: "0.0.0.0:10030"
       timeout: 30s

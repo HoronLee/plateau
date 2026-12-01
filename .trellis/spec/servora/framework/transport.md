@@ -12,7 +12,7 @@
   - `ClientMiddleware(obs, m, l, circuitBreaker, extra...) []middleware.Middleware`：固定顺序 `Recovery -> [Tracing] -> Logging -> [CircuitBreaker] -> [Metrics] -> extra...`。
 - **服务端构造（禁止 `panic`）**
   - `svrgrpc.NewServer(opts ...ServerOption) (*kgrpc.Server, error)`
-  - `svrhttp.NewServer(opts ...ServerOption) (*khttp.Server, error)`：通过 `WithObservability(obs, m, l)` 同时装配中间件链与 `/metrics` 路由（无单独 `WithMetrics`）；通过 blank import 注册 Kratos `json`（Proto 消息按 ProtoJSON 将 `int64` 编为字符串，普通结构体保持标准 JSON）与 `protojson` codec。
+  - `svrhttp.NewServer(opts ...ServerOption) (*khttp.Server, error)`：通过 `WithObservability(obs, m, l)` 同时装配中间件链与 `/metrics` 路由（无单独 `WithMetrics`）；通过 blank import 注册 Kratos `json`（Proto 消息按 ProtoJSON 将 `int64` 编为字符串，普通结构体保持标准 JSON）与 `protojson` codec；通过 `WithAPIDocsData(data []byte)` 提供 `//go:embed` 默认 OpenAPI 文档字节（仅在 `api_docs.enable == true` 且配置未显式声明 `documents` 或非默认 `path` 时生效，配置显式来源优先，不修改调用方配置，空切片回退原配置）。
 - **客户端构造与实例复用（禁止 `panic`）**
   - `clgrpc.NewDialer(opts ...Option) (*Dialer, func(), error)` / `clhttp.NewDialer(opts ...Option) (*Dialer, func(), error)`（配置通过 `WithConfig(*corev1.Data_Client)` 传入）。
   - `Dial(ctx, target)`：同一 `Dialer` 内对 `strings.TrimSpace(target)` 相同的目标并发安全地复用同一个 `*gogrpc.ClientConn` / `*khttp.Client`。gRPC 连接若处于 `connectivity.Shutdown` 自动重建；HTTP 客户端使用随 `Dialer.Close()` 取消的独立后台 `context.Context` 驱动发现协程。

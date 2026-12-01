@@ -14,6 +14,7 @@ import (
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
 	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/assets"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/service"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -61,6 +62,7 @@ func NewHTTPServer(
 
 	return svrhttp.NewServer(
 		svrhttp.WithConfig(c.GetHttp()),
+		svrhttp.WithAPIDocsData(assets.OpenAPI),
 		svrhttp.WithObservability(obs, m, l.With("scope", "blog/server/http")),
 		svrhttp.WithFilter(browserFilter),
 		svrhttp.WithMiddleware(

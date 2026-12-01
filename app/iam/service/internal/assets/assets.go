@@ -6,3 +6,8 @@ import "embed"
 //
 //go:embed mailTemplate/*.html mailTemplate/logo.png
 var MailFS embed.FS
+
+// OpenAPI embeds the generated OpenAPI specification for iam.service.
+//
+//go:embed openapi.yaml
+var OpenAPI []byte
