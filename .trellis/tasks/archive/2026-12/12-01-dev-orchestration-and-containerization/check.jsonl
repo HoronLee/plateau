@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "核查 CGO_ENABLED=0、GOWORK=off、端口分配与 prek/CI 门禁一致性"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "核查 Servora 协同迭代与跨仓验证完整性"}
+{"file": ".trellis/spec/servora/framework/transport.md", "reason": "核查 Servora transport 改动无 panic 且单测充分"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "核查各微服务 assets/server/configs 改动符合后端规范"}
+{"file": ".trellis/tasks/12-01-dev-orchestration-and-containerization/research/containerization-best-practices.md", "reason": "核查 4 份 Dockerfile 是否完整落地 BuildKit、最新基础镜像、非 root 与优雅停机最佳实践"}

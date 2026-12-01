@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "平台总体结构、目录与开发约定入口"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "新增 deploy/ 目录与文件归属规范"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "本地端口、命令、GOWORK=off 与 CGO_ENABLED=0 门禁约定"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "Plateau 与 Servora 协同迭代规范"}
+{"file": ".trellis/spec/servora/framework/transport.md", "reason": "Servora HTTP Server Option 与 apidocs 装配契约"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Go 微服务后端布局与 server 层规范"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "避免重复代码与合理归属公共能力"}
+{"file": ".trellis/tasks/12-01-dev-orchestration-and-containerization/research/containerization-best-practices.md", "reason": "基础镜像最新版本、healthcheck 与主流 Dockerfile 最佳实践调研"}
