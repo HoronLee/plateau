@@ -715,3 +715,29 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 24: 完成博客服务二期提交、三期双模评论限流与全阶段归档
+<!-- trellis-session: v=2 fp=2efa3cb330ad5904 -->
+
+**Date**: 2026-12-01
+**Task**: 完成博客服务二期提交、三期双模评论限流与全阶段归档
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+完成 S3 对象存储与博客二期附件页面友链提交，落地博客三期 OIDC 与匿名访客双模嵌套评论、Redis 双档限流、工作台个人画像与站长设置页拆分，并归档博客全部父子任务。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fba73141` | feat(infra): 新增 S3 对象存储客户端与网关编排 |
+| `cd03905b` | feat(blog): 实现二期附件中心、独立页友链与视觉对齐 |
+| `64c2d117` | feat(infra,security): 提取客户端元信息公共方法并补充 Redis 可选构造 |
+| `26b0b20c` | feat(blog): 实现双模站内评论、轻量限流并拆分工作台设置页 |
+
+### Status
+
+[OK] **Completed**

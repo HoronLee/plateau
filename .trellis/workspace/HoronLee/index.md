@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 23
+- **Total Sessions**: 24
 - **Last Active**: 2026-12-01
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~717 | Active |
+| `journal-1.md` | ~743 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 24 | 2026-12-01 | 完成博客服务二期提交、三期双模评论限流与全阶段归档 | `fba73141`, `cd03905b`, `64c2d117`, `26b0b20c` | `main` |
 | 23 | 2026-12-01 | 迁移可观测栈至 OpenObserve 并重构 Servora 可观测模块 | `80b89752` | `main` |
 | 22 | 2026-11-30 | 重构 Servora v0.13.0 与 Plateau Transport 层及 Dialer 连接共享复用 | `d1140f00`, `6b06533a`, `56b481b2` | `main` |
 | 21 | 2026-11-30 | MCP 平台工具包与 Admin 试点落地 | `9e2d644d`, `5c7599fb`, `d0196471`, `068febea`, `b7295dd1` | `main` |
