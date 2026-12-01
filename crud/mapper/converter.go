@@ -57,10 +57,54 @@ func builtinConverters() []copier.TypeConverter {
 			},
 		},
 		{
+			SrcType: false, DstType: (*bool)(nil),
+			Fn: func(source any) (any, error) {
+				value := source.(bool)
+				return &value, nil
+			},
+		},
+		{
+			SrcType: (*bool)(nil), DstType: false,
+			Fn: func(source any) (any, error) {
+				value := source.(*bool)
+				if value == nil {
+					return false, nil
+				}
+				return *value, nil
+			},
+		},
+		{
+			SrcType: int32(0), DstType: (*int32)(nil),
+			Fn: func(source any) (any, error) {
+				value := source.(int32)
+				return &value, nil
+			},
+		},
+		{
+			SrcType: (*int32)(nil), DstType: int32(0),
+			Fn: func(source any) (any, error) {
+				value := source.(*int32)
+				if value == nil {
+					return int32(0), nil
+				}
+				return *value, nil
+			},
+		},
+		{
 			SrcType: int64(0), DstType: (*int64)(nil),
 			Fn: func(source any) (any, error) {
 				value := source.(int64)
 				return &value, nil
+			},
+		},
+		{
+			SrcType: (*int64)(nil), DstType: int64(0),
+			Fn: func(source any) (any, error) {
+				value := source.(*int64)
+				if value == nil {
+					return int64(0), nil
+				}
+				return *value, nil
 			},
 		},
 		{

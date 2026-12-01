@@ -732,6 +732,49 @@ func TestGenerateRecursiveResourceMessagesTerminates(t *testing.T) {
 	}
 }
 
+func TestGenerateExcludesOutputOnlySubmessageChildrenFromUpdateFields(t *testing.T) {
+	t.Parallel()
+
+	file := validCRUDFile()
+	ownerOpts := &descriptorpb.FieldOptions{}
+	proto.SetExtension(ownerOpts, annotations.E_FieldBehavior, []annotations.FieldBehavior{annotations.FieldBehavior_OUTPUT_ONLY})
+
+	authorMsg := &descriptorpb.DescriptorProto{
+		Name: new("Author"),
+		Field: []*descriptorpb.FieldDescriptorProto{
+			{
+				Name:   new("display_name"),
+				Number: new(int32(1)),
+				Label:  descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+				Type:   descriptorpb.FieldDescriptorProto_TYPE_STRING.Enum(),
+			},
+		},
+	}
+	file.MessageType = append(file.MessageType, authorMsg)
+	userMsg := messageByName(file, "User")
+	userMsg.Field = append(userMsg.Field, &descriptorpb.FieldDescriptorProto{
+		Name:     new("owner"),
+		Number:   new(int32(50)),
+		Label:    descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL.Enum(),
+		Type:     descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(),
+		TypeName: new(".test.v1.Author"),
+		Options:  ownerOpts,
+	})
+
+	plugin, err := runGenerator(t, file, "ts")
+	if err != nil {
+		t.Fatalf("runGenerator: %v", err)
+	}
+	content := generatedFiles(plugin)["test/v1/user.crud.ts"]
+	if !strings.Contains(content, `ownerDisplayName: "owner.display_name"`) {
+		t.Fatalf("expected ownerDisplayName in UserFields:\n%s", content)
+	}
+	updateSection := content[strings.Index(content, "export const UserUpdateFields"):]
+	if strings.Contains(updateSection, "owner") {
+		t.Fatalf("unexpected OUTPUT_ONLY submessage field in UserUpdateFields:\n%s", updateSection)
+	}
+}
+
 func TestGenerateResponseOrderIsDeterministic(t *testing.T) {
 	first := validCRUDFile()
 	second := proto.Clone(first).(*descriptorpb.FileDescriptorProto)

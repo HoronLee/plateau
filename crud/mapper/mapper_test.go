@@ -620,6 +620,28 @@ func userFieldPath(name protoreflect.Name) testFieldPath {
 	return testFieldPath{path: string(name), descriptor: descriptor.Fields().ByName(name)}
 }
 
+func TestBuiltinScalarPointerConverters(t *testing.T) {
+	t.Parallel()
+
+	type rankPtrPO struct {
+		ID    string
+		Email string
+		Rank  *int32
+	}
+	mapper, err := crudmapper.NewResourceMapper[*nestedpb.Account, rankPtrPO](
+		crudmapper.WithFlatten(nestedpb.AccountFields.Profile),
+		crudmapper.WithResourceName(func(po *rankPtrPO) (string, error) { return "accounts/" + po.ID, nil }),
+	)
+	if err != nil {
+		t.Fatalf("NewResourceMapper with *int32 -> int32: %v", err)
+	}
+	rank := int32(42)
+	dto := mapper.ToDTO(&rankPtrPO{ID: "a-1", Email: "a@b.com", Rank: &rank})
+	if dto.GetProfile().GetRank() != 42 {
+		t.Fatalf("Profile.Rank = %d, want 42", dto.GetProfile().GetRank())
+	}
+}
+
 func assertPanics(t *testing.T, call func()) {
 	t.Helper()
 	defer func() {

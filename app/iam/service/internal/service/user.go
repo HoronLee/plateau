@@ -95,11 +95,7 @@ func (s *UserService) ListUsers(ctx context.Context, request *userpb.ListUsersRe
 	if err != nil {
 		return nil, err
 	}
-	var total *int64
-	if value, ok := result.TotalSize(); ok {
-		total = &value
-	}
-	return &userpb.ListUsersResponse{Users: resources, NextPageToken: result.NextPageToken(), TotalSize: total}, nil
+	return &userpb.ListUsersResponse{Users: resources, NextPageToken: result.NextPageToken(), TotalSize: result.TotalSizePtr()}, nil
 }
 
 func (s *UserService) UpdateUser(ctx context.Context, request *userpb.UpdateUserRequest) (*userpb.User, error) {

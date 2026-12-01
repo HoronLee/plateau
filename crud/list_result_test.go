@@ -19,6 +19,9 @@ func TestListResultPreservesOptionalZeroTotal(t *testing.T) {
 	if got, present := result.TotalSize(); !present || got != 0 {
 		t.Fatalf("TotalSize() = (%d, %v), want (0, true)", got, present)
 	}
+	if ptr := result.TotalSizePtr(); ptr == nil || *ptr != 0 {
+		t.Fatalf("TotalSizePtr() = %v, want pointer to 0", ptr)
+	}
 	if got, want := result.NextPageToken(), "next"; got != want {
 		t.Fatalf("NextPageToken() = %q, want %q", got, want)
 	}
@@ -34,6 +37,9 @@ func TestListResultOmitsUnrequestedTotal(t *testing.T) {
 	}
 	if _, present := result.TotalSize(); present {
 		t.Fatal("TotalSize is present when include_total=false")
+	}
+	if ptr := result.TotalSizePtr(); ptr != nil {
+		t.Fatalf("TotalSizePtr() = %v, want nil when include_total=false", ptr)
 	}
 }
 

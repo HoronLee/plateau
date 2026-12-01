@@ -149,10 +149,10 @@ func buildResourcePlan[R proto.Message](descriptor protoreflect.MessageDescripto
 	plan.writablePaths = make([]string, 0, len(plan.fields))
 	plan.queryablePaths = make([]string, 0, len(plan.fields))
 	for path, field := range plan.fields {
-		if isWritableField(field) {
+		if plan.isWritablePath(path, field) {
 			plan.writablePaths = append(plan.writablePaths, path)
 		}
-		if isQueryableField(field) {
+		if plan.isQueryablePath(path, field) {
 			plan.queryablePaths = append(plan.queryablePaths, path)
 		}
 	}
@@ -208,7 +208,7 @@ func scanFields(
 			behaviors:  fieldBehaviors(descriptorField),
 		}
 		result[path] = field
-		if field.HasBehavior(annotations.FieldBehavior_IDENTIFIER) {
+		if prefix == "" && field.HasBehavior(annotations.FieldBehavior_IDENTIFIER) {
 			*identifiers = append(*identifiers, descriptorField)
 		}
 
@@ -234,16 +234,28 @@ func shouldTraverse(field protoreflect.FieldDescriptor) bool {
 	return !strings.HasPrefix(string(field.Message().FullName()), "google.protobuf.")
 }
 
-func isWritableField(field FieldPlan) bool {
+func (plan *ResourcePlan[R]) isWritablePath(path string, field FieldPlan) bool {
 	if field.descriptor.Name() == "etag" {
 		return false
 	}
-	return !field.HasBehavior(annotations.FieldBehavior_IDENTIFIER) &&
-		!field.HasBehavior(annotations.FieldBehavior_OUTPUT_ONLY) &&
-		!field.HasBehavior(annotations.FieldBehavior_IMMUTABLE)
+	classification := plan.classifyLifecycle(path)
+	return !classification.system && !classification.immutable
 }
 
-func isQueryableField(field FieldPlan) bool {
-	return !field.HasBehavior(annotations.FieldBehavior_IDENTIFIER) &&
-		!field.HasBehavior(annotations.FieldBehavior_INPUT_ONLY)
+func (plan *ResourcePlan[R]) isQueryablePath(path string, field FieldPlan) bool {
+	if field.HasBehavior(annotations.FieldBehavior_IDENTIFIER) {
+		return false
+	}
+	parts := strings.Split(path, ".")
+	for index := range parts {
+		prefix := strings.Join(parts[:index+1], ".")
+		ancestor, ok := plan.fields[prefix]
+		if !ok {
+			continue
+		}
+		if ancestor.HasBehavior(annotations.FieldBehavior_IDENTIFIER) || ancestor.HasBehavior(annotations.FieldBehavior_INPUT_ONLY) {
+			return false
+		}
+	}
+	return true
 }

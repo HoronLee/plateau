@@ -53,6 +53,15 @@ func (result ListResult[T]) TotalSize() (int64, bool) {
 	return result.totalSize, result.hasTotalSize
 }
 
+// TotalSizePtr 返回总条数指针；未请求 include_total 时返回 nil。
+func (result ListResult[T]) TotalSizePtr() *int64 {
+	if !result.hasTotalSize {
+		return nil
+	}
+	v := result.totalSize
+	return &v
+}
+
 func cloneListItems[T any](items []T) []T {
 	cloned := slices.Clone(items)
 	for index, item := range cloned {

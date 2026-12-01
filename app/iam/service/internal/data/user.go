@@ -408,11 +408,7 @@ func (repo *userRepository) ListUsers(ctx context.Context, query corecrud.ListQu
 	if err != nil {
 		return corecrud.ListResult[*userpb.User]{}, err
 	}
-	var total *int64
-	if value, ok := result.TotalSize(); ok {
-		total = &value
-	}
-	return corecrud.NewListResult(query, resources, result.NextPageToken(), total)
+	return corecrud.NewListResult(query, resources, result.NextPageToken(), result.TotalSizePtr())
 }
 
 func (repo *userRepository) UpdateUser(ctx context.Context, name userpb.UserName, resource *userpb.User, mask *fieldmaskpb.FieldMask, expectedEtag string) (*userpb.User, error) {

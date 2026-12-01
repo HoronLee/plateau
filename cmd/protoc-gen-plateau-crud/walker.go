@@ -1,15 +1,18 @@
 package main
 
 import (
+	"slices"
+
 	"github.com/Servora-Kit/plateau/internal/codegen/protoreach"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
 type walkedField struct {
-	Field  *protogen.Field
-	Path   string
-	Symbol string
+	Field     *protogen.Field
+	Ancestors []*protogen.Field
+	Path      string
+	Symbol    string
 }
 
 func walkMessageFields(root *protogen.Message, visit func(walkedField) (bool, error)) error {
@@ -17,8 +20,8 @@ func walkMessageFields(root *protogen.Message, visit func(walkedField) (bool, er
 		return nil
 	}
 	ancestors := make(map[protoreflect.FullName]struct{})
-	var walk func(*protogen.Message, string, string) error
-	walk = func(message *protogen.Message, pathPrefix, symbolPrefix string) error {
+	var walk func(*protogen.Message, string, string, []*protogen.Field) error
+	walk = func(message *protogen.Message, pathPrefix, symbolPrefix string, parentFields []*protogen.Field) error {
 		name := message.Desc.FullName()
 		if _, cycle := ancestors[name]; cycle {
 			return nil
@@ -32,18 +35,24 @@ func walkMessageFields(root *protogen.Message, visit func(walkedField) (bool, er
 				path = pathPrefix + "." + path
 			}
 			symbol := symbolPrefix + goExportedName(string(field.Desc.Name()))
-			descend, err := visit(walkedField{Field: field, Path: path, Symbol: symbol})
+			descend, err := visit(walkedField{
+				Field:     field,
+				Ancestors: slices.Clone(parentFields),
+				Path:      path,
+				Symbol:    symbol,
+			})
 			if err != nil {
 				return err
 			}
 			if !descend || field.Message == nil || field.Desc.IsList() || field.Desc.IsMap() || protoreach.IsWellKnown(field.Message.Desc) {
 				continue
 			}
-			if err := walk(field.Message, path, symbol); err != nil {
+			nextParents := append(slices.Clone(parentFields), field)
+			if err := walk(field.Message, path, symbol, nextParents); err != nil {
 				return err
 			}
 		}
 		return nil
 	}
-	return walk(root, "", "")
+	return walk(root, "", "", nil)
 }

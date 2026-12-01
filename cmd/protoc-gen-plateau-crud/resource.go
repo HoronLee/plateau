@@ -24,9 +24,10 @@ type resourceInfo struct {
 }
 
 type resourceField struct {
-	path   string
-	symbol string
-	field  *protogen.Field
+	path     string
+	symbol   string
+	field    *protogen.Field
+	writable bool
 }
 
 type namePattern struct {
@@ -143,7 +144,7 @@ func buildResourceInfo(
 	}
 	writable := make([]resourceField, 0, len(fields))
 	for _, field := range fields {
-		if isWritableResourceField(field.field.Desc) {
+		if field.writable {
 			writable = append(writable, field)
 		}
 	}
@@ -254,7 +255,12 @@ func collectResourceFields(message *protogen.Message) ([]resourceField, error) {
 			return false, fmt.Errorf("generated field symbol %s collides for %s and %s", walked.Symbol, previous, walked.Path)
 		}
 		bySymbol[walked.Symbol] = walked.Path
-		fields = append(fields, resourceField{path: walked.Path, symbol: walked.Symbol, field: walked.Field})
+		fields = append(fields, resourceField{
+			path:     walked.Path,
+			symbol:   walked.Symbol,
+			field:    walked.Field,
+			writable: isWritableWalkedField(walked),
+		})
 		return true, nil
 	})
 	return fields, err
@@ -263,6 +269,18 @@ func collectResourceFields(message *protogen.Message) ([]resourceField, error) {
 func hasBehavior(field protoreflect.FieldDescriptor, wanted annotations.FieldBehavior) bool {
 	behaviors, _ := proto.GetExtension(field.Options(), annotations.E_FieldBehavior).([]annotations.FieldBehavior)
 	return slices.Contains(behaviors, wanted)
+}
+
+func isWritableWalkedField(walked walkedField) bool {
+	if !isWritableResourceField(walked.Field.Desc) {
+		return false
+	}
+	for _, ancestor := range walked.Ancestors {
+		if !isWritableResourceField(ancestor.Desc) {
+			return false
+		}
+	}
+	return true
 }
 
 func isWritableResourceField(field protoreflect.FieldDescriptor) bool {
