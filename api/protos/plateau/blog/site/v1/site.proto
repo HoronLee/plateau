@@ -157,4 +157,6 @@ message GetPublicSiteResponse {
   int64 published_post_count = 2;
   int64 category_count = 3;
   int64 tag_count = 4;
+  int64 total_word_count = 5;
+  google.protobuf.Timestamp established_time = 6;
 }

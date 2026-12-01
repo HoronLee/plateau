@@ -5,8 +5,9 @@ import type { TocItem } from '~/utils/markdown'
 import { createBlogMarkdownPlugins, preprocessMermaidFences } from '~/utils/markdown'
 import MdcAlert from './mdc/MdcAlert.vue'
 import MdcCodeBlock from './mdc/MdcCodeBlock.vue'
+import MdcCopy from './mdc/MdcCopy.vue'
 import MdcFolding from './mdc/MdcFolding.vue'
-import { MdcBadge, MdcBlur, MdcCopy, MdcKey } from './mdc/mdcInline'
+import { MdcBadge, MdcBlur, MdcKey } from './mdc/mdcInline'
 import MdcLinkCard from './mdc/MdcLinkCard.vue'
 import MdcMermaid from './mdc/MdcMermaid.vue'
 import MdcPic from './mdc/MdcPic.vue'
@@ -14,6 +15,7 @@ import MdcQuote from './mdc/MdcQuote.vue'
 import MdcTab from './mdc/MdcTab.vue'
 import MdcTimeline from './mdc/MdcTimeline.vue'
 import MdcTip from './mdc/MdcTip.vue'
+import MdcVideoEmbed from './mdc/MdcVideoEmbed.vue'
 
 const props = withDefaults(defineProps<{
   content?: string
@@ -43,6 +45,7 @@ const whitelistedComponents = {
   tab: MdcTab,
   tabs: MdcTab,
   pic: MdcPic,
+  'video-embed': MdcVideoEmbed,
   'link-card': MdcLinkCard,
   'link-banner': MdcLinkCard,
   timeline: MdcTimeline,

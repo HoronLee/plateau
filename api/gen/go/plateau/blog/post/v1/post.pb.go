@@ -1265,6 +1265,8 @@ type ListPublicPostsRequest struct {
 	TagSlug       string                 `protobuf:"bytes,4,opt,name=tag_slug,json=tagSlug,proto3" json:"tag_slug,omitempty"`
 	AuthorSlug    string                 `protobuf:"bytes,5,opt,name=author_slug,json=authorSlug,proto3" json:"author_slug,omitempty"`
 	PinnedFirst   bool                   `protobuf:"varint,6,opt,name=pinned_first,json=pinnedFirst,proto3" json:"pinned_first,omitempty"`
+	SortBy        string                 `protobuf:"bytes,7,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
+	Ascending     bool                   `protobuf:"varint,8,opt,name=ascending,proto3" json:"ascending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1341,12 +1343,27 @@ func (x *ListPublicPostsRequest) GetPinnedFirst() bool {
 	return false
 }
 
+func (x *ListPublicPostsRequest) GetSortBy() string {
+	if x != nil {
+		return x.SortBy
+	}
+	return ""
+}
+
+func (x *ListPublicPostsRequest) GetAscending() bool {
+	if x != nil {
+		return x.Ascending
+	}
+	return false
+}
+
 type ListPublicPostsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Posts         []*PostSummary         `protobuf:"bytes,1,rep,name=posts,proto3" json:"posts,omitempty"`
 	TotalSize     int64                  `protobuf:"varint,2,opt,name=total_size,json=totalSize,proto3" json:"total_size,omitempty"`
 	Page          int32                  `protobuf:"varint,3,opt,name=page,proto3" json:"page,omitempty"`
 	PageSize      int32                  `protobuf:"varint,4,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PinnedPosts   []*PostSummary         `protobuf:"bytes,5,rep,name=pinned_posts,json=pinnedPosts,proto3" json:"pinned_posts,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1407,6 +1424,13 @@ func (x *ListPublicPostsResponse) GetPageSize() int32 {
 		return x.PageSize
 	}
 	return 0
+}
+
+func (x *ListPublicPostsResponse) GetPinnedPosts() []*PostSummary {
+	if x != nil {
+		return x.PinnedPosts
+	}
+	return nil
 }
 
 type GetPublicPostRequest struct {
@@ -1526,6 +1550,8 @@ type ListArchivesRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	CategorySlug  string                 `protobuf:"bytes,1,opt,name=category_slug,json=categorySlug,proto3" json:"category_slug,omitempty"`
 	TagSlug       string                 `protobuf:"bytes,2,opt,name=tag_slug,json=tagSlug,proto3" json:"tag_slug,omitempty"`
+	SortBy        string                 `protobuf:"bytes,3,opt,name=sort_by,json=sortBy,proto3" json:"sort_by,omitempty"`
+	Ascending     bool                   `protobuf:"varint,4,opt,name=ascending,proto3" json:"ascending,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -1572,6 +1598,20 @@ func (x *ListArchivesRequest) GetTagSlug() string {
 		return x.TagSlug
 	}
 	return ""
+}
+
+func (x *ListArchivesRequest) GetSortBy() string {
+	if x != nil {
+		return x.SortBy
+	}
+	return ""
+}
+
+func (x *ListArchivesRequest) GetAscending() bool {
+	if x != nil {
+		return x.Ascending
+	}
+	return false
 }
 
 type ListArchivesResponse struct {
@@ -1867,7 +1907,7 @@ const file_plateau_blog_post_v1_post_proto_rawDesc = "" +
 	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"\x19\n" +
 	"\x17RebuildPostIndexRequest\"?\n" +
 	"\x18RebuildPostIndexResponse\x12#\n" +
-	"\rindexed_count\x18\x01 \x01(\x03R\findexedCount\"\xcd\x01\n" +
+	"\rindexed_count\x18\x01 \x01(\x03R\findexedCount\"\x84\x02\n" +
 	"\x16ListPublicPostsRequest\x12\x12\n" +
 	"\x04page\x18\x01 \x01(\x05R\x04page\x12\x1b\n" +
 	"\tpage_size\x18\x02 \x01(\x05R\bpageSize\x12#\n" +
@@ -1875,13 +1915,16 @@ const file_plateau_blog_post_v1_post_proto_rawDesc = "" +
 	"\btag_slug\x18\x04 \x01(\tR\atagSlug\x12\x1f\n" +
 	"\vauthor_slug\x18\x05 \x01(\tR\n" +
 	"authorSlug\x12!\n" +
-	"\fpinned_first\x18\x06 \x01(\bR\vpinnedFirst\"\xa2\x01\n" +
+	"\fpinned_first\x18\x06 \x01(\bR\vpinnedFirst\x12\x17\n" +
+	"\asort_by\x18\a \x01(\tR\x06sortBy\x12\x1c\n" +
+	"\tascending\x18\b \x01(\bR\tascending\"\xe8\x01\n" +
 	"\x17ListPublicPostsResponse\x127\n" +
 	"\x05posts\x18\x01 \x03(\v2!.plateau.blog.post.v1.PostSummaryR\x05posts\x12\x1d\n" +
 	"\n" +
 	"total_size\x18\x02 \x01(\x03R\ttotalSize\x12\x12\n" +
 	"\x04page\x18\x03 \x01(\x05R\x04page\x12\x1b\n" +
-	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\"3\n" +
+	"\tpage_size\x18\x04 \x01(\x05R\bpageSize\x12D\n" +
+	"\fpinned_posts\x18\x05 \x03(\v2!.plateau.blog.post.v1.PostSummaryR\vpinnedPosts\"3\n" +
 	"\x14GetPublicPostRequest\x12\x1b\n" +
 	"\x04slug\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x04slug\"\xf1\x01\n" +
 	"\x15GetPublicPostResponse\x12.\n" +
@@ -1890,10 +1933,12 @@ const file_plateau_blog_post_v1_post_proto_rawDesc = "" +
 	"redirected\x18\x02 \x01(\bR\n" +
 	"redirected\x12G\n" +
 	"\rprevious_post\x18\x03 \x01(\v2\".plateau.blog.post.v1.AdjacentPostR\fpreviousPost\x12?\n" +
-	"\tnext_post\x18\x04 \x01(\v2\".plateau.blog.post.v1.AdjacentPostR\bnextPost\"U\n" +
+	"\tnext_post\x18\x04 \x01(\v2\".plateau.blog.post.v1.AdjacentPostR\bnextPost\"\x8c\x01\n" +
 	"\x13ListArchivesRequest\x12#\n" +
 	"\rcategory_slug\x18\x01 \x01(\tR\fcategorySlug\x12\x19\n" +
-	"\btag_slug\x18\x02 \x01(\tR\atagSlug\"u\n" +
+	"\btag_slug\x18\x02 \x01(\tR\atagSlug\x12\x17\n" +
+	"\asort_by\x18\x03 \x01(\tR\x06sortBy\x12\x1c\n" +
+	"\tascending\x18\x04 \x01(\bR\tascending\"u\n" +
 	"\x14ListArchivesResponse\x12>\n" +
 	"\x06groups\x18\x01 \x03(\v2&.plateau.blog.post.v1.ArchiveYearGroupR\x06groups\x12\x1d\n" +
 	"\n" +
@@ -2004,40 +2049,41 @@ var file_plateau_blog_post_v1_post_proto_depIdxs = []int32{
 	2,  // 15: plateau.blog.post.v1.UpdatePostRequest.post:type_name -> plateau.blog.post.v1.Post
 	29, // 16: plateau.blog.post.v1.UpdatePostRequest.update_mask:type_name -> google.protobuf.FieldMask
 	3,  // 17: plateau.blog.post.v1.ListPublicPostsResponse.posts:type_name -> plateau.blog.post.v1.PostSummary
-	2,  // 18: plateau.blog.post.v1.GetPublicPostResponse.post:type_name -> plateau.blog.post.v1.Post
-	4,  // 19: plateau.blog.post.v1.GetPublicPostResponse.previous_post:type_name -> plateau.blog.post.v1.AdjacentPost
-	4,  // 20: plateau.blog.post.v1.GetPublicPostResponse.next_post:type_name -> plateau.blog.post.v1.AdjacentPost
-	5,  // 21: plateau.blog.post.v1.ListArchivesResponse.groups:type_name -> plateau.blog.post.v1.ArchiveYearGroup
-	6,  // 22: plateau.blog.post.v1.SearchPublicPostsResponse.hits:type_name -> plateau.blog.post.v1.SearchPostHit
-	7,  // 23: plateau.blog.post.v1.PostService.CreatePost:input_type -> plateau.blog.post.v1.CreatePostRequest
-	8,  // 24: plateau.blog.post.v1.PostService.GetPost:input_type -> plateau.blog.post.v1.GetPostRequest
-	9,  // 25: plateau.blog.post.v1.PostService.ListPosts:input_type -> plateau.blog.post.v1.ListPostsRequest
-	11, // 26: plateau.blog.post.v1.PostService.UpdatePost:input_type -> plateau.blog.post.v1.UpdatePostRequest
-	12, // 27: plateau.blog.post.v1.PostService.PublishPost:input_type -> plateau.blog.post.v1.PublishPostRequest
-	13, // 28: plateau.blog.post.v1.PostService.ArchivePost:input_type -> plateau.blog.post.v1.ArchivePostRequest
-	14, // 29: plateau.blog.post.v1.PostService.DeletePost:input_type -> plateau.blog.post.v1.DeletePostRequest
-	15, // 30: plateau.blog.post.v1.PostService.RebuildPostIndex:input_type -> plateau.blog.post.v1.RebuildPostIndexRequest
-	17, // 31: plateau.blog.post.v1.PostService.ListPublicPosts:input_type -> plateau.blog.post.v1.ListPublicPostsRequest
-	19, // 32: plateau.blog.post.v1.PostService.GetPublicPost:input_type -> plateau.blog.post.v1.GetPublicPostRequest
-	21, // 33: plateau.blog.post.v1.PostService.ListArchives:input_type -> plateau.blog.post.v1.ListArchivesRequest
-	23, // 34: plateau.blog.post.v1.PostService.SearchPublicPosts:input_type -> plateau.blog.post.v1.SearchPublicPostsRequest
-	2,  // 35: plateau.blog.post.v1.PostService.CreatePost:output_type -> plateau.blog.post.v1.Post
-	2,  // 36: plateau.blog.post.v1.PostService.GetPost:output_type -> plateau.blog.post.v1.Post
-	10, // 37: plateau.blog.post.v1.PostService.ListPosts:output_type -> plateau.blog.post.v1.ListPostsResponse
-	2,  // 38: plateau.blog.post.v1.PostService.UpdatePost:output_type -> plateau.blog.post.v1.Post
-	2,  // 39: plateau.blog.post.v1.PostService.PublishPost:output_type -> plateau.blog.post.v1.Post
-	2,  // 40: plateau.blog.post.v1.PostService.ArchivePost:output_type -> plateau.blog.post.v1.Post
-	30, // 41: plateau.blog.post.v1.PostService.DeletePost:output_type -> google.protobuf.Empty
-	16, // 42: plateau.blog.post.v1.PostService.RebuildPostIndex:output_type -> plateau.blog.post.v1.RebuildPostIndexResponse
-	18, // 43: plateau.blog.post.v1.PostService.ListPublicPosts:output_type -> plateau.blog.post.v1.ListPublicPostsResponse
-	20, // 44: plateau.blog.post.v1.PostService.GetPublicPost:output_type -> plateau.blog.post.v1.GetPublicPostResponse
-	22, // 45: plateau.blog.post.v1.PostService.ListArchives:output_type -> plateau.blog.post.v1.ListArchivesResponse
-	24, // 46: plateau.blog.post.v1.PostService.SearchPublicPosts:output_type -> plateau.blog.post.v1.SearchPublicPostsResponse
-	35, // [35:47] is the sub-list for method output_type
-	23, // [23:35] is the sub-list for method input_type
-	23, // [23:23] is the sub-list for extension type_name
-	23, // [23:23] is the sub-list for extension extendee
-	0,  // [0:23] is the sub-list for field type_name
+	3,  // 18: plateau.blog.post.v1.ListPublicPostsResponse.pinned_posts:type_name -> plateau.blog.post.v1.PostSummary
+	2,  // 19: plateau.blog.post.v1.GetPublicPostResponse.post:type_name -> plateau.blog.post.v1.Post
+	4,  // 20: plateau.blog.post.v1.GetPublicPostResponse.previous_post:type_name -> plateau.blog.post.v1.AdjacentPost
+	4,  // 21: plateau.blog.post.v1.GetPublicPostResponse.next_post:type_name -> plateau.blog.post.v1.AdjacentPost
+	5,  // 22: plateau.blog.post.v1.ListArchivesResponse.groups:type_name -> plateau.blog.post.v1.ArchiveYearGroup
+	6,  // 23: plateau.blog.post.v1.SearchPublicPostsResponse.hits:type_name -> plateau.blog.post.v1.SearchPostHit
+	7,  // 24: plateau.blog.post.v1.PostService.CreatePost:input_type -> plateau.blog.post.v1.CreatePostRequest
+	8,  // 25: plateau.blog.post.v1.PostService.GetPost:input_type -> plateau.blog.post.v1.GetPostRequest
+	9,  // 26: plateau.blog.post.v1.PostService.ListPosts:input_type -> plateau.blog.post.v1.ListPostsRequest
+	11, // 27: plateau.blog.post.v1.PostService.UpdatePost:input_type -> plateau.blog.post.v1.UpdatePostRequest
+	12, // 28: plateau.blog.post.v1.PostService.PublishPost:input_type -> plateau.blog.post.v1.PublishPostRequest
+	13, // 29: plateau.blog.post.v1.PostService.ArchivePost:input_type -> plateau.blog.post.v1.ArchivePostRequest
+	14, // 30: plateau.blog.post.v1.PostService.DeletePost:input_type -> plateau.blog.post.v1.DeletePostRequest
+	15, // 31: plateau.blog.post.v1.PostService.RebuildPostIndex:input_type -> plateau.blog.post.v1.RebuildPostIndexRequest
+	17, // 32: plateau.blog.post.v1.PostService.ListPublicPosts:input_type -> plateau.blog.post.v1.ListPublicPostsRequest
+	19, // 33: plateau.blog.post.v1.PostService.GetPublicPost:input_type -> plateau.blog.post.v1.GetPublicPostRequest
+	21, // 34: plateau.blog.post.v1.PostService.ListArchives:input_type -> plateau.blog.post.v1.ListArchivesRequest
+	23, // 35: plateau.blog.post.v1.PostService.SearchPublicPosts:input_type -> plateau.blog.post.v1.SearchPublicPostsRequest
+	2,  // 36: plateau.blog.post.v1.PostService.CreatePost:output_type -> plateau.blog.post.v1.Post
+	2,  // 37: plateau.blog.post.v1.PostService.GetPost:output_type -> plateau.blog.post.v1.Post
+	10, // 38: plateau.blog.post.v1.PostService.ListPosts:output_type -> plateau.blog.post.v1.ListPostsResponse
+	2,  // 39: plateau.blog.post.v1.PostService.UpdatePost:output_type -> plateau.blog.post.v1.Post
+	2,  // 40: plateau.blog.post.v1.PostService.PublishPost:output_type -> plateau.blog.post.v1.Post
+	2,  // 41: plateau.blog.post.v1.PostService.ArchivePost:output_type -> plateau.blog.post.v1.Post
+	30, // 42: plateau.blog.post.v1.PostService.DeletePost:output_type -> google.protobuf.Empty
+	16, // 43: plateau.blog.post.v1.PostService.RebuildPostIndex:output_type -> plateau.blog.post.v1.RebuildPostIndexResponse
+	18, // 44: plateau.blog.post.v1.PostService.ListPublicPosts:output_type -> plateau.blog.post.v1.ListPublicPostsResponse
+	20, // 45: plateau.blog.post.v1.PostService.GetPublicPost:output_type -> plateau.blog.post.v1.GetPublicPostResponse
+	22, // 46: plateau.blog.post.v1.PostService.ListArchives:output_type -> plateau.blog.post.v1.ListArchivesResponse
+	24, // 47: plateau.blog.post.v1.PostService.SearchPublicPosts:output_type -> plateau.blog.post.v1.SearchPublicPostsResponse
+	36, // [36:48] is the sub-list for method output_type
+	24, // [24:36] is the sub-list for method input_type
+	24, // [24:24] is the sub-list for extension type_name
+	24, // [24:24] is the sub-list for extension extendee
+	0,  // [0:24] is the sub-list for field type_name
 }
 
 func init() { file_plateau_blog_post_v1_post_proto_init() }

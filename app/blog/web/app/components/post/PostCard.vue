@@ -1,14 +1,21 @@
 <script setup lang="ts">
 import type { PostSummary } from '@plateau/api/plateau/blog/post/v1'
 import { formatDate, formatNumber } from '~/utils/format'
+import { resolveCategoryIcon } from '~/utils/icons'
 
-defineProps<{
+const props = defineProps<{
   post: PostSummary
+  useUpdated?: boolean
 }>()
+
+const showDualDate = computed(() => {
+  if (!props.useUpdated || !props.post.publishTime || !props.post.updateTime) return false
+  return formatDate(props.post.publishTime) !== formatDate(props.post.updateTime)
+})
 </script>
 
 <template>
-  <NuxtLink :to="`/posts/${post.slug}`" class="article-card card upraise">
+  <NuxtLink :to="`/posts/${post.slug}`" class="article-card card">
     <img
       v-if="post.coverUri"
       :src="post.coverUri"
@@ -16,39 +23,39 @@ defineProps<{
       class="article-cover"
       loading="lazy"
     >
-    <article class="article-card-body">
-      <div v-if="post.pinned" class="article-pinned">
-        <BlogIcon name="tabler:pin-filled" />
-        <span>置顶推荐</span>
-      </div>
-
+    <article>
       <h2 class="article-title text-creative">
         {{ post.title }}
       </h2>
 
-      <p v-if="post.summary" class="article-description">
+      <p v-if="post.summary" class="article-descr">
         {{ post.summary }}
       </p>
 
       <div class="article-info">
-        <span v-if="post.publishTime || post.updateTime">
-          <BlogIcon name="tabler:calendar" />
-          {{ formatDate(post.publishTime || post.updateTime) }}
+        <span v-if="post.pinned" class="pinned-tag">
+          <BlogIcon name="tabler:pin-filled" />
+          <span>置顶</span>
+        </span>
+
+        <span v-if="post.publishTime && (!useUpdated || showDualDate)">
+          <BlogIcon name="tabler:pencil-minus" />
+          {{ formatDate(post.publishTime) }}
+        </span>
+
+        <span v-if="useUpdated && post.updateTime" class="updated-date">
+          <BlogIcon name="tabler:clock-edit" />
+          {{ formatDate(post.updateTime) }}
         </span>
 
         <span v-if="post.category?.displayName" class="article-cat">
-          <BlogIcon name="tabler:folder" />
+          <BlogIcon :name="resolveCategoryIcon(post.category.displayName || post.category.slug)" />
           {{ post.category.displayName }}
-        </span>
-
-        <span v-if="post.owner?.displayName">
-          <BlogIcon name="tabler:user" />
-          {{ post.owner.displayName }}
         </span>
 
         <span v-if="post.wordCount">
           <BlogIcon name="tabler:pilcrow" />
-          {{ formatNumber(post.wordCount) }} 字 · {{ post.readingTimeMinutes || 1 }} 分钟
+          {{ formatNumber(post.wordCount) }} 字
         </span>
       </div>
     </article>
@@ -57,66 +64,59 @@ defineProps<{
 
 <style scoped>
 .article-card {
+  contain: paint;
   position: relative;
-  margin: 0.95rem 0;
-  border-radius: 0.85rem;
+  margin: 1rem 0;
+  border-radius: 0.8rem;
   color: var(--c-text);
-  animation: float-in var(--motion-duration) var(--motion-easing) backwards;
+  animation: float-in 0.2s var(--delay, 0s) backwards;
 }
 
-.article-card-body {
+.article-card:hover {
+  border-color: var(--c-primary-soft);
+  box-shadow: var(--box-shadow-2);
+}
+
+.article-card > article {
   display: grid;
   gap: 0.5rem;
-  padding: 1.05rem 1.2rem;
-}
-
-.article-pinned {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.25rem;
-  width: fit-content;
-  padding: 0.12rem 0.5rem;
-  border-radius: 999px;
-  background-color: var(--c-primary-soft);
-  font-size: 0.74rem;
-  font-weight: 600;
-  color: var(--c-primary);
+  padding: 0.95rem 1.15rem;
 }
 
 .article-title {
-  font-size: 1.18rem;
-  line-height: 1.38;
+  font-size: 1.2em;
+  font-weight: 700;
+  line-height: 1.35;
   color: var(--c-text);
 }
 
-.article-description {
+.article-descr {
   display: -webkit-box;
   overflow: hidden;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   line-clamp: 2;
-  font-size: 0.9rem;
-  line-height: 1.6;
+  font-size: 0.9em;
+  line-height: 1.55;
   color: var(--c-text-2);
 }
 
 .article-info {
   display: flex;
   flex-wrap: wrap;
-  align-items: center;
-  gap: 0.45rem 1.1rem;
-  margin-top: 0.15rem;
-  font-size: 0.79rem;
-  color: var(--c-text-3);
+  gap: 0.45em clamp(1em, 3%, 1.45em);
+  font-size: 0.8em;
+  color: var(--c-text-2);
 }
 
 .article-info > span {
   display: inline-flex;
   align-items: center;
-  gap: 0.25rem;
+  gap: 0.22em;
 }
 
-.article-cat {
+.pinned-tag,
+.updated-date {
   color: var(--c-primary);
 }
 
@@ -125,32 +125,43 @@ defineProps<{
   opacity: 0.82;
   inset-inline-end: 0;
   top: 0;
-  width: 38%;
+  width: min(340px, 50%);
   height: 100%;
-  mask-image: linear-gradient(to right, transparent, #fff 55%);
+  margin: 0;
+  mask-image: linear-gradient(to var(--end), transparent, #fff 52%);
+  transition: all 0.2s;
   object-fit: cover;
-  transition: opacity 0.2s;
 }
 
 .article-card:hover .article-cover {
   opacity: 1;
 }
 
-.article-cover + .article-card-body {
+.article-cover + article {
   position: relative;
-  width: 66%;
+  width: 65%;
+  text-shadow: 0 0 0.5rem var(--ld-bg-card), 0 0 1rem var(--ld-bg-card);
 }
 
-@media (max-width: 600px) {
+@media (max-width: 768px) {
   .article-cover {
     position: static;
     width: 100%;
-    max-height: 11rem;
-    mask-image: none;
+    height: auto;
+    max-width: none;
+    max-height: 220px;
+    aspect-ratio: 2.35;
+    margin-bottom: -10%;
+    mask-image: linear-gradient(#fff 50%, transparent);
   }
 
-  .article-cover + .article-card-body {
-    width: 100%;
+  .article-cover + article {
+    width: auto;
+  }
+
+  .article-cover + article > .article-title {
+    text-shadow: var(--text-shadow-black);
+    color: #fff;
   }
 }
 </style>

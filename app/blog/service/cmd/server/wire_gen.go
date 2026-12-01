@@ -11,6 +11,7 @@ import (
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
+	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
@@ -21,12 +22,12 @@ import (
 	"github.com/Servora-Kit/plateau/infra/kafka"
 	"github.com/Servora-Kit/plateau/infra/meilisearch"
 	"github.com/Servora-Kit/plateau/infra/openfga"
+	"github.com/Servora-Kit/plateau/infra/s3"
 	kafka2 "github.com/Servora-Kit/plateau/security/audit/kafka"
 	"github.com/Servora-Kit/plateau/security/authn/session"
 	openfga2 "github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/registry"
-	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-kratos/kratos/v3"
 )
 
@@ -36,54 +37,45 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
 	corev1Bootstrap := runtime.Bootstrap
 	corev1Registry := corev1Bootstrap.Registry
 	registrar := registry.NewRegistrar(corev1Registry)
 	corev1Server := corev1Bootstrap.Server
 	observability := corev1Bootstrap.Obs
 	app := corev1Bootstrap.App
-	logger := runtime.Logger
-	metricsMetrics, cleanup, err := metrics.New(observability, app, logger)
-	if err != nil {
-		return nil, nil, err
-	}
+	metrics := runtime.Metrics
 	corev1Data := corev1Bootstrap.Data
-	db, cleanup2, err := data.NewSQLDB(corev1Data)
+	db, cleanup, err := data.NewSQLDB(corev1Data)
 	if err != nil {
-		cleanup()
 		return nil, nil, err
 	}
 	driver, err := data.NewEntDriver(corev1Data, db)
 	if err != nil {
-		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	client, cleanup3, err := data.NewDBClient(driver)
+	client, cleanup2, err := data.NewDBClient(driver)
 	if err != nil {
-		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	sessionManager, cleanup4, err := data.NewHTTPSessionManager(sessionv1Session, db, client)
+	sessionManager, cleanup3, err := data.NewHTTPSessionManager(sessionv1Session, db, client)
 	if err != nil {
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	v, err := session.NewUserAuthenticator(sessionManager)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	kgoClient, cleanup5, err := kafka.New(kafkapbKafka, logger)
+	logger := runtime.Logger
+	kgoClient, cleanup4, err := kafka.New(kafkapbKafka, logger)
 	if err != nil {
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -91,7 +83,6 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	auditor, err := kafka2.NewDefault(auditEmitter, kgoClient, logger)
 	if err != nil {
-		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -100,7 +91,6 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	openFgaClient, err := openfga.New(openFGA)
 	if err != nil {
-		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -109,14 +99,21 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 	}
 	authorizer, err := openfga2.NewDefault(openFgaClient)
 	if err != nil {
-		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	serviceManager, cleanup6, err := meilisearch.NewOptional(meilisearchpbMeilisearch)
+	serviceManager, cleanup5, err := meilisearch.NewOptional(meilisearchpbMeilisearch)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	s3Client, cleanup6, err := s3.NewOptional(s3pbS3)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -125,7 +122,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 		cleanup()
 		return nil, nil, err
 	}
-	dataData, err := data.NewData(client, openFgaClient, serviceManager, meilisearchpbMeilisearch)
+	dataData, err := data.NewData(client, openFgaClient, serviceManager, meilisearchpbMeilisearch, s3Client)
 	if err != nil {
 		cleanup6()
 		cleanup5()
@@ -325,7 +322,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metricsMetrics, sessionManager, v, auditor, authorizer, authService, profileService, siteService, categoryService, tagService, postService, logger)
+	attachmentRepo, err := data.NewAttachmentRepo(dataData)
 	if err != nil {
 		cleanup6()
 		cleanup5()
@@ -335,7 +332,97 @@ func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidc
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metricsMetrics, v, auditor, authorizer, profileService, siteService, categoryService, tagService, postService, logger)
+	attachmentUsecase, err := biz.NewAttachmentUsecase(blog, attachmentRepo, roleRepo, authorizer, logger)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	attachmentService, err := service.NewAttachmentService(attachmentUsecase)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	pageRepo, err := data.NewPageRepo(dataData)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	pageUsecase, err := biz.NewPageUsecase(pageRepo)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	pageService, err := service.NewPageService(pageUsecase)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	linkRepo, err := data.NewLinkRepo(dataData)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	linkUsecase, err := biz.NewLinkUsecase(blog, app, siteRepo, linkRepo)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	linkService, err := service.NewLinkService(linkUsecase)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, logger)
+	if err != nil {
+		cleanup6()
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metrics, v, auditor, authorizer, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, logger)
 	if err != nil {
 		cleanup6()
 		cleanup5()

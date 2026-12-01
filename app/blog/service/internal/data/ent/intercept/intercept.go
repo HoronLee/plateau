@@ -8,8 +8,12 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/attachment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/httpsession"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/linkgroup"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/posttag"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/predicate"
@@ -74,6 +78,33 @@ func (f TraverseFunc) Traverse(ctx context.Context, q ent.Query) error {
 	return f(ctx, query)
 }
 
+// The AttachmentFunc type is an adapter to allow the use of ordinary function as a Querier.
+type AttachmentFunc func(context.Context, *ent.AttachmentQuery) (ent.Value, error)
+
+// Query calls f(ctx, q).
+func (f AttachmentFunc) Query(ctx context.Context, q ent.Query) (ent.Value, error) {
+	if q, ok := q.(*ent.AttachmentQuery); ok {
+		return f(ctx, q)
+	}
+	return nil, fmt.Errorf("unexpected query type %T. expect *ent.AttachmentQuery", q)
+}
+
+// The TraverseAttachment type is an adapter to allow the use of ordinary function as Traverser.
+type TraverseAttachment func(context.Context, *ent.AttachmentQuery) error
+
+// Intercept is a dummy implementation of Intercept that returns the next Querier in the pipeline.
+func (f TraverseAttachment) Intercept(next ent.Querier) ent.Querier {
+	return next
+}
+
+// Traverse calls f(ctx, q).
+func (f TraverseAttachment) Traverse(ctx context.Context, q ent.Query) error {
+	if q, ok := q.(*ent.AttachmentQuery); ok {
+		return f(ctx, q)
+	}
+	return fmt.Errorf("unexpected query type %T. expect *ent.AttachmentQuery", q)
+}
+
 // The CategoryFunc type is an adapter to allow the use of ordinary function as a Querier.
 type CategoryFunc func(context.Context, *ent.CategoryQuery) (ent.Value, error)
 
@@ -101,6 +132,33 @@ func (f TraverseCategory) Traverse(ctx context.Context, q ent.Query) error {
 	return fmt.Errorf("unexpected query type %T. expect *ent.CategoryQuery", q)
 }
 
+// The FriendLinkFunc type is an adapter to allow the use of ordinary function as a Querier.
+type FriendLinkFunc func(context.Context, *ent.FriendLinkQuery) (ent.Value, error)
+
+// Query calls f(ctx, q).
+func (f FriendLinkFunc) Query(ctx context.Context, q ent.Query) (ent.Value, error) {
+	if q, ok := q.(*ent.FriendLinkQuery); ok {
+		return f(ctx, q)
+	}
+	return nil, fmt.Errorf("unexpected query type %T. expect *ent.FriendLinkQuery", q)
+}
+
+// The TraverseFriendLink type is an adapter to allow the use of ordinary function as Traverser.
+type TraverseFriendLink func(context.Context, *ent.FriendLinkQuery) error
+
+// Intercept is a dummy implementation of Intercept that returns the next Querier in the pipeline.
+func (f TraverseFriendLink) Intercept(next ent.Querier) ent.Querier {
+	return next
+}
+
+// Traverse calls f(ctx, q).
+func (f TraverseFriendLink) Traverse(ctx context.Context, q ent.Query) error {
+	if q, ok := q.(*ent.FriendLinkQuery); ok {
+		return f(ctx, q)
+	}
+	return fmt.Errorf("unexpected query type %T. expect *ent.FriendLinkQuery", q)
+}
+
 // The HTTPSessionFunc type is an adapter to allow the use of ordinary function as a Querier.
 type HTTPSessionFunc func(context.Context, *ent.HTTPSessionQuery) (ent.Value, error)
 
@@ -126,6 +184,60 @@ func (f TraverseHTTPSession) Traverse(ctx context.Context, q ent.Query) error {
 		return f(ctx, q)
 	}
 	return fmt.Errorf("unexpected query type %T. expect *ent.HTTPSessionQuery", q)
+}
+
+// The LinkGroupFunc type is an adapter to allow the use of ordinary function as a Querier.
+type LinkGroupFunc func(context.Context, *ent.LinkGroupQuery) (ent.Value, error)
+
+// Query calls f(ctx, q).
+func (f LinkGroupFunc) Query(ctx context.Context, q ent.Query) (ent.Value, error) {
+	if q, ok := q.(*ent.LinkGroupQuery); ok {
+		return f(ctx, q)
+	}
+	return nil, fmt.Errorf("unexpected query type %T. expect *ent.LinkGroupQuery", q)
+}
+
+// The TraverseLinkGroup type is an adapter to allow the use of ordinary function as Traverser.
+type TraverseLinkGroup func(context.Context, *ent.LinkGroupQuery) error
+
+// Intercept is a dummy implementation of Intercept that returns the next Querier in the pipeline.
+func (f TraverseLinkGroup) Intercept(next ent.Querier) ent.Querier {
+	return next
+}
+
+// Traverse calls f(ctx, q).
+func (f TraverseLinkGroup) Traverse(ctx context.Context, q ent.Query) error {
+	if q, ok := q.(*ent.LinkGroupQuery); ok {
+		return f(ctx, q)
+	}
+	return fmt.Errorf("unexpected query type %T. expect *ent.LinkGroupQuery", q)
+}
+
+// The PageFunc type is an adapter to allow the use of ordinary function as a Querier.
+type PageFunc func(context.Context, *ent.PageQuery) (ent.Value, error)
+
+// Query calls f(ctx, q).
+func (f PageFunc) Query(ctx context.Context, q ent.Query) (ent.Value, error) {
+	if q, ok := q.(*ent.PageQuery); ok {
+		return f(ctx, q)
+	}
+	return nil, fmt.Errorf("unexpected query type %T. expect *ent.PageQuery", q)
+}
+
+// The TraversePage type is an adapter to allow the use of ordinary function as Traverser.
+type TraversePage func(context.Context, *ent.PageQuery) error
+
+// Intercept is a dummy implementation of Intercept that returns the next Querier in the pipeline.
+func (f TraversePage) Intercept(next ent.Querier) ent.Querier {
+	return next
+}
+
+// Traverse calls f(ctx, q).
+func (f TraversePage) Traverse(ctx context.Context, q ent.Query) error {
+	if q, ok := q.(*ent.PageQuery); ok {
+		return f(ctx, q)
+	}
+	return fmt.Errorf("unexpected query type %T. expect *ent.PageQuery", q)
 }
 
 // The PostFunc type is an adapter to allow the use of ordinary function as a Querier.
@@ -266,10 +378,18 @@ func (f TraverseTag) Traverse(ctx context.Context, q ent.Query) error {
 // NewQuery returns the generic Query interface for the given typed query.
 func NewQuery(q ent.Query) (Query, error) {
 	switch q := q.(type) {
+	case *ent.AttachmentQuery:
+		return &query[*ent.AttachmentQuery, predicate.Attachment, attachment.OrderOption]{typ: ent.TypeAttachment, tq: q}, nil
 	case *ent.CategoryQuery:
 		return &query[*ent.CategoryQuery, predicate.Category, category.OrderOption]{typ: ent.TypeCategory, tq: q}, nil
+	case *ent.FriendLinkQuery:
+		return &query[*ent.FriendLinkQuery, predicate.FriendLink, friendlink.OrderOption]{typ: ent.TypeFriendLink, tq: q}, nil
 	case *ent.HTTPSessionQuery:
 		return &query[*ent.HTTPSessionQuery, predicate.HTTPSession, httpsession.OrderOption]{typ: ent.TypeHTTPSession, tq: q}, nil
+	case *ent.LinkGroupQuery:
+		return &query[*ent.LinkGroupQuery, predicate.LinkGroup, linkgroup.OrderOption]{typ: ent.TypeLinkGroup, tq: q}, nil
+	case *ent.PageQuery:
+		return &query[*ent.PageQuery, predicate.Page, page.OrderOption]{typ: ent.TypePage, tq: q}, nil
 	case *ent.PostQuery:
 		return &query[*ent.PostQuery, predicate.Post, post.OrderOption]{typ: ent.TypePost, tq: q}, nil
 	case *ent.PostTagQuery:

@@ -12,8 +12,12 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/attachment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/httpsession"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/linkgroup"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/posttag"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/profile"
@@ -79,8 +83,12 @@ var (
 func checkColumn(t, c string) error {
 	initCheck.Do(func() {
 		columnCheck = sql.NewColumnCheck(map[string]func(string) bool{
+			attachment.Table:  attachment.ValidColumn,
 			category.Table:    category.ValidColumn,
+			friendlink.Table:  friendlink.ValidColumn,
 			httpsession.Table: httpsession.ValidColumn,
+			linkgroup.Table:   linkgroup.ValidColumn,
+			page.Table:        page.ValidColumn,
 			post.Table:        post.ValidColumn,
 			posttag.Table:     posttag.ValidColumn,
 			profile.Table:     profile.ValidColumn,

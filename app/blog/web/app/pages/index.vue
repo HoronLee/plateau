@@ -1,4 +1,6 @@
 <script setup lang="ts">
+import type { PostSortField } from '~/components/post/PostOrderToggle.vue'
+
 const api = useBlogApi()
 const route = useRoute()
 const router = useRouter()
@@ -6,23 +8,70 @@ const { siteBundle, categories, suspense: siteSuspense } = usePublicSiteData()
 
 const pageSize = 12
 const currentPage = computed(() => Math.max(1, Number(route.query.page) || 1))
-const selectedCategory = computed(() => (typeof route.query.category === 'string' ? route.query.category : ''))
+const selectedCategory = computed({
+  get: () => (typeof route.query.category === 'string' ? route.query.category : ''),
+  set: (slug: string) => {
+    router.push({
+      path: '/',
+      query: {
+        ...(slug ? { category: slug } : {}),
+        ...(sortBy.value !== 'publish_time' ? { sort: sortBy.value } : {}),
+        ...(ascending.value ? { asc: '1' } : {}),
+      },
+    })
+  },
+})
+
+const sortBy = computed<PostSortField>({
+  get: () => (route.query.sort === 'update_time' ? 'update_time' : 'publish_time'),
+  set: (next: PostSortField) => {
+    router.push({
+      path: '/',
+      query: {
+        ...(selectedCategory.value ? { category: selectedCategory.value } : {}),
+        ...(next !== 'publish_time' ? { sort: next } : {}),
+        ...(ascending.value ? { asc: '1' } : {}),
+      },
+    })
+  },
+})
+
+const ascending = computed<boolean>({
+  get: () => route.query.asc === '1',
+  set: (next: boolean) => {
+    router.push({
+      path: '/',
+      query: {
+        ...(selectedCategory.value ? { category: selectedCategory.value } : {}),
+        ...(sortBy.value !== 'publish_time' ? { sort: sortBy.value } : {}),
+        ...(next ? { asc: '1' } : {}),
+      },
+    })
+  },
+})
+
+const isDefaultFirstPage = computed(
+  () => currentPage.value === 1 && !selectedCategory.value && sortBy.value === 'publish_time' && !ascending.value,
+)
 
 const postsQuery = useAsyncData(
-  () => `blog:home:${currentPage.value}:${selectedCategory.value}`,
+  () => `blog:home:${currentPage.value}:${selectedCategory.value}:${sortBy.value}:${ascending.value}`,
   () =>
     api.post.ListPublicPosts({
       page: currentPage.value,
       pageSize,
       categorySlug: selectedCategory.value || undefined,
-      pinnedFirst: !selectedCategory.value,
+      pinnedFirst: isDefaultFirstPage.value,
+      sortBy: sortBy.value,
+      ascending: ascending.value,
     }),
-  { watch: [currentPage, selectedCategory] },
+  { watch: [currentPage, selectedCategory, sortBy, ascending] },
 )
 
 const listResp = postsQuery.data
 const pending = postsQuery.pending
 const posts = computed(() => listResp.value?.posts ?? [])
+const pinnedPosts = computed(() => (isDefaultFirstPage.value ? (listResp.value?.pinnedPosts ?? []) : []))
 
 useSeoMeta({
   title: () => {
@@ -37,18 +86,13 @@ useSeoMeta({
 
 await Promise.all([siteSuspense, postsQuery])
 
-function selectCategory(slug: string) {
-  router.push({
-    path: '/',
-    query: slug ? { category: slug } : {},
-  })
-}
-
 function goPage(nextPage: number) {
   router.push({
     path: '/',
     query: {
       ...(selectedCategory.value ? { category: selectedCategory.value } : {}),
+      ...(sortBy.value !== 'publish_time' ? { sort: sortBy.value } : {}),
+      ...(ascending.value ? { asc: '1' } : {}),
       ...(nextPage > 1 ? { page: String(nextPage) } : {}),
     },
   })
@@ -56,100 +100,57 @@ function goPage(nextPage: number) {
 </script>
 
 <template>
-  <div class="feed-page proper-height">
-    <div v-if="categories?.length" class="category-filter-bar">
-      <button
-        type="button"
-        class="filter-chip"
-        :class="{ active: !selectedCategory }"
-        @click="selectCategory('')"
-      >
-        全部文章
-      </button>
-      <button
-        v-for="cat in categories"
-        :key="cat.categoryId || cat.slug"
-        type="button"
-        class="filter-chip"
-        :class="{ active: selectedCategory === cat.slug }"
-        @click="selectCategory(cat.slug || '')"
-      >
-        <span>{{ cat.displayName }}</span>
-        <span v-if="cat.postCount && cat.postCount !== '0'" class="chip-count">{{ cat.postCount }}</span>
-      </button>
-    </div>
+  <div class="proper-height">
+    <PostSlide v-if="pinnedPosts.length" :list="pinnedPosts" />
 
-    <div v-if="pending" class="empty-card card">
-      <p class="text-muted">正在加载文章列表…</p>
-    </div>
-
-    <template v-else-if="posts.length">
-      <menu class="post-feed-list">
-        <li v-for="post in posts" :key="post.postId || post.slug">
-          <PostCard :post="post" />
-        </li>
-      </menu>
-
-      <PostPagination
-        :page="currentPage"
-        :page-size="pageSize"
-        :total-size="listResp?.totalSize"
-        @change="goPage"
+    <div class="post-list">
+      <PostOrderToggle
+        v-model:category="selectedCategory"
+        v-model:sort-by="sortBy"
+        v-model:ascending="ascending"
+        :categories="categories"
       />
-    </template>
 
-    <div v-else class="empty-card card">
-      <BlogIcon name="tabler:notebook" class="empty-icon" />
-      <h2 class="text-creative">暂无已发布文章</h2>
-      <p class="text-muted">创作者可通过创作工作台撰写并发布第一篇技术文章。</p>
-      <NuxtLink to="/studio" class="btn btn-primary" style="margin-top: 0.75rem;">
-        <BlogIcon name="tabler:sparkles" />
-        <span>前往创作台</span>
-      </NuxtLink>
+      <div v-if="pending" class="empty-card card">
+        <p class="text-muted">正在加载文章列表…</p>
+      </div>
+
+      <template v-else-if="posts.length">
+        <menu class="post-feed-list">
+          <li
+            v-for="(post, idx) in posts"
+            :key="post.postId || post.slug"
+            :style="{ '--delay': `${(idx * 0.04).toFixed(2)}s` }"
+          >
+            <PostCard :post="post" :use-updated="sortBy === 'update_time'" />
+          </li>
+        </menu>
+
+        <PostPagination
+          :page="currentPage"
+          :page-size="pageSize"
+          :total-size="listResp?.totalSize"
+          sticky
+          @change="goPage"
+        />
+      </template>
+
+      <div v-else class="empty-card card">
+        <BlogIcon name="tabler:notebook" class="empty-icon" />
+        <h2 class="text-creative">暂无匹配文章</h2>
+        <p class="text-muted">创作者可通过创作工作台撰写并发布技术文章。</p>
+        <NuxtLink to="/studio" class="btn btn-primary" style="margin-top: 0.75rem;">
+          <BlogIcon name="tabler:sparkles" />
+          <span>前往创作台</span>
+        </NuxtLink>
+      </div>
     </div>
   </div>
 </template>
 
 <style scoped>
-.feed-page {
-  margin: 0.75rem;
-}
-
-.category-filter-bar {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-  margin-bottom: 1rem;
-}
-
-.filter-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.35rem;
-  padding: 0.32rem 0.78rem;
-  border: 1px solid var(--c-border);
-  border-radius: 999px;
-  background-color: var(--ld-bg-card);
-  font-size: 0.82rem;
-  color: var(--c-text-2);
-  transition: all 0.16s;
-}
-
-.filter-chip:hover {
-  border-color: var(--c-primary-soft);
-  color: var(--c-text);
-}
-
-.filter-chip.active {
-  border-color: var(--c-primary);
-  background-color: var(--c-primary-soft);
-  font-weight: 600;
-  color: var(--c-primary);
-}
-
-.chip-count {
-  opacity: 0.7;
-  font-size: 0.74rem;
+.post-list {
+  margin: 0.85rem 1rem;
 }
 
 .empty-card {

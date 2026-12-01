@@ -1,208 +1,336 @@
 <script setup lang="ts">
 import type { GetPublicSiteResponse } from '@plateau/api/plateau/blog/site/v1'
 import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
+import type { TocItem } from '~/utils/markdown'
+import { formatElapsedDuration, formatNumber } from '~/utils/format'
 
 defineProps<{
   siteBundle?: GetPublicSiteResponse | null
   tags?: Tag[]
 }>()
 
-const { activeToc } = useBlogLayoutState()
+const { activeToc, mobileDrawer, closeMobileDrawer } = useBlogLayoutState()
 const route = useRoute()
 
-const isPostDetail = computed(() => route.path.startsWith('/posts/'))
+const hasTocContext = computed(() => activeToc.value.length > 0 || route.path.startsWith('/posts/'))
+const activeHeadingId = ref('')
+
+function collectHeadingIds(items: TocItem[]): string[] {
+  const out: string[] = []
+  for (const item of items) {
+    if (item.id) out.push(item.id)
+    if (item.children?.length) {
+      out.push(...collectHeadingIds(item.children))
+    }
+  }
+  return out
+}
+
+function updateActiveHeading() {
+  if (!import.meta.client) return
+  const ids = collectHeadingIds(activeToc.value)
+  if (!ids.length) {
+    activeHeadingId.value = ''
+    return
+  }
+  const offset = 110
+  let current = ids[0] || ''
+  for (const id of ids) {
+    const el = document.getElementById(id)
+    if (!el) continue
+    const top = el.getBoundingClientRect().top
+    if (top <= offset) {
+      current = id
+    } else {
+      break
+    }
+  }
+  activeHeadingId.value = current
+}
+
+function isGroupActive(item: TocItem): boolean {
+  if (item.id === activeHeadingId.value) return true
+  return Boolean(item.children?.some(sub => isGroupActive(sub)))
+}
+
+onMounted(() => {
+  window.addEventListener('scroll', updateActiveHeading, { passive: true })
+  updateActiveHeading()
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('scroll', updateActiveHeading)
+})
+
+watch(() => activeToc.value, () => {
+  nextTick(updateActiveHeading)
+})
 </script>
 
 <template>
-  <aside id="blog-aside" class="scrollcheck-y">
-    <section v-if="siteBundle?.site?.announcement" class="aside-widget">
-      <header class="aside-widget-header text-creative">
-        <BlogIcon name="tabler:speakerphone" />
-        <span>站点公告</span>
-      </header>
-      <div class="aside-widget-card">
-        <p>{{ siteBundle.site.announcement }}</p>
-      </div>
-    </section>
+  <Transition name="fade-mask">
+    <div
+      v-if="mobileDrawer === 'aside'"
+      id="blog-aside-bgmask"
+      class="hide-above-tablet"
+      @click="closeMobileDrawer"
+    />
+  </Transition>
 
-    <section v-if="isPostDetail" class="aside-widget">
-      <header class="aside-widget-header text-creative">
+  <aside id="blog-aside" class="scrollcheck-y" :class="{ show: mobileDrawer === 'aside' }">
+    <BlogWidget v-if="siteBundle?.site?.announcement" title="站点公告" icon="tabler:speakerphone">
+      <p class="announcement-text">{{ siteBundle.site.announcement }}</p>
+    </BlogWidget>
+
+    <BlogWidget v-if="hasTocContext" :card="false">
+      <template #title>
         <BlogIcon name="tabler:list-tree" />
         <span>文章目录</span>
-        <a href="#main-content" class="aside-top-link" title="回到顶部">
+      </template>
+      <template #extra>
+        <a href="#main-content" class="aside-top-link" aria-label="回到顶部" title="回到顶部">
           <BlogIcon name="tabler:arrow-bar-to-up" />
         </a>
-      </header>
-      <div class="aside-widget-card">
-        <ol v-if="activeToc.length" class="toc-list">
-          <li v-for="item in activeToc" :key="item.id">
-            <a :href="`#${item.id}`">{{ item.text }}</a>
-            <ol v-if="item.children?.length" class="toc-sublist">
-              <li v-for="sub in item.children" :key="sub.id">
-                <a :href="`#${sub.id}`">{{ sub.text }}</a>
+      </template>
+
+      <div class="toc-body">
+        <ol v-if="activeToc.length" class="toc-root">
+          <li v-for="item in activeToc" :key="item.id" :class="{ 'has-active': isGroupActive(item) }">
+            <a
+              :href="`#${item.id}`"
+              :class="{ active: activeHeadingId === item.id }"
+              :title="item.text"
+              @click="closeMobileDrawer"
+            >
+              {{ item.text }}
+            </a>
+            <ol v-if="item.children?.length" class="toc-children">
+              <li v-for="sub in item.children" :key="sub.id" :class="{ 'has-active': isGroupActive(sub) }">
+                <a
+                  :href="`#${sub.id}`"
+                  :class="{ active: activeHeadingId === sub.id }"
+                  :title="sub.text"
+                  @click="closeMobileDrawer"
+                >
+                  {{ sub.text }}
+                </a>
               </li>
             </ol>
           </li>
         </ol>
-        <p v-else class="toc-empty">当前文章暂无目录章节</p>
+        <p v-else class="no-toc">暂无目录信息</p>
       </div>
-    </section>
+    </BlogWidget>
 
-    <section class="aside-widget">
-      <header class="aside-widget-header text-creative">
-        <BlogIcon name="tabler:chart-dots-2" />
-        <span>内容概览</span>
-      </header>
-      <div class="aside-widget-card stats-grid">
-        <NuxtLink to="/archives" class="stat-cell">
-          <span class="stat-num">{{ siteBundle?.publishedPostCount ?? '0' }}</span>
-          <span class="stat-label">已发布文章</span>
-        </NuxtLink>
-        <NuxtLink to="/categories" class="stat-cell">
-          <span class="stat-num">{{ siteBundle?.categoryCount ?? '0' }}</span>
-          <span class="stat-label">分类专栏</span>
-        </NuxtLink>
-        <NuxtLink to="/tags" class="stat-cell">
-          <span class="stat-num">{{ siteBundle?.tagCount ?? '0' }}</span>
-          <span class="stat-label">话题标签</span>
-        </NuxtLink>
-      </div>
-    </section>
+    <BlogWidget title="站点数据" icon="tabler:chart-dots-2">
+      <dl class="blog-stats-dl">
+        <div>
+          <dt>运营时长</dt>
+          <dd>{{ formatElapsedDuration(siteBundle?.establishedTime) }}</dd>
+        </div>
+        <div>
+          <dt>文章篇数</dt>
+          <dd>
+            <NuxtLink to="/archives" @click="closeMobileDrawer">
+              {{ siteBundle?.publishedPostCount ?? '0' }}
+            </NuxtLink>
+          </dd>
+        </div>
+        <div>
+          <dt>全站字数</dt>
+          <dd>{{ formatNumber(siteBundle?.totalWordCount) }}</dd>
+        </div>
+        <div>
+          <dt>分类 / 标签</dt>
+          <dd>
+            <NuxtLink to="/categories" @click="closeMobileDrawer">{{ siteBundle?.categoryCount ?? '0' }}</NuxtLink>
+            <span> / </span>
+            <NuxtLink to="/tags" @click="closeMobileDrawer">{{ siteBundle?.tagCount ?? '0' }}</NuxtLink>
+          </dd>
+        </div>
+      </dl>
+    </BlogWidget>
 
-    <section v-if="tags?.length" class="aside-widget">
-      <header class="aside-widget-header text-creative">
-        <BlogIcon name="tabler:hash" />
-        <span>热门标签</span>
-      </header>
-      <div class="aside-widget-card tag-cloud">
+    <BlogWidget v-if="tags?.length" title="话题标签" icon="tabler:hash">
+      <div class="tag-cloud">
         <NuxtLink
           v-for="tag in tags.slice(0, 18)"
           :key="tag.tagId || tag.slug"
           :to="`/tags/${tag.slug}`"
           class="pill-badge"
+          @click="closeMobileDrawer"
         >
           <span>#{{ tag.displayName }}</span>
           <span v-if="tag.postCount && tag.postCount !== '0'" class="tag-count">{{ tag.postCount }}</span>
         </NuxtLink>
       </div>
-    </section>
+    </BlogWidget>
   </aside>
 </template>
 
 <style scoped>
 #blog-aside {
-  display: flex;
-  flex-direction: column;
-  gap: 1rem;
-  padding: 1rem 0.5rem 1.5rem 0;
+  overflow: auto;
+  padding: 0.65rem 0.5rem 1.5rem 0;
 }
 
-.aside-widget {
-  font-size: 0.88rem;
+@media (max-width: 1080px) {
+  #blog-aside {
+    position: fixed;
+    top: 0;
+    inset-inline-end: 0;
+    width: 310px;
+    max-width: 88vw;
+    height: 100dvh;
+    padding: 0.85rem;
+    background-color: var(--ld-bg-blur);
+    backdrop-filter: blur(1rem);
+    transform: var(--transform-end-far);
+    transition: transform 0.2s;
+    z-index: var(--z-index-popover);
+  }
+
+  #blog-aside.show {
+    box-shadow: var(--box-shadow-1), var(--box-shadow-3);
+    transform: none;
+  }
 }
 
-.aside-widget-header {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  margin-bottom: 0.45rem;
-  padding: 0 0.35rem;
-  font-size: 0.85rem;
-  color: var(--c-text-2);
+#blog-aside-bgmask {
+  position: fixed;
+  inset: 0;
+  backdrop-filter: contrast(0.8) brightness(0.9);
+  z-index: calc(var(--z-index-popover) - 1);
+}
+
+.announcement-text {
+  line-height: 1.6;
+  color: var(--c-text-1);
 }
 
 .aside-top-link {
-  margin-inline-start: auto;
-  color: var(--c-text-3);
+  opacity: 0.55;
+  transition: opacity 0.2s, color 0.2s;
 }
 
 .aside-top-link:hover {
+  opacity: 1;
   color: var(--c-primary);
 }
 
-.aside-widget-card {
-  padding: 0.75rem 0.85rem;
-  border: 1px solid var(--c-border);
-  border-radius: 0.75rem;
-  background-color: var(--ld-bg-card);
-  box-shadow: var(--box-shadow-1);
+.toc-body {
+  position: relative;
+  font-size: 0.92em;
 }
 
-.toc-list {
-  display: grid;
-  gap: 0.25rem;
-  border-inline-start: 2px solid var(--c-border);
-  padding-inline-start: 0.65rem;
+.toc-body::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.2rem;
+  inset-inline-start: 0.3rem;
+  width: 3px;
+  border-radius: 1rem;
+  background-color: var(--c-bg-3);
 }
 
-.toc-sublist {
-  margin-top: 0.2rem;
-  padding-inline-start: 0.75rem;
-  display: grid;
-  gap: 0.2rem;
+.toc-root,
+.toc-children {
+  padding-inline-start: 0.85rem;
 }
 
-.toc-list a {
+.toc-body li {
+  opacity: 0.62;
+  transition: opacity 0.2s;
+}
+
+.toc-body li:hover,
+.toc-body li.has-active {
+  opacity: 0.98;
+}
+
+.toc-body a {
+  position: relative;
   display: block;
   overflow: hidden;
-  padding: 0.2rem 0.4rem;
-  border-radius: 0.35rem;
-  font-size: 0.84rem;
+  padding: 0.22em 0.5em;
+  border-radius: 0.45em;
   color: var(--c-text-2);
   white-space: nowrap;
   text-overflow: ellipsis;
-  transition: all 0.16s;
+  transition: background-color 0.18s, color 0.18s;
 }
 
-.toc-list a:hover {
-  background-color: var(--c-primary-soft);
-  color: var(--c-primary);
-}
-
-.toc-empty {
-  font-size: 0.82rem;
-  text-align: center;
-  color: var(--c-text-3);
-}
-
-.stats-grid {
-  display: grid;
-  grid-template-columns: repeat(3, 1fr);
-  gap: 0.4rem;
-  text-align: center;
-}
-
-.stat-cell {
-  display: grid;
-  gap: 0.15rem;
-  padding: 0.35rem 0.2rem;
-  border-radius: 0.5rem;
-  transition: background-color 0.16s;
-}
-
-.stat-cell:hover {
+.toc-body a:hover {
   background-color: var(--c-bg-soft);
-}
-
-.stat-num {
-  font-size: 1.15rem;
-  font-weight: 700;
   color: var(--c-text);
 }
 
-.stat-label {
-  font-size: 0.72rem;
+.toc-body a.active {
+  background-color: var(--c-primary-soft);
+  font-weight: 600;
+  color: var(--c-primary);
+}
+
+.toc-body a.active::before {
+  content: "";
+  position: absolute;
+  inset-block: 0.2rem;
+  inset-inline-start: -0.55rem;
+  width: 3px;
+  border-radius: 1rem;
+  background-color: var(--c-primary);
+}
+
+.no-toc {
+  padding: 0.8em;
+  text-align: center;
   color: var(--c-text-3);
+}
+
+.blog-stats-dl {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 0.65rem 0.5rem;
+}
+
+.blog-stats-dl > div {
+  display: grid;
+  gap: 0.12rem;
+}
+
+.blog-stats-dl dt {
+  font-size: 0.78em;
+  color: var(--c-text-3);
+}
+
+.blog-stats-dl dd {
+  font-variant-numeric: tabular-nums;
+  font-weight: 650;
+  color: var(--c-text-1);
+}
+
+.blog-stats-dl a:hover {
+  color: var(--c-primary);
 }
 
 .tag-cloud {
   display: flex;
   flex-wrap: wrap;
-  gap: 0.4rem;
+  gap: 0.38rem;
 }
 
 .tag-count {
   opacity: 0.65;
   font-size: 0.72rem;
+}
+
+.fade-mask-enter-active,
+.fade-mask-leave-active {
+  transition: opacity 0.2s;
+}
+
+.fade-mask-enter-from,
+.fade-mask-leave-to {
+  opacity: 0;
 }
 </style>

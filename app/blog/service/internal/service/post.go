@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
@@ -45,12 +44,9 @@ func (s *PostService) CreatePost(ctx context.Context, req *blogpostv1.CreatePost
 	if req.GetPost() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "post is required")
 	}
-	postID := strings.TrimSpace(req.GetPostId())
-	if postID == "" {
-		postID, err = biz.NewID()
-		if err != nil {
-			return nil, kerrors.InternalServer("ID_GENERATION_FAILED", "failed to generate post ID").WithCause(err)
-		}
+	postID, err := resolveResourceID(req.GetPostId())
+	if err != nil {
+		return nil, err
 	}
 	name := blogpostv1.NewPostName(postID)
 	if err := name.Validate(); err != nil {
@@ -216,7 +212,7 @@ func (s *PostService) GetPublicPost(ctx context.Context, req *blogpostv1.GetPubl
 }
 
 func (s *PostService) ListArchives(ctx context.Context, req *blogpostv1.ListArchivesRequest) (*blogpostv1.ListArchivesResponse, error) {
-	res, err := s.uc.ListArchives(ctx, req.GetCategorySlug(), req.GetTagSlug())
+	res, err := s.uc.ListArchives(ctx, req)
 	if err != nil {
 		return nil, postError(ctx, err)
 	}

@@ -24,10 +24,11 @@ const (
 
 // Blog configures service-owned runtime settings for app/blog.
 type Blog struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	SiteId        *string                `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3,oneof" json:"site_id,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state          protoimpl.MessageState `protogen:"open.v1"`
+	SiteId         *string                `protobuf:"bytes,1,opt,name=site_id,json=siteId,proto3,oneof" json:"site_id,omitempty"`
+	MaxUploadBytes *int64                 `protobuf:"varint,2,opt,name=max_upload_bytes,json=maxUploadBytes,proto3,oneof" json:"max_upload_bytes,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *Blog) Reset() {
@@ -67,16 +68,26 @@ func (x *Blog) GetSiteId() string {
 	return ""
 }
 
+func (x *Blog) GetMaxUploadBytes() int64 {
+	if x != nil && x.MaxUploadBytes != nil {
+		return *x.MaxUploadBytes
+	}
+	return 0
+}
+
 var File_plateau_blog_conf_v1_blog_proto protoreflect.FileDescriptor
 
 const file_plateau_blog_conf_v1_blog_proto_rawDesc = "" +
 	"\n" +
-	"\x1fplateau/blog/conf/v1/blog.proto\x12\x14plateau.blog.conf.v1\x1a!servora/conf/v1/annotations.proto\"E\n" +
+	"\x1fplateau/blog/conf/v1/blog.proto\x12\x14plateau.blog.conf.v1\x1a!servora/conf/v1/annotations.proto\"\x9a\x01\n" +
 	"\x04Blog\x12+\n" +
 	"\asite_id\x18\x01 \x01(\tB\r\x8a\xce\x18\t\n" +
-	"\adefaultH\x00R\x06siteId\x88\x01\x01:\x04\x80\xce\x18\x01B\n" +
+	"\adefaultH\x00R\x06siteId\x88\x01\x01\x12>\n" +
+	"\x10max_upload_bytes\x18\x02 \x01(\x03B\x0f\x8a\xce\x18\v\n" +
+	"\t209715200H\x01R\x0emaxUploadBytes\x88\x01\x01:\x04\x80\xce\x18\x01B\n" +
 	"\n" +
-	"\b_site_idBKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1;blogconfpbb\x06proto3"
+	"\b_site_idB\x13\n" +
+	"\x11_max_upload_bytesBKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1;blogconfpbb\x06proto3"
 
 var (
 	file_plateau_blog_conf_v1_blog_proto_rawDescOnce sync.Once

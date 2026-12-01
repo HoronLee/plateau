@@ -5,27 +5,40 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"time"
 
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
 	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+// PublicSiteStats summarizes aggregate published content metrics for reader widgets.
+type PublicSiteStats struct {
+	Posts           int64
+	Categories      int64
+	Tags            int64
+	TotalWordCount  int64
+	EstablishedTime *time.Time
+}
 
 // SiteRepo manages global blog instance configuration and aggregate site counts.
 type SiteRepo interface {
 	GetSite(ctx context.Context, siteID string) (*blogsitev1.Site, error)
 	UpdateSite(ctx context.Context, siteID string, prepared *corecrud.PreparedUpdate[*blogsitev1.Site], newETag string) (*blogsitev1.Site, error)
-	CountPublicStats(ctx context.Context) (posts, categories, tags int64, err error)
+	CountPublicStats(ctx context.Context) (PublicSiteStats, error)
 }
 
-// RoleRepo manages direct OpenFGA relations on the blog instance and individual posts.
+// RoleRepo manages direct OpenFGA relations on the blog instance and individual owned resources.
 type RoleRepo interface {
 	ListDirectSiteRoles(ctx context.Context, siteID string) (map[string]blogauthv1.BlogRole, error)
 	SetDirectSiteRole(ctx context.Context, siteID, userID string, role blogauthv1.BlogRole) error
 	BindPostOwner(ctx context.Context, siteID, postID, ownerUserID string) error
 	UnbindPost(ctx context.Context, siteID, postID, ownerUserID string) error
+	BindAttachmentOwner(ctx context.Context, siteID, attachmentID, ownerUserID string) error
+	UnbindAttachment(ctx context.Context, siteID, attachmentID, ownerUserID string) error
 }
 
 // SiteUsecase manages global blog settings, minimal site role assignments, and public site metadata.
@@ -96,16 +109,23 @@ func (uc *SiteUsecase) GetPublicSite(ctx context.Context) (*blogsitev1.GetPublic
 	if err != nil {
 		return nil, err
 	}
-	posts, categories, tags, err := uc.siteRepo.CountPublicStats(ctx)
+	stats, err := uc.siteRepo.CountPublicStats(ctx)
 	if err != nil {
 		return nil, err
 	}
-	return &blogsitev1.GetPublicSiteResponse{
+	resp := &blogsitev1.GetPublicSiteResponse{
 		Site:               site,
-		PublishedPostCount: posts,
-		CategoryCount:      categories,
-		TagCount:           tags,
-	}, nil
+		PublishedPostCount: stats.Posts,
+		CategoryCount:      stats.Categories,
+		TagCount:           stats.Tags,
+		TotalWordCount:     stats.TotalWordCount,
+	}
+	if stats.EstablishedTime != nil {
+		resp.EstablishedTime = timestamppb.New(*stats.EstablishedTime)
+	} else if site.GetUpdateTime() != nil {
+		resp.EstablishedTime = site.GetUpdateTime()
+	}
+	return resp, nil
 }
 
 func (uc *SiteUsecase) ListSiteUsers(ctx context.Context) ([]*blogsitev1.SiteUser, error) {

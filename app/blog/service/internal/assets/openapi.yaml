@@ -121,6 +121,14 @@ paths:
                   in: query
                   schema:
                     type: string
+                - name: sortBy
+                  in: query
+                  schema:
+                    type: string
+                - name: ascending
+                  in: query
+                  schema:
+                    type: boolean
             responses:
                 "200":
                     description: OK
@@ -173,6 +181,51 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ListPublicCategoriesResponse'
+    /v1/blog/public/links:
+        get:
+            tags:
+                - LinkService
+            description: ListPublicLinks returns grouped friend links and this blog's own feed metadata for /links.
+            operationId: LinkService_ListPublicLinks
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPublicLinksResponse'
+    /v1/blog/public/pages/nav:
+        get:
+            tags:
+                - PageService
+            description: ListPublicNavPages returns published standalone pages marked with show_in_nav ordered by sort_order.
+            operationId: PageService_ListPublicNavPages
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPublicNavPagesResponse'
+    /v1/blog/public/pages/{slug}:
+        get:
+            tags:
+                - PageService
+            description: GetPublicPage returns one published standalone page by current or historical slug.
+            operationId: PageService_GetPublicPage
+            parameters:
+                - name: slug
+                  in: path
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetPublicPageResponse'
     /v1/blog/public/posts:
         get:
             tags:
@@ -203,6 +256,14 @@ paths:
                   schema:
                     type: string
                 - name: pinnedFirst
+                  in: query
+                  schema:
+                    type: boolean
+                - name: sortBy
+                  in: query
+                  schema:
+                    type: string
+                - name: ascending
                   in: query
                   schema:
                     type: boolean
@@ -289,6 +350,130 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ListPublicTagsResponse'
+    /v1/blog/studio/attachments:
+        get:
+            tags:
+                - AttachmentService
+            description: ListAttachments returns READY attachments (own attachments by default; all when site admin sets all_authors).
+            operationId: AttachmentService_ListAttachments
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+                - name: allAuthors
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListAttachmentsResponse'
+    /v1/blog/studio/attachments/{attachment}:
+        get:
+            tags:
+                - AttachmentService
+            description: GetAttachment returns one attachment when the caller can manage it.
+            operationId: AttachmentService_GetAttachment
+            parameters:
+                - name: attachment
+                  in: path
+                  description: The attachment id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Attachment'
+        delete:
+            tags:
+                - AttachmentService
+            description: DeleteAttachment deletes the object from S3 and removes the attachment metadata and ownership tuple.
+            operationId: AttachmentService_DeleteAttachment
+            parameters:
+                - name: attachment
+                  in: path
+                  description: The attachment id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+    /v1/blog/studio/attachments/{attachment}:complete:
+        post:
+            tags:
+                - AttachmentService
+            description: CompleteAttachmentUpload verifies the uploaded S3 object via HeadObject and marks the attachment READY.
+            operationId: AttachmentService_CompleteAttachmentUpload
+            parameters:
+                - name: attachment
+                  in: path
+                  description: The attachment id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CompleteAttachmentUploadRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Attachment'
+    /v1/blog/studio/attachments:createUploadTicket:
+        post:
+            tags:
+                - AttachmentService
+            description: CreateUploadTicket creates an UPLOADING attachment record and returns a presigned S3 PUT URL.
+            operationId: AttachmentService_CreateUploadTicket
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/CreateUploadTicketRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/CreateUploadTicketResponse'
     /v1/blog/studio/categories:
         get:
             tags:
@@ -417,6 +602,390 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Category'
+    /v1/blog/studio/friendLinks:
+        get:
+            tags:
+                - LinkService
+            description: ListFriendLinks lists friend link cards in studio.
+            operationId: LinkService_ListFriendLinks
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListFriendLinksResponse'
+        post:
+            tags:
+                - LinkService
+            description: CreateFriendLink creates a friend link card inside a group.
+            operationId: LinkService_CreateFriendLink
+            parameters:
+                - name: friendLinkId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FriendLink'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FriendLink'
+    /v1/blog/studio/friendLinks/{friendLink}:
+        get:
+            tags:
+                - LinkService
+            description: GetFriendLink returns one friend link card by canonical resource name.
+            operationId: LinkService_GetFriendLink
+            parameters:
+                - name: friendLink
+                  in: path
+                  description: The friendLink id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FriendLink'
+        delete:
+            tags:
+                - LinkService
+            description: DeleteFriendLink deletes a friend link card.
+            operationId: LinkService_DeleteFriendLink
+            parameters:
+                - name: friendLink
+                  in: path
+                  description: The friendLink id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - LinkService
+            description: UpdateFriendLink updates mutable fields on a friend link card.
+            operationId: LinkService_UpdateFriendLink
+            parameters:
+                - name: friendLink
+                  in: path
+                  description: The friendLink id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FriendLink'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/FriendLink'
+    /v1/blog/studio/linkGroups:
+        get:
+            tags:
+                - LinkService
+            description: ListLinkGroups lists friend link groups in studio.
+            operationId: LinkService_ListLinkGroups
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListLinkGroupsResponse'
+        post:
+            tags:
+                - LinkService
+            description: CreateLinkGroup creates a friend link group (site admin only).
+            operationId: LinkService_CreateLinkGroup
+            parameters:
+                - name: linkGroupId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LinkGroup'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkGroup'
+    /v1/blog/studio/linkGroups/{linkGroup}:
+        get:
+            tags:
+                - LinkService
+            description: GetLinkGroup returns one friend link group by canonical resource name.
+            operationId: LinkService_GetLinkGroup
+            parameters:
+                - name: linkGroup
+                  in: path
+                  description: The linkGroup id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkGroup'
+        delete:
+            tags:
+                - LinkService
+            description: DeleteLinkGroup deletes an empty friend link group.
+            operationId: LinkService_DeleteLinkGroup
+            parameters:
+                - name: linkGroup
+                  in: path
+                  description: The linkGroup id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - LinkService
+            description: UpdateLinkGroup updates a friend link group.
+            operationId: LinkService_UpdateLinkGroup
+            parameters:
+                - name: linkGroup
+                  in: path
+                  description: The linkGroup id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/LinkGroup'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LinkGroup'
+    /v1/blog/studio/pages:
+        get:
+            tags:
+                - PageService
+            description: ListPages lists standalone pages in studio.
+            operationId: PageService_ListPages
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPagesResponse'
+        post:
+            tags:
+                - PageService
+            description: CreatePage creates a standalone page (site admin only).
+            operationId: PageService_CreatePage
+            parameters:
+                - name: pageId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Page'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Page'
+    /v1/blog/studio/pages/{page}:
+        get:
+            tags:
+                - PageService
+            description: GetPage returns one standalone page by canonical resource name.
+            operationId: PageService_GetPage
+            parameters:
+                - name: page
+                  in: path
+                  description: The page id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Page'
+        delete:
+            tags:
+                - PageService
+            description: DeletePage deletes a standalone page.
+            operationId: PageService_DeletePage
+            parameters:
+                - name: page
+                  in: path
+                  description: The page id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - PageService
+            description: UpdatePage updates mutable fields on a standalone page.
+            operationId: PageService_UpdatePage
+            parameters:
+                - name: page
+                  in: path
+                  description: The page id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Page'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Page'
     /v1/blog/studio/posts:
         get:
             tags:
@@ -909,6 +1478,61 @@ components:
                     items:
                         $ref: '#/components/schemas/PostSummary'
             description: ArchiveYearGroup groups published post summaries under a calendar year.
+        Attachment:
+            type: object
+            properties:
+                name:
+                    type: string
+                attachmentId:
+                    readOnly: true
+                    type: string
+                filename:
+                    readOnly: true
+                    type: string
+                mimeType:
+                    readOnly: true
+                    type: string
+                kind:
+                    readOnly: true
+                    enum:
+                        - ATTACHMENT_KIND_UNSPECIFIED
+                        - ATTACHMENT_KIND_IMAGE
+                        - ATTACHMENT_KIND_MEDIA
+                        - ATTACHMENT_KIND_FILE
+                    type: string
+                    format: enum
+                sizeBytes:
+                    readOnly: true
+                    type: string
+                objectKey:
+                    readOnly: true
+                    type: string
+                url:
+                    readOnly: true
+                    type: string
+                status:
+                    readOnly: true
+                    enum:
+                        - ATTACHMENT_STATUS_UNSPECIFIED
+                        - ATTACHMENT_STATUS_UPLOADING
+                        - ATTACHMENT_STATUS_READY
+                    type: string
+                    format: enum
+                owner:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/Author'
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Attachment represents a studio-uploaded asset stored in S3-compatible object storage.
         Author:
             type: object
             properties:
@@ -962,11 +1586,102 @@ components:
                     type: string
                     format: date-time
             description: Category is a shared site-level post classification resource.
+        CompleteAttachmentUploadRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+        CreateUploadTicketRequest:
+            type: object
+            properties:
+                filename:
+                    type: string
+                mimeType:
+                    type: string
+                sizeBytes:
+                    type: string
+        CreateUploadTicketResponse:
+            type: object
+            properties:
+                attachment:
+                    $ref: '#/components/schemas/Attachment'
+                uploadUrl:
+                    type: string
+                uploadHeaders:
+                    type: object
+                    additionalProperties:
+                        type: string
+                expireTime:
+                    type: string
+                    format: date-time
+        FriendLink:
+            required:
+                - group
+                - title
+                - siteUri
+            type: object
+            properties:
+                name:
+                    type: string
+                friendLinkId:
+                    readOnly: true
+                    type: string
+                group:
+                    type: string
+                author:
+                    type: string
+                sitenick:
+                    type: string
+                title:
+                    type: string
+                description:
+                    type: string
+                siteUri:
+                    type: string
+                feedUri:
+                    type: string
+                iconUri:
+                    type: string
+                avatarUri:
+                    type: string
+                archs:
+                    type: array
+                    items:
+                        type: string
+                establishedDate:
+                    type: string
+                comment:
+                    type: string
+                errorNote:
+                    type: string
+                sortOrder:
+                    type: integer
+                    format: int32
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: FriendLink represents one curated external blog/site card inside a LinkGroup.
         GetPublicAuthorResponse:
             type: object
             properties:
                 author:
                     $ref: '#/components/schemas/Author'
+        GetPublicPageResponse:
+            type: object
+            properties:
+                page:
+                    $ref: '#/components/schemas/Page'
+                redirected:
+                    type: boolean
         GetPublicPostResponse:
             type: object
             properties:
@@ -990,6 +1705,11 @@ components:
                     type: string
                 tagCount:
                     type: string
+                totalWordCount:
+                    type: string
+                establishedTime:
+                    type: string
+                    format: date-time
         GetSessionResponse:
             type: object
             properties:
@@ -1005,6 +1725,39 @@ components:
                     format: enum
                 profile:
                     $ref: '#/components/schemas/Profile'
+        LinkGroup:
+            required:
+                - title
+            type: object
+            properties:
+                name:
+                    type: string
+                linkGroupId:
+                    readOnly: true
+                    type: string
+                title:
+                    type: string
+                description:
+                    type: string
+                sortOrder:
+                    type: integer
+                    format: int32
+                randomInGroup:
+                    type: boolean
+                linkCount:
+                    readOnly: true
+                    type: string
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: LinkGroup organizes friend links into ordered sections on /links.
         ListArchivesResponse:
             type: object
             properties:
@@ -1014,6 +1767,17 @@ components:
                         $ref: '#/components/schemas/ArchiveYearGroup'
                 totalSize:
                     type: string
+        ListAttachmentsResponse:
+            type: object
+            properties:
+                attachments:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Attachment'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
         ListCategoriesResponse:
             type: object
             properties:
@@ -1021,6 +1785,39 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Category'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+        ListFriendLinksResponse:
+            type: object
+            properties:
+                friendLinks:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/FriendLink'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+        ListLinkGroupsResponse:
+            type: object
+            properties:
+                linkGroups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LinkGroup'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+        ListPagesResponse:
+            type: object
+            properties:
+                pages:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Page'
                 nextPageToken:
                     type: string
                 totalSize:
@@ -1050,6 +1847,22 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/Category'
+        ListPublicLinksResponse:
+            type: object
+            properties:
+                groups:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PublicLinkGroup'
+                myFeed:
+                    $ref: '#/components/schemas/FriendLink'
+        ListPublicNavPagesResponse:
+            type: object
+            properties:
+                items:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/NavPageItem'
         ListPublicPostsResponse:
             type: object
             properties:
@@ -1065,6 +1878,10 @@ components:
                 pageSize:
                     type: integer
                     format: int32
+                pinnedPosts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PostSummary'
         ListPublicTagsResponse:
             type: object
             properties:
@@ -1096,6 +1913,82 @@ components:
         LogoutResponse:
             type: object
             properties: {}
+        NavPageItem:
+            type: object
+            properties:
+                slug:
+                    type: string
+                title:
+                    type: string
+                icon:
+                    type: string
+                sortOrder:
+                    type: integer
+                    format: int32
+            description: NavPageItem is a lightweight published standalone page entry rendered in reader navigation.
+        Page:
+            required:
+                - slug
+                - title
+            type: object
+            properties:
+                name:
+                    type: string
+                pageId:
+                    readOnly: true
+                    type: string
+                slug:
+                    type: string
+                previousSlugs:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                title:
+                    type: string
+                summary:
+                    type: string
+                coverUri:
+                    type: string
+                icon:
+                    type: string
+                contentMarkdown:
+                    type: string
+                readingTimeMinutes:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                wordCount:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                showInNav:
+                    type: boolean
+                sortOrder:
+                    type: integer
+                    format: int32
+                status:
+                    enum:
+                        - PAGE_STATUS_UNSPECIFIED
+                        - PAGE_STATUS_DRAFT
+                        - PAGE_STATUS_PUBLISHED
+                    type: string
+                    format: enum
+                etag:
+                    type: string
+                publishTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Page represents a standalone Markdown/MDC page served at root path /:slug (or /links guide tab).
         Post:
             required:
                 - title
@@ -1249,6 +2142,16 @@ components:
                     type: string
                     format: date-time
             description: Profile pairs OIDC upstream defaults with blog-scoped persona overrides for a user.
+        PublicLinkGroup:
+            type: object
+            properties:
+                group:
+                    $ref: '#/components/schemas/LinkGroup'
+                entries:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/FriendLink'
+            description: PublicLinkGroup bundles a LinkGroup with its ordered FriendLink entries for public rendering.
         PublishPostRequest:
             required:
                 - name
@@ -1489,10 +2392,16 @@ components:
                     type: string
             description: UserProfile contains the OIDC standard profile fields supported by IAM.
 tags:
+    - name: AttachmentService
+      description: AttachmentService manages presigned browser uploads and flat studio attachment listings.
     - name: AuthService
       description: AuthService manages local blog browser sessions.
     - name: CategoryService
       description: CategoryService manages studio categories and public category listings.
+    - name: LinkService
+      description: LinkService manages structured friend link groups and cards for studio admins and public /links.
+    - name: PageService
+      description: PageService manages standalone pages for studio admins and public reader routes.
     - name: PostService
       description: PostService manages studio article lifecycle, search indexing, and public reading feeds.
     - name: ProfileService

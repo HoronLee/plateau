@@ -1,0 +1,174 @@
+syntax = "proto3";
+
+package plateau.blog.attachment.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/blog/profile/v1/profile.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1;blogattachmentv1";
+
+// AttachmentErrorReason classifies domain failures returned by AttachmentService.
+enum AttachmentErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  ATTACHMENT_ERROR_REASON_UNSPECIFIED = 0;
+  ATTACHMENT_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  ATTACHMENT_ERROR_REASON_UPLOAD_NOT_COMPLETED = 2 [(servora.errors.v1.code) = 409];
+  ATTACHMENT_ERROR_REASON_FILE_TOO_LARGE = 3 [(servora.errors.v1.code) = 413];
+  ATTACHMENT_ERROR_REASON_ETAG_MISMATCH = 4 [(servora.errors.v1.code) = 409];
+  ATTACHMENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE = 5 [(servora.errors.v1.code) = 503];
+}
+
+// AttachmentKind groups uploaded assets into lightweight studio tabs and Markdown snippet templates.
+enum AttachmentKind {
+  ATTACHMENT_KIND_UNSPECIFIED = 0;
+  ATTACHMENT_KIND_IMAGE = 1;
+  ATTACHMENT_KIND_MEDIA = 2;
+  ATTACHMENT_KIND_FILE = 3;
+}
+
+// AttachmentStatus tracks direct-to-object-storage upload completion.
+enum AttachmentStatus {
+  ATTACHMENT_STATUS_UNSPECIFIED = 0;
+  ATTACHMENT_STATUS_UPLOADING = 1;
+  ATTACHMENT_STATUS_READY = 2;
+}
+
+// Attachment represents a studio-uploaded asset stored in S3-compatible object storage.
+message Attachment {
+  option (google.api.resource) = {
+    type: "blog.plateau.dev/Attachment"
+    pattern: "attachments/{attachment}"
+    singular: "attachment"
+    plural: "attachments"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string attachment_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string filename = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string mime_type = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  AttachmentKind kind = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 size_bytes = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string object_key = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string url = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  AttachmentStatus status = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  plateau.blog.profile.v1.Author owner = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 11;
+  google.protobuf.Timestamp create_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// AttachmentService manages presigned browser uploads and flat studio attachment listings.
+service AttachmentService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {
+    mode: AUTHZ_MODE_REQUIRED
+    action: "author"
+    resource_type: "blog"
+    resource_id: "default"
+  };
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreateUploadTicket creates an UPLOADING attachment record and returns a presigned S3 PUT URL.
+  rpc CreateUploadTicket(CreateUploadTicketRequest) returns (CreateUploadTicketResponse) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/attachments:createUploadTicket"
+      body: "*"
+    };
+  }
+
+  // CompleteAttachmentUpload verifies the uploaded S3 object via HeadObject and marks the attachment READY.
+  rpc CompleteAttachmentUpload(CompleteAttachmentUploadRequest) returns (Attachment) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/{name=attachments/*}:complete"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+  }
+
+  // GetAttachment returns one attachment when the caller can manage it.
+  rpc GetAttachment(GetAttachmentRequest) returns (Attachment) {
+    option (google.api.http) = {get: "/v1/blog/studio/{name=attachments/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ListAttachments returns READY attachments (own attachments by default; all when site admin sets all_authors).
+  rpc ListAttachments(ListAttachmentsRequest) returns (ListAttachmentsResponse) {
+    option (google.api.http) = {get: "/v1/blog/studio/attachments"};
+    option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // DeleteAttachment deletes the object from S3 and removes the attachment metadata and ownership tuple.
+  rpc DeleteAttachment(DeleteAttachmentRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/blog/studio/{name=attachments/*}"};
+    option (google.api.method_signature) = "name";
+  }
+}
+
+message CreateUploadTicketRequest {
+  string filename = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 255
+  }];
+  string mime_type = 2 [(buf.validate.field).string.max_len = 255];
+  int64 size_bytes = 3 [(buf.validate.field).int64.gte = 0];
+}
+
+message CreateUploadTicketResponse {
+  Attachment attachment = 1;
+  string upload_url = 2;
+  map<string, string> upload_headers = 3;
+  google.protobuf.Timestamp expire_time = 4;
+}
+
+message CompleteAttachmentUploadRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Attachment"}
+  ];
+}
+
+message GetAttachmentRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Attachment"}
+  ];
+}
+
+message ListAttachmentsRequest {
+  int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 5 [(google.api.field_behavior) = OPTIONAL];
+  bool all_authors = 6 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListAttachmentsResponse {
+  repeated Attachment attachments = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+message DeleteAttachmentRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Attachment"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}

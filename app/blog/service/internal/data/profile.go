@@ -99,6 +99,28 @@ func projectAuthor(row *entmodel.Profile, postCount int64) *blogprofilev1.Author
 	}
 }
 
+func loadAuthorsByIDs(ctx context.Context, client *entmodel.Client, ownerIDs []string) (map[string]*blogprofilev1.Author, error) {
+	authors := make(map[string]*blogprofilev1.Author, len(ownerIDs))
+	if len(ownerIDs) == 0 {
+		return authors, nil
+	}
+	profRows, err := client.Profile.Query().Where(profile.IDIn(ownerIDs...)).All(ctx)
+	if err != nil {
+		return nil, err
+	}
+	for _, p := range profRows {
+		authors[p.ID] = projectAuthor(p, 0)
+	}
+	return authors, nil
+}
+
+func resolveOwnerAuthor(authors map[string]*blogprofilev1.Author, ownerID string) *blogprofilev1.Author {
+	if owner := authors[ownerID]; owner != nil {
+		return owner
+	}
+	return &blogprofilev1.Author{UserId: ownerID, DisplayName: ownerID}
+}
+
 func publishedCountsByOwner(ctx context.Context, client *entmodel.Client) (map[string]int64, error) {
 	rows, err := client.Post.Query().
 		Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil()).

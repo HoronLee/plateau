@@ -12,10 +12,18 @@ import (
 // Tx is a transactional client that is created by calling Client.Tx().
 type Tx struct {
 	config
+	// Attachment is the client for interacting with the Attachment builders.
+	Attachment *AttachmentClient
 	// Category is the client for interacting with the Category builders.
 	Category *CategoryClient
+	// FriendLink is the client for interacting with the FriendLink builders.
+	FriendLink *FriendLinkClient
 	// HTTPSession is the client for interacting with the HTTPSession builders.
 	HTTPSession *HTTPSessionClient
+	// LinkGroup is the client for interacting with the LinkGroup builders.
+	LinkGroup *LinkGroupClient
+	// Page is the client for interacting with the Page builders.
+	Page *PageClient
 	// Post is the client for interacting with the Post builders.
 	Post *PostClient
 	// PostTag is the client for interacting with the PostTag builders.
@@ -157,8 +165,12 @@ func (tx *Tx) Client() *Client {
 }
 
 func (tx *Tx) init() {
+	tx.Attachment = NewAttachmentClient(tx.config)
 	tx.Category = NewCategoryClient(tx.config)
+	tx.FriendLink = NewFriendLinkClient(tx.config)
 	tx.HTTPSession = NewHTTPSessionClient(tx.config)
+	tx.LinkGroup = NewLinkGroupClient(tx.config)
+	tx.Page = NewPageClient(tx.config)
 	tx.Post = NewPostClient(tx.config)
 	tx.PostTag = NewPostTagClient(tx.config)
 	tx.Profile = NewProfileClient(tx.config)
@@ -173,7 +185,7 @@ func (tx *Tx) init() {
 // of them in order to commit or rollback the transaction.
 //
 // If a closed transaction is embedded in one of the generated entities, and the entity
-// applies a query, for example: Category.QueryXXX(), the query will be executed
+// applies a query, for example: Attachment.QueryXXX(), the query will be executed
 // through the driver which created this transaction.
 //
 // Note that txDriver is not goroutine safe.

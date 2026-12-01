@@ -3,6 +3,7 @@
 
 // Blog configures service-owned runtime settings for app/blog.
 export type Blog = {
+  maxUploadBytes?: string;
   siteId?: string;
 };
 

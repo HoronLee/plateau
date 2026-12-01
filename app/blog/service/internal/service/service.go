@@ -4,6 +4,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
@@ -20,7 +21,21 @@ var ProviderSet = wire.NewSet(
 	NewCategoryService,
 	NewTagService,
 	NewPostService,
+	NewAttachmentService,
+	NewPageService,
+	NewLinkService,
 )
+
+func resolveResourceID(explicit string) (string, error) {
+	if id := strings.TrimSpace(explicit); id != "" {
+		return id, nil
+	}
+	id, err := biz.NewID()
+	if err != nil {
+		return "", kerrors.InternalServer("ID_GENERATION_FAILED", "failed to generate resource ID").WithCause(err)
+	}
+	return id, nil
+}
 
 func requireHumanActor(ctx context.Context) (security.Actor, error) {
 	actor, ok := security.ActorFrom(ctx)

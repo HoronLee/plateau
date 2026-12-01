@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
@@ -41,13 +40,9 @@ func (s *CategoryService) CreateCategory(ctx context.Context, req *blogcategoryv
 	if req.GetCategory() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "category is required")
 	}
-	id := strings.TrimSpace(req.GetCategoryId())
-	if id == "" {
-		var err error
-		id, err = biz.NewID()
-		if err != nil {
-			return nil, kerrors.InternalServer("ID_GENERATION_FAILED", "failed to generate category ID").WithCause(err)
-		}
+	id, err := resolveResourceID(req.GetCategoryId())
+	if err != nil {
+		return nil, err
 	}
 	name := blogcategoryv1.NewCategoryName(id)
 	if err := name.Validate(); err != nil {

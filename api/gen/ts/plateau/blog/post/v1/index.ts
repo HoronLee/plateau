@@ -325,17 +325,20 @@ export type RebuildPostIndexResponse = {
 };
 
 export type ListPublicPostsRequest = {
+  ascending?: boolean;
   authorSlug?: string;
   categorySlug?: string;
   page?: number;
   pageSize?: number;
   pinnedFirst?: boolean;
+  sortBy?: string;
   tagSlug?: string;
 };
 
 export type ListPublicPostsResponse = {
   page?: number;
   pageSize?: number;
+  pinnedPosts?: PostSummary[];
   posts?: PostSummary[];
   totalSize?: string;
 };
@@ -353,7 +356,9 @@ export type GetPublicPostResponse = {
 };
 
 export type ListArchivesRequest = {
+  ascending?: boolean;
   categorySlug?: string;
+  sortBy?: string;
   tagSlug?: string;
 };
 
@@ -611,6 +616,16 @@ export function createPostServiceClient(
           `pinnedFirst=${encodeURIComponent(request.pinnedFirst.toString())}`,
         );
       }
+      if (request.sortBy !== undefined && request.sortBy !== null) {
+        queryParams.push(
+          `sortBy=${encodeURIComponent(request.sortBy.toString())}`,
+        );
+      }
+      if (request.ascending !== undefined && request.ascending !== null) {
+        queryParams.push(
+          `ascending=${encodeURIComponent(request.ascending.toString())}`,
+        );
+      }
       let uri = path;
       if (queryParams.length > 0) {
         uri += `?${queryParams.join('&')}`;
@@ -643,6 +658,16 @@ export function createPostServiceClient(
       if (request.tagSlug !== undefined && request.tagSlug !== null) {
         queryParams.push(
           `tagSlug=${encodeURIComponent(request.tagSlug.toString())}`,
+        );
+      }
+      if (request.sortBy !== undefined && request.sortBy !== null) {
+        queryParams.push(
+          `sortBy=${encodeURIComponent(request.sortBy.toString())}`,
+        );
+      }
+      if (request.ascending !== undefined && request.ascending !== null) {
+        queryParams.push(
+          `ascending=${encodeURIComponent(request.ascending.toString())}`,
         );
       }
       let uri = path;

@@ -11,4 +11,5 @@ message Blog {
   option (servora.conf.v1.section) = true;
 
   optional string site_id = 1 [(servora.conf.v1.field) = {default: "default"}];
+  optional int64 max_upload_bytes = 2 [(servora.conf.v1.field) = {default: "209715200"}];
 }

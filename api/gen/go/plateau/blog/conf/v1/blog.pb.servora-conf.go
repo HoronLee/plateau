@@ -12,5 +12,9 @@ func (m *Blog) Apply() error {
 		value := "default"
 		m.SiteId = &value
 	}
+	if m.MaxUploadBytes == nil {
+		value := int64(209715200)
+		m.MaxUploadBytes = &value
+	}
 	return nil
 }

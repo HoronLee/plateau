@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { callWithNuxt } from '#app'
 import type { TocItem } from '~/utils/markdown'
-import { formatDate, formatNumber } from '~/utils/format'
 
 const nuxtApp = useNuxtApp()
 const ssrEvent = import.meta.server ? useRequestEvent() : undefined
@@ -104,100 +103,28 @@ if (!detail.value?.post && ssrEvent) {
 
 <template>
   <div v-if="post" class="post-detail-page">
-    <header class="post-header" :class="{ 'has-cover': Boolean(post.coverUri) }">
-      <img v-if="post.coverUri" :src="post.coverUri" :alt="post.title || ''" class="post-cover">
-      <div class="post-meta-bar">
-        <span v-if="post.publishTime">
-          <BlogIcon name="tabler:calendar" />
-          {{ formatDate(post.publishTime) }}
-        </span>
-        <NuxtLink
-          v-if="post.categoryDetail?.slug"
-          :to="`/categories/${post.categoryDetail.slug}`"
-          class="post-meta-link"
-        >
-          <BlogIcon name="tabler:folder" />
-          {{ post.categoryDetail.displayName }}
-        </NuxtLink>
-        <span v-if="post.wordCount">
-          <BlogIcon name="tabler:pilcrow" />
-          {{ formatNumber(post.wordCount) }} 字 · 约 {{ post.readingTimeMinutes || 1 }} 分钟阅读
-        </span>
-      </div>
+    <PostHeader
+      :title="post.title"
+      :summary="post.summary"
+      :cover-uri="post.coverUri"
+      :publish-time="post.publishTime"
+      :update-time="post.updateTime"
+      :category="post.categoryDetail"
+      :word-count="post.wordCount"
+      :reading-time-minutes="post.readingTimeMinutes"
+      :canonical-url="canonicalUrl"
+      :site-title="siteBundle?.site?.title"
+    />
 
-      <h1 class="post-title text-creative">
-        {{ post.title }}
-      </h1>
-    </header>
-
-    <div v-if="post.summary" class="post-excerpt card">
+    <div v-if="post.summary" class="post-excerpt">
       <BlogIcon name="tabler:sparkles" class="excerpt-icon" />
       <p>{{ post.summary }}</p>
     </div>
 
-    <details v-if="activeToc.length" class="mobile-toc card hide-above-tablet">
-      <summary>
-        <BlogIcon name="tabler:list-tree" />
-        <span>文章目录</span>
-      </summary>
-      <ol>
-        <li v-for="item in activeToc" :key="item.id">
-          <a :href="`#${item.id}`">{{ item.text }}</a>
-        </li>
-      </ol>
-    </details>
-
     <BlogMarkdown :content="post.contentMarkdown" @toc="handleTocUpdate" />
 
-    <footer class="post-footer">
-      <div v-if="post.tagDetails?.length" class="post-tags">
-        <NuxtLink
-          v-for="tag in post.tagDetails"
-          :key="tag.tagId || tag.slug"
-          :to="`/tags/${tag.slug}`"
-          class="pill-badge"
-        >
-          #{{ tag.displayName }}
-        </NuxtLink>
-      </div>
-
-      <NuxtLink
-        v-if="post.owner?.slug"
-        :to="`/authors/${post.owner.slug}`"
-        class="author-card card upraise"
-      >
-        <img v-if="post.owner.avatarUri" :src="post.owner.avatarUri" :alt="post.owner.displayName || ''" class="author-avatar">
-        <div v-else class="author-avatar author-placeholder">
-          {{ (post.owner.displayName || 'A').slice(0, 1).toUpperCase() }}
-        </div>
-        <div class="author-info">
-          <div class="author-name text-creative">{{ post.owner.displayName }}</div>
-          <div v-if="post.owner.bio" class="author-bio">{{ post.owner.bio }}</div>
-        </div>
-        <BlogIcon name="tabler:chevron-right" class="author-arrow" />
-      </NuxtLink>
-
-      <nav v-if="detail?.previousPost || detail?.nextPost" class="surround-nav" aria-label="相邻文章">
-        <NuxtLink
-          v-if="detail?.previousPost?.slug"
-          :to="`/posts/${detail.previousPost.slug}`"
-          class="surround-card card upraise"
-        >
-          <span class="surround-hint">← 上一篇</span>
-          <span class="surround-title">{{ detail.previousPost.title }}</span>
-        </NuxtLink>
-        <div v-else />
-
-        <NuxtLink
-          v-if="detail?.nextPost?.slug"
-          :to="`/posts/${detail.nextPost.slug}`"
-          class="surround-card card upraise is-next"
-        >
-          <span class="surround-hint">下一篇 →</span>
-          <span class="surround-title">{{ detail.nextPost.title }}</span>
-        </NuxtLink>
-      </nav>
-    </footer>
+    <PostFooter :tags="post.tagDetails" :owner="post.owner" />
+    <PostSurround :previous-post="detail?.previousPost" :next-post="detail?.nextPost" />
   </div>
 
   <div v-else class="not-found-card card">
@@ -211,195 +138,23 @@ if (!detail.value?.post && ssrEvent) {
 </template>
 
 <style scoped>
-.post-header {
-  position: relative;
-  overflow: hidden;
-  display: flex;
-  flex-direction: column;
-  justify-content: space-between;
-  gap: 1.25rem;
-  margin: 0.5rem 0.75rem 1rem;
-  padding: 1.25rem 1.4rem;
-  border: 1px solid var(--c-border);
-  border-radius: 1rem;
-  background-color: var(--c-bg-2);
-  color: var(--c-text);
-}
-
-.post-header.has-cover {
-  min-height: 15.5rem;
-  color: #fff;
-}
-
-.post-cover {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  filter: brightness(0.62);
-}
-
-.post-meta-bar {
-  position: relative;
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.5rem 1.2rem;
-  font-size: 0.82rem;
-  opacity: 0.92;
-  z-index: 1;
-}
-
-.post-meta-bar > * {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.3rem;
-}
-
-.post-meta-link:hover {
-  text-decoration: underline;
-}
-
-.post-title {
-  position: relative;
-  font-size: 1.68rem;
-  line-height: 1.3;
-  z-index: 1;
-}
-
-.post-header.has-cover .post-title {
-  text-shadow: var(--text-shadow-black);
-}
-
 .post-excerpt {
   display: flex;
   align-items: flex-start;
-  gap: 0.65rem;
-  margin: 0 1rem 1rem;
-  padding: 0.8rem 1rem;
+  gap: 0.55rem;
+  margin: 0.85rem 1rem 0.5rem;
+  padding: 0.75rem 0.95rem;
+  border: 1px solid var(--c-border);
+  border-radius: 0.7rem;
   background-color: var(--c-bg-2);
-  font-size: 0.9rem;
+  font-size: 0.88rem;
   color: var(--c-text-2);
 }
 
 .excerpt-icon {
   flex-shrink: 0;
-  margin-top: 0.2rem;
+  margin-top: 0.18rem;
   color: var(--c-primary);
-}
-
-.mobile-toc {
-  margin: 0 1rem 1rem;
-  padding: 0.65rem 0.95rem;
-  font-size: 0.88rem;
-}
-
-.mobile-toc summary {
-  display: flex;
-  align-items: center;
-  gap: 0.4rem;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.mobile-toc ol {
-  margin-top: 0.5rem;
-  padding-inline-start: 1.2rem;
-  display: grid;
-  gap: 0.25rem;
-}
-
-.post-footer {
-  display: grid;
-  gap: 1.25rem;
-  margin: 2rem 1rem 1rem;
-  padding-top: 1.25rem;
-  border-top: 1px solid var(--c-border);
-}
-
-.post-tags {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 0.45rem;
-}
-
-.author-card {
-  display: flex;
-  align-items: center;
-  gap: 0.9rem;
-  padding: 0.95rem 1.15rem;
-}
-
-.author-avatar {
-  flex-shrink: 0;
-  width: 3rem;
-  height: 3rem;
-  border-radius: 50%;
-  object-fit: cover;
-}
-
-.author-placeholder {
-  display: grid;
-  place-items: center;
-  background: linear-gradient(135deg, var(--c-primary), var(--c-accent));
-  font-weight: 700;
-  color: #fff;
-}
-
-.author-info {
-  flex: 1;
-  min-width: 0;
-}
-
-.author-name {
-  font-size: 1rem;
-  color: var(--c-text);
-}
-
-.author-bio {
-  margin-top: 0.15rem;
-  font-size: 0.82rem;
-  color: var(--c-text-2);
-}
-
-.author-arrow {
-  color: var(--c-text-3);
-}
-
-.surround-nav {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 0.85rem;
-}
-
-@media (max-width: 600px) {
-  .surround-nav {
-    grid-template-columns: 1fr;
-  }
-}
-
-.surround-card {
-  display: grid;
-  gap: 0.25rem;
-  padding: 0.85rem 1rem;
-}
-
-.surround-card.is-next {
-  text-align: right;
-}
-
-.surround-hint {
-  font-size: 0.76rem;
-  color: var(--c-text-3);
-}
-
-.surround-title {
-  overflow: hidden;
-  font-weight: 600;
-  font-size: 0.92rem;
-  color: var(--c-text);
-  white-space: nowrap;
-  text-overflow: ellipsis;
 }
 
 .not-found-card {

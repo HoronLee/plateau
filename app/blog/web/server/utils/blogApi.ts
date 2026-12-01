@@ -1,8 +1,11 @@
 import type { H3Event } from 'h3'
 import { getHeader } from 'h3'
 import { createHttpClient, createTransport } from '@servora/plateau-utils/client'
+import { createAttachmentServiceClient } from '@plateau/api/plateau/blog/attachment/v1'
 import { createAuthServiceClient } from '@plateau/api/plateau/blog/auth/v1'
 import { createCategoryServiceClient } from '@plateau/api/plateau/blog/category/v1'
+import { createLinkServiceClient } from '@plateau/api/plateau/blog/link/v1'
+import { createPageServiceClient } from '@plateau/api/plateau/blog/page/v1'
 import { createPostServiceClient } from '@plateau/api/plateau/blog/post/v1'
 import { createProfileServiceClient } from '@plateau/api/plateau/blog/profile/v1'
 import { createSiteServiceClient } from '@plateau/api/plateau/blog/site/v1'
@@ -28,5 +31,8 @@ export function createServerBlogClients(event: H3Event) {
     category: createCategoryServiceClient(transport),
     tag: createTagServiceClient(transport),
     post: createPostServiceClient(transport),
+    attachment: createAttachmentServiceClient(transport),
+    page: createPageServiceClient(transport),
+    link: createLinkServiceClient(transport),
   }
 }

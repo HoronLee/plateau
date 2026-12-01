@@ -4,8 +4,11 @@ import (
 	"fmt"
 	"log/slog"
 
+	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
+	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
+	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
@@ -40,6 +43,9 @@ func NewHTTPServer(
 	categorySvc *service.CategoryService,
 	tagSvc *service.TagService,
 	postSvc *service.PostService,
+	attachmentSvc *service.AttachmentService,
+	pageSvc *service.PageService,
+	linkSvc *service.LinkService,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
 	// Scope SCS LoadAndSave strictly to /v1/blog/auth/ and /v1/blog/studio/ so public reader traffic stays zero-session-IO.
@@ -63,6 +69,9 @@ func NewHTTPServer(
 				blogcategoryv1.AuthnRules,
 				blogtagv1.AuthnRules,
 				blogpostv1.AuthnRules,
+				blogattachmentv1.AuthnRules,
+				blogpagev1.AuthnRules,
+				bloglinkv1.AuthnRules,
 			)),
 			audit.Server(auditor, security.WithRulesFuncs(
 				blogauthv1.AuditRules,
@@ -71,6 +80,9 @@ func NewHTTPServer(
 				blogcategoryv1.AuditRules,
 				blogtagv1.AuditRules,
 				blogpostv1.AuditRules,
+				blogattachmentv1.AuditRules,
+				blogpagev1.AuditRules,
+				bloglinkv1.AuditRules,
 			)),
 			openfga.Server(authorizer, security.WithRulesFuncs(
 				blogauthv1.AuthzRules,
@@ -79,6 +91,9 @@ func NewHTTPServer(
 				blogcategoryv1.AuthzRules,
 				blogtagv1.AuthzRules,
 				blogpostv1.AuthzRules,
+				blogattachmentv1.AuthzRules,
+				blogpagev1.AuthzRules,
+				bloglinkv1.AuthzRules,
 			)),
 		),
 		svrhttp.WithHealthCheck(health.NewHandler()),
@@ -90,6 +105,9 @@ func NewHTTPServer(
 			blogcategoryv1.RegisterCategoryServiceHTTPServer(s, categorySvc)
 			blogtagv1.RegisterTagServiceHTTPServer(s, tagSvc)
 			blogpostv1.RegisterPostServiceHTTPServer(s, postSvc)
+			blogattachmentv1.RegisterAttachmentServiceHTTPServer(s, attachmentSvc)
+			blogpagev1.RegisterPageServiceHTTPServer(s, pageSvc)
+			bloglinkv1.RegisterLinkServiceHTTPServer(s, linkSvc)
 		}),
 	)
 }

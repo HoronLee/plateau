@@ -1,3 +1,12 @@
+:root {
+  --max-bezier-to-full: cubic-bezier(0.22, 1, 0.36, 1);
+  --max-bezier-to-collapse: cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.round-cobblestone {
+  border-radius: 50% 42% 48% 52% / 44% 52% 46% 56%;
+}
+
 .card {
   contain: paint;
   display: block;

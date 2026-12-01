@@ -174,18 +174,36 @@ func (r *siteRepo) UpdateSite(ctx context.Context, siteID string, prepared *core
 	return r.mapper.ToDTO(updated), nil
 }
 
-func (r *siteRepo) CountPublicStats(ctx context.Context) (int64, int64, int64, error) {
-	posts, err := r.ent.Post.Query().Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil()).Count(ctx)
+func (r *siteRepo) CountPublicStats(ctx context.Context) (biz.PublicSiteStats, error) {
+	rows, err := r.ent.Post.Query().
+		Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil()).
+		Select(post.FieldWordCount, post.FieldPublishTime, post.FieldCreateTime).
+		All(ctx)
 	if err != nil {
-		return 0, 0, 0, err
+		return biz.PublicSiteStats{}, err
+	}
+	var stats biz.PublicSiteStats
+	stats.Posts = int64(len(rows))
+	for _, row := range rows {
+		stats.TotalWordCount += int64(row.WordCount)
+		ts := row.CreateTime
+		if row.PublishTime != nil {
+			ts = *row.PublishTime
+		}
+		if stats.EstablishedTime == nil || ts.Before(*stats.EstablishedTime) {
+			earliest := ts
+			stats.EstablishedTime = &earliest
+		}
 	}
 	cats, err := r.ent.Category.Query().Count(ctx)
 	if err != nil {
-		return 0, 0, 0, err
+		return biz.PublicSiteStats{}, err
 	}
 	tags, err := r.ent.Tag.Query().Count(ctx)
 	if err != nil {
-		return 0, 0, 0, err
+		return biz.PublicSiteStats{}, err
 	}
-	return int64(posts), int64(cats), int64(tags), nil
+	stats.Categories = int64(cats)
+	stats.Tags = int64(tags)
+	return stats, nil
 }

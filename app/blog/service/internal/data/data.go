@@ -16,6 +16,7 @@ import (
 	infrakafka "github.com/Servora-Kit/plateau/infra/kafka"
 	inframeili "github.com/Servora-Kit/plateau/infra/meilisearch"
 	fgapkg "github.com/Servora-Kit/plateau/infra/openfga"
+	infras3 "github.com/Servora-Kit/plateau/infra/s3"
 	sessions "github.com/Servora-Kit/plateau/security/session"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/alexedwards/scs/v2"
@@ -39,16 +40,21 @@ var ProviderSet = wire.NewSet(
 	NewTagRepo,
 	NewPostRepo,
 	NewPostSearchRepo,
+	NewAttachmentRepo,
+	NewPageRepo,
+	NewLinkRepo,
 	fgapkg.New,
 	infrakafka.New,
 	inframeili.NewOptional,
+	infras3.NewOptional,
 )
 
-// Data bundles shared Ent, OpenFGA, and optional Meilisearch clients.
+// Data bundles shared Ent, OpenFGA, optional Meilisearch, and optional S3 clients.
 type Data struct {
 	ent         *entmodel.Client
 	fga         *fgaclient.OpenFgaClient
 	meili       meilisdk.ServiceManager
+	s3          *infras3.Client
 	indexPrefix string
 }
 
@@ -58,6 +64,7 @@ func NewData(
 	fga *fgaclient.OpenFgaClient,
 	meili meilisdk.ServiceManager,
 	meiliCfg *meilisearchpb.Meilisearch,
+	s3Client *infras3.Client,
 ) (*Data, error) {
 	if client == nil {
 		return nil, fmt.Errorf("blog data: ent client is nil")
@@ -73,6 +80,7 @@ func NewData(
 		ent:         client,
 		fga:         fga,
 		meili:       meili,
+		s3:          s3Client,
 		indexPrefix: prefix,
 	}, nil
 }

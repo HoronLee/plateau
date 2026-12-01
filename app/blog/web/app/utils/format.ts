@@ -17,6 +17,35 @@ export function formatNumber(value?: number | string): string {
   return num.toLocaleString('zh-CN')
 }
 
+export function formatMonthDay(iso?: string): string {
+  const ymd = formatDate(iso)
+  return ymd.length >= 10 ? ymd.slice(5, 10) : ymd
+}
+
+export function formatBytes(bytes?: number | string): string {
+  const num = typeof bytes === 'string' ? Number(bytes) : (bytes ?? 0)
+  if (!Number.isFinite(num) || num <= 0) return '0 B'
+  const units = ['B', 'KB', 'MB', 'GB']
+  let size = num
+  let unitIdx = 0
+  while (size >= 1024 && unitIdx < units.length - 1) {
+    size /= 1024
+    unitIdx++
+  }
+  return `${size.toFixed(unitIdx === 0 ? 0 : 1).replace(/\.0$/, '')} ${units[unitIdx]}`
+}
+
+export function formatElapsedDuration(iso?: string): string {
+  if (!iso) return '1 天'
+  const start = new Date(iso).getTime()
+  if (Number.isNaN(start)) return '1 天'
+  const days = Math.max(1, Math.floor((Date.now() - start) / 86_400_000))
+  if (days < 365) return `${days} 天`
+  const years = Math.floor(days / 365)
+  const months = Math.floor((days % 365) / 30)
+  return months > 0 ? `${years} 年 ${months} 个月` : `${years} 年`
+}
+
 const MARK_OPEN_TOKEN = '\u0000MARK_OPEN\u0000'
 const MARK_CLOSE_TOKEN = '\u0000MARK_CLOSE\u0000'
 

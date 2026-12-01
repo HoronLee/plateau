@@ -1,0 +1,196 @@
+syntax = "proto3";
+
+package plateau.blog.page.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1;blogpagev1";
+
+// PageErrorReason classifies domain failures returned by PageService.
+enum PageErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  PAGE_ERROR_REASON_UNSPECIFIED = 0;
+  PAGE_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  PAGE_ERROR_REASON_SLUG_ALREADY_EXISTS = 2 [(servora.errors.v1.code) = 409];
+  PAGE_ERROR_REASON_RESERVED_SLUG = 3 [(servora.errors.v1.code) = 400];
+  PAGE_ERROR_REASON_ETAG_MISMATCH = 4 [(servora.errors.v1.code) = 409];
+}
+
+// PageStatus describes the publication state of a standalone page.
+enum PageStatus {
+  PAGE_STATUS_UNSPECIFIED = 0;
+  PAGE_STATUS_DRAFT = 1;
+  PAGE_STATUS_PUBLISHED = 2;
+}
+
+// Page represents a standalone Markdown/MDC page served at root path /:slug (or /links guide tab).
+message Page {
+  option (google.api.resource) = {
+    type: "blog.plateau.dev/Page"
+    pattern: "pages/{page}"
+    singular: "page"
+    plural: "pages"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string page_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string slug = 3 [(google.api.field_behavior) = REQUIRED];
+  repeated string previous_slugs = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string title = 5 [(google.api.field_behavior) = REQUIRED];
+  optional string summary = 6 [(google.api.field_behavior) = OPTIONAL];
+  optional string cover_uri = 7 [(google.api.field_behavior) = OPTIONAL];
+  optional string icon = 8 [(google.api.field_behavior) = OPTIONAL];
+  optional string content_markdown = 9 [(google.api.field_behavior) = OPTIONAL];
+  int32 reading_time_minutes = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 word_count = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional bool show_in_nav = 12 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 sort_order = 13 [(google.api.field_behavior) = OPTIONAL];
+  optional PageStatus status = 14 [(google.api.field_behavior) = OPTIONAL];
+  string etag = 15;
+  google.protobuf.Timestamp publish_time = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// NavPageItem is a lightweight published standalone page entry rendered in reader navigation.
+message NavPageItem {
+  string slug = 1;
+  string title = 2;
+  string icon = 3;
+  int32 sort_order = 4;
+}
+
+// PageService manages standalone pages for studio admins and public reader routes.
+service PageService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {
+    mode: AUTHZ_MODE_REQUIRED
+    action: "admin"
+    resource_type: "blog"
+    resource_id: "default"
+  };
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreatePage creates a standalone page (site admin only).
+  rpc CreatePage(CreatePageRequest) returns (Page) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/pages"
+      body: "page"
+    };
+    option (google.api.method_signature) = "page,page_id";
+  }
+
+  // GetPage returns one standalone page by canonical resource name.
+  rpc GetPage(GetPageRequest) returns (Page) {
+    option (google.api.http) = {get: "/v1/blog/studio/{name=pages/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ListPages lists standalone pages in studio.
+  rpc ListPages(ListPagesRequest) returns (ListPagesResponse) {
+    option (google.api.http) = {get: "/v1/blog/studio/pages"};
+    option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UpdatePage updates mutable fields on a standalone page.
+  rpc UpdatePage(UpdatePageRequest) returns (Page) {
+    option (google.api.http) = {
+      patch: "/v1/blog/studio/{page.name=pages/*}"
+      body: "page"
+    };
+    option (google.api.method_signature) = "page,update_mask";
+  }
+
+  // DeletePage deletes a standalone page.
+  rpc DeletePage(DeletePageRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/blog/studio/{name=pages/*}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // ListPublicNavPages returns published standalone pages marked with show_in_nav ordered by sort_order.
+  rpc ListPublicNavPages(ListPublicNavPagesRequest) returns (ListPublicNavPagesResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/pages/nav"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // GetPublicPage returns one published standalone page by current or historical slug.
+  rpc GetPublicPage(GetPublicPageRequest) returns (GetPublicPageResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/pages/{slug}"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+}
+
+message CreatePageRequest {
+  Page page = 1 [(google.api.field_behavior) = REQUIRED];
+  string page_id = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message GetPageRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Page"}
+  ];
+}
+
+message ListPagesRequest {
+  int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 5 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListPagesResponse {
+  repeated Page pages = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+message UpdatePageRequest {
+  Page page = 1 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message DeletePageRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Page"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListPublicNavPagesRequest {}
+
+message ListPublicNavPagesResponse {
+  repeated NavPageItem items = 1;
+}
+
+message GetPublicPageRequest {
+  string slug = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message GetPublicPageResponse {
+  Page page = 1;
+  bool redirected = 2;
+}

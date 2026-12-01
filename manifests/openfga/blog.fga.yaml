@@ -22,6 +22,12 @@ tuples:
   - user: user:writer_alice
     relation: owner
     object: blog_post:post_1
+  - user: blog:default
+    relation: site
+    object: blog_attachment:att_1
+  - user: user:writer_alice
+    relation: owner
+    object: blog_attachment:att_1
 tests:
   - name: platform admin and dedicated blog admins both get blog admin and author capabilities without granting platform admin to blog leads
     check:
@@ -77,5 +83,27 @@ tests:
           can_manage: false
       - user: user:reader_eve
         object: blog_post:post_1
+        assertions:
+          can_manage: false
+  - name: attachment owner and site admins can manage attachment while other authors cannot
+    check:
+      - user: user:writer_alice
+        object: blog_attachment:att_1
+        assertions:
+          can_manage: true
+      - user: user:blog_lead
+        object: blog_attachment:att_1
+        assertions:
+          can_manage: true
+      - user: user:platform_admin
+        object: blog_attachment:att_1
+        assertions:
+          can_manage: true
+      - user: user:writer_bob
+        object: blog_attachment:att_1
+        assertions:
+          can_manage: false
+      - user: user:reader_eve
+        object: blog_attachment:att_1
         assertions:
           can_manage: false

@@ -6,11 +6,23 @@ import (
 	"entgo.io/ent/dialect/sql"
 )
 
+// Attachment is the predicate function for attachment builders.
+type Attachment func(*sql.Selector)
+
 // Category is the predicate function for category builders.
 type Category func(*sql.Selector)
 
+// FriendLink is the predicate function for friendlink builders.
+type FriendLink func(*sql.Selector)
+
 // HTTPSession is the predicate function for httpsession builders.
 type HTTPSession func(*sql.Selector)
+
+// LinkGroup is the predicate function for linkgroup builders.
+type LinkGroup func(*sql.Selector)
+
+// Page is the predicate function for page builders.
+type Page func(*sql.Selector)
 
 // Post is the predicate function for post builders.
 type Post func(*sql.Selector)

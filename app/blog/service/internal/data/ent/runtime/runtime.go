@@ -5,7 +5,11 @@ package runtime
 import (
 	"time"
 
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/attachment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/linkgroup"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/posttag"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/profile"
@@ -18,6 +22,50 @@ import (
 // (default values, validators, hooks and policies) and stitches it
 // to their package variables.
 func init() {
+	attachmentFields := schema.Attachment{}.Fields()
+	_ = attachmentFields
+	// attachmentDescOwnerID is the schema descriptor for owner_id field.
+	attachmentDescOwnerID := attachmentFields[1].Descriptor()
+	// attachment.OwnerIDValidator is a validator for the "owner_id" field. It is called by the builders before save.
+	attachment.OwnerIDValidator = attachmentDescOwnerID.Validators[0].(func(string) error)
+	// attachmentDescFilename is the schema descriptor for filename field.
+	attachmentDescFilename := attachmentFields[2].Descriptor()
+	// attachment.FilenameValidator is a validator for the "filename" field. It is called by the builders before save.
+	attachment.FilenameValidator = attachmentDescFilename.Validators[0].(func(string) error)
+	// attachmentDescMimeType is the schema descriptor for mime_type field.
+	attachmentDescMimeType := attachmentFields[3].Descriptor()
+	// attachment.DefaultMimeType holds the default value on creation for the mime_type field.
+	attachment.DefaultMimeType = attachmentDescMimeType.Default.(string)
+	// attachmentDescKind is the schema descriptor for kind field.
+	attachmentDescKind := attachmentFields[4].Descriptor()
+	// attachment.DefaultKind holds the default value on creation for the kind field.
+	attachment.DefaultKind = attachmentDescKind.Default.(string)
+	// attachmentDescSizeBytes is the schema descriptor for size_bytes field.
+	attachmentDescSizeBytes := attachmentFields[5].Descriptor()
+	// attachment.DefaultSizeBytes holds the default value on creation for the size_bytes field.
+	attachment.DefaultSizeBytes = attachmentDescSizeBytes.Default.(int64)
+	// attachmentDescObjectKey is the schema descriptor for object_key field.
+	attachmentDescObjectKey := attachmentFields[6].Descriptor()
+	// attachment.ObjectKeyValidator is a validator for the "object_key" field. It is called by the builders before save.
+	attachment.ObjectKeyValidator = attachmentDescObjectKey.Validators[0].(func(string) error)
+	// attachmentDescStatus is the schema descriptor for status field.
+	attachmentDescStatus := attachmentFields[7].Descriptor()
+	// attachment.DefaultStatus holds the default value on creation for the status field.
+	attachment.DefaultStatus = attachmentDescStatus.Default.(string)
+	// attachmentDescEtag is the schema descriptor for etag field.
+	attachmentDescEtag := attachmentFields[8].Descriptor()
+	// attachment.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
+	attachment.EtagValidator = attachmentDescEtag.Validators[0].(func(string) error)
+	// attachmentDescCreateTime is the schema descriptor for create_time field.
+	attachmentDescCreateTime := attachmentFields[9].Descriptor()
+	// attachment.DefaultCreateTime holds the default value on creation for the create_time field.
+	attachment.DefaultCreateTime = attachmentDescCreateTime.Default.(func() time.Time)
+	// attachmentDescUpdateTime is the schema descriptor for update_time field.
+	attachmentDescUpdateTime := attachmentFields[10].Descriptor()
+	// attachment.DefaultUpdateTime holds the default value on creation for the update_time field.
+	attachment.DefaultUpdateTime = attachmentDescUpdateTime.Default.(func() time.Time)
+	// attachment.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	attachment.UpdateDefaultUpdateTime = attachmentDescUpdateTime.UpdateDefault.(func() time.Time)
 	categoryFields := schema.Category{}.Fields()
 	_ = categoryFields
 	// categoryDescSlug is the schema descriptor for slug field.
@@ -46,6 +94,174 @@ func init() {
 	category.DefaultUpdateTime = categoryDescUpdateTime.Default.(func() time.Time)
 	// category.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
 	category.UpdateDefaultUpdateTime = categoryDescUpdateTime.UpdateDefault.(func() time.Time)
+	friendlinkFields := schema.FriendLink{}.Fields()
+	_ = friendlinkFields
+	// friendlinkDescGroupID is the schema descriptor for group_id field.
+	friendlinkDescGroupID := friendlinkFields[1].Descriptor()
+	// friendlink.GroupIDValidator is a validator for the "group_id" field. It is called by the builders before save.
+	friendlink.GroupIDValidator = friendlinkDescGroupID.Validators[0].(func(string) error)
+	// friendlinkDescAuthor is the schema descriptor for author field.
+	friendlinkDescAuthor := friendlinkFields[2].Descriptor()
+	// friendlink.DefaultAuthor holds the default value on creation for the author field.
+	friendlink.DefaultAuthor = friendlinkDescAuthor.Default.(string)
+	// friendlinkDescSitenick is the schema descriptor for sitenick field.
+	friendlinkDescSitenick := friendlinkFields[3].Descriptor()
+	// friendlink.DefaultSitenick holds the default value on creation for the sitenick field.
+	friendlink.DefaultSitenick = friendlinkDescSitenick.Default.(string)
+	// friendlinkDescTitle is the schema descriptor for title field.
+	friendlinkDescTitle := friendlinkFields[4].Descriptor()
+	// friendlink.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	friendlink.TitleValidator = friendlinkDescTitle.Validators[0].(func(string) error)
+	// friendlinkDescDescription is the schema descriptor for description field.
+	friendlinkDescDescription := friendlinkFields[5].Descriptor()
+	// friendlink.DefaultDescription holds the default value on creation for the description field.
+	friendlink.DefaultDescription = friendlinkDescDescription.Default.(string)
+	// friendlinkDescSiteURI is the schema descriptor for site_uri field.
+	friendlinkDescSiteURI := friendlinkFields[6].Descriptor()
+	// friendlink.SiteURIValidator is a validator for the "site_uri" field. It is called by the builders before save.
+	friendlink.SiteURIValidator = friendlinkDescSiteURI.Validators[0].(func(string) error)
+	// friendlinkDescFeedURI is the schema descriptor for feed_uri field.
+	friendlinkDescFeedURI := friendlinkFields[7].Descriptor()
+	// friendlink.DefaultFeedURI holds the default value on creation for the feed_uri field.
+	friendlink.DefaultFeedURI = friendlinkDescFeedURI.Default.(string)
+	// friendlinkDescIconURI is the schema descriptor for icon_uri field.
+	friendlinkDescIconURI := friendlinkFields[8].Descriptor()
+	// friendlink.DefaultIconURI holds the default value on creation for the icon_uri field.
+	friendlink.DefaultIconURI = friendlinkDescIconURI.Default.(string)
+	// friendlinkDescAvatarURI is the schema descriptor for avatar_uri field.
+	friendlinkDescAvatarURI := friendlinkFields[9].Descriptor()
+	// friendlink.DefaultAvatarURI holds the default value on creation for the avatar_uri field.
+	friendlink.DefaultAvatarURI = friendlinkDescAvatarURI.Default.(string)
+	// friendlinkDescArchs is the schema descriptor for archs field.
+	friendlinkDescArchs := friendlinkFields[10].Descriptor()
+	// friendlink.DefaultArchs holds the default value on creation for the archs field.
+	friendlink.DefaultArchs = friendlinkDescArchs.Default.([]string)
+	// friendlinkDescEstablishedDate is the schema descriptor for established_date field.
+	friendlinkDescEstablishedDate := friendlinkFields[11].Descriptor()
+	// friendlink.DefaultEstablishedDate holds the default value on creation for the established_date field.
+	friendlink.DefaultEstablishedDate = friendlinkDescEstablishedDate.Default.(string)
+	// friendlinkDescComment is the schema descriptor for comment field.
+	friendlinkDescComment := friendlinkFields[12].Descriptor()
+	// friendlink.DefaultComment holds the default value on creation for the comment field.
+	friendlink.DefaultComment = friendlinkDescComment.Default.(string)
+	// friendlinkDescErrorNote is the schema descriptor for error_note field.
+	friendlinkDescErrorNote := friendlinkFields[13].Descriptor()
+	// friendlink.DefaultErrorNote holds the default value on creation for the error_note field.
+	friendlink.DefaultErrorNote = friendlinkDescErrorNote.Default.(string)
+	// friendlinkDescSortOrder is the schema descriptor for sort_order field.
+	friendlinkDescSortOrder := friendlinkFields[14].Descriptor()
+	// friendlink.DefaultSortOrder holds the default value on creation for the sort_order field.
+	friendlink.DefaultSortOrder = friendlinkDescSortOrder.Default.(int32)
+	// friendlinkDescEtag is the schema descriptor for etag field.
+	friendlinkDescEtag := friendlinkFields[15].Descriptor()
+	// friendlink.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
+	friendlink.EtagValidator = friendlinkDescEtag.Validators[0].(func(string) error)
+	// friendlinkDescCreateTime is the schema descriptor for create_time field.
+	friendlinkDescCreateTime := friendlinkFields[16].Descriptor()
+	// friendlink.DefaultCreateTime holds the default value on creation for the create_time field.
+	friendlink.DefaultCreateTime = friendlinkDescCreateTime.Default.(func() time.Time)
+	// friendlinkDescUpdateTime is the schema descriptor for update_time field.
+	friendlinkDescUpdateTime := friendlinkFields[17].Descriptor()
+	// friendlink.DefaultUpdateTime holds the default value on creation for the update_time field.
+	friendlink.DefaultUpdateTime = friendlinkDescUpdateTime.Default.(func() time.Time)
+	// friendlink.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	friendlink.UpdateDefaultUpdateTime = friendlinkDescUpdateTime.UpdateDefault.(func() time.Time)
+	linkgroupFields := schema.LinkGroup{}.Fields()
+	_ = linkgroupFields
+	// linkgroupDescTitle is the schema descriptor for title field.
+	linkgroupDescTitle := linkgroupFields[1].Descriptor()
+	// linkgroup.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	linkgroup.TitleValidator = linkgroupDescTitle.Validators[0].(func(string) error)
+	// linkgroupDescDescription is the schema descriptor for description field.
+	linkgroupDescDescription := linkgroupFields[2].Descriptor()
+	// linkgroup.DefaultDescription holds the default value on creation for the description field.
+	linkgroup.DefaultDescription = linkgroupDescDescription.Default.(string)
+	// linkgroupDescSortOrder is the schema descriptor for sort_order field.
+	linkgroupDescSortOrder := linkgroupFields[3].Descriptor()
+	// linkgroup.DefaultSortOrder holds the default value on creation for the sort_order field.
+	linkgroup.DefaultSortOrder = linkgroupDescSortOrder.Default.(int32)
+	// linkgroupDescRandomInGroup is the schema descriptor for random_in_group field.
+	linkgroupDescRandomInGroup := linkgroupFields[4].Descriptor()
+	// linkgroup.DefaultRandomInGroup holds the default value on creation for the random_in_group field.
+	linkgroup.DefaultRandomInGroup = linkgroupDescRandomInGroup.Default.(bool)
+	// linkgroupDescEtag is the schema descriptor for etag field.
+	linkgroupDescEtag := linkgroupFields[5].Descriptor()
+	// linkgroup.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
+	linkgroup.EtagValidator = linkgroupDescEtag.Validators[0].(func(string) error)
+	// linkgroupDescCreateTime is the schema descriptor for create_time field.
+	linkgroupDescCreateTime := linkgroupFields[6].Descriptor()
+	// linkgroup.DefaultCreateTime holds the default value on creation for the create_time field.
+	linkgroup.DefaultCreateTime = linkgroupDescCreateTime.Default.(func() time.Time)
+	// linkgroupDescUpdateTime is the schema descriptor for update_time field.
+	linkgroupDescUpdateTime := linkgroupFields[7].Descriptor()
+	// linkgroup.DefaultUpdateTime holds the default value on creation for the update_time field.
+	linkgroup.DefaultUpdateTime = linkgroupDescUpdateTime.Default.(func() time.Time)
+	// linkgroup.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	linkgroup.UpdateDefaultUpdateTime = linkgroupDescUpdateTime.UpdateDefault.(func() time.Time)
+	pageFields := schema.Page{}.Fields()
+	_ = pageFields
+	// pageDescSlug is the schema descriptor for slug field.
+	pageDescSlug := pageFields[1].Descriptor()
+	// page.SlugValidator is a validator for the "slug" field. It is called by the builders before save.
+	page.SlugValidator = pageDescSlug.Validators[0].(func(string) error)
+	// pageDescPreviousSlugs is the schema descriptor for previous_slugs field.
+	pageDescPreviousSlugs := pageFields[2].Descriptor()
+	// page.DefaultPreviousSlugs holds the default value on creation for the previous_slugs field.
+	page.DefaultPreviousSlugs = pageDescPreviousSlugs.Default.([]string)
+	// pageDescTitle is the schema descriptor for title field.
+	pageDescTitle := pageFields[3].Descriptor()
+	// page.TitleValidator is a validator for the "title" field. It is called by the builders before save.
+	page.TitleValidator = pageDescTitle.Validators[0].(func(string) error)
+	// pageDescSummary is the schema descriptor for summary field.
+	pageDescSummary := pageFields[4].Descriptor()
+	// page.DefaultSummary holds the default value on creation for the summary field.
+	page.DefaultSummary = pageDescSummary.Default.(string)
+	// pageDescIcon is the schema descriptor for icon field.
+	pageDescIcon := pageFields[6].Descriptor()
+	// page.DefaultIcon holds the default value on creation for the icon field.
+	page.DefaultIcon = pageDescIcon.Default.(string)
+	// pageDescContentMarkdown is the schema descriptor for content_markdown field.
+	pageDescContentMarkdown := pageFields[7].Descriptor()
+	// page.DefaultContentMarkdown holds the default value on creation for the content_markdown field.
+	page.DefaultContentMarkdown = pageDescContentMarkdown.Default.(string)
+	// pageDescPlainContent is the schema descriptor for plain_content field.
+	pageDescPlainContent := pageFields[8].Descriptor()
+	// page.DefaultPlainContent holds the default value on creation for the plain_content field.
+	page.DefaultPlainContent = pageDescPlainContent.Default.(string)
+	// pageDescReadingTimeMinutes is the schema descriptor for reading_time_minutes field.
+	pageDescReadingTimeMinutes := pageFields[9].Descriptor()
+	// page.DefaultReadingTimeMinutes holds the default value on creation for the reading_time_minutes field.
+	page.DefaultReadingTimeMinutes = pageDescReadingTimeMinutes.Default.(int32)
+	// pageDescWordCount is the schema descriptor for word_count field.
+	pageDescWordCount := pageFields[10].Descriptor()
+	// page.DefaultWordCount holds the default value on creation for the word_count field.
+	page.DefaultWordCount = pageDescWordCount.Default.(int32)
+	// pageDescShowInNav is the schema descriptor for show_in_nav field.
+	pageDescShowInNav := pageFields[11].Descriptor()
+	// page.DefaultShowInNav holds the default value on creation for the show_in_nav field.
+	page.DefaultShowInNav = pageDescShowInNav.Default.(bool)
+	// pageDescSortOrder is the schema descriptor for sort_order field.
+	pageDescSortOrder := pageFields[12].Descriptor()
+	// page.DefaultSortOrder holds the default value on creation for the sort_order field.
+	page.DefaultSortOrder = pageDescSortOrder.Default.(int32)
+	// pageDescStatus is the schema descriptor for status field.
+	pageDescStatus := pageFields[13].Descriptor()
+	// page.DefaultStatus holds the default value on creation for the status field.
+	page.DefaultStatus = pageDescStatus.Default.(string)
+	// pageDescEtag is the schema descriptor for etag field.
+	pageDescEtag := pageFields[14].Descriptor()
+	// page.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
+	page.EtagValidator = pageDescEtag.Validators[0].(func(string) error)
+	// pageDescCreateTime is the schema descriptor for create_time field.
+	pageDescCreateTime := pageFields[16].Descriptor()
+	// page.DefaultCreateTime holds the default value on creation for the create_time field.
+	page.DefaultCreateTime = pageDescCreateTime.Default.(func() time.Time)
+	// pageDescUpdateTime is the schema descriptor for update_time field.
+	pageDescUpdateTime := pageFields[17].Descriptor()
+	// page.DefaultUpdateTime holds the default value on creation for the update_time field.
+	page.DefaultUpdateTime = pageDescUpdateTime.Default.(func() time.Time)
+	// page.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	page.UpdateDefaultUpdateTime = pageDescUpdateTime.UpdateDefault.(func() time.Time)
 	postMixin := schema.Post{}.Mixin()
 	postMixinHooks0 := postMixin[0].Hooks()
 	post.Hooks[0] = postMixinHooks0[0]

@@ -37,6 +37,18 @@ const displayName = computed(() =>
             <BlogIcon name="tabler:article" />
             <span>文章管理</span>
           </NuxtLink>
+          <NuxtLink v-if="canWrite" to="/studio/attachments" class="studio-nav-link" :class="{ active: route.path.startsWith('/studio/attachments') }">
+            <BlogIcon name="tabler:cloud-upload" />
+            <span>附件中心</span>
+          </NuxtLink>
+          <NuxtLink v-if="isAdmin" to="/studio/pages" class="studio-nav-link" :class="{ active: route.path.startsWith('/studio/pages') }">
+            <BlogIcon name="tabler:files" />
+            <span>独立页面</span>
+          </NuxtLink>
+          <NuxtLink v-if="isAdmin" to="/studio/links" class="studio-nav-link" :class="{ active: route.path.startsWith('/studio/links') }">
+            <BlogIcon name="tabler:link" />
+            <span>友链管理</span>
+          </NuxtLink>
           <NuxtLink v-if="canWrite" to="/studio/taxonomies" class="studio-nav-link" :class="{ active: route.path === '/studio/taxonomies' }">
             <BlogIcon name="tabler:tags" />
             <span>分类与标签</span>

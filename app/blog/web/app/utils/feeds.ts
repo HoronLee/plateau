@@ -1,4 +1,5 @@
 import type { Category } from '@plateau/api/plateau/blog/category/v1'
+import type { NavPageItem } from '@plateau/api/plateau/blog/page/v1'
 import type { PostSummary } from '@plateau/api/plateau/blog/post/v1'
 import type { Author } from '@plateau/api/plateau/blog/profile/v1'
 import type { Site } from '@plateau/api/plateau/blog/site/v1'
@@ -116,6 +117,7 @@ export interface SitemapInput {
   categories?: Category[]
   tags?: Tag[]
   authors?: Author[]
+  pages?: NavPageItem[]
 }
 
 export function buildSitemapXml(input: SitemapInput): string {
@@ -123,10 +125,17 @@ export function buildSitemapXml(input: SitemapInput): string {
   const urls: Array<{ loc: string; lastmod?: string }> = [
     { loc: `${base}/` },
     { loc: `${base}/archives` },
+    { loc: `${base}/links` },
     { loc: `${base}/categories` },
     { loc: `${base}/tags` },
     { loc: `${base}/authors` },
   ]
+
+  for (const page of input.pages || []) {
+    if (page.slug && page.slug !== 'links') {
+      urls.push({ loc: `${base}/${encodeURIComponent(page.slug)}` })
+    }
+  }
 
   for (const post of input.posts) {
     if (post.slug) {

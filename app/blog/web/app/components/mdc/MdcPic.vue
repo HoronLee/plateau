@@ -1,17 +1,27 @@
 <script setup lang="ts">
-const props = defineProps<{
+const props = withDefaults(defineProps<{
   src: string
   alt?: string
   caption?: string
   width?: string | number
   height?: string | number
-}>()
+  zoom?: boolean
+}>(), {
+  zoom: true,
+})
+
+const { openLightbox } = useBlogLayoutState()
 
 const safeSrc = computed(() => {
   const value = props.src?.trim() || ''
   if (/^(?:https?:\/\/|\/)/i.test(value)) return value
   return ''
 })
+
+function handleZoom() {
+  if (!props.zoom || !safeSrc.value) return
+  openLightbox(safeSrc.value, props.caption || props.alt)
+}
 </script>
 
 <template>
@@ -23,6 +33,8 @@ const safeSrc = computed(() => {
       :height="height"
       loading="lazy"
       class="image"
+      :class="{ zoomable: zoom }"
+      @click="handleZoom"
     >
     <figcaption v-if="caption || $slots.caption">
       <slot name="caption">{{ caption }}</slot>
@@ -34,6 +46,11 @@ const safeSrc = computed(() => {
 .mdc-pic {
   margin: 1.25rem auto;
   text-align: center;
+}
+
+.mdc-pic .image.zoomable {
+  cursor: zoom-in;
+  transition: transform 0.2s ease;
 }
 
 .mdc-pic figcaption {

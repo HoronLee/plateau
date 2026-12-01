@@ -2,6 +2,7 @@
 package biz
 
 import (
+	"context"
 	"crypto/rand"
 	"encoding/hex"
 	"errors"
@@ -10,6 +11,9 @@ import (
 	"unicode"
 
 	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
+	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/Servora-Kit/plateau/security"
+	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/google/uuid"
 	"github.com/google/wire"
 )
@@ -22,11 +26,15 @@ var ProviderSet = wire.NewSet(
 	NewCategoryUsecase,
 	NewTagUsecase,
 	NewPostUsecase,
+	NewAttachmentUsecase,
+	NewPageUsecase,
+	NewLinkUsecase,
 )
 
 const (
-	BlogResourceType = "blog"
-	PostResourceType = "blog_post"
+	BlogResourceType       = "blog"
+	PostResourceType       = "blog_post"
+	AttachmentResourceType = "blog_attachment"
 
 	RelationAdmin     = "admin"
 	RelationAuthor    = "author"
@@ -37,6 +45,16 @@ const (
 	PostStatusDraft     = "draft"
 	PostStatusPublished = "published"
 	PostStatusArchived  = "archived"
+
+	PageStatusDraft     = "draft"
+	PageStatusPublished = "published"
+
+	AttachmentStatusUploading = "uploading"
+	AttachmentStatusReady     = "ready"
+
+	AttachmentKindImage = "image"
+	AttachmentKindMedia = "media"
+	AttachmentKindFile  = "file"
 )
 
 var (
@@ -44,14 +62,49 @@ var (
 	ErrCategoryNotFound      = errors.New("blog category not found")
 	ErrTagNotFound           = errors.New("blog tag not found")
 	ErrUserProfileNotFound   = errors.New("blog user profile not found")
+	ErrGroupNotFound         = errors.New("link group not found")
+	ErrLinkNotFound          = errors.New("friend link not found")
+	ErrGroupNotEmpty         = errors.New("link group contains friend links")
 	ErrSlugAlreadyExists     = errors.New("slug already exists")
+	ErrReservedSlug          = errors.New("slug is reserved by blog routes")
 	ErrEtagMismatch          = errors.New("etag mismatch")
 	ErrInvalidState          = errors.New("invalid state transition")
+	ErrUploadNotCompleted    = errors.New("attachment upload not completed")
+	ErrFileTooLarge          = errors.New("attachment file exceeds maximum size")
 	ErrCategoryInUse         = errors.New("category is referenced by active posts")
 	ErrSelfDemotionForbidden = errors.New("cannot remove own site admin role")
 	ErrInvalidArgument       = errors.New("invalid argument")
 	ErrDownstreamUnavailable = errors.New("downstream dependency unavailable")
 )
+
+func checkCanManageResource(
+	ctx context.Context,
+	authorizer *openfga.Authorizer,
+	actor security.Actor,
+	resourceType, resourceID, label string,
+) error {
+	allowed, err := authorizer.Check(ctx, actor, RelationCanManage, resourceType, resourceID)
+	if err != nil {
+		return fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
+	}
+	if !allowed {
+		return securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("permission denied on %s %s", label, resourceID)
+	}
+	return nil
+}
+
+func checkIsSiteAdmin(
+	ctx context.Context,
+	authorizer *openfga.Authorizer,
+	actor security.Actor,
+	siteID string,
+) (bool, error) {
+	allowed, err := authorizer.Check(ctx, actor, RelationAdmin, BlogResourceType, siteID)
+	if err != nil {
+		return false, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
+	}
+	return allowed, nil
+}
 
 func resolveSiteID(cfg *blogconfpb.Blog) string {
 	if cfg != nil {

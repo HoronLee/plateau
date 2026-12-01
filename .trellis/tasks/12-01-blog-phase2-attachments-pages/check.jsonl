@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "核验 infra/s3 可选/必选构造与配置隔离规范"}
+{"file": ".trellis/spec/blog/index.md", "reason": "核验博客全栈质量门禁"}
+{"file": ".trellis/spec/blog/backend.md", "reason": "核验后端分层、FieldMask/etag 并发校验与 OpenFGA 归属鉴权"}
+{"file": ".trellis/spec/blog/frontend.md", "reason": "核验 Clarity 视觉一致性、SSR 双通道与工作台差分更新规范"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "核验单包文件命名与无前缀表名无偏离"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "核验公开 PUBLIC 与工作台 REQUIRED 安全注解完整性"}
+{"file": ".trellis/spec/web/plateau-utils/architecture.md", "reason": "核验前端表单与列表统一复用共享 CRUD 与错误解析工具"}

@@ -60,6 +60,10 @@ func (m *Blog) validate(all bool) error {
 		// no validation rules for SiteId
 	}
 
+	if m.MaxUploadBytes != nil {
+		// no validation rules for MaxUploadBytes
+	}
+
 	if len(errors) > 0 {
 		return BlogMultiError(errors)
 	}

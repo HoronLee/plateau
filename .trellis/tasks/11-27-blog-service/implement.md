@@ -3,7 +3,8 @@
 ## 1. 分阶段推进方式
 
 当前父任务按 Phase 1 → Phase 2 → Phase 3 拆分子任务依次推进：
-- **Phase 1 子任务（已完成）**：[11-30-blog-phase1-mvp](../11-30-blog-phase1-mvp/prd.md)
+- **Phase 1 子任务（已完成，暂不归档）**：[11-30-blog-phase1-mvp](../11-30-blog-phase1-mvp/prd.md)
+- **Phase 2 子任务（已完成，暂不归档）**：[12-01-blog-phase2-attachments-pages](../12-01-blog-phase2-attachments-pages/prd.md)
 
 ---
 
@@ -15,9 +16,10 @@
 - [x] **1.3 Go 后端实现**：`infra/meilisearch` 共享包、7 张无前缀精简 Ent 表、OIDC + SCS 会话、`profiles` 快照与覆盖、OpenFGA 个人文章归属与站点角色开关、审计上报、Meilisearch 同步与检索，及全栈端到端集成测试。
 - [x] **1.4 Nuxt 4 前端实现**：全站统一 Clarity 视觉组件体系、`@comark/vue` 安全白名单 SSR 阅读端 + Nitro RSS/Atom/Sitemap、同源视觉 `/studio`（CodeMirror 6 分栏实时预览、`buildUpdatePatch` 差分清空、双向游标分页、五领域生成错误枚举解析、文章/分类标签/站点与角色设置）。
 
-### Phase 2：媒体运营、审稿流与独立页面（依赖 Phase 1 完成）
-- [ ] **2.1 RustFS 对象存储与媒体中心**：`docker-compose.yaml` 新增 `rustfs`（`:9000`/`:9001`），基于 `aws-sdk-go-v2` 实现 S3 预签名直传与 `media_assets` 管理，编辑器支持拖拽/粘贴上传与选图。
-- [ ] **2.2 独立页面与可选审稿流**：新增 `pages` 表支持 `/about`、`/links`（引入 `FeedCard`/`FeedGroup` 友链组件）；按需扩展待审/退回审核发布流。
+### Phase 2：统一附件中心、独立页面友链与 `blog-v3` 视觉对齐（子任务：`12-01-blog-phase2-attachments-pages`，已完成）
+- [x] **2.1 RustFS 对象存储与统一附件中心**：`docker-compose.yaml` 新增 `rustfs`（`:9000`/`:9001`）与 Traefik `s3.plateau.localhost` 路由，沉淀 `infra/s3`（`aws-sdk-go-v2` 双地址预签名直传）与 `attachments` 扁平化附件管理，编辑器支持拖拽/粘贴直传并按类型自动插入 `:pic` / `:video-embed` / `:link-card`。
+- [x] **2.2 独立页面与结构化友链**：新增 `pages`、`link_groups`、`friend_links` 表，支持根级 `/:slug` 独立页（如 `/about`）与 `/links` 友链页（复刻 `blog-v3` `FeedGroup` / `FeedCard` 与底部双标签页）；不做审稿发布流。
+- [x] **2.3 公开阅读端补齐 `blog-v3` 视觉与交互一致性**：补齐首页 `PostSlide` 轮播、`PostOrderToggle`、粘性伸缩分页、归档页描边渐变年份与密度调节、详情页文字分享与滚动高亮 `Toc`、`:video-embed` 与图片灯箱 `BlogLightbox`、左下角三段主题胶囊与右下角悬浮 `BlogPanel`。
 
 ### Phase 3：社区互动与运营增强（依赖 Phase 1 完成）
 - [ ] **3.1 站内评论与防刷**：新增 `comments` 表，支持全体 OIDC 登录用户发表嵌套评论，提供审核删除与 Redis 频率限制。

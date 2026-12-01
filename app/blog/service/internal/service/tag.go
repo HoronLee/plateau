@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 
 	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
@@ -41,13 +40,9 @@ func (s *TagService) CreateTag(ctx context.Context, req *blogtagv1.CreateTagRequ
 	if req.GetTag() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "tag is required")
 	}
-	id := strings.TrimSpace(req.GetTagId())
-	if id == "" {
-		var err error
-		id, err = biz.NewID()
-		if err != nil {
-			return nil, kerrors.InternalServer("ID_GENERATION_FAILED", "failed to generate tag ID").WithCause(err)
-		}
+	id, err := resolveResourceID(req.GetTagId())
+	if err != nil {
+		return nil, err
 	}
 	name := blogtagv1.NewTagName(id)
 	if err := name.Validate(); err != nil {

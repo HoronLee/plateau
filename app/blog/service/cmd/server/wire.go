@@ -8,6 +8,7 @@ import (
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	meilisearchpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
+	s3pb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
@@ -29,6 +30,7 @@ func wireApp(
 	*kafkapb.Kafka,
 	*auditpb.AuditEmitter,
 	*meilisearchpb.Meilisearch,
+	*s3pb.S3,
 ) (*kratos.App, func(), error) {
 	panic(wire.Build(
 		bootstrap.ProviderSet,

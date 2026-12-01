@@ -1,7 +1,19 @@
 import {
+  AttachmentErrorReason,
+  isAttachmentErrorReason,
+} from '@plateau/api/plateau/blog/attachment/v1/attachment.errors'
+import {
   CategoryErrorReason,
   isCategoryErrorReason,
 } from '@plateau/api/plateau/blog/category/v1/category.errors'
+import {
+  isLinkErrorReason,
+  LinkErrorReason,
+} from '@plateau/api/plateau/blog/link/v1/link.errors'
+import {
+  isPageErrorReason,
+  PageErrorReason,
+} from '@plateau/api/plateau/blog/page/v1/page.errors'
 import {
   isPostErrorReason,
   PostErrorReason,
@@ -124,6 +136,53 @@ function resolveDomainReason(reason: string | undefined, status: number | undefi
         return buildResult('站点配置不存在。', { status, reason })
       case SiteErrorReason.SITE_ERROR_REASON_DOWNSTREAM_UNAVAILABLE:
         return buildResult('下游权限服务暂时不可用，请稍后重试。', { status, reason })
+      default:
+        break
+    }
+  }
+
+  if (isAttachmentErrorReason(reason)) {
+    switch (reason) {
+      case AttachmentErrorReason.ATTACHMENT_ERROR_REASON_FILE_TOO_LARGE:
+        return buildResult('上传文件超过大小上限（默认 200MB）。', { status, reason })
+      case AttachmentErrorReason.ATTACHMENT_ERROR_REASON_UPLOAD_NOT_COMPLETED:
+        return buildResult('对象存储尚未收到完整文件，请重新上传。', { status, reason })
+      case AttachmentErrorReason.ATTACHMENT_ERROR_REASON_ETAG_MISMATCH:
+        return buildResult('附件状态已变更，请刷新后重试。', { status, reason, isEtagMismatch: true })
+      case AttachmentErrorReason.ATTACHMENT_ERROR_REASON_NOT_FOUND:
+        return buildResult('目标附件不存在或已被删除。', { status, reason })
+      case AttachmentErrorReason.ATTACHMENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE:
+        return buildResult('对象存储服务暂时不可用，请检查 RustFS/S3 服务状态。', { status, reason })
+      default:
+        break
+    }
+  }
+
+  if (isPageErrorReason(reason)) {
+    switch (reason) {
+      case PageErrorReason.PAGE_ERROR_REASON_SLUG_ALREADY_EXISTS:
+        return buildResult('该独立页面短链（slug）已存在，请更换后再试。', { status, reason })
+      case PageErrorReason.PAGE_ERROR_REASON_RESERVED_SLUG:
+        return buildResult('该短链与系统内置路由冲突，请使用其他路径名（如 about、uses、links）。', { status, reason })
+      case PageErrorReason.PAGE_ERROR_REASON_ETAG_MISMATCH:
+        return buildResult('独立页面已被其他会话更新，本地内容已保留，请刷新或对比后重试。', { status, reason, isEtagMismatch: true })
+      case PageErrorReason.PAGE_ERROR_REASON_NOT_FOUND:
+        return buildResult('请求的独立页面不存在或已被删除。', { status, reason })
+      default:
+        break
+    }
+  }
+
+  if (isLinkErrorReason(reason)) {
+    switch (reason) {
+      case LinkErrorReason.LINK_ERROR_REASON_GROUP_NOT_EMPTY:
+        return buildResult('该友链分组下仍有友链条目，请先移除或迁移条目后再删除分组。', { status, reason })
+      case LinkErrorReason.LINK_ERROR_REASON_GROUP_NOT_FOUND:
+        return buildResult('目标友链分组不存在或已被删除。', { status, reason })
+      case LinkErrorReason.LINK_ERROR_REASON_LINK_NOT_FOUND:
+        return buildResult('目标友链条目不存在或已被删除。', { status, reason })
+      case LinkErrorReason.LINK_ERROR_REASON_ETAG_MISMATCH:
+        return buildResult('友链数据已变更，请刷新后重试。', { status, reason, isEtagMismatch: true })
       default:
         break
     }

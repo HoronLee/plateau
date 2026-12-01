@@ -9,6 +9,18 @@ import (
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 )
 
+// The AttachmentFunc type is an adapter to allow the use of ordinary
+// function as Attachment mutator.
+type AttachmentFunc func(context.Context, *ent.AttachmentMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f AttachmentFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.AttachmentMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.AttachmentMutation", m)
+}
+
 // The CategoryFunc type is an adapter to allow the use of ordinary
 // function as Category mutator.
 type CategoryFunc func(context.Context, *ent.CategoryMutation) (ent.Value, error)
@@ -21,6 +33,18 @@ func (f CategoryFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, er
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.CategoryMutation", m)
 }
 
+// The FriendLinkFunc type is an adapter to allow the use of ordinary
+// function as FriendLink mutator.
+type FriendLinkFunc func(context.Context, *ent.FriendLinkMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f FriendLinkFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.FriendLinkMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.FriendLinkMutation", m)
+}
+
 // The HTTPSessionFunc type is an adapter to allow the use of ordinary
 // function as HTTPSession mutator.
 type HTTPSessionFunc func(context.Context, *ent.HTTPSessionMutation) (ent.Value, error)
@@ -31,6 +55,30 @@ func (f HTTPSessionFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value,
 		return f(ctx, mv)
 	}
 	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.HTTPSessionMutation", m)
+}
+
+// The LinkGroupFunc type is an adapter to allow the use of ordinary
+// function as LinkGroup mutator.
+type LinkGroupFunc func(context.Context, *ent.LinkGroupMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f LinkGroupFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.LinkGroupMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.LinkGroupMutation", m)
+}
+
+// The PageFunc type is an adapter to allow the use of ordinary
+// function as Page mutator.
+type PageFunc func(context.Context, *ent.PageMutation) (ent.Value, error)
+
+// Mutate calls f(ctx, m).
+func (f PageFunc) Mutate(ctx context.Context, m ent.Mutation) (ent.Value, error) {
+	if mv, ok := m.(*ent.PageMutation); ok {
+		return f(ctx, mv)
+	}
+	return nil, fmt.Errorf("unexpected mutation type %T. expect *ent.PageMutation", m)
 }
 
 // The PostFunc type is an adapter to allow the use of ordinary

@@ -1,0 +1,13 @@
+{"file": ".trellis/tasks/11-27-blog-service/prd.md", "reason": "父任务总体产品需求与分期范围"}
+{"file": ".trellis/tasks/11-27-blog-service/design.md", "reason": "父任务总体技术架构与依赖选型"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "平台 infra 共享客户端构造与清理约定（对齐新增 infra/s3）"}
+{"file": ".trellis/spec/blog/index.md", "reason": "博客模块开发前检查与质量门禁入口"}
+{"file": ".trellis/spec/blog/architecture.md", "reason": "博客资源域划分与双通道通信架构"}
+{"file": ".trellis/spec/blog/backend.md", "reason": "博客后端四层结构、CRUD 组件与 OpenFGA 双层校验规范"}
+{"file": ".trellis/spec/blog/frontend.md", "reason": "博客前端 Clarity 样式体系、MDC 渲染与工作台规范"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "Go 服务单包平铺命名与 Ent 无前缀单数表约定"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "ResourcePlan、ListPreparer、ResourceMapper 与 ClearHelper 使用规范"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP 资源定义、字段行为与错误枚举规范"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "AuthN/AuthZ/Audit Proto 注解继承与覆盖规则"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "前端 @servora/plateau-utils 客户端、CRUD 与错误分类规范"}
+{"file": ".trellis/spec/web/plateau-utils/architecture.md", "reason": "buildUpdatePatch、CursorPaginationState 与 classifyApiError 使用规范"}

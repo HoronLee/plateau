@@ -10,3 +10,9 @@ type blog_post
     define site: [blog]
     define owner: [user]
     define can_manage: owner or admin from site
+
+type blog_attachment
+  relations
+    define site: [blog]
+    define owner: [user]
+    define can_manage: owner or admin from site

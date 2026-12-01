@@ -9,6 +9,38 @@ import (
 )
 
 var (
+	// AttachmentsColumns holds the columns for the "attachments" table.
+	AttachmentsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "owner_id", Type: field.TypeString},
+		{Name: "filename", Type: field.TypeString},
+		{Name: "mime_type", Type: field.TypeString, Default: "application/octet-stream"},
+		{Name: "kind", Type: field.TypeString, Default: "file"},
+		{Name: "size_bytes", Type: field.TypeInt64, Default: 0},
+		{Name: "object_key", Type: field.TypeString, Unique: true},
+		{Name: "status", Type: field.TypeString, Default: "uploading"},
+		{Name: "etag", Type: field.TypeString},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "update_time", Type: field.TypeTime},
+	}
+	// AttachmentsTable holds the schema information for the "attachments" table.
+	AttachmentsTable = &schema.Table{
+		Name:       "attachments",
+		Columns:    AttachmentsColumns,
+		PrimaryKey: []*schema.Column{AttachmentsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "attachment_owner_id_status_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{AttachmentsColumns[1], AttachmentsColumns[7], AttachmentsColumns[9]},
+			},
+			{
+				Name:    "attachment_status_kind_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{AttachmentsColumns[7], AttachmentsColumns[4], AttachmentsColumns[9]},
+			},
+		},
+	}
 	// CategoriesColumns holds the columns for the "categories" table.
 	CategoriesColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
@@ -33,6 +65,40 @@ var (
 			},
 		},
 	}
+	// FriendLinksColumns holds the columns for the "friend_links" table.
+	FriendLinksColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "group_id", Type: field.TypeString},
+		{Name: "author", Type: field.TypeString, Default: ""},
+		{Name: "sitenick", Type: field.TypeString, Default: ""},
+		{Name: "title", Type: field.TypeString},
+		{Name: "description", Type: field.TypeString, Default: ""},
+		{Name: "site_uri", Type: field.TypeString},
+		{Name: "feed_uri", Type: field.TypeString, Default: ""},
+		{Name: "icon_uri", Type: field.TypeString, Default: ""},
+		{Name: "avatar_uri", Type: field.TypeString, Default: ""},
+		{Name: "archs", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "established_date", Type: field.TypeString, Default: ""},
+		{Name: "comment", Type: field.TypeString, Default: ""},
+		{Name: "error_note", Type: field.TypeString, Default: ""},
+		{Name: "sort_order", Type: field.TypeInt32, Default: 0},
+		{Name: "etag", Type: field.TypeString},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "update_time", Type: field.TypeTime},
+	}
+	// FriendLinksTable holds the schema information for the "friend_links" table.
+	FriendLinksTable = &schema.Table{
+		Name:       "friend_links",
+		Columns:    FriendLinksColumns,
+		PrimaryKey: []*schema.Column{FriendLinksColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "friendlink_group_id_sort_order_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{FriendLinksColumns[1], FriendLinksColumns[14], FriendLinksColumns[16]},
+			},
+		},
+	}
 	// SessionsColumns holds the columns for the "sessions" table.
 	SessionsColumns = []*schema.Column{
 		{Name: "token", Type: field.TypeString, SchemaType: map[string]string{"postgres": "text"}},
@@ -49,6 +115,69 @@ var (
 				Name:    "httpsession_expiry",
 				Unique:  false,
 				Columns: []*schema.Column{SessionsColumns[2]},
+			},
+		},
+	}
+	// LinkGroupsColumns holds the columns for the "link_groups" table.
+	LinkGroupsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "title", Type: field.TypeString},
+		{Name: "description", Type: field.TypeString, Default: ""},
+		{Name: "sort_order", Type: field.TypeInt32, Default: 0},
+		{Name: "random_in_group", Type: field.TypeBool, Default: false},
+		{Name: "etag", Type: field.TypeString},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "update_time", Type: field.TypeTime},
+	}
+	// LinkGroupsTable holds the schema information for the "link_groups" table.
+	LinkGroupsTable = &schema.Table{
+		Name:       "link_groups",
+		Columns:    LinkGroupsColumns,
+		PrimaryKey: []*schema.Column{LinkGroupsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "linkgroup_sort_order_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{LinkGroupsColumns[3], LinkGroupsColumns[6]},
+			},
+		},
+	}
+	// PagesColumns holds the columns for the "pages" table.
+	PagesColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "slug", Type: field.TypeString, Unique: true},
+		{Name: "previous_slugs", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
+		{Name: "title", Type: field.TypeString},
+		{Name: "summary", Type: field.TypeString, Default: ""},
+		{Name: "cover_uri", Type: field.TypeString, Nullable: true},
+		{Name: "icon", Type: field.TypeString, Default: ""},
+		{Name: "content_markdown", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "plain_content", Type: field.TypeString, Size: 2147483647, Default: ""},
+		{Name: "reading_time_minutes", Type: field.TypeInt32, Default: 1},
+		{Name: "word_count", Type: field.TypeInt32, Default: 0},
+		{Name: "show_in_nav", Type: field.TypeBool, Default: false},
+		{Name: "sort_order", Type: field.TypeInt32, Default: 0},
+		{Name: "status", Type: field.TypeString, Default: "draft"},
+		{Name: "etag", Type: field.TypeString},
+		{Name: "publish_time", Type: field.TypeTime, Nullable: true},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "update_time", Type: field.TypeTime},
+	}
+	// PagesTable holds the schema information for the "pages" table.
+	PagesTable = &schema.Table{
+		Name:       "pages",
+		Columns:    PagesColumns,
+		PrimaryKey: []*schema.Column{PagesColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "page_status_show_in_nav_sort_order",
+				Unique:  false,
+				Columns: []*schema.Column{PagesColumns[13], PagesColumns[11], PagesColumns[12]},
+			},
+			{
+				Name:    "page_sort_order_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{PagesColumns[12], PagesColumns[16]},
 			},
 		},
 	}
@@ -217,8 +346,12 @@ var (
 	}
 	// Tables holds all the tables in the schema.
 	Tables = []*schema.Table{
+		AttachmentsTable,
 		CategoriesTable,
+		FriendLinksTable,
 		SessionsTable,
+		LinkGroupsTable,
+		PagesTable,
 		PostsTable,
 		PostTagsTable,
 		ProfilesTable,
@@ -228,11 +361,23 @@ var (
 )
 
 func init() {
+	AttachmentsTable.Annotation = &entsql.Annotation{
+		Table: "attachments",
+	}
 	CategoriesTable.Annotation = &entsql.Annotation{
 		Table: "categories",
 	}
+	FriendLinksTable.Annotation = &entsql.Annotation{
+		Table: "friend_links",
+	}
 	SessionsTable.Annotation = &entsql.Annotation{
 		Table: "sessions",
+	}
+	LinkGroupsTable.Annotation = &entsql.Annotation{
+		Table: "link_groups",
+	}
+	PagesTable.Annotation = &entsql.Annotation{
+		Table: "pages",
 	}
 	PostsTable.Annotation = &entsql.Annotation{
 		Table: "posts",

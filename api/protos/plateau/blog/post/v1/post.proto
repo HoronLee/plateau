@@ -311,6 +311,8 @@ message ListPublicPostsRequest {
   string tag_slug = 4;
   string author_slug = 5;
   bool pinned_first = 6;
+  string sort_by = 7;
+  bool ascending = 8;
 }
 
 message ListPublicPostsResponse {
@@ -318,6 +320,7 @@ message ListPublicPostsResponse {
   int64 total_size = 2;
   int32 page = 3;
   int32 page_size = 4;
+  repeated PostSummary pinned_posts = 5;
 }
 
 message GetPublicPostRequest {
@@ -335,6 +338,8 @@ message GetPublicPostResponse {
 message ListArchivesRequest {
   string category_slug = 1;
   string tag_slug = 2;
+  string sort_by = 3;
+  bool ascending = 4;
 }
 
 message ListArchivesResponse {

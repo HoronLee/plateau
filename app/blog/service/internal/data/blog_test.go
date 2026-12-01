@@ -1,29 +1,38 @@
 package data_test
 
 import (
+	"bytes"
 	"encoding/json"
+	"io"
 	"net/http"
 	"net/http/httptest"
+	"strconv"
 	"strings"
 	"sync"
 	"testing"
 
+	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
 	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
+	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
+	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
 	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
 	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	s3pb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/enttest"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/service"
 	corecrud "github.com/Servora-Kit/plateau/crud"
+	infras3 "github.com/Servora-Kit/plateau/infra/s3"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	_ "github.com/mattn/go-sqlite3"
 	fgaclient "github.com/openfga/go-sdk/client"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -77,7 +86,7 @@ func newFakeOpenFGAServer(t *testing.T) (*fakeOpenFGA, *fgaclient.OpenFgaClient)
 			if rel == "author" {
 				return hasDirect(user, "author", obj) || isSiteAdmin(user, obj)
 			}
-		case strings.HasPrefix(obj, "blog_post:"):
+		case strings.HasPrefix(obj, "blog_post:"), strings.HasPrefix(obj, "blog_attachment:"):
 			if rel == "can_manage" {
 				if hasDirect(user, "owner", obj) {
 					return true
@@ -174,7 +183,7 @@ func TestBlogEndToEndFlow(t *testing.T) {
 		t.Fatalf("openfga.NewDefault: %v", err)
 	}
 
-	d, err := data.NewData(entClient, fgaCli, nil, nil)
+	d, err := data.NewData(entClient, fgaCli, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("NewData: %v", err)
 	}
@@ -361,9 +370,9 @@ func TestBlogEndToEndFlow(t *testing.T) {
 		t.Fatalf("PublishPost got (%v, %v)", published, err)
 	}
 
-	// Public site stats reflect the published post, category, and tag.
+	// Public site stats reflect the published post, category, tag, total word count, and established time.
 	pubSite, err := siteSvc.GetPublicSite(ctx, &blogsitev1.GetPublicSiteRequest{})
-	if err != nil || pubSite.GetPublishedPostCount() != 1 || pubSite.GetCategoryCount() != 1 || pubSite.GetTagCount() != 1 {
+	if err != nil || pubSite.GetPublishedPostCount() != 1 || pubSite.GetCategoryCount() != 1 || pubSite.GetTagCount() != 1 || pubSite.GetTotalWordCount() <= 0 || pubSite.GetEstablishedTime() == nil {
 		t.Fatalf("GetPublicSite got (%v, %v)", pubSite, err)
 	}
 
@@ -412,5 +421,340 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	searchAfterArchive, err := postSvc.SearchPublicPosts(ctx, &blogpostv1.SearchPublicPostsRequest{Query: "中文全文检索"})
 	if err != nil || len(searchAfterArchive.GetHits()) != 0 {
 		t.Fatalf("archived post still in search: (%v, %v)", searchAfterArchive, err)
+	}
+}
+
+type fakeS3Object struct {
+	body        []byte
+	contentType string
+}
+
+func newFakeS3Server(t *testing.T) *httptest.Server {
+	t.Helper()
+	var (
+		mu          sync.Mutex
+		bucketReady bool
+		objects     = make(map[string]fakeS3Object)
+	)
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		mu.Lock()
+		defer mu.Unlock()
+
+		path := strings.TrimPrefix(r.URL.Path, "/")
+		if path == "blog" {
+			switch r.Method {
+			case http.MethodHead:
+				if !bucketReady {
+					w.WriteHeader(http.StatusNotFound)
+					return
+				}
+				w.WriteHeader(http.StatusOK)
+			case http.MethodPut:
+				if strings.Contains(r.URL.RawQuery, "policy") {
+					w.WriteHeader(http.StatusNoContent)
+					return
+				}
+				bucketReady = true
+				w.WriteHeader(http.StatusOK)
+			default:
+				w.WriteHeader(http.StatusMethodNotAllowed)
+			}
+			return
+		}
+
+		if !strings.HasPrefix(path, "blog/") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		key := strings.TrimPrefix(path, "blog/")
+		switch r.Method {
+		case http.MethodPut:
+			raw, _ := io.ReadAll(r.Body)
+			ct := r.Header.Get("Content-Type")
+			if ct == "" {
+				ct = "application/octet-stream"
+			}
+			objects[key] = fakeS3Object{body: raw, contentType: ct}
+			w.WriteHeader(http.StatusOK)
+		case http.MethodHead:
+			obj, ok := objects[key]
+			if !ok {
+				w.WriteHeader(http.StatusNotFound)
+				return
+			}
+			w.Header().Set("Content-Type", obj.contentType)
+			w.Header().Set("Content-Length", strconv.Itoa(len(obj.body)))
+			w.WriteHeader(http.StatusOK)
+		case http.MethodDelete:
+			delete(objects, key)
+			w.WriteHeader(http.StatusNoContent)
+		default:
+			w.WriteHeader(http.StatusMethodNotAllowed)
+		}
+	}))
+	t.Cleanup(srv.Close)
+	return srv
+}
+
+func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
+	ctx := t.Context()
+	entClient := enttest.Open(t, "sqlite3", "file:blog_phase2_test?mode=memory&cache=shared&_fk=1")
+	t.Cleanup(func() { _ = entClient.Close() })
+
+	_, fgaCli := newFakeOpenFGAServer(t)
+	authorizer, err := openfga.NewDefault(fgaCli)
+	if err != nil {
+		t.Fatalf("openfga.NewDefault: %v", err)
+	}
+
+	s3Srv := newFakeS3Server(t)
+	s3Client, s3Cleanup, err := infras3.New(&s3pb.S3{
+		Endpoint:        s3Srv.URL,
+		PublicEndpoint:  s3Srv.URL,
+		Bucket:          "blog",
+		AccessKeyId:     "rustfsadmin",
+		SecretAccessKey: "rustfsadmin",
+	})
+	if err != nil {
+		t.Fatalf("infras3.New: %v", err)
+	}
+	t.Cleanup(s3Cleanup)
+
+	d, err := data.NewData(entClient, fgaCli, nil, nil, s3Client)
+	if err != nil {
+		t.Fatalf("NewData: %v", err)
+	}
+	profileRepo, _ := data.NewProfileRepo(d)
+	roleRepo, _ := data.NewRoleRepo(d)
+	siteRepo, _ := data.NewSiteRepo(d)
+	attRepo, err := data.NewAttachmentRepo(d)
+	if err != nil {
+		t.Fatalf("NewAttachmentRepo: %v", err)
+	}
+	pageRepo, err := data.NewPageRepo(d)
+	if err != nil {
+		t.Fatalf("NewPageRepo: %v", err)
+	}
+	linkRepo, err := data.NewLinkRepo(d)
+	if err != nil {
+		t.Fatalf("NewLinkRepo: %v", err)
+	}
+
+	maxBytes := int64(1024)
+	cfg := &blogconfpb.Blog{MaxUploadBytes: &maxBytes}
+	appCfg := &corepb.App{ExternalUrl: "https://blog.plateau.localhost:8443"}
+
+	profileUC, _ := biz.NewProfileUsecase(cfg, profileRepo, roleRepo)
+	authUC, _ := biz.NewAuthUsecase(cfg, profileUC, authorizer)
+	siteUC, _ := biz.NewSiteUsecase(cfg, siteRepo, profileRepo, roleRepo)
+	attUC, _ := biz.NewAttachmentUsecase(cfg, attRepo, roleRepo, authorizer, nil)
+	pageUC, _ := biz.NewPageUsecase(pageRepo)
+	linkUC, _ := biz.NewLinkUsecase(cfg, appCfg, siteRepo, linkRepo)
+
+	siteSvc, _ := service.NewSiteService(siteUC)
+	attSvc, _ := service.NewAttachmentService(attUC)
+	pageSvc, _ := service.NewPageService(pageUC)
+	linkSvc, _ := service.NewLinkService(linkUC)
+
+	for _, id := range []string{"platform-admin", "alice", "bob"} {
+		nick := id
+		if _, err := authUC.SyncLoginUser(ctx, &userpb.User{
+			UserId:  id,
+			Profile: &userpb.UserProfile{Nickname: &nick},
+		}); err != nil {
+			t.Fatalf("sync %s: %v", id, err)
+		}
+	}
+
+	adminCtx := security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "platform-admin"})
+	aliceCtx := security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "alice"})
+	bobCtx := security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "bob"})
+
+	for _, uid := range []string{"alice", "bob"} {
+		if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogsitev1.UpdateSiteUserRoleRequest{
+			UserId: uid,
+			Role:   blogauthv1.BlogRole_BLOG_ROLE_AUTHOR,
+		}); err != nil {
+			t.Fatalf("grant author %s: %v", uid, err)
+		}
+	}
+
+	// 1. Attachment upload ticket -> size check -> incomplete check -> PUT -> complete -> isolation -> delete.
+	if _, err := attSvc.CreateUploadTicket(aliceCtx, &blogattachmentv1.CreateUploadTicketRequest{
+		Filename:  "huge.mp4",
+		MimeType:  "video/mp4",
+		SizeBytes: 2048,
+	}); !blogattachmentv1.IsAttachmentErrorReasonFileTooLarge(err) {
+		t.Fatalf("oversized ticket got %v, want FILE_TOO_LARGE", err)
+	}
+
+	ticket, err := attSvc.CreateUploadTicket(aliceCtx, &blogattachmentv1.CreateUploadTicketRequest{
+		Filename:  "cover.png",
+		MimeType:  "image/png",
+		SizeBytes: 16,
+	})
+	if err != nil {
+		t.Fatalf("CreateUploadTicket: %v", err)
+	}
+	attName := ticket.GetAttachment().GetName()
+
+	// Complete before PUT must fail with UPLOAD_NOT_COMPLETED.
+	if _, err := attSvc.CompleteAttachmentUpload(aliceCtx, &blogattachmentv1.CompleteAttachmentUploadRequest{
+		Name: attName,
+	}); !blogattachmentv1.IsAttachmentErrorReasonUploadNotCompleted(err) {
+		t.Fatalf("premature complete got %v, want UPLOAD_NOT_COMPLETED", err)
+	}
+
+	// Simulate browser PUT directly to presigned URL.
+	payload := []byte("0123456789abcdef")
+	putReq, err := http.NewRequestWithContext(ctx, http.MethodPut, ticket.GetUploadUrl(), bytes.NewReader(payload))
+	if err != nil {
+		t.Fatalf("build PUT request: %v", err)
+	}
+	for k, v := range ticket.GetUploadHeaders() {
+		putReq.Header.Set(k, v)
+	}
+	putResp, err := http.DefaultClient.Do(putReq)
+	if err != nil || putResp.StatusCode != http.StatusOK {
+		t.Fatalf("presigned PUT got (%v, %v)", putResp, err)
+	}
+	_ = putResp.Body.Close()
+
+	readyAtt, err := attSvc.CompleteAttachmentUpload(aliceCtx, &blogattachmentv1.CompleteAttachmentUploadRequest{
+		Name: attName,
+	})
+	if err != nil || readyAtt.GetStatus() != blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_READY || readyAtt.GetKind() != blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_IMAGE || readyAtt.GetSizeBytes() != int64(len(payload)) {
+		t.Fatalf("CompleteAttachmentUpload got (%v, %v)", readyAtt, err)
+	}
+
+	// Bob cannot delete Alice's attachment, and Bob's own list is empty.
+	if _, err := attSvc.DeleteAttachment(bobCtx, &blogattachmentv1.DeleteAttachmentRequest{Name: attName}); !securityerrorspb.IsSecurityErrorReasonPermissionDenied(err) {
+		t.Fatalf("Bob delete Alice attachment got %v, want PERMISSION_DENIED", err)
+	}
+	bobList, err := attSvc.ListAttachments(bobCtx, &blogattachmentv1.ListAttachmentsRequest{})
+	if err != nil || len(bobList.GetAttachments()) != 0 {
+		t.Fatalf("Bob ListAttachments got (%v, %v), want 0", bobList, err)
+	}
+
+	aliceList, err := attSvc.ListAttachments(aliceCtx, &blogattachmentv1.ListAttachmentsRequest{
+		Filter: `kind = ATTACHMENT_KIND_IMAGE`,
+	})
+	if err != nil || len(aliceList.GetAttachments()) != 1 {
+		t.Fatalf("Alice ListAttachments got (%v, %v), want 1 image", aliceList, err)
+	}
+
+	if _, err := attSvc.DeleteAttachment(aliceCtx, &blogattachmentv1.DeleteAttachmentRequest{
+		Name: attName,
+		Etag: readyAtt.GetEtag(),
+	}); err != nil {
+		t.Fatalf("Alice DeleteAttachment failed: %v", err)
+	}
+
+	// 2. Standalone Pages: reserved slug rejection, /links guide page allowed, nav list, and 301 redirect.
+	reservedSlug := "posts"
+	pageTitle := "About Me"
+	if _, err := pageSvc.CreatePage(adminCtx, &blogpagev1.CreatePageRequest{
+		Page: &blogpagev1.Page{Slug: &reservedSlug, Title: &pageTitle},
+	}); !blogpagev1.IsPageErrorReasonReservedSlug(err) {
+		t.Fatalf("reserved slug 'posts' got %v, want RESERVED_SLUG", err)
+	}
+
+	linksGuideSlug := "links"
+	linksGuideTitle := "友链申请说明"
+	linksGuideContent := "欢迎互换友链"
+	pubStatus := blogpagev1.PageStatus_PAGE_STATUS_PUBLISHED
+	if _, err := pageSvc.CreatePage(adminCtx, &blogpagev1.CreatePageRequest{
+		Page: &blogpagev1.Page{
+			Slug:            &linksGuideSlug,
+			Title:           &linksGuideTitle,
+			ContentMarkdown: &linksGuideContent,
+			Status:          &pubStatus,
+		},
+	}); err != nil {
+		t.Fatalf("CreatePage slug='links' failed: %v", err)
+	}
+
+	aboutSlug := "about"
+	showNav := true
+	icon := "ph:info-bold"
+	aboutPage, err := pageSvc.CreatePage(adminCtx, &blogpagev1.CreatePageRequest{
+		Page: &blogpagev1.Page{
+			Slug:      &aboutSlug,
+			Title:     &pageTitle,
+			ShowInNav: &showNav,
+			Icon:      &icon,
+			Status:    &pubStatus,
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreatePage about: %v", err)
+	}
+
+	navResp, err := pageSvc.ListPublicNavPages(ctx, &blogpagev1.ListPublicNavPagesRequest{})
+	if err != nil || len(navResp.GetItems()) != 1 || navResp.GetItems()[0].GetSlug() != "about" {
+		t.Fatalf("ListPublicNavPages got (%v, %v), want [about]", navResp, err)
+	}
+
+	renamedPageSlug := "about-author"
+	if _, err := pageSvc.UpdatePage(adminCtx, &blogpagev1.UpdatePageRequest{
+		Page: &blogpagev1.Page{
+			Name: aboutPage.GetName(),
+			Slug: &renamedPageSlug,
+			Etag: aboutPage.GetEtag(),
+		},
+		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"slug"}},
+	}); err != nil {
+		t.Fatalf("UpdatePage slug: %v", err)
+	}
+
+	pubPage, err := pageSvc.GetPublicPage(ctx, &blogpagev1.GetPublicPageRequest{Slug: "about"})
+	if err != nil || !pubPage.GetRedirected() || pubPage.GetPage().GetSlug() != renamedPageSlug {
+		t.Fatalf("GetPublicPage historical slug got (%v, %v), want redirected=true", pubPage, err)
+	}
+
+	// 3. Friend Links: group + card CRUD, non-empty delete protection, and public /links aggregation.
+	groupTitle := "野生博客"
+	randomTrue := true
+	group, err := linkSvc.CreateLinkGroup(adminCtx, &bloglinkv1.CreateLinkGroupRequest{
+		LinkGroup: &bloglinkv1.LinkGroup{
+			Title:         &groupTitle,
+			RandomInGroup: &randomTrue,
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateLinkGroup: %v", err)
+	}
+
+	groupRef := group.GetName()
+	friendTitle := "纸鹿摸鱼处"
+	friendURI := "https://blog.zhilu.site"
+	friendAuthor := "Zhilu"
+	card, err := linkSvc.CreateFriendLink(adminCtx, &bloglinkv1.CreateFriendLinkRequest{
+		FriendLink: &bloglinkv1.FriendLink{
+			Group:   &groupRef,
+			Title:   &friendTitle,
+			Author:  &friendAuthor,
+			SiteUri: &friendURI,
+			Archs:   []string{"Nuxt", "Vercel"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("CreateFriendLink: %v", err)
+	}
+
+	if _, err := linkSvc.DeleteLinkGroup(adminCtx, &bloglinkv1.DeleteLinkGroupRequest{Name: groupRef}); !bloglinkv1.IsLinkErrorReasonGroupNotEmpty(err) {
+		t.Fatalf("DeleteLinkGroup non-empty got %v, want GROUP_NOT_EMPTY", err)
+	}
+
+	pubLinks, err := linkSvc.ListPublicLinks(ctx, &bloglinkv1.ListPublicLinksRequest{})
+	if err != nil || len(pubLinks.GetGroups()) != 1 || len(pubLinks.GetGroups()[0].GetEntries()) != 1 || pubLinks.GetMyFeed().GetSiteUri() != "https://blog.plateau.localhost:8443" {
+		t.Fatalf("ListPublicLinks got (%v, %v)", pubLinks, err)
+	}
+
+	if _, err := linkSvc.DeleteFriendLink(adminCtx, &bloglinkv1.DeleteFriendLinkRequest{Name: card.GetName()}); err != nil {
+		t.Fatalf("DeleteFriendLink: %v", err)
+	}
+	if _, err := linkSvc.DeleteLinkGroup(adminCtx, &bloglinkv1.DeleteLinkGroupRequest{Name: groupRef}); err != nil {
+		t.Fatalf("DeleteLinkGroup empty: %v", err)
 	}
 }

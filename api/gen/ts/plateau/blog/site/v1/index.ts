@@ -146,9 +146,11 @@ export type GetPublicSiteRequest = {
 
 export type GetPublicSiteResponse = {
   categoryCount?: string;
+  establishedTime?: wellKnownTimestamp;
   publishedPostCount?: string;
   site?: Site;
   tagCount?: string;
+  totalWordCount?: string;
 };
 
 // SiteService manages global blog configuration, minimal site role assignments, and public site metadata.

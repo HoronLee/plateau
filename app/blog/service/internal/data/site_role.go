@@ -127,23 +127,23 @@ func (r *openFGARoleRepo) SetDirectSiteRole(ctx context.Context, siteID, userID 
 	return nil
 }
 
-func (r *openFGARoleRepo) BindPostOwner(ctx context.Context, siteID, postID, ownerUserID string) error {
-	postObj := biz.PostResourceType + ":" + postID
+func (r *openFGARoleRepo) bindOwnedResource(ctx context.Context, siteID, resourceType, resourceID, ownerUserID string) error {
+	obj := resourceType + ":" + resourceID
 	_, err := r.fga.Write(ctx).Body(fgaclient.ClientWriteRequest{
 		Writes: []fgaclient.ClientTupleKey{
-			{User: biz.BlogResourceType + ":" + siteID, Relation: biz.RelationSite, Object: postObj},
-			{User: "user:" + ownerUserID, Relation: biz.RelationOwner, Object: postObj},
+			{User: biz.BlogResourceType + ":" + siteID, Relation: biz.RelationSite, Object: obj},
+			{User: "user:" + ownerUserID, Relation: biz.RelationOwner, Object: obj},
 		},
 	}).Execute()
 	if err != nil {
-		return fmt.Errorf("bind OpenFGA post owner tuples: %w", err)
+		return fmt.Errorf("bind OpenFGA %s owner tuples: %w", resourceType, err)
 	}
 	return nil
 }
 
-func (r *openFGARoleRepo) UnbindPost(ctx context.Context, siteID, postID, ownerUserID string) error {
-	postObj := biz.PostResourceType + ":" + postID
-	tuples, err := r.readTuplesForObject(ctx, postObj)
+func (r *openFGARoleRepo) unbindOwnedResource(ctx context.Context, resourceType, resourceID string) error {
+	obj := resourceType + ":" + resourceID
+	tuples, err := r.readTuplesForObject(ctx, obj)
 	if err != nil {
 		return err
 	}
@@ -161,7 +161,23 @@ func (r *openFGARoleRepo) UnbindPost(ctx context.Context, siteID, postID, ownerU
 		Deletes: deletes,
 	}).Execute()
 	if err != nil {
-		return fmt.Errorf("unbind OpenFGA post tuples: %w", err)
+		return fmt.Errorf("unbind OpenFGA %s tuples: %w", resourceType, err)
 	}
 	return nil
+}
+
+func (r *openFGARoleRepo) BindPostOwner(ctx context.Context, siteID, postID, ownerUserID string) error {
+	return r.bindOwnedResource(ctx, siteID, biz.PostResourceType, postID, ownerUserID)
+}
+
+func (r *openFGARoleRepo) UnbindPost(ctx context.Context, _, postID, _ string) error {
+	return r.unbindOwnedResource(ctx, biz.PostResourceType, postID)
+}
+
+func (r *openFGARoleRepo) BindAttachmentOwner(ctx context.Context, siteID, attachmentID, ownerUserID string) error {
+	return r.bindOwnedResource(ctx, siteID, biz.AttachmentResourceType, attachmentID, ownerUserID)
+}
+
+func (r *openFGARoleRepo) UnbindAttachment(ctx context.Context, _, attachmentID, _ string) error {
+	return r.unbindOwnedResource(ctx, biz.AttachmentResourceType, attachmentID)
 }

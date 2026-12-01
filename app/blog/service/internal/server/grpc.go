@@ -3,7 +3,10 @@ package server
 import (
 	"log/slog"
 
+	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
+	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
+	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
@@ -32,6 +35,9 @@ func NewGRPCServer(
 	categorySvc *service.CategoryService,
 	tagSvc *service.TagService,
 	postSvc *service.PostService,
+	attachmentSvc *service.AttachmentService,
+	pageSvc *service.PageService,
+	linkSvc *service.LinkService,
 	l *slog.Logger,
 ) (*kgrpc.Server, error) {
 	return svrgrpc.NewServer(
@@ -44,6 +50,9 @@ func NewGRPCServer(
 				blogcategoryv1.AuthnRules,
 				blogtagv1.AuthnRules,
 				blogpostv1.AuthnRules,
+				blogattachmentv1.AuthnRules,
+				blogpagev1.AuthnRules,
+				bloglinkv1.AuthnRules,
 			)),
 			audit.Server(auditor, security.WithRulesFuncs(
 				blogprofilev1.AuditRules,
@@ -51,6 +60,9 @@ func NewGRPCServer(
 				blogcategoryv1.AuditRules,
 				blogtagv1.AuditRules,
 				blogpostv1.AuditRules,
+				blogattachmentv1.AuditRules,
+				blogpagev1.AuditRules,
+				bloglinkv1.AuditRules,
 			)),
 			openfga.Server(authorizer, security.WithRulesFuncs(
 				blogprofilev1.AuthzRules,
@@ -58,6 +70,9 @@ func NewGRPCServer(
 				blogcategoryv1.AuthzRules,
 				blogtagv1.AuthzRules,
 				blogpostv1.AuthzRules,
+				blogattachmentv1.AuthzRules,
+				blogpagev1.AuthzRules,
+				bloglinkv1.AuthzRules,
 			)),
 		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
@@ -66,6 +81,9 @@ func NewGRPCServer(
 			blogcategoryv1.RegisterCategoryServiceServer(s, categorySvc)
 			blogtagv1.RegisterTagServiceServer(s, tagSvc)
 			blogpostv1.RegisterPostServiceServer(s, postSvc)
+			blogattachmentv1.RegisterAttachmentServiceServer(s, attachmentSvc)
+			blogpagev1.RegisterPageServiceServer(s, pageSvc)
+			bloglinkv1.RegisterLinkServiceServer(s, linkSvc)
 		}),
 	)
 }

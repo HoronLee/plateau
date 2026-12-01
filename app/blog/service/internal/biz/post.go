@@ -11,7 +11,6 @@ import (
 	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
 	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
@@ -58,9 +57,9 @@ type PostRepo interface {
 	TransitionStatus(ctx context.Context, id, targetStatus, expectedETag, newETag string) (*blogpostv1.Post, *SearchPostDoc, error)
 	DeletePost(ctx context.Context, id, expectedETag string) (string, error)
 	ListAllPublishedSearchDocs(ctx context.Context) ([]SearchPostDoc, error)
-	ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) ([]*blogpostv1.PostSummary, int64, int32, int32, error)
+	ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) (*blogpostv1.ListPublicPostsResponse, error)
 	GetPublicPostBySlug(ctx context.Context, slug string) (*blogpostv1.GetPublicPostResponse, error)
-	ListArchives(ctx context.Context, categorySlug, tagSlug string) ([]*blogpostv1.ArchiveYearGroup, int64, error)
+	ListArchives(ctx context.Context, req *blogpostv1.ListArchivesRequest) (*blogpostv1.ListArchivesResponse, error)
 }
 
 // PostSearchRepo synchronizes and queries the external search engine.
@@ -107,22 +106,11 @@ func NewPostUsecase(
 }
 
 func (uc *PostUsecase) ensureCanManage(ctx context.Context, actor security.Actor, postID string) error {
-	allowed, err := uc.authorizer.Check(ctx, actor, RelationCanManage, PostResourceType, postID)
-	if err != nil {
-		return fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
-	}
-	if !allowed {
-		return securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("permission denied on post %s", postID)
-	}
-	return nil
+	return checkCanManageResource(ctx, uc.authorizer, actor, PostResourceType, postID, "post")
 }
 
 func (uc *PostUsecase) isSiteAdmin(ctx context.Context, actor security.Actor) (bool, error) {
-	allowed, err := uc.authorizer.Check(ctx, actor, RelationAdmin, BlogResourceType, uc.siteID)
-	if err != nil {
-		return false, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
-	}
-	return allowed, nil
+	return checkIsSiteAdmin(ctx, uc.authorizer, actor, uc.siteID)
 }
 
 func parseCategoryRef(ref string) (*string, error) {
@@ -360,16 +348,7 @@ func (uc *PostUsecase) RebuildPostIndex(ctx context.Context) (int64, error) {
 }
 
 func (uc *PostUsecase) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) (*blogpostv1.ListPublicPostsResponse, error) {
-	items, total, page, pageSize, err := uc.repo.ListPublicPosts(ctx, req)
-	if err != nil {
-		return nil, err
-	}
-	return &blogpostv1.ListPublicPostsResponse{
-		Posts:     items,
-		TotalSize: total,
-		Page:      page,
-		PageSize:  pageSize,
-	}, nil
+	return uc.repo.ListPublicPosts(ctx, req)
 }
 
 func (uc *PostUsecase) GetPublicPost(ctx context.Context, slug string) (*blogpostv1.GetPublicPostResponse, error) {
@@ -380,15 +359,8 @@ func (uc *PostUsecase) GetPublicPost(ctx context.Context, slug string) (*blogpos
 	return uc.repo.GetPublicPostBySlug(ctx, trimmed)
 }
 
-func (uc *PostUsecase) ListArchives(ctx context.Context, categorySlug, tagSlug string) (*blogpostv1.ListArchivesResponse, error) {
-	groups, total, err := uc.repo.ListArchives(ctx, strings.TrimSpace(categorySlug), strings.TrimSpace(tagSlug))
-	if err != nil {
-		return nil, err
-	}
-	return &blogpostv1.ListArchivesResponse{
-		Groups:    groups,
-		TotalSize: total,
-	}, nil
+func (uc *PostUsecase) ListArchives(ctx context.Context, req *blogpostv1.ListArchivesRequest) (*blogpostv1.ListArchivesResponse, error) {
+	return uc.repo.ListArchives(ctx, req)
 }
 
 func (uc *PostUsecase) SearchPublicPosts(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) (*blogpostv1.SearchPublicPostsResponse, error) {

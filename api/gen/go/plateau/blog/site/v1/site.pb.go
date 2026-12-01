@@ -554,6 +554,8 @@ type GetPublicSiteResponse struct {
 	PublishedPostCount int64                  `protobuf:"varint,2,opt,name=published_post_count,json=publishedPostCount,proto3" json:"published_post_count,omitempty"`
 	CategoryCount      int64                  `protobuf:"varint,3,opt,name=category_count,json=categoryCount,proto3" json:"category_count,omitempty"`
 	TagCount           int64                  `protobuf:"varint,4,opt,name=tag_count,json=tagCount,proto3" json:"tag_count,omitempty"`
+	TotalWordCount     int64                  `protobuf:"varint,5,opt,name=total_word_count,json=totalWordCount,proto3" json:"total_word_count,omitempty"`
+	EstablishedTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=established_time,json=establishedTime,proto3" json:"established_time,omitempty"`
 	unknownFields      protoimpl.UnknownFields
 	sizeCache          protoimpl.SizeCache
 }
@@ -616,6 +618,20 @@ func (x *GetPublicSiteResponse) GetTagCount() int64 {
 	return 0
 }
 
+func (x *GetPublicSiteResponse) GetTotalWordCount() int64 {
+	if x != nil {
+		return x.TotalWordCount
+	}
+	return 0
+}
+
+func (x *GetPublicSiteResponse) GetEstablishedTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EstablishedTime
+	}
+	return nil
+}
+
 var File_plateau_blog_site_v1_site_proto protoreflect.FileDescriptor
 
 const file_plateau_blog_site_v1_site_proto_rawDesc = "" +
@@ -665,12 +681,14 @@ const file_plateau_blog_site_v1_site_proto_rawDesc = "" +
 	"\auser_id\x18\x01 \x01(\tB\a\xbaH\x04r\x02\x10\x01R\x06userId\x12>\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x1e.plateau.blog.auth.v1.BlogRoleB\n" +
 	"\xbaH\a\x82\x01\x04\x10\x01 \x00R\x04role\"\x16\n" +
-	"\x14GetPublicSiteRequest\"\xbd\x01\n" +
+	"\x14GetPublicSiteRequest\"\xae\x02\n" +
 	"\x15GetPublicSiteResponse\x12.\n" +
 	"\x04site\x18\x01 \x01(\v2\x1a.plateau.blog.site.v1.SiteR\x04site\x120\n" +
 	"\x14published_post_count\x18\x02 \x01(\x03R\x12publishedPostCount\x12%\n" +
 	"\x0ecategory_count\x18\x03 \x01(\x03R\rcategoryCount\x12\x1b\n" +
-	"\ttag_count\x18\x04 \x01(\x03R\btagCount*\xaf\x02\n" +
+	"\ttag_count\x18\x04 \x01(\x03R\btagCount\x12(\n" +
+	"\x10total_word_count\x18\x05 \x01(\x03R\x0etotalWordCount\x12E\n" +
+	"\x10established_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampR\x0festablishedTime*\xaf\x02\n" +
 	"\x0fSiteErrorReason\x12!\n" +
 	"\x1dSITE_ERROR_REASON_UNSPECIFIED\x10\x00\x12&\n" +
 	"\x1bSITE_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x123\n" +
@@ -728,21 +746,22 @@ var file_plateau_blog_site_v1_site_proto_depIdxs = []int32{
 	2,  // 7: plateau.blog.site.v1.ListSiteUsersResponse.users:type_name -> plateau.blog.site.v1.SiteUser
 	13, // 8: plateau.blog.site.v1.UpdateSiteUserRoleRequest.role:type_name -> plateau.blog.auth.v1.BlogRole
 	1,  // 9: plateau.blog.site.v1.GetPublicSiteResponse.site:type_name -> plateau.blog.site.v1.Site
-	3,  // 10: plateau.blog.site.v1.SiteService.GetSite:input_type -> plateau.blog.site.v1.GetSiteRequest
-	4,  // 11: plateau.blog.site.v1.SiteService.UpdateSite:input_type -> plateau.blog.site.v1.UpdateSiteRequest
-	5,  // 12: plateau.blog.site.v1.SiteService.ListSiteUsers:input_type -> plateau.blog.site.v1.ListSiteUsersRequest
-	7,  // 13: plateau.blog.site.v1.SiteService.UpdateSiteUserRole:input_type -> plateau.blog.site.v1.UpdateSiteUserRoleRequest
-	8,  // 14: plateau.blog.site.v1.SiteService.GetPublicSite:input_type -> plateau.blog.site.v1.GetPublicSiteRequest
-	1,  // 15: plateau.blog.site.v1.SiteService.GetSite:output_type -> plateau.blog.site.v1.Site
-	1,  // 16: plateau.blog.site.v1.SiteService.UpdateSite:output_type -> plateau.blog.site.v1.Site
-	6,  // 17: plateau.blog.site.v1.SiteService.ListSiteUsers:output_type -> plateau.blog.site.v1.ListSiteUsersResponse
-	2,  // 18: plateau.blog.site.v1.SiteService.UpdateSiteUserRole:output_type -> plateau.blog.site.v1.SiteUser
-	9,  // 19: plateau.blog.site.v1.SiteService.GetPublicSite:output_type -> plateau.blog.site.v1.GetPublicSiteResponse
-	15, // [15:20] is the sub-list for method output_type
-	10, // [10:15] is the sub-list for method input_type
-	10, // [10:10] is the sub-list for extension type_name
-	10, // [10:10] is the sub-list for extension extendee
-	0,  // [0:10] is the sub-list for field type_name
+	11, // 10: plateau.blog.site.v1.GetPublicSiteResponse.established_time:type_name -> google.protobuf.Timestamp
+	3,  // 11: plateau.blog.site.v1.SiteService.GetSite:input_type -> plateau.blog.site.v1.GetSiteRequest
+	4,  // 12: plateau.blog.site.v1.SiteService.UpdateSite:input_type -> plateau.blog.site.v1.UpdateSiteRequest
+	5,  // 13: plateau.blog.site.v1.SiteService.ListSiteUsers:input_type -> plateau.blog.site.v1.ListSiteUsersRequest
+	7,  // 14: plateau.blog.site.v1.SiteService.UpdateSiteUserRole:input_type -> plateau.blog.site.v1.UpdateSiteUserRoleRequest
+	8,  // 15: plateau.blog.site.v1.SiteService.GetPublicSite:input_type -> plateau.blog.site.v1.GetPublicSiteRequest
+	1,  // 16: plateau.blog.site.v1.SiteService.GetSite:output_type -> plateau.blog.site.v1.Site
+	1,  // 17: plateau.blog.site.v1.SiteService.UpdateSite:output_type -> plateau.blog.site.v1.Site
+	6,  // 18: plateau.blog.site.v1.SiteService.ListSiteUsers:output_type -> plateau.blog.site.v1.ListSiteUsersResponse
+	2,  // 19: plateau.blog.site.v1.SiteService.UpdateSiteUserRole:output_type -> plateau.blog.site.v1.SiteUser
+	9,  // 20: plateau.blog.site.v1.SiteService.GetPublicSite:output_type -> plateau.blog.site.v1.GetPublicSiteResponse
+	16, // [16:21] is the sub-list for method output_type
+	11, // [11:16] is the sub-list for method input_type
+	11, // [11:11] is the sub-list for extension type_name
+	11, // [11:11] is the sub-list for extension extendee
+	0,  // [0:11] is the sub-list for field type_name
 }
 
 func init() { file_plateau_blog_site_v1_site_proto_init() }

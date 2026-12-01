@@ -215,13 +215,11 @@ func (r *postRepo) loadPostRelations(ctx context.Context, rows []*entmodel.Post)
 	for id := range ownerIDSet {
 		ownerIDs = append(ownerIDs, id)
 	}
-	profRows, err := r.ent.Profile.Query().Where(profile.IDIn(ownerIDs...)).All(ctx)
+	authors, err := loadAuthorsByIDs(ctx, r.ent, ownerIDs)
 	if err != nil {
 		return nil, err
 	}
-	for _, p := range profRows {
-		maps.authors[p.ID] = projectAuthor(p, 0)
-	}
+	maps.authors = authors
 
 	return maps, nil
 }
@@ -242,11 +240,7 @@ func (r *postRepo) projectPost(row *entmodel.Post, rel *postRelationMaps) *blogp
 		}
 		dto.Tags = refs
 	}
-	if owner := rel.authors[row.OwnerID]; owner != nil {
-		dto.Owner = owner
-	} else {
-		dto.Owner = &blogprofilev1.Author{UserId: row.OwnerID, DisplayName: row.OwnerID}
-	}
+	dto.Owner = resolveOwnerAuthor(rel.authors, row.OwnerID)
 	return dto
 }
 
@@ -265,6 +259,7 @@ func projectPostSummary(row *entmodel.Post, rel *postRelationMaps) *blogpostv1.P
 		WordCount:          row.WordCount,
 		Pinned:             row.Pinned,
 		Tags:               rel.tagsByPost[row.ID],
+		Owner:              resolveOwnerAuthor(rel.authors, row.OwnerID),
 		UpdateTime:         timestamppb.New(row.UpdateTime),
 	}
 	if row.PublishTime != nil {
@@ -272,11 +267,6 @@ func projectPostSummary(row *entmodel.Post, rel *postRelationMaps) *blogpostv1.P
 	}
 	if row.CategoryID != nil {
 		sum.Category = rel.categories[*row.CategoryID]
-	}
-	if owner := rel.authors[row.OwnerID]; owner != nil {
-		sum.Owner = owner
-	} else {
-		sum.Owner = &blogprofilev1.Author{UserId: row.OwnerID, DisplayName: row.OwnerID}
 	}
 	return sum
 }
@@ -671,7 +661,19 @@ func (r *postRepo) applyPublicTaxonomyFilters(ctx context.Context, q *entmodel.P
 	return q, true, nil
 }
 
-func (r *postRepo) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) ([]*blogpostv1.PostSummary, int64, int32, int32, error) {
+func publicPostSortOrders(sortBy string, ascending bool) (byUpdated bool, orders []post.OrderOption) {
+	byUpdated = sortBy == "update_time" || sortBy == "updated"
+	primary := post.FieldPublishTime
+	if byUpdated {
+		primary = post.FieldUpdateTime
+	}
+	if ascending {
+		return byUpdated, []post.OrderOption{entmodel.Asc(primary), entmodel.Asc(post.FieldCreateTime)}
+	}
+	return byUpdated, []post.OrderOption{entmodel.Desc(primary), entmodel.Desc(post.FieldCreateTime)}
+}
+
+func (r *postRepo) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) (*blogpostv1.ListPublicPostsResponse, error) {
 	page := max(req.GetPage(), 1)
 	pageSize := req.GetPageSize()
 	if pageSize <= 0 {
@@ -680,45 +682,74 @@ func (r *postRepo) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPubl
 		pageSize = 50
 	}
 
+	resp := &blogpostv1.ListPublicPostsResponse{
+		Page:     page,
+		PageSize: pageSize,
+	}
+
 	baseQ := r.ent.Post.Query().Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil())
+	isUnfiltered := req.GetCategorySlug() == "" && req.GetTagSlug() == "" && req.GetAuthorSlug() == ""
 	filteredQ, matched, err := r.applyPublicTaxonomyFilters(ctx, baseQ, req.GetCategorySlug(), req.GetTagSlug(), req.GetAuthorSlug())
 	if err != nil {
-		return nil, 0, page, pageSize, err
+		return nil, err
 	}
 	if !matched {
-		return nil, 0, page, pageSize, nil
+		return resp, nil
 	}
 
 	total, err := filteredQ.Count(ctx)
 	if err != nil {
-		return nil, 0, page, pageSize, err
+		return nil, err
 	}
+	resp.TotalSize = int64(total)
 	if total == 0 {
-		return nil, 0, page, pageSize, nil
+		return resp, nil
 	}
 
-	pinnedFirst := req.GetPinnedFirst() || (req.GetCategorySlug() == "" && req.GetTagSlug() == "" && req.GetAuthorSlug() == "")
-	if pinnedFirst {
-		filteredQ = filteredQ.Order(entmodel.Desc(post.FieldPinned))
+	var orderOpts []post.OrderOption
+	if req.GetPinnedFirst() || (isUnfiltered && !req.GetAscending() && req.GetSortBy() == "") {
+		orderOpts = append(orderOpts, entmodel.Desc(post.FieldPinned))
 	}
+	_, timeOrders := publicPostSortOrders(req.GetSortBy(), req.GetAscending())
+	orderOpts = append(orderOpts, timeOrders...)
+
 	rows, err := filteredQ.
-		Order(entmodel.Desc(post.FieldPublishTime), entmodel.Desc(post.FieldCreateTime)).
+		Order(orderOpts...).
 		Offset(int((page - 1) * pageSize)).
 		Limit(int(pageSize)).
 		All(ctx)
 	if err != nil {
-		return nil, 0, page, pageSize, err
+		return nil, err
 	}
 
-	rel, err := r.loadPostRelations(ctx, rows)
+	var pinnedRows []*entmodel.Post
+	if page == 1 && isUnfiltered {
+		pinnedRows, err = r.ent.Post.Query().
+			Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil(), post.PinnedEQ(true)).
+			Order(entmodel.Desc(post.FieldPublishTime), entmodel.Desc(post.FieldCreateTime)).
+			Limit(12).
+			All(ctx)
+		if err != nil {
+			return nil, err
+		}
+	}
+
+	allRows := slices.Concat(rows, pinnedRows)
+	rel, err := r.loadPostRelations(ctx, allRows)
 	if err != nil {
-		return nil, 0, page, pageSize, err
+		return nil, err
 	}
-	items := make([]*blogpostv1.PostSummary, 0, len(rows))
+	resp.Posts = make([]*blogpostv1.PostSummary, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, projectPostSummary(row, rel))
+		resp.Posts = append(resp.Posts, projectPostSummary(row, rel))
 	}
-	return items, int64(total), page, pageSize, nil
+	if len(pinnedRows) > 0 {
+		resp.PinnedPosts = make([]*blogpostv1.PostSummary, 0, len(pinnedRows))
+		for _, row := range pinnedRows {
+			resp.PinnedPosts = append(resp.PinnedPosts, projectPostSummary(row, rel))
+		}
+	}
+	return resp, nil
 }
 
 func (r *postRepo) GetPublicPostBySlug(ctx context.Context, slug string) (*blogpostv1.GetPublicPostResponse, error) {
@@ -789,32 +820,33 @@ func (r *postRepo) GetPublicPostBySlug(ctx context.Context, slug string) (*blogp
 	return resp, nil
 }
 
-func (r *postRepo) ListArchives(ctx context.Context, categorySlug, tagSlug string) ([]*blogpostv1.ArchiveYearGroup, int64, error) {
+func (r *postRepo) ListArchives(ctx context.Context, req *blogpostv1.ListArchivesRequest) (*blogpostv1.ListArchivesResponse, error) {
 	baseQ := r.ent.Post.Query().Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil())
-	filteredQ, matched, err := r.applyPublicTaxonomyFilters(ctx, baseQ, categorySlug, tagSlug, "")
+	filteredQ, matched, err := r.applyPublicTaxonomyFilters(ctx, baseQ, req.GetCategorySlug(), req.GetTagSlug(), "")
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	if !matched {
-		return nil, 0, nil
+		return &blogpostv1.ListArchivesResponse{}, nil
 	}
 
-	rows, err := filteredQ.
-		Order(entmodel.Desc(post.FieldPublishTime), entmodel.Desc(post.FieldCreateTime)).
-		All(ctx)
+	byUpdated, timeOrders := publicPostSortOrders(req.GetSortBy(), req.GetAscending())
+	rows, err := filteredQ.Order(timeOrders...).All(ctx)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 	rel, err := r.loadPostRelations(ctx, rows)
 	if err != nil {
-		return nil, 0, err
+		return nil, err
 	}
 
 	var groups []*blogpostv1.ArchiveYearGroup
 	groupIndex := make(map[int32]int)
 	for _, row := range rows {
 		ts := row.CreateTime
-		if row.PublishTime != nil {
+		if byUpdated {
+			ts = row.UpdateTime
+		} else if row.PublishTime != nil {
 			ts = *row.PublishTime
 		}
 		year := int32(ts.Year())
@@ -826,5 +858,8 @@ func (r *postRepo) ListArchives(ctx context.Context, categorySlug, tagSlug strin
 		}
 		groups[idx].Posts = append(groups[idx].Posts, projectPostSummary(row, rel))
 	}
-	return groups, int64(len(rows)), nil
+	return &blogpostv1.ListArchivesResponse{
+		Groups:    groups,
+		TotalSize: int64(len(rows)),
+	}, nil
 }

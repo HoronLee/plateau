@@ -7,6 +7,7 @@ import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
 import { buildUpdatePatch } from '@servora/plateau-utils/crud'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { resolveBlogApiError } from '~/utils/errors'
+import { EDITOR_MDC_SNIPPETS } from '~/utils/markdown'
 
 const props = defineProps<{
   postId?: string
@@ -19,6 +20,7 @@ const { isAdmin } = useBlogSession()
 const editorRef = ref<{ insertSnippet: (s: string) => void } | null>(null)
 const viewMode = ref<'split' | 'write' | 'preview'>('split')
 const drawerOpen = ref(false)
+const attachmentPickerOpen = ref(false)
 
 const loading = ref(false)
 const saving = ref(false)
@@ -113,38 +115,7 @@ onMounted(() => {
   loadInitialData()
 })
 
-const snippets = [
-  {
-    label: '提示框',
-    icon: 'tabler:bulb',
-    code: '\n::alert{type="info" title="架构提示"}\n在这里补充关键说明内容。\n::\n',
-  },
-  {
-    label: '折叠块',
-    icon: 'tabler:chevrons-down',
-    code: '\n::folding{title="点击展开推导细节"}\n折叠区域内的补充内容。\n::\n',
-  },
-  {
-    label: '链接卡片',
-    icon: 'tabler:link',
-    code: '\n::link-card{title="Plateau 架构文档" link="https://blog.plateau.localhost:8443" description="平台技术专栏"}\n::\n',
-  },
-  {
-    label: '时间线',
-    icon: 'tabler:timeline-event',
-    code: '\n::timeline\n{阶段一}\n完成领域建模与接口设计。\n{阶段二}\n通过集成验证并发布上线。\n::\n',
-  },
-  {
-    label: '数学公式',
-    icon: 'tabler:math-function',
-    code: '\n$$\n\\mathcal{L}(\\theta) = \\sum_{i=1}^{N} \\log p(y_i \\mid x_i; \\theta)\n$$\n',
-  },
-  {
-    label: 'Mermaid 图表',
-    icon: 'tabler:hierarchy-2',
-    code: '\n```mermaid\nflowchart LR\n  A["浏览器 / SSR"] --> B["Go Blog Service"]\n  B --> C["PostgreSQL + Meilisearch"]\n```\n',
-  },
-]
+const snippets = EDITOR_MDC_SNIPPETS
 
 function toggleTag(tagName?: string) {
   if (!tagName) return
@@ -372,6 +343,15 @@ async function reloadRemotePost() {
     <div class="editor-toolbar card">
       <div class="snippet-buttons">
         <button
+          type="button"
+          class="btn btn-sm"
+          @click="attachmentPickerOpen = true"
+        >
+          <BlogIcon name="tabler:cloud-upload" />
+          <span>上传 / 附件库</span>
+        </button>
+
+        <button
           v-for="item in snippets"
           :key="item.label"
           type="button"
@@ -393,7 +373,12 @@ async function reloadRemotePost() {
     <div class="editor-panes" :class="`mode-${viewMode}`">
       <div v-show="viewMode !== 'preview'" class="editor-pane-source">
         <ClientOnly>
-          <StudioCodeMirrorEditor ref="editorRef" v-model="contentMarkdown" />
+          <StudioCodeMirrorEditor
+            ref="editorRef"
+            v-model="contentMarkdown"
+            @upload-error="msg => { banner = { type: 'error', text: msg } }"
+            @upload-success="n => { banner = { type: 'success', text: `已直传并插入 ${n} 个附件。` } }"
+          />
           <template #fallback>
             <textarea v-model="contentMarkdown" class="field-textarea" style="min-height: 540px;" />
           </template>
@@ -463,8 +448,11 @@ async function reloadRemotePost() {
             </div>
 
             <div class="field-group">
-              <label class="field-label">封面图链接（外链 URL）</label>
-              <input v-model="coverUri" type="url" class="field-input" placeholder="https://example.com/cover.webp">
+              <label class="field-label">封面图链接</label>
+              <div style="display: flex; gap: 0.45rem;">
+                <input v-model="coverUri" type="url" class="field-input" style="flex: 1;" placeholder="https://s3.plateau.localhost:8443/blog/...">
+                <button type="button" class="btn btn-sm" @click="attachmentPickerOpen = true">选择附件</button>
+              </div>
             </div>
 
             <div class="field-group">
@@ -480,6 +468,12 @@ async function reloadRemotePost() {
         </DialogContent>
       </DialogPortal>
     </DialogRoot>
+
+    <StudioAttachmentPicker
+      v-model:open="attachmentPickerOpen"
+      @insert="snippet => editorRef?.insertSnippet(snippet)"
+      @select-cover="url => { coverUri = url }"
+    />
   </div>
 </template>
 
