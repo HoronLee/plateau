@@ -33,6 +33,14 @@ http:
       priority: 10
       service: blog-web
 
+    s3:
+      rule: 'Host(`{{ env "S3_TRAEFIK_HOST" | default "s3.plateau.localhost" }}`)'
+      entryPoints:
+        - websecure
+      tls: {}
+      priority: 10
+      service: s3
+
   services:
     iam-web:
       loadBalancer:
@@ -51,3 +59,9 @@ http:
         passHostHeader: true
         servers:
           - url: '{{ env "BLOG_WEB_UPSTREAM" | default "http://host.docker.internal:10032" }}'
+
+    s3:
+      loadBalancer:
+        passHostHeader: true
+        servers:
+          - url: '{{ env "S3_UPSTREAM" | default "http://rustfs:9000" }}'

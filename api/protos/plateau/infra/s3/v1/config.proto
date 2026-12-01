@@ -1,0 +1,23 @@
+syntax = "proto3";
+
+package plateau.infra.s3.v1;
+
+import "google/protobuf/duration.proto";
+import "servora/conf/v1/annotations.proto";
+import "servora/redact/v3/redact.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1;s3pb";
+
+// S3 configures the Plateau S3-compatible object storage SDK client (RustFS / AWS S3 / R2).
+message S3 {
+  option (servora.conf.v1.section) = true;
+
+  string endpoint = 1;
+  string public_endpoint = 2;
+  optional string region = 3 [(servora.conf.v1.field) = {default: "us-east-1"}];
+  string access_key_id = 4;
+  string secret_access_key = 5 [(servora.redact.v3.value).string = ""];
+  string bucket = 6;
+  optional bool use_path_style = 7 [(servora.conf.v1.field) = {default: "true"}];
+  google.protobuf.Duration timeout = 8 [(servora.conf.v1.field) = {default: "15s"}];
+}

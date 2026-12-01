@@ -14,7 +14,7 @@ processes:
       just compose-up
       for i in $(seq 1 90); do
         unhealthy=0
-        for svc in postgres redis kafka clickhouse consul meilisearch traefik; do
+        for svc in postgres redis kafka clickhouse consul meilisearch rustfs traefik; do
           cid="$(docker compose -f docker-compose.yaml ps -q "$svc" 2>/dev/null || true)"
           status="$( [ -n "$cid" ] && docker inspect -f '{{if .State.Health}}{{.State.Health.Status}}{{else}}{{.State.Status}}{{end}}' "$cid" 2>/dev/null || true )"
           if [ "$status" != "healthy" ]; then
