@@ -103,7 +103,7 @@ export const useTabbarStore = defineStore('core-tabbar', {
      * @zh_CN 跳转到默认标签页
      */
     async _goToDefaultTab(router: Router) {
-      if (this.getTabs.length <= 0) {
+      if (this.getTabs.length === 0) {
         return;
       }
       const firstTab = this.getTabs[0];

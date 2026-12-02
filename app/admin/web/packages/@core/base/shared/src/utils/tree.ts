@@ -24,13 +24,11 @@ function traverseTreeValues<T, V>(
     const value = getValue(treeNode);
     result.push(value);
     const children = (treeNode as Record<string, any>)?.[childProps];
-    if (!children) {
+    if (!Array.isArray(children)) {
       return;
     }
-    if (children.length > 0) {
-      for (const child of children) {
-        dfs(child);
-      }
+    for (const child of children) {
+      dfs(child);
     }
   };
 

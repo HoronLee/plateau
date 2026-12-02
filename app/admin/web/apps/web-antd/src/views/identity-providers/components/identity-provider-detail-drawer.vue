@@ -140,6 +140,9 @@ const templateBadge = computed(() =>
 const statusBadge = computed(() =>
   getIdentityProviderStatusBadge(detailProvider.value?.status),
 );
+const isProviderActive = computed(
+  () => detailProvider.value?.status === 'IDENTITY_PROVIDER_STATUS_ACTIVE',
+);
 const autoSignupBadge = computed(() =>
   getAutoSignupBadge(detailProvider.value?.allowAutoSignup),
 );
@@ -608,7 +611,48 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
 
       <Divider class="!my-2" />
 
-      <template v-if="canEditProvider">
+      <template v-if="!canEditProvider">
+        <Descriptions
+          bordered
+          :column="1"
+          size="small"
+          title="连接器协议配置（只读）"
+        >
+          <Descriptions.Item label="备注说明">
+            {{ detailProvider.description || '—' }}
+          </Descriptions.Item>
+          <Descriptions.Item
+            v-if="detailProvider.issuer"
+            label="OIDC Issuer 地址"
+          >
+            <span class="break-all font-mono text-xs">{{
+              detailProvider.issuer
+            }}</span>
+          </Descriptions.Item>
+          <Descriptions.Item label="Client ID">
+            <span class="break-all font-mono text-xs">{{
+              detailProvider.clientId || '—'
+            }}</span>
+          </Descriptions.Item>
+          <Descriptions.Item label="已保存密钥">
+            <code class="font-mono text-xs">{{ savedSecretSummary }}</code>
+          </Descriptions.Item>
+          <Descriptions.Item label="权限范围（Scopes）">
+            <Space v-if="detailProvider.scopes?.length" wrap>
+              <Tag
+                v-for="scope in detailProvider.scopes"
+                :key="scope"
+                color="blue"
+              >
+                {{ scope }}
+              </Tag>
+            </Space>
+            <span v-else>—</span>
+          </Descriptions.Item>
+        </Descriptions>
+      </template>
+
+      <template v-else>
         <div class="space-y-4">
           <div>
             <h4 class="text-foreground m-0 text-sm font-semibold">
@@ -831,16 +875,14 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
                 <div class="space-y-0.5">
                   <div class="text-foreground font-medium">
                     {{
-                      detailProvider.status ===
-                      'IDENTITY_PROVIDER_STATUS_ACTIVE'
+                      isProviderActive
                         ? '停用该身份提供商'
                         : '重新启用该身份提供商'
                     }}
                   </div>
                   <div class="text-muted-foreground">
                     {{
-                      detailProvider.status ===
-                      'IDENTITY_PROVIDER_STATUS_ACTIVE'
+                      isProviderActive
                         ? '停用后将立即隐藏登录与注册入口并拒绝新的外部跳转与回调，既有用户关联记录将保留。'
                         : '重新开放登录页、注册页与个人中心对该身份提供商的联邦认证接入。'
                     }}
@@ -848,9 +890,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
                 </div>
 
                 <Popconfirm
-                  v-if="
-                    detailProvider.status === 'IDENTITY_PROVIDER_STATUS_ACTIVE'
-                  "
+                  v-if="isProviderActive"
                   cancel-text="取消"
                   ok-text="确认停用"
                   title="停用后将立即隐藏入口并阻断新发起的联邦登录与回调，既有绑定记录将保留，确认停用？"
@@ -892,47 +932,6 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
             </div>
           </Card>
         </div>
-      </template>
-
-      <template v-else>
-        <Descriptions
-          bordered
-          :column="1"
-          size="small"
-          title="连接器协议配置（只读）"
-        >
-          <Descriptions.Item label="备注说明">
-            {{ detailProvider.description || '—' }}
-          </Descriptions.Item>
-          <Descriptions.Item
-            v-if="detailProvider.issuer"
-            label="OIDC Issuer 地址"
-          >
-            <span class="break-all font-mono text-xs">{{
-              detailProvider.issuer
-            }}</span>
-          </Descriptions.Item>
-          <Descriptions.Item label="Client ID">
-            <span class="break-all font-mono text-xs">{{
-              detailProvider.clientId || '—'
-            }}</span>
-          </Descriptions.Item>
-          <Descriptions.Item label="已保存密钥">
-            <code class="font-mono text-xs">{{ savedSecretSummary }}</code>
-          </Descriptions.Item>
-          <Descriptions.Item label="权限范围（Scopes）">
-            <Space v-if="detailProvider.scopes?.length" wrap>
-              <Tag
-                v-for="scope in detailProvider.scopes"
-                :key="scope"
-                color="blue"
-              >
-                {{ scope }}
-              </Tag>
-            </Space>
-            <span v-else>—</span>
-          </Descriptions.Item>
-        </Descriptions>
       </template>
     </div>
   </Drawer>

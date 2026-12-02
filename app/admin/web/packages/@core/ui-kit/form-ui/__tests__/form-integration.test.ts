@@ -155,10 +155,11 @@ describe('useVbenForm integration', () => {
     const initialValidationCount = validateValue.mock.calls.length;
 
     await wrapper.get('input').setValue('');
-    await flushPromises();
+    await vi.waitFor(() => {
+      expect(validateValue).toHaveBeenCalledTimes(initialValidationCount + 1);
+    });
 
     expect(await formApi.getValues()).toEqual({ name: '' });
-    expect(validateValue).toHaveBeenCalledTimes(initialValidationCount + 1);
   });
 
   it('keeps only the active model protocol in field slot componentProps', async () => {
@@ -964,8 +965,9 @@ describe('useVbenForm integration', () => {
     expect(wrapper.text()).not.toContain('Name is required');
 
     await input.trigger('blur');
-    await flushPromises();
-    expect(wrapper.text()).toContain('Name is required');
+    await vi.waitFor(() => {
+      expect(wrapper.text()).toContain('Name is required');
+    });
 
     await input.setValue('Ada');
     await flushPromises();
@@ -1070,9 +1072,9 @@ describe('useVbenForm integration', () => {
 
     await formApi.setFieldValue('name', ' raw ');
     await wrapper.get('form').trigger('submit');
-    await flushPromises();
-
-    expect(onSubmit).toHaveBeenCalledOnce();
+    await vi.waitFor(() => {
+      expect(onSubmit).toHaveBeenCalledOnce();
+    });
     expect(onSubmit).toHaveBeenCalledWith(undefined);
   });
 

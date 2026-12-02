@@ -34,6 +34,9 @@ export default {
         'stylelint-config-recommended-vue/scss',
       ],
       files: ['*.scss', '**/*.scss'],
+      rules: {
+        'at-rule-prelude-no-invalid': null,
+      },
     },
   ],
   plugins: ['stylelint-order', '@stylistic/stylelint-plugin', 'stylelint-scss'],
@@ -69,6 +72,12 @@ export default {
           'utility',
           'custom-variant',
         ],
+      },
+    ],
+    'at-rule-prelude-no-invalid': [
+      true,
+      {
+        ignoreAtRules: ['apply'],
       },
     ],
     'font-family-no-missing-generic-family-keyword': null,
