@@ -1,22 +1,26 @@
 # 公共 CRUD 消费机制
 
-适用于使用生成 CRUD descriptor 的服务。descriptor、资源名、字段行为、FieldMask、错误、过滤、排序和分页契约以 [Plateau CRUD 规范](../../plateau/crud/index.md) 为准；这里只定义应用消费方式。
+适用于消费生成 CRUD 伴随代码（`*_crud.pb.go` / `*.crud.ts`）的服务。底层运行时契约以 [Plateau CRUD 规范](../../plateau/crud/index.md) 为准；这里定义服务内 `service -> biz -> data` 与前端的标准消费方式。
 
 ## 一次构造，逐请求使用
 
-- service 在构造期创建并复用 `ResourcePlan`、`ListPreparer` 和 `ResourceNameMatcher`；构造错误阻止启动，不在请求内重建合同。
-- 解析资源名或 parent 后，由 biz 建立领域作用域。`ListPreparer.PrepareList` 将 `ListInput` 转成后端无关的 `ListQuery`，再交给 Usecase。
-- `ResourcePlan.PrepareCreate`/`PrepareUpdate` 规范化资源和 FieldMask；biz 决定 allow-missing、etag、软删除与敏感输入语义。单资源与列表响应分别经过 `ToResponse`/`ToResponses`，不绕过响应清理。
+- `service` 在构造期通过 `corecrud.MustBuildResourcePlan[*pb.Xxx](pb.XxxCRUDDescriptor())` 创建并持有不可变 `*corecrud.ResourcePlan`（多资源聚合服务可按资源分别持有 plan）；禁止在单次请求内重复构建 plan、mapper 或 `ListFields`。
+- 入站资源名统一调用生成的 `pb.ParseXxxName(req.GetName())` 解析校验；已知合法 ID（如数据库主键、鉴权主体 ID 或刚通过 `Validate()` 的名称）格式化统一调用 `pb.NewXxxName(id).MustFormat()`，仅在需要把非法输入映射为特定业务错误时调用 `Format()`，禁止手写 `"users/" + id` 字符串拼接。
+- 列表请求直接调用 `s.plan.PrepareList(corecrud.ListInput{...})` 生成后端中立的 `corecrud.ListQuery`；创建与更新分别调用 `s.plan.PrepareCreate(req.GetXxx())` 与 `s.plan.PrepareUpdate(req.GetXxx(), req.GetUpdateMask())`，并将返回的 `PreparedCreate` / `PreparedUpdate` **按值**传入 `biz` 与 `data`。
+- 所有返回资源实体（含嵌套在包装响应或评论树中的资源消息）在出站前必须经过 `s.plan.ToResponse` / `s.plan.ToResponses` 校验 canonical `name` 并剥离 `INPUT_ONLY` 字段；列表响应分页总数统一使用 `result.TotalSizePtr()`。
 
-## 查询与映射
+## 领域校验、查询与持久化映射
 
-- Repo 在构造期保存 `ListFields`、`ResourceMapper` 和 `ClearHelper`，每个合同的构造失败均返回错误。
-- `Columns` 提供 Ent 列白名单；`Bind` 显式声明公共字段到列的映射及过滤、排序、nullable 能力，默认排序和 cursor key 也须显式配置。客户端字段名不直接拼入 SQL。
-- `ResourceMapper` 用 `WithResourceName` 从持久化身份生成 canonical name；读取统一用 `ToDTO`/`ToDTOs`。
-- `ClearHelper` 显式映射可清空字段到 mutation，按存储语义选择 `ClearToValue`/`RenameClear`，更新时执行 `Apply`。biz 向 Repo 传递 `PreparedUpdate.WriteMask` 的规范化结果，不直接下传原始 `update_mask`。
-- data 先把领域作用域写入查询 builder，再调用 `entcrud.List`。scope fingerprint 仅绑定 page token 的查询上下文，不能代替数据库查询条件；映射结果回 `corecrud.NewListResult` 时保留与输入 query 一致的分页信息。
+- `biz` 通过 `prepared.Has(pb.XxxUpdateFields.SomeField)` 判断可写字段或子路径是否进入本次更新掩码，通过 `prepared.Etag()` 读取乐观锁条件，禁止手写裸字段名字符串或直接传递原始 `req.GetUpdateMask()`。
+- 当持久化存储将 Proto 枚举存为字符串列时，`biz` 统一定义成对的 `<Enum>ToStorage(E) (string, error)` 与 `<Enum>FromStorage(string) (E, error)`，同时供 `entcrud.WithEnum`（过滤 + keyset 游标 + SQL 比较）与 `crudmapper.WithEnum`（PO → DTO 读投影）复用，避免在 `biz` 与 `data` 多处重复编写 `switch`。
+- `data` 在构造期初始化 `*entcrud.ListFields`、`*crudmapper.ResourceMapper` 与非泛型 `*entcrud.ClearHelper`：
+  - 列表查询先将业务作用域（如租户、作者过滤、软删除可见性）写入 Ent Query Builder，再调用 `entcrud.List(ctx, q, query, r.listFields, scopeFingerprint)`；投影为 DTO 切片后统一调用 `corecrud.MapListResult(result, items)` 返回 `corecrud.ListResult[*pb.Xxx]`。
+  - 更新事务内先校验 `prepared.Etag()`，再对 `upd.Mutation()` 执行 `r.clear.Apply(prepared.Resource(), prepared.WriteMask(), upd.Mutation())`（字段改名用 `entcrud.RenameClear`，非空默认列用精确类型的 `entcrud.ClearValue`，复杂联动用 `entcrud.ClearCustom`），最后按 `prepared.WriteMask()` 显式调用 Ent setter。
 
-## 契约变更
+## 前端消费对齐
 
-字段变化须同步审查 descriptor、`ResourcePlan` 生命周期、`ListFields` bind、mapper、create/update setter 和 clear 行为；验证边界见 [测试](testing.md)。
+- Web 前端统一从 `@plateau/api/.../*.crud` 导入 `*Name`、`*Fields`、`*UpdateFields`，从 `@servora/plateau-utils/crud` 直接导入 `buildFilter`、`enumFilterValue`、`filterContains`、`buildOrderBy`、`buildUpdatePatch`、`createCursorPagination`、`applyCursorPage`、`currentCursorToken`、`nextCursorPage`、`prevCursorPage`，禁止在应用内手写透传包装层或用逗号拼接 `updateMask`。
 
+## 契约变更检查
+
+字段或枚举增删改时，同步核对 Proto 注解、生成伴随产物、`ResourcePlan` 读写掩码、`ListFields` 绑定、`ResourceMapper`、`ClearHelper` 与前端 `buildUpdatePatch`；验证要求见 [测试](testing.md)。

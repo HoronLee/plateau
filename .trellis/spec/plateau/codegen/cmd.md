@@ -9,7 +9,7 @@
 | protoc-gen-plateau-authn | 每个有规则的 Go 输出目录生成 authn_rules.gen.go，公开 AuthnRules() |
 | protoc-gen-plateau-authz | 同理生成 authz_rules.gen.go，公开 AuthzRules() |
 | protoc-gen-plateau-audit | 同理生成 audit_rules.gen.go，公开 AuditRules() |
-| protoc-gen-plateau-crud | `target=go` 生成 `*_crud.pb.go`（`<Resource>ResourceType`、descriptor、typed field path、资源名 helper，错误引用 `plateau/crud/v1`）；`target=ts` 生成 `*.crud.ts`（`<Resource>ResourceType`、资源名与字段常量，导入 `@servora/plateau-utils/crud`） |
+| protoc-gen-plateau-crud | `target=go` 生成 `*_crud.pb.go`（`<Resource>ResourceType`、descriptor、`<Resource>Fields`、客户端可写字段集 `<Resource>UpdateFields`、带 `Validate`/`Format`/`MustFormat` 的资源名 helper，错误引用 `plateau/crud/v1`）；`target=ts` 生成 `*.crud.ts`（`<Resource>ResourceType`、资源名、`*Fields` 与 `*UpdateFields` 常量，导入 `@servora/plateau-utils/crud`） |
 | protoc-gen-plateau-mcp | 对含至少一个合并后 `MCP_MODE_ENABLED` 一元 RPC 的文件生成 `*_mcp.pb.go`（`<Service>MCPServer` 接口、`Register*MCPServer`、编译期 Draft 2020-12 `InputSchema`，仅引用 `transport/server/mcp`） |
 
 三者使用 protogen、支持 proto3 optional，经 [ruleplan](ruleplan.md) 合并规则和确定分组。输出由 operation 排序；公开函数每次返回新 map 和克隆规则，调用方改返回值不能污染下一次调用。
