@@ -15,9 +15,8 @@ import (
 // PostService adapts plateau.blog.post.v1.PostServiceServer to biz.PostUsecase.
 type PostService struct {
 	blogpostv1.UnimplementedPostServiceServer
-	uc           *biz.PostUsecase
-	plan         *corecrud.ResourcePlan[*blogpostv1.Post]
-	listPreparer *corecrud.ListPreparer
+	uc   *biz.PostUsecase
+	plan *corecrud.ResourcePlan[*blogpostv1.Post]
 }
 
 // NewPostService constructs PostService.
@@ -25,14 +24,9 @@ func NewPostService(uc *biz.PostUsecase) (*PostService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("blog post service: usecase is nil")
 	}
-	listPreparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		return nil, fmt.Errorf("create Post ListPreparer: %w", err)
-	}
 	return &PostService{
-		uc:           uc,
-		plan:         corecrud.MustBuildResourcePlan[*blogpostv1.Post](blogpostv1.PostCRUDDescriptor()),
-		listPreparer: listPreparer,
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*blogpostv1.Post](blogpostv1.PostCRUDDescriptor()),
 	}, nil
 }
 
@@ -56,7 +50,7 @@ func (s *PostService) CreatePost(ctx context.Context, req *blogpostv1.CreatePost
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.uc.CreatePost(ctx, actor, name, &prepared)
+	created, err := s.uc.CreatePost(ctx, actor, name, prepared)
 	if err != nil {
 		return nil, postError(ctx, err)
 	}
@@ -84,7 +78,7 @@ func (s *PostService) ListPosts(ctx context.Context, req *blogpostv1.ListPostsRe
 	if err != nil {
 		return nil, err
 	}
-	query, err := s.listPreparer.PrepareList(s.plan, corecrud.ListInput{
+	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "posts",
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
@@ -122,13 +116,11 @@ func (s *PostService) UpdatePost(ctx context.Context, req *blogpostv1.UpdatePost
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.plan.PrepareUpdate(req.GetPost(), req.GetUpdateMask(), corecrud.UpdateOptions{
-		Etag: req.GetPost().GetEtag(),
-	})
+	prepared, err := s.plan.PrepareUpdate(req.GetPost(), req.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}
-	updated, err := s.uc.UpdatePost(ctx, actor, name, &prepared)
+	updated, err := s.uc.UpdatePost(ctx, actor, name, prepared)
 	if err != nil {
 		return nil, postError(ctx, err)
 	}

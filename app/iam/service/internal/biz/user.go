@@ -85,7 +85,8 @@ func (uc *UserUsecase) ListUsers(ctx context.Context, query corecrud.ListQuery, 
 }
 
 func (uc *UserUsecase) UpdateUser(ctx context.Context, name userpb.UserName, prepared corecrud.PreparedUpdate[*userpb.User]) (*userpb.User, error) {
-	if prepared.Options().Etag == "" {
+	expectedEtag := prepared.Etag()
+	if expectedEtag == "" {
 		return nil, ErrUserEtagMismatch
 	}
 	current, err := uc.users.Get(ctx, name.User)
@@ -95,7 +96,7 @@ func (uc *UserUsecase) UpdateUser(ctx context.Context, name userpb.UserName, pre
 	if err := prepared.ValidateImmutable(current); err != nil {
 		return nil, err
 	}
-	updated, err := uc.users.UpdateUser(ctx, name, prepared.Resource(), prepared.WriteMask(), prepared.Options().Etag)
+	updated, err := uc.users.UpdateUser(ctx, name, prepared.Resource(), prepared.WriteMask(), expectedEtag)
 	if errors.Is(err, ErrMutationMiss) {
 		return nil, ErrUserEtagMismatch
 	}
@@ -162,4 +163,32 @@ func (uc *UserUsecase) UndeleteUser(ctx context.Context, name userpb.UserName) (
 // ExpungeUser permanently deletes a soft-deleted user and all owned IAM/OAuth records.
 func (uc *UserUsecase) ExpungeUser(ctx context.Context, name userpb.UserName) error {
 	return uc.users.Expunge(ctx, name.User)
+}
+
+// UserStatusToStorage maps Proto UserStatus to canonical storage string.
+func UserStatusToStorage(value userpb.UserStatus) (string, error) {
+	switch value {
+	case userpb.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION:
+		return UserStatusPendingVerification, nil
+	case userpb.UserStatus_USER_STATUS_ACTIVE:
+		return UserStatusActive, nil
+	case userpb.UserStatus_USER_STATUS_DISABLED:
+		return UserStatusDisabled, nil
+	default:
+		return "", fmt.Errorf("%w: unsupported user status %v", ErrUserInvalidState, value)
+	}
+}
+
+// UserStatusFromStorage maps canonical storage string to Proto UserStatus.
+func UserStatusFromStorage(value string) (userpb.UserStatus, error) {
+	switch value {
+	case UserStatusPendingVerification:
+		return userpb.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION, nil
+	case UserStatusActive:
+		return userpb.UserStatus_USER_STATUS_ACTIVE, nil
+	case UserStatusDisabled:
+		return userpb.UserStatus_USER_STATUS_DISABLED, nil
+	default:
+		return userpb.UserStatus_USER_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored user status %q", value)
+	}
 }

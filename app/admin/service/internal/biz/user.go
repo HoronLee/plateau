@@ -14,13 +14,13 @@ import (
 )
 
 var allowedProfileMaskPaths = map[string]struct{}{
-	"profile.name":               {},
-	"profile.given_name":         {},
-	"profile.family_name":        {},
-	"profile.nickname":           {},
-	"profile.preferred_username": {},
-	"profile.picture":            {},
-	"profile.locale":             {},
+	userpb.UserUpdateFields.ProfileName.String():              {},
+	userpb.UserUpdateFields.ProfileGivenName.String():         {},
+	userpb.UserUpdateFields.ProfileFamilyName.String():        {},
+	userpb.UserUpdateFields.ProfileNickname.String():          {},
+	userpb.UserUpdateFields.ProfilePreferredUsername.String(): {},
+	userpb.UserUpdateFields.ProfilePicture.String():           {},
+	userpb.UserUpdateFields.ProfileLocale.String():            {},
 }
 
 // IAMUserRepo abstracts downstream IAM UserService gRPC operations.
@@ -81,7 +81,7 @@ func (uc *UserUsecase) ListUsers(ctx context.Context, req *adminuserpb.ListUsers
 }
 
 func (uc *UserUsecase) GetUser(ctx context.Context, name userpb.UserName) (*userpb.User, error) {
-	return uc.repo.GetUser(ctx, &userpb.GetUserRequest{Name: "users/" + name.User})
+	return uc.repo.GetUser(ctx, &userpb.GetUserRequest{Name: name.MustFormat()})
 }
 
 func (uc *UserUsecase) CreateUser(ctx context.Context, req *adminuserpb.CreateUserRequest) (*userpb.User, bool, error) {
@@ -110,7 +110,7 @@ func (uc *UserUsecase) CreateUser(ctx context.Context, req *adminuserpb.CreateUs
 }
 
 func (uc *UserUsecase) SendUserVerificationEmail(ctx context.Context, name userpb.UserName) error {
-	return uc.repo.SendUserVerificationEmail(ctx, &userpb.SendUserVerificationEmailRequest{Name: "users/" + name.User})
+	return uc.repo.SendUserVerificationEmail(ctx, &userpb.SendUserVerificationEmailRequest{Name: name.MustFormat()})
 }
 
 func (uc *UserUsecase) UpdateUser(ctx context.Context, name userpb.UserName, user *userpb.User, mask *fieldmaskpb.FieldMask) (*userpb.User, error) {
@@ -130,8 +130,8 @@ func (uc *UserUsecase) UpdateUser(ctx context.Context, name userpb.UserName, use
 		}
 	}
 
-	sanitized := proto.Clone(user).(*userpb.User)
-	sanitized.Name = "users/" + name.User
+	sanitized := proto.CloneOf(user)
+	sanitized.Name = name.MustFormat()
 	sanitized.Email = nil
 
 	return uc.repo.UpdateUser(ctx, &userpb.UpdateUserRequest{
@@ -142,13 +142,13 @@ func (uc *UserUsecase) UpdateUser(ctx context.Context, name userpb.UserName, use
 
 func (uc *UserUsecase) SetUserPassword(ctx context.Context, name userpb.UserName, newPassword string) error {
 	return uc.repo.SetUserPassword(ctx, &userpb.SetUserPasswordRequest{
-		Name:        "users/" + name.User,
+		Name:        name.MustFormat(),
 		NewPassword: newPassword,
 	})
 }
 
 func (uc *UserUsecase) RevokeUserSessions(ctx context.Context, name userpb.UserName) error {
-	return uc.repo.RevokeUserSessions(ctx, &userpb.RevokeUserSessionsRequest{Name: "users/" + name.User})
+	return uc.repo.RevokeUserSessions(ctx, &userpb.RevokeUserSessionsRequest{Name: name.MustFormat()})
 }
 
 func (uc *UserUsecase) DisableUser(ctx context.Context, name userpb.UserName, reason, etag string) (*userpb.User, error) {
@@ -156,7 +156,7 @@ func (uc *UserUsecase) DisableUser(ctx context.Context, name userpb.UserName, re
 		return nil, err
 	}
 	return uc.repo.DisableUser(ctx, &userpb.DisableUserRequest{
-		Name:   "users/" + name.User,
+		Name:   name.MustFormat(),
 		Reason: reason,
 		Etag:   etag,
 	})
@@ -164,7 +164,7 @@ func (uc *UserUsecase) DisableUser(ctx context.Context, name userpb.UserName, re
 
 func (uc *UserUsecase) EnableUser(ctx context.Context, name userpb.UserName, etag string) (*userpb.User, error) {
 	return uc.repo.EnableUser(ctx, &userpb.EnableUserRequest{
-		Name: "users/" + name.User,
+		Name: name.MustFormat(),
 		Etag: etag,
 	})
 }
@@ -173,18 +173,18 @@ func (uc *UserUsecase) DeleteUser(ctx context.Context, name userpb.UserName) (*u
 	if err := uc.ensureTargetNotProtected(ctx, name.User); err != nil {
 		return nil, err
 	}
-	return uc.repo.DeleteUser(ctx, &userpb.DeleteUserRequest{Name: "users/" + name.User})
+	return uc.repo.DeleteUser(ctx, &userpb.DeleteUserRequest{Name: name.MustFormat()})
 }
 
 func (uc *UserUsecase) UndeleteUser(ctx context.Context, name userpb.UserName) (*userpb.User, error) {
-	return uc.repo.UndeleteUser(ctx, &userpb.UndeleteUserRequest{Name: "users/" + name.User})
+	return uc.repo.UndeleteUser(ctx, &userpb.UndeleteUserRequest{Name: name.MustFormat()})
 }
 
 func (uc *UserUsecase) ExpungeUser(ctx context.Context, name userpb.UserName) error {
 	if err := uc.ensureTargetNotProtected(ctx, name.User); err != nil {
 		return err
 	}
-	return uc.repo.ExpungeUser(ctx, &userpb.ExpungeUserRequest{Name: "users/" + name.User})
+	return uc.repo.ExpungeUser(ctx, &userpb.ExpungeUserRequest{Name: name.MustFormat()})
 }
 
 func (uc *UserUsecase) ensureTargetNotProtected(ctx context.Context, targetUserID string) error {

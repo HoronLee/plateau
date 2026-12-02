@@ -17,9 +17,8 @@ import (
 // OAuthClientService exposes administrator-only OAuth 2.0 / OIDC client management over gRPC.
 type OAuthClientService struct {
 	iamclientv1.UnimplementedOAuthClientServiceServer
-	usecase      *biz.OAuthClientUsecase
-	plan         *corecrud.ResourcePlan[*iamclientv1.OAuthClient]
-	listPreparer *corecrud.ListPreparer
+	usecase *biz.OAuthClientUsecase
+	plan    *corecrud.ResourcePlan[*iamclientv1.OAuthClient]
 }
 
 // NewOAuthClientService constructs the OAuthClient gRPC service adapter.
@@ -27,14 +26,9 @@ func NewOAuthClientService(usecase *biz.OAuthClientUsecase) (*OAuthClientService
 	if usecase == nil {
 		return nil, fmt.Errorf("oauth client service: dependency is missing")
 	}
-	listPreparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		return nil, fmt.Errorf("create OAuthClient ListPreparer: %w", err)
-	}
 	return &OAuthClientService{
-		usecase:      usecase,
-		plan:         corecrud.MustBuildResourcePlan[*iamclientv1.OAuthClient](iamclientv1.OAuthClientCRUDDescriptor()),
-		listPreparer: listPreparer,
+		usecase: usecase,
+		plan:    corecrud.MustBuildResourcePlan[*iamclientv1.OAuthClient](iamclientv1.OAuthClientCRUDDescriptor()),
 	}, nil
 }
 
@@ -83,7 +77,7 @@ func (s *OAuthClientService) ListOAuthClients(
 	ctx context.Context,
 	request *iamclientv1.ListOAuthClientsRequest,
 ) (*iamclientv1.ListOAuthClientsResponse, error) {
-	query, err := s.listPreparer.PrepareList(s.plan, corecrud.ListInput{
+	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "oauthClients",
 		PageSize:     request.GetPageSize(),
 		PageToken:    request.GetPageToken(),
@@ -102,14 +96,10 @@ func (s *OAuthClientService) ListOAuthClients(
 	if err != nil {
 		return nil, err
 	}
-	var total *int64
-	if value, ok := result.TotalSize(); ok {
-		total = &value
-	}
 	return &iamclientv1.ListOAuthClientsResponse{
 		Clients:       resources,
 		NextPageToken: result.NextPageToken(),
-		TotalSize:     total,
+		TotalSize:     result.TotalSizePtr(),
 	}, nil
 }
 
@@ -124,11 +114,7 @@ func (s *OAuthClientService) UpdateOAuthClient(
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.plan.PrepareUpdate(
-		request.GetOauthClient(),
-		request.GetUpdateMask(),
-		corecrud.UpdateOptions{Etag: request.GetOauthClient().GetEtag()},
-	)
+	prepared, err := s.plan.PrepareUpdate(request.GetOauthClient(), request.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}

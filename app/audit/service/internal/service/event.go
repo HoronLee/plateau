@@ -8,6 +8,7 @@ import (
 
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
+	corecrud "github.com/Servora-Kit/plateau/crud"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 )
 
@@ -15,7 +16,8 @@ import (
 type EventService struct {
 	auditeventpb.UnimplementedEventServiceServer
 
-	uc *biz.EventUsecase
+	uc   *biz.EventUsecase
+	plan *corecrud.ResourcePlan[*auditeventpb.Event]
 }
 
 // NewEventService constructs an EventService.
@@ -23,7 +25,10 @@ func NewEventService(uc *biz.EventUsecase) (*EventService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("audit service: event usecase is nil")
 	}
-	return &EventService{uc: uc}, nil
+	return &EventService{
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*auditeventpb.Event](auditeventpb.EventCRUDDescriptor()),
+	}, nil
 }
 
 // IngestEvents forwards decoded CloudEvents batches from the Kafka transport server to the domain usecase.
@@ -45,7 +50,11 @@ func (s *EventService) GetEvent(ctx context.Context, req *auditeventpb.GetEventR
 	if err != nil {
 		return nil, eventError(err)
 	}
-	return ev, nil
+	clean, err := s.plan.ToResponse(ev)
+	if err != nil {
+		return nil, eventError(err)
+	}
+	return clean, nil
 }
 
 // ListEvents returns a filtered page of platform audit events.
@@ -91,9 +100,13 @@ func (s *EventService) ListEvents(ctx context.Context, req *auditeventpb.ListEve
 	if err != nil {
 		return nil, eventError(err)
 	}
+	cleanItems, err := s.plan.ToResponses(items)
+	if err != nil {
+		return nil, eventError(err)
+	}
 
 	return &auditeventpb.ListEventsResponse{
-		Events:        items,
+		Events:        cleanItems,
 		NextPageToken: nextToken,
 	}, nil
 }

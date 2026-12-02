@@ -29,7 +29,7 @@ type identityProviderRepository struct {
 	externalOrigin string
 	listFields     *entcrud.ListFields[*entmodel.IdentityProvider]
 	mapper         *crudmapper.ResourceMapper[*iamidpv1.IdentityProvider, entmodel.IdentityProvider]
-	clear          *entcrud.ClearHelper[*entmodel.IdentityProviderMutation]
+	clear          *entcrud.ClearHelper
 }
 
 // NewIdentityProviderRepository constructs the Ent-backed IdentityProviderRepo adapter.
@@ -44,21 +44,27 @@ func NewIdentityProviderRepository(data *Data, app *corepb.App) (biz.IdentityPro
 	listFields, err := entcrud.NewListFields[*entmodel.IdentityProvider](
 		entcrud.Columns(identityprovider.ValidColumn),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.IdpId, identityprovider.FieldID).Filter(),
-		entcrud.Bind(iamidpv1.IdentityProviderFields.Template, identityprovider.FieldTemplate).Filter().Order().
-			WithQueryConverter(enumQueryConverter("template", biz.IdpTemplateToStorage)).
-			WithCursorConverter(enumCursorConverter("template", biz.IdpTemplateFromStorage)),
-		entcrud.Bind(iamidpv1.IdentityProviderFields.Status, identityprovider.FieldStatus).Filter().Order().
-			WithQueryConverter(enumQueryConverter("status", biz.IdpStatusToStorage)).
-			WithCursorConverter(enumCursorConverter("status", biz.IdpStatusFromStorage)),
+		entcrud.WithEnum(
+			entcrud.Bind(iamidpv1.IdentityProviderFields.Template, identityprovider.FieldTemplate).Filter().Order(),
+			biz.IdpTemplateToStorage,
+			biz.IdpTemplateFromStorage,
+		),
+		entcrud.WithEnum(
+			entcrud.Bind(iamidpv1.IdentityProviderFields.Status, identityprovider.FieldStatus).Filter().Order(),
+			biz.IdpStatusToStorage,
+			biz.IdpStatusFromStorage,
+		),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.DisplayName, identityprovider.FieldDisplayName).Filter().Order(),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.Description, identityprovider.FieldDescription).Filter().Order().Nullable(),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.LogoUri, identityprovider.FieldLogoURI).Filter().Order().Nullable(),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.Issuer, identityprovider.FieldIssuer).Filter().Order().Nullable(),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.ClientId, identityprovider.FieldClientID).Filter().Order(),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.AllowAutoSignup, identityprovider.FieldAllowAutoSignup).Filter().Order(),
-		entcrud.Bind(iamidpv1.IdentityProviderFields.EmailLinkingPolicy, identityprovider.FieldEmailLinkingPolicy).Filter().Order().
-			WithQueryConverter(enumQueryConverter("email_linking_policy", biz.EmailLinkingPolicyToStorage)).
-			WithCursorConverter(enumCursorConverter("email_linking_policy", biz.EmailLinkingPolicyFromStorage)),
+		entcrud.WithEnum(
+			entcrud.Bind(iamidpv1.IdentityProviderFields.EmailLinkingPolicy, identityprovider.FieldEmailLinkingPolicy).Filter().Order(),
+			biz.EmailLinkingPolicyToStorage,
+			biz.EmailLinkingPolicyFromStorage,
+		),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.CreateTime, identityprovider.FieldCreateTime).Filter().Order(),
 		entcrud.Bind(iamidpv1.IdentityProviderFields.UpdateTime, identityprovider.FieldUpdateTime).Filter().Order(),
 		entcrud.DefaultOrder(iamidpv1.IdentityProviderFields.CreateTime, corecrud.OrderDescending),
@@ -72,8 +78,8 @@ func NewIdentityProviderRepository(data *Data, app *corepb.App) (biz.IdentityPro
 		return nil, err
 	}
 	clear, err := entcrud.NewClearHelper(
-		entcrud.RenameClear[*entmodel.IdentityProviderMutation](iamidpv1.IdentityProviderFields.Description, identityprovider.FieldDescription),
-		entcrud.RenameClear[*entmodel.IdentityProviderMutation](iamidpv1.IdentityProviderFields.LogoUri, identityprovider.FieldLogoURI),
+		entcrud.RenameClear(iamidpv1.IdentityProviderUpdateFields.Description, identityprovider.FieldDescription),
+		entcrud.RenameClear(iamidpv1.IdentityProviderUpdateFields.LogoUri, identityprovider.FieldLogoURI),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build IAM IdentityProvider Clear helper: %w", err)
@@ -89,12 +95,9 @@ func NewIdentityProviderRepository(data *Data, app *corepb.App) (biz.IdentityPro
 
 func newIdentityProviderResourceMapper() (*crudmapper.ResourceMapper[*iamidpv1.IdentityProvider, entmodel.IdentityProvider], error) {
 	resourceMapper, err := crudmapper.NewResourceMapper[*iamidpv1.IdentityProvider, entmodel.IdentityProvider](
-		crudmapper.WithConverters(
-			enumPtrConverter("template", biz.IdpTemplateFromStorage),
-			enumValueConverter("status", biz.IdpStatusFromStorage),
-			enumPtrConverter("email_linking_policy", biz.EmailLinkingPolicyFromStorage),
-			boolPtrConverter("allow_auto_signup"),
-		),
+		crudmapper.WithEnum(biz.IdpTemplateFromStorage),
+		crudmapper.WithEnum(biz.IdpStatusFromStorage),
+		crudmapper.WithEnum(biz.EmailLinkingPolicyFromStorage),
 		crudmapper.WithFieldMapping("ID", iamidpv1.IdentityProviderFields.IdpId),
 		crudmapper.WithFieldMapping("LogoURI", iamidpv1.IdentityProviderFields.LogoUri),
 		crudmapper.WithFieldMapping("ClientID", iamidpv1.IdentityProviderFields.ClientId),
@@ -190,11 +193,7 @@ func (repo *identityProviderRepository) List(
 	if err != nil {
 		return corecrud.ListResult[*iamidpv1.IdentityProvider]{}, err
 	}
-	var total *int64
-	if value, ok := result.TotalSize(); ok {
-		total = &value
-	}
-	return corecrud.NewListResult(query, resources, result.NextPageToken(), total)
+	return corecrud.MapListResult(result, resources), nil
 }
 
 func (repo *identityProviderRepository) ListPublicActive(ctx context.Context) ([]*authnpb.ExternalIdentityProvider, error) {

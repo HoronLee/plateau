@@ -94,31 +94,31 @@ func NewCommentUsecase(
 	}, nil
 }
 
-// CommentTargetTypeToStored maps Protobuf CommentTargetType to stored string.
-func CommentTargetTypeToStored(t blogcommentv1.CommentTargetType) (string, bool) {
+// CommentTargetTypeToStorage maps Protobuf CommentTargetType to stored string.
+func CommentTargetTypeToStorage(t blogcommentv1.CommentTargetType) (string, error) {
 	switch t {
 	case blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST:
-		return CommentTargetPost, true
+		return CommentTargetPost, nil
 	case blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE:
-		return CommentTargetPage, true
+		return CommentTargetPage, nil
 	case blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS:
-		return CommentTargetLinks, true
+		return CommentTargetLinks, nil
 	default:
-		return "", false
+		return "", fmt.Errorf("%w: invalid comment target_type", ErrInvalidArgument)
 	}
 }
 
-// CommentTargetTypeToProto maps stored target type string to Protobuf enum.
-func CommentTargetTypeToProto(s string) blogcommentv1.CommentTargetType {
+// CommentTargetTypeFromStorage maps stored target type string to Protobuf enum.
+func CommentTargetTypeFromStorage(s string) (blogcommentv1.CommentTargetType, error) {
 	switch s {
 	case CommentTargetPost:
-		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST
+		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST, nil
 	case CommentTargetPage:
-		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE
+		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE, nil
 	case CommentTargetLinks:
-		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS
+		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS, nil
 	default:
-		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_UNSPECIFIED
+		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_UNSPECIFIED, fmt.Errorf("unknown stored comment target_type %q", s)
 	}
 }
 

@@ -8,11 +8,9 @@ import (
 	"time"
 
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
-	securityauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/data/schema"
-	"github.com/Servora-Kit/plateau/security/audit"
-	"google.golang.org/protobuf/types/known/timestamppb"
+	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 )
 
 const selectEventColumns = `event_id, event_type, category, occurred_at, ingested_at,
@@ -23,7 +21,8 @@ const selectEventColumns = `event_id, event_type, category, occurred_at, ingeste
        trace_id, request_id, client_ip, user_agent, detail_json`
 
 type eventRepo struct {
-	data *Data
+	data   *Data
+	mapper *crudmapper.ResourceMapper[*auditeventpb.Event, schema.EventRow]
 }
 
 // NewEventRepo constructs the ClickHouse-backed biz.EventRepo implementation.
@@ -31,7 +30,24 @@ func NewEventRepo(d *Data) (biz.EventRepo, error) {
 	if d == nil || d.ClickHouse() == nil {
 		return nil, fmt.Errorf("audit data: ClickHouse connection is required")
 	}
-	return &eventRepo{data: d}, nil
+	mapper, err := crudmapper.NewResourceMapper[*auditeventpb.Event, schema.EventRow](
+		crudmapper.WithEnum(biz.AuditCategoryFromStorage),
+		crudmapper.WithFieldMapping("EventID", auditeventpb.EventFields.EventId),
+		crudmapper.WithFieldMapping("OccurredAt", auditeventpb.EventFields.OccurredTime),
+		crudmapper.WithFieldMapping("ActorID", auditeventpb.EventFields.ActorId),
+		crudmapper.WithFieldMapping("ClientID", auditeventpb.EventFields.ClientId),
+		crudmapper.WithFieldMapping("TraceID", auditeventpb.EventFields.TraceId),
+		crudmapper.WithFieldMapping("RequestID", auditeventpb.EventFields.RequestId),
+		crudmapper.WithFieldMapping("ClientIP", auditeventpb.EventFields.ClientIp),
+		crudmapper.WithFieldMapping("DetailJSON", auditeventpb.EventFields.DetailJson),
+		crudmapper.WithResourceName(func(row *schema.EventRow) (string, error) {
+			return auditeventpb.NewEventName(row.EventID).Format()
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("build Event ResourceMapper: %w", err)
+	}
+	return &eventRepo{data: d, mapper: mapper}, nil
 }
 
 func (r *eventRepo) SaveBatch(ctx context.Context, events []*auditeventpb.Event) error {
@@ -46,15 +62,7 @@ func (r *eventRepo) SaveBatch(ctx context.Context, events []*auditeventpb.Event)
 
 	ingestedAt := time.Now().UTC().Truncate(time.Microsecond)
 	for _, ev := range events {
-		var cat string
-		switch ev.GetCategory() {
-		case securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN:
-			cat = audit.CategoryAuthn
-		case securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE:
-			cat = audit.CategoryResource
-		case securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ:
-			cat = audit.CategoryAuthz
-		}
+		cat, _ := biz.AuditCategoryToStorage(ev.GetCategory())
 		row := schema.EventRow{
 			EventID:      ev.GetEventId(),
 			EventType:    ev.GetEventType(),
@@ -103,7 +111,7 @@ func (r *eventRepo) GetByID(ctx context.Context, eventID string) (*auditeventpb.
 	if len(rows) == 0 {
 		return nil, biz.ErrEventNotFound
 	}
-	return toProto(&rows[0]), nil
+	return r.mapper.ToDTO(&rows[0]), nil
 }
 
 func (r *eventRepo) List(ctx context.Context, f biz.ListEventsFilter) ([]*auditeventpb.Event, error) {
@@ -194,7 +202,7 @@ SETTINGS do_not_merge_across_partitions_select_final = 1`,
 
 	out := make([]*auditeventpb.Event, len(rows))
 	for i := range rows {
-		out[i] = toProto(&rows[i])
+		out[i] = r.mapper.ToDTO(&rows[i])
 	}
 	return out, nil
 }
@@ -218,42 +226,4 @@ func (r *eventRepo) ListServices(ctx context.Context) ([]string, error) {
 		services[i] = rows[i].Service
 	}
 	return services, nil
-}
-
-func toProto(row *schema.EventRow) *auditeventpb.Event {
-	name, err := auditeventpb.NewEventName(row.EventID).Format()
-	if err != nil {
-		name = "events/" + row.EventID
-	}
-	cat := securityauditpb.AuditCategory_AUDIT_CATEGORY_UNSPECIFIED
-	switch row.Category {
-	case audit.CategoryAuthn:
-		cat = securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN
-	case audit.CategoryResource:
-		cat = securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE
-	case audit.CategoryAuthz:
-		cat = securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ
-	}
-	return &auditeventpb.Event{
-		Name:         name,
-		EventId:      row.EventID,
-		EventType:    row.EventType,
-		Category:     cat,
-		OccurredTime: timestamppb.New(row.OccurredAt.UTC()),
-		Service:      row.Service,
-		Operation:    row.Operation,
-		ActorType:    row.ActorType,
-		ActorId:      row.ActorID,
-		ClientId:     row.ClientID,
-		ResourceType: row.ResourceType,
-		ResourceName: row.ResourceName,
-		Success:      row.Success,
-		ErrorCode:    row.ErrorCode,
-		ErrorMessage: row.ErrorMessage,
-		TraceId:      row.TraceID,
-		RequestId:    row.RequestID,
-		ClientIp:     row.ClientIP,
-		UserAgent:    row.UserAgent,
-		DetailJson:   row.DetailJSON,
-	}
 }

@@ -197,7 +197,7 @@ func (uc *IdentityProviderUsecase) UpdateIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	expectedEtag := prepared.Options().Etag
+	expectedEtag := prepared.Etag()
 	if expectedEtag == "" || expectedEtag != current.GetEtag() {
 		return nil, ErrIdpEtagMismatch
 	}
@@ -221,7 +221,7 @@ func (uc *IdentityProviderUsecase) UpdateIdentityProvider(
 		ciphertext []byte
 		prefix     string
 	)
-	if slices.Contains(writeMask.GetPaths(), iamidpv1.IdentityProviderFields.ClientSecret.String()) {
+	if prepared.Has(iamidpv1.IdentityProviderUpdateFields.ClientSecret) {
 		rawSecret := prepared.Resource().GetClientSecret()
 		if strings.TrimSpace(rawSecret) == "" {
 			return nil, fmt.Errorf("%w: client_secret must not be empty when masked", ErrInvalidIdpConfig)
@@ -423,7 +423,7 @@ func ValidateAndNormalizeIdentityProvider(
 	}
 
 	return &iamidpv1.IdentityProvider{
-		Name:               "identityProviders/" + trimmedID,
+		Name:               iamidpv1.NewIdentityProviderName(trimmedID).MustFormat(),
 		IdpId:              trimmedID,
 		Template:           &template,
 		Status:             status,

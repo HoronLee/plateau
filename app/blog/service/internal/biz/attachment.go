@@ -43,43 +43,43 @@ type AttachmentRepo interface {
 	DeleteAttachment(ctx context.Context, id, expectedETag string) (ownerID, objectKey string, err error)
 }
 
-// AttachmentKindToProto maps stored attachment kind string to Protobuf enum.
-func AttachmentKindToProto(s string) blogattachmentv1.AttachmentKind {
+// AttachmentKindFromStorage maps stored attachment kind string to Protobuf enum.
+func AttachmentKindFromStorage(s string) (blogattachmentv1.AttachmentKind, error) {
 	switch s {
 	case AttachmentKindImage:
-		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_IMAGE
+		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_IMAGE, nil
 	case AttachmentKindMedia:
-		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_MEDIA
+		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_MEDIA, nil
 	case AttachmentKindFile:
-		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_FILE
+		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_FILE, nil
 	default:
-		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_UNSPECIFIED
+		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_UNSPECIFIED, fmt.Errorf("unknown stored attachment kind %q", s)
 	}
 }
 
-// AttachmentKindFromProto maps Protobuf AttachmentKind enum to stored string.
-func AttachmentKindFromProto(k blogattachmentv1.AttachmentKind) (string, bool) {
+// AttachmentKindToStorage maps Protobuf AttachmentKind enum to stored string.
+func AttachmentKindToStorage(k blogattachmentv1.AttachmentKind) (string, error) {
 	switch k {
 	case blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_IMAGE:
-		return AttachmentKindImage, true
+		return AttachmentKindImage, nil
 	case blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_MEDIA:
-		return AttachmentKindMedia, true
+		return AttachmentKindMedia, nil
 	case blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_FILE:
-		return AttachmentKindFile, true
+		return AttachmentKindFile, nil
 	default:
-		return "", false
+		return "", fmt.Errorf("%w: unsupported attachment kind %v", ErrInvalidArgument, k)
 	}
 }
 
-// AttachmentStatusToProto maps stored attachment status string to Protobuf enum.
-func AttachmentStatusToProto(s string) blogattachmentv1.AttachmentStatus {
+// AttachmentStatusFromStorage maps stored attachment status string to Protobuf enum.
+func AttachmentStatusFromStorage(s string) (blogattachmentv1.AttachmentStatus, error) {
 	switch s {
 	case AttachmentStatusUploading:
-		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_UPLOADING
+		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_UPLOADING, nil
 	case AttachmentStatusReady:
-		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_READY
+		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_READY, nil
 	default:
-		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_UNSPECIFIED
+		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored attachment status %q", s)
 	}
 }
 

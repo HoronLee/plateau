@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
@@ -15,7 +14,7 @@ type CategoryRepo interface {
 	CreateCategory(ctx context.Context, id, slug, displayName string, description *string, sortOrder int32, etag string) (*blogcategoryv1.Category, error)
 	GetCategory(ctx context.Context, id string) (*blogcategoryv1.Category, error)
 	ListCategories(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogcategoryv1.Category], error)
-	UpdateCategory(ctx context.Context, id string, prepared *corecrud.PreparedUpdate[*blogcategoryv1.Category], slugOverride, newETag string) (*blogcategoryv1.Category, error)
+	UpdateCategory(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogcategoryv1.Category], slugOverride, newETag string) (*blogcategoryv1.Category, error)
 	DeleteCategory(ctx context.Context, id, expectedETag string) error
 	ListPublicCategories(ctx context.Context) ([]*blogcategoryv1.Category, error)
 }
@@ -33,7 +32,7 @@ func NewCategoryUsecase(repo CategoryRepo) (*CategoryUsecase, error) {
 	return &CategoryUsecase{repo: repo}, nil
 }
 
-func (uc *CategoryUsecase) CreateCategory(ctx context.Context, name blogcategoryv1.CategoryName, prepared *corecrud.PreparedCreate[*blogcategoryv1.Category]) (*blogcategoryv1.Category, error) {
+func (uc *CategoryUsecase) CreateCategory(ctx context.Context, name blogcategoryv1.CategoryName, prepared corecrud.PreparedCreate[*blogcategoryv1.Category]) (*blogcategoryv1.Category, error) {
 	res := prepared.Resource()
 	displayName := strings.TrimSpace(res.GetDisplayName())
 	if displayName == "" {
@@ -59,14 +58,13 @@ func (uc *CategoryUsecase) ListCategories(ctx context.Context, query corecrud.Li
 	return uc.repo.ListCategories(ctx, query)
 }
 
-func (uc *CategoryUsecase) UpdateCategory(ctx context.Context, name blogcategoryv1.CategoryName, prepared *corecrud.PreparedUpdate[*blogcategoryv1.Category]) (*blogcategoryv1.Category, error) {
+func (uc *CategoryUsecase) UpdateCategory(ctx context.Context, name blogcategoryv1.CategoryName, prepared corecrud.PreparedUpdate[*blogcategoryv1.Category]) (*blogcategoryv1.Category, error) {
 	res := prepared.Resource()
-	paths := prepared.WriteMask().GetPaths()
-	if slices.Contains(paths, blogcategoryv1.CategoryFields.DisplayName.String()) && strings.TrimSpace(res.GetDisplayName()) == "" {
+	if prepared.Has(blogcategoryv1.CategoryUpdateFields.DisplayName) && strings.TrimSpace(res.GetDisplayName()) == "" {
 		return nil, fmt.Errorf("%w: display_name cannot be empty", ErrInvalidArgument)
 	}
 	var slugOverride string
-	if slices.Contains(paths, blogcategoryv1.CategoryFields.Slug.String()) {
+	if prepared.Has(blogcategoryv1.CategoryUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(res.GetSlug(), "cat")
 	}
 	newETag, err := NewETag()

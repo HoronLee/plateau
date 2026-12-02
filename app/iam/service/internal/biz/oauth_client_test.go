@@ -332,7 +332,8 @@ func TestOAuthClientUsecaseLifecycleAndStaticGuard(t *testing.T) {
 	updStatic, err := plan.PrepareUpdate(&iamclientv1.OAuthClient{
 		Name:        "oauthClients/admin",
 		DisplayName: new("Hacked"),
-	}, &fieldmaskpb.FieldMask{Paths: []string{"display_name"}}, corecrud.UpdateOptions{Etag: "etag-static"})
+		Etag:        "etag-static",
+	}, &fieldmaskpb.FieldMask{Paths: []string{"display_name"}})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -407,7 +408,8 @@ func TestOAuthClientUsecaseLifecycleAndStaticGuard(t *testing.T) {
 	switchToBasic, err := plan.PrepareUpdate(&iamclientv1.OAuthClient{
 		Name:                    pubClient.GetName(),
 		TokenEndpointAuthMethod: iamclientv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
-	}, &fieldmaskpb.FieldMask{Paths: []string{"token_endpoint_auth_method"}}, corecrud.UpdateOptions{Etag: pubClient.GetEtag()})
+		Etag:                    pubClient.GetEtag(),
+	}, &fieldmaskpb.FieldMask{Paths: []string{"token_endpoint_auth_method"}})
 	if err != nil {
 		t.Fatal(err)
 	}

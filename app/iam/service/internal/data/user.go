@@ -45,7 +45,7 @@ type userRepository struct {
 	ent        *entmodel.Client
 	listFields *entcrud.ListFields[*entmodel.User]
 	mapper     *crudmapper.ResourceMapper[*userpb.User, entmodel.User]
-	clear      *entcrud.ClearHelper[*entmodel.UserMutation]
+	clear      *entcrud.ClearHelper
 }
 
 func NewUserRepository(data *Data) (biz.UserRepo, error) {
@@ -57,9 +57,11 @@ func NewUserRepository(data *Data) (biz.UserRepo, error) {
 		entcrud.Bind(userpb.UserFields.UserId, user.FieldID).Filter().Order(),
 		entcrud.Custom(userpb.UserFields.Email, "email", emailFilterPredicate).Filter(),
 		entcrud.Custom(userpb.UserFields.EmailVerified, "email_verified", emailVerifiedFilterPredicate).Filter(),
-		entcrud.Bind(userpb.UserFields.Status, user.FieldStatus).Filter().Order().
-			WithQueryConverter(statusQueryConverter).
-			WithCursorConverter(statusCursorConverter),
+		entcrud.WithEnum(
+			entcrud.Bind(userpb.UserFields.Status, user.FieldStatus).Filter().Order(),
+			biz.UserStatusToStorage,
+			biz.UserStatusFromStorage,
+		),
 		entcrud.Bind(userpb.UserFields.CreateTime, user.FieldCreateTime).Filter().Order(),
 		entcrud.Bind(userpb.UserFields.UpdateTime, user.FieldUpdateTime).Filter().Order(),
 		entcrud.Bind(userpb.UserFields.DeleteTime, user.FieldDeleteTime).Filter().Order().Nullable(),
@@ -81,52 +83,18 @@ func NewUserRepository(data *Data) (biz.UserRepo, error) {
 		return nil, err
 	}
 	clear, err := entcrud.NewClearHelper(
-		entcrud.RenameClear[*entmodel.UserMutation](userpb.UserFields.ProfileName, user.FieldName),
-		entcrud.RenameClear[*entmodel.UserMutation](userpb.UserFields.ProfileGivenName, user.FieldGivenName),
-		entcrud.RenameClear[*entmodel.UserMutation](userpb.UserFields.ProfileFamilyName, user.FieldFamilyName),
-		entcrud.RenameClear[*entmodel.UserMutation](userpb.UserFields.ProfileNickname, user.FieldNickname),
-		entcrud.RenameClear[*entmodel.UserMutation](userpb.UserFields.ProfilePreferredUsername, user.FieldPreferredUsername),
-		entcrud.RenameClear[*entmodel.UserMutation](userpb.UserFields.ProfilePicture, user.FieldPicture),
-		entcrud.RenameClear[*entmodel.UserMutation](userpb.UserFields.ProfileLocale, user.FieldLocale),
+		entcrud.RenameClear(userpb.UserUpdateFields.ProfileName, user.FieldName),
+		entcrud.RenameClear(userpb.UserUpdateFields.ProfileGivenName, user.FieldGivenName),
+		entcrud.RenameClear(userpb.UserUpdateFields.ProfileFamilyName, user.FieldFamilyName),
+		entcrud.RenameClear(userpb.UserUpdateFields.ProfileNickname, user.FieldNickname),
+		entcrud.RenameClear(userpb.UserUpdateFields.ProfilePreferredUsername, user.FieldPreferredUsername),
+		entcrud.RenameClear(userpb.UserUpdateFields.ProfilePicture, user.FieldPicture),
+		entcrud.RenameClear(userpb.UserUpdateFields.ProfileLocale, user.FieldLocale),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build IAM User Clear helper: %w", err)
 	}
 	return &userRepository{ent: data.ent, listFields: listFields, mapper: resourceMapper, clear: clear}, nil
-}
-
-func statusQueryConverter(value corecrud.FilterValue) (any, error) {
-	num, ok := value.EnumNumber()
-	if !ok {
-		return nil, fmt.Errorf("status filter requires UserStatus enum value")
-	}
-	switch userpb.UserStatus(num) {
-	case userpb.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION:
-		return biz.UserStatusPendingVerification, nil
-	case userpb.UserStatus_USER_STATUS_ACTIVE:
-		return biz.UserStatusActive, nil
-	case userpb.UserStatus_USER_STATUS_DISABLED:
-		return biz.UserStatusDisabled, nil
-	default:
-		return nil, fmt.Errorf("unsupported user status filter %v", userpb.UserStatus(num))
-	}
-}
-
-func statusCursorConverter(raw any) (any, error) {
-	stored, ok := raw.(string)
-	if !ok {
-		return nil, fmt.Errorf("status cursor value is %T, want string", raw)
-	}
-	switch stored {
-	case biz.UserStatusPendingVerification:
-		return int64(userpb.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION), nil
-	case biz.UserStatusActive:
-		return int64(userpb.UserStatus_USER_STATUS_ACTIVE), nil
-	case biz.UserStatusDisabled:
-		return int64(userpb.UserStatus_USER_STATUS_DISABLED), nil
-	default:
-		return nil, fmt.Errorf("unknown stored user status %q", stored)
-	}
 }
 
 func emailFilterPredicate(operator corecrud.FilterOperator, value corecrud.FilterValue) (entcrud.SelectorPredicate, error) {
@@ -224,26 +192,8 @@ func (repo *userRepository) Create(ctx context.Context, resource *userpb.User, p
 
 func newUserResourceMapper() (*crudmapper.ResourceMapper[*userpb.User, entmodel.User], error) {
 	resourceMapper, err := crudmapper.NewResourceMapper[*userpb.User, entmodel.User](
+		crudmapper.WithEnum(biz.UserStatusFromStorage),
 		crudmapper.WithConverters(
-			crudmapper.TypeConverter{
-				SrcType: "", DstType: userpb.UserStatus(0),
-				Fn: func(source any) (any, error) {
-					status, ok := source.(string)
-					if !ok {
-						return nil, fmt.Errorf("user status source is %T", source)
-					}
-					switch status {
-					case biz.UserStatusPendingVerification:
-						return userpb.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION, nil
-					case biz.UserStatusActive:
-						return userpb.UserStatus_USER_STATUS_ACTIVE, nil
-					case biz.UserStatusDisabled:
-						return userpb.UserStatus_USER_STATUS_DISABLED, nil
-					default:
-						return userpb.UserStatus_USER_STATUS_UNSPECIFIED, nil
-					}
-				},
-			},
 			crudmapper.TypeConverter{
 				SrcType: []string(nil), DstType: []userpb.UserRequiredAction(nil),
 				Fn: func(source any) (any, error) {
@@ -408,7 +358,7 @@ func (repo *userRepository) ListUsers(ctx context.Context, query corecrud.ListQu
 	if err != nil {
 		return corecrud.ListResult[*userpb.User]{}, err
 	}
-	return corecrud.NewListResult(query, resources, result.NextPageToken(), result.TotalSizePtr())
+	return corecrud.MapListResult(result, resources), nil
 }
 
 func (repo *userRepository) UpdateUser(ctx context.Context, name userpb.UserName, resource *userpb.User, mask *fieldmaskpb.FieldMask, expectedEtag string) (*userpb.User, error) {

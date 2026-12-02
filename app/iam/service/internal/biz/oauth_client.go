@@ -125,7 +125,7 @@ func (uc *OAuthClientUsecase) UpdateOAuthClient(
 	if current.GetSource() == iamclientv1.ClientSource_CLIENT_SOURCE_STATIC {
 		return nil, ErrStaticClientImmutable
 	}
-	expectedEtag := prepared.Options().Etag
+	expectedEtag := prepared.Etag()
 	if expectedEtag == "" || expectedEtag != current.GetEtag() {
 		return nil, ErrClientEtagMismatch
 	}
@@ -151,8 +151,8 @@ func (uc *OAuthClientUsecase) UpdateOAuthClient(
 	}
 
 	effectiveMask := proto.CloneOf(writeMask)
-	if slices.Contains(effectiveMask.GetPaths(), iamclientv1.OAuthClientFields.AllowedGrantTypes.String()) &&
-		!slices.Contains(effectiveMask.GetPaths(), iamclientv1.OAuthClientFields.AllowedResponseTypes.String()) {
+	if prepared.Has(iamclientv1.OAuthClientUpdateFields.AllowedGrantTypes) &&
+		!prepared.Has(iamclientv1.OAuthClientFields.AllowedResponseTypes) {
 		effectiveMask.Paths = append(effectiveMask.Paths, iamclientv1.OAuthClientFields.AllowedResponseTypes.String())
 	}
 
@@ -468,7 +468,7 @@ func ValidateAndNormalizeOAuthClient(
 	}
 
 	return &iamclientv1.OAuthClient{
-		Name:                    "oauthClients/" + trimmedID,
+		Name:                    iamclientv1.NewOAuthClientName(trimmedID).MustFormat(),
 		ClientId:                trimmedID,
 		Source:                  source,
 		Status:                  status,

@@ -36,7 +36,7 @@ func (s *SessionService) Logout(ctx context.Context, _ *sessionpb.LogoutRequest)
 	if err != nil {
 		return nil, sessionpb.ErrorSessionErrorReasonRevoked("session is not active")
 	}
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
 	if err := s.sessions.Logout(ctx, login.ID); err != nil {
 		return nil, sessionError(err)
 	}

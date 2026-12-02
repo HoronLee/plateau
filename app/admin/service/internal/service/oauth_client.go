@@ -159,7 +159,7 @@ func parseAndAuditOAuthClientName(ctx context.Context, raw string) (iamclientpb.
 	if err != nil {
 		return iamclientpb.OAuthClientName{}, err
 	}
-	audit.SetResource(ctx, iamclientpb.OAuthClientResourceType, "oauthClients/"+name.OauthClient)
+	audit.SetResource(ctx, iamclientpb.OAuthClientResourceType, name.MustFormat())
 	return name, nil
 }
 

@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
@@ -38,27 +37,27 @@ func isReservedPageSlug(slug string) bool {
 	return reserved
 }
 
-// PageStatusToProto maps stored page status string to Protobuf enum.
-func PageStatusToProto(s string) blogpagev1.PageStatus {
+// PageStatusFromStorage maps stored page status string to Protobuf enum.
+func PageStatusFromStorage(s string) (blogpagev1.PageStatus, error) {
 	switch s {
 	case PageStatusDraft:
-		return blogpagev1.PageStatus_PAGE_STATUS_DRAFT
+		return blogpagev1.PageStatus_PAGE_STATUS_DRAFT, nil
 	case PageStatusPublished:
-		return blogpagev1.PageStatus_PAGE_STATUS_PUBLISHED
+		return blogpagev1.PageStatus_PAGE_STATUS_PUBLISHED, nil
 	default:
-		return blogpagev1.PageStatus_PAGE_STATUS_UNSPECIFIED
+		return blogpagev1.PageStatus_PAGE_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored page status %q", s)
 	}
 }
 
-// PageStatusFromProto maps Protobuf PageStatus enum to stored string.
-func PageStatusFromProto(st blogpagev1.PageStatus) (string, bool) {
+// PageStatusToStorage maps Protobuf PageStatus enum to stored string.
+func PageStatusToStorage(st blogpagev1.PageStatus) (string, error) {
 	switch st {
 	case blogpagev1.PageStatus_PAGE_STATUS_DRAFT:
-		return PageStatusDraft, true
+		return PageStatusDraft, nil
 	case blogpagev1.PageStatus_PAGE_STATUS_PUBLISHED:
-		return PageStatusPublished, true
+		return PageStatusPublished, nil
 	default:
-		return "", false
+		return "", fmt.Errorf("%w: invalid page status", ErrInvalidArgument)
 	}
 }
 
@@ -83,7 +82,7 @@ type PageRepo interface {
 	CreatePage(ctx context.Context, params PageCreateParams) (*blogpagev1.Page, error)
 	GetPage(ctx context.Context, id string) (*blogpagev1.Page, error)
 	ListPages(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogpagev1.Page], error)
-	UpdatePage(ctx context.Context, id string, prepared *corecrud.PreparedUpdate[*blogpagev1.Page], slugOverride, statusOverride, newETag string) (*blogpagev1.Page, error)
+	UpdatePage(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogpagev1.Page], slugOverride, statusOverride, newETag string) (*blogpagev1.Page, error)
 	DeletePage(ctx context.Context, id, expectedETag string) error
 	ListPublicNavPages(ctx context.Context) ([]*blogpagev1.NavPageItem, error)
 	GetPublicPageBySlug(ctx context.Context, slug string) (*blogpagev1.GetPublicPageResponse, error)
@@ -120,7 +119,7 @@ func normalizeAndValidatePageSlug(raw string) (string, error) {
 func (uc *PageUsecase) CreatePage(
 	ctx context.Context,
 	name blogpagev1.PageName,
-	prepared *corecrud.PreparedCreate[*blogpagev1.Page],
+	prepared corecrud.PreparedCreate[*blogpagev1.Page],
 ) (*blogpagev1.Page, error) {
 	res := prepared.Resource()
 	title := strings.TrimSpace(res.GetTitle())
@@ -134,9 +133,9 @@ func (uc *PageUsecase) CreatePage(
 
 	status := PageStatusDraft
 	if res.Status != nil && res.GetStatus() != blogpagev1.PageStatus_PAGE_STATUS_UNSPECIFIED {
-		mapped, ok := PageStatusFromProto(res.GetStatus())
-		if !ok {
-			return nil, fmt.Errorf("%w: invalid page status", ErrInvalidArgument)
+		mapped, err := PageStatusToStorage(res.GetStatus())
+		if err != nil {
+			return nil, err
 		}
 		status = mapped
 	}
@@ -177,16 +176,15 @@ func (uc *PageUsecase) ListPages(ctx context.Context, query corecrud.ListQuery) 
 func (uc *PageUsecase) UpdatePage(
 	ctx context.Context,
 	name blogpagev1.PageName,
-	prepared *corecrud.PreparedUpdate[*blogpagev1.Page],
+	prepared corecrud.PreparedUpdate[*blogpagev1.Page],
 ) (*blogpagev1.Page, error) {
 	res := prepared.Resource()
-	paths := prepared.WriteMask().GetPaths()
-	if slices.Contains(paths, blogpagev1.PageFields.Title.String()) && strings.TrimSpace(res.GetTitle()) == "" {
+	if prepared.Has(blogpagev1.PageUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
 
 	var slugOverride string
-	if slices.Contains(paths, blogpagev1.PageFields.Slug.String()) {
+	if prepared.Has(blogpagev1.PageUpdateFields.Slug) {
 		var err error
 		slugOverride, err = normalizeAndValidatePageSlug(res.GetSlug())
 		if err != nil {
@@ -195,13 +193,13 @@ func (uc *PageUsecase) UpdatePage(
 	}
 
 	var statusOverride string
-	if slices.Contains(paths, blogpagev1.PageFields.Status.String()) {
+	if prepared.Has(blogpagev1.PageUpdateFields.Status) {
 		if res.Status == nil || res.GetStatus() == blogpagev1.PageStatus_PAGE_STATUS_UNSPECIFIED {
 			statusOverride = PageStatusDraft
 		} else {
-			mapped, ok := PageStatusFromProto(res.GetStatus())
-			if !ok {
-				return nil, fmt.Errorf("%w: invalid page status", ErrInvalidArgument)
+			mapped, err := PageStatusToStorage(res.GetStatus())
+			if err != nil {
+				return nil, err
 			}
 			statusOverride = mapped
 		}

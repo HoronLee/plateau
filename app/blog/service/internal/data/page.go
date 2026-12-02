@@ -23,7 +23,7 @@ type pageRepo struct {
 	ent        *entmodel.Client
 	listFields *entcrud.ListFields[*entmodel.Page]
 	mapper     *crudmapper.ResourceMapper[*blogpagev1.Page, entmodel.Page]
-	clear      *entcrud.ClearHelper[*entmodel.PageMutation]
+	clear      *entcrud.ClearHelper
 }
 
 // NewPageRepo constructs biz.PageRepo backed by ListFields, ResourceMapper, and ClearHelper.
@@ -38,9 +38,11 @@ func NewPageRepo(data *Data) (biz.PageRepo, error) {
 		entcrud.Bind(blogpagev1.PageFields.Title, page.FieldTitle).Filter().Order(),
 		entcrud.Bind(blogpagev1.PageFields.ShowInNav, page.FieldShowInNav).Filter().Order(),
 		entcrud.Bind(blogpagev1.PageFields.SortOrder, page.FieldSortOrder).Filter().Order(),
-		entcrud.Bind(blogpagev1.PageFields.Status, page.FieldStatus).Filter().Order().
-			WithQueryConverter(pageStatusQueryConverter).
-			WithCursorConverter(pageStatusCursorConverter),
+		entcrud.WithEnum(
+			entcrud.Bind(blogpagev1.PageFields.Status, page.FieldStatus).Filter().Order(),
+			biz.PageStatusToStorage,
+			biz.PageStatusFromStorage,
+		),
 		entcrud.Bind(blogpagev1.PageFields.PublishTime, page.FieldPublishTime).Filter().Order().Nullable(),
 		entcrud.Bind(blogpagev1.PageFields.CreateTime, page.FieldCreateTime).Filter().Order(),
 		entcrud.Bind(blogpagev1.PageFields.UpdateTime, page.FieldUpdateTime).Filter().Order(),
@@ -51,18 +53,7 @@ func NewPageRepo(data *Data) (biz.PageRepo, error) {
 		return nil, fmt.Errorf("build Page ListFields: %w", err)
 	}
 	mapper, err := crudmapper.NewResourceMapper[*blogpagev1.Page, entmodel.Page](
-		crudmapper.WithConverters(crudmapper.TypeConverter{
-			SrcType: "",
-			DstType: (*blogpagev1.PageStatus)(nil),
-			Fn: func(source any) (any, error) {
-				s, ok := source.(string)
-				if !ok {
-					return nil, fmt.Errorf("page status source is %T", source)
-				}
-				st := biz.PageStatusToProto(s)
-				return &st, nil
-			},
-		}),
+		crudmapper.WithEnum(biz.PageStatusFromStorage),
 		crudmapper.WithFieldMapping("ID", blogpagev1.PageFields.PageId),
 		crudmapper.WithFieldMapping("CoverURI", blogpagev1.PageFields.CoverUri),
 		crudmapper.WithResourceName(func(po *entmodel.Page) (string, error) {
@@ -73,35 +64,14 @@ func NewPageRepo(data *Data) (biz.PageRepo, error) {
 		return nil, fmt.Errorf("build Page ResourceMapper: %w", err)
 	}
 	clearHelper, err := entcrud.NewClearHelper(
-		entcrud.RenameClear[*entmodel.PageMutation](blogpagev1.PageFields.CoverUri, page.FieldCoverURI),
-		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.Summary, func(m *entmodel.PageMutation) error {
-			m.SetSummary("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.Icon, func(m *entmodel.PageMutation) error {
-			m.SetIcon("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.ContentMarkdown, func(m *entmodel.PageMutation) error {
-			m.SetContentMarkdown("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.ShowInNav, func(m *entmodel.PageMutation) error {
-			m.SetShowInNav(false)
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.AllowComment, func(m *entmodel.PageMutation) error {
-			m.SetAllowComment(true)
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.SortOrder, func(m *entmodel.PageMutation) error {
-			m.SetSortOrder(0)
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.PageMutation](blogpagev1.PageFields.Status, func(m *entmodel.PageMutation) error {
-			m.SetStatus(biz.PageStatusDraft)
-			return nil
-		}),
+		entcrud.RenameClear(blogpagev1.PageUpdateFields.CoverUri, page.FieldCoverURI),
+		entcrud.ClearValue(blogpagev1.PageUpdateFields.Summary, ""),
+		entcrud.ClearValue(blogpagev1.PageUpdateFields.Icon, ""),
+		entcrud.ClearValue(blogpagev1.PageUpdateFields.ContentMarkdown, ""),
+		entcrud.ClearValue(blogpagev1.PageUpdateFields.ShowInNav, false),
+		entcrud.ClearValue(blogpagev1.PageUpdateFields.AllowComment, true),
+		entcrud.ClearValue(blogpagev1.PageUpdateFields.SortOrder, int32(0)),
+		entcrud.ClearValue(blogpagev1.PageUpdateFields.Status, biz.PageStatusDraft),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Page ClearHelper: %w", err)
@@ -112,30 +82,6 @@ func NewPageRepo(data *Data) (biz.PageRepo, error) {
 		mapper:     mapper,
 		clear:      clearHelper,
 	}, nil
-}
-
-func pageStatusQueryConverter(value corecrud.FilterValue) (any, error) {
-	num, ok := value.EnumNumber()
-	if !ok {
-		return nil, fmt.Errorf("status filter requires PageStatus enum")
-	}
-	stored, valid := biz.PageStatusFromProto(blogpagev1.PageStatus(num))
-	if !valid {
-		return nil, fmt.Errorf("unsupported PageStatus filter %v", blogpagev1.PageStatus(num))
-	}
-	return stored, nil
-}
-
-func pageStatusCursorConverter(raw any) (any, error) {
-	s, ok := raw.(string)
-	if !ok {
-		return nil, fmt.Errorf("page status cursor is %T, want string", raw)
-	}
-	protoStatus := biz.PageStatusToProto(s)
-	if protoStatus == blogpagev1.PageStatus_PAGE_STATUS_UNSPECIFIED {
-		return nil, fmt.Errorf("unknown stored page status %q", s)
-	}
-	return int32(protoStatus), nil
 }
 
 func (r *pageRepo) CreatePage(ctx context.Context, params biz.PageCreateParams) (*blogpagev1.Page, error) {
@@ -186,18 +132,18 @@ func (r *pageRepo) ListPages(ctx context.Context, query corecrud.ListQuery) (cor
 	if err != nil {
 		return corecrud.ListResult[*blogpagev1.Page]{}, err
 	}
-	return corecrud.NewListResult(query, r.mapper.ToDTOs(result.Items()), result.NextPageToken(), result.TotalSizePtr())
+	return corecrud.MapListResult(result, r.mapper.ToDTOs(result.Items())), nil
 }
 
 func (r *pageRepo) UpdatePage(
 	ctx context.Context,
 	id string,
-	prepared *corecrud.PreparedUpdate[*blogpagev1.Page],
+	prepared corecrud.PreparedUpdate[*blogpagev1.Page],
 	slugOverride, statusOverride, newETag string,
 ) (*blogpagev1.Page, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
-	expectedETag := prepared.Options().Etag
+	expectedETag := prepared.Etag()
 
 	var updated *entmodel.Page
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {

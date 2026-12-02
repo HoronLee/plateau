@@ -18,7 +18,7 @@ import (
 type siteRepo struct {
 	ent    *entmodel.Client
 	mapper *crudmapper.ResourceMapper[*blogsitev1.Site, entmodel.SiteSetting]
-	clear  *entcrud.ClearHelper[*entmodel.SiteSettingMutation]
+	clear  *entcrud.ClearHelper
 }
 
 // NewSiteRepo constructs biz.SiteRepo backed by ResourceMapper and ClearHelper.
@@ -39,34 +39,13 @@ func NewSiteRepo(data *Data) (biz.SiteRepo, error) {
 		return nil, fmt.Errorf("build Site ResourceMapper: %w", err)
 	}
 	clear, err := entcrud.NewClearHelper(
-		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.Subtitle, func(m *entmodel.SiteSettingMutation) error {
-			m.SetSubtitle("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.Description, func(m *entmodel.SiteSettingMutation) error {
-			m.SetDescription("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.LogoUri, func(m *entmodel.SiteSettingMutation) error {
-			m.SetLogoURI("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.FaviconUri, func(m *entmodel.SiteSettingMutation) error {
-			m.SetFaviconURI("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.Announcement, func(m *entmodel.SiteSettingMutation) error {
-			m.SetAnnouncement("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.FooterText, func(m *entmodel.SiteSettingMutation) error {
-			m.SetFooterText("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.SiteSettingMutation](blogsitev1.SiteFields.AllowAnonymousComment, func(m *entmodel.SiteSettingMutation) error {
-			m.SetAllowAnonymousComment(true)
-			return nil
-		}),
+		entcrud.ClearValue(blogsitev1.SiteUpdateFields.Subtitle, ""),
+		entcrud.ClearValue(blogsitev1.SiteUpdateFields.Description, ""),
+		entcrud.ClearValue(blogsitev1.SiteUpdateFields.LogoUri, ""),
+		entcrud.ClearValue(blogsitev1.SiteUpdateFields.FaviconUri, ""),
+		entcrud.ClearValue(blogsitev1.SiteUpdateFields.Announcement, ""),
+		entcrud.ClearValue(blogsitev1.SiteUpdateFields.FooterText, ""),
+		entcrud.ClearValue(blogsitev1.SiteUpdateFields.AllowAnonymousComment, true),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Site ClearHelper: %w", err)
@@ -111,13 +90,13 @@ func (r *siteRepo) GetSite(ctx context.Context, siteID string) (*blogsitev1.Site
 	return r.mapper.ToDTO(row), nil
 }
 
-func (r *siteRepo) UpdateSite(ctx context.Context, siteID string, prepared *corecrud.PreparedUpdate[*blogsitev1.Site], newETag string) (*blogsitev1.Site, error) {
+func (r *siteRepo) UpdateSite(ctx context.Context, siteID string, prepared corecrud.PreparedUpdate[*blogsitev1.Site], newETag string) (*blogsitev1.Site, error) {
 	if _, err := r.ensureSiteSettings(ctx, siteID); err != nil {
 		return nil, err
 	}
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
-	expectedETag := prepared.Options().Etag
+	expectedETag := prepared.Etag()
 
 	var updated *entmodel.SiteSetting
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {

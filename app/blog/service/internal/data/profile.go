@@ -139,7 +139,7 @@ func publishedCountsByOwner(ctx context.Context, client *entmodel.Client) (map[s
 type profileRepo struct {
 	ent    *entmodel.Client
 	mapper *crudmapper.ResourceMapper[*blogprofilev1.Profile, entmodel.Profile]
-	clear  *entcrud.ClearHelper[*entmodel.ProfileMutation]
+	clear  *entcrud.ClearHelper
 }
 
 // NewProfileRepo constructs biz.ProfileRepo backed by ResourceMapper and ClearHelper.
@@ -167,7 +167,7 @@ func NewProfileRepo(data *Data) (biz.ProfileRepo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("build Profile ResourceMapper: %w", err)
 	}
-	clear, err := entcrud.NewClearHelper[*entmodel.ProfileMutation]()
+	clear, err := entcrud.NewClearHelper()
 	if err != nil {
 		return nil, fmt.Errorf("build Profile ClearHelper: %w", err)
 	}
@@ -297,12 +297,12 @@ func (r *profileRepo) GetProfile(ctx context.Context, userID string) (*blogprofi
 func (r *profileRepo) UpdateProfile(
 	ctx context.Context,
 	userID string,
-	prepared *corecrud.PreparedUpdate[*blogprofilev1.Profile],
+	prepared corecrud.PreparedUpdate[*blogprofilev1.Profile],
 	slugOverride, newETag string,
 ) (*blogprofilev1.Profile, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
-	expectedETag := prepared.Options().Etag
+	expectedETag := prepared.Etag()
 
 	var result *entmodel.Profile
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {

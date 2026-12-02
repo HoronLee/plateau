@@ -46,9 +46,11 @@ func NewAttachmentRepo(data *Data) (biz.AttachmentRepo, error) {
 		entcrud.Bind(blogattachmentv1.AttachmentFields.AttachmentId, attachment.FieldID).Filter().Order(),
 		entcrud.Bind(blogattachmentv1.AttachmentFields.Filename, attachment.FieldFilename).Filter().Order(),
 		entcrud.Bind(blogattachmentv1.AttachmentFields.MimeType, attachment.FieldMimeType).Filter().Order(),
-		entcrud.Bind(blogattachmentv1.AttachmentFields.Kind, attachment.FieldKind).Filter().Order().
-			WithQueryConverter(attachmentKindQueryConverter).
-			WithCursorConverter(attachmentKindCursorConverter),
+		entcrud.WithEnum(
+			entcrud.Bind(blogattachmentv1.AttachmentFields.Kind, attachment.FieldKind).Filter().Order(),
+			biz.AttachmentKindToStorage,
+			biz.AttachmentKindFromStorage,
+		),
 		entcrud.Bind(blogattachmentv1.AttachmentFields.SizeBytes, attachment.FieldSizeBytes).Filter().Order(),
 		entcrud.Bind(blogattachmentv1.AttachmentFields.CreateTime, attachment.FieldCreateTime).Filter().Order(),
 		entcrud.Bind(blogattachmentv1.AttachmentFields.UpdateTime, attachment.FieldUpdateTime).Filter().Order(),
@@ -59,30 +61,8 @@ func NewAttachmentRepo(data *Data) (biz.AttachmentRepo, error) {
 		return nil, fmt.Errorf("build Attachment ListFields: %w", err)
 	}
 	mapper, err := crudmapper.NewResourceMapper[*blogattachmentv1.Attachment, entmodel.Attachment](
-		crudmapper.WithConverters(
-			crudmapper.TypeConverter{
-				SrcType: "",
-				DstType: blogattachmentv1.AttachmentKind(0),
-				Fn: func(source any) (any, error) {
-					s, ok := source.(string)
-					if !ok {
-						return nil, fmt.Errorf("attachment kind source is %T", source)
-					}
-					return biz.AttachmentKindToProto(s), nil
-				},
-			},
-			crudmapper.TypeConverter{
-				SrcType: "",
-				DstType: blogattachmentv1.AttachmentStatus(0),
-				Fn: func(source any) (any, error) {
-					s, ok := source.(string)
-					if !ok {
-						return nil, fmt.Errorf("attachment status source is %T", source)
-					}
-					return biz.AttachmentStatusToProto(s), nil
-				},
-			},
-		),
+		crudmapper.WithEnum(biz.AttachmentKindFromStorage),
+		crudmapper.WithEnum(biz.AttachmentStatusFromStorage),
 		crudmapper.WithFieldMapping("ID", blogattachmentv1.AttachmentFields.AttachmentId),
 		crudmapper.WithResourceName(func(po *entmodel.Attachment) (string, error) {
 			return blogattachmentv1.NewAttachmentName(po.ID).Format()
@@ -97,30 +77,6 @@ func NewAttachmentRepo(data *Data) (biz.AttachmentRepo, error) {
 		listFields: listFields,
 		mapper:     mapper,
 	}, nil
-}
-
-func attachmentKindQueryConverter(value corecrud.FilterValue) (any, error) {
-	num, ok := value.EnumNumber()
-	if !ok {
-		return nil, fmt.Errorf("kind filter requires AttachmentKind enum")
-	}
-	stored, valid := biz.AttachmentKindFromProto(blogattachmentv1.AttachmentKind(num))
-	if !valid {
-		return nil, fmt.Errorf("unsupported AttachmentKind filter %v", blogattachmentv1.AttachmentKind(num))
-	}
-	return stored, nil
-}
-
-func attachmentKindCursorConverter(raw any) (any, error) {
-	s, ok := raw.(string)
-	if !ok {
-		return nil, fmt.Errorf("attachment kind cursor is %T, want string", raw)
-	}
-	protoKind := biz.AttachmentKindToProto(s)
-	if protoKind == blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_UNSPECIFIED {
-		return nil, fmt.Errorf("unknown stored attachment kind %q", s)
-	}
-	return int32(protoKind), nil
 }
 
 func (r *attachmentRepo) ensureBucket(ctx context.Context) error {
@@ -306,7 +262,7 @@ func (r *attachmentRepo) ListAttachments(ctx context.Context, query corecrud.Lis
 	if err != nil {
 		return corecrud.ListResult[*blogattachmentv1.Attachment]{}, err
 	}
-	return corecrud.NewListResult(query, items, result.NextPageToken(), result.TotalSizePtr())
+	return corecrud.MapListResult(result, items), nil
 }
 
 func (r *attachmentRepo) DeleteAttachment(ctx context.Context, id, expectedETag string) (string, string, error) {

@@ -62,13 +62,11 @@ func (s *ProfileService) UpdateProfile(ctx context.Context, req *blogprofilev1.U
 			return nil, securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("cannot modify another user's profile")
 		}
 	}
-	prepared, err := s.plan.PrepareUpdate(req.GetProfile(), req.GetUpdateMask(), corecrud.UpdateOptions{
-		Etag: req.GetProfile().GetEtag(),
-	})
+	prepared, err := s.plan.PrepareUpdate(req.GetProfile(), req.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}
-	updated, err := s.uc.UpdateMyProfile(ctx, user, &prepared)
+	updated, err := s.uc.UpdateMyProfile(ctx, user, prepared)
 	if err != nil {
 		return nil, profileError(ctx, err)
 	}

@@ -319,12 +319,11 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	prepSet, err := profilePlan.PrepareUpdate(
 		&blogprofilev1.Profile{DisplayNameOverride: &customName},
 		&fieldmaskpb.FieldMask{Paths: []string{"display_name_override"}},
-		corecrud.UpdateOptions{},
 	)
 	if err != nil {
 		t.Fatalf("PrepareUpdate profile set: %v", err)
 	}
-	updatedProf, err := profileUC.UpdateMyProfile(aliceCtx, &userpb.User{UserId: "alice"}, &prepSet)
+	updatedProf, err := profileUC.UpdateMyProfile(aliceCtx, &userpb.User{UserId: "alice"}, prepSet)
 	if err != nil || updatedProf.GetEffectiveAuthor().GetDisplayName() != "Alice PenName" {
 		t.Fatalf("persona override got (%v, %v)", updatedProf, err)
 	}
@@ -332,12 +331,11 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	prepClear, err := profilePlan.PrepareUpdate(
 		&blogprofilev1.Profile{},
 		&fieldmaskpb.FieldMask{Paths: []string{"display_name_override"}},
-		corecrud.UpdateOptions{},
 	)
 	if err != nil {
 		t.Fatalf("PrepareUpdate profile clear: %v", err)
 	}
-	clearedProf, err := profileUC.UpdateMyProfile(aliceCtx, &userpb.User{UserId: "alice"}, &prepClear)
+	clearedProf, err := profileUC.UpdateMyProfile(aliceCtx, &userpb.User{UserId: "alice"}, prepClear)
 	if err != nil || clearedProf.GetEffectiveAuthor().GetDisplayName() != "Alice Writer" {
 		t.Fatalf("persona clear fallback got (%v, %v)", clearedProf, err)
 	}

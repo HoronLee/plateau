@@ -4,7 +4,6 @@ import (
 	"context"
 	"fmt"
 	"log/slog"
-	"slices"
 	"strings"
 
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
@@ -53,7 +52,7 @@ type PostRepo interface {
 	CreatePost(ctx context.Context, params PostCreateParams) (*blogpostv1.Post, error)
 	GetPost(ctx context.Context, id string) (*blogpostv1.Post, string, error)
 	ListPosts(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogpostv1.Post], error)
-	UpdatePost(ctx context.Context, id string, prepared *corecrud.PreparedUpdate[*blogpostv1.Post], slugOverride string, categoryID *string, setCategory bool, tagIDs []string, setTags bool, isAdmin bool, newETag string) (*blogpostv1.Post, *SearchPostDoc, error)
+	UpdatePost(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogpostv1.Post], slugOverride string, categoryID *string, setCategory bool, tagIDs []string, setTags bool, isAdmin bool, newETag string) (*blogpostv1.Post, *SearchPostDoc, error)
 	TransitionStatus(ctx context.Context, id, targetStatus, expectedETag, newETag string) (*blogpostv1.Post, *SearchPostDoc, error)
 	DeletePost(ctx context.Context, id, expectedETag string) (string, error)
 	ListAllPublishedSearchDocs(ctx context.Context) ([]SearchPostDoc, error)
@@ -142,7 +141,7 @@ func parseTagRefs(refs []string) ([]string, error) {
 	return ids, nil
 }
 
-func (uc *PostUsecase) CreatePost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, prepared *corecrud.PreparedCreate[*blogpostv1.Post]) (*blogpostv1.Post, error) {
+func (uc *PostUsecase) CreatePost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, prepared corecrud.PreparedCreate[*blogpostv1.Post]) (*blogpostv1.Post, error) {
 	res := prepared.Resource()
 	title := strings.TrimSpace(res.GetTitle())
 	if title == "" {
@@ -226,22 +225,21 @@ func (uc *PostUsecase) ListPosts(ctx context.Context, actor security.Actor, quer
 	return uc.repo.ListPosts(ctx, query, ownerFilter)
 }
 
-func (uc *PostUsecase) UpdatePost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, prepared *corecrud.PreparedUpdate[*blogpostv1.Post]) (*blogpostv1.Post, error) {
+func (uc *PostUsecase) UpdatePost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, prepared corecrud.PreparedUpdate[*blogpostv1.Post]) (*blogpostv1.Post, error) {
 	if err := uc.ensureCanManage(ctx, actor, name.Post); err != nil {
 		return nil, err
 	}
 	res := prepared.Resource()
-	paths := prepared.WriteMask().GetPaths()
-	if slices.Contains(paths, blogpostv1.PostFields.Title.String()) && strings.TrimSpace(res.GetTitle()) == "" {
+	if prepared.Has(blogpostv1.PostUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
 	var slugOverride string
-	if slices.Contains(paths, blogpostv1.PostFields.Slug.String()) {
+	if prepared.Has(blogpostv1.PostUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(res.GetSlug(), "post")
 	}
 
 	var categoryID *string
-	setCategory := slices.Contains(paths, blogpostv1.PostFields.Category.String())
+	setCategory := prepared.Has(blogpostv1.PostUpdateFields.Category)
 	if setCategory && res.Category != nil {
 		var err error
 		categoryID, err = parseCategoryRef(res.GetCategory())
@@ -251,7 +249,7 @@ func (uc *PostUsecase) UpdatePost(ctx context.Context, actor security.Actor, nam
 	}
 
 	var tagIDs []string
-	setTags := slices.Contains(paths, blogpostv1.PostFields.Tags.String())
+	setTags := prepared.Has(blogpostv1.PostUpdateFields.Tags)
 	if setTags {
 		var err error
 		tagIDs, err = parseTagRefs(res.GetTags())

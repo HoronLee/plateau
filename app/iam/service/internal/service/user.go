@@ -16,23 +16,17 @@ import (
 // UserService exposes administrator-only global user management.
 type UserService struct {
 	userpb.UnimplementedUserServiceServer
-	usecase      *biz.UserUsecase
-	plan         *corecrud.ResourcePlan[*userpb.User]
-	listPreparer *corecrud.ListPreparer
+	usecase *biz.UserUsecase
+	plan    *corecrud.ResourcePlan[*userpb.User]
 }
 
 func NewUserService(usecase *biz.UserUsecase) (*UserService, error) {
 	if usecase == nil {
 		return nil, fmt.Errorf("user service: dependency is missing")
 	}
-	listPreparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		return nil, fmt.Errorf("create User ListPreparer: %w", err)
-	}
 	return &UserService{
-		usecase:      usecase,
-		plan:         corecrud.MustBuildResourcePlan[*userpb.User](userpb.UserCRUDDescriptor()),
-		listPreparer: listPreparer,
+		usecase: usecase,
+		plan:    corecrud.MustBuildResourcePlan[*userpb.User](userpb.UserCRUDDescriptor()),
 	}, nil
 }
 
@@ -77,10 +71,7 @@ func (s *UserService) GetUser(ctx context.Context, request *userpb.GetUserReques
 }
 
 func (s *UserService) ListUsers(ctx context.Context, request *userpb.ListUsersRequest) (*userpb.ListUsersResponse, error) {
-	if request == nil {
-		request = new(userpb.ListUsersRequest)
-	}
-	query, err := s.listPreparer.PrepareList(s.plan, corecrud.ListInput{
+	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection: "users", PageSize: request.GetPageSize(), PageToken: request.GetPageToken(),
 		Filter: request.GetFilter(), OrderBy: request.GetOrderBy(), IncludeTotal: request.GetIncludeTotal(),
 	})
@@ -106,7 +97,7 @@ func (s *UserService) UpdateUser(ctx context.Context, request *userpb.UpdateUser
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.plan.PrepareUpdate(request.GetUser(), request.GetUpdateMask(), corecrud.UpdateOptions{Etag: request.GetUser().GetEtag()})
+	prepared, err := s.plan.PrepareUpdate(request.GetUser(), request.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}

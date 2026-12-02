@@ -31,7 +31,7 @@ type postRepo struct {
 	mapper     *crudmapper.ResourceMapper[*blogpostv1.Post, entmodel.Post]
 	catMapper  *crudmapper.ResourceMapper[*blogcategoryv1.Category, entmodel.Category]
 	tagMapper  *crudmapper.ResourceMapper[*blogtagv1.Tag, entmodel.Tag]
-	clear      *entcrud.ClearHelper[*entmodel.PostMutation]
+	clear      *entcrud.ClearHelper
 }
 
 // NewPostRepo constructs biz.PostRepo backed by ListFields, ResourceMapper, and ClearHelper.
@@ -45,9 +45,11 @@ func NewPostRepo(data *Data) (biz.PostRepo, error) {
 		entcrud.Bind(blogpostv1.PostFields.Slug, post.FieldSlug).Filter().Order(),
 		entcrud.Bind(blogpostv1.PostFields.Title, post.FieldTitle).Filter().Order(),
 		entcrud.Bind(blogpostv1.PostFields.Pinned, post.FieldPinned).Filter().Order(),
-		entcrud.Bind(blogpostv1.PostFields.Status, post.FieldStatus).Filter().Order().
-			WithQueryConverter(postStatusQueryConverter).
-			WithCursorConverter(postStatusCursorConverter),
+		entcrud.WithEnum(
+			entcrud.Bind(blogpostv1.PostFields.Status, post.FieldStatus).Filter().Order(),
+			biz.PostStatusToStorage,
+			biz.PostStatusFromStorage,
+		),
 		entcrud.Bind(blogpostv1.PostFields.PublishTime, post.FieldPublishTime).Filter().Order().Nullable(),
 		entcrud.Bind(blogpostv1.PostFields.CreateTime, post.FieldCreateTime).Filter().Order(),
 		entcrud.Bind(blogpostv1.PostFields.UpdateTime, post.FieldUpdateTime).Filter().Order(),
@@ -58,17 +60,7 @@ func NewPostRepo(data *Data) (biz.PostRepo, error) {
 		return nil, fmt.Errorf("build Post ListFields: %w", err)
 	}
 	mapper, err := crudmapper.NewResourceMapper[*blogpostv1.Post, entmodel.Post](
-		crudmapper.WithConverters(crudmapper.TypeConverter{
-			SrcType: "",
-			DstType: blogpostv1.PostStatus(0),
-			Fn: func(source any) (any, error) {
-				s, ok := source.(string)
-				if !ok {
-					return nil, fmt.Errorf("post status source is %T", source)
-				}
-				return biz.PostStatusToProto(s), nil
-			},
-		}),
+		crudmapper.WithEnum(biz.PostStatusFromStorage),
 		crudmapper.WithFieldMapping("ID", blogpostv1.PostFields.PostId),
 		crudmapper.WithFieldMapping("CoverURI", blogpostv1.PostFields.CoverUri),
 		crudmapper.WithResourceName(func(po *entmodel.Post) (string, error) {
@@ -87,20 +79,11 @@ func NewPostRepo(data *Data) (biz.PostRepo, error) {
 		return nil, err
 	}
 	clearHelper, err := entcrud.NewClearHelper(
-		entcrud.RenameClear[*entmodel.PostMutation](blogpostv1.PostFields.CoverUri, post.FieldCoverURI),
-		entcrud.RenameClear[*entmodel.PostMutation](blogpostv1.PostFields.Category, post.FieldCategoryID),
-		entcrud.ClearToValue[*entmodel.PostMutation](blogpostv1.PostFields.Summary, func(m *entmodel.PostMutation) error {
-			m.SetSummary("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.PostMutation](blogpostv1.PostFields.ContentMarkdown, func(m *entmodel.PostMutation) error {
-			m.SetContentMarkdown("")
-			return nil
-		}),
-		entcrud.ClearToValue[*entmodel.PostMutation](blogpostv1.PostFields.Pinned, func(m *entmodel.PostMutation) error {
-			m.SetPinned(false)
-			return nil
-		}),
+		entcrud.RenameClear(blogpostv1.PostUpdateFields.CoverUri, post.FieldCoverURI),
+		entcrud.RenameClear(blogpostv1.PostUpdateFields.Category, post.FieldCategoryID),
+		entcrud.ClearValue(blogpostv1.PostUpdateFields.Summary, ""),
+		entcrud.ClearValue(blogpostv1.PostUpdateFields.ContentMarkdown, ""),
+		entcrud.ClearValue(blogpostv1.PostUpdateFields.Pinned, false),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Post ClearHelper: %w", err)
@@ -113,30 +96,6 @@ func NewPostRepo(data *Data) (biz.PostRepo, error) {
 		tagMapper:  tagMapper,
 		clear:      clearHelper,
 	}, nil
-}
-
-func postStatusQueryConverter(value corecrud.FilterValue) (any, error) {
-	num, ok := value.EnumNumber()
-	if !ok {
-		return nil, fmt.Errorf("status filter requires PostStatus enum")
-	}
-	stored, valid := biz.PostStatusFromProto(blogpostv1.PostStatus(num))
-	if !valid {
-		return nil, fmt.Errorf("unsupported PostStatus filter %v", blogpostv1.PostStatus(num))
-	}
-	return stored, nil
-}
-
-func postStatusCursorConverter(raw any) (any, error) {
-	s, ok := raw.(string)
-	if !ok {
-		return nil, fmt.Errorf("post status cursor is %T, want string", raw)
-	}
-	protoStatus := biz.PostStatusToProto(s)
-	if protoStatus == blogpostv1.PostStatus_POST_STATUS_UNSPECIFIED {
-		return nil, fmt.Errorf("unknown stored post status %q", s)
-	}
-	return int32(protoStatus), nil
 }
 
 type postRelationMaps struct {
@@ -227,9 +186,8 @@ func (r *postRepo) loadPostRelations(ctx context.Context, rows []*entmodel.Post)
 func (r *postRepo) projectPost(row *entmodel.Post, rel *postRelationMaps) *blogpostv1.Post {
 	dto := r.mapper.ToDTO(row)
 	if row.CategoryID != nil && *row.CategoryID != "" {
-		if catName, err := blogcategoryv1.NewCategoryName(*row.CategoryID).Format(); err == nil {
-			dto.Category = &catName
-		}
+		catName := blogcategoryv1.NewCategoryName(*row.CategoryID).MustFormat()
+		dto.Category = &catName
 		dto.CategoryDetail = rel.categories[*row.CategoryID]
 	}
 	if tags := rel.tagsByPost[row.ID]; len(tags) > 0 {
@@ -444,13 +402,13 @@ func (r *postRepo) ListPosts(ctx context.Context, query corecrud.ListQuery, owne
 	for _, row := range result.Items() {
 		items = append(items, r.projectPost(row, rel))
 	}
-	return corecrud.NewListResult(query, items, result.NextPageToken(), result.TotalSizePtr())
+	return corecrud.MapListResult(result, items), nil
 }
 
 func (r *postRepo) UpdatePost(
 	ctx context.Context,
 	id string,
-	prepared *corecrud.PreparedUpdate[*blogpostv1.Post],
+	prepared corecrud.PreparedUpdate[*blogpostv1.Post],
 	slugOverride string,
 	categoryID *string,
 	setCategory bool,
@@ -461,7 +419,7 @@ func (r *postRepo) UpdatePost(
 ) (*blogpostv1.Post, *biz.SearchPostDoc, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
-	expectedETag := prepared.Options().Etag
+	expectedETag := prepared.Etag()
 
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		current, err := tx.Post.Query().Where(post.IDEQ(id), post.DeleteTimeIsNil()).Only(ctx)

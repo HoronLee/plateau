@@ -15,9 +15,8 @@ import (
 // CategoryService adapts plateau.blog.category.v1.CategoryServiceServer to biz.CategoryUsecase.
 type CategoryService struct {
 	blogcategoryv1.UnimplementedCategoryServiceServer
-	uc           *biz.CategoryUsecase
-	plan         *corecrud.ResourcePlan[*blogcategoryv1.Category]
-	listPreparer *corecrud.ListPreparer
+	uc   *biz.CategoryUsecase
+	plan *corecrud.ResourcePlan[*blogcategoryv1.Category]
 }
 
 // NewCategoryService constructs CategoryService.
@@ -25,14 +24,9 @@ func NewCategoryService(uc *biz.CategoryUsecase) (*CategoryService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("blog category service: usecase is nil")
 	}
-	listPreparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		return nil, fmt.Errorf("create Category ListPreparer: %w", err)
-	}
 	return &CategoryService{
-		uc:           uc,
-		plan:         corecrud.MustBuildResourcePlan[*blogcategoryv1.Category](blogcategoryv1.CategoryCRUDDescriptor()),
-		listPreparer: listPreparer,
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*blogcategoryv1.Category](blogcategoryv1.CategoryCRUDDescriptor()),
 	}, nil
 }
 
@@ -52,7 +46,7 @@ func (s *CategoryService) CreateCategory(ctx context.Context, req *blogcategoryv
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.uc.CreateCategory(ctx, name, &prepared)
+	created, err := s.uc.CreateCategory(ctx, name, prepared)
 	if err != nil {
 		return nil, categoryError(ctx, err)
 	}
@@ -72,7 +66,7 @@ func (s *CategoryService) GetCategory(ctx context.Context, req *blogcategoryv1.G
 }
 
 func (s *CategoryService) ListCategories(ctx context.Context, req *blogcategoryv1.ListCategoriesRequest) (*blogcategoryv1.ListCategoriesResponse, error) {
-	query, err := s.listPreparer.PrepareList(s.plan, corecrud.ListInput{
+	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "categories",
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
@@ -106,13 +100,11 @@ func (s *CategoryService) UpdateCategory(ctx context.Context, req *blogcategoryv
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.plan.PrepareUpdate(req.GetCategory(), req.GetUpdateMask(), corecrud.UpdateOptions{
-		Etag: req.GetCategory().GetEtag(),
-	})
+	prepared, err := s.plan.PrepareUpdate(req.GetCategory(), req.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}
-	updated, err := s.uc.UpdateCategory(ctx, name, &prepared)
+	updated, err := s.uc.UpdateCategory(ctx, name, prepared)
 	if err != nil {
 		return nil, categoryError(ctx, err)
 	}

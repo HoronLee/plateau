@@ -117,7 +117,6 @@ func TestIdentityProviderUsecaseTemplatesSecretRotationAndLifecycle(t *testing.T
 			Etag:        githubIdp.GetEtag(),
 		},
 		&fieldmaskpb.FieldMask{Paths: []string{"display_name"}},
-		corecrud.UpdateOptions{Etag: githubIdp.GetEtag()},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -142,7 +141,6 @@ func TestIdentityProviderUsecaseTemplatesSecretRotationAndLifecycle(t *testing.T
 			Etag:         afterRename.GetEtag(),
 		},
 		&fieldmaskpb.FieldMask{Paths: []string{"client_secret"}},
-		corecrud.UpdateOptions{Etag: afterRename.GetEtag()},
 	)
 	if err != nil {
 		t.Fatal(err)
@@ -158,7 +156,6 @@ func TestIdentityProviderUsecaseTemplatesSecretRotationAndLifecycle(t *testing.T
 			Etag:         afterRename.GetEtag(),
 		},
 		&fieldmaskpb.FieldMask{Paths: []string{"client_secret"}},
-		corecrud.UpdateOptions{Etag: afterRename.GetEtag()},
 	)
 	if err != nil {
 		t.Fatal(err)

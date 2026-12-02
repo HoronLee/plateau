@@ -31,7 +31,7 @@ type oauthClientRepository struct {
 	ent        *entmodel.Client
 	listFields *entcrud.ListFields[*entmodel.OAuthClient]
 	mapper     *crudmapper.ResourceMapper[*iamclientv1.OAuthClient, entmodel.OAuthClient]
-	clear      *entcrud.ClearHelper[*entmodel.OAuthClientMutation]
+	clear      *entcrud.ClearHelper
 }
 
 // NewOAuthClientRepository constructs the Ent-backed OAuthClientRepo adapter.
@@ -42,21 +42,29 @@ func NewOAuthClientRepository(data *Data) (biz.OAuthClientRepo, error) {
 	listFields, err := entcrud.NewListFields[*entmodel.OAuthClient](
 		entcrud.Columns(oauthclient.ValidColumn),
 		entcrud.Bind(iamclientv1.OAuthClientFields.ClientId, oauthclient.FieldID).Filter().Order(),
-		entcrud.Bind(iamclientv1.OAuthClientFields.Source, oauthclient.FieldSource).Filter().Order().
-			WithQueryConverter(enumQueryConverter("source", biz.ClientSourceToStorage)).
-			WithCursorConverter(enumCursorConverter("source", biz.ClientSourceFromStorage)),
-		entcrud.Bind(iamclientv1.OAuthClientFields.Status, oauthclient.FieldStatus).Filter().Order().
-			WithQueryConverter(enumQueryConverter("status", biz.ClientStatusToStorage)).
-			WithCursorConverter(enumCursorConverter("status", biz.ClientStatusFromStorage)),
+		entcrud.WithEnum(
+			entcrud.Bind(iamclientv1.OAuthClientFields.Source, oauthclient.FieldSource).Filter().Order(),
+			biz.ClientSourceToStorage,
+			biz.ClientSourceFromStorage,
+		),
+		entcrud.WithEnum(
+			entcrud.Bind(iamclientv1.OAuthClientFields.Status, oauthclient.FieldStatus).Filter().Order(),
+			biz.ClientStatusToStorage,
+			biz.ClientStatusFromStorage,
+		),
 		entcrud.Bind(iamclientv1.OAuthClientFields.DisplayName, oauthclient.FieldDisplayName).Filter().Order(),
 		entcrud.Bind(iamclientv1.OAuthClientFields.Description, oauthclient.FieldDescription).Filter().Order().Nullable(),
 		entcrud.Bind(iamclientv1.OAuthClientFields.LogoUri, oauthclient.FieldLogoURI).Filter().Order().Nullable(),
-		entcrud.Bind(iamclientv1.OAuthClientFields.ApplicationType, oauthclient.FieldApplicationType).Filter().Order().
-			WithQueryConverter(enumQueryConverter("application_type", biz.ApplicationTypeToStorage)).
-			WithCursorConverter(enumCursorConverter("application_type", biz.ApplicationTypeFromStorage)),
-		entcrud.Bind(iamclientv1.OAuthClientFields.TokenEndpointAuthMethod, oauthclient.FieldTokenEndpointAuthMethod).Filter().Order().
-			WithQueryConverter(enumQueryConverter("token_endpoint_auth_method", biz.AuthMethodToStorage)).
-			WithCursorConverter(enumCursorConverter("token_endpoint_auth_method", biz.AuthMethodFromStorage)),
+		entcrud.WithEnum(
+			entcrud.Bind(iamclientv1.OAuthClientFields.ApplicationType, oauthclient.FieldApplicationType).Filter().Order(),
+			biz.ApplicationTypeToStorage,
+			biz.ApplicationTypeFromStorage,
+		),
+		entcrud.WithEnum(
+			entcrud.Bind(iamclientv1.OAuthClientFields.TokenEndpointAuthMethod, oauthclient.FieldTokenEndpointAuthMethod).Filter().Order(),
+			biz.AuthMethodToStorage,
+			biz.AuthMethodFromStorage,
+		),
 		entcrud.Bind(iamclientv1.OAuthClientFields.Trusted, oauthclient.FieldTrusted).Filter().Order(),
 		entcrud.Bind(iamclientv1.OAuthClientFields.CreateTime, oauthclient.FieldCreateTime).Filter().Order(),
 		entcrud.Bind(iamclientv1.OAuthClientFields.UpdateTime, oauthclient.FieldUpdateTime).Filter().Order(),
@@ -71,12 +79,9 @@ func NewOAuthClientRepository(data *Data) (biz.OAuthClientRepo, error) {
 		return nil, err
 	}
 	clear, err := entcrud.NewClearHelper(
-		entcrud.RenameClear[*entmodel.OAuthClientMutation](iamclientv1.OAuthClientFields.Description, oauthclient.FieldDescription),
-		entcrud.RenameClear[*entmodel.OAuthClientMutation](iamclientv1.OAuthClientFields.LogoUri, oauthclient.FieldLogoURI),
-		entcrud.ClearToValue[*entmodel.OAuthClientMutation](iamclientv1.OAuthClientFields.Trusted, func(mutation *entmodel.OAuthClientMutation) error {
-			mutation.SetTrusted(false)
-			return nil
-		}),
+		entcrud.RenameClear(iamclientv1.OAuthClientUpdateFields.Description, oauthclient.FieldDescription),
+		entcrud.RenameClear(iamclientv1.OAuthClientUpdateFields.LogoUri, oauthclient.FieldLogoURI),
+		entcrud.ClearValue(iamclientv1.OAuthClientUpdateFields.Trusted, false),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build IAM OAuthClient Clear helper: %w", err)
@@ -91,13 +96,10 @@ func NewOAuthClientRepository(data *Data) (biz.OAuthClientRepo, error) {
 
 func newOAuthClientResourceMapper() (*crudmapper.ResourceMapper[*iamclientv1.OAuthClient, entmodel.OAuthClient], error) {
 	resourceMapper, err := crudmapper.NewResourceMapper[*iamclientv1.OAuthClient, entmodel.OAuthClient](
-		crudmapper.WithConverters(
-			enumValueConverter("client source", biz.ClientSourceFromStorage),
-			enumValueConverter("client status", biz.ClientStatusFromStorage),
-			enumPtrConverter("application_type", biz.ApplicationTypeFromStorage),
-			enumPtrConverter("token_endpoint_auth_method", biz.AuthMethodFromStorage),
-			boolPtrConverter("trusted"),
-		),
+		crudmapper.WithEnum(biz.ClientSourceFromStorage),
+		crudmapper.WithEnum(biz.ClientStatusFromStorage),
+		crudmapper.WithEnum(biz.ApplicationTypeFromStorage),
+		crudmapper.WithEnum(biz.AuthMethodFromStorage),
 		crudmapper.WithFieldMapping("ID", iamclientv1.OAuthClientFields.ClientId),
 		crudmapper.WithFieldMapping("LogoURI", iamclientv1.OAuthClientFields.LogoUri),
 		crudmapper.WithResourceName(func(value *entmodel.OAuthClient) (string, error) {
@@ -198,11 +200,7 @@ func (repo *oauthClientRepository) List(ctx context.Context, query corecrud.List
 	if err != nil {
 		return corecrud.ListResult[*iamclientv1.OAuthClient]{}, err
 	}
-	var total *int64
-	if value, ok := result.TotalSize(); ok {
-		total = &value
-	}
-	return corecrud.NewListResult(query, resources, result.NextPageToken(), total)
+	return corecrud.MapListResult(result, resources), nil
 }
 
 func (repo *oauthClientRepository) Update(

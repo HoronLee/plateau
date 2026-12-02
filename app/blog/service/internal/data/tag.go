@@ -133,13 +133,13 @@ func (r *tagRepo) ListTags(ctx context.Context, query corecrud.ListQuery) (corec
 		return corecrud.ListResult[*blogtagv1.Tag]{}, err
 	}
 	items := r.projectTags(result.Items(), counts)
-	return corecrud.NewListResult(query, items, result.NextPageToken(), result.TotalSizePtr())
+	return corecrud.MapListResult(result, items), nil
 }
 
-func (r *tagRepo) UpdateTag(ctx context.Context, id string, prepared *corecrud.PreparedUpdate[*blogtagv1.Tag], slugOverride, newETag string) (*blogtagv1.Tag, error) {
+func (r *tagRepo) UpdateTag(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogtagv1.Tag], slugOverride, newETag string) (*blogtagv1.Tag, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
-	expectedETag := prepared.Options().Etag
+	expectedETag := prepared.Etag()
 	var updated *entmodel.Tag
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		current, err := tx.Tag.Get(ctx, id)

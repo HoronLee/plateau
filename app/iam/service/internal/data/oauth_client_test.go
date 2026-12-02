@@ -109,11 +109,7 @@ func TestOAuthClientRepositoryCRUDListFilterAndSecretLifecycle(t *testing.T) {
 
 	// List pagination, enum filters, and ordering.
 	plan := corecrud.MustBuildResourcePlan[*iamclientv1.OAuthClient](iamclientv1.OAuthClientCRUDDescriptor())
-	preparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		t.Fatal(err)
-	}
-	qPage1, err := preparer.PrepareList(plan, corecrud.ListInput{
+	qPage1, err := plan.PrepareList(corecrud.ListInput{
 		Collection:   "oauthClients",
 		PageSize:     2,
 		IncludeTotal: true,
@@ -129,7 +125,7 @@ func TestOAuthClientRepositoryCRUDListFilterAndSecretLifecycle(t *testing.T) {
 	if !hasTotal || total != 3 || len(resPage1.Items()) != 2 || resPage1.NextPageToken() == "" {
 		t.Fatalf("page1 total=%d items=%d token=%q", total, len(resPage1.Items()), resPage1.NextPageToken())
 	}
-	qPage2, err := preparer.PrepareList(plan, corecrud.ListInput{
+	qPage2, err := plan.PrepareList(corecrud.ListInput{
 		Collection: "oauthClients",
 		PageSize:   2,
 		PageToken:  resPage1.NextPageToken(),
@@ -142,7 +138,7 @@ func TestOAuthClientRepositoryCRUDListFilterAndSecretLifecycle(t *testing.T) {
 		t.Fatalf("page2 items=%+v err=%v", resPage2.Items(), err)
 	}
 
-	qFilter, err := preparer.PrepareList(plan, corecrud.ListInput{
+	qFilter, err := plan.PrepareList(corecrud.ListInput{
 		Collection: "oauthClients",
 		Filter:     `source = CLIENT_SOURCE_DYNAMIC AND application_type = APPLICATION_TYPE_USER_AGENT AND token_endpoint_auth_method = TOKEN_ENDPOINT_AUTH_METHOD_NONE`,
 	})

@@ -207,7 +207,11 @@ func (s *AuthnService) SubmitConsentDecision(
 	ownerToken := s.manager.GetString(ctx, iamauthn.AuthFlowOwnerKey)
 	redirectURI, clientID, err := s.authentication.SubmitConsentDecision(ctx, user, ownerToken, request.GetRequestId(), request.GetApproved())
 	if clientID != "" {
-		audit.SetResource(ctx, iamclientpb.OAuthClientResourceType, "oauthClients/"+clientID)
+		if clientName, fmtErr := iamclientpb.NewOAuthClientName(clientID).Format(); fmtErr == nil {
+			audit.SetResource(ctx, iamclientpb.OAuthClientResourceType, clientName)
+		} else {
+			audit.SetDetail(ctx, map[string]any{"client_id": clientID})
+		}
 	}
 	if err != nil {
 		return nil, authnError(err)
@@ -249,7 +253,7 @@ func enrichAuthnAudit(ctx context.Context, userID string) {
 		return
 	}
 	audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: userID})
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+userID)
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(userID).MustFormat())
 }
 
 func authnError(err error) error {

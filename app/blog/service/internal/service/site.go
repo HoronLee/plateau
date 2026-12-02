@@ -58,13 +58,11 @@ func (s *SiteService) UpdateSite(ctx context.Context, req *blogsitev1.UpdateSite
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.plan.PrepareUpdate(req.GetSite(), req.GetUpdateMask(), corecrud.UpdateOptions{
-		Etag: req.GetSite().GetEtag(),
-	})
+	prepared, err := s.plan.PrepareUpdate(req.GetSite(), req.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}
-	updated, err := s.uc.UpdateSite(ctx, name, &prepared)
+	updated, err := s.uc.UpdateSite(ctx, name, prepared)
 	if err != nil {
 		return nil, siteError(ctx, err)
 	}

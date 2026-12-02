@@ -16,9 +16,8 @@ import (
 // IdentityProviderService exposes administrator-only external identity provider management over gRPC.
 type IdentityProviderService struct {
 	iamidpv1.UnimplementedIdentityProviderServiceServer
-	usecase      *biz.IdentityProviderUsecase
-	plan         *corecrud.ResourcePlan[*iamidpv1.IdentityProvider]
-	listPreparer *corecrud.ListPreparer
+	usecase *biz.IdentityProviderUsecase
+	plan    *corecrud.ResourcePlan[*iamidpv1.IdentityProvider]
 }
 
 // NewIdentityProviderService constructs the IdentityProvider gRPC service adapter.
@@ -26,14 +25,9 @@ func NewIdentityProviderService(usecase *biz.IdentityProviderUsecase) (*Identity
 	if usecase == nil {
 		return nil, fmt.Errorf("identity provider service: dependency is missing")
 	}
-	listPreparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		return nil, fmt.Errorf("create IdentityProvider ListPreparer: %w", err)
-	}
 	return &IdentityProviderService{
-		usecase:      usecase,
-		plan:         corecrud.MustBuildResourcePlan[*iamidpv1.IdentityProvider](iamidpv1.IdentityProviderCRUDDescriptor()),
-		listPreparer: listPreparer,
+		usecase: usecase,
+		plan:    corecrud.MustBuildResourcePlan[*iamidpv1.IdentityProvider](iamidpv1.IdentityProviderCRUDDescriptor()),
 	}, nil
 }
 
@@ -79,7 +73,7 @@ func (s *IdentityProviderService) ListIdentityProviders(
 	ctx context.Context,
 	request *iamidpv1.ListIdentityProvidersRequest,
 ) (*iamidpv1.ListIdentityProvidersResponse, error) {
-	query, err := s.listPreparer.PrepareList(s.plan, corecrud.ListInput{
+	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "identityProviders",
 		PageSize:     request.GetPageSize(),
 		PageToken:    request.GetPageToken(),
@@ -98,14 +92,10 @@ func (s *IdentityProviderService) ListIdentityProviders(
 	if err != nil {
 		return nil, err
 	}
-	var total *int64
-	if value, ok := result.TotalSize(); ok {
-		total = &value
-	}
 	return &iamidpv1.ListIdentityProvidersResponse{
 		IdentityProviders: resources,
 		NextPageToken:     result.NextPageToken(),
-		TotalSize:         total,
+		TotalSize:         result.TotalSizePtr(),
 	}, nil
 }
 
@@ -120,12 +110,8 @@ func (s *IdentityProviderService) UpdateIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
-	prepared, err := s.plan.PrepareUpdate(
-		request.GetIdentityProvider(),
-		request.GetUpdateMask(),
-		corecrud.UpdateOptions{Etag: request.GetIdentityProvider().GetEtag()},
-	)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, name.MustFormat())
+	prepared, err := s.plan.PrepareUpdate(request.GetIdentityProvider(), request.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}
@@ -144,7 +130,7 @@ func (s *IdentityProviderService) DisableIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, name.MustFormat())
 	resource, err := s.usecase.DisableIdentityProvider(ctx, name, request.GetEtag())
 	if err != nil {
 		return nil, idpError(err)
@@ -160,7 +146,7 @@ func (s *IdentityProviderService) EnableIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, name.MustFormat())
 	resource, err := s.usecase.EnableIdentityProvider(ctx, name, request.GetEtag())
 	if err != nil {
 		return nil, idpError(err)
@@ -176,7 +162,7 @@ func (s *IdentityProviderService) DeleteIdentityProvider(
 	if err != nil {
 		return nil, err
 	}
-	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, name.MustFormat())
 	if err := s.usecase.DeleteIdentityProvider(ctx, name, request.GetEtag()); err != nil {
 		return nil, idpError(err)
 	}

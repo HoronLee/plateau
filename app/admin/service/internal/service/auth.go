@@ -112,7 +112,7 @@ func (s *AuthService) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	audit.SetActor(r.Context(), security.Actor{Type: security.ActorTypeHuman, ID: user.GetUserId()})
-	audit.SetResource(r.Context(), userpb.UserResourceType, "users/"+user.GetUserId())
+	audit.SetResource(r.Context(), userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
 
 	if !s.seed.Seeded() {
 		if seedErr := s.seed.Ensure(r.Context()); seedErr != nil {
@@ -168,7 +168,7 @@ func (s *AuthService) GetSession(ctx context.Context, _ *adminauthpb.GetSessionR
 
 func (s *AuthService) Logout(ctx context.Context, _ *adminauthpb.LogoutRequest) (*adminauthpb.LogoutResponse, error) {
 	if actor, ok := security.ActorFrom(ctx); ok && actor.Type == security.ActorTypeHuman && actor.ID != "" {
-		audit.SetResource(ctx, userpb.UserResourceType, "users/"+actor.ID)
+		audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(actor.ID).MustFormat())
 	}
 	if err := s.manager.Destroy(ctx); err != nil {
 		return nil, kerrors.InternalServer("SESSION_DESTROY_FAILED", "failed to destroy local admin session").WithCause(err)

@@ -39,7 +39,7 @@ type categoryRepo struct {
 	ent        *entmodel.Client
 	listFields *entcrud.ListFields[*entmodel.Category]
 	mapper     *crudmapper.ResourceMapper[*blogcategoryv1.Category, entmodel.Category]
-	clear      *entcrud.ClearHelper[*entmodel.CategoryMutation]
+	clear      *entcrud.ClearHelper
 }
 
 func newCategoryResourceMapper() (*crudmapper.ResourceMapper[*blogcategoryv1.Category, entmodel.Category], error) {
@@ -75,10 +75,7 @@ func NewCategoryRepo(data *Data) (biz.CategoryRepo, error) {
 		return nil, fmt.Errorf("build Category ResourceMapper: %w", err)
 	}
 	clear, err := entcrud.NewClearHelper(
-		entcrud.ClearToValue[*entmodel.CategoryMutation](blogcategoryv1.CategoryFields.SortOrder, func(m *entmodel.CategoryMutation) error {
-			m.SetSortOrder(0)
-			return nil
-		}),
+		entcrud.ClearValue(blogcategoryv1.CategoryUpdateFields.SortOrder, int32(0)),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Category ClearHelper: %w", err)
@@ -144,13 +141,13 @@ func (r *categoryRepo) ListCategories(ctx context.Context, query corecrud.ListQu
 		return corecrud.ListResult[*blogcategoryv1.Category]{}, err
 	}
 	items := r.projectCategories(result.Items(), counts)
-	return corecrud.NewListResult(query, items, result.NextPageToken(), result.TotalSizePtr())
+	return corecrud.MapListResult(result, items), nil
 }
 
-func (r *categoryRepo) UpdateCategory(ctx context.Context, id string, prepared *corecrud.PreparedUpdate[*blogcategoryv1.Category], slugOverride, newETag string) (*blogcategoryv1.Category, error) {
+func (r *categoryRepo) UpdateCategory(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogcategoryv1.Category], slugOverride, newETag string) (*blogcategoryv1.Category, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
-	expectedETag := prepared.Options().Etag
+	expectedETag := prepared.Etag()
 	var updated *entmodel.Category
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		current, err := tx.Category.Get(ctx, id)

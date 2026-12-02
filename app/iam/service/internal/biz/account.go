@@ -156,7 +156,7 @@ func (uc *AccountUsecase) CreatePendingUser(ctx context.Context, userID, email, 
 	}
 	emailValue := display
 	resource := &userpb.User{
-		Name:            "users/" + userID,
+		Name:            userpb.NewUserName(userID).MustFormat(),
 		UserId:          userID,
 		Email:           &emailValue,
 		Profile:         profile,

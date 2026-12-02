@@ -84,7 +84,7 @@ func (s *AccountService) ConfirmPasswordReset(ctx context.Context, request *acco
 		return nil, accountError(err)
 	}
 	audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: userID})
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+userID)
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(userID).MustFormat())
 	return &accountpb.ConfirmPasswordResetResponse{}, nil
 }
 
@@ -108,7 +108,7 @@ func (s *AccountService) UpdateProfile(ctx context.Context, request *accountpb.U
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
 	profile, err := mergeProfile(user.GetProfile(), request.GetProfile(), request.GetUpdateMask())
 	if err != nil {
 		return nil, err
@@ -128,7 +128,7 @@ func (s *AccountService) ChangePassword(ctx context.Context, request *accountpb.
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
 	if err := s.account.ChangePassword(ctx, user.GetUserId(), loginSession.ID, request.GetCurrentPassword(), request.GetNewPassword()); err != nil {
 		return nil, accountError(err)
 	}
@@ -148,7 +148,7 @@ func (s *AccountService) SetPassword(ctx context.Context, request *accountpb.Set
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
 	if err := s.account.SetPassword(ctx, user.GetUserId(), loginSession.ID, request.GetNewPassword()); err != nil {
 		return nil, accountError(err)
 	}
@@ -168,7 +168,7 @@ func (s *AccountService) DeleteAccount(ctx context.Context, request *accountpb.D
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
 	if err := s.account.DeleteAccount(ctx, user.GetUserId(), loginSession, request.GetCurrentPassword(), request.GetConfirmEmail()); err != nil {
 		return nil, accountError(err)
 	}
@@ -205,7 +205,7 @@ func (s *AccountService) RevokeAuthorizedApp(
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
 	if err := s.account.RevokeAuthorizedApp(ctx, user.GetUserId(), clientID); err != nil {
 		return nil, accountError(err)
 	}
@@ -242,7 +242,7 @@ func (s *AccountService) UnlinkExternalIdentity(
 	if err != nil {
 		return nil, accountError(err)
 	}
-	audit.SetResource(ctx, userpb.UserResourceType, "users/"+user.GetUserId())
+	audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
 	if err := s.account.UnlinkExternalIdentity(ctx, user.GetUserId(), idpID); err != nil {
 		return nil, accountError(err)
 	}
@@ -261,20 +261,20 @@ func mergeProfile(current, requested *userpb.UserProfile, mask *fieldmaskpb.Fiel
 		merged = new(userpb.UserProfile)
 	}
 	for _, path := range mask.Paths {
-		switch path {
-		case "name":
+		switch userpb.UserUpdateFields.Profile.String() + "." + path {
+		case userpb.UserUpdateFields.ProfileName.String():
 			merged.Name = requested.Name
-		case "given_name":
+		case userpb.UserUpdateFields.ProfileGivenName.String():
 			merged.GivenName = requested.GivenName
-		case "family_name":
+		case userpb.UserUpdateFields.ProfileFamilyName.String():
 			merged.FamilyName = requested.FamilyName
-		case "nickname":
+		case userpb.UserUpdateFields.ProfileNickname.String():
 			merged.Nickname = requested.Nickname
-		case "preferred_username":
+		case userpb.UserUpdateFields.ProfilePreferredUsername.String():
 			merged.PreferredUsername = requested.PreferredUsername
-		case "picture":
+		case userpb.UserUpdateFields.ProfilePicture.String():
 			merged.Picture = requested.Picture
-		case "locale":
+		case userpb.UserUpdateFields.ProfileLocale.String():
 			merged.Locale = requested.Locale
 		default:
 			return nil, fmt.Errorf("unsupported profile field %q", path)

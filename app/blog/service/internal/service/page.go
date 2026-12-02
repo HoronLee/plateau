@@ -15,9 +15,8 @@ import (
 // PageService adapts plateau.blog.page.v1.PageServiceServer to biz.PageUsecase.
 type PageService struct {
 	blogpagev1.UnimplementedPageServiceServer
-	uc           *biz.PageUsecase
-	plan         *corecrud.ResourcePlan[*blogpagev1.Page]
-	listPreparer *corecrud.ListPreparer
+	uc   *biz.PageUsecase
+	plan *corecrud.ResourcePlan[*blogpagev1.Page]
 }
 
 // NewPageService constructs PageService.
@@ -25,14 +24,9 @@ func NewPageService(uc *biz.PageUsecase) (*PageService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("blog page service: usecase is nil")
 	}
-	listPreparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		return nil, fmt.Errorf("create Page ListPreparer: %w", err)
-	}
 	return &PageService{
-		uc:           uc,
-		plan:         corecrud.MustBuildResourcePlan[*blogpagev1.Page](blogpagev1.PageCRUDDescriptor()),
-		listPreparer: listPreparer,
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*blogpagev1.Page](blogpagev1.PageCRUDDescriptor()),
 	}, nil
 }
 
@@ -52,7 +46,7 @@ func (s *PageService) CreatePage(ctx context.Context, req *blogpagev1.CreatePage
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.uc.CreatePage(ctx, name, &prepared)
+	created, err := s.uc.CreatePage(ctx, name, prepared)
 	if err != nil {
 		return nil, pageError(ctx, err)
 	}
@@ -72,7 +66,7 @@ func (s *PageService) GetPage(ctx context.Context, req *blogpagev1.GetPageReques
 }
 
 func (s *PageService) ListPages(ctx context.Context, req *blogpagev1.ListPagesRequest) (*blogpagev1.ListPagesResponse, error) {
-	query, err := s.listPreparer.PrepareList(s.plan, corecrud.ListInput{
+	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "pages",
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
@@ -106,13 +100,11 @@ func (s *PageService) UpdatePage(ctx context.Context, req *blogpagev1.UpdatePage
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.plan.PrepareUpdate(req.GetPage(), req.GetUpdateMask(), corecrud.UpdateOptions{
-		Etag: req.GetPage().GetEtag(),
-	})
+	prepared, err := s.plan.PrepareUpdate(req.GetPage(), req.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}
-	updated, err := s.uc.UpdatePage(ctx, name, &prepared)
+	updated, err := s.uc.UpdatePage(ctx, name, prepared)
 	if err != nil {
 		return nil, pageError(ctx, err)
 	}

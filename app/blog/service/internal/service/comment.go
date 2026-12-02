@@ -7,6 +7,7 @@ import (
 
 	blogcommentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/comment/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
+	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -14,7 +15,8 @@ import (
 // CommentService adapts plateau.blog.comment.v1.CommentServiceServer to biz.CommentUsecase.
 type CommentService struct {
 	blogcommentv1.UnimplementedCommentServiceServer
-	uc *biz.CommentUsecase
+	uc   *biz.CommentUsecase
+	plan *corecrud.ResourcePlan[*blogcommentv1.Comment]
 }
 
 // NewCommentService constructs CommentService.
@@ -22,7 +24,10 @@ func NewCommentService(uc *biz.CommentUsecase) (*CommentService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("blog comment service: usecase is nil")
 	}
-	return &CommentService{uc: uc}, nil
+	return &CommentService{
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*blogcommentv1.Comment](blogcommentv1.CommentCRUDDescriptor()),
+	}, nil
 }
 
 func (s *CommentService) ListPublicComments(
@@ -33,6 +38,20 @@ func (s *CommentService) ListPublicComments(
 	if err != nil {
 		return nil, commentError(ctx, err)
 	}
+	items, err := s.plan.ToResponses(res.GetComments())
+	if err != nil {
+		return nil, err
+	}
+	for _, item := range items {
+		if len(item.GetReplies()) > 0 {
+			replies, err := s.plan.ToResponses(item.GetReplies())
+			if err != nil {
+				return nil, err
+			}
+			item.Replies = replies
+		}
+	}
+	res.Comments = items
 	return res, nil
 }
 
@@ -49,7 +68,7 @@ func (s *CommentService) SubmitComment(
 	if err != nil {
 		return nil, commentError(ctx, err)
 	}
-	return created, nil
+	return s.plan.ToResponse(created)
 }
 
 func (s *CommentService) SubmitAnonymousComment(
@@ -61,7 +80,7 @@ func (s *CommentService) SubmitAnonymousComment(
 	if err != nil {
 		return nil, commentError(ctx, err)
 	}
-	return created, nil
+	return s.plan.ToResponse(created)
 }
 
 func (s *CommentService) DeleteComment(
@@ -98,7 +117,7 @@ func (s *CommentService) SetCommentPinned(
 	if err != nil {
 		return nil, commentError(ctx, err)
 	}
-	return updated, nil
+	return s.plan.ToResponse(updated)
 }
 
 func (s *CommentService) ListStudioComments(
@@ -112,6 +131,15 @@ func (s *CommentService) ListStudioComments(
 	res, err := s.uc.ListStudioComments(ctx, actor, req)
 	if err != nil {
 		return nil, commentError(ctx, err)
+	}
+	for _, sc := range res.GetComments() {
+		if sc.GetComment() != nil {
+			clean, err := s.plan.ToResponse(sc.GetComment())
+			if err != nil {
+				return nil, err
+			}
+			sc.Comment = clean
+		}
 	}
 	return res, nil
 }

@@ -17,9 +17,9 @@ import (
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/comment"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
+	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
 	goredis "github.com/redis/go-redis/v9"
-	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 var dualWindowRateLimitLua = goredis.NewScript(`
@@ -41,16 +41,30 @@ return 1
 `)
 
 type commentRepo struct {
-	ent   *entmodel.Client
-	redis *goredis.Client
+	ent    *entmodel.Client
+	redis  *goredis.Client
+	mapper *crudmapper.ResourceMapper[*blogcommentv1.Comment, entmodel.Comment]
 }
 
-// NewCommentRepo constructs biz.CommentRepo backed by Ent and optional Redis.
+// NewCommentRepo constructs biz.CommentRepo backed by Ent, ResourceMapper, and optional Redis.
 func NewCommentRepo(data *Data) (biz.CommentRepo, error) {
 	if data == nil || data.ent == nil {
 		return nil, fmt.Errorf("blog comment repo: data is nil")
 	}
-	return &commentRepo{ent: data.ent, redis: data.redis}, nil
+	mapper, err := crudmapper.NewResourceMapper[*blogcommentv1.Comment, entmodel.Comment](
+		crudmapper.WithEnum(biz.CommentTargetTypeFromStorage),
+		crudmapper.WithFieldMapping("ID", blogcommentv1.CommentFields.CommentId),
+		crudmapper.WithFieldMapping("TargetID", blogcommentv1.CommentFields.TargetId),
+		crudmapper.WithFieldMapping("RootID", blogcommentv1.CommentFields.RootId),
+		crudmapper.WithFieldMapping("ParentID", blogcommentv1.CommentFields.ParentId),
+		crudmapper.WithResourceName(func(po *entmodel.Comment) (string, error) {
+			return blogcommentv1.NewCommentName(po.ID).Format()
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("build Comment ResourceMapper: %w", err)
+	}
+	return &commentRepo{ent: data.ent, redis: data.redis, mapper: mapper}, nil
 }
 
 func (r *commentRepo) CheckRateLimit(
@@ -88,9 +102,9 @@ func (r *commentRepo) ResolveTarget(
 	targetType blogcommentv1.CommentTargetType,
 	targetID string,
 ) (biz.CommentTargetMeta, error) {
-	storedType, ok := biz.CommentTargetTypeToStored(targetType)
-	if !ok {
-		return biz.CommentTargetMeta{}, fmt.Errorf("%w: invalid comment target_type", biz.ErrInvalidArgument)
+	storedType, err := biz.CommentTargetTypeToStorage(targetType)
+	if err != nil {
+		return biz.CommentTargetMeta{}, err
 	}
 	trimmedID := strings.TrimSpace(targetID)
 
@@ -191,32 +205,20 @@ func commentDisplayName(row *entmodel.Comment, authors map[string]*blogprofilev1
 	return row.GuestName
 }
 
-func projectPublicComment(
+func (r *commentRepo) projectPublicComment(
 	row *entmodel.Comment,
 	authors map[string]*blogprofilev1.Author,
 	ctx context.Context,
 	isSiteAdmin func(context.Context, string) bool,
 ) *blogcommentv1.Comment {
-	resName, _ := blogcommentv1.NewCommentName(row.ID).Format()
-	dto := &blogcommentv1.Comment{
-		Name:       resName,
-		CommentId:  row.ID,
-		TargetType: biz.CommentTargetTypeToProto(row.TargetType),
-		TargetId:   row.TargetID,
-		RootId:     row.RootID,
-		ParentId:   row.ParentID,
-		Pinned:     row.Pinned,
-		Deleted:    row.Deleted,
-		CreateTime: timestamppb.New(row.CreateTime),
-		UpdateTime: timestamppb.New(row.UpdateTime),
-	}
+	dto := r.mapper.ToDTO(row)
 	if row.Deleted {
 		dto.DisplayName = "已删除"
+		dto.ReplyToName = ""
+		dto.ContentMarkdown = ""
 		return dto
 	}
 
-	dto.ReplyToName = row.ReplyToName
-	dto.ContentMarkdown = row.ContentMarkdown
 	if row.OwnerID != "" {
 		author := resolveOwnerAuthor(authors, row.OwnerID)
 		dto.DisplayName = author.GetDisplayName()
@@ -310,7 +312,7 @@ func (r *commentRepo) CreateComment(ctx context.Context, params biz.CommentWrite
 	if err != nil {
 		return nil, err
 	}
-	return projectPublicComment(saved, authors, ctx, nil), nil
+	return r.projectPublicComment(saved, authors, ctx, nil), nil
 }
 
 func (r *commentRepo) ListPublicComments(
@@ -318,7 +320,7 @@ func (r *commentRepo) ListPublicComments(
 	req *blogcommentv1.ListPublicCommentsRequest,
 	isSiteAdmin func(context.Context, string) bool,
 ) (*blogcommentv1.ListPublicCommentsResponse, error) {
-	storedType, _ := biz.CommentTargetTypeToStored(req.GetTargetType())
+	storedType, _ := biz.CommentTargetTypeToStorage(req.GetTargetType())
 	targetID := strings.TrimSpace(req.GetTargetId())
 	if storedType == biz.CommentTargetLinks {
 		targetID = "links"
@@ -385,12 +387,12 @@ func (r *commentRepo) ListPublicComments(
 
 	repliesByRoot := make(map[string][]*blogcommentv1.Comment, len(roots))
 	for _, rep := range replies {
-		repliesByRoot[rep.RootID] = append(repliesByRoot[rep.RootID], projectPublicComment(rep, authors, ctx, isSiteAdmin))
+		repliesByRoot[rep.RootID] = append(repliesByRoot[rep.RootID], r.projectPublicComment(rep, authors, ctx, isSiteAdmin))
 	}
 
 	items := make([]*blogcommentv1.Comment, 0, len(roots))
 	for _, root := range roots {
-		rootDTO := projectPublicComment(root, authors, ctx, isSiteAdmin)
+		rootDTO := r.projectPublicComment(root, authors, ctx, isSiteAdmin)
 		rootDTO.Replies = repliesByRoot[root.ID]
 		if root.Deleted && len(rootDTO.Replies) == 0 {
 			continue
@@ -430,7 +432,7 @@ func (r *commentRepo) SetCommentPinned(
 	if err != nil {
 		return nil, err
 	}
-	return projectPublicComment(updated, authors, ctx, isSiteAdmin), nil
+	return r.projectPublicComment(updated, authors, ctx, isSiteAdmin), nil
 }
 
 func (r *commentRepo) DeleteComment(ctx context.Context, commentID string, cascadeThread bool) ([]string, string, error) {
@@ -510,7 +512,7 @@ func (r *commentRepo) ListStudioComments(
 		q = q.Where(comment.PostOwnerIDEQ(restrictPostOwnerID))
 	}
 	if req.GetTargetType() != blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_UNSPECIFIED {
-		if stored, ok := biz.CommentTargetTypeToStored(req.GetTargetType()); ok {
+		if stored, err := biz.CommentTargetTypeToStorage(req.GetTargetType()); err == nil {
 			q = q.Where(comment.TargetTypeEQ(stored))
 		}
 	}
@@ -589,7 +591,7 @@ func (r *commentRepo) ListStudioComments(
 
 	items := make([]*blogcommentv1.StudioComment, 0, len(rows))
 	for _, row := range rows {
-		dto := projectPublicComment(row, authors, ctx, isSiteAdmin)
+		dto := r.projectPublicComment(row, authors, ctx, isSiteAdmin)
 		var title, path string
 		switch row.TargetType {
 		case biz.CommentTargetPost:

@@ -105,7 +105,7 @@ func (initializer *UserInitializer) create(ctx context.Context) (*userpb.User, e
 	initializer.log.WarnContext(ctx, "bootstrap user created; initial password is emitted once", "email", initializer.displayEmail, "initial_password", plaintext)
 	email := initializer.displayEmail
 	return &userpb.User{
-		Name: "users/" + userID, UserId: userID, Email: &email,
+		Name: userpb.NewUserName(userID).MustFormat(), UserId: userID, Email: &email,
 		Status:          userpb.UserStatus_USER_STATUS_ACTIVE,
 		EmailVerified:   true,
 		RequiredActions: []userpb.UserRequiredAction{userpb.UserRequiredAction_USER_REQUIRED_ACTION_UPDATE_PASSWORD},

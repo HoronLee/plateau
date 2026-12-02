@@ -696,7 +696,6 @@ func TestOIDCGoogleGitHubAdaptersAndRegistryCacheEviction(t *testing.T) {
 	updPrep, err := plan.PrepareUpdate(
 		&iamidpv1.IdentityProvider{Name: "identityProviders/mock-oidc", DisplayName: new("Mock OIDC v2"), Etag: createdOIDC.GetEtag()},
 		&fieldmaskpb.FieldMask{Paths: []string{"display_name"}},
-		corecrud.UpdateOptions{Etag: createdOIDC.GetEtag()},
 	)
 	if err != nil {
 		t.Fatal(err)

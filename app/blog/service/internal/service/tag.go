@@ -15,9 +15,8 @@ import (
 // TagService adapts plateau.blog.tag.v1.TagServiceServer to biz.TagUsecase.
 type TagService struct {
 	blogtagv1.UnimplementedTagServiceServer
-	uc           *biz.TagUsecase
-	plan         *corecrud.ResourcePlan[*blogtagv1.Tag]
-	listPreparer *corecrud.ListPreparer
+	uc   *biz.TagUsecase
+	plan *corecrud.ResourcePlan[*blogtagv1.Tag]
 }
 
 // NewTagService constructs TagService.
@@ -25,14 +24,9 @@ func NewTagService(uc *biz.TagUsecase) (*TagService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("blog tag service: usecase is nil")
 	}
-	listPreparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		return nil, fmt.Errorf("create Tag ListPreparer: %w", err)
-	}
 	return &TagService{
-		uc:           uc,
-		plan:         corecrud.MustBuildResourcePlan[*blogtagv1.Tag](blogtagv1.TagCRUDDescriptor()),
-		listPreparer: listPreparer,
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*blogtagv1.Tag](blogtagv1.TagCRUDDescriptor()),
 	}, nil
 }
 
@@ -52,7 +46,7 @@ func (s *TagService) CreateTag(ctx context.Context, req *blogtagv1.CreateTagRequ
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.uc.CreateTag(ctx, name, &prepared)
+	created, err := s.uc.CreateTag(ctx, name, prepared)
 	if err != nil {
 		return nil, tagError(ctx, err)
 	}
@@ -72,7 +66,7 @@ func (s *TagService) GetTag(ctx context.Context, req *blogtagv1.GetTagRequest) (
 }
 
 func (s *TagService) ListTags(ctx context.Context, req *blogtagv1.ListTagsRequest) (*blogtagv1.ListTagsResponse, error) {
-	query, err := s.listPreparer.PrepareList(s.plan, corecrud.ListInput{
+	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "tags",
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
@@ -106,13 +100,11 @@ func (s *TagService) UpdateTag(ctx context.Context, req *blogtagv1.UpdateTagRequ
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.plan.PrepareUpdate(req.GetTag(), req.GetUpdateMask(), corecrud.UpdateOptions{
-		Etag: req.GetTag().GetEtag(),
-	})
+	prepared, err := s.plan.PrepareUpdate(req.GetTag(), req.GetUpdateMask())
 	if err != nil {
 		return nil, err
 	}
-	updated, err := s.uc.UpdateTag(ctx, name, &prepared)
+	updated, err := s.uc.UpdateTag(ctx, name, prepared)
 	if err != nil {
 		return nil, tagError(ctx, err)
 	}

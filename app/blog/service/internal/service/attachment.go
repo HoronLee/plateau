@@ -14,9 +14,8 @@ import (
 // AttachmentService adapts plateau.blog.attachment.v1.AttachmentServiceServer to biz.AttachmentUsecase.
 type AttachmentService struct {
 	blogattachmentv1.UnimplementedAttachmentServiceServer
-	uc           *biz.AttachmentUsecase
-	plan         *corecrud.ResourcePlan[*blogattachmentv1.Attachment]
-	listPreparer *corecrud.ListPreparer
+	uc   *biz.AttachmentUsecase
+	plan *corecrud.ResourcePlan[*blogattachmentv1.Attachment]
 }
 
 // NewAttachmentService constructs AttachmentService.
@@ -24,14 +23,9 @@ func NewAttachmentService(uc *biz.AttachmentUsecase) (*AttachmentService, error)
 	if uc == nil {
 		return nil, fmt.Errorf("blog attachment service: usecase is nil")
 	}
-	listPreparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		return nil, fmt.Errorf("create Attachment ListPreparer: %w", err)
-	}
 	return &AttachmentService{
-		uc:           uc,
-		plan:         corecrud.MustBuildResourcePlan[*blogattachmentv1.Attachment](blogattachmentv1.AttachmentCRUDDescriptor()),
-		listPreparer: listPreparer,
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*blogattachmentv1.Attachment](blogattachmentv1.AttachmentCRUDDescriptor()),
 	}, nil
 }
 
@@ -101,7 +95,7 @@ func (s *AttachmentService) ListAttachments(
 	if err != nil {
 		return nil, err
 	}
-	query, err := s.listPreparer.PrepareList(s.plan, corecrud.ListInput{
+	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "attachments",
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),

@@ -98,11 +98,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	}
 
 	plan := corecrud.MustBuildResourcePlan[*userpb.User](userpb.UserCRUDDescriptor())
-	preparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		t.Fatal(err)
-	}
-	qActive, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 1})
+	qActive, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -110,7 +106,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	if err != nil || len(activeList.Items()) != 1 || activeList.Items()[0].GetUserId() != activeID {
 		t.Fatalf("ListUsers(showDeleted=false) = %#v, err=%v", activeList.Items(), err)
 	}
-	qAllPage1, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 1})
+	qAllPage1, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -118,14 +114,14 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	if err != nil || len(allPage1.Items()) != 1 || allPage1.NextPageToken() == "" {
 		t.Fatalf("ListUsers(showDeleted=true, page1) items=%d token=%q err=%v", len(allPage1.Items()), allPage1.NextPageToken(), err)
 	}
-	qCrossScope, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 1, PageToken: allPage1.NextPageToken()})
+	qCrossScope, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 1, PageToken: allPage1.NextPageToken()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := users.ListUsers(ctx, qCrossScope, false); !crudpb.IsCrudErrorReasonInvalidPageToken(err) {
 		t.Fatalf("cross-scope page token error = %v, want INVALID_PAGE_TOKEN", err)
 	}
-	qDeletedOnly, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "delete_time != null"})
+	qDeletedOnly, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "delete_time != null"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -133,7 +129,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	if err != nil || len(deletedOnly.Items()) != 1 || deletedOnly.Items()[0].GetUserId() != deletedID {
 		t.Fatalf("ListUsers(delete_time != null) = %#v, err=%v", deletedOnly.Items(), err)
 	}
-	qByEmail, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: `email = "ACTIVE@example.com"`})
+	qByEmail, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: `email = "ACTIVE@example.com"`})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -141,7 +137,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	if err != nil || len(byEmail.Items()) != 1 || byEmail.Items()[0].GetUserId() != activeID {
 		t.Fatalf("ListUsers(email exact) = %#v, err=%v", byEmail.Items(), err)
 	}
-	qByEmailWild, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: `email = "deleted@*"`})
+	qByEmailWild, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: `email = "deleted@*"`})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -149,7 +145,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	if err != nil || len(byEmailDeleted.Items()) != 1 || byEmailDeleted.Items()[0].GetUserId() != deletedID {
 		t.Fatalf("ListUsers(email prefix, showDeleted=true) = %#v, err=%v", byEmailDeleted.Items(), err)
 	}
-	qByPending, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "status = USER_STATUS_PENDING_EMAIL_VERIFICATION"})
+	qByPending, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "status = USER_STATUS_PENDING_EMAIL_VERIFICATION"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -157,7 +153,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	if err != nil || len(byPending.Items()) != 1 || byPending.Items()[0].GetUserId() != activeID {
 		t.Fatalf("ListUsers(status = USER_STATUS_PENDING_EMAIL_VERIFICATION) = %#v, err=%v", byPending.Items(), err)
 	}
-	qByActive, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "status = USER_STATUS_ACTIVE"})
+	qByActive, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "status = USER_STATUS_ACTIVE"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -167,7 +163,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	}
 
 	// Verify email_verified = false / true / != true filters against login_identifiers.verified_time.
-	qUnverified, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified = false"})
+	qUnverified, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified = false"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -175,7 +171,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	if err != nil || len(unverified.Items()) != 1 || unverified.Items()[0].GetUserId() != activeID {
 		t.Fatalf("ListUsers(email_verified = false) = %#v, err=%v", unverified.Items(), err)
 	}
-	qVerifiedBefore, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified = true"})
+	qVerifiedBefore, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified = true"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -193,7 +189,7 @@ func TestUserVisibilityPaginationRequiredActionsAndCredentialSnapshotsSQLite(t *
 	if err != nil || len(verifiedAfter.Items()) != 1 || verifiedAfter.Items()[0].GetUserId() != activeID || !verifiedAfter.Items()[0].GetEmailVerified() {
 		t.Fatalf("ListUsers(email_verified = true after verify) = %#v, err=%v", verifiedAfter.Items(), err)
 	}
-	qNotVerifiedAfter, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified != true"})
+	qNotVerifiedAfter, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "email_verified != true"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -457,11 +453,7 @@ func TestUserSoftDeleteUndeleteAndExpungeLifecycle(t *testing.T) {
 
 	// ListUsers show_deleted=false vs true + page token scope isolation.
 	plan := corecrud.MustBuildResourcePlan[*userpb.User](userpb.UserCRUDDescriptor())
-	preparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		t.Fatal(err)
-	}
-	qActive, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 1})
+	qActive, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -469,7 +461,7 @@ func TestUserSoftDeleteUndeleteAndExpungeLifecycle(t *testing.T) {
 	if err != nil || len(activeList.Items()) != 1 || activeList.Items()[0].GetUserId() != other.GetUserId() {
 		t.Fatalf("ListUsers(showDeleted=false) items=%#v err=%v", activeList.Items(), err)
 	}
-	qAllPage1, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 1})
+	qAllPage1, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 1})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -477,14 +469,14 @@ func TestUserSoftDeleteUndeleteAndExpungeLifecycle(t *testing.T) {
 	if err != nil || len(allPage1.Items()) != 1 || allPage1.NextPageToken() == "" {
 		t.Fatalf("ListUsers(showDeleted=true, page1) items=%d token=%q err=%v", len(allPage1.Items()), allPage1.NextPageToken(), err)
 	}
-	qCrossScope, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 1, PageToken: allPage1.NextPageToken()})
+	qCrossScope, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 1, PageToken: allPage1.NextPageToken()})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := users.ListUsers(ctx, qCrossScope, false); !crudpb.IsCrudErrorReasonInvalidPageToken(err) {
 		t.Fatalf("cross-scope page token error = %v, want INVALID_PAGE_TOKEN", err)
 	}
-	qDeletedOnly, err := preparer.PrepareList(plan, corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "delete_time != null"})
+	qDeletedOnly, err := plan.PrepareList(corecrud.ListInput{Collection: "users", PageSize: 10, Filter: "delete_time != null"})
 	if err != nil {
 		t.Fatal(err)
 	}

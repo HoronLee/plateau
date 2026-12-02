@@ -49,10 +49,6 @@ func TestIdentityProviderRepositoryCRUDFilteringAndCascade(t *testing.T) {
 
 	now := time.Now().UTC().Truncate(time.Microsecond)
 	plan := corecrud.MustBuildResourcePlan[*iamidpv1.IdentityProvider](iamidpv1.IdentityProviderCRUDDescriptor())
-	preparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		t.Fatal(err)
-	}
 
 	// Create Google & GitHub providers.
 	googleNorm, err := biz.ValidateAndNormalizeIdentityProvider("google", &iamidpv1.IdentityProvider{
@@ -199,7 +195,7 @@ func TestIdentityProviderRepositoryCRUDFilteringAndCascade(t *testing.T) {
 	}
 
 	// AIP-160 List filter + cursor pagination + linked_user_count check.
-	qPage1, err := preparer.PrepareList(plan, corecrud.ListInput{
+	qPage1, err := plan.PrepareList(corecrud.ListInput{
 		Collection:   "identityProviders",
 		PageSize:     1,
 		OrderBy:      "create_time asc",
@@ -212,7 +208,7 @@ func TestIdentityProviderRepositoryCRUDFilteringAndCascade(t *testing.T) {
 	if err != nil || len(resPage1.Items()) != 1 || resPage1.Items()[0].GetIdpId() != "google" || resPage1.Items()[0].GetLinkedUserCount() != 1 || resPage1.NextPageToken() == "" {
 		t.Fatalf("List page 1 = (%+v, %v)", resPage1, err)
 	}
-	qPage2, err := preparer.PrepareList(plan, corecrud.ListInput{
+	qPage2, err := plan.PrepareList(corecrud.ListInput{
 		Collection: "identityProviders",
 		PageSize:   1,
 		PageToken:  resPage1.NextPageToken(),
@@ -226,7 +222,7 @@ func TestIdentityProviderRepositoryCRUDFilteringAndCascade(t *testing.T) {
 		t.Fatalf("List page 2 = (%+v, %v)", resPage2, err)
 	}
 
-	qFiltered, err := preparer.PrepareList(plan, corecrud.ListInput{
+	qFiltered, err := plan.PrepareList(corecrud.ListInput{
 		Collection: "identityProviders",
 		Filter:     `template = IDENTITY_PROVIDER_TEMPLATE_GOOGLE AND status = IDENTITY_PROVIDER_STATUS_ACTIVE`,
 	})

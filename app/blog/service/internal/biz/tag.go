@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
@@ -15,7 +14,7 @@ type TagRepo interface {
 	CreateTag(ctx context.Context, id, slug, displayName, etag string) (*blogtagv1.Tag, error)
 	GetTag(ctx context.Context, id string) (*blogtagv1.Tag, error)
 	ListTags(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogtagv1.Tag], error)
-	UpdateTag(ctx context.Context, id string, prepared *corecrud.PreparedUpdate[*blogtagv1.Tag], slugOverride, newETag string) (*blogtagv1.Tag, error)
+	UpdateTag(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogtagv1.Tag], slugOverride, newETag string) (*blogtagv1.Tag, error)
 	DeleteTag(ctx context.Context, id, expectedETag string) error
 	ListPublicTags(ctx context.Context) ([]*blogtagv1.Tag, error)
 }
@@ -33,7 +32,7 @@ func NewTagUsecase(repo TagRepo) (*TagUsecase, error) {
 	return &TagUsecase{repo: repo}, nil
 }
 
-func (uc *TagUsecase) CreateTag(ctx context.Context, name blogtagv1.TagName, prepared *corecrud.PreparedCreate[*blogtagv1.Tag]) (*blogtagv1.Tag, error) {
+func (uc *TagUsecase) CreateTag(ctx context.Context, name blogtagv1.TagName, prepared corecrud.PreparedCreate[*blogtagv1.Tag]) (*blogtagv1.Tag, error) {
 	res := prepared.Resource()
 	displayName := strings.TrimSpace(res.GetDisplayName())
 	if displayName == "" {
@@ -59,14 +58,13 @@ func (uc *TagUsecase) ListTags(ctx context.Context, query corecrud.ListQuery) (c
 	return uc.repo.ListTags(ctx, query)
 }
 
-func (uc *TagUsecase) UpdateTag(ctx context.Context, name blogtagv1.TagName, prepared *corecrud.PreparedUpdate[*blogtagv1.Tag]) (*blogtagv1.Tag, error) {
+func (uc *TagUsecase) UpdateTag(ctx context.Context, name blogtagv1.TagName, prepared corecrud.PreparedUpdate[*blogtagv1.Tag]) (*blogtagv1.Tag, error) {
 	res := prepared.Resource()
-	paths := prepared.WriteMask().GetPaths()
-	if slices.Contains(paths, blogtagv1.TagFields.DisplayName.String()) && strings.TrimSpace(res.GetDisplayName()) == "" {
+	if prepared.Has(blogtagv1.TagUpdateFields.DisplayName) && strings.TrimSpace(res.GetDisplayName()) == "" {
 		return nil, fmt.Errorf("%w: display_name cannot be empty", ErrInvalidArgument)
 	}
 	var slugOverride string
-	if slices.Contains(paths, blogtagv1.TagFields.Slug.String()) {
+	if prepared.Has(blogtagv1.TagUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(res.GetSlug(), "tag")
 	}
 	newETag, err := NewETag()

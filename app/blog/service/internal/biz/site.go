@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 	"time"
 
@@ -29,7 +28,7 @@ type PublicSiteStats struct {
 // SiteRepo manages global blog instance configuration and aggregate site counts.
 type SiteRepo interface {
 	GetSite(ctx context.Context, siteID string) (*blogsitev1.Site, error)
-	UpdateSite(ctx context.Context, siteID string, prepared *corecrud.PreparedUpdate[*blogsitev1.Site], newETag string) (*blogsitev1.Site, error)
+	UpdateSite(ctx context.Context, siteID string, prepared corecrud.PreparedUpdate[*blogsitev1.Site], newETag string) (*blogsitev1.Site, error)
 	CountPublicStats(ctx context.Context) (PublicSiteStats, error)
 }
 
@@ -94,12 +93,12 @@ func (uc *SiteUsecase) GetSite(ctx context.Context, name blogsitev1.SiteName) (*
 	return uc.siteRepo.GetSite(ctx, uc.siteID)
 }
 
-func (uc *SiteUsecase) UpdateSite(ctx context.Context, name blogsitev1.SiteName, prepared *corecrud.PreparedUpdate[*blogsitev1.Site]) (*blogsitev1.Site, error) {
+func (uc *SiteUsecase) UpdateSite(ctx context.Context, name blogsitev1.SiteName, prepared corecrud.PreparedUpdate[*blogsitev1.Site]) (*blogsitev1.Site, error) {
 	if err := uc.validateTargetSite(name); err != nil {
 		return nil, err
 	}
 	res := prepared.Resource()
-	if slices.Contains(prepared.WriteMask().GetPaths(), blogsitev1.SiteFields.Title.String()) {
+	if prepared.Has(blogsitev1.SiteUpdateFields.Title) {
 		title := strings.TrimSpace(res.GetTitle())
 		if title == "" {
 			return nil, fmt.Errorf("%w: site title cannot be empty", ErrInvalidArgument)

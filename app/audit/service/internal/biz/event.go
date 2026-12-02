@@ -24,6 +24,36 @@ const (
 	maxPageSize     = 200
 )
 
+// AuditCategoryToStorage converts a Protobuf AuditCategory enum to its ClickHouse string representation.
+func AuditCategoryToStorage(category securityauditpb.AuditCategory) (string, error) {
+	switch category {
+	case securityauditpb.AuditCategory_AUDIT_CATEGORY_UNSPECIFIED:
+		return "", nil
+	case securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN:
+		return audit.CategoryAuthn, nil
+	case securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE:
+		return audit.CategoryResource, nil
+	case securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ:
+		return audit.CategoryAuthz, nil
+	default:
+		return "", ErrInvalidArgument
+	}
+}
+
+// AuditCategoryFromStorage converts a stored or CloudEvents category string to its Protobuf enum.
+func AuditCategoryFromStorage(raw string) (securityauditpb.AuditCategory, error) {
+	switch strings.ToLower(strings.TrimSpace(raw)) {
+	case audit.CategoryAuthn:
+		return securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, nil
+	case audit.CategoryResource:
+		return securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE, nil
+	case audit.CategoryAuthz:
+		return securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ, nil
+	default:
+		return securityauditpb.AuditCategory_AUDIT_CATEGORY_UNSPECIFIED, nil
+	}
+}
+
 // EventCursor positions pagination after a prior (OccurredAt, EventID) tuple.
 type EventCursor struct {
 	OccurredAt time.Time
@@ -119,15 +149,7 @@ func (uc *EventUsecase) IngestEvents(ctx context.Context, rawEvents []cloudevent
 			continue
 		}
 
-		cat := securityauditpb.AuditCategory_AUDIT_CATEGORY_UNSPECIFIED
-		switch strings.ToLower(strings.TrimSpace(extString(ev, audit.ExtCategory))) {
-		case audit.CategoryAuthn:
-			cat = securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN
-		case audit.CategoryResource:
-			cat = securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE
-		case audit.CategoryAuthz:
-			cat = securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ
-		}
+		cat, _ := AuditCategoryFromStorage(extString(ev, audit.ExtCategory))
 
 		errorCode := strings.TrimSpace(extString(ev, audit.ExtErrorCode))
 		errorMessage := strings.TrimSpace(extString(ev, audit.ExtErrorMessage))
@@ -193,7 +215,12 @@ func (uc *EventUsecase) IngestEvents(ctx context.Context, rawEvents []cloudevent
 
 		name, err := auditeventpb.NewEventName(eventID).Format()
 		if err != nil {
-			name = "events/" + eventID
+			uc.log.WarnContext(ctx, "dropping cloud event with invalid resource segment id",
+				"event_id", eventID,
+				"event_type", eventType,
+				"source", service,
+			)
+			continue
 		}
 
 		valid = append(valid, &auditeventpb.Event{
@@ -247,17 +274,9 @@ func (uc *EventUsecase) ListEvents(ctx context.Context, q ListEventsQuery) ([]*a
 		pageSize = maxPageSize
 	}
 
-	var category string
-	switch q.Category {
-	case securityauditpb.AuditCategory_AUDIT_CATEGORY_UNSPECIFIED:
-	case securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN:
-		category = audit.CategoryAuthn
-	case securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE:
-		category = audit.CategoryResource
-	case securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ:
-		category = audit.CategoryAuthz
-	default:
-		return nil, "", ErrInvalidArgument
+	category, err := AuditCategoryToStorage(q.Category)
+	if err != nil {
+		return nil, "", err
 	}
 
 	var startTime, endTime *time.Time

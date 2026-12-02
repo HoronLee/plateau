@@ -1,6 +1,7 @@
 package biz
 
 import (
+	"fmt"
 	"regexp"
 	"strings"
 	"unicode"
@@ -90,30 +91,30 @@ func truncateRunes(text string, maxRunes int) string {
 	return text
 }
 
-// PostStatusFromProto maps a proto PostStatus enum to canonical storage string.
-func PostStatusFromProto(status blogpostv1.PostStatus) (string, bool) {
+// PostStatusToStorage maps a proto PostStatus enum to canonical storage string.
+func PostStatusToStorage(status blogpostv1.PostStatus) (string, error) {
 	switch status {
 	case blogpostv1.PostStatus_POST_STATUS_DRAFT:
-		return PostStatusDraft, true
+		return PostStatusDraft, nil
 	case blogpostv1.PostStatus_POST_STATUS_PUBLISHED:
-		return PostStatusPublished, true
+		return PostStatusPublished, nil
 	case blogpostv1.PostStatus_POST_STATUS_ARCHIVED:
-		return PostStatusArchived, true
+		return PostStatusArchived, nil
 	default:
-		return "", false
+		return "", fmt.Errorf("%w: unsupported post status %v", ErrInvalidArgument, status)
 	}
 }
 
-// PostStatusToProto maps a canonical storage status string to proto PostStatus.
-func PostStatusToProto(status string) blogpostv1.PostStatus {
+// PostStatusFromStorage maps a canonical storage status string to proto PostStatus.
+func PostStatusFromStorage(status string) (blogpostv1.PostStatus, error) {
 	switch status {
 	case PostStatusDraft:
-		return blogpostv1.PostStatus_POST_STATUS_DRAFT
+		return blogpostv1.PostStatus_POST_STATUS_DRAFT, nil
 	case PostStatusPublished:
-		return blogpostv1.PostStatus_POST_STATUS_PUBLISHED
+		return blogpostv1.PostStatus_POST_STATUS_PUBLISHED, nil
 	case PostStatusArchived:
-		return blogpostv1.PostStatus_POST_STATUS_ARCHIVED
+		return blogpostv1.PostStatus_POST_STATUS_ARCHIVED, nil
 	default:
-		return blogpostv1.PostStatus_POST_STATUS_UNSPECIFIED
+		return blogpostv1.PostStatus_POST_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored post status %q", status)
 	}
 }

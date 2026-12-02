@@ -129,7 +129,7 @@ func parseAndAuditIdentityProviderName(ctx context.Context, raw string) (iamidpv
 	if err != nil {
 		return iamidpv1.IdentityProviderName{}, err
 	}
-	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, "identityProviders/"+name.IdentityProvider)
+	audit.SetResource(ctx, iamidpv1.IdentityProviderResourceType, name.MustFormat())
 	return name, nil
 }
 

@@ -125,7 +125,7 @@ func (storage *OIDCStorage) CompleteAuthRequest(
 ) (bool, error) {
 	if userID != "" {
 		audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: userID})
-		audit.SetResource(ctx, userpb.UserResourceType, "users/"+userID)
+		audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(userID).MustFormat())
 	}
 	needsConsent, err := storage.tokens.CompleteAuthorizationRequest(
 		ctx,
@@ -286,7 +286,7 @@ func (storage *OIDCStorage) TokenRequestByRefreshToken(ctx context.Context, refr
 func (storage *OIDCStorage) TerminateSession(ctx context.Context, userID, clientID string) error {
 	if userID != "" {
 		audit.SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: userID})
-		audit.SetResource(ctx, userpb.UserResourceType, "users/"+userID)
+		audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(userID).MustFormat())
 	}
 	if clientID != "" {
 		audit.SetDetail(ctx, map[string]any{"client_id": clientID})

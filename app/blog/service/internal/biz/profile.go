@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
@@ -18,7 +17,7 @@ import (
 type ProfileRepo interface {
 	UpsertOIDCSnapshot(ctx context.Context, user *userpb.User, defaultSlug, etag string) (*blogprofilev1.Profile, error)
 	GetProfile(ctx context.Context, userID string) (*blogprofilev1.Profile, error)
-	UpdateProfile(ctx context.Context, userID string, prepared *corecrud.PreparedUpdate[*blogprofilev1.Profile], slugOverride, newETag string) (*blogprofilev1.Profile, error)
+	UpdateProfile(ctx context.Context, userID string, prepared corecrud.PreparedUpdate[*blogprofilev1.Profile], slugOverride, newETag string) (*blogprofilev1.Profile, error)
 	ListAllSiteProfiles(ctx context.Context) ([]*blogsitev1.SiteUser, error)
 	ListPublicAuthors(ctx context.Context, creatorUserIDs map[string]struct{}) ([]*blogprofilev1.Author, error)
 	GetPublicAuthorBySlug(ctx context.Context, slug string, creatorUserIDs map[string]struct{}) (*blogprofilev1.Author, error)
@@ -70,12 +69,12 @@ func (uc *ProfileUsecase) GetMyProfile(ctx context.Context, user *userpb.User) (
 }
 
 // UpdateMyProfile updates the signed-in user's blog persona overrides.
-func (uc *ProfileUsecase) UpdateMyProfile(ctx context.Context, user *userpb.User, prepared *corecrud.PreparedUpdate[*blogprofilev1.Profile]) (*blogprofilev1.Profile, error) {
+func (uc *ProfileUsecase) UpdateMyProfile(ctx context.Context, user *userpb.User, prepared corecrud.PreparedUpdate[*blogprofilev1.Profile]) (*blogprofilev1.Profile, error) {
 	if _, err := uc.GetMyProfile(ctx, user); err != nil {
 		return nil, err
 	}
 	var slugOverride string
-	if slices.Contains(prepared.WriteMask().GetPaths(), blogprofilev1.ProfileFields.Slug.String()) {
+	if prepared.Has(blogprofilev1.ProfileUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(prepared.Resource().GetSlug(), "user")
 	}
 	newETag, err := NewETag()

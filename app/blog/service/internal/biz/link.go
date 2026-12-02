@@ -3,7 +3,6 @@ package biz
 import (
 	"context"
 	"fmt"
-	"slices"
 	"strings"
 
 	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
@@ -17,13 +16,13 @@ type LinkRepo interface {
 	CreateLinkGroup(ctx context.Context, id string, res *bloglinkv1.LinkGroup, etag string) (*bloglinkv1.LinkGroup, error)
 	GetLinkGroup(ctx context.Context, id string) (*bloglinkv1.LinkGroup, error)
 	ListLinkGroups(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*bloglinkv1.LinkGroup], error)
-	UpdateLinkGroup(ctx context.Context, id string, prepared *corecrud.PreparedUpdate[*bloglinkv1.LinkGroup], newETag string) (*bloglinkv1.LinkGroup, error)
+	UpdateLinkGroup(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*bloglinkv1.LinkGroup], newETag string) (*bloglinkv1.LinkGroup, error)
 	DeleteLinkGroup(ctx context.Context, id, expectedETag string) error
 
 	CreateFriendLink(ctx context.Context, id, groupID string, res *bloglinkv1.FriendLink, etag string) (*bloglinkv1.FriendLink, error)
 	GetFriendLink(ctx context.Context, id string) (*bloglinkv1.FriendLink, error)
 	ListFriendLinks(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*bloglinkv1.FriendLink], error)
-	UpdateFriendLink(ctx context.Context, id string, prepared *corecrud.PreparedUpdate[*bloglinkv1.FriendLink], groupID *string, newETag string) (*bloglinkv1.FriendLink, error)
+	UpdateFriendLink(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*bloglinkv1.FriendLink], groupID *string, newETag string) (*bloglinkv1.FriendLink, error)
 	DeleteFriendLink(ctx context.Context, id, expectedETag string) error
 
 	ListPublicLinkGroups(ctx context.Context) ([]*bloglinkv1.PublicLinkGroup, error)
@@ -62,7 +61,7 @@ func NewLinkUsecase(
 func (uc *LinkUsecase) CreateLinkGroup(
 	ctx context.Context,
 	name bloglinkv1.LinkGroupName,
-	prepared *corecrud.PreparedCreate[*bloglinkv1.LinkGroup],
+	prepared corecrud.PreparedCreate[*bloglinkv1.LinkGroup],
 ) (*bloglinkv1.LinkGroup, error) {
 	res := prepared.Resource()
 	if strings.TrimSpace(res.GetTitle()) == "" {
@@ -86,11 +85,10 @@ func (uc *LinkUsecase) ListLinkGroups(ctx context.Context, query corecrud.ListQu
 func (uc *LinkUsecase) UpdateLinkGroup(
 	ctx context.Context,
 	name bloglinkv1.LinkGroupName,
-	prepared *corecrud.PreparedUpdate[*bloglinkv1.LinkGroup],
+	prepared corecrud.PreparedUpdate[*bloglinkv1.LinkGroup],
 ) (*bloglinkv1.LinkGroup, error) {
 	res := prepared.Resource()
-	paths := prepared.WriteMask().GetPaths()
-	if slices.Contains(paths, bloglinkv1.LinkGroupFields.Title.String()) && strings.TrimSpace(res.GetTitle()) == "" {
+	if prepared.Has(bloglinkv1.LinkGroupUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
 	newETag, err := NewETag()
@@ -115,7 +113,7 @@ func parseLinkGroupID(ref string) (string, error) {
 func (uc *LinkUsecase) CreateFriendLink(
 	ctx context.Context,
 	name bloglinkv1.FriendLinkName,
-	prepared *corecrud.PreparedCreate[*bloglinkv1.FriendLink],
+	prepared corecrud.PreparedCreate[*bloglinkv1.FriendLink],
 ) (*bloglinkv1.FriendLink, error) {
 	res := prepared.Resource()
 	if strings.TrimSpace(res.GetTitle()) == "" {
@@ -146,19 +144,18 @@ func (uc *LinkUsecase) ListFriendLinks(ctx context.Context, query corecrud.ListQ
 func (uc *LinkUsecase) UpdateFriendLink(
 	ctx context.Context,
 	name bloglinkv1.FriendLinkName,
-	prepared *corecrud.PreparedUpdate[*bloglinkv1.FriendLink],
+	prepared corecrud.PreparedUpdate[*bloglinkv1.FriendLink],
 ) (*bloglinkv1.FriendLink, error) {
 	res := prepared.Resource()
-	paths := prepared.WriteMask().GetPaths()
-	if slices.Contains(paths, bloglinkv1.FriendLinkFields.Title.String()) && strings.TrimSpace(res.GetTitle()) == "" {
+	if prepared.Has(bloglinkv1.FriendLinkUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
-	if slices.Contains(paths, bloglinkv1.FriendLinkFields.SiteUri.String()) && strings.TrimSpace(res.GetSiteUri()) == "" {
+	if prepared.Has(bloglinkv1.FriendLinkUpdateFields.SiteUri) && strings.TrimSpace(res.GetSiteUri()) == "" {
 		return nil, fmt.Errorf("%w: site_uri cannot be empty", ErrInvalidArgument)
 	}
 
 	var groupID *string
-	if slices.Contains(paths, bloglinkv1.FriendLinkFields.Group.String()) {
+	if prepared.Has(bloglinkv1.FriendLinkUpdateFields.Group) {
 		gid, err := parseLinkGroupID(res.GetGroup())
 		if err != nil {
 			return nil, err
