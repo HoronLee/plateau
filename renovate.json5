@@ -16,12 +16,39 @@
   "mise": {
     "enabled": true
   },
+  // Ignore unused Vben upstream scaffold files; Node version is managed by root mise.toml
+  // and production web builds use deploy/docker/vben-web.Dockerfile.
+  "ignorePaths": [
+    "app/admin/web/.node-version",
+    "app/admin/web/scripts/deploy/**"
+  ],
   // Experimental (Renovate 44.236+): sync minimumReleaseAge and minimumReleaseAgeExclude
   // from each workspace's pnpm-workspace.yaml (root: 1440 min / 1 day excluding
   // @servora/plateau-utils and @servora/proto-utils; app/admin/web: 0) so lockfile updates match pnpm v12 checks in CI.
   // Revisit once Renovate stabilizes or enables this behavior by default.
   "minimumReleaseAgePackageManagerSync": true,
+  "customManagers": [
+    {
+      "customType": "regex",
+      "description": "Track ARG PNPM_VERSION in deploy web Dockerfiles so it stays in sync with mise.toml",
+      "managerFilePatterns": [
+        "/^deploy/docker/.*\\.Dockerfile$/"
+      ],
+      "matchStrings": [
+        "ARG PNPM_VERSION=(?<currentValue>\\S+)"
+      ],
+      "depNameTemplate": "pnpm",
+      "datasourceTemplate": "npm"
+    }
+  ],
   "packageRules": [
+    {
+      "description": "Require Dependency Dashboard approval before opening major update PRs",
+      "matchUpdateTypes": [
+        "major"
+      ],
+      "dependencyDashboardApproval": true
+    },
     {
       "description": "Keep the go directive as the minimum version; patch releases go through the toolchain directive",
       "matchManagers": [
@@ -70,6 +97,81 @@
       "groupName": "go-tools"
     },
     {
+      "description": "Group franz-go Kafka client, protocol messages, and OTel plugin together",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/twmb/franz-go",
+        "github.com/twmb/franz-go/**"
+      ],
+      "groupName": "franz-go"
+    },
+    // TODO: Remove this rule once github.com/twmb/franz-go releases v2 and we migrate off v1.
+    {
+      "description": "Hold franz-go/pkg/kmsg on v1 while github.com/twmb/franz-go remains on v1",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/twmb/franz-go/pkg/kmsg"
+      ],
+      "allowedVersions": "<2.0.0"
+    },
+    {
+      "description": "Group Googleapis genproto api and rpc digest updates together",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "google.golang.org/genproto/**"
+      ],
+      "groupName": "googleapis-genproto"
+    },
+    {
+      "description": "Group Buf protovalidate runtime and generated proto modules together",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "buf.build/go/protovalidate",
+        "buf.build/gen/go/bufbuild/protovalidate/**"
+      ],
+      "groupName": "protovalidate"
+    },
+    {
+      "description": "Group OpenTelemetry Go SDK and tracing modules together",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "go.opentelemetry.io/**"
+      ],
+      "groupName": "opentelemetry"
+    },
+    {
+      "description": "Group AWS SDK v2 modules and smithy-go runtime together",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/aws/aws-sdk-go-v2",
+        "github.com/aws/aws-sdk-go-v2/**",
+        "github.com/aws/smithy-go"
+      ],
+      "groupName": "aws-sdk-go-v2"
+    },
+    {
+      "description": "Group alexedwards/scs session manager and store modules together",
+      "matchManagers": [
+        "gomod"
+      ],
+      "matchPackageNames": [
+        "github.com/alexedwards/scs/**"
+      ],
+      "groupName": "scs"
+    },
+    {
       "description": "Group GitHub Actions updates",
       "matchManagers": [
         "github-actions"
@@ -80,6 +182,16 @@
       "description": "Group mise tool version updates",
       "matchManagers": [
         "mise"
+      ],
+      "groupName": "mise"
+    },
+    {
+      "description": "Keep deploy Dockerfile ARG PNPM_VERSION grouped with mise updates",
+      "matchManagers": [
+        "custom.regex"
+      ],
+      "matchPackageNames": [
+        "pnpm"
       ],
       "groupName": "mise"
     },
@@ -104,14 +216,15 @@
       ]
     },
     // TODO: Remove this rule once vue-tsc (Vue Language Tools v4 / TS 7.1+ Content Mappers)
-    // and rolldown-plugin-dts support TypeScript 7, then allow admin-web to upgrade to TS 7+.
+    // and rolldown-plugin-dts support TypeScript 7, then allow admin-web and blog-web to upgrade to TS 7+.
     {
-      "description": "Hold admin-web TypeScript on 6.x until vue-tsc and rolldown-plugin-dts support TypeScript 7",
+      "description": "Hold Vue workspaces TypeScript below v7 until vue-tsc and rolldown-plugin-dts support TypeScript 7",
       "matchManagers": [
         "npm"
       ],
       "matchFileNames": [
-        "app/admin/web/**"
+        "app/admin/web/**",
+        "app/blog/web/**"
       ],
       "matchPackageNames": [
         "typescript"
@@ -130,6 +243,21 @@
       ],
       "allowedVersions": "<3.3.14 || >=3.3.15"
     },
+    // TODO: Remove this rule once eslint-config-next (and bundled eslint-plugin-react/import/jsx-a11y)
+    // supports ESLint 10.
+    {
+      "description": "Hold iam-web ESLint on v9 while eslint-config-next bundled plugins only support ESLint <=9",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchFileNames": [
+        "app/iam/web/**"
+      ],
+      "matchPackageNames": [
+        "eslint"
+      ],
+      "allowedVersions": "<10.0.0"
+    },
     {
       "description": "Group Docker Compose image updates without pinning latest digests",
       "matchManagers": [
@@ -137,6 +265,14 @@
       ],
       "pinDigests": false,
       "groupName": "compose-images"
+    },
+    {
+      "description": "Group deploy Dockerfile base image updates without pinning digests",
+      "matchManagers": [
+        "dockerfile"
+      ],
+      "pinDigests": false,
+      "groupName": "dockerfiles"
     },
     {
       "description": "Group Servora Go modules, protoc tools, and npm packages together",
