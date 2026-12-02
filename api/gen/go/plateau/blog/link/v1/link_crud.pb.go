@@ -90,6 +90,39 @@ var FriendLinkFields = struct {
 	UpdateTime:      FriendLinkFieldPath{path: "update_time"},
 }
 
+// FriendLinkUpdateFields contains every mutable client-writable resource field path.
+var FriendLinkUpdateFields = struct {
+	Group           FriendLinkFieldPath
+	Author          FriendLinkFieldPath
+	Sitenick        FriendLinkFieldPath
+	Title           FriendLinkFieldPath
+	Description     FriendLinkFieldPath
+	SiteUri         FriendLinkFieldPath
+	FeedUri         FriendLinkFieldPath
+	IconUri         FriendLinkFieldPath
+	AvatarUri       FriendLinkFieldPath
+	Archs           FriendLinkFieldPath
+	EstablishedDate FriendLinkFieldPath
+	Comment         FriendLinkFieldPath
+	ErrorNote       FriendLinkFieldPath
+	SortOrder       FriendLinkFieldPath
+}{
+	Group:           FriendLinkFieldPath{path: "group"},
+	Author:          FriendLinkFieldPath{path: "author"},
+	Sitenick:        FriendLinkFieldPath{path: "sitenick"},
+	Title:           FriendLinkFieldPath{path: "title"},
+	Description:     FriendLinkFieldPath{path: "description"},
+	SiteUri:         FriendLinkFieldPath{path: "site_uri"},
+	FeedUri:         FriendLinkFieldPath{path: "feed_uri"},
+	IconUri:         FriendLinkFieldPath{path: "icon_uri"},
+	AvatarUri:       FriendLinkFieldPath{path: "avatar_uri"},
+	Archs:           FriendLinkFieldPath{path: "archs"},
+	EstablishedDate: FriendLinkFieldPath{path: "established_date"},
+	Comment:         FriendLinkFieldPath{path: "comment"},
+	ErrorNote:       FriendLinkFieldPath{path: "error_note"},
+	SortOrder:       FriendLinkFieldPath{path: "sort_order"},
+}
+
 // FriendLinkName is the typed parts value for a canonical FriendLink resource name.
 type FriendLinkName struct {
 	FriendLink string
@@ -132,6 +165,15 @@ func (name FriendLinkName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"friendLinks", name.FriendLink}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name FriendLinkName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }
 
 // LinkGroupResourceType is the canonical AIP resource type for LinkGroup.
@@ -197,6 +239,19 @@ var LinkGroupFields = struct {
 	UpdateTime:    LinkGroupFieldPath{path: "update_time"},
 }
 
+// LinkGroupUpdateFields contains every mutable client-writable resource field path.
+var LinkGroupUpdateFields = struct {
+	Title         LinkGroupFieldPath
+	Description   LinkGroupFieldPath
+	SortOrder     LinkGroupFieldPath
+	RandomInGroup LinkGroupFieldPath
+}{
+	Title:         LinkGroupFieldPath{path: "title"},
+	Description:   LinkGroupFieldPath{path: "description"},
+	SortOrder:     LinkGroupFieldPath{path: "sort_order"},
+	RandomInGroup: LinkGroupFieldPath{path: "random_in_group"},
+}
+
 // LinkGroupName is the typed parts value for a canonical LinkGroup resource name.
 type LinkGroupName struct {
 	LinkGroup string
@@ -239,4 +294,13 @@ func (name LinkGroupName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"linkGroups", name.LinkGroup}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name LinkGroupName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

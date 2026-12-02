@@ -71,6 +71,17 @@ func generateGoResource(g *protogen.GeneratedFile, resource *resourceInfo) {
 	}
 	g.P("}")
 	g.P()
+	g.P("// ", name, "UpdateFields contains every mutable client-writable resource field path.")
+	g.P("var ", name, "UpdateFields = struct {")
+	for _, field := range resource.writable {
+		g.P(field.symbol, " ", fieldPath)
+	}
+	g.P("}{")
+	for _, field := range resource.writable {
+		g.P(field.symbol, ": ", fieldPath, "{path: ", fmt.Sprintf("%q", field.path), "},")
+	}
+	g.P("}")
+	g.P()
 	generateGoNameHelper(g, resource)
 }
 
@@ -170,6 +181,13 @@ func generateGoNameHelper(g *protogen.GeneratedFile, resource *resourceInfo) {
 	} else {
 		generateGoNameFormatReturn(g, resource.patterns[0])
 	}
+	g.P("}")
+	g.P()
+	g.P("// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.")
+	g.P("func (name ", nameType, ") MustFormat() string {")
+	g.P("formatted, err := name.Format()")
+	g.P("if err != nil { panic(err) }")
+	g.P("return formatted")
 	g.P("}")
 	g.P()
 }

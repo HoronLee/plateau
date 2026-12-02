@@ -68,6 +68,15 @@ var TagFields = struct {
 	UpdateTime:  TagFieldPath{path: "update_time"},
 }
 
+// TagUpdateFields contains every mutable client-writable resource field path.
+var TagUpdateFields = struct {
+	Slug        TagFieldPath
+	DisplayName TagFieldPath
+}{
+	Slug:        TagFieldPath{path: "slug"},
+	DisplayName: TagFieldPath{path: "display_name"},
+}
+
 // TagName is the typed parts value for a canonical Tag resource name.
 type TagName struct {
 	Tag string
@@ -110,4 +119,13 @@ func (name TagName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"tags", name.Tag}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name TagName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

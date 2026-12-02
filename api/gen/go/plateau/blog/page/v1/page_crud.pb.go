@@ -90,6 +90,31 @@ var PageFields = struct {
 	AllowComment:       PageFieldPath{path: "allow_comment"},
 }
 
+// PageUpdateFields contains every mutable client-writable resource field path.
+var PageUpdateFields = struct {
+	Slug            PageFieldPath
+	Title           PageFieldPath
+	Summary         PageFieldPath
+	CoverUri        PageFieldPath
+	Icon            PageFieldPath
+	ContentMarkdown PageFieldPath
+	ShowInNav       PageFieldPath
+	SortOrder       PageFieldPath
+	Status          PageFieldPath
+	AllowComment    PageFieldPath
+}{
+	Slug:            PageFieldPath{path: "slug"},
+	Title:           PageFieldPath{path: "title"},
+	Summary:         PageFieldPath{path: "summary"},
+	CoverUri:        PageFieldPath{path: "cover_uri"},
+	Icon:            PageFieldPath{path: "icon"},
+	ContentMarkdown: PageFieldPath{path: "content_markdown"},
+	ShowInNav:       PageFieldPath{path: "show_in_nav"},
+	SortOrder:       PageFieldPath{path: "sort_order"},
+	Status:          PageFieldPath{path: "status"},
+	AllowComment:    PageFieldPath{path: "allow_comment"},
+}
+
 // PageName is the typed parts value for a canonical Page resource name.
 type PageName struct {
 	Page string
@@ -132,4 +157,13 @@ func (name PageName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"pages", name.Page}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name PageName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

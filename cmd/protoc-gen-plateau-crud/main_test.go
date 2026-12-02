@@ -39,11 +39,13 @@ func TestGenerateGoCompanionForValidResource(t *testing.T) {
 		"func UserCRUDDescriptor() protoreflect.MessageDescriptor",
 		"type UserFieldPath struct",
 		"var UserFields = struct",
+		"var UserUpdateFields = struct",
 		"func ParseUserName(value string) (UserName, error)",
 		"ErrorCrudErrorReasonInvalidResourceName",
 		"DisplayName",
 		"func (name UserName) Validate() error",
 		"func (name UserName) Format() (string, error)",
+		"func (name UserName) MustFormat() string",
 	} {
 		if !strings.Contains(content, expected) {
 			t.Fatalf("generated Go missing %q:\n%s", expected, content)
@@ -772,6 +774,19 @@ func TestGenerateExcludesOutputOnlySubmessageChildrenFromUpdateFields(t *testing
 	updateSection := content[strings.Index(content, "export const UserUpdateFields"):]
 	if strings.Contains(updateSection, "owner") {
 		t.Fatalf("unexpected OUTPUT_ONLY submessage field in UserUpdateFields:\n%s", updateSection)
+	}
+
+	goPlugin, err := runGenerator(t, file, "go")
+	if err != nil {
+		t.Fatalf("runGenerator go: %v", err)
+	}
+	goContent := generatedFiles(goPlugin)["test/v1/user_crud.pb.go"]
+	if !strings.Contains(goContent, `UserFieldPath{path: "owner.display_name"}`) {
+		t.Fatalf("expected OwnerDisplayName in Go UserFields:\n%s", goContent)
+	}
+	goUpdateSection := goContent[strings.Index(goContent, "var UserUpdateFields"):strings.Index(goContent, "type UserName")]
+	if strings.Contains(goUpdateSection, "Owner") || strings.Contains(goUpdateSection, "TenantPlan") || strings.Contains(goUpdateSection, "Etag") || strings.Contains(goUpdateSection, "CreateTime") {
+		t.Fatalf("unexpected non-writable field in Go UserUpdateFields:\n%s", goUpdateSection)
 	}
 }
 

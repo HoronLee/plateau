@@ -92,6 +92,10 @@ var AttachmentFields = struct {
 	UpdateTime:       AttachmentFieldPath{path: "update_time"},
 }
 
+// AttachmentUpdateFields contains every mutable client-writable resource field path.
+var AttachmentUpdateFields = struct {
+}{}
+
 // AttachmentName is the typed parts value for a canonical Attachment resource name.
 type AttachmentName struct {
 	Attachment string
@@ -134,4 +138,13 @@ func (name AttachmentName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"attachments", name.Attachment}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name AttachmentName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

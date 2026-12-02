@@ -79,6 +79,35 @@ var AccountFields = struct {
 	CreateTime:               AccountFieldPath{path: "create_time"},
 }
 
+// AccountUpdateFields contains every mutable client-writable resource field path.
+var AccountUpdateFields = struct {
+	Email                    AccountFieldPath
+	Profile                  AccountFieldPath
+	ProfileName              AccountFieldPath
+	ProfileNickname          AccountFieldPath
+	ProfileBio               AccountFieldPath
+	ProfileRank              AccountFieldPath
+	ProfileTags              AccountFieldPath
+	ProfileAddress           AccountFieldPath
+	ProfileAddressCity       AccountFieldPath
+	ProfileAddressPostalCode AccountFieldPath
+	Items                    AccountFieldPath
+	Labels                   AccountFieldPath
+}{
+	Email:                    AccountFieldPath{path: "email"},
+	Profile:                  AccountFieldPath{path: "profile"},
+	ProfileName:              AccountFieldPath{path: "profile.name"},
+	ProfileNickname:          AccountFieldPath{path: "profile.nickname"},
+	ProfileBio:               AccountFieldPath{path: "profile.bio"},
+	ProfileRank:              AccountFieldPath{path: "profile.rank"},
+	ProfileTags:              AccountFieldPath{path: "profile.tags"},
+	ProfileAddress:           AccountFieldPath{path: "profile.address"},
+	ProfileAddressCity:       AccountFieldPath{path: "profile.address.city"},
+	ProfileAddressPostalCode: AccountFieldPath{path: "profile.address.postal_code"},
+	Items:                    AccountFieldPath{path: "items"},
+	Labels:                   AccountFieldPath{path: "labels"},
+}
+
 // AccountName is the typed parts value for a canonical Account resource name.
 type AccountName struct {
 	Account string
@@ -121,4 +150,13 @@ func (name AccountName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"accounts", name.Account}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name AccountName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

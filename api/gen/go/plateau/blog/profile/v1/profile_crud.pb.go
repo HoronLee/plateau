@@ -104,6 +104,21 @@ var ProfileFields = struct {
 	UpdateTime:                   ProfileFieldPath{path: "update_time"},
 }
 
+// ProfileUpdateFields contains every mutable client-writable resource field path.
+var ProfileUpdateFields = struct {
+	Slug                ProfileFieldPath
+	DisplayNameOverride ProfileFieldPath
+	AvatarOverride      ProfileFieldPath
+	Bio                 ProfileFieldPath
+	SocialLinks         ProfileFieldPath
+}{
+	Slug:                ProfileFieldPath{path: "slug"},
+	DisplayNameOverride: ProfileFieldPath{path: "display_name_override"},
+	AvatarOverride:      ProfileFieldPath{path: "avatar_override"},
+	Bio:                 ProfileFieldPath{path: "bio"},
+	SocialLinks:         ProfileFieldPath{path: "social_links"},
+}
+
 // ProfileName is the typed parts value for a canonical Profile resource name.
 type ProfileName struct {
 	Profile string
@@ -146,4 +161,13 @@ func (name ProfileName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"profiles", name.Profile}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name ProfileName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

@@ -78,6 +78,29 @@ var SiteFields = struct {
 	AllowAnonymousComment: SiteFieldPath{path: "allow_anonymous_comment"},
 }
 
+// SiteUpdateFields contains every mutable client-writable resource field path.
+var SiteUpdateFields = struct {
+	Title                 SiteFieldPath
+	Subtitle              SiteFieldPath
+	Description           SiteFieldPath
+	LogoUri               SiteFieldPath
+	FaviconUri            SiteFieldPath
+	Announcement          SiteFieldPath
+	FooterText            SiteFieldPath
+	SocialLinks           SiteFieldPath
+	AllowAnonymousComment SiteFieldPath
+}{
+	Title:                 SiteFieldPath{path: "title"},
+	Subtitle:              SiteFieldPath{path: "subtitle"},
+	Description:           SiteFieldPath{path: "description"},
+	LogoUri:               SiteFieldPath{path: "logo_uri"},
+	FaviconUri:            SiteFieldPath{path: "favicon_uri"},
+	Announcement:          SiteFieldPath{path: "announcement"},
+	FooterText:            SiteFieldPath{path: "footer_text"},
+	SocialLinks:           SiteFieldPath{path: "social_links"},
+	AllowAnonymousComment: SiteFieldPath{path: "allow_anonymous_comment"},
+}
+
 // SiteName is the typed parts value for a canonical Site resource name.
 type SiteName struct {
 	Site string
@@ -120,4 +143,13 @@ func (name SiteName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"sites", name.Site}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name SiteName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

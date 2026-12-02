@@ -92,6 +92,27 @@ var UserFields = struct {
 	RequiredActions:          UserFieldPath{path: "required_actions"},
 }
 
+// UserUpdateFields contains every mutable client-writable resource field path.
+var UserUpdateFields = struct {
+	Profile                  UserFieldPath
+	ProfileName              UserFieldPath
+	ProfileGivenName         UserFieldPath
+	ProfileFamilyName        UserFieldPath
+	ProfileNickname          UserFieldPath
+	ProfilePreferredUsername UserFieldPath
+	ProfilePicture           UserFieldPath
+	ProfileLocale            UserFieldPath
+}{
+	Profile:                  UserFieldPath{path: "profile"},
+	ProfileName:              UserFieldPath{path: "profile.name"},
+	ProfileGivenName:         UserFieldPath{path: "profile.given_name"},
+	ProfileFamilyName:        UserFieldPath{path: "profile.family_name"},
+	ProfileNickname:          UserFieldPath{path: "profile.nickname"},
+	ProfilePreferredUsername: UserFieldPath{path: "profile.preferred_username"},
+	ProfilePicture:           UserFieldPath{path: "profile.picture"},
+	ProfileLocale:            UserFieldPath{path: "profile.locale"},
+}
+
 // UserName is the typed parts value for a canonical User resource name.
 type UserName struct {
 	User string
@@ -134,4 +155,13 @@ func (name UserName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"users", name.User}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name UserName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

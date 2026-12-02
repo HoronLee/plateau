@@ -92,6 +92,29 @@ var IdentityProviderFields = struct {
 	Etag:               IdentityProviderFieldPath{path: "etag"},
 }
 
+// IdentityProviderUpdateFields contains every mutable client-writable resource field path.
+var IdentityProviderUpdateFields = struct {
+	DisplayName        IdentityProviderFieldPath
+	Description        IdentityProviderFieldPath
+	LogoUri            IdentityProviderFieldPath
+	Issuer             IdentityProviderFieldPath
+	ClientId           IdentityProviderFieldPath
+	ClientSecret       IdentityProviderFieldPath
+	Scopes             IdentityProviderFieldPath
+	AllowAutoSignup    IdentityProviderFieldPath
+	EmailLinkingPolicy IdentityProviderFieldPath
+}{
+	DisplayName:        IdentityProviderFieldPath{path: "display_name"},
+	Description:        IdentityProviderFieldPath{path: "description"},
+	LogoUri:            IdentityProviderFieldPath{path: "logo_uri"},
+	Issuer:             IdentityProviderFieldPath{path: "issuer"},
+	ClientId:           IdentityProviderFieldPath{path: "client_id"},
+	ClientSecret:       IdentityProviderFieldPath{path: "client_secret"},
+	Scopes:             IdentityProviderFieldPath{path: "scopes"},
+	AllowAutoSignup:    IdentityProviderFieldPath{path: "allow_auto_signup"},
+	EmailLinkingPolicy: IdentityProviderFieldPath{path: "email_linking_policy"},
+}
+
 // IdentityProviderName is the typed parts value for a canonical IdentityProvider resource name.
 type IdentityProviderName struct {
 	IdentityProvider string
@@ -134,4 +157,13 @@ func (name IdentityProviderName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"identityProviders", name.IdentityProvider}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name IdentityProviderName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

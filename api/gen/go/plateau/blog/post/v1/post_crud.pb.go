@@ -128,6 +128,27 @@ var PostFields = struct {
 	UpdateTime:                PostFieldPath{path: "update_time"},
 }
 
+// PostUpdateFields contains every mutable client-writable resource field path.
+var PostUpdateFields = struct {
+	Slug            PostFieldPath
+	Title           PostFieldPath
+	Summary         PostFieldPath
+	CoverUri        PostFieldPath
+	ContentMarkdown PostFieldPath
+	Pinned          PostFieldPath
+	Category        PostFieldPath
+	Tags            PostFieldPath
+}{
+	Slug:            PostFieldPath{path: "slug"},
+	Title:           PostFieldPath{path: "title"},
+	Summary:         PostFieldPath{path: "summary"},
+	CoverUri:        PostFieldPath{path: "cover_uri"},
+	ContentMarkdown: PostFieldPath{path: "content_markdown"},
+	Pinned:          PostFieldPath{path: "pinned"},
+	Category:        PostFieldPath{path: "category"},
+	Tags:            PostFieldPath{path: "tags"},
+}
+
 // PostName is the typed parts value for a canonical Post resource name.
 type PostName struct {
 	Post string
@@ -170,4 +191,13 @@ func (name PostName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"posts", name.Post}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name PostName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

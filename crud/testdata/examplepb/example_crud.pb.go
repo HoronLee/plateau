@@ -74,6 +74,19 @@ var UserFields = struct {
 	PurgeTime:         UserFieldPath{path: "purge_time"},
 }
 
+// UserUpdateFields contains every mutable client-writable resource field path.
+var UserUpdateFields = struct {
+	DisplayName       UserFieldPath
+	Email             UserFieldPath
+	Nickname          UserFieldPath
+	TemporaryPassword UserFieldPath
+}{
+	DisplayName:       UserFieldPath{path: "display_name"},
+	Email:             UserFieldPath{path: "email"},
+	Nickname:          UserFieldPath{path: "nickname"},
+	TemporaryPassword: UserFieldPath{path: "temporary_password"},
+}
+
 // UserName is the typed parts value for a canonical User resource name.
 type UserName struct {
 	Tenant string
@@ -122,4 +135,13 @@ func (name UserName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"tenants", name.Tenant, "users", name.User}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name UserName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

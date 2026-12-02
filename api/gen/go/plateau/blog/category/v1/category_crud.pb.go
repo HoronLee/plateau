@@ -72,6 +72,19 @@ var CategoryFields = struct {
 	UpdateTime:  CategoryFieldPath{path: "update_time"},
 }
 
+// CategoryUpdateFields contains every mutable client-writable resource field path.
+var CategoryUpdateFields = struct {
+	Slug        CategoryFieldPath
+	DisplayName CategoryFieldPath
+	Description CategoryFieldPath
+	SortOrder   CategoryFieldPath
+}{
+	Slug:        CategoryFieldPath{path: "slug"},
+	DisplayName: CategoryFieldPath{path: "display_name"},
+	Description: CategoryFieldPath{path: "description"},
+	SortOrder:   CategoryFieldPath{path: "sort_order"},
+}
+
 // CategoryName is the typed parts value for a canonical Category resource name.
 type CategoryName struct {
 	Category string
@@ -114,4 +127,13 @@ func (name CategoryName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"categories", name.Category}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name CategoryName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

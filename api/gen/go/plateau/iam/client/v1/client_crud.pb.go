@@ -92,6 +92,31 @@ var OAuthClientFields = struct {
 	Etag:                    OAuthClientFieldPath{path: "etag"},
 }
 
+// OAuthClientUpdateFields contains every mutable client-writable resource field path.
+var OAuthClientUpdateFields = struct {
+	DisplayName             OAuthClientFieldPath
+	Description             OAuthClientFieldPath
+	LogoUri                 OAuthClientFieldPath
+	TokenEndpointAuthMethod OAuthClientFieldPath
+	RedirectUris            OAuthClientFieldPath
+	PostLogoutRedirectUris  OAuthClientFieldPath
+	AllowedGrantTypes       OAuthClientFieldPath
+	AllowedScopes           OAuthClientFieldPath
+	Audiences               OAuthClientFieldPath
+	Trusted                 OAuthClientFieldPath
+}{
+	DisplayName:             OAuthClientFieldPath{path: "display_name"},
+	Description:             OAuthClientFieldPath{path: "description"},
+	LogoUri:                 OAuthClientFieldPath{path: "logo_uri"},
+	TokenEndpointAuthMethod: OAuthClientFieldPath{path: "token_endpoint_auth_method"},
+	RedirectUris:            OAuthClientFieldPath{path: "redirect_uris"},
+	PostLogoutRedirectUris:  OAuthClientFieldPath{path: "post_logout_redirect_uris"},
+	AllowedGrantTypes:       OAuthClientFieldPath{path: "allowed_grant_types"},
+	AllowedScopes:           OAuthClientFieldPath{path: "allowed_scopes"},
+	Audiences:               OAuthClientFieldPath{path: "audiences"},
+	Trusted:                 OAuthClientFieldPath{path: "trusted"},
+}
+
 // OAuthClientName is the typed parts value for a canonical OAuthClient resource name.
 type OAuthClientName struct {
 	OauthClient string
@@ -134,4 +159,13 @@ func (name OAuthClientName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"oauthClients", name.OauthClient}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name OAuthClientName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

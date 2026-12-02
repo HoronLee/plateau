@@ -92,6 +92,10 @@ var EventFields = struct {
 	ClientId:     EventFieldPath{path: "client_id"},
 }
 
+// EventUpdateFields contains every mutable client-writable resource field path.
+var EventUpdateFields = struct {
+}{}
+
 // EventName is the typed parts value for a canonical Event resource name.
 type EventName struct {
 	Event string
@@ -134,4 +138,13 @@ func (name EventName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"events", name.Event}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name EventName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }

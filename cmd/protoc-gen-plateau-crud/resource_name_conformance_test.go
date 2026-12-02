@@ -47,6 +47,9 @@ func TestGeneratedUserNameConformance(t *testing.T) {
 		if err != nil || formatted != vector.Name {
 			t.Errorf("Format(%#v) = %q, %v", parsed, formatted, err)
 		}
+		if mustFormatted := parsed.MustFormat(); mustFormatted != vector.Name {
+			t.Errorf("MustFormat(%#v) = %q, want %q", parsed, mustFormatted, vector.Name)
+		}
 	}
 	for _, name := range vectors.InvalidNames {
 		if _, err := examplev1.ParseUserName(name); !crudv1.IsCrudErrorReasonInvalidResourceName(err) {
@@ -61,5 +64,18 @@ func TestGeneratedUserNameConformance(t *testing.T) {
 		if _, err := name.Format(); !crudv1.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Errorf("Format(%#v) error = %v, want INVALID_RESOURCE_NAME", name, err)
 		}
+		assertMustFormatPanics(t, name)
 	}
+}
+
+func assertMustFormatPanics(t *testing.T, name examplev1.UserName) {
+	t.Helper()
+	defer func() {
+		recovered := recover()
+		err, ok := recovered.(error)
+		if !ok || !crudv1.IsCrudErrorReasonInvalidResourceName(err) {
+			t.Errorf("MustFormat(%#v) panic = %v, want INVALID_RESOURCE_NAME error", name, recovered)
+		}
+	}()
+	_ = name.MustFormat()
 }

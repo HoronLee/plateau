@@ -90,6 +90,10 @@ var CommentFields = struct {
 	UpdateTime:      CommentFieldPath{path: "update_time"},
 }
 
+// CommentUpdateFields contains every mutable client-writable resource field path.
+var CommentUpdateFields = struct {
+}{}
+
 // CommentName is the typed parts value for a canonical Comment resource name.
 type CommentName struct {
 	Comment string
@@ -132,4 +136,13 @@ func (name CommentName) Format() (string, error) {
 		return "", err
 	}
 	return strings.Join([]string{"comments", name.Comment}, "/"), nil
+}
+
+// MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
+func (name CommentName) MustFormat() string {
+	formatted, err := name.Format()
+	if err != nil {
+		panic(err)
+	}
+	return formatted
 }
