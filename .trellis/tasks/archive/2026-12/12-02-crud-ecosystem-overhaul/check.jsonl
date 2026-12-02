@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "CRUD runtime, mapper, and Ent adapter quality checks"}
+{"file": ".trellis/spec/plateau/codegen/index.md", "reason": "Codegen determinism and output verification"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "Service/biz/data CRUD consumption verification"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "Frontend @servora/plateau-utils quality gates"}
+{"file": ".trellis/tasks/12-02-crud-ecosystem-overhaul/research/codebase-audit.md", "reason": "Audit checklist of all downstream call sites"}

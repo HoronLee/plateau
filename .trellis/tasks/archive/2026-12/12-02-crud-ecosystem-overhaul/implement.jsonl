@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "CRUD runtime, mapper, and Ent adapter contract"}
+{"file": ".trellis/spec/plateau/codegen/index.md", "reason": "protoc-gen-plateau-crud generator conventions"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "Downstream service/biz/data CRUD consumption rules"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "Frontend @servora/plateau-utils/crud usage and check commands"}
+{"file": ".trellis/tasks/12-02-crud-ecosystem-overhaul/research/codebase-audit.md", "reason": "Full codebase audit of CRUD bloat and missed call sites"}
