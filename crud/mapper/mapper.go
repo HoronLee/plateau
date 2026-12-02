@@ -8,6 +8,7 @@ import (
 	"slices"
 	"strings"
 
+	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/jinzhu/copier"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/proto"
@@ -15,10 +16,7 @@ import (
 )
 
 // FieldPath is implemented by generated typed resource field identities.
-type FieldPath interface {
-	String() string
-	Descriptor() protoreflect.FieldDescriptor
-}
+type FieldPath = corecrud.FieldPath
 
 // Option configures a ResourceMapper before immutable construction.
 type Option interface {

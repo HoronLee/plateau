@@ -3,6 +3,7 @@ package mapper
 import (
 	"fmt"
 	"math"
+	"reflect"
 	"time"
 
 	"github.com/google/uuid"
@@ -12,6 +13,71 @@ import (
 
 // TypeConverter is a copier conversion contract accepted by WithConverters.
 type TypeConverter = copier.TypeConverter
+
+// WithEnum registers read-projection converters from storage type S to Proto enum E and *E.
+// When S is a non-pointer type, *S -> *E is also registered for nullable storage columns.
+func WithEnum[S any, E ~int32](fromStorage func(S) (E, error)) Option {
+	return optionFunc(func(options *mapperOptions) error {
+		if fromStorage == nil {
+			return fmt.Errorf("mapper: enum converter is nil")
+		}
+		sourceType := reflect.TypeFor[S]()
+		if sourceType.Kind() == reflect.Interface {
+			return fmt.Errorf("mapper: enum source type %v cannot be an interface", sourceType)
+		}
+		var zeroS S
+		var zeroE E
+		options.converters = append(options.converters,
+			copier.TypeConverter{
+				SrcType: zeroS,
+				DstType: zeroE,
+				Fn: func(source any) (any, error) {
+					typed, ok := source.(S)
+					if !ok {
+						return nil, fmt.Errorf("enum source has type %T, want %v", source, sourceType)
+					}
+					return fromStorage(typed)
+				},
+			},
+			copier.TypeConverter{
+				SrcType: zeroS,
+				DstType: (*E)(nil),
+				Fn: func(source any) (any, error) {
+					typed, ok := source.(S)
+					if !ok {
+						return nil, fmt.Errorf("enum source has type %T, want %v", source, sourceType)
+					}
+					converted, err := fromStorage(typed)
+					if err != nil {
+						return nil, err
+					}
+					return &converted, nil
+				},
+			},
+		)
+		if sourceType.Kind() != reflect.Pointer {
+			options.converters = append(options.converters, copier.TypeConverter{
+				SrcType: (*S)(nil),
+				DstType: (*E)(nil),
+				Fn: func(source any) (any, error) {
+					ptr, ok := source.(*S)
+					if !ok {
+						return nil, fmt.Errorf("enum pointer source has type %T, want *%v", source, sourceType)
+					}
+					if ptr == nil {
+						return (*E)(nil), nil
+					}
+					converted, err := fromStorage(*ptr)
+					if err != nil {
+						return nil, err
+					}
+					return &converted, nil
+				},
+			})
+		}
+		return nil
+	})
+}
 
 func builtinConverters() []copier.TypeConverter {
 	return []copier.TypeConverter{

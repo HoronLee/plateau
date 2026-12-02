@@ -1,149 +1,346 @@
-package crud_test
+package crud
 
 import (
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	"github.com/Servora-Kit/plateau/crud"
-	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
+	"encoding/json"
+	"math"
+	"os"
 	"strings"
 	"testing"
+
+	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
+	annotations "google.golang.org/genproto/googleapis/api/annotations"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/reflect/protodesc"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/descriptorpb"
 )
 
-func TestPrepareListParsesTypedFilter(t *testing.T) {
+type dynamicFilterResource struct {
+	fields map[string]FieldPlan
+}
+
+func (resource dynamicFilterResource) Field(path string) (FieldPlan, bool) {
+	field, ok := resource.fields[path]
+	return field, ok
+}
+
+func TestPrepareListParsesFilterAndOrderBy(t *testing.T) {
 	t.Parallel()
 
-	preparer, err := crud.NewListPreparer()
-	if err != nil {
-		t.Fatalf("NewListPreparer: %v", err)
-	}
-	descriptor := examplev1.UserCRUDDescriptor()
-	plan := crud.MustBuildResourcePlan[*examplev1.User](descriptor)
-
-	query, err := preparer.PrepareList(plan, crud.ListInput{
-		Filter: `(display_name = "Alice" OR email != "blocked@example.com") AND create_time >= timestamp("2026-01-01T00:00:00Z")`,
+	plan := MustBuildResourcePlan[*examplev1.User](examplev1.UserCRUDDescriptor())
+	query, err := plan.PrepareList(ListInput{
+		Filter:  `(display_name = "Alice" OR email != "blocked@example.com") AND create_time >= timestamp("2026-01-01T00:00:00Z")`,
+		OrderBy: " display_name   asc, create_time desc ",
 	})
 	if err != nil {
 		t.Fatalf("PrepareList: %v", err)
 	}
-	filter := query.Filter()
-	if filter.Empty() {
-		t.Fatal("Filter is empty")
-	}
-	if got, want := filter.String(), `(display_name = "Alice" OR email != "blocked@example.com") AND create_time >= timestamp("2026-01-01T00:00:00Z")`; got != want {
+	if got, want := query.Filter().String(), `(display_name = "Alice" OR email != "blocked@example.com") AND create_time >= timestamp("2026-01-01T00:00:00Z")`; got != want {
 		t.Fatalf("Filter.String() = %q, want %q", got, want)
 	}
-}
-
-func TestPrepareListParsesNullFilterValue(t *testing.T) {
-	t.Parallel()
-
-	preparer, err := crud.NewListPreparer()
-	if err != nil {
-		t.Fatalf("NewListPreparer: %v", err)
+	if got, want := query.OrderBy().String(), "display_name, create_time desc"; got != want {
+		t.Fatalf("OrderBy.String() = %q, want %q", got, want)
 	}
-	descriptor := examplev1.UserCRUDDescriptor()
-	plan := crud.MustBuildResourcePlan[*examplev1.User](descriptor)
-
-	query, err := preparer.PrepareList(plan, crud.ListInput{Filter: `nickname = null`})
-	if err != nil {
-		t.Fatalf("PrepareList: %v", err)
+	terms := query.OrderBy().Terms()
+	if len(terms) != 2 || terms[0].Direction() != OrderAscending || terms[1].Direction() != OrderDescending {
+		t.Fatalf("OrderBy.Terms() = %v", terms)
 	}
-	if got, want := query.Filter().Root().Value().Kind(), crud.FilterValueNull; got != want {
-		t.Fatalf("filter value kind = %v, want %v", got, want)
+
+	nullQuery, err := plan.PrepareList(ListInput{Filter: `nickname = null`})
+	if err != nil {
+		t.Fatalf("PrepareList(null): %v", err)
+	}
+	if got := nullQuery.Filter().Root().Value().Kind(); got != FilterValueNull {
+		t.Fatalf("filter value kind = %v, want FilterValueNull", got)
 	}
 }
 
-func TestPrepareListRejectsUnsupportedFilters(t *testing.T) {
+func TestPrepareListRejectsInvalidFilterAndOrderBy(t *testing.T) {
 	t.Parallel()
 
-	preparer, err := crud.NewListPreparer()
-	if err != nil {
-		t.Fatalf("NewListPreparer: %v", err)
+	plan := MustBuildResourcePlan[*examplev1.User](examplev1.UserCRUDDescriptor())
+	for _, filter := range []string{
+		`display_name`,
+		`NOT display_name = "Alice"`,
+		`display_name:"Ali"`,
+		`name = "tenants/acme/users/u-1"`,
+		`temporary_password = "secret"`,
+		`display_name = 1`,
+		`create_time = "not-a-time"`,
+		`startsWith(display_name, "A")`,
+		`(((((((((display_name = "Alice")))))))))`,
+		`display_name = "` + strings.Repeat("x", filterMaxBytes) + `"`,
+	} {
+		if _, err := plan.PrepareList(ListInput{Filter: filter}); !crudpb.IsCrudErrorReasonInvalidFilter(err) {
+			t.Fatalf("PrepareList(filter=%q) error = %v, want INVALID_FILTER", filter, err)
+		}
 	}
-	descriptor := examplev1.UserCRUDDescriptor()
-	plan := crud.MustBuildResourcePlan[*examplev1.User](descriptor)
 
-	tests := []struct {
-		name   string
+	for _, orderBy := range []string{
+		"-create_time",
+		"create_time ascending",
+		"create_time desc nulls last",
+		"create_time, create_time desc",
+		"missing",
+		"name",
+		"temporary_password",
+		"display_name,,email",
+	} {
+		if _, err := plan.PrepareList(ListInput{OrderBy: orderBy}); !crudpb.IsCrudErrorReasonInvalidOrderBy(err) {
+			t.Fatalf("PrepareList(orderBy=%q) error = %v, want INVALID_ORDER_BY", orderBy, err)
+		}
+	}
+}
+
+func TestParseFilterSupportsScalarsContainmentAndLargeIntegers(t *testing.T) {
+	t.Parallel()
+
+	resource := newDynamicFilterResource(t)
+	for _, filter := range []string{
+		`enabled = true`,
+		`flags:true`,
+		`tags:"blue"`,
+		`roles:ACTIVE`,
+		`display_name = null AND enabled = true`,
+		`display_name = "foo*"`,
+		`display_name != "*foo"`,
+		`display_name < "foo\\*"`,
+		`tags:"foo\\*"`,
+		`display_name = "\u0000"`,
+	} {
+		if _, err := parseFilter(filter, resource); err != nil {
+			t.Fatalf("parseFilter(%q): %v", filter, err)
+		}
+	}
+
+	for _, rejected := range []struct {
 		filter string
+		want   string
 	}{
-		{"bare literal", `display_name`},
-		{"unary not", `NOT display_name = "Alice"`},
-		{"string has", `display_name:"Ali"`},
-		{"identifier field", `name = "tenants/acme/users/u-1"`},
-		{"input-only field", `temporary_password = "secret"`},
-		{"type mismatch", `display_name = 1`},
-		{"invalid timestamp", `create_time = "not-a-time"`},
-		{"custom function", `startsWith(display_name, "A")`},
+		{`display_name < "foo*"`, "only supports = and !="},
+		{`tags:"foo*"`, "requires an exact string"},
+		{`count = "*"`, "expected integer literal"},
+		{`count = __plateau_int64("7")`, "not supported"},
+		{`unsigned = __plateau_uint64("7")`, "not supported"},
+		{`unsigned = 18446744073709551616`, "out of range"},
+		{`count = -9223372036854775809`, "out of range"},
+		{`credentials.secret = "x"`, "not queryable"},
+	} {
+		_, err := parseFilter(rejected.filter, resource)
+		if err == nil || !strings.Contains(err.Error(), rejected.want) {
+			t.Fatalf("parseFilter(%q) error = %v, want substring %q", rejected.filter, err, rejected.want)
+		}
 	}
 
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			_, err := preparer.PrepareList(plan, crud.ListInput{Filter: test.filter})
-			if !crudpb.IsCrudErrorReasonInvalidFilter(err) {
-				t.Fatalf("PrepareList error = %v, want INVALID_FILTER", err)
-			}
-		})
+	small, err := parseFilter(`unsigned = 7`, resource)
+	if err != nil {
+		t.Fatalf("parseFilter small: %v", err)
+	}
+	large, err := parseFilter(`unsigned = 18446744073709551615`, resource)
+	if err != nil {
+		t.Fatalf("parseFilter large: %v", err)
+	}
+	if got, ok := large.Root().Value().Uint64Value(); !ok || got != math.MaxUint64 {
+		t.Fatalf("uint64 value = (%d, %v), want (%d, true)", got, ok, uint64(math.MaxUint64))
+	}
+	if small.NodeCount() != large.NodeCount() {
+		t.Fatalf("node counts differ: small=%d large=%d", small.NodeCount(), large.NodeCount())
+	}
+
+	minInt, err := parseFilter(`count = -9223372036854775808`, resource)
+	if err != nil {
+		t.Fatalf("parseFilter min int64: %v", err)
+	}
+	if got, ok := minInt.Root().Value().Int64Value(); !ok || got != math.MinInt64 {
+		t.Fatalf("int64 value = (%d, %v), want (%d, true)", got, ok, int64(math.MinInt64))
+	}
+
+	enumFilter, err := parseFilter(`roles:ACTIVE`, resource)
+	if err != nil {
+		t.Fatalf("parse enum filter: %v", err)
+	}
+	if got, ok := enumFilter.Root().Value().EnumSymbol(); !ok || got != "ACTIVE" {
+		t.Fatalf("EnumSymbol() = (%q, %v), want (ACTIVE, true)", got, ok)
+	}
+	if _, ok := enumFilter.Root().Value().StringMatch(); ok {
+		t.Fatal("enum literal reported a string match")
 	}
 }
 
-func TestPrepareListEnforcesFilterLimits(t *testing.T) {
+func TestParseProtoDurationUsesStrictDecimalSyntax(t *testing.T) {
 	t.Parallel()
 
-	descriptor := examplev1.UserCRUDDescriptor()
-	plan := crud.MustBuildResourcePlan[*examplev1.User](descriptor)
-	tests := []struct {
-		name   string
-		limits crud.FilterLimits
-		filter string
-		text   string
-	}{
-		{"bytes", mustFilterLimits(t, crud.MaxFilterBytes(8)), `display_name = "Alice"`, "byte limit"},
-		{"nodes", mustFilterLimits(t, crud.MaxFilterNodes(2)), `display_name = "Alice" AND email = "alice@example.com"`, "node limit"},
-		{"depth", mustFilterLimits(t, crud.MaxFilterDepth(2)), `(((display_name = "Alice")))`, "depth limit"},
-		{"OR terms", mustFilterLimits(t, crud.MaxFilterORTerms(2)), `display_name = "A" OR display_name = "B" OR display_name = "C"`, "OR term limit"},
+	valid, err := parseProtoDuration("-1.000000001s")
+	if err != nil {
+		t.Fatalf("parseProtoDuration valid: %v", err)
 	}
-	for _, test := range tests {
-		t.Run(test.name, func(t *testing.T) {
-			t.Parallel()
-			preparer, err := crud.NewListPreparer(crud.WithResourceOverrides(
-				plan.ResourceType(),
-				crud.WithFilterLimits(test.limits),
-			))
+	if valid.Seconds != -1 || valid.Nanos != -1 {
+		t.Fatalf("duration = (%d, %d), want (-1, -1)", valid.Seconds, valid.Nanos)
+	}
+	for _, value := range []string{"1e3s", "1.0000000001s", "+1s", ".5s", "1.s"} {
+		if _, err := parseProtoDuration(value); err == nil {
+			t.Fatalf("parseProtoDuration accepted %q", value)
+		}
+	}
+}
+
+type stringMatchConformance struct {
+	Valid []struct {
+		Name            string `json:"name"`
+		WireFilter      string `json:"wireFilter"`
+		Kind            string `json:"kind"`
+		Literal         string `json:"literal"`
+		CanonicalFilter string `json:"canonicalFilter"`
+	} `json:"valid"`
+	Invalid []struct {
+		Name          string `json:"name"`
+		WireFilter    string `json:"wireFilter"`
+		ErrorContains string `json:"errorContains"`
+	} `json:"invalid"`
+}
+
+func TestStringMatchConformanceVectors(t *testing.T) {
+	t.Parallel()
+
+	contents, err := os.ReadFile("testdata/string_matches.json")
+	if err != nil {
+		t.Fatalf("read string match vectors: %v", err)
+	}
+	var vectors stringMatchConformance
+	if err := json.Unmarshal(contents, &vectors); err != nil {
+		t.Fatalf("decode string match vectors: %v", err)
+	}
+	plan := MustBuildResourcePlan[*examplev1.User](examplev1.UserCRUDDescriptor())
+
+	for _, vector := range vectors.Valid {
+		t.Run(vector.Name, func(t *testing.T) {
+			query, err := plan.PrepareList(ListInput{Filter: vector.WireFilter})
 			if err != nil {
-				t.Fatalf("NewListPreparer: %v", err)
+				t.Fatalf("PrepareList(%q): %v", vector.WireFilter, err)
 			}
-			_, err = preparer.PrepareList(plan, crud.ListInput{Filter: test.filter})
-			if !crudpb.IsCrudErrorReasonInvalidFilter(err) || !strings.Contains(err.Error(), test.text) {
-				t.Fatalf("PrepareList error = %v, want INVALID_FILTER containing %q", err, test.text)
+			match, ok := query.Filter().Root().Value().StringMatch()
+			if !ok {
+				t.Fatal("StringMatch() = (_, false), want typed string match")
+			}
+			if got, want := match.Kind(), conformanceStringMatchKind(t, vector.Kind); got != want {
+				t.Fatalf("StringMatch.Kind() = %v, want %v", got, want)
+			}
+			if got, want := match.Literal(), vector.Literal; got != want {
+				t.Fatalf("StringMatch.Literal() = %q, want %q", got, want)
+			}
+			if got, want := query.Filter().String(), vector.CanonicalFilter; got != want {
+				t.Fatalf("Filter.String() = %q, want %q", got, want)
+			}
+			roundTrip, err := plan.PrepareList(ListInput{Filter: query.Filter().String()})
+			if err != nil {
+				t.Fatalf("PrepareList(canonical): %v", err)
+			}
+			if got, want := roundTrip.Filter().String(), vector.CanonicalFilter; got != want {
+				t.Fatalf("round-trip Filter.String() = %q, want %q", got, want)
+			}
+		})
+	}
+
+	for _, vector := range vectors.Invalid {
+		t.Run(vector.Name, func(t *testing.T) {
+			_, err := plan.PrepareList(ListInput{Filter: vector.WireFilter})
+			if err == nil || !strings.Contains(err.Error(), vector.ErrorContains) {
+				t.Fatalf("PrepareList(%q) error = %v, want substring %q", vector.WireFilter, err, vector.ErrorContains)
 			}
 		})
 	}
 }
 
-func TestPrepareListAllowsExplicitUnlimitedFilter(t *testing.T) {
-	t.Parallel()
-
-	descriptor := examplev1.UserCRUDDescriptor()
-	plan := crud.MustBuildResourcePlan[*examplev1.User](descriptor)
-	preparer, err := crud.NewListPreparer(crud.WithResourceOverrides(
-		plan.ResourceType(),
-		crud.WithFilterLimits(crud.UnlimitedFilterLimits()),
-	))
-	if err != nil {
-		t.Fatalf("NewListPreparer: %v", err)
-	}
-	value := strings.Repeat("x", 9*1024)
-	if _, err := preparer.PrepareList(plan, crud.ListInput{Filter: `display_name = "` + value + `"`}); err != nil {
-		t.Fatalf("PrepareList unlimited: %v", err)
+func conformanceStringMatchKind(t *testing.T, value string) StringMatchKind {
+	t.Helper()
+	switch value {
+	case "Exact":
+		return StringMatchExact
+	case "Prefix":
+		return StringMatchPrefix
+	case "Suffix":
+		return StringMatchSuffix
+	case "Contains":
+		return StringMatchContains
+	default:
+		t.Fatalf("unsupported conformance string match kind %q", value)
+		return StringMatchInvalid
 	}
 }
 
-func mustFilterLimits(t *testing.T, options ...crud.FilterLimitOption) crud.FilterLimits {
+func newDynamicFilterResource(t *testing.T) dynamicFilterResource {
 	t.Helper()
-	limits, err := crud.NewFilterLimits(options...)
+	inputOnlyOpts := &descriptorpb.FieldOptions{}
+	proto.SetExtension(inputOnlyOpts, annotations.E_FieldBehavior, []annotations.FieldBehavior{annotations.FieldBehavior_INPUT_ONLY})
+
+	file, err := protodesc.NewFile(&descriptorpb.FileDescriptorProto{
+		Name:    new("filter_test.proto"),
+		Package: new("crudtest"),
+		Syntax:  new("proto3"),
+		EnumType: []*descriptorpb.EnumDescriptorProto{{
+			Name: new("Status"),
+			Value: []*descriptorpb.EnumValueDescriptorProto{
+				{Name: new("STATUS_UNSPECIFIED"), Number: new(int32(0))},
+				{Name: new("ACTIVE"), Number: new(int32(1))},
+			},
+		}},
+		MessageType: []*descriptorpb.DescriptorProto{
+			{
+				Name: new("Credentials"),
+				Field: []*descriptorpb.FieldDescriptorProto{
+					fieldDescriptor("secret", 1, descriptorpb.FieldDescriptorProto_TYPE_STRING, descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL, "", nil),
+				},
+			},
+			{
+				Name: new("Resource"),
+				Field: []*descriptorpb.FieldDescriptorProto{
+					fieldDescriptor("enabled", 1, descriptorpb.FieldDescriptorProto_TYPE_BOOL, descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL, "", nil),
+					fieldDescriptor("flags", 2, descriptorpb.FieldDescriptorProto_TYPE_BOOL, descriptorpb.FieldDescriptorProto_LABEL_REPEATED, "", nil),
+					fieldDescriptor("tags", 3, descriptorpb.FieldDescriptorProto_TYPE_STRING, descriptorpb.FieldDescriptorProto_LABEL_REPEATED, "", nil),
+					fieldDescriptor("roles", 4, descriptorpb.FieldDescriptorProto_TYPE_ENUM, descriptorpb.FieldDescriptorProto_LABEL_REPEATED, ".crudtest.Status", nil),
+					fieldDescriptor("count", 5, descriptorpb.FieldDescriptorProto_TYPE_INT64, descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL, "", nil),
+					fieldDescriptor("unsigned", 6, descriptorpb.FieldDescriptorProto_TYPE_UINT64, descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL, "", nil),
+					fieldDescriptor("display_name", 7, descriptorpb.FieldDescriptorProto_TYPE_STRING, descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL, "", nil),
+					fieldDescriptor("credentials", 8, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, descriptorpb.FieldDescriptorProto_LABEL_OPTIONAL, ".crudtest.Credentials", inputOnlyOpts),
+				},
+			},
+		},
+	}, nil)
 	if err != nil {
-		t.Fatalf("NewFilterLimits: %v", err)
+		t.Fatalf("protodesc.NewFile: %v", err)
 	}
-	return limits
+	descriptor := file.Messages().ByName("Resource")
+	fields := make(map[string]FieldPlan)
+	var identifiers []protoreflect.FieldDescriptor
+	scanFields(fields, descriptor, "", map[protoreflect.FullName]bool{}, &identifiers)
+	plan := &ResourcePlan[proto.Message]{descriptor: descriptor, fields: fields}
+	for path, field := range fields {
+		if plan.isQueryablePath(path, field) {
+			field.queryable = true
+			fields[path] = field
+		}
+	}
+	return dynamicFilterResource{fields: fields}
+}
+
+func fieldDescriptor(
+	name string,
+	number int32,
+	fieldType descriptorpb.FieldDescriptorProto_Type,
+	label descriptorpb.FieldDescriptorProto_Label,
+	typeName string,
+	options *descriptorpb.FieldOptions,
+) *descriptorpb.FieldDescriptorProto {
+	field := &descriptorpb.FieldDescriptorProto{
+		Name:    new(name),
+		Number:  new(number),
+		Type:    &fieldType,
+		Label:   &label,
+		Options: options,
+	}
+	if typeName != "" {
+		field.TypeName = new(typeName)
+	}
+	return field
 }

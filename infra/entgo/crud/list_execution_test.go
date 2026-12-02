@@ -289,12 +289,8 @@ func mustFakeListFields(t *testing.T, bindings ...Binding) *ListFields[*fakeEnti
 
 func prepareListInput(t *testing.T, input corecrud.ListInput) corecrud.ListQuery {
 	t.Helper()
-	preparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		t.Fatalf("NewListPreparer: %v", err)
-	}
 	plan := corecrud.MustBuildResourcePlan[*examplev1.User](examplev1.UserCRUDDescriptor())
-	query, err := preparer.PrepareList(plan, input)
+	query, err := plan.PrepareList(input)
 	if err != nil {
 		t.Fatalf("PrepareList: %v", err)
 	}

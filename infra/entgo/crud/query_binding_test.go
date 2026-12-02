@@ -169,12 +169,8 @@ func mustListFields(t *testing.T, bindings ...Binding) *ListFields[struct{}] {
 
 func prepareListFilter(t *testing.T, filter string) corecrud.ListQuery {
 	t.Helper()
-	preparer, err := corecrud.NewListPreparer()
-	if err != nil {
-		t.Fatalf("NewListPreparer: %v", err)
-	}
 	plan := corecrud.MustBuildResourcePlan[*examplev1.User](examplev1.UserCRUDDescriptor())
-	query, err := preparer.PrepareList(plan, corecrud.ListInput{
+	query, err := plan.PrepareList(corecrud.ListInput{
 		Collection: "tenants/acme/users",
 		Filter:     filter,
 	})

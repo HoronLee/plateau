@@ -7,6 +7,7 @@ import (
 	"testing"
 	"time"
 
+	iamclientv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 	"github.com/Servora-Kit/plateau/crud/mapper/testdata/nestedpb"
 	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
@@ -639,6 +640,77 @@ func TestBuiltinScalarPointerConverters(t *testing.T) {
 	dto := mapper.ToDTO(&rankPtrPO{ID: "a-1", Email: "a@b.com", Rank: &rank})
 	if dto.GetProfile().GetRank() != 42 {
 		t.Fatalf("Profile.Rank = %d, want 42", dto.GetProfile().GetRank())
+	}
+}
+
+func TestWithEnumProjectsValueAndPointerTargets(t *testing.T) {
+	t.Parallel()
+
+	type clientPO struct {
+		ClientId                string
+		Status                  string
+		ApplicationType         string
+		TokenEndpointAuthMethod *string
+	}
+	statusFromStorage := func(raw string) (iamclientv1.ClientStatus, error) {
+		switch raw {
+		case "active":
+			return iamclientv1.ClientStatus_CLIENT_STATUS_ACTIVE, nil
+		default:
+			return 0, fmt.Errorf("unknown status %q", raw)
+		}
+	}
+	appTypeFromStorage := func(raw string) (iamclientv1.ApplicationType, error) {
+		switch raw {
+		case "web":
+			return iamclientv1.ApplicationType_APPLICATION_TYPE_WEB, nil
+		default:
+			return 0, fmt.Errorf("unknown app type %q", raw)
+		}
+	}
+	authMethodFromStorage := func(raw string) (iamclientv1.TokenEndpointAuthMethod, error) {
+		switch raw {
+		case "none":
+			return iamclientv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE, nil
+		default:
+			return 0, fmt.Errorf("unknown auth method %q", raw)
+		}
+	}
+
+	mapper, err := crudmapper.NewResourceMapper[*iamclientv1.OAuthClient, clientPO](
+		crudmapper.WithEnum(statusFromStorage),
+		crudmapper.WithEnum(appTypeFromStorage),
+		crudmapper.WithEnum(authMethodFromStorage),
+		crudmapper.WithResourceName(func(po *clientPO) (string, error) {
+			return iamclientv1.NewOAuthClientName(po.ClientId).MustFormat(), nil
+		}),
+	)
+	if err != nil {
+		t.Fatalf("NewResourceMapper WithEnum: %v", err)
+	}
+
+	authMethod := "none"
+	dto, err := mapper.TryToDTO(&clientPO{
+		ClientId:                "cli-1",
+		Status:                  "active",
+		ApplicationType:         "web",
+		TokenEndpointAuthMethod: &authMethod,
+	})
+	if err != nil {
+		t.Fatalf("TryToDTO: %v", err)
+	}
+	if dto.GetStatus() != iamclientv1.ClientStatus_CLIENT_STATUS_ACTIVE {
+		t.Fatalf("Status = %v, want ACTIVE", dto.GetStatus())
+	}
+	if dto.GetApplicationType() != iamclientv1.ApplicationType_APPLICATION_TYPE_WEB {
+		t.Fatalf("ApplicationType = %v, want WEB", dto.GetApplicationType())
+	}
+	if dto.GetTokenEndpointAuthMethod() != iamclientv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE {
+		t.Fatalf("TokenEndpointAuthMethod = %v, want NONE", dto.GetTokenEndpointAuthMethod())
+	}
+
+	if _, err := mapper.TryToDTO(&clientPO{ClientId: "cli-1", Status: "bad", ApplicationType: "web"}); err == nil {
+		t.Fatal("TryToDTO accepted invalid storage enum value")
 	}
 }
 

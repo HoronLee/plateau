@@ -5,52 +5,87 @@ import (
 	"reflect"
 	"strings"
 
+	"entgo.io/ent"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
-// ClearMutation is the generated Ent mutation surface used by same-name nullable clears.
+// ClearMutation is the Ent mutation surface used by ClearHelper.
+// Every generated Ent mutation implements ent.Mutation, which satisfies ClearMutation.
 type ClearMutation interface {
 	ClearField(string) error
+	SetField(string, ent.Value) error
 }
 
 // ClearBinding configures one non-default masked-absent storage representation.
-type ClearBinding[M ClearMutation] struct {
+type ClearBinding struct {
 	path       string
 	descriptor protoreflect.FieldDescriptor
-	action     func(M) error
+	action     func(ClearMutation) error
 	err        error
 }
 
-// RenameClear maps one resource field's Clear intent to a differently named nullable Ent field.
-func RenameClear[M ClearMutation](path FieldPath, backendField string) ClearBinding[M] {
-	binding := ClearBinding[M]{path: fieldPathString(path), descriptor: fieldPathDescriptor(path)}
-	if strings.TrimSpace(backendField) == "" {
-		binding.err = fmt.Errorf("backend field is empty")
+// RenameClear maps one resource field's Clear intent to a differently named nullable Ent column.
+func RenameClear(path FieldPath, column string) ClearBinding {
+	binding := ClearBinding{path: fieldPathString(path), descriptor: fieldPathDescriptor(path)}
+	if strings.TrimSpace(column) == "" {
+		binding.err = fmt.Errorf("backend column is empty")
 		return binding
 	}
-	binding.action = func(mutation M) error { return mutation.ClearField(backendField) }
+	binding.action = func(mutation ClearMutation) error { return mutation.ClearField(column) }
 	return binding
 }
 
-// ClearToValue maps one resource field's Clear intent to repository-owned mutation logic.
-func ClearToValue[M ClearMutation](path FieldPath, action func(M) error) ClearBinding[M] {
-	binding := ClearBinding[M]{path: fieldPathString(path), descriptor: fieldPathDescriptor(path), action: action}
-	if action == nil {
-		binding.err = fmt.Errorf("clear-to-value action is nil")
+// ClearValue maps one top-level resource field's Clear intent to a non-null default column value.
+func ClearValue(path FieldPath, value ent.Value) ClearBinding {
+	rawPath := fieldPathString(path)
+	binding := ClearBinding{path: rawPath, descriptor: fieldPathDescriptor(path)}
+	if strings.Contains(rawPath, ".") {
+		binding.err = fmt.Errorf("nested field %q requires RenameClearValue", rawPath)
+		return binding
+	}
+	binding.action = func(mutation ClearMutation) error { return mutation.SetField(rawPath, value) }
+	return binding
+}
+
+// RenameClearValue maps one resource field's Clear intent to a named Ent column value.
+func RenameClearValue(path FieldPath, column string, value ent.Value) ClearBinding {
+	binding := ClearBinding{path: fieldPathString(path), descriptor: fieldPathDescriptor(path)}
+	if strings.TrimSpace(column) == "" {
+		binding.err = fmt.Errorf("backend column is empty")
+		return binding
+	}
+	binding.action = func(mutation ClearMutation) error { return mutation.SetField(column, value) }
+	return binding
+}
+
+// ClearCustom maps one resource field's Clear intent to repository-owned typed mutation logic.
+func ClearCustom[M ClearMutation](path FieldPath, fn func(M) error) ClearBinding {
+	binding := ClearBinding{path: fieldPathString(path), descriptor: fieldPathDescriptor(path)}
+	if fn == nil {
+		binding.err = fmt.Errorf("custom clear action is nil")
+		return binding
+	}
+	targetType := reflect.TypeFor[M]()
+	binding.action = func(mutation ClearMutation) error {
+		typed, ok := mutation.(M)
+		if !ok {
+			return fmt.Errorf("clear mutation has type %T, want %v", mutation, targetType)
+		}
+		return fn(typed)
 	}
 	return binding
 }
 
-// ClearHelper is an immutable masked-absent Clear contract for one generated Ent mutation type.
-type ClearHelper[M ClearMutation] struct {
-	overrides map[string]func(M) error
+// ClearHelper is an immutable masked-absent Clear contract for Ent mutations.
+type ClearHelper struct {
+	overrides map[string]func(ClearMutation) error
 }
 
-// NewClearHelper validates and freezes rename and clear-to-value overrides.
-func NewClearHelper[M ClearMutation](bindings ...ClearBinding[M]) (*ClearHelper[M], error) {
-	helper := &ClearHelper[M]{overrides: make(map[string]func(M) error, len(bindings))}
+// NewClearHelper validates and freezes rename and clear-value overrides.
+func NewClearHelper(bindings ...ClearBinding) (*ClearHelper, error) {
+	helper := &ClearHelper{overrides: make(map[string]func(ClearMutation) error, len(bindings))}
 	for index, binding := range bindings {
 		if binding.err != nil {
 			return nil, fmt.Errorf("entcrud: clear binding %d: %w", index, binding.err)
@@ -71,21 +106,18 @@ func NewClearHelper[M ClearMutation](bindings ...ClearBinding[M]) (*ClearHelper[
 
 // Apply executes Clear intents from a normalized mutable leaf mask before Ent Save.
 // Present values and repeated/map Replace(empty) intents are left to repository setters.
-func (helper *ClearHelper[M]) Apply(
+func (helper *ClearHelper) Apply(
 	resource proto.Message,
 	mask *fieldmaskpb.FieldMask,
-	mutation M,
+	mutation ClearMutation,
 ) error {
-	if helper == nil {
-		return fmt.Errorf("entcrud: ClearHelper is nil")
-	}
-	if isNilProtoMessage(resource) {
+	if resource == nil || !resource.ProtoReflect().IsValid() {
 		return fmt.Errorf("entcrud: clear resource is nil")
 	}
 	if mask == nil {
 		return fmt.Errorf("entcrud: normalized write mask is nil")
 	}
-	if isNilGeneric(mutation) {
+	if mutation == nil {
 		return fmt.Errorf("entcrud: Ent mutation is nil")
 	}
 
@@ -168,12 +200,4 @@ func resolveClearLeaf(
 		descriptor = field.Message()
 	}
 	return nil, false, fmt.Errorf("path is empty")
-}
-
-func isNilProtoMessage(message proto.Message) bool {
-	if message == nil {
-		return true
-	}
-	value := reflect.ValueOf(message)
-	return value.Kind() == reflect.Pointer && value.IsNil()
 }

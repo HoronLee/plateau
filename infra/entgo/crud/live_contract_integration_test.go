@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	iamuserv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
@@ -59,6 +60,10 @@ func TestSQLiteLiveContract(t *testing.T) {
 	t.Run("duration cursor", func(t *testing.T) {
 		resetContractRows(t, client)
 		testDurationCursor(t, client)
+	})
+	t.Run("string-stored enum filter and keyset", func(t *testing.T) {
+		resetContractRows(t, client)
+		testStringStoredEnumKeyset(t, client)
 	})
 	t.Run("write mask clear", func(t *testing.T) {
 		rows := resetContractRows(t, client)
@@ -283,16 +288,11 @@ func planPredicate(
 
 func prepareLiveQuery(t *testing.T, input corecrud.ListInput) corecrud.ListQuery {
 	t.Helper()
-	preparer, err := corecrud.NewListPreparer(corecrud.WithApplicationDefaults(
-		corecrud.WithDefaultPageSize(2),
-		corecrud.WithMaxPageSize(3),
-	))
-	if err != nil {
-		t.Fatalf("NewListPreparer: %v", err)
-	}
-	descriptor := examplev1.UserCRUDDescriptor()
-	plan := corecrud.MustBuildResourcePlan[*examplev1.User](descriptor)
-	query, err := preparer.PrepareList(plan, input)
+	plan := corecrud.MustBuildResourcePlan[*examplev1.User](
+		examplev1.UserCRUDDescriptor(),
+		corecrud.WithPageSize(2, 3),
+	)
+	query, err := plan.PrepareList(input)
 	if err != nil {
 		t.Fatalf("PrepareList(%+v): %v", input, err)
 	}
@@ -602,6 +602,142 @@ func testNumericStorage(t *testing.T, client *entfixture.Client, rows []*entfixt
 	}
 }
 
+func testStringStoredEnumKeyset(t *testing.T, client *entfixture.Client) {
+	t.Helper()
+	ctx := context.Background()
+	statusRows := []struct {
+		id     uint32
+		status string
+	}{
+		{id: 10, status: "pending_email_verification"},
+		{id: 20, status: "active"},
+		{id: 30, status: "disabled"},
+		{id: 40, status: "active"},
+	}
+	for _, item := range statusRows {
+		if _, err := client.ContractRow.UpdateOneID(item.id).SetTextValue(item.status).Save(ctx); err != nil {
+			t.Fatalf("update status row %d: %v", item.id, err)
+		}
+	}
+
+	toStorage := func(status iamuserv1.UserStatus) (string, error) {
+		switch status {
+		case iamuserv1.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION:
+			return "pending_email_verification", nil
+		case iamuserv1.UserStatus_USER_STATUS_ACTIVE:
+			return "active", nil
+		case iamuserv1.UserStatus_USER_STATUS_DISABLED:
+			return "disabled", nil
+		default:
+			return "", fmt.Errorf("unsupported user status %d", status)
+		}
+	}
+	fromStorage := func(raw string) (iamuserv1.UserStatus, error) {
+		switch raw {
+		case "pending_email_verification":
+			return iamuserv1.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION, nil
+		case "active":
+			return iamuserv1.UserStatus_USER_STATUS_ACTIVE, nil
+		case "disabled":
+			return iamuserv1.UserStatus_USER_STATUS_DISABLED, nil
+		default:
+			return 0, fmt.Errorf("unknown storage status %q", raw)
+		}
+	}
+
+	fields, err := crud.NewListFields[*entfixture.ContractRow](
+		crud.Columns(entrow.ValidColumn),
+		crud.WithEnum(
+			crud.Bind(iamuserv1.UserFields.Status, entrow.FieldTextValue).Filter().Order(),
+			toStorage,
+			fromStorage,
+		),
+		crud.Bind(iamuserv1.UserFields.CreateTime, entrow.FieldTimestampValue).Order(),
+		crud.DefaultOrder(iamuserv1.UserFields.CreateTime, corecrud.OrderDescending),
+		crud.CursorKey[uint32](entrow.FieldID, corecrud.OrderAscending),
+	)
+	if err != nil {
+		t.Fatalf("NewListFields WithEnum: %v", err)
+	}
+	plan := corecrud.MustBuildResourcePlan[*iamuserv1.User](iamuserv1.UserCRUDDescriptor())
+
+	filteredQuery, err := plan.PrepareList(corecrud.ListInput{
+		Filter: "status = USER_STATUS_ACTIVE",
+	})
+	if err != nil {
+		t.Fatalf("PrepareList enum filter: %v", err)
+	}
+	filtered, err := crud.List(ctx, client.ContractRow.Query(), filteredQuery, fields, nil)
+	if err != nil {
+		t.Fatalf("List enum filter: %v", err)
+	}
+	if got := ids(filtered.Items()); !slices.Equal(got, []uint32{40, 20}) {
+		t.Fatalf("enum filtered IDs = %v, want [40 20]", got)
+	}
+
+	// Binary UTF-8 order of storage strings: "active" < "disabled" < "pending_email_verification".
+	// Ties on "active" (20, 40) break by CursorKey id ASC -> [20, 40, 30, 10] ASC, [10, 30, 20, 40] DESC.
+	for _, tc := range []struct {
+		orderBy string
+		want    []uint32
+	}{
+		{orderBy: "status", want: []uint32{20, 40, 30, 10}},
+		{orderBy: "status desc", want: []uint32{10, 30, 20, 40}},
+	} {
+		var collected []uint32
+		var token string
+		for {
+			q, prepErr := plan.PrepareList(corecrud.ListInput{
+				PageSize:  1,
+				PageToken: token,
+				OrderBy:   tc.orderBy,
+			})
+			if prepErr != nil {
+				t.Fatalf("PrepareList(%q): %v", tc.orderBy, prepErr)
+			}
+			page, listErr := crud.List(ctx, client.ContractRow.Query(), q, fields, nil)
+			if listErr != nil {
+				t.Fatalf("List(%q, token=%q): %v", tc.orderBy, token, listErr)
+			}
+			collected = append(collected, ids(page.Items())...)
+			token = page.NextPageToken()
+			if token == "" {
+				break
+			}
+		}
+		if !slices.Equal(collected, tc.want) {
+			t.Fatalf("OrderBy=%q multi-page keyset IDs = %v, want %v", tc.orderBy, collected, tc.want)
+		}
+	}
+
+	// Forged token with valid int32 enum number 999 outside domain must fail as INVALID_PAGE_TOKEN.
+	firstPageQuery, err := plan.PrepareList(corecrud.ListInput{PageSize: 1, OrderBy: "status"})
+	if err != nil {
+		t.Fatalf("PrepareList first page: %v", err)
+	}
+	firstPage, err := crud.List(ctx, client.ContractRow.Query(), firstPageQuery, fields, nil)
+	if err != nil {
+		t.Fatalf("List first page: %v", err)
+	}
+	codec := corecrud.NewUnsignedPageTokenCodec()
+	decoded, err := codec.Decode(firstPage.NextPageToken())
+	if err != nil {
+		t.Fatalf("Decode: %v", err)
+	}
+	decoded.Cursor[0] = &crudpb.CursorValue{Value: &crudpb.CursorValue_Int64Value{Int64Value: 999}}
+	forgedToken, err := codec.Encode(decoded)
+	if err != nil {
+		t.Fatalf("Encode forged: %v", err)
+	}
+	forgedQuery, err := plan.PrepareList(corecrud.ListInput{PageSize: 1, OrderBy: "status", PageToken: forgedToken})
+	if err != nil {
+		t.Fatalf("PrepareList forged: %v", err)
+	}
+	if _, err := crud.List(ctx, client.ContractRow.Query(), forgedQuery, fields, nil); !crudpb.IsCrudErrorReasonInvalidPageToken(err) {
+		t.Fatalf("forged enum token error = %v, want INVALID_PAGE_TOKEN", err)
+	}
+}
+
 func testWriteMaskClear(t *testing.T, client *entfixture.Client, row *entfixture.ContractRow) {
 	t.Helper()
 	plan := corecrud.MustBuildResourcePlan[*examplev1.User](
@@ -610,17 +746,13 @@ func testWriteMaskClear(t *testing.T, client *entfixture.Client, row *entfixture
 	prepared, err := plan.PrepareUpdate(
 		&examplev1.User{Name: fmt.Sprintf("tenants/acme/users/%d", row.ID)},
 		&fieldmaskpb.FieldMask{Paths: []string{"display_name", "nickname"}},
-		corecrud.UpdateOptions{},
 	)
 	if err != nil {
 		t.Fatalf("PrepareUpdate clear: %v", err)
 	}
-	helper, err := crud.NewClearHelper[*entfixture.ContractRowMutation](
-		crud.ClearToValue[*entfixture.ContractRowMutation](examplev1.UserFields.DisplayName, func(mutation *entfixture.ContractRowMutation) error {
-			mutation.SetTextValue("")
-			return nil
-		}),
-		crud.RenameClear[*entfixture.ContractRowMutation](examplev1.UserFields.Nickname, entrow.FieldNullableText),
+	helper, err := crud.NewClearHelper(
+		crud.RenameClearValue(examplev1.UserFields.DisplayName, entrow.FieldTextValue, ""),
+		crud.RenameClear(examplev1.UserFields.Nickname, entrow.FieldNullableText),
 	)
 	if err != nil {
 		t.Fatalf("NewClearHelper: %v", err)

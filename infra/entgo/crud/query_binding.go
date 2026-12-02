@@ -9,7 +9,6 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqljson"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 )
 
@@ -17,24 +16,18 @@ func (fields *ListFields[PO]) filterPredicate(
 	selector *sql.Selector,
 	expression corecrud.FilterExpression,
 ) (*sql.Predicate, error) {
-	if selector == nil {
-		return nil, internalAdapterError("filter", "Ent selector is nil")
-	}
 	factory, err := fields.resolveFilter(expression)
 	if err != nil || factory == nil {
 		return nil, err
 	}
 	predicate := factory(selector)
 	if predicate == nil {
-		return nil, internalAdapterError("filter", "resolved predicate returned nil")
+		return nil, corecrud.InternalError("filter", "resolved predicate returned nil")
 	}
 	return predicate, nil
 }
 
 func (fields *ListFields[PO]) resolveFilter(expression corecrud.FilterExpression) (SelectorPredicate, error) {
-	if fields == nil {
-		return nil, internalAdapterError("filter", "ListFields is nil")
-	}
 	if expression.Empty() {
 		return nil, nil
 	}
@@ -52,7 +45,7 @@ func (fields *ListFields[PO]) resolveFilterNode(node corecrud.FilterNode) (Selec
 				return nil, err
 			}
 			if factory == nil {
-				return nil, internalAdapterError("filter", "logical node resolved to nil")
+				return nil, corecrud.InternalError("filter", "logical node resolved to nil")
 			}
 			factories = append(factories, factory)
 		}
@@ -70,27 +63,27 @@ func (fields *ListFields[PO]) resolveFilterNode(node corecrud.FilterNode) (Selec
 	case corecrud.FilterNodeComparison, corecrud.FilterNodeHas:
 		return fields.resolveFieldPredicate(node)
 	default:
-		return nil, internalAdapterError("filter", "unsupported typed AST node %d", node.Kind())
+		return nil, corecrud.InternalError("filter", "unsupported typed AST node %d", node.Kind())
 	}
 }
 
 func (fields *ListFields[PO]) resolveFieldPredicate(node corecrud.FilterNode) (SelectorPredicate, error) {
 	field, ok := node.Field()
 	if !ok {
-		return nil, internalAdapterError("filter", "typed AST field is absent")
+		return nil, corecrud.InternalError("filter", "typed AST field is absent")
 	}
 	binding, ok := fields.bindings[field.Path()]
 	if !ok || !binding.filter || binding.descriptor.FullName() != field.Descriptor().FullName() {
-		return nil, invalidFilterError("field %q is not enabled by the repository", field.Path())
+		return nil, corecrud.InvalidFilter("filter", "field %q is not enabled by the repository", field.Path())
 	}
 	if node.Kind() == corecrud.FilterNodeHas && !field.Descriptor().IsList() {
-		return nil, internalAdapterError("filter", "field %q has a non-repeated has node", field.Path())
+		return nil, corecrud.InternalError("filter", "field %q has a non-repeated has node", field.Path())
 	}
 
 	value := node.Value()
 	if value.Kind() == corecrud.FilterValueNull {
 		if !binding.nullable {
-			return nil, invalidFilterError("field %q is not nullable in the repository", field.Path())
+			return nil, corecrud.InvalidFilter("filter", "field %q is not nullable in the repository", field.Path())
 		}
 		return binding.resolveNullPredicate(node.Operator(), value)
 	}
@@ -100,27 +93,27 @@ func (fields *ListFields[PO]) resolveFieldPredicate(node corecrud.FilterNode) (S
 		var ok bool
 		stringMatch, ok = value.StringMatch()
 		if !ok || stringMatch.Kind() == corecrud.StringMatchInvalid {
-			return nil, internalAdapterError("filter", "field %q received an invalid StringMatch", field.Path())
+			return nil, corecrud.InternalError("filter", "field %q received an invalid StringMatch", field.Path())
 		}
 	}
 	if binding.customPredicate != nil {
 		factory, err := binding.customPredicate(node.Operator(), value)
 		if err != nil {
-			return nil, invalidFilterError("field %q custom predicate: %v", field.Path(), err)
+			return nil, corecrud.InvalidFilter("filter", "field %q custom predicate: %v", field.Path(), err)
 		}
 		if factory == nil {
-			return nil, internalAdapterError("filter", "field %q custom predicate returned nil", field.Path())
+			return nil, corecrud.InternalError("filter", "field %q custom predicate returned nil", field.Path())
 		}
 		return factory, nil
 	}
 
 	argument, err := binding.filterArgument(value)
 	if err != nil {
-		return nil, invalidFilterError("field %q: %v", field.Path(), err)
+		return nil, corecrud.InvalidFilter("filter", "field %q: %v", field.Path(), err)
 	}
 	if node.Kind() == corecrud.FilterNodeHas {
 		if binding.kind != bindingJSONPath {
-			return nil, invalidFilterError("field %q has requires JSONPath or Custom binding", field.Path())
+			return nil, corecrud.InvalidFilter("filter", "field %q has requires JSONPath or Custom binding", field.Path())
 		}
 		return func(*sql.Selector) *sql.Predicate {
 			return sqljson.ValueContains(binding.column, argument, binding.jsonOptions()...)
@@ -132,7 +125,7 @@ func (fields *ListFields[PO]) resolveFieldPredicate(node corecrud.FilterNode) (S
 			return binding.resolveStringPredicate(node.Operator(), stringMatch.Kind(), literal)
 		}
 		if stringMatch.Kind() != corecrud.StringMatchExact {
-			return nil, internalAdapterError(
+			return nil, corecrud.InternalError(
 				"filter",
 				"field %q converter returned %T for StringMatch kind %d",
 				field.Path(), argument, stringMatch.Kind(),
@@ -142,7 +135,7 @@ func (fields *ListFields[PO]) resolveFieldPredicate(node corecrud.FilterNode) (S
 	switch binding.kind {
 	case bindingColumn:
 		return func(selector *sql.Selector) *sql.Predicate {
-			predicate, _ := columnComparison(selector.C(binding.column), node.Operator(), argument, false)
+			predicate, _ := columnComparison(selector.C(binding.column), node.Operator(), argument, binding.storageBinaryString)
 			return predicate
 		}, nil
 	case bindingJSONPath:
@@ -152,7 +145,7 @@ func (fields *ListFields[PO]) resolveFieldPredicate(node corecrud.FilterNode) (S
 		}
 		return func(*sql.Selector) *sql.Predicate { return predicate }, nil
 	default:
-		return nil, internalAdapterError("filter", "field %q custom binding has no predicate", field.Path())
+		return nil, corecrud.InternalError("filter", "field %q custom binding has no predicate", field.Path())
 	}
 }
 
@@ -201,15 +194,15 @@ func (binding fieldBinding) resolveNullPredicate(
 	value corecrud.FilterValue,
 ) (SelectorPredicate, error) {
 	if operator != corecrud.FilterOperatorEqual && operator != corecrud.FilterOperatorNotEqual {
-		return nil, invalidFilterError("NULL only supports = and !=")
+		return nil, corecrud.InvalidFilter("filter", "NULL only supports = and !=")
 	}
 	if binding.kind == bindingCustom {
 		factory, err := binding.customPredicate(operator, value)
 		if err != nil {
-			return nil, invalidFilterError("custom NULL predicate: %v", err)
+			return nil, corecrud.InvalidFilter("filter", "custom NULL predicate: %v", err)
 		}
 		if factory == nil {
-			return nil, internalAdapterError("filter", "custom NULL predicate returned nil")
+			return nil, corecrud.InternalError("filter", "custom NULL predicate returned nil")
 		}
 		return factory, nil
 	}
@@ -267,7 +260,7 @@ func (binding fieldBinding) resolveStringPredicate(
 		}
 		return func(*sql.Selector) *sql.Predicate { return predicate }, nil
 	default:
-		return nil, internalAdapterError("filter", "string match requires a column or JSONPath binding")
+		return nil, corecrud.InternalError("filter", "string match requires a column or JSONPath binding")
 	}
 }
 
@@ -306,7 +299,7 @@ func stringMatchComparison(
 		return nil, err
 	}
 	if expression == nil {
-		return nil, internalAdapterError("filter", "string SQL expression is nil")
+		return nil, corecrud.InternalError("filter", "string SQL expression is nil")
 	}
 	if kind == corecrud.StringMatchExact {
 		op, err := comparisonOp(operator)
@@ -343,15 +336,15 @@ func stringMatchComparison(
 
 func validateStringMatchComparison(operator corecrud.FilterOperator, kind corecrud.StringMatchKind) error {
 	if kind == corecrud.StringMatchInvalid {
-		return internalAdapterError("filter", "invalid StringMatch kind")
+		return corecrud.InternalError("filter", "invalid StringMatch kind")
 	}
 	if kind != corecrud.StringMatchExact &&
 		operator != corecrud.FilterOperatorEqual && operator != corecrud.FilterOperatorNotEqual {
-		return internalAdapterError("filter", "StringMatch kind %d uses operator %q", kind, operator)
+		return corecrud.InternalError("filter", "StringMatch kind %d uses operator %q", kind, operator)
 	}
 	if kind == corecrud.StringMatchExact {
 		if _, err := comparisonOp(operator); err != nil {
-			return internalAdapterError("filter", "exact StringMatch uses operator %q", operator)
+			return corecrud.InternalError("filter", "exact StringMatch uses operator %q", operator)
 		}
 	}
 	return nil
@@ -422,7 +415,7 @@ func columnComparison(
 	case corecrud.FilterOperatorGreaterEqual:
 		return sql.GTE(column, argument), nil
 	default:
-		return nil, invalidFilterError("operator %q is unsupported by an ordinary column", operator)
+		return nil, corecrud.InvalidFilter("filter", "operator %q is unsupported by an ordinary column", operator)
 	}
 }
 
@@ -470,7 +463,7 @@ func comparisonOp(operator corecrud.FilterOperator) (sql.Op, error) {
 	case corecrud.FilterOperatorGreaterEqual:
 		return sql.OpGTE, nil
 	default:
-		return 0, invalidFilterError("operator %q is unsupported", operator)
+		return 0, corecrud.InvalidFilter("filter", "operator %q is unsupported", operator)
 	}
 }
 
@@ -494,18 +487,6 @@ func jsonComparison(
 	case corecrud.FilterOperatorGreaterEqual:
 		return sqljson.ValueGTE(column, argument, options...), nil
 	default:
-		return nil, invalidFilterError("operator %q is unsupported by JSONPath", operator)
+		return nil, corecrud.InvalidFilter("filter", "operator %q is unsupported by JSONPath", operator)
 	}
-}
-
-func invalidFilterError(format string, args ...any) error {
-	return crudpb.ErrorCrudErrorReasonInvalidFilter("%s", "filter: "+fmt.Sprintf(format, args...))
-}
-
-func internalAdapterError(path, format string, args ...any) error {
-	message := fmt.Sprintf(format, args...)
-	if path != "" {
-		message = path + ": " + message
-	}
-	return crudpb.ErrorCrudErrorReasonInternal("%s", message)
 }

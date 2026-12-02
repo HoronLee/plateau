@@ -4,6 +4,7 @@ import (
 	"strings"
 	"testing"
 
+	iamuserv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
 )
@@ -22,41 +23,18 @@ func TestNewListFieldsBuildsImmutableOrderContract(t *testing.T) {
 		t.Fatalf("NewListFields: %v", err)
 	}
 
-	plan := corecrud.MustBuildResourcePlan[*examplev1.User](examplev1.UserCRUDDescriptor())
-	createTime, ok := plan.Field("create_time")
-	if !ok {
-		t.Fatal("resource plan has no create_time field")
-	}
-	binding, ok := fields.ResolveOrderBinding(createTime)
-	if !ok {
-		t.Fatal("create_time order binding is absent")
-	}
-	if got, want := binding.Key(), "created_at"; got != want {
-		t.Fatalf("binding key = %q, want %q", got, want)
-	}
-	if got, want := binding.LogicalType(), corecrud.LogicalTimestamp; got != want {
-		t.Fatalf("logical type = %q, want %q", got, want)
-	}
-	if got, want := binding.ProfileID(), "proto/timestamp:v1"; got != want {
-		t.Fatalf("profile = %q, want %q", got, want)
-	}
-
-	finalOrder, err := fields.orderAssembler.Resolve(corecrud.OrderExpression{})
+	terms, err := fields.resolveOrder(corecrud.OrderExpression{})
 	if err != nil {
-		t.Fatalf("Resolve default order: %v", err)
+		t.Fatalf("resolveOrder default order: %v", err)
 	}
-	terms := finalOrder.Terms()
 	if got, want := len(terms), 2; got != want {
 		t.Fatalf("final order term count = %d, want %d", got, want)
 	}
-	if got, want := terms[0].Binding().Key(), "created_at"; got != want {
-		t.Fatalf("first term = %q, want %q", got, want)
+	if terms[0].key != "created_at" || terms[0].logicalType != corecrud.LogicalTimestamp || terms[0].profileID != "proto/timestamp:v1" || terms[0].direction != corecrud.OrderDescending {
+		t.Fatalf("first term = %+v", terms[0])
 	}
-	if got, want := terms[0].Direction(), corecrud.OrderDescending; got != want {
-		t.Fatalf("first direction = %v, want %v", got, want)
-	}
-	if got, want := terms[1].Binding().Key(), "id"; got != want {
-		t.Fatalf("cursor term = %q, want %q", got, want)
+	if terms[1].key != "id" {
+		t.Fatalf("cursor term = %+v", terms[1])
 	}
 }
 
@@ -135,6 +113,21 @@ func TestNewListFieldsRejectsInvalidStaticConfiguration(t *testing.T) {
 				CursorKey[complex64]("id", corecrud.OrderAscending),
 			},
 			want: "cursor key Go type complex64 is unsupported",
+		},
+		{
+			name: "WithEnum on non-enum field",
+			options: []ListFieldsOption{
+				Columns(testValidColumn("email", "created_at", "id")),
+				WithEnum(
+					Bind(examplev1.UserFields.Email, "email").Filter(),
+					func(iamuserv1.UserStatus) (string, error) { return "active", nil },
+					func(string) (iamuserv1.UserStatus, error) { return iamuserv1.UserStatus_USER_STATUS_ACTIVE, nil },
+				),
+				Bind(examplev1.UserFields.CreateTime, "created_at").Order(),
+				DefaultOrder(examplev1.UserFields.CreateTime, corecrud.OrderAscending),
+				CursorKey[uint32]("id", corecrud.OrderAscending),
+			},
+			want: "WithEnum requires a protobuf enum field",
 		},
 	}
 

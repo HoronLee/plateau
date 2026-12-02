@@ -5,6 +5,8 @@ import (
 	"strings"
 	"testing"
 
+	"entgo.io/ent"
+	"github.com/Servora-Kit/plateau/crud/mapper/testdata/nestedpb"
 	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
@@ -12,7 +14,7 @@ import (
 func TestClearHelperDefaultsSameNameNullableField(t *testing.T) {
 	t.Parallel()
 
-	helper, err := NewClearHelper[*fakeClearMutation]()
+	helper, err := NewClearHelper()
 	if err != nil {
 		t.Fatalf("NewClearHelper: %v", err)
 	}
@@ -35,14 +37,14 @@ func TestClearHelperDefaultsSameNameNullableField(t *testing.T) {
 	}
 }
 
-func TestClearHelperSupportsRenameAndClearToValue(t *testing.T) {
+func TestClearHelperSupportsRenameValueAndCustom(t *testing.T) {
 	t.Parallel()
 
 	helper, err := NewClearHelper(
-		RenameClear[*fakeClearMutation](examplev1.UserFields.Email, "contact_email"),
-		ClearToValue(examplev1.UserFields.DisplayName, func(mutation *fakeClearMutation) error {
-			mutation.displayName = ""
-			mutation.displayNameSet = true
+		RenameClear(examplev1.UserFields.Email, "contact_email"),
+		ClearValue(examplev1.UserFields.DisplayName, ""),
+		ClearCustom(examplev1.UserFields.Nickname, func(mutation *fakeClearMutation) error {
+			mutation.customCalled = true
 			return nil
 		}),
 	)
@@ -51,22 +53,39 @@ func TestClearHelperSupportsRenameAndClearToValue(t *testing.T) {
 	}
 	mutation := newFakeClearMutation("contact_email")
 	resource := &examplev1.User{}
-	mask := &fieldmaskpb.FieldMask{Paths: []string{"email", "display_name"}}
+	mask := &fieldmaskpb.FieldMask{Paths: []string{"email", "display_name", "nickname"}}
 	if err := helper.Apply(resource, mask, mutation); err != nil {
 		t.Fatalf("Apply: %v", err)
 	}
 	if got, want := strings.Join(mutation.cleared, ","), "contact_email"; got != want {
 		t.Fatalf("cleared = %q, want %q", got, want)
 	}
-	if !mutation.displayNameSet || mutation.displayName != "" {
-		t.Fatalf("display_name clear-to-value was not applied: %#v", mutation)
+	if got, ok := mutation.fields["display_name"]; !ok || got != "" {
+		t.Fatalf("display_name ClearValue was not applied: %#v", mutation.fields)
+	}
+	if !mutation.customCalled {
+		t.Fatal("ClearCustom was not invoked")
+	}
+
+	nestedHelper, err := NewClearHelper(
+		RenameClearValue(nestedpb.AccountUpdateFields.ProfileBio, "bio_col", ""),
+	)
+	if err != nil {
+		t.Fatalf("NewClearHelper nested: %v", err)
+	}
+	nestedMutation := newFakeClearMutation()
+	if err := nestedHelper.Apply(&nestedpb.Account{}, &fieldmaskpb.FieldMask{Paths: []string{"profile.bio"}}, nestedMutation); err != nil {
+		t.Fatalf("Apply nested RenameClearValue: %v", err)
+	}
+	if got, ok := nestedMutation.fields["bio_col"]; !ok || got != "" {
+		t.Fatalf("nested RenameClearValue not applied: %#v", nestedMutation.fields)
 	}
 }
 
 func TestClearHelperFailsBeforeSaveWhenClearIsUnsupported(t *testing.T) {
 	t.Parallel()
 
-	helper, err := NewClearHelper[*fakeClearMutation]()
+	helper, err := NewClearHelper()
 	if err != nil {
 		t.Fatalf("NewClearHelper: %v", err)
 	}
@@ -75,15 +94,15 @@ func TestClearHelperFailsBeforeSaveWhenClearIsUnsupported(t *testing.T) {
 	if err == nil || !strings.Contains(err.Error(), "same-name Ent field") {
 		t.Fatalf("Apply error = %v, want unsupported same-name clear", err)
 	}
-	if mutation.saved {
-		t.Fatal("mutation was saved after Clear failure")
+	if _, err := NewClearHelper(ClearValue(nestedpb.AccountUpdateFields.ProfileBio, "")); err == nil {
+		t.Fatal("ClearValue accepted nested path without RenameClearValue")
 	}
 }
 
 func TestClearHelperRejectsUnnormalizedOrPresenceLessMask(t *testing.T) {
 	t.Parallel()
 
-	helper, err := NewClearHelper[*fakeClearMutation]()
+	helper, err := NewClearHelper()
 	if err != nil {
 		t.Fatalf("NewClearHelper: %v", err)
 	}
@@ -106,11 +125,10 @@ func TestClearHelperRejectsUnnormalizedOrPresenceLessMask(t *testing.T) {
 }
 
 type fakeClearMutation struct {
-	clearable      map[string]struct{}
-	cleared        []string
-	displayName    string
-	displayNameSet bool
-	saved          bool
+	clearable    map[string]struct{}
+	cleared      []string
+	fields       map[string]ent.Value
+	customCalled bool
 }
 
 func newFakeClearMutation(clearable ...string) *fakeClearMutation {
@@ -118,7 +136,10 @@ func newFakeClearMutation(clearable ...string) *fakeClearMutation {
 	for _, field := range clearable {
 		fields[field] = struct{}{}
 	}
-	return &fakeClearMutation{clearable: fields}
+	return &fakeClearMutation{
+		clearable: fields,
+		fields:    make(map[string]ent.Value),
+	}
 }
 
 func (mutation *fakeClearMutation) ClearField(field string) error {
@@ -126,5 +147,10 @@ func (mutation *fakeClearMutation) ClearField(field string) error {
 		return fmt.Errorf("unknown nullable field %s", field)
 	}
 	mutation.cleared = append(mutation.cleared, field)
+	return nil
+}
+
+func (mutation *fakeClearMutation) SetField(field string, value ent.Value) error {
+	mutation.fields[field] = value
 	return nil
 }

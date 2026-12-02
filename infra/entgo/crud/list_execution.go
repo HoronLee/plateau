@@ -5,6 +5,7 @@ import (
 	"fmt"
 	"math"
 	"reflect"
+	"slices"
 	"time"
 
 	"entgo.io/ent"
@@ -17,7 +18,7 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-const cursorAliasPrefix = "__servora_cursor_"
+const cursorAliasPrefix = "__plateau_cursor_"
 
 // EntListQuery is the generated Ent query surface required by List.
 // Generated schemas must enable Ent's sql/modifier feature.
@@ -30,13 +31,12 @@ type EntListQuery[PO any, Self any, Selection any] interface {
 	Count(context.Context) (int, error)
 }
 
-// ResolvedListQuery contains one request's validated backend binding and token context.
-// It is produced and consumed inside List; no public Resolve-to-List workflow is exposed.
-type ResolvedListQuery struct {
+type resolvedListQuery struct {
 	filter      SelectorPredicate
-	order       corecrud.FinalOrder
+	order       []orderTerm
 	fingerprint [32]byte
 	cursor      []corecrud.CursorValue
+	cursorArgs  []any
 }
 
 // List resolves one backend-neutral query and executes it on the supplied Ent builder.
@@ -47,25 +47,12 @@ func List[PO any, Selection any, Q EntListQuery[PO, Q, Selection]](
 	fields *ListFields[PO],
 	scopeFingerprint []byte,
 ) (corecrud.ListResult[PO], error) {
-	if ctx == nil {
-		return corecrud.ListResult[PO]{}, internalAdapterError("list", "context is nil")
-	}
-	if isNilGeneric(builder) {
-		return corecrud.ListResult[PO]{}, internalAdapterError("list", "Ent query builder is nil")
-	}
-	if fields == nil {
-		return corecrud.ListResult[PO]{}, internalAdapterError("list", "ListFields is nil")
-	}
-
 	resolved, err := fields.resolveList(query, scopeFingerprint)
 	if err != nil {
 		return corecrud.ListResult[PO]{}, err
 	}
 	countBuilder := builder.Clone()
 	pageBuilder := builder.Clone()
-	if isNilGeneric(countBuilder) || isNilGeneric(pageBuilder) {
-		return corecrud.ListResult[PO]{}, internalAdapterError("list", "Ent query Clone returned nil")
-	}
 
 	applyFilter := func(selector *sql.Selector) {
 		if resolved.filter != nil {
@@ -83,13 +70,13 @@ func List[PO any, Selection any, Q EntListQuery[PO, Q, Selection]](
 		totalSize = &value
 	}
 
-	if query.Skip() > int64(maxInt()) {
-		return corecrud.ListResult[PO]{}, invalidFieldValueError("skip exceeds platform int range")
+	if query.Skip() > int64(math.MaxInt) {
+		return corecrud.ListResult[PO]{}, corecrud.InvalidFieldValue("skip", "exceeds platform int range")
 	}
 	pageBuilder.Modify(func(selector *sql.Selector) {
 		applyFilter(selector)
 		if len(resolved.cursor) != 0 {
-			selector.Where(fields.keysetPredicate(selector, resolved.order, resolved.cursor))
+			selector.Where(fields.keysetPredicate(selector, resolved.order, resolved.cursor, resolved.cursorArgs))
 		}
 		fields.applyOrder(selector, resolved.order)
 		fields.appendCursorSelects(selector, resolved.order)
@@ -123,32 +110,84 @@ func List[PO any, Selection any, Q EntListQuery[PO, Q, Selection]](
 func (fields *ListFields[PO]) resolveList(
 	query corecrud.ListQuery,
 	scopeFingerprint []byte,
-) (ResolvedListQuery, error) {
+) (resolvedListQuery, error) {
 	filter, err := fields.resolveFilter(query.Filter())
 	if err != nil {
-		return ResolvedListQuery{}, err
+		return resolvedListQuery{}, err
 	}
-	order, err := fields.orderAssembler.Resolve(query.OrderBy())
+	order, err := fields.resolveOrder(query.OrderBy())
 	if err != nil {
-		return ResolvedListQuery{}, err
+		return resolvedListQuery{}, err
 	}
-	fingerprint := corecrud.ComputeContextFingerprint(corecrud.ContextFingerprintInput{
-		ResourceType: query.ResourceType(), Collection: query.Collection(), Filter: query.Filter(),
-		Order: order, ScopeFingerprint: append([]byte(nil), scopeFingerprint...),
-	})
-	var cursor []corecrud.CursorValue
-	if payload := query.PageTokenPayload(); payload != nil {
-		cursor, err = corecrud.ValidatePageTokenPayload(payload, fingerprint, order)
-		if err != nil {
-			return ResolvedListQuery{}, err
+	fingerprintTerms := make([]corecrud.FingerprintOrderTerm, len(order))
+	specs := make([]corecrud.CursorSpec, len(order))
+	for index, term := range order {
+		fingerprintTerms[index] = corecrud.FingerprintOrderTerm{
+			Key:         term.key,
+			FieldPath:   term.fieldPath,
+			ProfileID:   term.profileID,
+			LogicalType: term.logicalType,
+			Direction:   term.direction,
+			Nullable:    term.nullable,
+		}
+		specs[index] = corecrud.CursorSpec{
+			Key:         term.key,
+			LogicalType: term.logicalType,
+			Nullable:    term.nullable,
 		}
 	}
-	return ResolvedListQuery{filter: filter, order: order, fingerprint: fingerprint, cursor: cursor}, nil
+	fingerprint := corecrud.ComputeContextFingerprint(corecrud.ContextFingerprintInput{
+		ResourceType:     query.ResourceType(),
+		Collection:       query.Collection(),
+		Filter:           query.Filter().String(),
+		Order:            fingerprintTerms,
+		ScopeFingerprint: slices.Clone(scopeFingerprint),
+	})
+	var (
+		cursor     []corecrud.CursorValue
+		cursorArgs []any
+	)
+	if payload := query.PageTokenPayload(); payload != nil {
+		cursor, err = corecrud.ValidatePageTokenPayload(payload, fingerprint, specs)
+		if err != nil {
+			return resolvedListQuery{}, err
+		}
+		cursorArgs = make([]any, len(cursor))
+		for index, term := range order {
+			source := fields.orderSources[term.key]
+			arg, convErr := source.cursorSQLArgument(cursor[index])
+			if convErr != nil {
+				return resolvedListQuery{}, corecrud.InvalidPageToken("page_token", "cursor[%d]: %v", index, convErr)
+			}
+			cursorArgs[index] = arg
+		}
+	}
+	return resolvedListQuery{
+		filter:      filter,
+		order:       order,
+		fingerprint: fingerprint,
+		cursor:      cursor,
+		cursorArgs:  cursorArgs,
+	}, nil
 }
 
-func (fields *ListFields[PO]) applyOrder(selector *sql.Selector, order corecrud.FinalOrder) {
-	for _, term := range order.Terms() {
-		source := fields.orderSources[term.Binding().Key()]
+func (source fieldBinding) useBinaryStringOrder() bool {
+	return source.logicalType == corecrud.LogicalString || source.storageBinaryString
+}
+
+func (source fieldBinding) cursorSQLArgument(cursor corecrud.CursorValue) (any, error) {
+	if cursor.IsNull() {
+		return nil, nil
+	}
+	if source.cursorSQLConverter != nil {
+		return source.cursorSQLConverter(cursor)
+	}
+	return cursorArgument(cursor), nil
+}
+
+func (fields *ListFields[PO]) applyOrder(selector *sql.Selector, order []orderTerm) {
+	for _, term := range order {
+		source := fields.orderSources[term.key]
 		if source.nullable {
 			selector.OrderExprFunc(func(builder *sql.Builder) {
 				builder.WriteString("CASE WHEN ")
@@ -156,19 +195,19 @@ func (fields *ListFields[PO]) applyOrder(selector *sql.Selector, order corecrud.
 				builder.WriteString(" IS NULL THEN 1 ELSE 0 END")
 			})
 		}
-		fields.orderByValue(selector, term, source)
+		fields.orderByValue(selector, term.direction, source)
 	}
 }
 
 func (fields *ListFields[PO]) orderByValue(
 	selector *sql.Selector,
-	term corecrud.FinalOrderTerm,
+	direction corecrud.OrderDirection,
 	source fieldBinding,
 ) {
-	direction := term.Direction()
-	if source.customOrder != nil || source.logicalType == corecrud.LogicalString {
+	binaryString := source.useBinaryStringOrder()
+	if source.customOrder != nil || binaryString {
 		selector.OrderExprFunc(func(builder *sql.Builder) {
-			if source.logicalType == corecrud.LogicalString {
+			if binaryString {
 				fields.writeBinaryOrderExpression(builder, selector, source)
 			} else {
 				fields.writeOrderExpression(builder, selector, source)
@@ -187,9 +226,9 @@ func (fields *ListFields[PO]) orderByValue(
 	}
 }
 
-func (fields *ListFields[PO]) appendCursorSelects(selector *sql.Selector, order corecrud.FinalOrder) {
-	for index, term := range order.Terms() {
-		source := fields.orderSources[term.Binding().Key()]
+func (fields *ListFields[PO]) appendCursorSelects(selector *sql.Selector, order []orderTerm) {
+	for index, term := range order {
+		source := fields.orderSources[term.key]
 		if source.customOrder != nil {
 			selector.AppendSelectExprAs(source.customOrder(selector), cursorAlias(index))
 		} else {
@@ -200,23 +239,23 @@ func (fields *ListFields[PO]) appendCursorSelects(selector *sql.Selector, order 
 
 func (fields *ListFields[PO]) keysetPredicate(
 	selector *sql.Selector,
-	order corecrud.FinalOrder,
+	order []orderTerm,
 	cursor []corecrud.CursorValue,
+	cursorArgs []any,
 ) *sql.Predicate {
-	terms := order.Terms()
-	alternatives := make([]*sql.Predicate, 0, len(terms))
-	for index, term := range terms {
+	alternatives := make([]*sql.Predicate, 0, len(order))
+	for index, term := range order {
 		conjunction := make([]*sql.Predicate, 0, index+1)
 		for prefix := range index {
 			conjunction = append(conjunction, fields.cursorComparison(
-				selector, terms[prefix], cursor[prefix], corecrud.FilterOperatorEqual,
+				selector, order[prefix], cursor[prefix], cursorArgs[prefix], corecrud.FilterOperatorEqual,
 			))
 		}
 		operator := corecrud.FilterOperatorGreater
-		if term.Direction() == corecrud.OrderDescending {
+		if term.direction == corecrud.OrderDescending {
 			operator = corecrud.FilterOperatorLess
 		}
-		conjunction = append(conjunction, fields.cursorComparison(selector, term, cursor[index], operator))
+		conjunction = append(conjunction, fields.cursorComparison(selector, term, cursor[index], cursorArgs[index], operator))
 		alternatives = append(alternatives, sql.And(conjunction...))
 	}
 	return sql.Or(alternatives...)
@@ -224,13 +263,14 @@ func (fields *ListFields[PO]) keysetPredicate(
 
 func (fields *ListFields[PO]) cursorComparison(
 	selector *sql.Selector,
-	term corecrud.FinalOrderTerm,
+	term orderTerm,
 	cursor corecrud.CursorValue,
+	argument any,
 	operator corecrud.FilterOperator,
 ) *sql.Predicate {
-	source := fields.orderSources[term.Binding().Key()]
+	source := fields.orderSources[term.key]
 	if !source.nullable {
-		return fields.orderValueComparison(selector, source, operator, cursorArgument(cursor))
+		return fields.orderValueComparison(selector, source, operator, argument)
 	}
 	if operator == corecrud.FilterOperatorEqual {
 		if cursor.IsNull() {
@@ -238,7 +278,7 @@ func (fields *ListFields[PO]) cursorComparison(
 		}
 		return sql.And(
 			fields.orderValueNullPredicate(selector, source, false),
-			fields.orderValueComparison(selector, source, corecrud.FilterOperatorEqual, cursorArgument(cursor)),
+			fields.orderValueComparison(selector, source, corecrud.FilterOperatorEqual, argument),
 		)
 	}
 	if cursor.IsNull() {
@@ -248,7 +288,7 @@ func (fields *ListFields[PO]) cursorComparison(
 		fields.orderValueNullPredicate(selector, source, true),
 		sql.And(
 			fields.orderValueNullPredicate(selector, source, false),
-			fields.orderValueComparison(selector, source, operator, cursorArgument(cursor)),
+			fields.orderValueComparison(selector, source, operator, argument),
 		),
 	)
 }
@@ -259,16 +299,14 @@ func (fields *ListFields[PO]) orderValueComparison(
 	operator corecrud.FilterOperator,
 	argument any,
 ) *sql.Predicate {
+	binaryString := source.useBinaryStringOrder()
 	if source.customOrder == nil {
-		predicate, _ := columnComparison(
-			selector.C(source.column), operator, argument,
-			source.logicalType == corecrud.LogicalString,
-		)
+		predicate, _ := columnComparison(selector.C(source.column), operator, argument, binaryString)
 		return predicate
 	}
 	op, _ := comparisonOp(operator)
 	return sql.P(func(builder *sql.Builder) {
-		if source.logicalType == corecrud.LogicalString {
+		if binaryString {
 			fields.writeBinaryOrderExpression(builder, selector, source)
 		} else {
 			fields.writeOrderExpression(builder, selector, source)
@@ -329,14 +367,13 @@ func (fields *ListFields[PO]) writeBinaryOrderExpression(
 	}
 }
 
-func (fields *ListFields[PO]) extractCursor(item PO, order corecrud.FinalOrder) ([]*crudpb.CursorValue, error) {
-	terms := order.Terms()
-	cursor := make([]*crudpb.CursorValue, len(terms))
+func (fields *ListFields[PO]) extractCursor(item PO, order []orderTerm) ([]*crudpb.CursorValue, error) {
+	cursor := make([]*crudpb.CursorValue, len(order))
 	var reader interface {
 		Value(string) (ent.Value, error)
 	}
-	for index, term := range terms {
-		source := fields.orderSources[term.Binding().Key()]
+	for index, term := range order {
+		source := fields.orderSources[term.key]
 		var (
 			raw any
 			err error
@@ -349,18 +386,18 @@ func (fields *ListFields[PO]) extractCursor(item PO, order corecrud.FinalOrder) 
 				reader, ok = any(item).(interface {
 					Value(string) (ent.Value, error)
 				})
-				if !ok || isNilGeneric(item) {
-					return nil, internalAdapterError("page_token", "result type %T does not expose Ent Value(name)", item)
+				if !ok {
+					return nil, corecrud.InternalError("page_token", "result type %T does not expose Ent Value(name)", item)
 				}
 			}
 			raw, err = reader.Value(cursorAlias(index))
 		}
 		if err != nil {
-			return nil, internalAdapterError("page_token", "read cursor[%d]: %v", index, err)
+			return nil, corecrud.InternalError("page_token", "read cursor[%d]: %v", index, err)
 		}
-		cursor[index], err = encodeCursorValue(raw, source, term.Binding().Nullable())
+		cursor[index], err = encodeCursorValue(raw, source, term.nullable)
 		if err != nil {
-			return nil, internalAdapterError("page_token", "encode cursor[%d]: %v", index, err)
+			return nil, corecrud.InternalError("page_token", "encode cursor[%d]: %v", index, err)
 		}
 	}
 	return cursor, nil
@@ -429,7 +466,7 @@ func encodeCursorValue(raw any, source fieldBinding, nullable bool) (*crudpb.Cur
 		if !ok {
 			return nil, fmt.Errorf("value %T is not []byte", raw)
 		}
-		return &crudpb.CursorValue{Value: &crudpb.CursorValue_BytesValue{BytesValue: append([]byte(nil), value...)}}, nil
+		return &crudpb.CursorValue{Value: &crudpb.CursorValue_BytesValue{BytesValue: slices.Clone(value)}}, nil
 	case corecrud.LogicalTimestamp:
 		value, ok := raw.(time.Time)
 		if !ok {
@@ -447,7 +484,6 @@ func encodeCursorValue(raw any, source fieldBinding, nullable bool) (*crudpb.Cur
 			Value:                  &crudpb.CursorValue_TimestampValue{TimestampValue: timestamp},
 			TimestampOffsetSeconds: int32(offset),
 		}, nil
-
 	case corecrud.LogicalDuration:
 		value, ok := raw.(time.Duration)
 		if !ok {
@@ -556,20 +592,4 @@ func asFloat64(value any) (float64, error) {
 	default:
 		return 0, fmt.Errorf("value %T is not floating-point", value)
 	}
-}
-
-func isNilGeneric[T any](value T) bool {
-	reflected := reflect.ValueOf(value)
-	switch reflected.Kind() {
-	case reflect.Chan, reflect.Func, reflect.Interface, reflect.Map, reflect.Pointer, reflect.Slice:
-		return reflected.IsNil()
-	default:
-		return false
-	}
-}
-
-func maxInt() int { return int(^uint(0) >> 1) }
-
-func invalidFieldValueError(format string, args ...any) error {
-	return crudpb.ErrorCrudErrorReasonInvalidFieldValue("%s", "skip: "+fmt.Sprintf(format, args...))
 }

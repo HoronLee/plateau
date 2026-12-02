@@ -3,23 +3,22 @@ package crud
 import (
 	"errors"
 	"fmt"
-	"go.einride.tech/aip/filtering"
-	annotations "google.golang.org/genproto/googleapis/api/annotations"
-	exprpb "google.golang.org/genproto/googleapis/api/expr/v1alpha1"
-	"google.golang.org/protobuf/reflect/protoreflect"
-	"google.golang.org/protobuf/types/dynamicpb"
-	"google.golang.org/protobuf/types/known/durationpb"
 	"io"
 	"math"
 	"slices"
 	"strconv"
 	"strings"
 	"time"
+
+	"go.einride.tech/aip/filtering"
+	exprpb "google.golang.org/genproto/googleapis/api/expr/v1alpha1"
+	"google.golang.org/protobuf/reflect/protoreflect"
+	"google.golang.org/protobuf/types/known/durationpb"
 )
 
 const (
-	largeIntFunction  = "__servora_int64"
-	largeUintFunction = "__servora_uint64"
+	largeIntFunction  = "__plateau_int64"
+	largeUintFunction = "__plateau_uint64"
 )
 
 // FilterNodeKind identifies one immutable filter AST node.
@@ -87,6 +86,8 @@ type FilterExpression struct {
 	depth      int
 	orTerms    int
 }
+
+// FilterNode represents one logical or comparison node in a FilterExpression.
 type FilterNode struct {
 	kind     FilterNodeKind
 	operator FilterOperator
@@ -137,11 +138,11 @@ func (f FilterExpression) NodeCount() int { return f.nodeCount }
 // Depth returns the maximum AST depth.
 func (f FilterExpression) Depth() int { return f.depth }
 
-// Kind returns the node kind.
-func (n FilterNode) Kind() FilterNodeKind { return n.kind }
-
 // ORTerms returns the total number of alternatives in OR expressions.
 func (f FilterExpression) ORTerms() int { return f.orTerms }
+
+// Kind returns the node kind.
+func (n FilterNode) Kind() FilterNodeKind { return n.kind }
 
 // Operator returns the comparison or has operator.
 func (n FilterNode) Operator() FilterOperator { return n.operator }
@@ -206,11 +207,46 @@ func (v FilterValue) DurationValue() (*durationpb.Duration, bool) {
 	return v.duration.proto(), true
 }
 
-type filterResource interface {
-	ResourceType() string
-	Descriptor() protoreflect.MessageDescriptor
+// OrderDirection identifies ascending or descending sort order.
+type OrderDirection uint8
+
+const (
+	OrderAscending OrderDirection = iota
+	OrderDescending
+)
+
+// OrderExpression is an immutable normalized client order_by expression.
+type OrderExpression struct {
+	terms      []OrderTerm
+	normalized string
+}
+
+// OrderTerm is one descriptor-resolved order expression term.
+type OrderTerm struct {
+	field     FieldPlan
+	direction OrderDirection
+}
+
+// Empty reports whether the client omitted order_by.
+func (order OrderExpression) Empty() bool { return len(order.terms) == 0 }
+
+// String returns canonical AIP-132 text. Ascending directions are omitted.
+func (order OrderExpression) String() string { return order.normalized }
+
+// TermCount returns the number of client order terms.
+func (order OrderExpression) TermCount() int { return len(order.terms) }
+
+// Terms returns a copy of the client order terms.
+func (order OrderExpression) Terms() []OrderTerm { return slices.Clone(order.terms) }
+
+// Field returns the resource field referenced by this term.
+func (term OrderTerm) Field() FieldPlan { return term.field }
+
+// Direction returns the term direction.
+func (term OrderTerm) Direction() OrderDirection { return term.direction }
+
+type querySchema interface {
 	Field(string) (FieldPlan, bool)
-	QueryablePaths() []string
 }
 
 type integerLiteralReplacement struct {
@@ -219,23 +255,42 @@ type integerLiteralReplacement struct {
 	value string
 }
 
-func normalizeLargeIntegerLiterals(value string) (string, error) {
+func lexAndNormalizeFilter(value string) (string, int, error) {
 	var lexer filtering.Lexer
 	lexer.Init(value)
 	tokens := make([]filtering.Token, 0, 16)
+	currentDepth, maxDepth := 0, 0
 	for {
 		token, err := lexer.Lex()
 		if errors.Is(err, io.EOF) {
 			break
 		}
 		if err != nil {
-			return "", fmt.Errorf("lex: %w", err)
+			return "", 0, fmt.Errorf("lex: %w", err)
+		}
+		switch token.Type {
+		case filtering.TokenTypeLeftParen:
+			currentDepth++
+			maxDepth = max(maxDepth, currentDepth)
+		case filtering.TokenTypeRightParen:
+			currentDepth--
+			if currentDepth < 0 {
+				return "", 0, fmt.Errorf("unexpected closing parenthesis")
+			}
+		case filtering.TokenTypeText:
+			if token.Value == largeIntFunction || token.Value == largeUintFunction {
+				return "", 0, fmt.Errorf("function %q is not supported", token.Value)
+			}
 		}
 		tokens = append(tokens, token)
-		if token.Type == filtering.TokenTypeText && (token.Value == largeIntFunction || token.Value == largeUintFunction) {
-			return "", fmt.Errorf("function %q is not supported", token.Value)
-		}
 	}
+	if currentDepth != 0 {
+		return "", 0, fmt.Errorf("unclosed parenthesis")
+	}
+	if maxDepth > filterMaxDepth {
+		return "", maxDepth, fmt.Errorf("depth limit %d exceeded", filterMaxDepth)
+	}
+
 	replacements := make([]integerLiteralReplacement, 0, 1)
 	for index, token := range tokens {
 		if token.Type != filtering.TokenTypeNumber && token.Type != filtering.TokenTypeHexNumber {
@@ -249,7 +304,7 @@ func normalizeLargeIntegerLiterals(value string) (string, error) {
 			continue
 		}
 		if err != nil {
-			if numberError, ok := err.(*strconv.NumError); !ok || numberError.Err != strconv.ErrRange {
+			if numberError, ok := errors.AsType[*strconv.NumError](err); !ok || numberError.Err != strconv.ErrRange {
 				continue
 			}
 		}
@@ -269,7 +324,7 @@ func normalizeLargeIntegerLiterals(value string) (string, error) {
 		})
 	}
 	if len(replacements) == 0 {
-		return value, nil
+		return value, maxDepth, nil
 	}
 	var result strings.Builder
 	result.Grow(len(value) + len(replacements)*16)
@@ -280,7 +335,7 @@ func normalizeLargeIntegerLiterals(value string) (string, error) {
 		position = replacement.end
 	}
 	result.WriteString(value[position:])
-	return result.String(), nil
+	return result.String(), maxDepth, nil
 }
 
 func nextSignificantToken(tokens []filtering.Token, index int) filtering.Token {
@@ -291,12 +346,13 @@ func nextSignificantToken(tokens []filtering.Token, index int) filtering.Token {
 	}
 	return filtering.Token{}
 }
-func parseFilter(value string, resource filterResource, syntacticDepth int) (FilterExpression, error) {
+
+func parseFilter(value string, resource querySchema) (FilterExpression, error) {
 	value = strings.TrimSpace(value)
 	if value == "" {
 		return FilterExpression{}, nil
 	}
-	parseValue, err := normalizeLargeIntegerLiterals(value)
+	parseValue, syntacticDepth, err := lexAndNormalizeFilter(value)
 	if err != nil {
 		return FilterExpression{}, err
 	}
@@ -306,9 +362,6 @@ func parseFilter(value string, resource filterResource, syntacticDepth int) (Fil
 	parsed, err := parser.Parse()
 	if err != nil {
 		return FilterExpression{}, fmt.Errorf("parse: %w", err)
-	}
-	if err := checkFilterExpression(parsed, resource); err != nil {
-		return FilterExpression{}, err
 	}
 	root, err := convertFilterNode(parsed.GetExpr(), resource)
 	if err != nil {
@@ -324,50 +377,7 @@ func parseFilter(value string, resource filterResource, syntacticDepth int) (Fil
 	}, nil
 }
 
-func checkFilterExpression(parsed *exprpb.ParsedExpr, resource filterResource) error {
-	options := []filtering.DeclarationOption{filtering.DeclareStandardFunctions()}
-	options = append(options, filtering.DeclareProtoMessageIdents(
-		dynamicpb.NewMessage(resource.Descriptor()),
-		filtering.WithFilterableFields(resource.QueryablePaths()...),
-	)...)
-	declarations, err := filtering.NewDeclarations(options...)
-	if err != nil {
-		return fmt.Errorf("declare fields: %w", err)
-	}
-	if requiresManualFilterCheck(parsed.GetExpr()) {
-		return nil
-	}
-	var checker filtering.Checker
-	checker.Init(parsed.GetExpr(), parsed.GetSourceInfo(), declarations)
-	if _, err := checker.Check(); err != nil {
-		return fmt.Errorf("type check: %w", err)
-	}
-	return nil
-}
-
-func requiresManualFilterCheck(expression *exprpb.Expr) bool {
-	if identifier := expression.GetIdentExpr(); identifier != nil {
-		switch identifier.GetName() {
-		case "null", "true", "false":
-			return true
-		}
-	}
-	if selection := expression.GetSelectExpr(); selection != nil && requiresManualFilterCheck(selection.GetOperand()) {
-		return true
-	}
-	call := expression.GetCallExpr()
-	if call.GetFunction() == filtering.FunctionHas || call.GetFunction() == largeIntFunction || call.GetFunction() == largeUintFunction {
-		return true
-	}
-	for _, argument := range call.GetArgs() {
-		if requiresManualFilterCheck(argument) {
-			return true
-		}
-	}
-	return false
-}
-
-func convertFilterNode(expression *exprpb.Expr, resource filterResource) (FilterNode, error) {
+func convertFilterNode(expression *exprpb.Expr, resource querySchema) (FilterNode, error) {
 	call := expression.GetCallExpr()
 	if call == nil {
 		return FilterNode{}, fmt.Errorf("bare literals and field references are not supported")
@@ -404,7 +414,7 @@ func convertFilterNode(expression *exprpb.Expr, resource filterResource) (Filter
 	}
 }
 
-func convertComparison(call *exprpb.Expr_Call, resource filterResource) (FilterNode, error) {
+func convertComparison(call *exprpb.Expr_Call, resource querySchema) (FilterNode, error) {
 	if len(call.GetArgs()) != 2 {
 		return FilterNode{}, fmt.Errorf("operator %s requires two operands", call.GetFunction())
 	}
@@ -426,7 +436,7 @@ func convertComparison(call *exprpb.Expr_Call, resource filterResource) (FilterN
 	return FilterNode{kind: FilterNodeComparison, operator: operator, field: field, value: literal}, nil
 }
 
-func convertHas(call *exprpb.Expr_Call, resource filterResource) (FilterNode, error) {
+func convertHas(call *exprpb.Expr_Call, resource querySchema) (FilterNode, error) {
 	if len(call.GetArgs()) != 2 {
 		return FilterNode{}, fmt.Errorf("operator : requires two operands")
 	}
@@ -460,13 +470,13 @@ func convertHas(call *exprpb.Expr_Call, resource filterResource) (FilterNode, er
 	return FilterNode{kind: FilterNodeHas, operator: FilterOperatorHas, field: field, value: literal}, nil
 }
 
-func resolveFilterField(expression *exprpb.Expr, resource filterResource) (FieldPlan, error) {
+func resolveFilterField(expression *exprpb.Expr, resource querySchema) (FieldPlan, error) {
 	path, ok := filterFieldPath(expression)
 	if !ok {
 		return FieldPlan{}, fmt.Errorf("left operand must be a resource field path")
 	}
 	field, ok := resource.Field(path)
-	if !ok || field.HasBehavior(annotations.FieldBehavior_IDENTIFIER) || field.HasBehavior(annotations.FieldBehavior_INPUT_ONLY) {
+	if !ok || !field.queryable {
 		return FieldPlan{}, fmt.Errorf("field %q is not queryable", path)
 	}
 	return field, nil
@@ -863,35 +873,6 @@ func filterStats(node FilterNode) (count, depth int) {
 	return count, depth
 }
 
-func filterParenthesisDepth(value string) (int, error) {
-	var lexer filtering.Lexer
-	lexer.Init(value)
-	current, maximum := 0, 0
-	for {
-		token, err := lexer.Lex()
-		if errors.Is(err, io.EOF) {
-			break
-		}
-		if err != nil {
-			return 0, fmt.Errorf("lex: %w", err)
-		}
-		switch token.Type {
-		case filtering.TokenTypeLeftParen:
-			current++
-			maximum = max(maximum, current)
-		case filtering.TokenTypeRightParen:
-			current--
-			if current < 0 {
-				return 0, fmt.Errorf("unexpected closing parenthesis")
-			}
-		}
-	}
-	if current != 0 {
-		return 0, fmt.Errorf("unclosed parenthesis")
-	}
-	return maximum, nil
-}
-
 func filterORTerms(node FilterNode) int {
 	if node.kind == FilterNodeOr {
 		return countORLeaves(node)
@@ -1002,4 +983,75 @@ func formatProtoDuration(value durationScalar) string {
 		return prefix + strconv.FormatInt(seconds, 10) + "s"
 	}
 	return fmt.Sprintf("%s%d.%09ds", prefix, seconds, nanos)
+}
+
+func parseOrderBy(value string, resource querySchema) (OrderExpression, error) {
+	value = strings.TrimSpace(value)
+	if value == "" {
+		return OrderExpression{}, nil
+	}
+	parts := strings.Split(value, ",")
+	terms := make([]OrderTerm, 0, len(parts))
+	seen := make(map[string]struct{}, len(parts))
+	for _, part := range parts {
+		words := strings.Fields(part)
+		if len(words) == 0 {
+			return OrderExpression{}, fmt.Errorf("empty order term")
+		}
+		if len(words) > 2 {
+			return OrderExpression{}, fmt.Errorf("order term %q has extra tokens", strings.TrimSpace(part))
+		}
+		path := words[0]
+		field, ok := resource.Field(path)
+		if !ok || !field.queryable {
+			return OrderExpression{}, fmt.Errorf("field %q is not orderable", path)
+		}
+		if !isSortableField(field.descriptor) {
+			return OrderExpression{}, fmt.Errorf("field %q has non-sortable type %s", path, field.descriptor.Kind())
+		}
+		if _, duplicate := seen[path]; duplicate {
+			return OrderExpression{}, fmt.Errorf("field %q is repeated", path)
+		}
+		seen[path] = struct{}{}
+
+		direction := OrderAscending
+		if len(words) == 2 {
+			switch words[1] {
+			case "asc":
+			case "desc":
+				direction = OrderDescending
+			default:
+				return OrderExpression{}, fmt.Errorf("unknown direction %q", words[1])
+			}
+		}
+		terms = append(terms, OrderTerm{field: field, direction: direction})
+	}
+
+	normalized := make([]string, len(terms))
+	for index, term := range terms {
+		normalized[index] = term.field.path
+		if term.direction == OrderDescending {
+			normalized[index] += " desc"
+		}
+	}
+	return OrderExpression{terms: terms, normalized: strings.Join(normalized, ", ")}, nil
+}
+
+func isSortableField(field protoreflect.FieldDescriptor) bool {
+	if field.IsList() || field.IsMap() {
+		return false
+	}
+	switch field.Kind() {
+	case protoreflect.BoolKind, protoreflect.EnumKind,
+		protoreflect.Int32Kind, protoreflect.Sint32Kind, protoreflect.Sfixed32Kind,
+		protoreflect.Int64Kind, protoreflect.Sint64Kind, protoreflect.Sfixed64Kind,
+		protoreflect.Uint32Kind, protoreflect.Fixed32Kind,
+		protoreflect.Uint64Kind, protoreflect.Fixed64Kind,
+		protoreflect.FloatKind, protoreflect.DoubleKind, protoreflect.StringKind:
+		return true
+	case protoreflect.MessageKind:
+		return isTimestampField(field) || isDurationField(field)
+	default:
+		return false
+	}
 }
