@@ -21,26 +21,34 @@ import {
   IdentityProviderUpdateFields,
 } from '@plateau/api/plateau/iam/idp/v1/idp.crud';
 import {
+  applyCursorPage,
   buildFilter,
   buildOrderBy,
+  buildUpdatePatch,
+  createCursorPagination,
+  currentCursorToken,
+  enumFilterValue,
   filterContains,
-  makeUpdateMask,
-  rawFilterValue,
+  nextCursorPage,
+  prevCursorPage,
 } from '@servora/plateau-utils/crud';
 
 import { isLoopbackHost, validateLogoUri } from '#/utils/cursor-pagination';
 
-export type { CursorPaginationState } from '#/utils/cursor-pagination';
 export {
-  applyCursorPageResult,
-  createInitialCursorState,
   formatSecretPrefixMask,
   isLoopbackHost,
   normalizeSafeHttpImageUrl,
-  stepCursorNext,
-  stepCursorPrev,
   validateLogoUri,
 } from '#/utils/cursor-pagination';
+export type { CursorPaginationState } from '@servora/plateau-utils/crud';
+export {
+  applyCursorPage,
+  createCursorPagination,
+  currentCursorToken,
+  nextCursorPage,
+  prevCursorPage,
+};
 
 export const IDP_ID_PATTERN = /^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$/;
 
@@ -759,14 +767,30 @@ export function extractEditIdentityProviderFormValues(
   };
 }
 
-function areStringArraysEqual(
-  left: ReadonlyArray<string>,
-  right: ReadonlyArray<string>,
-): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  return left.every((item, idx) => item === right[idx]);
+function toIdentityProviderPatchValues(
+  values: EditIdentityProviderFormValues,
+  options: { includeIssuer: boolean; includeSecret: boolean },
+): Partial<Record<keyof typeof IdentityProviderUpdateFields, unknown>> {
+  const trimmedNewSecret = values.newClientSecret.trim();
+  return {
+    allowAutoSignup: Boolean(values.allowAutoSignup),
+    clientId: values.clientId.trim(),
+    ...(options.includeSecret &&
+    values.replaceSecretEnabled &&
+    trimmedNewSecret.length > 0
+      ? { clientSecret: trimmedNewSecret }
+      : {}),
+    description: values.description.trim(),
+    displayName: values.displayName.trim(),
+    emailLinkingPolicy: values.emailLinkingPolicy,
+    ...(options.includeIssuer ? { issuer: values.issuer.trim() } : {}),
+    logoUri: values.logoUri.trim(),
+    scopes: resolveEffectiveScopes(
+      values.template,
+      values.scopes,
+      values.customScopesText,
+    ),
+  };
 }
 
 export function buildUpdateIdentityProviderRequest(
@@ -775,114 +799,30 @@ export function buildUpdateIdentityProviderRequest(
   initialValues: EditIdentityProviderFormValues,
   nextValues: EditIdentityProviderFormValues,
 ): null | UpdateIdentityProviderRequest {
-  const maskPatch: Partial<
-    Record<keyof typeof IdentityProviderUpdateFields, unknown>
-  > = {};
-  const nextProvider: IdentityProvider = {
-    etag,
-    name: resourceName,
-  };
-  let changedCount = 0;
-
-  const beforeDisplayName = initialValues.displayName.trim();
-  const afterDisplayName = nextValues.displayName.trim();
-  if (beforeDisplayName !== afterDisplayName) {
-    changedCount += 1;
-    maskPatch.displayName = afterDisplayName;
-    nextProvider.displayName = afterDisplayName;
-  }
-
-  const beforeDescription = initialValues.description.trim();
-  const afterDescription = nextValues.description.trim();
-  if (beforeDescription !== afterDescription) {
-    changedCount += 1;
-    if (afterDescription === '') {
-      maskPatch.description = undefined;
-    } else {
-      maskPatch.description = afterDescription;
-      nextProvider.description = afterDescription;
-    }
-  }
-
-  const beforeLogo = initialValues.logoUri.trim();
-  const afterLogo = nextValues.logoUri.trim();
-  if (beforeLogo !== afterLogo) {
-    changedCount += 1;
-    if (afterLogo === '') {
-      maskPatch.logoUri = undefined;
-    } else {
-      maskPatch.logoUri = afterLogo;
-      nextProvider.logoUri = afterLogo;
-    }
-  }
-
-  if (isEditableIssuerTemplate(nextValues.template)) {
-    const beforeIssuer = initialValues.issuer.trim();
-    const afterIssuer = nextValues.issuer.trim();
-    if (beforeIssuer !== afterIssuer) {
-      changedCount += 1;
-      maskPatch.issuer = afterIssuer;
-      nextProvider.issuer = afterIssuer;
-    }
-  }
-
-  const beforeClientId = initialValues.clientId.trim();
-  const afterClientId = nextValues.clientId.trim();
-  if (beforeClientId !== afterClientId) {
-    changedCount += 1;
-    maskPatch.clientId = afterClientId;
-    nextProvider.clientId = afterClientId;
-  }
-
-  const trimmedNewSecret = nextValues.newClientSecret.trim();
-  if (nextValues.replaceSecretEnabled && trimmedNewSecret.length > 0) {
-    changedCount += 1;
-    maskPatch.clientSecret = trimmedNewSecret;
-    nextProvider.clientSecret = trimmedNewSecret;
-  }
-
-  const beforeScopes = resolveEffectiveScopes(
-    initialValues.template,
-    initialValues.scopes,
-    initialValues.customScopesText,
+  const includeIssuer = isEditableIssuerTemplate(nextValues.template);
+  const patch = buildUpdatePatch(
+    IdentityProviderUpdateFields,
+    toIdentityProviderPatchValues(initialValues, {
+      includeIssuer,
+      includeSecret: false,
+    }),
+    toIdentityProviderPatchValues(nextValues, {
+      includeIssuer,
+      includeSecret: true,
+    }),
+    { clearableFields: ['description', 'logoUri'] },
   );
-  const afterScopes = resolveEffectiveScopes(
-    nextValues.template,
-    nextValues.scopes,
-    nextValues.customScopesText,
-  );
-  if (!areStringArraysEqual(beforeScopes, afterScopes)) {
-    changedCount += 1;
-    maskPatch.scopes = afterScopes;
-    nextProvider.scopes = afterScopes;
-  }
-
-  const beforeAutoSignup = Boolean(initialValues.allowAutoSignup);
-  const afterAutoSignup = Boolean(nextValues.allowAutoSignup);
-  if (beforeAutoSignup !== afterAutoSignup) {
-    changedCount += 1;
-    maskPatch.allowAutoSignup = afterAutoSignup;
-    nextProvider.allowAutoSignup = afterAutoSignup;
-  }
-
-  if (initialValues.emailLinkingPolicy !== nextValues.emailLinkingPolicy) {
-    changedCount += 1;
-    maskPatch.emailLinkingPolicy = nextValues.emailLinkingPolicy;
-    nextProvider.emailLinkingPolicy = nextValues.emailLinkingPolicy;
-  }
-
-  if (changedCount === 0) {
-    return null;
-  }
-
-  const updateMask = makeUpdateMask(IdentityProviderUpdateFields, maskPatch);
-  if (!updateMask) {
+  if (!patch.hasChanges) {
     return null;
   }
 
   return {
-    identityProvider: nextProvider,
-    updateMask,
+    identityProvider: {
+      ...(patch.body as Partial<IdentityProvider>),
+      etag,
+      name: resourceName,
+    },
+    updateMask: patch.updateMask,
   };
 }
 
@@ -917,7 +857,7 @@ export function buildIdentityProvidersListRequest(
     clauses.push({
       field: IdentityProviderFields.template,
       operator: '=',
-      value: rawFilterValue(formValues.template),
+      value: enumFilterValue<IdentityProviderTemplate>(formValues.template),
     });
   }
 
@@ -925,7 +865,7 @@ export function buildIdentityProvidersListRequest(
     clauses.push({
       field: IdentityProviderFields.status,
       operator: '=',
-      value: rawFilterValue(formValues.status),
+      value: enumFilterValue<IdentityProviderStatus>(formValues.status),
     });
   }
 

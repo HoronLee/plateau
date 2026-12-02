@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  applyCursorPageResult,
+  applyCursorPage,
   applyPresetToCreateIdpForm,
   buildCreateIdentityProviderRequest,
   buildIdentityProvidersListRequest,
   buildPreviewCallbackUrl,
   buildUpdateIdentityProviderRequest,
+  createCursorPagination,
   createInitialCreateIdpFormValues,
-  createInitialCursorState,
   extractEditIdentityProviderFormValues,
   getAutoSignupBadge,
   getEmailLinkingPolicyBadge,
@@ -17,11 +17,11 @@ import {
   getTemplateBadge,
   GOOGLE_OIDC_ISSUER,
   isDeleteIdpIdConfirmed,
+  nextCursorPage,
   parseLinkedUserCount,
+  prevCursorPage,
   resolveIamPublicOrigin,
   resolveIdentityProviderResourceName,
-  stepCursorNext,
-  stepCursorPrev,
   validateIdentityProviderForm,
   validateOidcIssuer,
 } from './schemas';
@@ -313,18 +313,21 @@ describe('form validation and request builders', () => {
     const cols = getIdentityProvidersGridColumns() ?? [];
     expect(cols).toHaveLength(7);
 
-    const p1 = applyCursorPageResult(
-      createInitialCursorState(20),
-      20,
-      'next_tok',
-      '25',
-    );
-    const p2 = stepCursorNext(p1.state);
+    const p1 = applyCursorPage(createCursorPagination(20), {
+      itemCount: 20,
+      nextPageToken: 'next_tok',
+      totalSize: '25',
+    });
+    const p2 = nextCursorPage(p1.state);
     if (!p2) {
       throw new Error('Expected second page cursor state');
     }
-    const fallback = applyCursorPageResult(p2, 0, '', '20');
+    const fallback = applyCursorPage(p2, {
+      itemCount: 0,
+      nextPageToken: '',
+      totalSize: '20',
+    });
     expect(fallback.fallbackToPreviousPage).toBe(true);
-    expect(stepCursorPrev(fallback.state)).toBeNull();
+    expect(prevCursorPage(fallback.state)).toBeNull();
   });
 });

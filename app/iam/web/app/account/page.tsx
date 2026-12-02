@@ -4,6 +4,8 @@ import type {
   plateauiamuserv1_User,
   plateauiamuserv1_UserProfile,
 } from "@plateau/api/plateau/iam/account/v1"
+import { UserUpdateFields } from "@plateau/api/plateau/iam/user/v1/user.crud"
+import { buildUpdatePatch } from "@servora/plateau-utils/crud"
 import { CheckCircle2, Mail } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
@@ -32,6 +34,18 @@ const profileFields = [
   ["picture", "头像网址", "url"],
   ["locale", "语言区域", "language"],
 ] as const
+
+const accountProfileUpdateFields = {
+  name: UserUpdateFields.profileName.slice("profile.".length),
+  givenName: UserUpdateFields.profileGivenName.slice("profile.".length),
+  familyName: UserUpdateFields.profileFamilyName.slice("profile.".length),
+  nickname: UserUpdateFields.profileNickname.slice("profile.".length),
+  preferredUsername: UserUpdateFields.profilePreferredUsername.slice("profile.".length),
+  picture: UserUpdateFields.profilePicture.slice("profile.".length),
+  locale: UserUpdateFields.profileLocale.slice("profile.".length),
+} as const
+
+const accountProfileClearableFields = profileFields.map(([field]) => field)
 
 type ProfileField = (typeof profileFields)[number][0]
 type ProfileValues = Record<ProfileField, string>
@@ -137,20 +151,19 @@ function ProfileForm({
     setMessage(null)
     if (nextPictureError) return
 
-    const changed = profileFields
-      .map(([field]) => field)
-      .filter((field) => values[field] !== initial[field])
-    if (changed.length === 0) {
+    const patch = buildUpdatePatch(accountProfileUpdateFields, initial, values, {
+      clearableFields: accountProfileClearableFields,
+    })
+    if (!patch.hasChanges) {
       setMessage({ tone: "info", text: "没有需要保存的更改。" })
       return
     }
 
-    const profile: plateauiamuserv1_UserProfile = {}
-    for (const field of changed) profile[field] = values[field]
-    const updateMask = changed.join(",")
-
     const result = await run((signal) =>
-      createIamApi(signal).account.UpdateProfile({ profile, updateMask })
+      createIamApi(signal).account.UpdateProfile({
+        profile: patch.body,
+        updateMask: patch.updateMask,
+      })
     )
     if (result.status === "success") {
       if (result.value.user) {

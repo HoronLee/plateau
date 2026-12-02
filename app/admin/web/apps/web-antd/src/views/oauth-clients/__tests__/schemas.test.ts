@@ -1,14 +1,14 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  applyCursorPageResult,
+  applyCursorPage,
   applyPresetToCreateForm,
   buildCreateOAuthClientRequest,
   buildOAuthClientsListRequest,
   buildUpdateOAuthClientRequest,
   countActiveSecrets,
+  createCursorPagination,
   createInitialCreateFormValues,
-  createInitialCursorState,
   extractEditOAuthClientFormValues,
   formatSecretPrefixMask,
   getAuthMethodOptions,
@@ -18,12 +18,12 @@ import {
   getTrustedPolicyBadge,
   isDeleteClientIdConfirmed,
   isSecretExpired,
+  nextCursorPage,
   normalizeAuthMethodChange,
   normalizeSafeHttpImageUrl,
+  prevCursorPage,
   resolveOAuthClientResourceName,
   resolveSecretDeletionState,
-  stepCursorNext,
-  stepCursorPrev,
   toggleGrantTypeSelection,
   validateCallbackUri,
   validateLogoUri,
@@ -484,19 +484,22 @@ describe('multi-secret rotation rules, badges, and delete confirmation', () => {
     const cols = getOAuthClientsGridColumns() ?? [];
     expect(cols.length).toBeGreaterThanOrEqual(8);
 
-    const p1 = applyCursorPageResult(
-      createInitialCursorState(20),
-      20,
-      'tok_2',
-      '21',
-    );
-    const p2 = stepCursorNext(p1.state);
+    const p1 = applyCursorPage(createCursorPagination(20), {
+      itemCount: 20,
+      nextPageToken: 'tok_2',
+      totalSize: '21',
+    });
+    const p2 = nextCursorPage(p1.state);
     if (!p2) {
       throw new Error('expected next cursor state');
     }
-    const emptyAfterDelete = applyCursorPageResult(p2, 0, '', '20');
+    const emptyAfterDelete = applyCursorPage(p2, {
+      itemCount: 0,
+      nextPageToken: '',
+      totalSize: '20',
+    });
     expect(emptyAfterDelete.fallbackToPreviousPage).toBe(true);
     expect(emptyAfterDelete.state.currentPageIndex).toBe(0);
-    expect(stepCursorPrev(emptyAfterDelete.state)).toBeNull();
+    expect(prevCursorPage(emptyAfterDelete.state)).toBeNull();
   });
 });

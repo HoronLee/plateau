@@ -37,15 +37,16 @@ import ExpungeUserModalComp from './components/expunge-user-modal.vue';
 import SetPasswordModalComp from './components/set-password-modal.vue';
 import UserDetailDrawerComp from './components/user-detail-drawer.vue';
 import {
-  applyCursorPageResult,
+  applyCursorPage,
   buildUsersListRequest,
+  createCursorPagination,
   createDefaultUsersSearchFormValues,
-  createInitialCursorState,
+  currentCursorToken,
   getUsersGridColumns,
   getUsersSearchFormSchema,
+  nextCursorPage,
+  prevCursorPage,
   resolveUserResourceName,
-  stepCursorNext,
-  stepCursorPrev,
 } from './schemas';
 
 defineOptions({ name: 'AdminUsersPage' });
@@ -58,7 +59,7 @@ const initialView: UsersViewMode =
   route.query.view === 'deleted' ? 'deleted' : 'active';
 const viewMode = ref<UsersViewMode>(initialView);
 
-const cursorState = ref<CursorPaginationState>(createInitialCursorState(20));
+const cursorState = ref<CursorPaginationState>(createCursorPagination(20));
 const listLoading = ref(false);
 const lastQuerySignature = ref('');
 const preserveCursorOnce = ref(false);
@@ -141,7 +142,7 @@ const [Grid, gridApi] = useVbenVxeGrid<User, UsersSearchFormValues>({
       await syncSearchFormValues(
         createDefaultUsersSearchFormValues(viewMode.value),
       );
-      cursorState.value = createInitialCursorState(cursorState.value.pageSize);
+      cursorState.value = createCursorPagination(cursorState.value.pageSize);
       lastQuerySignature.value = '';
       await gridApi.query();
     },
@@ -182,9 +183,9 @@ const [Grid, gridApi] = useVbenVxeGrid<User, UsersSearchFormValues>({
             !preserveCursorOnce.value &&
             nextSignature !== lastQuerySignature.value
           ) {
-            cursorState.value = {
-              ...createInitialCursorState(cursorState.value.pageSize),
-            };
+            cursorState.value = createCursorPagination(
+              cursorState.value.pageSize,
+            );
           }
           preserveCursorOnce.value = false;
           lastQuerySignature.value = nextSignature;
@@ -219,8 +220,7 @@ async function executeListQuery(
   listLoading.value = true;
 
   try {
-    const activeToken =
-      cursorState.value.cursorStack[cursorState.value.currentPageIndex] ?? '';
+    const activeToken = currentCursorToken(cursorState.value) ?? '';
     const request = buildUsersListRequest(
       viewMode.value,
       formValues,
@@ -231,12 +231,11 @@ async function executeListQuery(
       request,
     );
     const users = response.users ?? [];
-    const applied = applyCursorPageResult(
-      cursorState.value,
-      users.length,
-      response.nextPageToken,
-      response.totalSize,
-    );
+    const applied = applyCursorPage(cursorState.value, {
+      itemCount: users.length,
+      nextPageToken: response.nextPageToken,
+      totalSize: response.totalSize,
+    });
     cursorState.value = applied.state;
 
     if (applied.fallbackToPreviousPage) {
@@ -280,7 +279,7 @@ async function handleSwitchView(nextValue: number | string) {
   }
   cancelListRequest();
   viewMode.value = nextMode;
-  cursorState.value = createInitialCursorState(cursorState.value.pageSize);
+  cursorState.value = createCursorPagination(cursorState.value.pageSize);
   lastQuerySignature.value = '';
 
   await router.replace({
@@ -311,12 +310,12 @@ async function handleFirstPage() {
   if (cursorState.value.currentPageIndex === 0) {
     return;
   }
-  cursorState.value = createInitialCursorState(cursorState.value.pageSize);
+  cursorState.value = createCursorPagination(cursorState.value.pageSize);
   await reloadKeepingCurrentCursor();
 }
 
 async function handlePrevPage() {
-  const prev = stepCursorPrev(cursorState.value);
+  const prev = prevCursorPage(cursorState.value);
   if (!prev) {
     return;
   }
@@ -325,7 +324,7 @@ async function handlePrevPage() {
 }
 
 async function handleNextPage() {
-  const next = stepCursorNext(cursorState.value);
+  const next = nextCursorPage(cursorState.value);
   if (!next) {
     return;
   }
@@ -335,7 +334,7 @@ async function handleNextPage() {
 
 async function handlePageSizeChange(nextSize: unknown) {
   const parsed = Number(nextSize) || 20;
-  cursorState.value = createInitialCursorState(parsed);
+  cursorState.value = createCursorPagination(parsed);
   lastQuerySignature.value = '';
   await gridApi.query();
 }
@@ -365,7 +364,7 @@ function openExpungeModal(row: User) {
 }
 
 async function handleUserCreated(payload: { emailSent: boolean; user: User }) {
-  cursorState.value = createInitialCursorState(cursorState.value.pageSize);
+  cursorState.value = createCursorPagination(cursorState.value.pageSize);
   lastQuerySignature.value = '';
   await gridApi.query();
   if (!payload.emailSent) {

@@ -22,26 +22,34 @@ import {
   OAuthClientUpdateFields,
 } from '@plateau/api/plateau/iam/client/v1/client.crud';
 import {
+  applyCursorPage,
   buildFilter,
   buildOrderBy,
+  buildUpdatePatch,
+  createCursorPagination,
+  currentCursorToken,
+  enumFilterValue,
   filterContains,
-  makeUpdateMask,
-  rawFilterValue,
+  nextCursorPage,
+  prevCursorPage,
 } from '@servora/plateau-utils/crud';
 
 import { isLoopbackHost, validateLogoUri } from '#/utils/cursor-pagination';
 
-export type { CursorPaginationState } from '#/utils/cursor-pagination';
 export {
-  applyCursorPageResult,
-  createInitialCursorState,
   formatSecretPrefixMask,
   isLoopbackHost,
   normalizeSafeHttpImageUrl,
-  stepCursorNext,
-  stepCursorPrev,
   validateLogoUri,
 } from '#/utils/cursor-pagination';
+export type { CursorPaginationState } from '@servora/plateau-utils/crud';
+export {
+  applyCursorPage,
+  createCursorPagination,
+  currentCursorToken,
+  nextCursorPage,
+  prevCursorPage,
+};
 
 export const MAX_OAUTH_CLIENT_SECRETS = 5;
 
@@ -712,14 +720,39 @@ export function extractEditOAuthClientFormValues(
   };
 }
 
-function areStringArraysEqual(
-  left: ReadonlyArray<string>,
-  right: ReadonlyArray<string>,
-): boolean {
-  if (left.length !== right.length) {
-    return false;
-  }
-  return left.every((item, idx) => item === right[idx]);
+function toOAuthClientPatchValues(
+  values: EditOAuthClientFormValues,
+  respectGrantGates: boolean,
+): Partial<Record<keyof typeof OAuthClientUpdateFields, unknown>> {
+  const hasAuthCode = values.allowedGrantTypes.includes('authorization_code');
+  const hasClientCredentials =
+    values.allowedGrantTypes.includes('client_credentials');
+  return {
+    allowedGrantTypes: [...values.allowedGrantTypes],
+    allowedScopes:
+      !respectGrantGates || hasAuthCode
+        ? canonicalizeScopes(values.allowedScopes, hasAuthCode)
+        : [],
+    audiences:
+      !respectGrantGates || hasClientCredentials
+        ? parseMultiLineValues(values.audiencesText)
+        : [],
+    description: values.description.trim(),
+    displayName: values.displayName.trim(),
+    logoUri: values.logoUri.trim(),
+    postLogoutRedirectUris:
+      !respectGrantGates || hasAuthCode
+        ? parseMultiLineValues(values.postLogoutRedirectUrisText)
+        : [],
+    redirectUris:
+      !respectGrantGates || hasAuthCode
+        ? parseMultiLineValues(values.redirectUrisText)
+        : [],
+    tokenEndpointAuthMethod: values.tokenEndpointAuthMethod,
+    trusted: respectGrantGates
+      ? hasAuthCode && Boolean(values.trusted)
+      : Boolean(values.trusted),
+  };
 }
 
 export function buildUpdateOAuthClientRequest(
@@ -728,133 +761,23 @@ export function buildUpdateOAuthClientRequest(
   initialValues: EditOAuthClientFormValues,
   nextValues: EditOAuthClientFormValues,
 ): null | UpdateOAuthClientRequest {
-  const maskPatch: Partial<
-    Record<keyof typeof OAuthClientUpdateFields, unknown>
-  > = {};
-  const nextClient: OAuthClient = {
-    etag,
-    name: resourceName,
-  };
-  let changedCount = 0;
-
-  const beforeDisplayName = initialValues.displayName.trim();
-  const afterDisplayName = nextValues.displayName.trim();
-  if (beforeDisplayName !== afterDisplayName) {
-    changedCount += 1;
-    maskPatch.displayName = afterDisplayName;
-    nextClient.displayName = afterDisplayName;
-  }
-
-  const beforeDescription = initialValues.description.trim();
-  const afterDescription = nextValues.description.trim();
-  if (beforeDescription !== afterDescription) {
-    changedCount += 1;
-    if (afterDescription === '') {
-      maskPatch.description = undefined;
-    } else {
-      maskPatch.description = afterDescription;
-      nextClient.description = afterDescription;
-    }
-  }
-
-  const beforeLogo = initialValues.logoUri.trim();
-  const afterLogo = nextValues.logoUri.trim();
-  if (beforeLogo !== afterLogo) {
-    changedCount += 1;
-    if (afterLogo === '') {
-      maskPatch.logoUri = undefined;
-    } else {
-      maskPatch.logoUri = afterLogo;
-      nextClient.logoUri = afterLogo;
-    }
-  }
-
-  if (
-    initialValues.tokenEndpointAuthMethod !== nextValues.tokenEndpointAuthMethod
-  ) {
-    changedCount += 1;
-    maskPatch.tokenEndpointAuthMethod = nextValues.tokenEndpointAuthMethod;
-    nextClient.tokenEndpointAuthMethod = nextValues.tokenEndpointAuthMethod;
-  }
-
-  const hasAuthCode =
-    nextValues.allowedGrantTypes.includes('authorization_code');
-  const hasClientCredentials =
-    nextValues.allowedGrantTypes.includes('client_credentials');
-
-  const beforeGrants = [...initialValues.allowedGrantTypes];
-  const afterGrants = [...nextValues.allowedGrantTypes];
-  if (!areStringArraysEqual(beforeGrants, afterGrants)) {
-    changedCount += 1;
-    maskPatch.allowedGrantTypes = afterGrants;
-    nextClient.allowedGrantTypes = afterGrants;
-  }
-
-  const beforeRedirects = parseMultiLineValues(initialValues.redirectUrisText);
-  const afterRedirects = hasAuthCode
-    ? parseMultiLineValues(nextValues.redirectUrisText)
-    : [];
-  if (!areStringArraysEqual(beforeRedirects, afterRedirects)) {
-    changedCount += 1;
-    maskPatch.redirectUris = afterRedirects;
-    nextClient.redirectUris = afterRedirects;
-  }
-
-  const beforePostLogout = parseMultiLineValues(
-    initialValues.postLogoutRedirectUrisText,
+  const patch = buildUpdatePatch(
+    OAuthClientUpdateFields,
+    toOAuthClientPatchValues(initialValues, false),
+    toOAuthClientPatchValues(nextValues, true),
+    { clearableFields: ['description', 'logoUri'] },
   );
-  const afterPostLogout = hasAuthCode
-    ? parseMultiLineValues(nextValues.postLogoutRedirectUrisText)
-    : [];
-  if (!areStringArraysEqual(beforePostLogout, afterPostLogout)) {
-    changedCount += 1;
-    maskPatch.postLogoutRedirectUris = afterPostLogout;
-    nextClient.postLogoutRedirectUris = afterPostLogout;
-  }
-
-  const beforeScopes = canonicalizeScopes(
-    initialValues.allowedScopes,
-    initialValues.allowedGrantTypes.includes('authorization_code'),
-  );
-  const afterScopes = hasAuthCode
-    ? canonicalizeScopes(nextValues.allowedScopes, true)
-    : [];
-  if (!areStringArraysEqual(beforeScopes, afterScopes)) {
-    changedCount += 1;
-    maskPatch.allowedScopes = afterScopes;
-    nextClient.allowedScopes = afterScopes;
-  }
-
-  const beforeAudiences = parseMultiLineValues(initialValues.audiencesText);
-  const afterAudiences = hasClientCredentials
-    ? parseMultiLineValues(nextValues.audiencesText)
-    : [];
-  if (!areStringArraysEqual(beforeAudiences, afterAudiences)) {
-    changedCount += 1;
-    maskPatch.audiences = afterAudiences;
-    nextClient.audiences = afterAudiences;
-  }
-
-  const beforeTrusted = Boolean(initialValues.trusted);
-  const afterTrusted = hasAuthCode && Boolean(nextValues.trusted);
-  if (beforeTrusted !== afterTrusted) {
-    changedCount += 1;
-    maskPatch.trusted = afterTrusted;
-    nextClient.trusted = afterTrusted;
-  }
-
-  if (changedCount === 0) {
-    return null;
-  }
-
-  const updateMask = makeUpdateMask(OAuthClientUpdateFields, maskPatch);
-  if (!updateMask) {
+  if (!patch.hasChanges) {
     return null;
   }
 
   return {
-    oauthClient: nextClient,
-    updateMask,
+    oauthClient: {
+      ...(patch.body as Partial<OAuthClient>),
+      etag,
+      name: resourceName,
+    },
+    updateMask: patch.updateMask,
   };
 }
 
@@ -889,7 +812,7 @@ export function buildOAuthClientsListRequest(
     clauses.push({
       field: OAuthClientFields.source,
       operator: '=',
-      value: rawFilterValue(formValues.source),
+      value: enumFilterValue<ClientSource>(formValues.source),
     });
   }
 
@@ -897,7 +820,7 @@ export function buildOAuthClientsListRequest(
     clauses.push({
       field: OAuthClientFields.status,
       operator: '=',
-      value: rawFilterValue(formValues.status),
+      value: enumFilterValue<ClientStatus>(formValues.status),
     });
   }
 
@@ -908,7 +831,7 @@ export function buildOAuthClientsListRequest(
     clauses.push({
       field: OAuthClientFields.applicationType,
       operator: '=',
-      value: rawFilterValue(formValues.applicationType),
+      value: enumFilterValue<ApplicationType>(formValues.applicationType),
     });
   }
 

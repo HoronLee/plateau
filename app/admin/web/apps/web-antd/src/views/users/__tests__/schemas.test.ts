@@ -1,18 +1,18 @@
 import { describe, expect, it } from 'vitest';
 
 import {
-  applyCursorPageResult,
+  applyCursorPage,
   buildCreateUserRequest,
   buildProfileUpdateRequest,
   buildUsersListRequest,
+  createCursorPagination,
   createDefaultUsersSearchFormValues,
-  createInitialCursorState,
   extractProfileFormValues,
   getCreateUserFormSchema,
   getUsersGridColumns,
   isExpungeEmailConfirmed,
-  stepCursorNext,
-  stepCursorPrev,
+  nextCursorPage,
+  prevCursorPage,
 } from '../schemas';
 
 describe('buildUsersListRequest', () => {
@@ -64,13 +64,17 @@ describe('buildUsersListRequest', () => {
 
 describe('cursor pagination helpers', () => {
   it('advances cursor stack, steps back, and auto-falls back when tail page becomes empty', () => {
-    let state = createInitialCursorState(20);
-    const first = applyCursorPageResult(state, 20, 'cursor_p2', '21');
+    let state = createCursorPagination(20);
+    const first = applyCursorPage(state, {
+      itemCount: 20,
+      nextPageToken: 'cursor_p2',
+      totalSize: '21',
+    });
     expect(first.fallbackToPreviousPage).toBe(false);
     state = first.state;
     expect(state.totalSize).toBe(21);
 
-    const page2 = stepCursorNext(state);
+    const page2 = nextCursorPage(state);
     if (!page2) {
       throw new Error('Expected next page cursor state');
     }
@@ -78,12 +82,16 @@ describe('cursor pagination helpers', () => {
     expect(page2.cursorStack).toEqual(['', 'cursor_p2']);
 
     // Deleting the sole user on page 2 yields 0 items -> auto fallback to page 1
-    const afterDelete = applyCursorPageResult(page2, 0, '', '20');
+    const afterDelete = applyCursorPage(page2, {
+      itemCount: 0,
+      nextPageToken: '',
+      totalSize: '20',
+    });
     expect(afterDelete.fallbackToPreviousPage).toBe(true);
     expect(afterDelete.state.currentPageIndex).toBe(0);
     expect(afterDelete.state.cursorStack).toEqual(['']);
 
-    expect(stepCursorPrev(afterDelete.state)).toBeNull();
+    expect(prevCursorPage(afterDelete.state)).toBeNull();
   });
 });
 

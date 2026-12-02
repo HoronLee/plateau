@@ -6,6 +6,8 @@ import type { Dayjs } from 'dayjs';
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
+import { EventName } from '@plateau/api/plateau/audit/event/v1/event.crud';
+import { UserName } from '@plateau/api/plateau/iam/user/v1/user.crud';
 import dayjs from 'dayjs';
 
 export const BASELINE_AUDIT_SERVICES = [
@@ -304,8 +306,9 @@ export function resolveAuditEventResourceName(
   if (event.name?.trim()) {
     return event.name.trim();
   }
-  if (event.eventId?.trim()) {
-    return `events/${event.eventId.trim()}`;
+  const eventId = event.eventId?.trim();
+  if (eventId) {
+    return EventName.format({ event: eventId });
   }
   return '';
 }
@@ -545,9 +548,11 @@ export function formatDetailJson(raw?: null | string): {
 export function extractLinkedUserIdFromResource(
   resourceName?: null | string,
 ): null | string {
-  const trimmed = resourceName?.trim() ?? '';
-  const match = /^users\/([^/\s]+)$/.exec(trimmed);
-  return match?.[1] ?? null;
+  const parsed = UserName.tryParse(resourceName?.trim() ?? '');
+  if (!parsed || /\s/.test(parsed.user)) {
+    return null;
+  }
+  return parsed.user;
 }
 
 export function getAuditSearchFormSchema(options: {

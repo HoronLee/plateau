@@ -19,23 +19,29 @@ import {
   UserUpdateFields,
 } from '@plateau/api/plateau/iam/user/v1/user.crud';
 import {
+  applyCursorPage,
   buildFilter,
   buildOrderBy,
+  buildUpdatePatch,
+  createCursorPagination,
+  currentCursorToken,
+  enumFilterValue,
   filterContains,
-  makeUpdateMask,
-  rawFilterValue,
+  nextCursorPage,
+  prevCursorPage,
 } from '@servora/plateau-utils/crud';
 
 import { z } from '#/adapter/form';
 
-export type { CursorPaginationState } from '#/utils/cursor-pagination';
+export { normalizeSafeHttpImageUrl } from '#/utils/cursor-pagination';
+export type { CursorPaginationState } from '@servora/plateau-utils/crud';
 export {
-  applyCursorPageResult,
-  createInitialCursorState,
-  normalizeSafeHttpImageUrl,
-  stepCursorNext,
-  stepCursorPrev,
-} from '#/utils/cursor-pagination';
+  applyCursorPage,
+  createCursorPagination,
+  currentCursorToken,
+  nextCursorPage,
+  prevCursorPage,
+};
 
 export type UsersViewMode = 'active' | 'deleted';
 
@@ -124,7 +130,7 @@ export function buildUsersListRequest(
     clauses.push({
       field: UserFields.status,
       operator: '=',
-      value: rawFilterValue(formValues.status),
+      value: enumFilterValue<UserStatus>(formValues.status),
     });
   }
 
@@ -243,51 +249,51 @@ const PROFILE_FIELD_MAP: ReadonlyArray<{
   { formKey: 'locale', maskKey: 'profileLocale' },
 ];
 
+const PROFILE_UPDATE_FIELDS = Object.fromEntries(
+  PROFILE_FIELD_MAP.map(({ formKey, maskKey }) => [
+    formKey,
+    UserUpdateFields[maskKey],
+  ]),
+) as Record<keyof ProfileFormValues, string>;
+
+const PROFILE_CLEARABLE_FIELDS = PROFILE_FIELD_MAP.map(
+  ({ formKey }) => formKey,
+);
+
+function trimProfileFormValues(values: ProfileFormValues): ProfileFormValues {
+  return {
+    familyName: (values.familyName ?? '').trim(),
+    givenName: (values.givenName ?? '').trim(),
+    locale: (values.locale ?? '').trim(),
+    name: (values.name ?? '').trim(),
+    nickname: (values.nickname ?? '').trim(),
+    picture: (values.picture ?? '').trim(),
+    preferredUsername: (values.preferredUsername ?? '').trim(),
+  };
+}
+
 export function buildProfileUpdateRequest(
   resourceName: string,
   etag: string,
   initialValues: ProfileFormValues,
   nextValues: ProfileFormValues,
 ): null | UpdateUserRequest {
-  const maskPatch: Partial<
-    Record<
-      Exclude<keyof typeof UserUpdateFields, 'profile'>,
-      string | undefined
-    >
-  > = {};
-  const nextProfile: UserProfile = {};
-  let changedCount = 0;
-
-  for (const { formKey, maskKey } of PROFILE_FIELD_MAP) {
-    const before = (initialValues[formKey] ?? '').trim();
-    const after = (nextValues[formKey] ?? '').trim();
-    if (before === after) {
-      continue;
-    }
-    changedCount += 1;
-    if (after === '') {
-      maskPatch[maskKey] = undefined;
-    } else {
-      maskPatch[maskKey] = after;
-      nextProfile[formKey] = after;
-    }
-  }
-
-  if (changedCount === 0) {
-    return null;
-  }
-
-  const updateMask = makeUpdateMask(UserUpdateFields, maskPatch);
-  if (!updateMask) {
+  const patch = buildUpdatePatch(
+    PROFILE_UPDATE_FIELDS,
+    trimProfileFormValues(initialValues),
+    trimProfileFormValues(nextValues),
+    { clearableFields: PROFILE_CLEARABLE_FIELDS },
+  );
+  if (!patch.hasChanges) {
     return null;
   }
 
   return {
-    updateMask,
+    updateMask: patch.updateMask,
     user: {
       etag,
       name: resourceName,
-      profile: nextProfile,
+      profile: patch.body,
     },
   };
 }

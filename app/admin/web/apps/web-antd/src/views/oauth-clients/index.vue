@@ -38,9 +38,10 @@ import DeleteOAuthClientModalComp from './components/delete-oauth-client-modal.v
 import OAuthClientDetailDrawerComp from './components/oauth-client-detail-drawer.vue';
 import SecretRevealModalComp from './components/secret-reveal-modal.vue';
 import {
-  applyCursorPageResult,
+  applyCursorPage,
   buildOAuthClientsListRequest,
-  createInitialCursorState,
+  createCursorPagination,
+  currentCursorToken,
   getClientArchitectureBadge,
   getOAuthClientsGridColumns,
   getOAuthClientsSearchFormSchema,
@@ -49,11 +50,11 @@ import {
   getTrustedPolicyBadge,
   isConfidentialOAuthClient,
   isStaticOAuthClient,
+  nextCursorPage,
   normalizeSafeHttpImageUrl,
+  prevCursorPage,
   resolveOAuthClientDisplayName,
   resolveOAuthClientResourceName,
-  stepCursorNext,
-  stepCursorPrev,
 } from './schemas';
 
 defineOptions({ name: 'AdminOAuthClientsPage' });
@@ -62,7 +63,7 @@ const route = useRoute();
 const router = useRouter();
 const authStore = useAuthStore();
 
-const cursorState = ref<CursorPaginationState>(createInitialCursorState(20));
+const cursorState = ref<CursorPaginationState>(createCursorPagination(20));
 const listLoading = ref(false);
 const lastQuerySignature = ref('');
 const preserveCursorOnce = ref(false);
@@ -177,9 +178,9 @@ const [Grid, gridApi] = useVbenVxeGrid<
             !preserveCursorOnce.value &&
             nextSignature !== lastQuerySignature.value
           ) {
-            cursorState.value = {
-              ...createInitialCursorState(cursorState.value.pageSize),
-            };
+            cursorState.value = createCursorPagination(
+              cursorState.value.pageSize,
+            );
           }
           preserveCursorOnce.value = false;
           lastQuerySignature.value = nextSignature;
@@ -215,8 +216,7 @@ async function executeListQuery(
   listLoading.value = true;
 
   try {
-    const activeToken =
-      cursorState.value.cursorStack[cursorState.value.currentPageIndex] ?? '';
+    const activeToken = currentCursorToken(cursorState.value) ?? '';
     const request = buildOAuthClientsListRequest(
       formValues,
       cursorState.value.pageSize,
@@ -224,12 +224,11 @@ async function executeListQuery(
     );
     const response = await listOAuthClients(request, controller.signal);
     const clients = response.clients ?? [];
-    const applied = applyCursorPageResult(
-      cursorState.value,
-      clients.length,
-      response.nextPageToken,
-      response.totalSize,
-    );
+    const applied = applyCursorPage(cursorState.value, {
+      itemCount: clients.length,
+      nextPageToken: response.nextPageToken,
+      totalSize: response.totalSize,
+    });
     cursorState.value = applied.state;
 
     if (applied.fallbackToPreviousPage) {
@@ -250,9 +249,7 @@ async function executeListQuery(
         cursorState.value.currentPageIndex > 0 &&
         !retriedInvalidToken
       ) {
-        cursorState.value = createInitialCursorState(
-          cursorState.value.pageSize,
-        );
+        cursorState.value = createCursorPagination(cursorState.value.pageSize);
         return await executeListQuery(formValues, true);
       } else {
         message.error(resolved.message);
@@ -278,12 +275,12 @@ async function handleFirstPage() {
   if (cursorState.value.currentPageIndex === 0) {
     return;
   }
-  cursorState.value = createInitialCursorState(cursorState.value.pageSize);
+  cursorState.value = createCursorPagination(cursorState.value.pageSize);
   await reloadKeepingCurrentCursor();
 }
 
 async function handlePrevPage() {
-  const prev = stepCursorPrev(cursorState.value);
+  const prev = prevCursorPage(cursorState.value);
   if (!prev) {
     return;
   }
@@ -292,7 +289,7 @@ async function handlePrevPage() {
 }
 
 async function handleNextPage() {
-  const next = stepCursorNext(cursorState.value);
+  const next = nextCursorPage(cursorState.value);
   if (!next) {
     return;
   }
@@ -302,7 +299,7 @@ async function handleNextPage() {
 
 async function handlePageSizeChange(nextSize: unknown) {
   const parsed = Number(nextSize) || 20;
-  cursorState.value = createInitialCursorState(parsed);
+  cursorState.value = createCursorPagination(parsed);
   lastQuerySignature.value = '';
   await gridApi.query();
 }
@@ -331,7 +328,7 @@ async function handleClientCreated(payload: {
   client: OAuthClient;
   clientSecret?: string;
 }) {
-  cursorState.value = createInitialCursorState(cursorState.value.pageSize);
+  cursorState.value = createCursorPagination(cursorState.value.pageSize);
   lastQuerySignature.value = '';
   await gridApi.query();
 
