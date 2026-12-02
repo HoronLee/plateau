@@ -57,8 +57,9 @@ async function mountDrawer(options: MountOptions = {}) {
   activeApp.mount(host);
   await nextTick();
   await nextTick();
-  // reka-ui 在 setTimeout(0) 之后才把 document 级的 pointerdown 监听挂上，
-  // 等待一个宏任务，确保遮罩交互在监听器就绪后触发。
+  await nextTick();
+  // reka-ui 在 Presence 过渡和 setTimeout(0) 之后才把 document 级的 pointerdown 监听挂上，
+  // 等待微任务与宏任务，确保遮罩交互在监听器就绪后触发。
   await new Promise((resolve) => setTimeout(resolve, 0));
 
   if (!capturedApi) {

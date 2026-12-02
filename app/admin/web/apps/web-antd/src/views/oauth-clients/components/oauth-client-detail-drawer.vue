@@ -147,6 +147,9 @@ const willWipeSecretsOnSave = computed(
 );
 const sourceBadge = computed(() => getSourceBadge(detailClient.value?.source));
 const statusBadge = computed(() => getStatusBadge(detailClient.value?.status));
+const isClientActive = computed(
+  () => detailClient.value?.status === 'CLIENT_STATUS_ACTIVE',
+);
 const architectureBadge = computed(() =>
   getClientArchitectureBadge(detailClient.value ?? {}),
 );
@@ -793,7 +796,88 @@ async function jumpToServiceActorAudit() {
 
       <Divider class="!my-2" />
 
-      <template v-if="canEditClient">
+      <template v-if="!canEditClient">
+        <Descriptions
+          bordered
+          :column="1"
+          size="small"
+          title="协议与白名单配置（只读）"
+        >
+          <Descriptions.Item label="备注说明">
+            {{ detailClient.description || '—' }}
+          </Descriptions.Item>
+          <Descriptions.Item label="图标 URL">
+            <span class="break-all font-mono text-xs">
+              {{ detailClient.logoUri || '—' }}
+            </span>
+          </Descriptions.Item>
+          <Descriptions.Item label="允许的授权类型">
+            <Space v-if="detailClient.allowedGrantTypes?.length" wrap>
+              <Tag
+                v-for="grant in detailClient.allowedGrantTypes"
+                :key="grant"
+                color="default"
+              >
+                {{ grant }}
+              </Tag>
+            </Space>
+            <span v-else>—</span>
+          </Descriptions.Item>
+          <Descriptions.Item label="允许的 Scopes">
+            <Space v-if="detailClient.allowedScopes?.length" wrap>
+              <Tag
+                v-for="scope in detailClient.allowedScopes"
+                :key="scope"
+                color="blue"
+              >
+                {{ scope }}
+              </Tag>
+            </Space>
+            <span v-else>—</span>
+          </Descriptions.Item>
+          <Descriptions.Item label="登录回调地址（redirect_uris）">
+            <div v-if="detailClient.redirectUris?.length" class="space-y-1">
+              <div
+                v-for="uri in detailClient.redirectUris"
+                :key="uri"
+                class="break-all font-mono text-xs"
+              >
+                {{ uri }}
+              </div>
+            </div>
+            <span v-else>—</span>
+          </Descriptions.Item>
+          <Descriptions.Item label="登出跳回地址（post_logout_redirect_uris）">
+            <div
+              v-if="detailClient.postLogoutRedirectUris?.length"
+              class="space-y-1"
+            >
+              <div
+                v-for="uri in detailClient.postLogoutRedirectUris"
+                :key="uri"
+                class="break-all font-mono text-xs"
+              >
+                {{ uri }}
+              </div>
+            </div>
+            <span v-else>—</span>
+          </Descriptions.Item>
+          <Descriptions.Item label="目标受众（audiences）">
+            <Space v-if="detailClient.audiences?.length" wrap>
+              <Tag
+                v-for="aud in detailClient.audiences"
+                :key="aud"
+                color="geekblue"
+              >
+                {{ aud }}
+              </Tag>
+            </Space>
+            <span v-else>—</span>
+          </Descriptions.Item>
+        </Descriptions>
+      </template>
+
+      <template v-else>
         <div class="space-y-4">
           <div>
             <h4 class="text-foreground m-0 text-sm font-semibold">
@@ -1017,15 +1101,11 @@ async function jumpToServiceActorAudit() {
               <div class="flex flex-wrap items-center justify-between gap-3">
                 <div class="space-y-0.5">
                   <div class="text-foreground font-medium">
-                    {{
-                      detailClient.status === 'CLIENT_STATUS_ACTIVE'
-                        ? '禁用该客户端'
-                        : '重新启用该客户端'
-                    }}
+                    {{ isClientActive ? '禁用该客户端' : '重新启用该客户端' }}
                   </div>
                   <div class="text-muted-foreground">
                     {{
-                      detailClient.status === 'CLIENT_STATUS_ACTIVE'
+                      isClientActive
                         ? '禁用后将立即阻断新令牌签发，并级联撤销当前全部活跃令牌与在途登录请求。'
                         : '重新恢复客户端正常令牌签发能力（此前已撤销的会话不会自动恢复）。'
                     }}
@@ -1033,7 +1113,7 @@ async function jumpToServiceActorAudit() {
                 </div>
 
                 <Popconfirm
-                  v-if="detailClient.status === 'CLIENT_STATUS_ACTIVE'"
+                  v-if="isClientActive"
                   cancel-text="取消"
                   ok-text="确认禁用"
                   title="禁用后将立即撤销该客户端所有活跃令牌与在途授权流程，确认禁用？"
@@ -1074,87 +1154,6 @@ async function jumpToServiceActorAudit() {
             </div>
           </Card>
         </div>
-      </template>
-
-      <template v-else>
-        <Descriptions
-          bordered
-          :column="1"
-          size="small"
-          title="协议与白名单配置（只读）"
-        >
-          <Descriptions.Item label="备注说明">
-            {{ detailClient.description || '—' }}
-          </Descriptions.Item>
-          <Descriptions.Item label="图标 URL">
-            <span class="break-all font-mono text-xs">
-              {{ detailClient.logoUri || '—' }}
-            </span>
-          </Descriptions.Item>
-          <Descriptions.Item label="允许的授权类型">
-            <Space v-if="detailClient.allowedGrantTypes?.length" wrap>
-              <Tag
-                v-for="grant in detailClient.allowedGrantTypes"
-                :key="grant"
-                color="default"
-              >
-                {{ grant }}
-              </Tag>
-            </Space>
-            <span v-else>—</span>
-          </Descriptions.Item>
-          <Descriptions.Item label="允许的 Scopes">
-            <Space v-if="detailClient.allowedScopes?.length" wrap>
-              <Tag
-                v-for="scope in detailClient.allowedScopes"
-                :key="scope"
-                color="blue"
-              >
-                {{ scope }}
-              </Tag>
-            </Space>
-            <span v-else>—</span>
-          </Descriptions.Item>
-          <Descriptions.Item label="登录回调地址（redirect_uris）">
-            <div v-if="detailClient.redirectUris?.length" class="space-y-1">
-              <div
-                v-for="uri in detailClient.redirectUris"
-                :key="uri"
-                class="break-all font-mono text-xs"
-              >
-                {{ uri }}
-              </div>
-            </div>
-            <span v-else>—</span>
-          </Descriptions.Item>
-          <Descriptions.Item label="登出跳回地址（post_logout_redirect_uris）">
-            <div
-              v-if="detailClient.postLogoutRedirectUris?.length"
-              class="space-y-1"
-            >
-              <div
-                v-for="uri in detailClient.postLogoutRedirectUris"
-                :key="uri"
-                class="break-all font-mono text-xs"
-              >
-                {{ uri }}
-              </div>
-            </div>
-            <span v-else>—</span>
-          </Descriptions.Item>
-          <Descriptions.Item label="目标受众（audiences）">
-            <Space v-if="detailClient.audiences?.length" wrap>
-              <Tag
-                v-for="aud in detailClient.audiences"
-                :key="aud"
-                color="geekblue"
-              >
-                {{ aud }}
-              </Tag>
-            </Space>
-            <span v-else>—</span>
-          </Descriptions.Item>
-        </Descriptions>
       </template>
     </div>
 

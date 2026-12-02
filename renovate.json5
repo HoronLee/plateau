@@ -118,6 +118,18 @@
       ],
       "allowedVersions": "<7.0.0"
     },
+    // TODO: Remove this rule once vue-tsc 3.3.15+ fixes vuejs/language-tools#6322
+    // (__VLS_withDotValue codegen regression on template strings containing "//").
+    {
+      "description": "Skip buggy vue-tsc 3.3.14 until 3.3.15+ is released",
+      "matchManagers": [
+        "npm"
+      ],
+      "matchPackageNames": [
+        "vue-tsc"
+      ],
+      "allowedVersions": "<3.3.14 || >=3.3.15"
+    },
     {
       "description": "Group Docker Compose image updates without pinning latest digests",
       "matchManagers": [
