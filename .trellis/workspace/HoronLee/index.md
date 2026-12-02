@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 25
-- **Last Active**: 2026-12-01
+- **Total Sessions**: 26
+- **Last Active**: 2026-12-02
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~771 | Active |
+| `journal-1.md` | ~798 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 26 | 2026-12-02 | 彻底精简与深化 CRUD 生态并对齐全仓消费 | `860cde58`, `3195cbf7`, `7bf35216`, `4dbe7908`, `59001017` | `main` |
 | 25 | 2026-12-01 | 本地开发编排优化与容器化部署体系 | `b4abebce`, `42446d6a`, `e46a92e9`, `5f1b5e60`, `2ddcf843`, `5898bf73` | `main` |
 | 24 | 2026-12-01 | 完成博客服务二期提交、三期双模评论限流与全阶段归档 | `fba73141`, `cd03905b`, `64c2d117`, `26b0b20c` | `main` |
 | 23 | 2026-12-01 | 迁移可观测栈至 OpenObserve 并重构 Servora 可观测模块 | `80b89752` | `main` |

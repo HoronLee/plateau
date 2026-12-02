@@ -769,3 +769,30 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 26: 彻底精简与深化 CRUD 生态并对齐全仓消费
+<!-- trellis-session: v=2 fp=9aabe9f7885165f7 -->
+
+**Date**: 2026-12-02
+**Task**: 彻底精简与深化 CRUD 生态并对齐全仓消费
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+为 protoc-gen-plateau-crud 新增 MustFormat 与 UpdateFields，将 crud 26 个文件归并为 4 个核心文件并移除冗余抽象，补齐 mapper/entcrud WithEnum、去泛型 ClearHelper 与 MapListResult，修复枚举分页游标与 iam-web 资料清空缺陷，完成四后端服务、双前端应用与文档规范对齐。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `860cde58` | feat(crud): 为代码生成器新增 MustFormat 与 UpdateFields |
+| `3195cbf7` | refactor(crud): 归并核心运行时并增强枚举与清空适配 |
+| `7bf35216` | refactor(service): 迁移四后端服务统一消费平台 CRUD 能力 |
+| `4dbe7908` | refactor(web): 对齐前端 CRUD 消费并修复资料清空缺陷 |
+| `59001017` | docs(crud): 同步 CRUD 架构文档与 Trellis 开发规范 |
+
+### Status
+
+[OK] **Completed**
