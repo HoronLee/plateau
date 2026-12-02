@@ -201,7 +201,7 @@ just web::admin::dev
 | **OpenAPI 文档** | `https://iam.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` | IAM / Admin Scalar 接口文档（直连 `:10000/docs/` · `:10010/docs/`） |
 | **process-compose** | `http://127.0.0.1:18090` · `http://127.0.0.1:18091/sse` | 本地进程编排 REST API 与内置 SSE MCP Server |
 | **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件 |
-| **OpenFGA Playground** | `http://localhost:3002` | 授权模型与关系元组调试 |
+| **OpenFGA Playground** | `https://play.fga.dev/sandbox/?fga_api_host=127.0.0.1:18080&fga_api_scheme=http` | 授权模型与关系元组调试（直连本地 OpenFGA HTTP 端口 `18080`） |
 | **OpenObserve** | `http://localhost:5080` | Traces / Logs / Metrics 统一查询与内置看板（默认 `root@plateau.local` / `Plateau@2026`） |
 | **Consul / Traefik** | `http://localhost:8500` · `http://localhost:8081` | 服务发现与 Traefik 路由调试面板 |
 

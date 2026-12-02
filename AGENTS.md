@@ -49,7 +49,7 @@
 - 生产构建统一执行 `CGO_ENABLED=0` 门禁（三处一致：`just/service.just` `_build` 默认值、`prek.toml` `pre-push` `go-build-nocgo`、`.github/workflows/ci.yml` `go` 任务）；`just test` 保持默认 CGO 环境以支持 `-race` 与测试专用 `mattn/go-sqlite3`
 - 跨仓源码联调（如与 Servora）可在本地共同父目录自建 `go.work` / `pnpm-workspace.yaml`，不提交到仓库；父级 pnpm workspace 需排除 `plateau/app/admin/web`。仓库门禁以 `GOWORK=off` 的独立检查为准，联调通过不代表门禁通过
 - `docker-compose.yaml` 共享基础设施与可观测编排（不含 `mailpit` 与开发宿主机端口）
-- `docker-compose.override.yaml` 本地开发叠加层（宿主机 `127.0.0.1` 端口、`mailpit`、OpenFGA Playground 与开发态 Traefik；显式 `-f` 生产组合不会加载）
+- `docker-compose.override.yaml` 本地开发叠加层（宿主机 `127.0.0.1` 端口、`mailpit` 与开发态 Traefik；显式 `-f` 生产组合不会加载）
 - `process-compose.yaml` 本地全栈开发进程编排（Go 后端经 `just service::<name>::run` 直接构建运行，REST `:18090`，内置 SSE MCP `:18091`）
 - `.mcp.json` 项目级 MCP 服务声明（含 `process-compose` SSE 接入）
 
