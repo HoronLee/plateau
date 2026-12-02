@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
-ARG NODE_VERSION=24-alpine3.24
-ARG PNPM_VERSION=12.21.0
+ARG NODE_VERSION=26-alpine3.24
+ARG PNPM_VERSION=12.25.1
 ARG NGINX_UNPRIVILEGED_VERSION=1.31-alpine
 
 # ------------------------------------------------------------------------------

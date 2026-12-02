@@ -280,7 +280,7 @@ services:
       start_period: 10s
 
   traefik:
-    image: traefik:v3.7
+    image: traefik:v3.8
     restart: unless-stopped
     environment:
       TRAEFIK_ACME_EMAIL: "${TRAEFIK_ACME_EMAIL:-ops@example.com}"

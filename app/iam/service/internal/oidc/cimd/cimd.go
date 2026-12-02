@@ -47,6 +47,40 @@ type Metadata struct {
 	ClientID string `json:"client_id"`
 }
 
+// MarshalJSON encodes the embedded OAuth client registration metadata together with client_id.
+// Explicit marshaling avoids method promotion from oauthex.ClientRegistrationMetadata dropping client_id.
+func (m Metadata) MarshalJSON() ([]byte, error) {
+	base, err := json.Marshal(&m.ClientRegistrationMetadata)
+	if err != nil {
+		return nil, err
+	}
+	var obj map[string]json.RawMessage
+	if err := json.Unmarshal(base, &obj); err != nil {
+		return nil, err
+	}
+	clientID, err := json.Marshal(m.ClientID)
+	if err != nil {
+		return nil, err
+	}
+	obj["client_id"] = clientID
+	return json.Marshal(obj)
+}
+
+// UnmarshalJSON decodes both the embedded OAuth client registration metadata and client_id.
+func (m *Metadata) UnmarshalJSON(data []byte) error {
+	if err := json.Unmarshal(data, &m.ClientRegistrationMetadata); err != nil {
+		return err
+	}
+	var id struct {
+		ClientID string `json:"client_id"`
+	}
+	if err := json.Unmarshal(data, &id); err != nil {
+		return err
+	}
+	m.ClientID = id.ClientID
+	return nil
+}
+
 // DisplayName returns client_name when present, falling back to client_id.
 func (m *Metadata) DisplayName() string {
 	if name := strings.TrimSpace(m.ClientName); name != "" {
@@ -301,17 +335,19 @@ func (r *Resolver) fetchAndValidate(ctx context.Context, clientID string) (*Meta
 }
 
 func parseAndValidate(body []byte, expectedClientID string) (*Metadata, error) {
-	var raw struct {
-		Metadata
+	var envelope struct {
 		ClientSecret any `json:"client_secret"`
 	}
-	if err := json.Unmarshal(body, &raw); err != nil {
+	if err := json.Unmarshal(body, &envelope); err != nil {
 		return nil, fmt.Errorf("%w: malformed JSON: %w", ErrInvalidMetadata, err)
 	}
-	if raw.ClientSecret != nil {
+	if envelope.ClientSecret != nil {
 		return nil, fmt.Errorf("%w: symmetric client_secret is forbidden", ErrInvalidMetadata)
 	}
-	doc := raw.Metadata
+	var doc Metadata
+	if err := json.Unmarshal(body, &doc); err != nil {
+		return nil, fmt.Errorf("%w: malformed JSON: %w", ErrInvalidMetadata, err)
+	}
 	if doc.ClientID != expectedClientID {
 		return nil, fmt.Errorf("%w: client_id mismatch", ErrInvalidMetadata)
 	}
