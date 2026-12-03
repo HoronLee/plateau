@@ -1,0 +1,297 @@
+syntax = "proto3";
+
+package plateau.resourcemanager.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1";
+
+// MembershipService manages direct organization and project role bindings synchronized with OpenFGA.
+service MembershipService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_AUTHZ
+  };
+
+  // ListOrganizationMembers returns direct members of an organization.
+  rpc ListOrganizationMembers(ListOrganizationMembersRequest) returns (ListOrganizationMembersResponse) {
+    option (google.api.http) = {get: "/v1/resourcemanager/{parent=organizations/*}/members"};
+    option (google.api.method_signature) = "parent,page_size,page_token,filter,order_by";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // AddOrganizationMember binds a user to a team organization with a predefined role.
+  rpc AddOrganizationMember(AddOrganizationMemberRequest) returns (OrganizationMember) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/{parent=organizations/*}/members"
+      body: "organization_member"
+    };
+    option (google.api.method_signature) = "parent,organization_member";
+  }
+
+  // UpdateOrganizationMember changes an existing organization member's role while protecting the last owner.
+  rpc UpdateOrganizationMember(UpdateOrganizationMemberRequest) returns (OrganizationMember) {
+    option (google.api.http) = {
+      patch: "/v1/resourcemanager/{organization_member.name=organizations/*/members/*}"
+      body: "organization_member"
+    };
+    option (google.api.method_signature) = "organization_member,update_mask";
+  }
+
+  // RemoveOrganizationMember removes a member from a team organization and cleans up their project memberships within it.
+  rpc RemoveOrganizationMember(RemoveOrganizationMemberRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/resourcemanager/{name=organizations/*/members/*}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // ListProjectMembers returns direct members of a project.
+  rpc ListProjectMembers(ListProjectMembersRequest) returns (ListProjectMembersResponse) {
+    option (google.api.http) = {get: "/v1/resourcemanager/{parent=projects/*}/members"};
+    option (google.api.method_signature) = "parent,page_size,page_token,filter,order_by";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // AddProjectMember binds an existing organization member to a project with a predefined role.
+  rpc AddProjectMember(AddProjectMemberRequest) returns (ProjectMember) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/{parent=projects/*}/members"
+      body: "project_member"
+    };
+    option (google.api.method_signature) = "parent,project_member";
+  }
+
+  // UpdateProjectMember changes an existing project member's role.
+  rpc UpdateProjectMember(UpdateProjectMemberRequest) returns (ProjectMember) {
+    option (google.api.http) = {
+      patch: "/v1/resourcemanager/{project_member.name=projects/*/members/*}"
+      body: "project_member"
+    };
+    option (google.api.method_signature) = "project_member,update_mask";
+  }
+
+  // RemoveProjectMember removes a direct member binding from a project.
+  rpc RemoveProjectMember(RemoveProjectMemberRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/resourcemanager/{name=projects/*/members/*}"};
+    option (google.api.method_signature) = "name";
+  }
+}
+
+// MembershipErrorReason classifies domain failures returned by MembershipService.
+enum MembershipErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  MEMBERSHIP_ERROR_REASON_UNSPECIFIED = 0;
+  MEMBERSHIP_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  MEMBERSHIP_ERROR_REASON_ORGANIZATION_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
+  MEMBERSHIP_ERROR_REASON_PROJECT_NOT_FOUND = 3 [(servora.errors.v1.code) = 404];
+  MEMBERSHIP_ERROR_REASON_ALREADY_EXISTS = 4 [(servora.errors.v1.code) = 409];
+  MEMBERSHIP_ERROR_REASON_ORGANIZATION_FROZEN = 5 [(servora.errors.v1.code) = 409];
+  MEMBERSHIP_ERROR_REASON_PERSONAL_ORGANIZATION_IMMUTABLE = 6 [(servora.errors.v1.code) = 409];
+  MEMBERSHIP_ERROR_REASON_LAST_OWNER_PROTECTED = 7 [(servora.errors.v1.code) = 409];
+  MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER = 8 [(servora.errors.v1.code) = 409];
+  MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED = 9 [(servora.errors.v1.code) = 403];
+  MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE = 10 [(servora.errors.v1.code) = 503];
+}
+
+// OrganizationRole defines predefined organization-level roles.
+enum OrganizationRole {
+  ORGANIZATION_ROLE_UNSPECIFIED = 0;
+  ORGANIZATION_ROLE_OWNER = 1;
+  ORGANIZATION_ROLE_ADMIN = 2;
+  ORGANIZATION_ROLE_MEMBER = 3;
+}
+
+// ProjectRole defines predefined project-level roles.
+enum ProjectRole {
+  PROJECT_ROLE_UNSPECIFIED = 0;
+  PROJECT_ROLE_ADMIN = 1;
+  PROJECT_ROLE_EDITOR = 2;
+  PROJECT_ROLE_VIEWER = 3;
+}
+
+// OrganizationMember represents a user's direct role within an organization.
+message OrganizationMember {
+  option (google.api.resource) = {
+    type: "resourcemanager.plateau.dev/OrganizationMember"
+    pattern: "organizations/{organization}/members/{user}"
+    singular: "organizationMember"
+    plural: "organizationMembers"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string organization = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"}
+  ];
+  optional string user_id = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.field_behavior) = IMMUTABLE
+  ];
+  optional OrganizationRole role = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).enum = {
+      defined_only: true
+      not_in: [0]
+    }
+  ];
+  google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// ProjectMember represents a user's direct role within a project.
+message ProjectMember {
+  option (google.api.resource) = {
+    type: "resourcemanager.plateau.dev/ProjectMember"
+    pattern: "projects/{project}/members/{user}"
+    singular: "projectMember"
+    plural: "projectMembers"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string project = 2 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"}
+  ];
+  optional string user_id = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.field_behavior) = IMMUTABLE
+  ];
+  optional ProjectRole role = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).enum = {
+      defined_only: true
+      not_in: [0]
+    }
+  ];
+  google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// ListOrganizationMembersRequest lists direct members of an organization.
+message ListOrganizationMembersRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 4 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 5 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 6 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListOrganizationMembersResponse returns direct members of an organization.
+message ListOrganizationMembersResponse {
+  repeated OrganizationMember organization_members = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+// AddOrganizationMemberRequest adds a user to a team organization.
+message AddOrganizationMemberRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  OrganizationMember organization_member = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+}
+
+// UpdateOrganizationMemberRequest changes an organization member's role.
+message UpdateOrganizationMemberRequest {
+  OrganizationMember organization_member = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// RemoveOrganizationMemberRequest removes a member from an organization.
+message RemoveOrganizationMemberRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/OrganizationMember"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListProjectMembersRequest lists direct members of a project.
+message ListProjectMembersRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 4 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 5 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 6 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListProjectMembersResponse returns direct members of a project.
+message ListProjectMembersResponse {
+  repeated ProjectMember project_members = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+// AddProjectMemberRequest adds an organization member to a project.
+message AddProjectMemberRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  ProjectMember project_member = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+}
+
+// UpdateProjectMemberRequest changes a project member's role.
+message UpdateProjectMemberRequest {
+  ProjectMember project_member = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// RemoveProjectMemberRequest removes a direct member from a project.
+message RemoveProjectMemberRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/ProjectMember"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}

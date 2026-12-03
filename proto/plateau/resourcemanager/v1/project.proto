@@ -1,0 +1,201 @@
+syntax = "proto3";
+
+package plateau.resourcemanager.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1";
+
+// ProjectService manages tenant projects belonging to organizations.
+service ProjectService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreateProject creates a new project under an active organization.
+  rpc CreateProject(CreateProjectRequest) returns (Project) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/{parent=organizations/*}/projects"
+      body: "project"
+    };
+    option (google.api.method_signature) = "parent,project,project_id";
+  }
+
+  // GetProject returns one project by canonical resource name.
+  rpc GetProject(GetProjectRequest) returns (Project) {
+    option (google.api.http) = {get: "/v1/resourcemanager/{name=projects/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ListProjects returns projects under a parent organization visible to the caller.
+  rpc ListProjects(ListProjectsRequest) returns (ListProjectsResponse) {
+    option (google.api.http) = {get: "/v1/resourcemanager/{parent=organizations/*}/projects"};
+    option (google.api.method_signature) = "parent,page_size,page_token,filter,order_by";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UpdateProject updates mutable metadata on an active project with optimistic etag concurrency.
+  rpc UpdateProject(UpdateProjectRequest) returns (Project) {
+    option (google.api.http) = {
+      patch: "/v1/resourcemanager/{project.name=projects/*}"
+      body: "project"
+    };
+    option (google.api.method_signature) = "project,update_mask";
+  }
+
+  // DeleteProject soft-deletes a project in an active organization.
+  rpc DeleteProject(DeleteProjectRequest) returns (Project) {
+    option (google.api.http) = {delete: "/v1/resourcemanager/{name=projects/*}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // UndeleteProject restores a soft-deleted project when its parent organization is active.
+  rpc UndeleteProject(UndeleteProjectRequest) returns (Project) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/{name=projects/*}:undelete"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+  }
+}
+
+// ProjectErrorReason classifies domain failures returned by ProjectService.
+enum ProjectErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  PROJECT_ERROR_REASON_UNSPECIFIED = 0;
+  PROJECT_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  PROJECT_ERROR_REASON_ORGANIZATION_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
+  PROJECT_ERROR_REASON_ALREADY_EXISTS = 3 [(servora.errors.v1.code) = 409];
+  PROJECT_ERROR_REASON_SLUG_ALREADY_EXISTS = 4 [(servora.errors.v1.code) = 409];
+  PROJECT_ERROR_REASON_ETAG_MISMATCH = 5 [(servora.errors.v1.code) = 409];
+  PROJECT_ERROR_REASON_INVALID_STATE = 6 [(servora.errors.v1.code) = 409];
+  PROJECT_ERROR_REASON_ORGANIZATION_FROZEN = 7 [(servora.errors.v1.code) = 409];
+  PROJECT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE = 8 [(servora.errors.v1.code) = 503];
+}
+
+// ProjectState describes the lifecycle state of a project.
+enum ProjectState {
+  PROJECT_STATE_UNSPECIFIED = 0;
+  PROJECT_STATE_ACTIVE = 1;
+  PROJECT_STATE_DELETED = 2;
+}
+
+// Project is the tenant resource container scoped to one parent organization.
+message Project {
+  option (google.api.resource) = {
+    type: "resourcemanager.plateau.dev/Project"
+    pattern: "projects/{project}"
+    singular: "project"
+    plural: "projects"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string project_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string parent = 3 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"}
+  ];
+  optional string slug = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional string display_name = 5 [(google.api.field_behavior) = REQUIRED];
+  optional string description = 6 [(google.api.field_behavior) = OPTIONAL];
+  ProjectState state = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 8 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.Timestamp create_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp delete_time = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// CreateProjectRequest creates a project under an organization.
+message CreateProjectRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  Project project = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  string project_id = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// GetProjectRequest retrieves one project by canonical name.
+message GetProjectRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListProjectsRequest paginates projects belonging to one organization.
+message ListProjectsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 4 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 5 [(google.api.field_behavior) = OPTIONAL];
+  bool show_deleted = 6 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 7 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListProjectsResponse returns a page of projects.
+message ListProjectsResponse {
+  repeated Project projects = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+// UpdateProjectRequest applies partial mutable field updates to a project.
+message UpdateProjectRequest {
+  Project project = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DeleteProjectRequest soft-deletes a project.
+message DeleteProjectRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// UndeleteProjectRequest restores a soft-deleted project.
+message UndeleteProjectRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}

@@ -1,0 +1,291 @@
+name: ResourceManager multi-tenant organization, project, platform, and blog isolation
+model_file: fga.mod
+tuples:
+  - user: user:platform_super
+    relation: super_admin
+    object: platform:default
+  - user: user:platform_ops
+    relation: operator
+    object: platform:default
+  - user: platform:default
+    relation: platform
+    object: blog:default
+  - user: user:blog_lead
+    relation: admin
+    object: blog:default
+
+  - user: platform:default
+    relation: platform
+    object: organization:acme
+  - user: user:acme_owner
+    relation: owner
+    object: organization:acme
+  - user: user:acme_admin
+    relation: admin
+    object: organization:acme
+  - user: user:acme_member
+    relation: member
+    object: organization:acme
+  - user: user:proj_admin
+    relation: member
+    object: organization:acme
+  - user: user:proj_editor
+    relation: member
+    object: organization:acme
+  - user: user:proj_viewer
+    relation: member
+    object: organization:acme
+
+  - user: organization:acme
+    relation: organization
+    object: project:acme_app
+  - user: user:proj_admin
+    relation: admin
+    object: project:acme_app
+  - user: user:proj_editor
+    relation: editor
+    object: project:acme_app
+  - user: user:proj_viewer
+    relation: viewer
+    object: project:acme_app
+
+  - user: organization:acme
+    relation: organization
+    object: project:acme_secret
+
+  - user: platform:default
+    relation: platform
+    object: organization:beta
+  - user: user:beta_owner
+    relation: owner
+    object: organization:beta
+  - user: organization:beta
+    relation: organization
+    object: project:beta_app
+
+tests:
+  - name: organization roles grant owner/admin/member hierarchy without platform freeze rights
+    check:
+      - user: user:acme_owner
+        object: organization:acme
+        assertions:
+          owner: true
+          admin: true
+          member: true
+          can_view: true
+          can_inspect: true
+          can_manage: true
+          can_manage_members: true
+          can_delete: true
+          can_create_project: true
+          can_freeze: false
+      - user: user:acme_admin
+        object: organization:acme
+        assertions:
+          owner: false
+          admin: true
+          member: true
+          can_view: true
+          can_inspect: true
+          can_manage: true
+          can_manage_members: true
+          can_delete: false
+          can_create_project: true
+          can_freeze: false
+      - user: user:acme_member
+        object: organization:acme
+        assertions:
+          owner: false
+          admin: false
+          member: true
+          can_view: true
+          can_inspect: true
+          can_manage: false
+          can_manage_members: false
+          can_delete: false
+          can_create_project: false
+          can_freeze: false
+
+  - name: organization owner and admin inherit project admin while plain org member stays isolated from unassigned projects
+    check:
+      - user: user:acme_owner
+        object: project:acme_secret
+        assertions:
+          admin: true
+          editor: true
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: true
+          can_admin: true
+          can_manage_members: true
+          can_delete: true
+      - user: user:acme_admin
+        object: project:acme_secret
+        assertions:
+          admin: true
+          editor: true
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: true
+          can_admin: true
+          can_manage_members: true
+          can_delete: true
+      - user: user:acme_member
+        object: project:acme_secret
+        assertions:
+          admin: false
+          editor: false
+          viewer: false
+          can_view: false
+          can_inspect: false
+          can_edit: false
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+      - user: user:acme_member
+        object: project:acme_app
+        assertions:
+          can_view: false
+          can_inspect: false
+
+  - name: project admin, editor, and viewer roles enforce least privilege without elevating organization rights
+    check:
+      - user: user:proj_admin
+        object: project:acme_app
+        assertions:
+          admin: true
+          editor: true
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: true
+          can_admin: true
+          can_manage_members: true
+          can_delete: true
+      - user: user:proj_admin
+        object: project:acme_secret
+        assertions:
+          can_view: false
+          can_inspect: false
+      - user: user:proj_admin
+        object: organization:acme
+        assertions:
+          can_manage: false
+          can_create_project: false
+          can_delete: false
+      - user: user:proj_editor
+        object: project:acme_app
+        assertions:
+          admin: false
+          editor: true
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: true
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+      - user: user:proj_viewer
+        object: project:acme_app
+        assertions:
+          admin: false
+          editor: false
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+
+  - name: platform operators can inspect metadata and freeze tenants without gaining customer business data permissions
+    check:
+      - user: user:platform_ops
+        object: organization:acme
+        assertions:
+          owner: false
+          admin: false
+          member: false
+          can_view: false
+          can_inspect: true
+          can_manage: false
+          can_manage_members: false
+          can_delete: false
+          can_create_project: false
+          can_freeze: true
+      - user: user:platform_super
+        object: organization:acme
+        assertions:
+          can_view: false
+          can_inspect: true
+          can_manage: false
+          can_delete: false
+          can_freeze: true
+      - user: user:platform_ops
+        object: project:acme_app
+        assertions:
+          admin: false
+          editor: false
+          viewer: false
+          can_view: false
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+      - user: user:platform_super
+        object: project:acme_secret
+        assertions:
+          can_view: false
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+          can_delete: false
+
+  - name: cross-organization and blog isolation holds strictly in both directions
+    check:
+      - user: user:acme_owner
+        object: organization:beta
+        assertions:
+          can_view: false
+          can_inspect: false
+          can_manage: false
+          can_delete: false
+          can_freeze: false
+      - user: user:acme_owner
+        object: project:beta_app
+        assertions:
+          can_view: false
+          can_inspect: false
+          can_edit: false
+          can_admin: false
+      - user: user:beta_owner
+        object: project:acme_app
+        assertions:
+          can_view: false
+          can_inspect: false
+      - user: user:acme_owner
+        object: blog:default
+        assertions:
+          admin: false
+          author: false
+      - user: user:acme_owner
+        object: platform:default
+        assertions:
+          operator: false
+          super_admin: false
+          view_tenants: false
+          manage_tenants: false
+      - user: user:blog_lead
+        object: organization:acme
+        assertions:
+          can_view: false
+          can_inspect: false
+          can_freeze: false
+      - user: user:blog_lead
+        object: project:acme_app
+        assertions:
+          can_view: false
+          can_inspect: false

@@ -22,11 +22,20 @@ tuples:
   - user: service:admin
     relation: service_read_audit
     object: platform:default
+  - user: service:admin
+    relation: service_read_resourcemanager
+    object: platform:default
+  - user: service:admin
+    relation: service_manage_tenants
+    object: platform:default
   - user: service:users_only
     relation: service_manage_users
     object: platform:default
   - user: service:audit_only
     relation: service_read_audit
+    object: platform:default
+  - user: service:rm_reader
+    relation: service_read_resourcemanager
     object: platform:default
 tests:
   - name: super_admin inherits operator and receives all human platform capabilities
@@ -42,17 +51,23 @@ tests:
           manage_clients: true
           manage_idps: true
           read_audit: true
+          view_tenants: true
+          manage_tenants: true
           service_manage_users: false
           service_expunge_users: false
           service_manage_clients: false
           service_manage_idps: false
           service_read_audit: false
+          service_read_resourcemanager: false
+          service_manage_tenants: false
       - user: user:super_alice
         object: platform:other
         assertions:
           super_admin: false
           operator: false
           access_admin: false
+          view_tenants: false
+          manage_tenants: false
   - name: operator receives day-to-day capabilities without super_admin destructive or security-config powers
     check:
       - user: user:ops_carol
@@ -63,11 +78,15 @@ tests:
           access_admin: true
           manage_users: true
           read_audit: true
+          view_tenants: true
+          manage_tenants: true
           expunge_users: false
           manage_clients: false
           manage_idps: false
           service_manage_users: false
           service_read_audit: false
+          service_read_resourcemanager: false
+          service_manage_tenants: false
       - user: user:bob
         object: platform:default
         assertions:
@@ -79,6 +98,8 @@ tests:
           manage_clients: false
           manage_idps: false
           read_audit: false
+          view_tenants: false
+          manage_tenants: false
   - name: internal services receive only explicitly granted S2S relations and never human admin capabilities
     check:
       - user: service:admin
@@ -92,11 +113,15 @@ tests:
           manage_clients: false
           manage_idps: false
           read_audit: false
+          view_tenants: false
+          manage_tenants: false
           service_manage_users: true
           service_expunge_users: true
           service_manage_clients: true
           service_manage_idps: true
           service_read_audit: true
+          service_read_resourcemanager: true
+          service_manage_tenants: true
       - user: service:users_only
         object: platform:default
         assertions:
@@ -105,11 +130,20 @@ tests:
           service_manage_clients: false
           service_manage_idps: false
           service_read_audit: false
+          service_read_resourcemanager: false
+          service_manage_tenants: false
       - user: service:audit_only
         object: platform:default
         assertions:
           service_manage_users: false
           service_read_audit: true
+          service_read_resourcemanager: false
+      - user: service:rm_reader
+        object: platform:default
+        assertions:
+          service_read_resourcemanager: true
+          service_manage_tenants: false
+          service_manage_users: false
       - user: service:unregistered
         object: platform:default
         assertions:
@@ -118,8 +152,12 @@ tests:
           service_manage_clients: false
           service_manage_idps: false
           service_read_audit: false
+          service_read_resourcemanager: false
+          service_manage_tenants: false
       - user: service:admin
         object: platform:other
         assertions:
           service_manage_users: false
           service_read_audit: false
+          service_read_resourcemanager: false
+          service_manage_tenants: false

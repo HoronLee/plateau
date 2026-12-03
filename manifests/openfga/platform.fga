@@ -15,9 +15,13 @@ type platform
     define manage_clients: super_admin
     define manage_idps: super_admin
     define read_audit: operator
+    define view_tenants: operator
+    define manage_tenants: operator
 
     define service_manage_users: [service]
     define service_expunge_users: [service]
     define service_manage_clients: [service]
     define service_manage_idps: [service]
     define service_read_audit: [service]
+    define service_read_resourcemanager: [service]
+    define service_manage_tenants: [service]

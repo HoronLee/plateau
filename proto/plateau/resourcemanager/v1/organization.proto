@@ -1,0 +1,252 @@
+syntax = "proto3";
+
+package plateau.resourcemanager.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1";
+
+// OrganizationService manages SaaS top-level tenant organizations, personal space initialization,
+// soft deletion, and platform-operator freeze controls.
+service OrganizationService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // EnsurePersonalOrganization idempotently returns or creates the signed-in user's personal organization.
+  rpc EnsurePersonalOrganization(EnsurePersonalOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/organizations:ensurePersonal"
+      body: "*"
+    };
+  }
+
+  // CreateOrganization creates a team organization and assigns the caller as its initial owner.
+  rpc CreateOrganization(CreateOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/organizations"
+      body: "organization"
+    };
+    option (google.api.method_signature) = "organization,organization_id";
+  }
+
+  // GetOrganization returns one organization by canonical resource name.
+  rpc GetOrganization(GetOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {get: "/v1/resourcemanager/{name=organizations/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ListOrganizations returns organizations visible to the caller.
+  rpc ListOrganizations(ListOrganizationsRequest) returns (ListOrganizationsResponse) {
+    option (google.api.http) = {get: "/v1/resourcemanager/organizations"};
+    option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UpdateOrganization updates mutable metadata on an active organization with optimistic etag concurrency.
+  rpc UpdateOrganization(UpdateOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {
+      patch: "/v1/resourcemanager/{organization.name=organizations/*}"
+      body: "organization"
+    };
+    option (google.api.method_signature) = "organization,update_mask";
+  }
+
+  // DeleteOrganization soft-deletes a team organization that has no active projects.
+  rpc DeleteOrganization(DeleteOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {delete: "/v1/resourcemanager/{name=organizations/*}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // UndeleteOrganization restores a soft-deleted organization when its slug remains available.
+  rpc UndeleteOrganization(UndeleteOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/{name=organizations/*}:undelete"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+  }
+
+  // FreezeOrganization marks an active organization as frozen by platform operations.
+  rpc FreezeOrganization(FreezeOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/{name=organizations/*}:freeze"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name,reason";
+  }
+
+  // UnfreezeOrganization restores a frozen organization to active status by platform operations.
+  rpc UnfreezeOrganization(UnfreezeOrganizationRequest) returns (Organization) {
+    option (google.api.http) = {
+      post: "/v1/resourcemanager/{name=organizations/*}:unfreeze"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+  }
+}
+
+// OrganizationErrorReason classifies domain failures returned by OrganizationService.
+enum OrganizationErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  ORGANIZATION_ERROR_REASON_UNSPECIFIED = 0;
+  ORGANIZATION_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  ORGANIZATION_ERROR_REASON_ALREADY_EXISTS = 2 [(servora.errors.v1.code) = 409];
+  ORGANIZATION_ERROR_REASON_SLUG_ALREADY_EXISTS = 3 [(servora.errors.v1.code) = 409];
+  ORGANIZATION_ERROR_REASON_ETAG_MISMATCH = 4 [(servora.errors.v1.code) = 409];
+  ORGANIZATION_ERROR_REASON_INVALID_STATE = 5 [(servora.errors.v1.code) = 409];
+  ORGANIZATION_ERROR_REASON_FROZEN = 6 [(servora.errors.v1.code) = 409];
+  ORGANIZATION_ERROR_REASON_PERSONAL_IMMUTABLE = 7 [(servora.errors.v1.code) = 409];
+  ORGANIZATION_ERROR_REASON_HAS_ACTIVE_PROJECTS = 8 [(servora.errors.v1.code) = 409];
+  ORGANIZATION_ERROR_REASON_DOWNSTREAM_UNAVAILABLE = 9 [(servora.errors.v1.code) = 503];
+}
+
+// OrganizationKind distinguishes a user's single personal space from collaborative team organizations.
+enum OrganizationKind {
+  ORGANIZATION_KIND_UNSPECIFIED = 0;
+  ORGANIZATION_KIND_PERSONAL = 1;
+  ORGANIZATION_KIND_TEAM = 2;
+}
+
+// OrganizationState describes the lifecycle state of an organization.
+enum OrganizationState {
+  ORGANIZATION_STATE_UNSPECIFIED = 0;
+  ORGANIZATION_STATE_ACTIVE = 1;
+  ORGANIZATION_STATE_FROZEN = 2;
+  ORGANIZATION_STATE_DELETED = 3;
+}
+
+// Organization is the top-level multi-tenant container for projects and memberships.
+message Organization {
+  option (google.api.resource) = {
+    type: "resourcemanager.plateau.dev/Organization"
+    pattern: "organizations/{organization}"
+    singular: "organization"
+    plural: "organizations"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string organization_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string slug = 3 [(google.api.field_behavior) = OPTIONAL];
+  optional string display_name = 4 [(google.api.field_behavior) = REQUIRED];
+  optional string description = 5 [(google.api.field_behavior) = OPTIONAL];
+  OrganizationKind kind = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OrganizationState state = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string owner_user_id = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string freeze_reason = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 10 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.Timestamp create_time = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp delete_time = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// EnsurePersonalOrganizationRequest requests idempotent initialization of the caller's personal organization.
+message EnsurePersonalOrganizationRequest {
+  optional string display_name = 1 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// CreateOrganizationRequest creates a collaborative team organization.
+message CreateOrganizationRequest {
+  Organization organization = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  string organization_id = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// GetOrganizationRequest retrieves one organization by canonical name.
+message GetOrganizationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListOrganizationsRequest paginates organizations accessible to the caller.
+message ListOrganizationsRequest {
+  int32 page_size = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  bool show_deleted = 5 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 6 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListOrganizationsResponse returns a page of organizations.
+message ListOrganizationsResponse {
+  repeated Organization organizations = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+// UpdateOrganizationRequest applies partial mutable field updates to an organization.
+message UpdateOrganizationRequest {
+  Organization organization = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DeleteOrganizationRequest soft-deletes an organization.
+message DeleteOrganizationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// UndeleteOrganizationRequest restores a soft-deleted organization.
+message UndeleteOrganizationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// FreezeOrganizationRequest freezes an active organization.
+message FreezeOrganizationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string reason = 2 [(google.api.field_behavior) = OPTIONAL];
+  string etag = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// UnfreezeOrganizationRequest restores a frozen organization to active state.
+message UnfreezeOrganizationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
