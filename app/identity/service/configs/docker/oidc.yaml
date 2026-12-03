@@ -13,7 +13,10 @@ oidc:
         - email
       trusted: true
       allowed_grant_types: [authorization_code, client_credentials]
-      audiences: [identity, audit]
+      audiences:
+        - identity
+        - audit
+        - "${RESOURCEMANAGER_PUBLIC_ORIGIN:https://rm.plateau.local}"
     - client_id: blog
       client_secret: "${IDENTITY_BLOG_CLIENT_SECRET}"
       redirect_uris:
@@ -26,3 +29,4 @@ oidc:
       allowed_grant_types: [authorization_code]
   allowed_resources:
     - "${ADMIN_MCP_RESOURCE_URI:https://admin.plateau.local/mcp}"
+    - "${RESOURCEMANAGER_PUBLIC_ORIGIN:https://rm.plateau.local}"

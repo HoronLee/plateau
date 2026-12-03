@@ -17,7 +17,7 @@
 
 > 本项目是 [Servora](https://github.com/Servora-Kit/servora) 框架的最佳实践。
 
-**Plateau** 是一套面向生产场景构建的 Go 微服务平台底座与参考实现，开箱内置身份认证中心（Identity / **Plateau Account Center** / OIDC）、细粒度关系授权（OpenFGA ReBAC）、全平台异步审计（Kafka + ClickHouse）、声明式 MCP 服务端工具包、管理后台（Vue Vben Admin）、博客示例应用以及完整的可观测基础设施。
+**Plateau** 是一套面向生产场景构建的 Go 微服务平台底座与参考实现，开箱内置身份认证中心（Identity / **Plateau Account Center** / OIDC）、顶层多租户资源目录（ResourceManager）、细粒度关系授权（OpenFGA ReBAC）、全平台异步审计（Kafka + ClickHouse）、声明式 MCP 服务端工具包、管理后台（Vue Vben Admin）、博客示例应用以及完整的可观测基础设施。
 
 ## 系统架构
 
@@ -38,6 +38,7 @@ flowchart TB
     admin["admin.service (HTTP :10010)"]
     audit["audit.service (Ops :10020 / gRPC :10021)"]
     blog["blog.service (HTTP :10030 / gRPC :10031)"]
+    rm["resourcemanager.service (HTTP :10040 / gRPC :10041)"]
   end
 
   subgraph Infra["数据与事件基础设施"]
@@ -54,6 +55,7 @@ flowchart TB
   traefik -->|"admin.plateau.localhost 页面"| adminWeb
   traefik -->|"blog.plateau.localhost /v1"| blog
   traefik -->|"blog.plateau.localhost 页面"| blogWeb
+  traefik -->|"rm.plateau.localhost /v1 · /docs"| rm
   identityWeb -->|"HTTP / OIDC"| identity
   adminWeb -->|"HTTP"| admin
   blogWeb -->|"HTTP"| blog
@@ -74,6 +76,10 @@ flowchart TB
   blog --> fga
   blog -->|"审计事件"| kafka
 
+  rm --> pg
+  rm --> fga
+  rm -->|"审计事件"| kafka
+
   kafka -->|"批消费"| audit
   audit --> ch
   audit --> fga
@@ -89,6 +95,7 @@ flowchart TB
 | **Admin** | 平台管理控制面与 BFF，编排用户/客户端/外部 IdP 管理、只读审计查询与 `/mcp` 端点 | `10010` | `10011`（预留） | `10012` | `docs/admin.md`（规划中） |
 | **Audit** | 全平台问责审计消费入库（ClickHouse）与只读查询服务 | `10020`（内部运维） | `10021` | `10022`（预留） | `docs/audit.md`（规划中） |
 | **Blog** | 平台站点博客服务与 Nuxt 前台/后台 | `10030` | `10031` | `10032` | `docs/blog.md`（规划中） |
+| **ResourceManager** | 顶层多租户资源目录（`Organization -> Project` 层级、成员与生命周期管理，无状态 JWT Resource Server） | `10040` | `10041` | `10042`（预留） | `docs/resourcemanager.md`（规划中） |
 
 ## 核心特性
 
@@ -135,7 +142,7 @@ service UserService {
 ### 身份中心与 ReBAC 授权（Identity + OpenFGA）
 
 - **多通道认证与联邦登录**：浏览器侧基于 `SCS` Cookie 会话、Argon2id 密码哈希、CAP PoW 验证码、邮箱验证流与外部 IdP 联邦登录（Generic OIDC / Google / GitHub）；内部服务调用基于 OIDC `client_credentials` + JWKS（RS256）校验服务令牌；外部智能体可通过 OAuth 2.1 + RFC 8707 + CIMD 获取受众受限的委托人类访问令牌。
-- **统一授权模型**：全平台 OpenFGA 关系模型集中维护在 [`manifests/openfga/`](./manifests/openfga)（`platform.fga` + `blog.fga`），支持本地声明式单元测试（`just openfga-model-test`）。细节见 [`docs/identity.md`](./docs/identity.md)。
+- **统一授权模型**：全平台 OpenFGA 关系模型集中维护在 [`manifests/openfga/`](./manifests/openfga)（`platform.fga` + `blog.fga` + `resourcemanager.fga`），支持本地声明式单元测试（`just openfga-model-test`）。细节见 [`docs/identity.md`](./docs/identity.md)。
 
 ### 全平台异步审计（Kafka + ClickHouse）
 
@@ -197,6 +204,7 @@ just service::identity::run
 just service::audit::run
 just service::admin::run
 just service::blog::run
+just service::resourcemanager::run
 just web::identity::dev
 just web::admin::dev
 just web::blog::dev
@@ -212,7 +220,8 @@ just web::blog::dev
 | **Plateau Account Center（Identity）** | `https://id.plateau.localhost:8443` | 登录、账户管理与 OIDC Provider 统一同源入口（前端直连端口 `:10002`） |
 | **Admin 管理后台** | `https://admin.plateau.localhost:8443` | 平台管理后台（含 `/mcp` 端点，前端直连端口 `:10012`） |
 | **Blog 博客** | `https://blog.plateau.localhost:8443` | 平台博客应用（前端直连端口 `:10032`） |
-| **OpenAPI 文档** | `https://id.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` · `https://blog.plateau.localhost:8443/docs/` | Identity / Admin / Blog Scalar 接口文档（直连 `:10000/docs/` · `:10010/docs/` · `:10030/docs/`） |
+| **ResourceManager API** | `https://rm.plateau.localhost:8443` | 顶层多租户资源目录 API（HTTP 校验 Human Bearer JWT，直连端口 `:10040`） |
+| **OpenAPI 文档** | `https://id.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` · `https://blog.plateau.localhost:8443/docs/` · `https://rm.plateau.localhost:8443/docs/` | Identity / Admin / Blog / ResourceManager Scalar 接口文档（直连 `:10000/docs/` · `:10010/docs/` · `:10030/docs/` · `:10040/docs/`） |
 | **process-compose** | `http://127.0.0.1:18090` · `http://127.0.0.1:18091/sse` | 本地进程编排 REST API 与内置 SSE MCP Server |
 | **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件 |
 | **OpenFGA Playground** | `https://play.fga.dev/sandbox/?fga_api_host=127.0.0.1:18080&fga_api_scheme=http` | 授权模型与关系元组调试（直连本地 OpenFGA HTTP 端口 `18080`） |
@@ -226,7 +235,7 @@ just web::blog::dev
 | 产物 | 坐标 | 发布触发 | 核心内容 |
 | --- | --- | --- | --- |
 | **Go 平台模块** | `github.com/Servora-Kit/plateau` | Git tag `v*`（`release.yml`，`ci-ok` 通过后串行推送 BSR 标签并创建 GitHub Release） | `cmd/protoc-gen-plateau-*`、`security`、`crud`、`infra`、`transport`（`server/kafka`、`server/mcp`、`errors`）与 `api/gen/go/**`（生产构建默认 `CGO_ENABLED=0`） |
-| **BSR Proto 模块** | `buf.build/servora/plateau` | `main` 推送（`buf-ci.yml`）与 `v*` tag（`release.yml` 于 `ci-ok` 后推送） | `proto/plateau/**` 统一命名空间（`plateau.identity.v1` 与 `plateau.*.*.v1`），涵盖安全/MCP/CRUD/基础设施共享配置及 `identity`、`admin`、`audit`、`blog` 对外服务契约 |
+| **BSR Proto 模块** | `buf.build/servora/plateau` | `main` 推送（`buf-ci.yml`）与 `v*` tag（`release.yml` 于 `ci-ok` 后推送） | `proto/plateau/**` 统一命名空间（五个对外业务域统一 AIP-191 单包 `plateau.<domain>.v1` 与平台共享配置 `plateau.{security,crud,infra}.*.v1`），涵盖 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 契约 |
 | **前端工具包** | `@servora/plateau-utils` | Git tag `plateau-utils/v*`（OIDC Provenance） | HTTP/SSE/WebSocket 传输客户端、AIP CRUD 查询构建与平台错误码枚举 |
 
 ## 仓库结构
@@ -239,7 +248,8 @@ plateau/
 │   ├── identity/            # 身份与账号中心（Plateau Account Center：Go service + Next.js web）
 │   ├── admin/               # 平台管理控制面（Go service + Vue Vben web）
 │   ├── audit/               # 平台问责审计服务（Go service）
-│   └── blog/                # 平台博客应用（Go service + Nuxt web）
+│   ├── blog/                # 平台博客应用（Go service + Nuxt web）
+│   └── resourcemanager/     # 顶层多租户资源目录服务（Go service）
 ├── cmd/                     # 自研 protoc 插件（authn / authz / audit / crud / mcp）
 ├── crud/                    # AIP 标准 CRUD 运行时、ResourceMapper 读投影与跨语言测试向量
 ├── internal/codegen/        # 代码生成共享实现

@@ -227,4 +227,8 @@ packages:
     path: app/admin
   audit:
     path: app/audit
+  blog:
+    path: app/blog
+  resourcemanager:
+    path: app/resourcemanager
 default_package: plateau

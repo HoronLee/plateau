@@ -4,7 +4,7 @@
 
 ## 目录与文件归属
 
-- `proto/`：单一具名 BSR 模块（`buf.build/servora/plateau`）公开源定义，统一位于 `proto/plateau/{crud,infra,security,identity,admin,audit,blog}/**`（其中 `identity` 按 AIP-191 为单包多 service `plateau.identity.v1`），涵盖平台共享契约、共享基础设施/安全配置及对外业务契约；各服务私有运行时配置 `.proto` 归属各自 `app/<应用>/service/internal/conf/`（无名私有 Buf 模块，不进入公开 BSR、`api/gen/` 与 OpenAPI）。
+- `proto/`：单一具名 BSR 模块（`buf.build/servora/plateau`）公开源定义，统一位于 `proto/plateau/{crud,infra,security,identity,admin,audit,blog,resourcemanager}/**`（全部五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 统一按 AIP-191 采用单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不含 `_service` 后缀），涵盖平台共享契约、共享基础设施/安全配置及对外业务契约；各服务私有运行时配置 `.proto` 归属各自 `app/<应用>/service/internal/conf/`（无名私有 Buf 模块，不进入公开 BSR、`api/gen/` 与 OpenAPI）。
 - `api/`：平台领域共享生成产物。
   - `gen/go/`：公开 `proto/` 全量 Go Proto 输出。
   - `gen/ts/`：共享 TypeScript HTTP client、error reason 与 CRUD helper 输出。

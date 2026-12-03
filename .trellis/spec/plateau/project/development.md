@@ -6,7 +6,7 @@
 
 每个应用保留 10 个端口：+0 HTTP、+1 gRPC、+2 Web，其余预留。新增应用使用已登记的空闲段，不重排已有编号；具体分配以[项目约定](../../../../AGENTS.md)为准，不在规范重复业务端口表。
 
-原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地默认通过 Traefik（`:8443` HTTPS，`:8080` 跳转）暴露 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443` 与 `https://blog.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口保持 `10000–10039` 不变；公开入口变更须同步 origin、Web 端口和网关/后端代理地址。
+原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地默认通过 Traefik（`:8443` HTTPS，`:8080` 跳转）暴露 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443`、`https://blog.plateau.localhost:8443` 与 `https://rm.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口保持 `10000–10049` 不变；公开入口变更须同步 origin、Web 端口和网关/后端代理地址。
 
 ## 跨仓联调
 
@@ -19,7 +19,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `just init` | 依次执行 `mise install`、`prek install`、根 `pnpm install --frozen-lockfile` 与 `just web::install`（`app/admin/web`），完成工具链、Git 钩子及全部前端依赖准备 |
-| `just dev`／`dev-up`／`dev-down` | 通过 `process-compose`（REST `:18090`、SSE MCP `127.0.0.1:18091`）编排 `compose-up --wait`、`identity-keygen`、`openfga-setup` 与全部 7 个前后端进程（Go 后端调用 `just service::<name>::run` 直接构建并 `exec` 运行，单服务 `just service::<name>::dev` 保留 `air`）；`dev-down` 仅停止本地应用进程并保留 Docker 容器 |
+| `just dev`／`dev-up`／`dev-down` | 通过 `process-compose`（REST `:18090`、SSE MCP `127.0.0.1:18091`）编排 `compose-up --wait`、`identity-keygen`、`openfga-setup` 与全部 8 个前后端进程（Go 后端调用 `just service::<name>::run` 直接构建并 `exec` 运行，单服务 `just service::<name>::dev` 保留 `air`）；`dev-down` 仅停止本地应用进程并保留 Docker 容器 |
 | `just gen` | 公开 API 生成后执行各服务 `gen-conf`、OpenAPI、Wire、Ent；修改 Proto 后使用（沿用当前 Go 环境，支持父级 `go.work` 联调） |
 | `just conf` | 仅针对各服务 `internal/conf/*.proto` 执行 `buf.conf.gen.yaml` 配置代码生成 |
 | `just gen-check` | 在 `GOWORK=off` 下运行 `just gen`，并对生成路径（含 `app/*/service/internal/conf/gen`）校验 `git diff --exit-code` 与未跟踪文件 |

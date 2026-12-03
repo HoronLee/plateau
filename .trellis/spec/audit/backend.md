@@ -6,7 +6,7 @@
 
 ## 2. 核心签名
 
-- **只读 gRPC 契约（`plateau.audit.event.v1.EventService`）**：
+- **只读 gRPC 契约（`plateau.audit.v1.EventService`，源定义 `proto/plateau/audit/v1/event.proto`）**：
   - `GetEvent(GetEventRequest{name: "events/{event}"}) returns (Event)`
   - `ListEvents(ListEventsRequest) returns (ListEventsResponse)`
   - `ListServices(ListServicesRequest) returns (ListServicesResponse)`

@@ -14,6 +14,10 @@ _Avoid_：仅指登录页面、仅指用户表、业务 Tenant 管理。
 Plateau 面向平台管理与运维人员的统一管理应用，管理和查询 Identity、Audit 等基础共享服务；涉及业务微服务时，仅管理其平台基础共享能力与运维事项，不承载具体业务流程。被管理领域的事实与规则仍由所属服务拥有。
 _Avoid_：业务运营后台、业务租户管理入口、个人账号中心、所有业务数据的所有者。
 
+**ResourceManager**：
+Plateau 顶层多租户资源目录服务，负责维护客户侧 `Organization -> Project` 两层租户容器、成员绑定、生命周期状态（`ACTIVE` / `FROZEN` / `DELETED`）及 OpenFGA 授权树同步；作为纯无状态 OAuth Resource Server（HTTP 校验 Human JWT、gRPC 校验 Service JWT），与 Identity 保持双向零 RPC 依赖，并与 `blog:default` 横向隔离。
+_Avoid_：身份中心子模块、具体云产品业务数据所有者、浏览器 Cookie BFF。
+
 **Authentication / AuthN**：
 确认调用者提供的凭据是否有效，并据此确定当前执行 Actor 的过程。Authentication attempt 与短期 Authentication Challenge 不是 Identity Login Session；只有认证成功才能创建 Session。
 _Avoid_：Authorization、登录页面、业务角色加载、把未完成认证状态称为 Session。
@@ -111,8 +115,12 @@ _Avoid_：登录、Membership、业务角色。
 ### 业务边界
 
 **Tenant**：
-由具体业务服务拥有的组织、工作区或其他隔离资源。Tenant 不属于 Identity，也不属于共享 Actor；业务服务通过 Membership 将 Actor 纳入自己的业务边界。
+由 ResourceManager 或具体业务服务拥有的组织、项目或其他隔离资源（在 Plateau SaaS 底座中体现为 `Organization -> Project` 两层目录）。Tenant 不属于 Identity，也不属于共享 Actor；通过 Membership 将 Actor 纳入对应的租户作用域。
 _Avoid_：Identity Realm、身份租户、Actor 类型。
+
+**Organization / Project**：
+ResourceManager 定义的两层租户资源：`Organization`（`organizations/{organization}`）分为单用户独占且不可删除/不可加人的个人组织（`PERSONAL`）与多人协作的团队组织（`TEAM`）；`Project`（`projects/{project}`，携带不可变 `parent`）归属某个 Organization，向下游云业务服务提供统一的资源隔离与权限继承锚点。
+_Avoid_：多层嵌套 Folder、与 `blog:default` 共享权限树、平台 `operator` 隐式拥有客户业务数据读写权。
 
 **Membership**：
 具体业务服务维护的 Actor 与 Tenant 之间的业务成员关系。Membership 不是 Identity 登录状态，也不由 Identity 统一保存。

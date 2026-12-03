@@ -27,6 +27,6 @@
 | web | [前端工具包 `@servora/plateau-utils`](web/plateau-utils/index.md) |
 | service | [共通微服务](service/backend/index.md) |
 | servora | [framework](servora/framework/index.md)、[proto](servora/proto/index.md)、[cmd](servora/cmd/index.md)、[web](servora/web/index.md) |
-| 应用 | 按 `app/<应用>` 选择同名规范目录，以 `<应用>/index.md` 为入口 |
+| 应用 | [identity](identity/index.md)、[admin](admin/index.md)、[audit](audit/index.md)、[blog](blog/index.md)、[resourcemanager](resourcemanager/index.md)（按 `app/<应用>` 对应同名规范目录） |
 
 [通用思考指南](guides/index.md) 提供跨层检查与复用思路；具体规则以所属主题为准，新增职责时同步导航，不复制默认模板。

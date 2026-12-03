@@ -229,8 +229,8 @@ if err := r.clear.Apply(prepared.Resource(), prepared.WriteMask(), upd.Mutation(
 
 ```ts
 import type { UserStatus } from "@plateau/api/plateau/identity/v1"
-import { OAuthClientUpdateFields } from "@plateau/api/plateau/identity/v1/oauth_client_service.crud"
-import { UserFields, UserName } from "@plateau/api/plateau/identity/v1/user_service.crud"
+import { OAuthClientUpdateFields } from "@plateau/api/plateau/identity/v1/oauth_client.crud"
+import { UserFields, UserName } from "@plateau/api/plateau/identity/v1/user.crud"
 import {
   applyCursorPage,
   buildFilter,

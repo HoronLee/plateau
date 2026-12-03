@@ -75,6 +75,7 @@ services:
       ADMIN_OIDC_REDIRECT_URI: "${ADMIN_OIDC_REDIRECT_URI:-https://admin.plateau.local/v1/admin/auth/callback}"
       BLOG_OIDC_REDIRECT_URI: "${BLOG_OIDC_REDIRECT_URI:-https://blog.plateau.local/v1/blog/auth/callback}"
       ADMIN_MCP_RESOURCE_URI: "${ADMIN_MCP_RESOURCE_URI:-https://admin.plateau.local/mcp}"
+      RESOURCEMANAGER_PUBLIC_ORIGIN: "${RESOURCEMANAGER_PUBLIC_ORIGIN:-https://rm.plateau.local}"
       IDENTITY_BOOTSTRAP_USER_EMAIL: "${IDENTITY_BOOTSTRAP_USER_EMAIL:-admin@plateau.local}"
       IDENTITY_DATABASE_SOURCE: "${IDENTITY_DATABASE_SOURCE:?IDENTITY_DATABASE_SOURCE is required}"
       IDENTITY_REDIS_ADDR: "${IDENTITY_REDIS_ADDR:-redis:6379}"
@@ -202,6 +203,37 @@ services:
       RUSTFS_SECRET_KEY: "${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10030/readyz >/dev/null 2>&1 || exit 1"]
+      interval: 10s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
+
+  resourcemanager-service:
+    image: "${IMAGE_PREFIX:-plateau}/resourcemanager-service:${IMAGE_TAG:-dev}"
+    build:
+      context: ../..
+      dockerfile: deploy/docker/go-service.Dockerfile
+      args:
+        SERVICE: resourcemanager
+        VERSION: "${IMAGE_TAG:-dev}"
+    restart: unless-stopped
+    depends_on:
+      identity-service:
+        condition: service_healthy
+      audit-service:
+        condition: service_healthy
+      openfga-setup:
+        condition: service_completed_successfully
+    environment:
+      <<: *common-env
+      RESOURCEMANAGER_TRAEFIK_HOST: "${RESOURCEMANAGER_TRAEFIK_HOST:-rm.plateau.local}"
+      RESOURCEMANAGER_PUBLIC_ORIGIN: "${RESOURCEMANAGER_PUBLIC_ORIGIN:-https://rm.plateau.local}"
+      RESOURCEMANAGER_AUDIENCE: "${RESOURCEMANAGER_AUDIENCE:-https://rm.plateau.local}"
+      IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
+      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:10000/keys}"
+      RESOURCEMANAGER_DATABASE_SOURCE: "${RESOURCEMANAGER_DATABASE_SOURCE:?RESOURCEMANAGER_DATABASE_SOURCE is required}"
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10040/readyz >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10

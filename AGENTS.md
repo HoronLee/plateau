@@ -4,9 +4,9 @@
 
 ## 本地端口
 
-- 从 `10000` 起，每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留；Identity、Admin、Audit 依次使用前三个段。新增服务从 `10030` 起按 10 端口段顺序登记，不重排已有编号。
+- 从 `10000` 起，每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留；Identity、Admin、Audit、Blog、ResourceManager 依次使用前五个段。新增服务从 `10050` 起按 10 端口段顺序登记，不重排已有编号。
 - 此约定用于本地监听和 Docker 宿主机映射；容器内部端口、共享中间件端口和生产公开端口不受影响。同一应用的原生运行与容器映射不可同时占用相同端口。
-- 本地全栈开发默认经 Docker Traefik（`:8443` HTTPS，`:8080` 自动跳转，由 `smallstep/cli` 签发本地证书）使用 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443` 与 `https://blog.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `10000–10039` 不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动 Identity 或 Admin 公开入口时，同步 `IDENTITY_PUBLIC_ORIGIN` / `ADMIN_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
+- 本地全栈开发默认经 Docker Traefik（`:8443` HTTPS，`:8080` 自动跳转，由 `smallstep/cli` 签发本地证书）使用 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443`、`https://blog.plateau.localhost:8443` 与 `https://rm.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `10000–10049` 不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
 
 | 应用 | 端口段 | HTTP | gRPC | Web |
 | --- | --- | --- | --- | --- |
@@ -14,10 +14,11 @@
 | Admin | 10010–10019 | 10010 | 10011（预留） | 10012 |
 | Audit | 10020–10029 | 10020（内部运维） | 10021 | 10022（预留） |
 | Blog | 10030–10039 | 10030 | 10031 | 10032 |
+| ResourceManager | 10040–10049 | 10040 | 10041 | 10042（预留） |
 
 ## 目录结构
 
-- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/servora/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,identity,admin,audit,blog}/**/v1`，其中 `identity` 为 AIP-191 单包多 service `plateau.identity.v1`）
+- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/servora/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**/v1`；五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
 - `api/` 平台领域 Proto 生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
   - `gen/go/` 所有微服务的 Go Proto 生成输出目录
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
@@ -61,7 +62,7 @@ just init              # mise install + prek install + 依赖安装 + 本地开�
 just tls-gen           # 幂等生成本地根证书与 *.plateau.localhost 证书（compose-up 自动调用）
 just tls-install       # 将本地开发根证书安装至系统信任库
 just tls-remove        # 从系统信任库卸载本地开发根证书并清理证书文件
-just dev               # process-compose TUI 全栈启动（含 compose-up、keygen、openfga-setup 与全部 7 个前后端应用；Go 走 run 直接运行）
+just dev               # process-compose TUI 全栈启动（含 compose-up、keygen、openfga-setup 与全部 8 个前后端应用；Go 走 run 直接运行）
 just dev-up            # 后台守护模式启动全栈开发环境
 just dev-down          # 停止本地应用进程（保留 Docker 中间件容器）
 just gen

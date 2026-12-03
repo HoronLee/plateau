@@ -45,7 +45,7 @@ docker compose \
 
 ### 4.1 升级应用代码 / 增量数据库 Schema 变更
 
-`identity`、`admin`、`blog` 启动自带幂等 Ent `Schema.Create`，`audit` 启动自带 ClickHouse `EnsureEventsTable`。新增表、列或索引时直接重建并更新容器即可：
+`identity`、`admin`、`blog`、`resourcemanager`（`resourcemanager-service`，端口段 `10040–10049`）启动自带幂等 Ent `Schema.Create`，`audit` 启动自带 ClickHouse `EnsureEventsTable`。新增表、列或索引时直接重建并更新容器即可：
 
 ```bash
 docker compose \
@@ -72,7 +72,7 @@ docker compose \
   -f docker-compose.yaml \
   -f deploy/compose/docker-compose.prod.yaml \
   --env-file deploy/compose/.env.prod \
-  restart identity-service audit-service admin-service blog-service
+  restart identity-service audit-service admin-service blog-service resourcemanager-service
 ```
 
 > 若移除了旧的静态 tuple，演示环境可通过 `fga tuple delete` 清理，或直接执行下方清卷重置。

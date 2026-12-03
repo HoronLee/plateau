@@ -29,7 +29,7 @@ services:
       PGUSER: "${POSTGRES_USER:-postgres}"
       PGPASSWORD: "${POSTGRES_PASSWORD:-postgres}"
       PGDATABASE: "${POSTGRES_DB:-postgres}"
-      POSTGRES_SERVICE_DATABASES: "${POSTGRES_SERVICE_DATABASES:-openfga,identity,admin,blog}"
+      POSTGRES_SERVICE_DATABASES: "${POSTGRES_SERVICE_DATABASES:-openfga,identity,admin,blog,resourcemanager}"
     depends_on:
       postgres:
         condition: service_healthy

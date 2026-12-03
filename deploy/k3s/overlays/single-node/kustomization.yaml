@@ -14,6 +14,8 @@ images:
     newTag: dev
   - name: plateau/blog-service
     newTag: dev
+  - name: plateau/resourcemanager-service
+    newTag: dev
   - name: plateau/identity-web
     newTag: dev
   - name: plateau/admin-web

@@ -68,11 +68,11 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
 				t.Fatalf("AuditEmitter 配置段未加载: %+v", auditCfg)
 			}
-			if len(oidcCfg.GetClients()) == 0 || len(oidcCfg.GetClients()[0].GetAudiences()) != 2 {
-				t.Fatalf("OIDC admin 客户端双受众未加载: %+v", oidcCfg.GetClients())
+			if len(oidcCfg.GetClients()) == 0 || len(oidcCfg.GetClients()[0].GetAudiences()) != 3 {
+				t.Fatalf("OIDC admin 客户端三受众未加载: %+v", oidcCfg.GetClients())
 			}
-			if len(oidcCfg.GetAllowedResources()) == 0 || !strings.HasSuffix(oidcCfg.GetAllowedResources()[0], "/mcp") || !oidcCfg.GetCimdEnabled() {
-				t.Fatalf("OIDC MCP allowed_resources / cimd_enabled 未加载: %+v", oidcCfg)
+			if len(oidcCfg.GetAllowedResources()) < 2 || !strings.HasSuffix(oidcCfg.GetAllowedResources()[0], "/mcp") || !oidcCfg.GetCimdEnabled() {
+				t.Fatalf("OIDC allowed_resources / cimd_enabled 未加载: %+v", oidcCfg)
 			}
 		})
 	}

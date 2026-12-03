@@ -2,7 +2,7 @@
 
 分层遵循 [共享微服务规范](../service/backend/index.md)，领域归属见 [架构](architecture.md)。
 
-- `Profile`、`Site`、`Category`、`Tag`、`Post`、`Attachment`、`Page`、`LinkGroup`、`FriendLink` 持久化资源全部接入 `crud.ResourcePlan`、`crud/mapper.ResourceMapper` 与 `infra/entgo/crud.ClearHelper`；所有可变更新统一走 `FieldMask` 与 `etag` 乐观并发校验（不匹配返回 `409 *_ETAG_MISMATCH`）。
+- 全部业务 Service 共享单一 AIP-191 包 `plateau.blog.v1`（`blogv1`，HTTP/gRPC 中间件统一注册聚合 `blogv1.{Authn,Authz,Audit}Rules`）。`Profile`、`Site`、`Category`、`Tag`、`Post`、`Attachment`、`Page`、`LinkGroup`、`FriendLink` 持久化资源全部接入 `crud.ResourcePlan`、`crud/mapper.ResourceMapper` 与 `infra/entgo/crud.ClearHelper`；所有可变更新统一走 `FieldMask` 与 `etag` 乐观并发校验（不匹配返回 `409 *_ETAG_MISMATCH`）。
 - 浏览器会话通过 `security/oidc.RelyingParty` 与 PostgreSQL SCS（`http_session`）管理，登录回调幂等刷新 `profiles` 的 OIDC 上游字段且不覆盖用户本地自定义项；退出仅销毁博客本地会话。
 - OpenFGA 采用路由层与用例层双层校验：`openfga.Server` 在路由入口拦截站点级准入（`blog:default#author` 或 `blog:default#admin`），`PostUsecase` 与 `AttachmentUsecase` 在解析资源 ID 后分别校验 `blog_post:<post_id>#can_manage` 与 `blog_attachment:<attachment_id>#can_manage`（仅创建者本人或站长可管理）；`PageService` 与 `LinkService` 写接口要求 `blog:default#admin`。`SiteService` 列举与修改成员角色时仅读写直接人类元组 `user:<id>`（忽略集合元组伪行），对通过 `platform:default#operator`（含 `super_admin` 继承）继承站长权限的平台管理员自动标记 `role=BLOG_ROLE_ADMIN` 与 `inherited_admin=true`，且禁止操作者移除自身 `ADMIN` 角色（`SITE_ERROR_REASON_SELF_DEMOTION_FORBIDDEN`）。
 - 附件中心通过 `infra/s3.Client` 双地址（内部 `endpoint` 管理 + 外部 `public_endpoint` 预签名）签发短期 `PUT` URL，上传确认时经 `HeadObject` 核实字节大小并按 MIME 归类为 `IMAGE`、`MEDIA` 或 `FILE`；删除附件时先清理 S3 对象再删除数据库记录与 OpenFGA 元组。

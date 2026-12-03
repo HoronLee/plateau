@@ -157,9 +157,27 @@ spec:
                 name: blog-web
                 port:
                   number: 10032
+    - host: rm.example.com
+      http:
+        paths:
+          - path: /v1/
+            pathType: Prefix
+            backend:
+              service:
+                name: resourcemanager-service
+                port:
+                  number: 10040
+          - path: /docs
+            pathType: Prefix
+            backend:
+              service:
+                name: resourcemanager-service
+                port:
+                  number: 10040
   # tls:
   #   - hosts:
   #       - id.example.com
   #       - admin.example.com
   #       - blog.example.com
+  #       - rm.example.com
   #     secretName: plateau-tls

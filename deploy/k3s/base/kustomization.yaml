@@ -10,6 +10,7 @@ resources:
   - audit-service.yaml
   - admin-service.yaml
   - blog-service.yaml
+  - resourcemanager-service.yaml
   - identity-web.yaml
   - admin-web.yaml
   - blog-web.yaml
@@ -22,3 +23,4 @@ configMapGenerator:
       - configs/audit-bootstrap.yaml
       - configs/admin-bootstrap.yaml
       - configs/blog-bootstrap.yaml
+      - configs/resourcemanager-bootstrap.yaml

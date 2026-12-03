@@ -22,7 +22,7 @@ oidc:
     - client_id: admin
       client_secret: ${IDENTITY_ADMIN_CLIENT_SECRET}
       allowed_grant_types: [client_credentials]
-      audiences: [identity, audit]
+      audiences: [identity, audit, "https://rm.example.com"]
 ```
 
 访问令牌默认五分钟，可用 `oidc.service_access_token_ttl` 设置正时长，例如 `300s`。配置中的 Duration 遵循 Protobuf JSON 的秒格式。
@@ -56,10 +56,10 @@ Cookie 默认 Secure、HttpOnly、host-only、Path=/、SameSite=Lax。Identity �
 
 ## 显式授权
 
-部署模型使用 `manifests/openfga/fga.mod`（由 `platform.fga` 与 `blog.fga` 组成），通过统一的 `platform:default` 平台根收敛平台人类运营角色与平台核心内部服务调用权：
+部署模型使用 `manifests/openfga/fga.mod`（由 `platform.fga`、`blog.fga` 与 `resourcemanager.fga` 组成），通过统一的 `platform:default` 平台根收敛平台人类运营角色与平台核心内部服务调用权：
 
-- **内部服务通道（仅 `[service]` 主体）**：`service:<client_id>` 对 `platform:default` 拥有 `service_manage_users`、独立的永久删除关系 `service_expunge_users`（不从 `service_manage_users` 派生）、`service_manage_clients`、`service_manage_idps` 以及 Audit 查询关系 `service_read_audit`。
-- **平台人类运营角色（仅 `[user]` 主体）**：`user:<id> super_admin platform:default` 或 `operator` 派生 `access_admin`、`manage_users`、`read_audit`，而 `expunge_users`、`manage_clients`、`manage_idps` 仅限 `super_admin`；人类与服务主体互不冒充。
+- **内部服务通道（仅 `[service]` 主体）**：`service:<client_id>` 对 `platform:default` 拥有 `service_manage_users`、独立的永久删除关系 `service_expunge_users`（不从 `service_manage_users` 派生）、`service_manage_clients`、`service_manage_idps`、Audit 查询关系 `service_read_audit` 以及 ResourceManager 管理关系 `service_read_resourcemanager`、`service_manage_tenants`。
+- **平台人类运营角色（仅 `[user]` 主体）**：`user:<id> super_admin platform:default` 或 `operator` 派生 `access_admin`、`manage_users`、`read_audit`、`view_tenants`、`manage_tenants`，而 `expunge_users`、`manage_clients`、`manage_idps` 仅限 `super_admin`；人类与服务主体互不冒充。
 - **客户端注册不会产生权限**。
 
 OpenFGA 采用三层分离管理：Store（`init`）、授权模型（`init` / `apply`）与平台服务静态关系元组（`sync-tuples`，读取 `manifests/openfga/tuples/platform-services.yaml`）。`openfga-init` 与 `openfga-model-apply` 保持零预设元组以保障集成测试隔离：

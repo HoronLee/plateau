@@ -11,10 +11,11 @@
 - `app/admin/service/` + `app/admin/web/`：平台管理应用（OIDC 本地会话 BFF 与 Vben 管理前端）
 - `app/audit/service/`：平台控制面审计服务（Kafka CloudEvents 入站消费、ClickHouse `audit.events` 去重存储与受 Service JWT + OpenFGA 保护的只读 gRPC 查询）
 - `app/blog/service/` + `app/blog/web/`：平台博客示例应用（Go service + Nuxt Web）
+- `app/resourcemanager/service/`：顶层多租户资源目录服务（维护 `Organization -> Project` 层级与成员关系，HTTP 校验 `HumanClaims` JWT、gRPC 校验 `ServiceClaims` JWT，并同步 OpenFGA 关系元组）
 
 各服务目录可包含：
 
-- `service/`：后端（在 `internal/conf/` 维护服务私有运行时配置 Proto，生成代码位于 `internal/conf/gen/`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
+- `service/`：后端（有服务私有运行时配置时在 `internal/conf/` 维护 Proto 并在 `internal/conf/gen/` 生成代码，无私有配置的服务如 `resourcemanager` 自动跳过 `gen-conf`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
 - `web/`：前端（如有）
 - `manifests/`：服务专属补充资源（如有）
 
@@ -68,8 +69,9 @@
 ## 常用命令
 
 ```bash
-just service::identity::run   # Identity 服务
-just service::admin::run      # Admin 服务
+just service::identity::run         # Identity 服务
+just service::admin::run            # Admin 服务
+just service::resourcemanager::run  # ResourceManager 服务
 just web::identity::dev       # Identity 前端开发服务
 just web::admin::dev          # Admin 前端开发服务
 just conf                     # 生成各服务私有 internal/conf 配置代码
