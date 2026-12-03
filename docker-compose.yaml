@@ -29,10 +29,7 @@ services:
       PGUSER: "${POSTGRES_USER:-postgres}"
       PGPASSWORD: "${POSTGRES_PASSWORD:-postgres}"
       PGDATABASE: "${POSTGRES_DB:-postgres}"
-      POSTGRES_SERVICE_DATABASES: "${POSTGRES_SERVICE_DATABASES:-openfga,iam,admin,blog}"
-      IAM_DATABASE_NAME: "${IAM_DATABASE_NAME:-iam}"
-      IAM_DATABASE_ROLE: "${IAM_DATABASE_ROLE:-iam}"
-      IAM_DATABASE_PASSWORD: "${IAM_DATABASE_PASSWORD:-iam}"
+      POSTGRES_SERVICE_DATABASES: "${POSTGRES_SERVICE_DATABASES:-openfga,identity,admin,blog}"
     depends_on:
       postgres:
         condition: service_healthy

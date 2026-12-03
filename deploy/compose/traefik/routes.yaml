@@ -10,13 +10,13 @@
 
 http:
   routers:
-    iam-web:
-      rule: 'Host(`{{ env "IAM_TRAEFIK_HOST" | default "iam.plateau.local" }}`) && !Path(`/metrics`) && !Path(`/healthz`) && !Path(`/readyz`)'
+    identity-web:
+      rule: 'Host(`{{ env "IDENTITY_TRAEFIK_HOST" | default "id.plateau.local" }}`) && !Path(`/metrics`) && !Path(`/healthz`) && !Path(`/readyz`)'
       entryPoints:
         - '{{ env "TRAEFIK_ENTRYPOINT" | default "websecure" }}'
       tls: {}
       priority: 10
-      service: iam-web
+      service: identity-web
 
     admin-web:
       rule: 'Host(`{{ env "ADMIN_TRAEFIK_HOST" | default "admin.plateau.local" }}`) && !Path(`/metrics`) && !Path(`/healthz`) && !Path(`/readyz`)'
@@ -43,11 +43,11 @@ http:
       service: s3
 
   services:
-    iam-web:
+    identity-web:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: '{{ env "IAM_WEB_UPSTREAM" | default "http://iam-web:10002" }}'
+          - url: '{{ env "IDENTITY_WEB_UPSTREAM" | default "http://identity-web:10002" }}'
 
     admin-web:
       loadBalancer:

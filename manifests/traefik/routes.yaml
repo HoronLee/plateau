@@ -1,5 +1,5 @@
 # 纯前端进程（Next.js / Vite）不接入 Consul 注册，在此保留低优先级页面兜底；
-# Go 后端服务（iam.service / admin.service 及后续微服务）统一由各自 bootstrap.yaml 的 registry.consul.tags 自治声明路由。
+# Go 后端服务（identity.service / admin.service / blog.service 及后续微服务）统一由各自 bootstrap.yaml 的 registry.consul.tags 自治声明路由。
 tls:
   stores:
     default:
@@ -9,13 +9,13 @@ tls:
 
 http:
   routers:
-    iam-web:
-      rule: 'Host(`{{ env "IAM_TRAEFIK_HOST" | default "iam.plateau.localhost" }}`) && !Path(`/metrics`) && !Path(`/healthz`) && !Path(`/readyz`)'
+    identity-web:
+      rule: 'Host(`{{ env "IDENTITY_TRAEFIK_HOST" | default "id.plateau.localhost" }}`) && !Path(`/metrics`) && !Path(`/healthz`) && !Path(`/readyz`)'
       entryPoints:
         - websecure
       tls: {}
       priority: 10
-      service: iam-web
+      service: identity-web
 
     admin-web:
       rule: 'Host(`{{ env "ADMIN_TRAEFIK_HOST" | default "admin.plateau.localhost" }}`) && !Path(`/metrics`) && !Path(`/healthz`) && !Path(`/readyz`)'
@@ -42,11 +42,11 @@ http:
       service: s3
 
   services:
-    iam-web:
+    identity-web:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: '{{ env "IAM_WEB_UPSTREAM" | default "http://host.docker.internal:10002" }}'
+          - url: '{{ env "IDENTITY_WEB_UPSTREAM" | default "http://host.docker.internal:10002" }}'
 
     admin-web:
       loadBalancer:

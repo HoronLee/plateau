@@ -4,30 +4,30 @@
 
 ## 本地端口
 
-- 从 `10000` 起，每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留；IAM、Admin、Audit 依次使用前三个段。新增服务从 `10030` 起按 10 端口段顺序登记，不重排已有编号。
+- 从 `10000` 起，每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留；Identity、Admin、Audit 依次使用前三个段。新增服务从 `10030` 起按 10 端口段顺序登记，不重排已有编号。
 - 此约定用于本地监听和 Docker 宿主机映射；容器内部端口、共享中间件端口和生产公开端口不受影响。同一应用的原生运行与容器映射不可同时占用相同端口。
-- 本地全栈开发默认经 Docker Traefik（`:8443` HTTPS，`:8080` 自动跳转，由 `smallstep/cli` 签发本地证书）使用 RFC 6761 回环域名 `https://iam.plateau.localhost:8443` 与 `https://admin.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `10000–10029` 不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动 IAM 或 Admin 公开入口时，同步 `IAM_PUBLIC_ORIGIN` / `ADMIN_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
+- 本地全栈开发默认经 Docker Traefik（`:8443` HTTPS，`:8080` 自动跳转，由 `smallstep/cli` 签发本地证书）使用 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443` 与 `https://blog.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `10000–10039` 不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动 Identity 或 Admin 公开入口时，同步 `IDENTITY_PUBLIC_ORIGIN` / `ADMIN_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
 
 | 应用 | 端口段 | HTTP | gRPC | Web |
 | --- | --- | --- | --- | --- |
-| IAM | 10000–10009 | 10000 | 10001 | 10002 |
+| Identity（Plateau Account Center） | 10000–10009 | 10000 | 10001 | 10002 |
 | Admin | 10010–10019 | 10010 | 10011（预留） | 10012 |
 | Audit | 10020–10029 | 10020（内部运维） | 10021 | 10022（预留） |
 | Blog | 10030–10039 | 10030 | 10031 | 10032 |
 
 ## 目录结构
 
-- `api/` 平台领域 Proto 与生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
-  - `protos/` 全平台集中式 Proto 定义（单一 BSR 模块 `buf.build/servora/plateau`，公开 `.proto` 统一位于 `api/protos/plateau/{security,crud,infra,iam,admin,audit,blog}/**/v1`，包名 `plateau.*.*.v1`）
+- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/servora/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,identity,admin,audit,blog}/**/v1`，其中 `identity` 为 AIP-191 单包多 service `plateau.identity.v1`）
+- `api/` 平台领域 Proto 生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
   - `gen/go/` 所有微服务的 Go Proto 生成输出目录
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
   - `gen/package.json` 管理共享 TS 包依赖与 exports
-- `app/` 平台微服务，均在 `app/{ServiceName}/` 下（服务结构见 [app/AGENTS.md](app/AGENTS.md)）
+- `app/` 平台微服务，均在 `app/{ServiceName}/` 下（服务结构见 [app/AGENTS.md](app/AGENTS.md)；各服务私有运行时配置 Proto 位于自身 `app/{ServiceName}/service/internal/conf/`）
 - `cmd/` 平台级命令工具
   - `protoc-gen-plateau-authz/`、`protoc-gen-plateau-authn/`、`protoc-gen-plateau-audit/`、`protoc-gen-plateau-crud/`、`protoc-gen-plateau-mcp/` 安全、CRUD 与 MCP 代码生成插件；与其余 protoc 插件统一在根 `go.mod` `tool` 声明，由 buf 模板经 `go tool` 调用
 - `crud/` 后端中立的 AIP CRUD 生命周期、FieldMask、List 预处理、分页令牌、`crud/mapper/` 读投影及 `crud/testdata/` 跨语言测试向量（详见 [`docs/crud.md`](docs/crud.md)）
 - `internal/codegen/` 共享代码生成实现（`optionmerge`、`ruleplan`、`plugintest`、`protoreach`）
-- `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `api/protos/plateau/security/errors/v1/`
+- `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `proto/plateau/security/errors/v1/`
 - `infra/` 共享基础设施：`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
 - `transport/` 平台传输扩展：`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
 - `web/packages/plateau-utils/` 平台统一前端工具包 `@servora/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
@@ -40,10 +40,11 @@
 - `prek.toml` 根 Git 钩子配置（`pre-commit` / `pre-push` / `commit-msg`）；`app/admin/web/prek.toml` 为 Vben 子项目钩子配置
 - `pnpm-workspace.yaml` 统一纳管 `api/gen`、平台原生 Web 与 `web/packages/*`；`app/admin/web` 保留 Vben 独立 workspace 和 lockfile，并通过 `link:` 引用 `@plateau/api`、`@servora/plateau-utils`
 - `pnpm-lock.yaml` Platform workspace 共享依赖锁文件
-- `buf.yaml` 单一模块（`buf.build/servora/plateau`）、依赖以及 lint / breaking 规则（`0.x` 阶段关闭 `prek.toml`、`ci.yml`、`buf-ci.yml` 三处自动 breaking 拦截，保留 `FILE` 规则供手动执行 `just breaking`，待 `v1.0.0` 发布前恢复）
-- `buf.go.gen.yaml` 项目级统一 Go 生成配置
-- `buf.typescript.gen.yaml` 项目级统一 TypeScript 生成配置（输出 `@plateau/api` 的 `api/gen/ts` 及 `@servora/plateau-utils` 的 `web/packages/plateau-utils/src/gen`）
-- `buf.openapi.gen.yaml` 仓库根级唯一 OpenAPI 生成模板（输出至各服务 `internal/assets/openapi.yaml`，由 `just/service.just` 按 `api/protos/plateau/{ServiceName}` 过滤调用）
+- `buf.yaml` Buf v2 多模块 Workspace：具名公开模块 `proto`（`buf.build/servora/plateau`）与各服务无名私有配置模块 `app/*/service/internal/conf`、依赖以及 lint / breaking 规则（`0.x` 阶段关闭 `prek.toml`、`ci.yml`、`buf-ci.yml` 三处自动 breaking 拦截，保留 `FILE` 规则供手动执行 `just breaking`，待 `v1.0.0` 发布前恢复）
+- `buf.go.gen.yaml` 项目级统一 Go 生成配置（仅针对公开 `proto` 模块）
+- `buf.conf.gen.yaml` 服务私有配置 Proto 生成模板（`clean: true`，输出至各服务 `internal/conf/gen/`，启用 `protoc-gen-go`、`protoc-gen-validate`、`protoc-gen-redact`、`protoc-gen-servora-conf`，由 `just conf` / `just service::<name>::gen-conf` 驱动）
+- `buf.typescript.gen.yaml` 项目级统一 TypeScript 生成配置（仅针对公开 `proto` 模块，输出 `@plateau/api` 的 `api/gen/ts` 及 `@servora/plateau-utils` 的 `web/packages/plateau-utils/src/gen`）
+- `buf.openapi.gen.yaml` 仓库根级唯一 OpenAPI 生成模板（输出至各服务 `internal/assets/openapi.yaml`，由 `just/service.just` 按各服务显式声明的 `OPENAPI_PROTO_PATHS` 过滤调用；未声明时跳过，如纯内部服务 `audit`）
 - `buf.es.gen.yaml` 已停用并全部注释，仅保留作 Protobuf-ES 配置参考
 - `go.mod`、`go.sum` 统一管理平台根代码、`api/gen/go` 与各服务 Go 后端的依赖
 - 生产构建统一执行 `CGO_ENABLED=0` 门禁（三处一致：`just/service.just` `_build` 默认值、`prek.toml` `pre-push` `go-build-nocgo`、`.github/workflows/ci.yml` `go` 任务）；`just test` 保持默认 CGO 环境以支持 `-race` 与测试专用 `mattn/go-sqlite3`
@@ -64,6 +65,7 @@ just dev               # process-compose TUI 全栈启动（含 compose-up、key
 just dev-up            # 后台守护模式启动全栈开发环境
 just dev-down          # 停止本地应用进程（保留 Docker 中间件容器）
 just gen
+just conf              # 生成各服务 internal/conf 私有配置代码
 just gen-check         # GOWORK=off 下校验生成产物无漂移
 just wire
 just test              # go test -race -count=1 ./...
@@ -71,20 +73,20 @@ just lint
 just fmt-proto-check
 just breaking          # 手动对比 BUF_BREAKING_AGAINST（默认 .git#ref=origin/main；0.x 关闭自动拦截，v1.0.0 恢复）
 just api-ts-check
-just service::iam::keygen
+just service::identity::keygen
 just openfga-model-validate
 just openfga-model-test
 just openfga-model-apply
 just openfga-tuple-sync
 just openfga-setup     # openfga-init + openfga-tuple-sync
-just web::iam::dev
+just web::identity::dev
 just web::admin::dev
 just web::build
 just web::lint
 just web::test
 ```
 
-`api/gen`、平台原生 Web 与 `web/packages/*` 共用根 pnpm workspace 和 lockfile；Vben Admin 在 `app/admin/web` 中独立安装依赖。新增平台服务参考 `app/iam`、`app/admin` 与 [app/AGENTS.md](app/AGENTS.md)。
+`api/gen`、平台原生 Web 与 `web/packages/*` 共用根 pnpm workspace 和 lockfile；Vben Admin 在 `app/admin/web` 中独立安装依赖。新增平台服务参考 `app/identity`、`app/admin` 与 [app/AGENTS.md](app/AGENTS.md)。
 
 <!-- TRELLIS:START -->
 # Trellis Instructions

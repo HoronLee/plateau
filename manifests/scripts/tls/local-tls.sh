@@ -70,7 +70,7 @@ generate_certs() {
   local need_leaf=0
   if [[ ! -s "$leaf_crt" || ! -s "$leaf_key" ]]; then
     need_leaf=1
-  elif ! step certificate verify "$leaf_crt" --roots "$ca_crt" --host "iam.plateau.localhost" >/dev/null 2>&1; then
+  elif ! step certificate verify "$leaf_crt" --roots "$ca_crt" --host "id.plateau.localhost" >/dev/null 2>&1; then
     need_leaf=1
   elif step certificate needs-renewal "$leaf_crt" --expires-in 720h >/dev/null 2>&1; then
     need_leaf=1

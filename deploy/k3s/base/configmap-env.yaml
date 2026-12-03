@@ -10,7 +10,7 @@ data:
   API_DOCS_ENABLE: "true"
 
   # 公开访问域名（替换为实际域名）
-  IAM_PUBLIC_ORIGIN: "https://iam.example.com"
+  IDENTITY_PUBLIC_ORIGIN: "https://id.example.com"
   ADMIN_PUBLIC_ORIGIN: "https://admin.example.com"
   BLOG_PUBLIC_ORIGIN: "https://blog.example.com"
   ADMIN_MCP_RESOURCE_URI: "https://admin.example.com/mcp"
@@ -18,21 +18,21 @@ data:
   BLOG_OIDC_REDIRECT_URI: "https://blog.example.com/v1/blog/auth/callback"
 
   # k3s 集群内原生 Service DNS 直连（不部署 Consul）
-  IAM_GRPC_ENDPOINT: "iam-service:10001"
+  IDENTITY_GRPC_ENDPOINT: "identity-service:10001"
   AUDIT_GRPC_ENDPOINT: "audit-service:10021"
-  IAM_JWKS_URI: "http://iam-service:10000/keys"
+  IDENTITY_JWKS_URI: "http://identity-service:10000/keys"
 
   # 初始管理员与 SMTP 非敏感配置
-  IAM_BOOTSTRAP_USER_EMAIL: "admin@example.com"
-  IAM_SMTP_HOST: "smtp.example.com"
-  IAM_SMTP_PORT: "587"
-  IAM_SMTP_TLS: "true"
-  IAM_SMTP_SKIP_VERIFY_SSL: "false"
-  IAM_MAIL_FROM_ADDRESS: "no-reply@example.com"
-  IAM_MAIL_FROM_NAME: "Plateau IAM"
+  IDENTITY_BOOTSTRAP_USER_EMAIL: "admin@example.com"
+  IDENTITY_SMTP_HOST: "smtp.example.com"
+  IDENTITY_SMTP_PORT: "587"
+  IDENTITY_SMTP_TLS: "true"
+  IDENTITY_SMTP_SKIP_VERIFY_SSL: "false"
+  IDENTITY_MAIL_FROM_ADDRESS: "no-reply@example.com"
+  IDENTITY_MAIL_FROM_NAME: "Plateau Account Center"
 
   # 中间件与可观测性地址（默认指向同命名空间或外部托管服务）
-  IAM_REDIS_ADDR: "redis:6379"
+  IDENTITY_REDIS_ADDR: "redis:6379"
   BLOG_REDIS_ADDR: "redis:6379"
   FGA_API_URL: "http://openfga:8080"
   FGA_STORE_NAME: "plateau"

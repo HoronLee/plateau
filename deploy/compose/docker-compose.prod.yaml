@@ -24,23 +24,23 @@ x-common-env: &common-env
   AUDIT_KAFKA_TOPIC: "${AUDIT_KAFKA_TOPIC:-plateau.audit.events}"
 
 services:
-  iam-keygen:
-    image: "${IMAGE_PREFIX:-plateau}/iam-service:${IMAGE_TAG:-dev}"
+  identity-keygen:
+    image: "${IMAGE_PREFIX:-plateau}/identity-service:${IMAGE_TAG:-dev}"
     build:
       context: ../..
       dockerfile: deploy/docker/go-service.Dockerfile
       args:
-        SERVICE: iam
+        SERVICE: identity
         VERSION: "${IMAGE_TAG:-dev}"
     restart: "no"
     command: ["/app/bin/keygen", "-conf", "/app/configs"]
     environment:
       <<: *common-env
-      IAM_PUBLIC_ORIGIN: "${IAM_PUBLIC_ORIGIN:-https://iam.plateau.local}"
-      IAM_ADMIN_CLIENT_SECRET: "${IAM_ADMIN_CLIENT_SECRET:?IAM_ADMIN_CLIENT_SECRET is required}"
-      IAM_BLOG_CLIENT_SECRET: "${IAM_BLOG_CLIENT_SECRET:?IAM_BLOG_CLIENT_SECRET is required}"
+      IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
+      IDENTITY_ADMIN_CLIENT_SECRET: "${IDENTITY_ADMIN_CLIENT_SECRET:?IDENTITY_ADMIN_CLIENT_SECRET is required}"
+      IDENTITY_BLOG_CLIENT_SECRET: "${IDENTITY_BLOG_CLIENT_SECRET:?IDENTITY_BLOG_CLIENT_SECRET is required}"
     volumes:
-      - iam-secrets:/run/secrets
+      - identity-secrets:/run/secrets
 
   openfga-setup:
     image: "${IMAGE_PREFIX:-plateau}/openfga-setup:${IMAGE_TAG:-dev}"
@@ -54,44 +54,44 @@ services:
       FGA_API_URL: "${FGA_API_URL:-http://openfga:8080}"
       FGA_STORE_NAME: "${FGA_STORE_NAME:-plateau}"
 
-  iam-service:
-    image: "${IMAGE_PREFIX:-plateau}/iam-service:${IMAGE_TAG:-dev}"
+  identity-service:
+    image: "${IMAGE_PREFIX:-plateau}/identity-service:${IMAGE_TAG:-dev}"
     build:
       context: ../..
       dockerfile: deploy/docker/go-service.Dockerfile
       args:
-        SERVICE: iam
+        SERVICE: identity
         VERSION: "${IMAGE_TAG:-dev}"
     restart: unless-stopped
     depends_on:
-      iam-keygen:
+      identity-keygen:
         condition: service_completed_successfully
       openfga-setup:
         condition: service_completed_successfully
     environment:
       <<: *common-env
-      IAM_TRAEFIK_HOST: "${IAM_TRAEFIK_HOST:-iam.plateau.local}"
-      IAM_PUBLIC_ORIGIN: "${IAM_PUBLIC_ORIGIN:-https://iam.plateau.local}"
+      IDENTITY_TRAEFIK_HOST: "${IDENTITY_TRAEFIK_HOST:-id.plateau.local}"
+      IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
       ADMIN_OIDC_REDIRECT_URI: "${ADMIN_OIDC_REDIRECT_URI:-https://admin.plateau.local/v1/admin/auth/callback}"
       BLOG_OIDC_REDIRECT_URI: "${BLOG_OIDC_REDIRECT_URI:-https://blog.plateau.local/v1/blog/auth/callback}"
       ADMIN_MCP_RESOURCE_URI: "${ADMIN_MCP_RESOURCE_URI:-https://admin.plateau.local/mcp}"
-      IAM_BOOTSTRAP_USER_EMAIL: "${IAM_BOOTSTRAP_USER_EMAIL:-admin@plateau.local}"
-      IAM_DATABASE_SOURCE: "${IAM_DATABASE_SOURCE:?IAM_DATABASE_SOURCE is required}"
-      IAM_REDIS_ADDR: "${IAM_REDIS_ADDR:-redis:6379}"
-      IAM_REDIS_PASSWORD: "${IAM_REDIS_PASSWORD:?IAM_REDIS_PASSWORD is required}"
-      IAM_CAP_SIGNING_SECRET: "${IAM_CAP_SIGNING_SECRET:?IAM_CAP_SIGNING_SECRET is required}"
-      IAM_ADMIN_CLIENT_SECRET: "${IAM_ADMIN_CLIENT_SECRET:?IAM_ADMIN_CLIENT_SECRET is required}"
-      IAM_BLOG_CLIENT_SECRET: "${IAM_BLOG_CLIENT_SECRET:?IAM_BLOG_CLIENT_SECRET is required}"
-      IAM_SMTP_HOST: "${IAM_SMTP_HOST:?IAM_SMTP_HOST is required}"
-      IAM_SMTP_PORT: "${IAM_SMTP_PORT:-587}"
-      IAM_SMTP_USERNAME: "${IAM_SMTP_USERNAME:-}"
-      IAM_SMTP_PASSWORD: "${IAM_SMTP_PASSWORD:-}"
-      IAM_SMTP_TLS: "${IAM_SMTP_TLS:-true}"
-      IAM_SMTP_SKIP_VERIFY_SSL: "${IAM_SMTP_SKIP_VERIFY_SSL:-false}"
-      IAM_MAIL_FROM_ADDRESS: "${IAM_MAIL_FROM_ADDRESS:-no-reply@plateau.local}"
-      IAM_MAIL_FROM_NAME: "${IAM_MAIL_FROM_NAME:-Plateau IAM}"
+      IDENTITY_BOOTSTRAP_USER_EMAIL: "${IDENTITY_BOOTSTRAP_USER_EMAIL:-admin@plateau.local}"
+      IDENTITY_DATABASE_SOURCE: "${IDENTITY_DATABASE_SOURCE:?IDENTITY_DATABASE_SOURCE is required}"
+      IDENTITY_REDIS_ADDR: "${IDENTITY_REDIS_ADDR:-redis:6379}"
+      IDENTITY_REDIS_PASSWORD: "${IDENTITY_REDIS_PASSWORD:?IDENTITY_REDIS_PASSWORD is required}"
+      IDENTITY_CAP_SIGNING_SECRET: "${IDENTITY_CAP_SIGNING_SECRET:?IDENTITY_CAP_SIGNING_SECRET is required}"
+      IDENTITY_ADMIN_CLIENT_SECRET: "${IDENTITY_ADMIN_CLIENT_SECRET:?IDENTITY_ADMIN_CLIENT_SECRET is required}"
+      IDENTITY_BLOG_CLIENT_SECRET: "${IDENTITY_BLOG_CLIENT_SECRET:?IDENTITY_BLOG_CLIENT_SECRET is required}"
+      IDENTITY_SMTP_HOST: "${IDENTITY_SMTP_HOST:?IDENTITY_SMTP_HOST is required}"
+      IDENTITY_SMTP_PORT: "${IDENTITY_SMTP_PORT:-587}"
+      IDENTITY_SMTP_USERNAME: "${IDENTITY_SMTP_USERNAME:-}"
+      IDENTITY_SMTP_PASSWORD: "${IDENTITY_SMTP_PASSWORD:-}"
+      IDENTITY_SMTP_TLS: "${IDENTITY_SMTP_TLS:-true}"
+      IDENTITY_SMTP_SKIP_VERIFY_SSL: "${IDENTITY_SMTP_SKIP_VERIFY_SSL:-false}"
+      IDENTITY_MAIL_FROM_ADDRESS: "${IDENTITY_MAIL_FROM_ADDRESS:-no-reply@plateau.local}"
+      IDENTITY_MAIL_FROM_NAME: "${IDENTITY_MAIL_FROM_NAME:-Plateau Account Center}"
     volumes:
-      - iam-secrets:/run/secrets:ro
+      - identity-secrets:/run/secrets:ro
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10000/readyz >/dev/null 2>&1 || exit 1"]
       interval: 10s
@@ -109,14 +109,14 @@ services:
         VERSION: "${IMAGE_TAG:-dev}"
     restart: unless-stopped
     depends_on:
-      iam-service:
+      identity-service:
         condition: service_healthy
       openfga-setup:
         condition: service_completed_successfully
     environment:
       <<: *common-env
-      IAM_PUBLIC_ORIGIN: "${IAM_PUBLIC_ORIGIN:-https://iam.plateau.local}"
-      IAM_JWKS_URI: "${IAM_JWKS_URI:-http://iam-service:10000/keys}"
+      IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
+      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:10000/keys}"
       CLICKHOUSE_ADDR: "${CLICKHOUSE_ADDR:-clickhouse:9000}"
       CLICKHOUSE_DB: "${CLICKHOUSE_DB:-audit}"
       CLICKHOUSE_USER: "${CLICKHOUSE_USER:-clickhouse}"
@@ -138,7 +138,7 @@ services:
         VERSION: "${IMAGE_TAG:-dev}"
     restart: unless-stopped
     depends_on:
-      iam-service:
+      identity-service:
         condition: service_healthy
       audit-service:
         condition: service_healthy
@@ -148,15 +148,15 @@ services:
       <<: *common-env
       ADMIN_TRAEFIK_HOST: "${ADMIN_TRAEFIK_HOST:-admin.plateau.local}"
       ADMIN_PUBLIC_ORIGIN: "${ADMIN_PUBLIC_ORIGIN:-https://admin.plateau.local}"
-      IAM_PUBLIC_ORIGIN: "${IAM_PUBLIC_ORIGIN:-https://iam.plateau.local}"
-      IAM_JWKS_URI: "${IAM_JWKS_URI:-http://iam-service:10000/keys}"
+      IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
+      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:10000/keys}"
       ADMIN_MCP_RESOURCE_URI: "${ADMIN_MCP_RESOURCE_URI:-https://admin.plateau.local/mcp}"
       ADMIN_OIDC_REDIRECT_URI: "${ADMIN_OIDC_REDIRECT_URI:-https://admin.plateau.local/v1/admin/auth/callback}"
-      IAM_BOOTSTRAP_USER_EMAIL: "${IAM_BOOTSTRAP_USER_EMAIL:-admin@plateau.local}"
-      IAM_ADMIN_CLIENT_SECRET: "${IAM_ADMIN_CLIENT_SECRET:?IAM_ADMIN_CLIENT_SECRET is required}"
+      IDENTITY_BOOTSTRAP_USER_EMAIL: "${IDENTITY_BOOTSTRAP_USER_EMAIL:-admin@plateau.local}"
+      IDENTITY_ADMIN_CLIENT_SECRET: "${IDENTITY_ADMIN_CLIENT_SECRET:?IDENTITY_ADMIN_CLIENT_SECRET is required}"
       ADMIN_OIDC_COOKIE_SECRET: "${ADMIN_OIDC_COOKIE_SECRET:?ADMIN_OIDC_COOKIE_SECRET is required}"
       ADMIN_DATABASE_SOURCE: "${ADMIN_DATABASE_SOURCE:?ADMIN_DATABASE_SOURCE is required}"
-      IAM_GRPC_ENDPOINT: "${IAM_GRPC_ENDPOINT:-discovery:///iam.service}"
+      IDENTITY_GRPC_ENDPOINT: "${IDENTITY_GRPC_ENDPOINT:-discovery:///identity.service}"
       AUDIT_GRPC_ENDPOINT: "${AUDIT_GRPC_ENDPOINT:-discovery:///audit.service}"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10010/readyz >/dev/null 2>&1 || exit 1"]
@@ -175,7 +175,7 @@ services:
         VERSION: "${IMAGE_TAG:-dev}"
     restart: unless-stopped
     depends_on:
-      iam-service:
+      identity-service:
         condition: service_healthy
       audit-service:
         condition: service_healthy
@@ -185,9 +185,9 @@ services:
       <<: *common-env
       BLOG_TRAEFIK_HOST: "${BLOG_TRAEFIK_HOST:-blog.plateau.local}"
       BLOG_PUBLIC_ORIGIN: "${BLOG_PUBLIC_ORIGIN:-https://blog.plateau.local}"
-      IAM_PUBLIC_ORIGIN: "${IAM_PUBLIC_ORIGIN:-https://iam.plateau.local}"
+      IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
       BLOG_OIDC_REDIRECT_URI: "${BLOG_OIDC_REDIRECT_URI:-https://blog.plateau.local/v1/blog/auth/callback}"
-      IAM_BLOG_CLIENT_SECRET: "${IAM_BLOG_CLIENT_SECRET:?IAM_BLOG_CLIENT_SECRET is required}"
+      IDENTITY_BLOG_CLIENT_SECRET: "${IDENTITY_BLOG_CLIENT_SECRET:?IDENTITY_BLOG_CLIENT_SECRET is required}"
       BLOG_OIDC_COOKIE_SECRET: "${BLOG_OIDC_COOKIE_SECRET:?BLOG_OIDC_COOKIE_SECRET is required}"
       BLOG_DATABASE_SOURCE: "${BLOG_DATABASE_SOURCE:?BLOG_DATABASE_SOURCE is required}"
       BLOG_REDIS_ADDR: "${BLOG_REDIS_ADDR:-redis:6379}"
@@ -207,20 +207,20 @@ services:
       retries: 10
       start_period: 10s
 
-  iam-web:
-    image: "${IMAGE_PREFIX:-plateau}/iam-web:${IMAGE_TAG:-dev}"
+  identity-web:
+    image: "${IMAGE_PREFIX:-plateau}/identity-web:${IMAGE_TAG:-dev}"
     build:
       context: ../..
       dockerfile: deploy/docker/nextjs-web.Dockerfile
       args:
-        APP: iam
-        PACKAGE: "@plateau/iam-web"
+        APP: identity
+        PACKAGE: "@plateau/identity-web"
         PORT: "10002"
-        IAM_BACKEND_ORIGIN: "http://iam-service:10000"
+        IDENTITY_BACKEND_ORIGIN: "http://identity-service:10000"
         VERSION: "${IMAGE_TAG:-dev}"
     restart: unless-stopped
     depends_on:
-      iam-service:
+      identity-service:
         condition: service_healthy
     environment:
       PORT: "10002"
@@ -285,11 +285,11 @@ services:
     environment:
       TRAEFIK_ACME_EMAIL: "${TRAEFIK_ACME_EMAIL:-ops@example.com}"
       TRAEFIK_ENTRYPOINT: "${TRAEFIK_ENTRYPOINT:-websecure}"
-      IAM_TRAEFIK_HOST: "${IAM_TRAEFIK_HOST:-iam.plateau.local}"
+      IDENTITY_TRAEFIK_HOST: "${IDENTITY_TRAEFIK_HOST:-id.plateau.local}"
       ADMIN_TRAEFIK_HOST: "${ADMIN_TRAEFIK_HOST:-admin.plateau.local}"
       BLOG_TRAEFIK_HOST: "${BLOG_TRAEFIK_HOST:-blog.plateau.local}"
       S3_TRAEFIK_HOST: "${S3_TRAEFIK_HOST:-s3.plateau.local}"
-      IAM_WEB_UPSTREAM: "${IAM_WEB_UPSTREAM:-http://iam-web:10002}"
+      IDENTITY_WEB_UPSTREAM: "${IDENTITY_WEB_UPSTREAM:-http://identity-web:10002}"
       ADMIN_WEB_UPSTREAM: "${ADMIN_WEB_UPSTREAM:-http://admin-web:8080}"
       BLOG_WEB_UPSTREAM: "${BLOG_WEB_UPSTREAM:-http://blog-web:10032}"
       S3_UPSTREAM: "${S3_UPSTREAM:-http://rustfs:9000}"
@@ -306,5 +306,5 @@ services:
       retries: 10
 
 volumes:
-  iam-secrets:
+  identity-secrets:
   traefik-letsencrypt:

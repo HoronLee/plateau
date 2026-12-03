@@ -13,10 +13,10 @@ data:
     source: "${ADMIN_DATABASE_SOURCE}"
   client:
     services:
-      - name: iam.service
+      - name: identity.service
         endpoints:
           - protocol: grpc
-            endpoint: "${IAM_GRPC_ENDPOINT:iam-service:10001}"
+            endpoint: "${IDENTITY_GRPC_ENDPOINT:identity-service:10001}"
             timeout: 5s
       - name: audit.service
         endpoints:

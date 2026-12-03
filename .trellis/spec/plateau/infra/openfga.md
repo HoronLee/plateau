@@ -8,11 +8,14 @@
 
 配置 api_token 时要求合法 HTTPS URL、有效 hostname 且不含 userinfo；克隆 HTTP client 并禁用重定向，避免凭据随重定向泄漏。不修改全局默认 HTTP client，也不为了开发便利放宽带 token 的明文 URL。
 
-配置源：[config.proto](../../../../api/protos/plateau/infra/openfga/v1/config.proto)。模型文件和脚本位于 manifests，命令入口见 [development](../project/development.md)。构造 SDK 成功不代表服务可访问或模型已部署。
+配置源：[config.proto](../../../../proto/plateau/infra/openfga/v1/config.proto)。模型文件和脚本位于 manifests，命令入口见 [development](../project/development.md)。构造 SDK 成功不代表服务可访问或模型已部署。
 
 ## 模型、关系与部署
 
-模型按应用权限边界组织；关系主体与受保护对象必须匹配，不能把人类身份与服务身份混用。
+模型集中在 `manifests/openfga/fga.mod` 下，由 `platform.fga` 与 `blog.fga` 两个模块组成：
+- **`platform.fga`（单实例 `platform:default`）**：收敛平台人类运营角色（`super_admin`、`operator` 派生 `access_admin`、`manage_users`、`expunge_users`、`manage_clients`、`manage_idps`、`read_audit`）与平台核心内部 S2S 通道白名单（`[service]` 专属的 `service_manage_users`、`service_expunge_users`、`service_manage_clients`、`service_manage_idps`、`service_read_audit`）；人类与服务主体互不冒充。
+- **`blog.fga`**：站点顶层 `blog` 通过 `platform: [platform]` 显式挂接 `platform:default`，由 `operator from platform` 派生站点管理权限，与未来 SaaS 租户树完全隔离。
+- 关系主体与受保护对象必须匹配，不能把人类身份与服务身份混用。
 
 关系元组按职责分层维护，SDK 构造函数不自动同步身份或授权关系，模型测试夹具也不代表运行环境关系已写入：
 - **Store 与模型层**（`init` / `apply`）：模型修改先 validate/test，再向明确环境 apply。`apply` 写入远端模型并更新目标 env 文件的 `FGA_MODEL_ID`，`init` 还可创建 store；二者均不自动写入任何关系元组，确保测试临时 Store 零预设元组隔离。

@@ -246,12 +246,12 @@
     // TODO: Remove this rule once eslint-config-next (and bundled eslint-plugin-react/import/jsx-a11y)
     // supports ESLint 10.
     {
-      "description": "Hold iam-web ESLint on v9 while eslint-config-next bundled plugins only support ESLint <=9",
+      "description": "Hold identity-web ESLint on v9 while eslint-config-next bundled plugins only support ESLint <=9",
       "matchManagers": [
         "npm"
       ],
       "matchFileNames": [
-        "app/iam/web/**"
+        "app/identity/web/**"
       ],
       "matchPackageNames": [
         "eslint"

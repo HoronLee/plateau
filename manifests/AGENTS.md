@@ -13,7 +13,7 @@
 manifests/
 ├── openfga/                          # OpenFGA 模块化授权模型与静态服务元组
 │   ├── fga.mod                       # 组合各领域模块的部署入口
-│   ├── *.fga                         # 各领域授权模块（iam.fga / admin.fga / audit.fga）
+│   ├── *.fga                         # 各领域授权模块（platform.fga / blog.fga）
 │   ├── *.fga.yaml                    # 引用 fga.mod 的声明式模型测试
 │   └── tuples/
 │       └── platform-services.yaml    # 平台服务间静态授权关系元组（如 service:admin）
@@ -29,7 +29,7 @@ manifests/
 │   └── ci/                           # CI 辅助脚本
 ├── traefik/
 │   ├── traefik.yaml                  # 本地开发网关静态配置（Consul Catalog + File Provider）
-│   └── routes.yaml                   # 纯前端进程（iam-web / admin-web）低优先级页面兜底路由
+│   └── routes.yaml                   # 纯前端进程（identity-web / admin-web / blog-web）低优先级页面兜底路由
 └── otel/                             # OpenTelemetry Collector 配置（纯 OTLP 三管线转发至 OpenObserve）
 ```
 
@@ -50,9 +50,9 @@ manifests/
 
 1. **OpenFGA 三层分离**：
    - `init` / `apply` 仅管理 Store 与授权模型（写入 `.env` 的 `FGA_STORE_ID` / `FGA_MODEL_ID`），不自动写元组，确保集成测试临时 Store 零预设元组隔离。
-   - `tuples/platform-services.yaml` 仅声明不含动态用户 UUID 与个人敏感信息的平台级服务关系（如 `service:admin` 对 `iam:global` 和 `audit:global` 的调用权），通过 `just openfga-tuple-sync` 幂等同步（`--on-duplicate ignore`）。
+   - `tuples/platform-services.yaml` 仅声明不含动态用户 UUID 与个人敏感信息的平台级服务关系（如 `service:admin` 对 `platform:default` 的内部调用权及 `platform:default` 与 `blog:default` 的挂接），通过 `just openfga-tuple-sync` 幂等同步（`--on-duplicate ignore`）。
 2. **Traefik 本地网关路由（后端 Consul 自治 + 前端文件兜底）**：
-   - `traefik/traefik.yaml` 同时启用 `providers.consulCatalog`（`exposedByDefault: false`）与 `providers.file`：Go 微服务（`iam.service`、`admin.service` 及后续业务服务）统一在各自 `configs/{local,docker}/bootstrap.yaml` 的 `registry.consul.tags` 声明 `priority=100` 路由及显式 HTTP 端口（`server.port`），新增后端服务无需改动 `manifests/traefik/`；`traefik/routes.yaml` 仅保留不注册 Consul 的纯前端进程（`iam-web:10002`、`admin-web:10012`，`priority: 10`）兜底。
+   - `traefik/traefik.yaml` 同时启用 `providers.consulCatalog`（`exposedByDefault: false`）与 `providers.file`：Go 微服务（`identity.service`、`admin.service`、`blog.service` 及后续业务服务）统一在各自 `configs/{local,docker}/bootstrap.yaml` 的 `registry.consul.tags` 声明 `priority=100` 路由及显式 HTTP 端口（`server.port`），新增后端服务无需改动 `manifests/traefik/`；`traefik/routes.yaml` 仅保留不注册 Consul 的纯前端进程（`identity-web:10002`、`admin-web:10012`、`blog-web:10032`，`priority: 10`）兜底。
 
 ## 常用命令
 

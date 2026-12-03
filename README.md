@@ -17,25 +17,27 @@
 
 > 本项目是 [Servora](https://github.com/Servora-Kit/servora) 框架的最佳实践。
 
-**Plateau** 是一套面向生产场景构建的 Go 微服务平台底座与参考实现，开箱内置身份认证中心（IAM / OIDC）、细粒度关系授权（OpenFGA ReBAC）、全平台异步审计（Kafka + ClickHouse）、声明式 MCP 服务端工具包、管理后台（Vue Vben Admin）以及完整的可观测基础设施。
+**Plateau** 是一套面向生产场景构建的 Go 微服务平台底座与参考实现，开箱内置身份认证中心（Identity / **Plateau Account Center** / OIDC）、细粒度关系授权（OpenFGA ReBAC）、全平台异步审计（Kafka + ClickHouse）、声明式 MCP 服务端工具包、管理后台（Vue Vben Admin）、博客示例应用以及完整的可观测基础设施。
 
 ## 系统架构
 
 ```mermaid
 flowchart TB
   subgraph Edge["边缘网关"]
-    traefik["Traefik v3.6 (:8443 HTTPS · *.localhost)"]
+    traefik["Traefik v3.8 (:8443 HTTPS · *.localhost)"]
   end
 
   subgraph Web["前端应用"]
-    iamWeb["IAM Web (Next.js 16 · :10002)"]
+    identityWeb["Identity Web (Next.js 16 · :10002)"]
     adminWeb["Admin Web (Vue Vben · :10012)"]
+    blogWeb["Blog Web (Nuxt · :10032)"]
   end
 
   subgraph Services["核心微服务"]
-    iam["iam.service (HTTP :10000 / gRPC :10001)"]
+    identity["identity.service (HTTP :10000 / gRPC :10001)"]
     admin["admin.service (HTTP :10010)"]
     audit["audit.service (Ops :10020 / gRPC :10021)"]
+    blog["blog.service (HTTP :10030 / gRPC :10031)"]
   end
 
   subgraph Infra["数据与事件基础设施"]
@@ -46,23 +48,31 @@ flowchart TB
     ch[("ClickHouse")]
   end
 
-  traefik -->|"iam.plateau.localhost API / OIDC"| iam
-  traefik -->|"iam.plateau.localhost 页面"| iamWeb
+  traefik -->|"id.plateau.localhost API / OIDC"| identity
+  traefik -->|"id.plateau.localhost 页面"| identityWeb
   traefik -->|"admin.plateau.localhost /v1 · /mcp"| admin
   traefik -->|"admin.plateau.localhost 页面"| adminWeb
-  iamWeb -->|"HTTP / OIDC"| iam
+  traefik -->|"blog.plateau.localhost /v1"| blog
+  traefik -->|"blog.plateau.localhost 页面"| blogWeb
+  identityWeb -->|"HTTP / OIDC"| identity
   adminWeb -->|"HTTP"| admin
-  admin -->|"gRPC · Service JWT"| iam
+  blogWeb -->|"HTTP"| blog
+  admin -->|"gRPC · Service JWT"| identity
   admin -->|"gRPC · Service JWT"| audit
 
-  iam --> pg
-  iam --> redis
-  iam --> fga
-  iam -->|"审计事件"| kafka
+  identity --> pg
+  identity --> redis
+  identity --> fga
+  identity -->|"审计事件"| kafka
 
   admin --> pg
   admin --> fga
   admin -->|"审计事件"| kafka
+
+  blog --> pg
+  blog --> redis
+  blog --> fga
+  blog -->|"审计事件"| kafka
 
   kafka -->|"批消费"| audit
   audit --> ch
@@ -75,9 +85,10 @@ flowchart TB
 
 | 应用 | 核心职责 | HTTP | gRPC | Web | 文档 |
 | --- | --- | --- | --- | --- | --- |
-| **IAM** | 邮箱登录、外部 IdP 联邦、SCS 会话、邮件验证、CAP PoW、OIDC / OAuth 2.1 Provider、全局用户主数据 | `10000` | `10001` | `10002` | [`docs/iam.md`](./docs/iam.md) · [`app/iam/web/README.md`](./app/iam/web/README.md) |
+| **Identity（Plateau Account Center）** | 邮箱登录、外部 IdP 联邦、SCS 会话、邮件验证、CAP PoW、OIDC / OAuth 2.1 Provider、全局用户主数据 | `10000` | `10001` | `10002` | [`docs/identity.md`](./docs/identity.md) · [`app/identity/web/README.md`](./app/identity/web/README.md) |
 | **Admin** | 平台管理控制面与 BFF，编排用户/客户端/外部 IdP 管理、只读审计查询与 `/mcp` 端点 | `10010` | `10011`（预留） | `10012` | `docs/admin.md`（规划中） |
 | **Audit** | 全平台问责审计消费入库（ClickHouse）与只读查询服务 | `10020`（内部运维） | `10021` | `10022`（预留） | `docs/audit.md`（规划中） |
+| **Blog** | 平台站点博客服务与 Nuxt 前台/后台 | `10030` | `10031` | `10032` | `docs/blog.md`（规划中） |
 
 ## 核心特性
 
@@ -91,8 +102,8 @@ service UserService {
   option (plateau.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "manage_users"
-    resource_type: "admin"
-    resource_id: "global"
+    resource_type: "platform"
+    resource_id: "default"
   };
   option (plateau.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
@@ -105,7 +116,7 @@ service UserService {
     option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
-  rpc DeleteUser(DeleteUserRequest) returns (plateau.iam.user.v1.User) {
+  rpc DeleteUser(DeleteUserRequest) returns (plateau.identity.v1.User) {
     option (google.api.http) = {delete: "/v1/admin/{name=users/*}"};
     option (plateau.security.mcp.v1.rule) = {
       mode: MCP_MODE_ENABLED
@@ -118,13 +129,13 @@ service UserService {
 ### 声明式 MCP 平台工具包（`protoc-gen-plateau-mcp`）
 
 - **编译期工具桩与 Schema 生成**：`protoc-gen-plateau-mcp` 解析 `plateau.security.mcp.v1` 注解，生成 `*_mcp.pb.go`（`<Service>MCPServer` 接口、`Register*MCPServer` 注册桩）与符合 Draft 2020-12 的输入 JSON Schema——按 `protojson` `lowerCamelCase` 映射属性，自动剔除 `OUTPUT_ONLY` 字段，按创建与局部更新（`FieldMask`）语义处理 `name` / `etag` / `REQUIRED` 约束，并提取 `google.api.resource_reference` 与 `buf.validate` 校验规则。
-- **无状态 Streamable HTTP 与凭据隔离**：[`transport/server/mcp/`](./transport/server/mcp) 基于官方 `github.com/modelcontextprotocol/go-sdk` 暴露 `/mcp` 与 RFC 9728 受保护资源元数据（`/.well-known/oauth-protected-resource`），联动 IAM 的 OAuth 2.1、RFC 8707 `resource` 受众限定与 CIMD（Client ID Metadata Documents，经 [`security/safehttp/`](./security/safehttp) 防护 SSRF）。
+- **无状态 Streamable HTTP 与凭据隔离**：[`transport/server/mcp/`](./transport/server/mcp) 基于官方 `github.com/modelcontextprotocol/go-sdk` 暴露 `/mcp` 与 RFC 9728 受保护资源元数据（`/.well-known/oauth-protected-resource`），联动 Identity（Plateau Account Center）的 OAuth 2.1、RFC 8707 `resource` 受众限定与 CIMD（Client ID Metadata Documents，经 [`security/safehttp/`](./security/safehttp) 防护 SSRF）。
 - **双阶段 OpenFGA 鉴权与全链路审计**：`tools/list` 通过 `openfga.NewOperationFilter` 批量按权限裁剪工具列表；`tools/call` 穿过独立 Kratos 中间件链完成参数校验、OpenFGA 鉴权、敏感字段脱敏与携带 `clientid` 扩展属性的 CloudEvents 审计。详见 [`docs/mcp.md`](./docs/mcp.md)。
 
-### 身份中心与 ReBAC 授权（IAM + OpenFGA）
+### 身份中心与 ReBAC 授权（Identity + OpenFGA）
 
 - **多通道认证与联邦登录**：浏览器侧基于 `SCS` Cookie 会话、Argon2id 密码哈希、CAP PoW 验证码、邮箱验证流与外部 IdP 联邦登录（Generic OIDC / Google / GitHub）；内部服务调用基于 OIDC `client_credentials` + JWKS（RS256）校验服务令牌；外部智能体可通过 OAuth 2.1 + RFC 8707 + CIMD 获取受众受限的委托人类访问令牌。
-- **统一授权模型**：全平台 OpenFGA 关系模型集中维护在 [`manifests/openfga/`](./manifests/openfga)，支持本地声明式单元测试（`just openfga-model-test`）。细节见 [`docs/iam.md`](./docs/iam.md)。
+- **统一授权模型**：全平台 OpenFGA 关系模型集中维护在 [`manifests/openfga/`](./manifests/openfga)（`platform.fga` + `blog.fga`），支持本地声明式单元测试（`just openfga-model-test`）。细节见 [`docs/identity.md`](./docs/identity.md)。
 
 ### 全平台异步审计（Kafka + ClickHouse）
 
@@ -133,7 +144,7 @@ service UserService {
 
 ### 前后端契约一体化
 
-- 通过 [`buf.go.gen.yaml`](./buf.go.gen.yaml) 与 [`buf.typescript.gen.yaml`](./buf.typescript.gen.yaml) 同步生成 Go 代码、TypeScript 客户端包（`@plateau/api`）及公共错误枚举，配合统一前端工具包 `@servora/plateau-utils`，同时驱动 Next.js 16（IAM Web）与 Vue Vben Admin（Admin Web）。
+- 通过 [`buf.go.gen.yaml`](./buf.go.gen.yaml) 与 [`buf.typescript.gen.yaml`](./buf.typescript.gen.yaml) 从公开 `proto/` 同步生成 Go 代码、TypeScript 客户端包（`@plateau/api`）及公共错误枚举，配合统一前端工具包 `@servora/plateau-utils`，同时驱动 Next.js 16（Identity Web）、Vue Vben Admin（Admin Web）与 Nuxt（Blog Web）。
 
 ### 开箱即用的本地基础设施与可观测栈
 
@@ -166,7 +177,7 @@ just init
 just dev
 ```
 
-> 无 TUI 终端或 AI Agent 协同场景可使用后台守护模式：`just dev-up` 启动、`just dev-down` 停止本地应用进程（保留 Docker 中间件容器运行）。首次启动可在 `iam-service` 日志中查看初始管理员 `admin@plateau.local` 的随机密码。
+> 无 TUI 终端或 AI Agent 协同场景可使用后台守护模式：`just dev-up` 启动、`just dev-down` 停止本地应用进程（保留 Docker 中间件容器运行）。首次启动可在 `identity-service` 日志中查看初始管理员 `admin@plateau.local` 的随机密码。
 
 <details>
 <summary>分步手动执行（独立调试单个组件时使用）</summary>
@@ -176,17 +187,19 @@ just dev
 just compose-up
 
 # 2. 幂等生成/校验本地 OIDC RSA 签名私钥与 32B 加密密钥（0600 权限，无需宿主机安装 openssl）
-just service::iam::keygen
+just service::identity::keygen
 
 # 3. 初始化 OpenFGA Store / Model 并将 manifests/openfga/tuples/platform-services.yaml 写入 Store
 just openfga-setup
 
 # 4. 按需单独运行各服务与前端
-just service::iam::run
+just service::identity::run
 just service::audit::run
 just service::admin::run
-just web::iam::dev
+just service::blog::run
+just web::identity::dev
 just web::admin::dev
+just web::blog::dev
 ```
 </details>
 
@@ -196,9 +209,10 @@ just web::admin::dev
 
 | 服务 / 工具 | 默认地址 | 说明 |
 | --- | --- | --- |
-| **IAM 认证中心** | `https://iam.plateau.localhost:8443` | 登录、账户管理与 OIDC Provider 统一同源入口（前端直连端口 `:10002`） |
+| **Plateau Account Center（Identity）** | `https://id.plateau.localhost:8443` | 登录、账户管理与 OIDC Provider 统一同源入口（前端直连端口 `:10002`） |
 | **Admin 管理后台** | `https://admin.plateau.localhost:8443` | 平台管理后台（含 `/mcp` 端点，前端直连端口 `:10012`） |
-| **OpenAPI 文档** | `https://iam.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` | IAM / Admin Scalar 接口文档（直连 `:10000/docs/` · `:10010/docs/`） |
+| **Blog 博客** | `https://blog.plateau.localhost:8443` | 平台博客应用（前端直连端口 `:10032`） |
+| **OpenAPI 文档** | `https://id.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` · `https://blog.plateau.localhost:8443/docs/` | Identity / Admin / Blog Scalar 接口文档（直连 `:10000/docs/` · `:10010/docs/` · `:10030/docs/`） |
 | **process-compose** | `http://127.0.0.1:18090` · `http://127.0.0.1:18091/sse` | 本地进程编排 REST API 与内置 SSE MCP Server |
 | **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件 |
 | **OpenFGA Playground** | `https://play.fga.dev/sandbox/?fga_api_host=127.0.0.1:18080&fga_api_scheme=http` | 授权模型与关系元组调试（直连本地 OpenFGA HTTP 端口 `18080`） |
@@ -212,18 +226,20 @@ just web::admin::dev
 | 产物 | 坐标 | 发布触发 | 核心内容 |
 | --- | --- | --- | --- |
 | **Go 平台模块** | `github.com/Servora-Kit/plateau` | Git tag `v*`（`release.yml`，`ci-ok` 通过后串行推送 BSR 标签并创建 GitHub Release） | `cmd/protoc-gen-plateau-*`、`security`、`crud`、`infra`、`transport`（`server/kafka`、`server/mcp`、`errors`）与 `api/gen/go/**`（生产构建默认 `CGO_ENABLED=0`） |
-| **BSR Proto 模块** | `buf.build/servora/plateau` | `main` 推送（`buf-ci.yml`）与 `v*` tag（`release.yml` 于 `ci-ok` 后推送） | `api/protos/plateau/**` 统一命名空间（`plateau.*.*.v1`），涵盖安全/MCP/CRUD/基础设施及 `iam`、`admin`、`audit` 服务与配置契约 |
+| **BSR Proto 模块** | `buf.build/servora/plateau` | `main` 推送（`buf-ci.yml`）与 `v*` tag（`release.yml` 于 `ci-ok` 后推送） | `proto/plateau/**` 统一命名空间（`plateau.identity.v1` 与 `plateau.*.*.v1`），涵盖安全/MCP/CRUD/基础设施共享配置及 `identity`、`admin`、`audit`、`blog` 对外服务契约 |
 | **前端工具包** | `@servora/plateau-utils` | Git tag `plateau-utils/v*`（OIDC Provenance） | HTTP/SSE/WebSocket 传输客户端、AIP CRUD 查询构建与平台错误码枚举 |
 
 ## 仓库结构
 
 ```text
 plateau/
-├── api/                     # 单一 BSR 模块源 Proto（api/protos/plateau/**，buf.build/servora/plateau）与 Go / TS 生成产物
+├── proto/                   # 单一具名 BSR 公开源 Proto（proto/plateau/**，buf.build/servora/plateau）
+├── api/                     # 共享 Go / TS 生成产物（api/gen/{go,ts}）
 ├── app/
-│   ├── iam/                 # 身份与认证中心（Go service + Next.js web）
+│   ├── identity/            # 身份与账号中心（Plateau Account Center：Go service + Next.js web）
 │   ├── admin/               # 平台管理控制面（Go service + Vue Vben web）
-│   └── audit/               # 平台问责审计服务（Go service）
+│   ├── audit/               # 平台问责审计服务（Go service）
+│   └── blog/                # 平台博客应用（Go service + Nuxt web）
 ├── cmd/                     # 自研 protoc 插件（authn / authz / audit / crud / mcp）
 ├── crud/                    # AIP 标准 CRUD 运行时、ResourceMapper 读投影与跨语言测试向量
 ├── internal/codegen/        # 代码生成共享实现
@@ -246,23 +262,23 @@ plateau/
 | `just init` | 安装 mise 工具、Git hooks、前端依赖并生成安装本地开发根证书 |
 | `just tls-gen` / `just tls-install` / `just tls-remove` | 生成本地开发证书、安装或卸载系统根证书信任 |
 | `just dev` / `just dev-up` / `just dev-down` | 启动交互式全栈开发 TUI / 后台守护启动 / 停止本地应用进程 |
-| `just service::iam::keygen` | 幂等校验或生成 IAM OIDC 签名私钥与加密密钥（`-force` 强制轮换） |
+| `just service::identity::keygen` | 幂等校验或生成 Identity OIDC 签名私钥与加密密钥（`-force` 强制轮换） |
 | `just --list --list-submodules` | 查看根级及各服务/前端子模块全部任务 |
-| `just gen` / `just gen-check` | 生成 Proto / Ent / Wire / OpenAPI 产物并校验无漂移 |
+| `just gen` / `just conf` / `just gen-check` | 生成公开 Proto / 服务私有配置 / Ent / Wire / OpenAPI 产物并校验无漂移 |
 | `just test` | 运行全仓 Go 测试（`-race -count=1`） |
 | `just lint` | 执行 TS 类型检查、Proto lint 与 Go lint |
 | `just fmt-proto-check` / `just breaking` | 校验 Proto 格式与手动检查向后兼容性（`0.x` 阶段关闭自动 breaking 拦截，`v1.0.0` 恢复） |
 | `just openfga-setup` / `just openfga-tuple-sync` | 初始化 OpenFGA Store+Model 并幂等同步平台静态服务元组 |
 | `just openfga-model-test` / `just openfga-model-apply` | 测试并推送 OpenFGA 授权模型（不自动写元组，保持测试隔离） |
-| `just web::build` / `just web::lint` / `just web::test` | 构建、检查与测试 IAM / Admin 前端应用 |
+| `just web::build` / `just web::lint` / `just web::test` | 构建、检查与测试 Identity / Admin / Blog 前端应用 |
 | `just compose-down` / `just compose-reset` | 停止基础设施 / 停止并清理持久化卷 |
 
 ## 文档导航
 
 - MCP 平台工具包与 `protoc-gen-plateau-mcp`：[`docs/mcp.md`](./docs/mcp.md)
 - AIP CRUD 生态与 `protoc-gen-plateau-crud`：[`docs/crud.md`](./docs/crud.md)
-- IAM 认证、授权、外部 IdP 与服务调用：[`docs/iam.md`](./docs/iam.md)
-- IAM Web 本地开发与同源代理：[`app/iam/web/README.md`](./app/iam/web/README.md)
+- Identity（Plateau Account Center）认证、授权、外部 IdP 与服务调用：[`docs/identity.md`](./docs/identity.md)
+- Identity Web 本地开发与同源代理：[`app/identity/web/README.md`](./app/identity/web/README.md)
 - Admin / Audit 服务文档将按“一服务一文档”规范补充至 `docs/admin.md`、`docs/audit.md`
 
 ## 鸣谢

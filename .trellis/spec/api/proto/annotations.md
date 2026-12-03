@@ -4,7 +4,7 @@ Proto 定义注解与业务声明，生成器负责解释，运行时负责执�
 
 ## Plateau 安全规则
 
-[AuthN](../../../../api/protos/plateau/security/authn/v1/annotations.proto) 有 UNSPECIFIED/PUBLIC/REQUIRED；[AuthZ](../../../../api/protos/plateau/security/authz/v1/annotations.proto) 有 UNSPECIFIED/NONE/REQUIRED；[Audit](../../../../api/protos/plateau/security/audit/v1/annotations.proto) 有 UNSPECIFIED/DISABLED/ENABLED 及可选 `AuditCategory`；[MCP](../../../../api/protos/plateau/security/mcp/v1/annotations.proto) 有 `McpMode`（UNSPECIFIED/DISABLED/ENABLED）与 `ToolSafety`（UNSPECIFIED/READ_ONLY/NON_DESTRUCTIVE/IDEMPOTENT/DESTRUCTIVE，扩展号 `50400` `rule` / `50401` `service_default`）。各自提供 method rule 与 service_default。
+[AuthN](../../../../proto/plateau/security/authn/v1/annotations.proto) 有 UNSPECIFIED/PUBLIC/REQUIRED；[AuthZ](../../../../proto/plateau/security/authz/v1/annotations.proto) 有 UNSPECIFIED/NONE/REQUIRED；[Audit](../../../../proto/plateau/security/audit/v1/annotations.proto) 有 UNSPECIFIED/DISABLED/ENABLED 及可选 `AuditCategory`；[MCP](../../../../proto/plateau/security/mcp/v1/annotations.proto) 有 `McpMode`（UNSPECIFIED/DISABLED/ENABLED）与 `ToolSafety`（UNSPECIFIED/READ_ONLY/NON_DESTRUCTIVE/IDEMPOTENT/DESTRUCTIVE，扩展号 `50400` `rule` / `50401` `service_default`）。各自提供 method rule 与 service_default。
 
 | 方法声明 | 有效 service default | 合并结果 |
 | --- | --- | --- |

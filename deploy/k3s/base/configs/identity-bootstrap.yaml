@@ -14,13 +14,13 @@ server:
 data:
   database:
     driver: postgresql
-    source: "${IAM_DATABASE_SOURCE}"
+    source: "${IDENTITY_DATABASE_SOURCE}"
 
 app:
-  name: iam.service
+  name: identity.service
   version: "${APP_VERSION:dev}"
   env: "${APP_ENV:prod}"
-  external_url: "${IAM_PUBLIC_ORIGIN}"
+  external_url: "${IDENTITY_PUBLIC_ORIGIN}"
 
 obs:
   otlp:

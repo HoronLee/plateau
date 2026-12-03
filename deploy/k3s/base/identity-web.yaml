@@ -1,99 +1,87 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: iam-service
+  name: identity-web
   namespace: plateau
   labels:
-    app.kubernetes.io/name: iam-service
+    app.kubernetes.io/name: identity-web
     app.kubernetes.io/part-of: plateau
 spec:
   replicas: 1
   selector:
     matchLabels:
-      app.kubernetes.io/name: iam-service
+      app.kubernetes.io/name: identity-web
   template:
     metadata:
       labels:
-        app.kubernetes.io/name: iam-service
+        app.kubernetes.io/name: identity-web
         app.kubernetes.io/part-of: plateau
     spec:
       securityContext:
         runAsNonRoot: true
         runAsUser: 10001
         runAsGroup: 10001
-        fsGroup: 10001
         seccompProfile:
           type: RuntimeDefault
       containers:
-        - name: iam-service
-          image: plateau/iam-service:dev
+        - name: identity-web
+          image: plateau/identity-web:dev
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
-              containerPort: 10000
-            - name: grpc
-              containerPort: 10001
-          envFrom:
-            - configMapRef:
-                name: plateau-env
-            - secretRef:
-                name: plateau-secrets
+              containerPort: 10002
+          env:
+            - name: PORT
+              value: "10002"
+            - name: HOSTNAME
+              value: "0.0.0.0"
           volumeMounts:
-            - name: bootstrap-config
-              mountPath: /app/configs/bootstrap.yaml
-              subPath: iam-bootstrap.yaml
-              readOnly: true
-            - name: oidc-keys
-              mountPath: /run/secrets
-              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+            - name: next-cache
+              mountPath: /app/app/identity/web/.next/cache
           livenessProbe:
             httpGet:
-              path: /healthz
+              path: /api/healthz
               port: http
             initialDelaySeconds: 5
             periodSeconds: 15
           readinessProbe:
             httpGet:
-              path: /readyz
+              path: /api/healthz
               port: http
             initialDelaySeconds: 3
             periodSeconds: 10
           resources:
             requests:
-              cpu: 100m
+              cpu: 50m
               memory: 128Mi
             limits:
               cpu: 500m
-              memory: 512Mi
+              memory: 384Mi
           securityContext:
             allowPrivilegeEscalation: false
             readOnlyRootFilesystem: true
             capabilities:
               drop: ["ALL"]
       volumes:
-        - name: bootstrap-config
-          configMap:
-            name: plateau-k3s-bootstrap
-        - name: oidc-keys
-          secret:
-            secretName: iam-oidc-keys
-            defaultMode: 0400
+        - name: tmp
+          emptyDir: {}
+        - name: next-cache
+          emptyDir: {}
 ---
 apiVersion: v1
 kind: Service
 metadata:
-  name: iam-service
+  name: identity-web
   namespace: plateau
   labels:
-    app.kubernetes.io/name: iam-service
+    app.kubernetes.io/name: identity-web
     app.kubernetes.io/part-of: plateau
 spec:
   selector:
-    app.kubernetes.io/name: iam-service
+    app.kubernetes.io/name: identity-web
   ports:
     - name: http
-      port: 10000
+      port: 10002
       targetPort: http
-    - name: grpc
-      port: 10001
-      targetPort: grpc

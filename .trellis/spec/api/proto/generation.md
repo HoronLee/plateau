@@ -4,13 +4,14 @@
 
 ## 现有流程
 
-根 `just gen` 先执行 `api`（`api-go`、`api-ts`），再执行注册服务的 `_gen`（OpenAPI、Wire、Ent）。根 `api/protos/` 作为单一模块（`buf.build/servora/plateau`）承载全部 29 个 `plateau.*.*.v1` 契约（含共享基础设施/安全/CRUD 与 `iam`、`admin`、`audit` 服务及配置），统一生成至共享目录，不再为单个服务重复维护独立的 Proto 目录、`api/buf.openapi.gen.yaml` 或 `buf.typescript.gen.yaml` 产物。
+根 `just gen` 先执行 `api`（`api-go`、`api-ts`，仅针对公开 `proto` 模块），再执行注册服务的 `_gen`（`gen-conf`、OpenAPI、Wire、Ent）。`buf.yaml` 为 Buf v2 多模块 Workspace：具名公开模块 `proto`（`buf.build/servora/plateau`）承载平台共享契约（`crud`/`infra`/`security`）与对外服务契约（`identity`、`admin`、`audit`、`blog`），统一生成至 `api/gen/{go,ts}`；各服务私有运行时配置 `.proto` 作为无名私有模块位于 `app/<service>/service/internal/conf/`（文件名按服务名区分防多模块冲突，如 `admin.proto`、`audit.proto`、`blog.proto`、`identity.proto`、`identity_oidc.proto`），通过 `buf.conf.gen.yaml`（`clean: true`）与 `just conf` 生成至各自 `internal/conf/gen/`，不进入公开 BSR、`api/gen/` 与 OpenAPI。
 
 | 源／模板 | 输出与维护方 |
 | --- | --- |
-| 根 `buf.yaml` 单一模块 `api/protos` + `buf.go.gen.yaml` | `api/gen/go`：统一 Go 生成产物 |
-| 同一模块 + `buf.typescript.gen.yaml` | `api/gen/ts`（`@plateau/api` 全量客户端/sidecar）与 `web/packages/plateau-utils/src/gen`（通过插件级 `types` 过滤生成 `@servora/plateau-utils/error-reasons/*` 公共错误枚举） |
-| 根级唯一 `buf.openapi.gen.yaml`（`out: internal/assets`，`just/service.just` 以 `--path api/protos/plateau/<service> -o app/<service>/service` 调用） | 全部 3 个服务（`iam`、`admin`、`audit`）各自的 `internal/assets/openapi.yaml`（均纳入版本控制并由 `just gen-check` 校验） |
+| 根 `buf.yaml` 公开模块 `proto` + `buf.go.gen.yaml` | `api/gen/go`：统一公开 Go 生成产物（`buf generate proto`） |
+| 公开模块 `proto` + `buf.typescript.gen.yaml` | `api/gen/ts`（`@plateau/api` 全量客户端/sidecar）与 `web/packages/plateau-utils/src/gen`（通过插件级 `types` 过滤生成 `@servora/plateau-utils/error-reasons/*` 公共错误枚举） |
+| 各服务无名模块 `app/<service>/service/internal/conf` + `buf.conf.gen.yaml` | 输出至各自 `internal/conf/gen/`（`protoc-gen-go`、`protoc-gen-validate`、`protoc-gen-redact`、`protoc-gen-servora-conf`；`clean: true` 自动清理过期产物，不碰 `.proto`） |
+| 根级唯一 `buf.openapi.gen.yaml`（`out: internal/assets`，`just/service.just` 按服务 `justfile` 显式声明的 `OPENAPI_PROTO_PATHS` 展开多个 `--path` 调用） | 显式声明了 `OPENAPI_PROTO_PATHS` 的服务（如 `identity`、`admin`、`blog`）各自的 `internal/assets/openapi.yaml`；未声明的纯内部服务（如 `audit`）自动跳过 |
 | 服务 Wire／Ent 源 | 相应服务 `cmd/server`、`internal/data` 中的生成输出 |
 
 生成模板只清理自身输出目录；停用的参考模板（如 `buf.es.gen.yaml`）不属于实际生成链。
@@ -27,6 +28,6 @@
 
 ## 验证
 
-Proto 修改后运行生成（`just gen`）、生成一致性校验（`just gen-check`）、Buf lint（`just lint-proto`）、Proto 格式检查（`just fmt-proto-check`）、API TS 检查（`just api-ts-check`）及受影响消费者检查，按需手动执行破坏性变更检查（`just breaking`；`0.x` 阶段关闭自动拦截，待 `v1.0.0` 恢复）。`just gen-check` 在 `GOWORK=off` 下重新生成并对生成路径（`api/gen/{go,ts}`、`web/packages/plateau-utils/src/gen`、`**/wire_gen.go`、`app/*/service/internal/data/ent`、`app/*/service/**/openapi.yaml`）检查 `git diff --exit-code` 与未跟踪文件。共享检查不能替代应用检查。只读调查不执行有写文件副作用的生成命令。
+Proto 修改后运行生成（`just gen` 或私有配置 `just conf`）、生成一致性校验（`just gen-check`）、Buf lint（`just lint-proto`）、Proto 格式检查（`just fmt-proto-check`）、API TS 检查（`just api-ts-check`）及受影响消费者检查，按需手动执行公开模块破坏性变更检查（`just breaking`；`0.x` 阶段关闭自动拦截，待 `v1.0.0` 恢复）。`just gen-check` 在 `GOWORK=off` 下重新生成并对生成路径（`api/gen/{go,ts}`、`web/packages/plateau-utils/src/gen`、`**/wire_gen.go`、`app/*/service/internal/conf/gen`、`app/*/service/internal/data/ent`、`app/*/service/**/openapi.yaml`）检查 `git diff --exit-code` 与未跟踪文件。共享检查不能替代应用检查。只读调查不执行有写文件副作用的生成命令。
 
-入口：[根 justfile](../../../../justfile)、[服务命令](../../../../just/service.just)、[Go 模板](../../../../buf.go.gen.yaml)、[TS 模板](../../../../buf.typescript.gen.yaml)、[OpenAPI 模板](../../../../buf.openapi.gen.yaml)、[go.mod](../../../../go.mod)。
+入口：[根 justfile](../../../../justfile)、[服务命令](../../../../just/service.just)、[Go 模板](../../../../buf.go.gen.yaml)、[私有配置模板](../../../../buf.conf.gen.yaml)、[TS 模板](../../../../buf.typescript.gen.yaml)、[OpenAPI 模板](../../../../buf.openapi.gen.yaml)、[go.mod](../../../../go.mod)。

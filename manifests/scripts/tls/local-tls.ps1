@@ -53,7 +53,7 @@ function Invoke-GenerateCerts {
 
   $needLeaf = (-not (Test-Path $LeafCrt)) -or (-not (Test-Path $LeafKey))
   if (-not $needLeaf) {
-    & step certificate verify $LeafCrt --roots $CaCrt --host "iam.plateau.localhost" *> $null
+    & step certificate verify $LeafCrt --roots $CaCrt --host "id.plateau.localhost" *> $null
     if ($LASTEXITCODE -ne 0) { $needLeaf = $true }
   }
   if (-not $needLeaf) {

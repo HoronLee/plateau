@@ -25,17 +25,17 @@
 
 ## 4. 典型用例与反例
 - **Good / Base / Bad**：
-  - Good：Admin 三个 IAM 仓储共用同一 `Dialer` 拨号 `"iam.service"`，复用单条多路复用连接并在 `NewDialer` cleanup 中集中释放。
+  - Good：Admin 三个 Identity 仓储共用同一 `Dialer` 拨号 `"identity.service"`，复用单条多路复用连接并在 `NewDialer` cleanup 中集中释放。
   - Base：无静态配置的服务名自动回退 `discovery:///<service>`，无 `Observability` 时仍保留 `Recovery`、`Logging`、`ProtoValidate` 与默认限流/熔断。
   - Bad：重复声明同一服务的 gRPC endpoint、启用 TLS 指向不存在的 PEM、关闭 `Dialer` 后继续 `Dial`，均返回可断言的 `error`。
 - **错误写法 vs 正确写法**：
   ```go
   // Wrong: 手工拼装中间件链，或每个下游 Repo 各自返回 conn.Close cleanup
-  conn, err := dialer.Dial(ctx, "iam.service")
+  conn, err := dialer.Dial(ctx, "identity.service")
   return &repo{client: pb.NewUserServiceClient(conn)}, func() { _ = conn.Close() }, nil
 
   // Correct: NewDialer 统一承载 WithObservability 与生命周期 cleanup，Repo 直接共享连接
-  conn, err := data.grpcDialer.Dial(context.Background(), "iam.service")
+  conn, err := data.grpcDialer.Dial(context.Background(), "identity.service")
   if err != nil {
       return nil, err
   }

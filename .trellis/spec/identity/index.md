@@ -1,6 +1,6 @@
-# 身份与认证规范
+# 身份与账号中心规范（Identity / Plateau Account Center）
 
-适用于 `app/iam/service` 与 `app/iam/web`：服务端拥有身份、认证会话和 OIDC Provider，Web 提供同源交互界面，不拥有业务资源授权。
+适用于 `app/identity/service` 与 `app/identity/web`：服务端拥有身份、认证会话和 OIDC Provider（公开契约为 AIP-191 单包多 service `plateau.identity.v1`，私有运行配置位于 `app/identity/service/internal/conf/`），Web（品牌 **Plateau Account Center**）提供同源交互界面，不拥有业务资源授权。
 
 | 层/职责 | 规范 |
 | --- | --- |

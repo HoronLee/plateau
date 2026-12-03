@@ -4,16 +4,16 @@
 
 ## 目录与文件归属
 
-- `api/`：平台领域 Proto 与共享生成产物。
-  - `protos/`：单一 BSR 模块（`buf.build/servora/plateau`）源定义，全部 30 个公开 `.proto` 统一位于 `api/protos/plateau/{crud,infra,security,iam,admin,audit}/**`（包名 `plateau.*.*.v1`），包含平台共享契约与平台服务及配置契约。
-  - `gen/go/`：根 `api/protos` 全量 Go Proto 输出。
+- `proto/`：单一具名 BSR 模块（`buf.build/servora/plateau`）公开源定义，统一位于 `proto/plateau/{crud,infra,security,identity,admin,audit,blog}/**`（其中 `identity` 按 AIP-191 为单包多 service `plateau.identity.v1`），涵盖平台共享契约、共享基础设施/安全配置及对外业务契约；各服务私有运行时配置 `.proto` 归属各自 `app/<应用>/service/internal/conf/`（无名私有 Buf 模块，不进入公开 BSR、`api/gen/` 与 OpenAPI）。
+- `api/`：平台领域共享生成产物。
+  - `gen/go/`：公开 `proto/` 全量 Go Proto 输出。
   - `gen/ts/`：共享 TypeScript HTTP client、error reason 与 CRUD helper 输出。
   - `gen/package.json`：`@plateau/api` 的依赖及 exports；`gen/go/` 属于仓库根 Go module。
 - `app/<应用>/service|web`：平台业务端；服务目录与职责见 [layout](../../service/backend/layout.md) 和 [layers](../../service/backend/layers.md)。
 - `cmd/protoc-gen-plateau-authn/`、`cmd/protoc-gen-plateau-authz/`、`cmd/protoc-gen-plateau-audit/`、`cmd/protoc-gen-plateau-crud/`、`cmd/protoc-gen-plateau-mcp/`：平台安全、CRUD 与 MCP 生成器，在根 `go.mod` `tool` 声明并由 Buf 调用。
 - `crud/`：AIP CRUD 运行时、`crud/mapper` 读投影及 `crud/testdata/` 跨 Go/TS 一致性向量与 `examplepb` 测试夹具。
 - `internal/codegen/`：`optionmerge`、`ruleplan`、`plugintest`、`protoreach` 共享实现；命令入口和校验见 [codegen](../codegen/index.md)。
-- `security/`：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/`、`authz/`、`audit/`、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`。公共安全错误源在 `api/protos/plateau/security/errors/v1/`，当前没有手写 `security/errors/`。
+- `security/`：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/`、`authz/`、`audit/`、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`。公共安全错误源在 `proto/plateau/security/errors/v1/`，当前没有手写 `security/errors/`。
 - `infra/`：共享基础设施（`openfga/`、`clickhouse/`、`kafka/`、`redis/`、`cache/`、`entgo/` 通用 driver/tracing/crud/mixin、`gorm/`）。
 - `transport/errors/`、`transport/server/kafka/`、`transport/server/mcp/`：分别为跨服务下游错误映射与 503 故障隔离辅助包、非泛型 Kafka 入站批消费 `transport.Server` 与无状态 Streamable HTTP MCP 服务端适配（仅依赖 `go-sdk`、Kratos、Protobuf 与基础 `security`）。
 - `web/packages/plateau-utils/`：单一公开前端工具包 `@servora/plateau-utils`（`client`、`crud`、`error-reasons/*`），规则见 [plateau-utils](../../web/plateau-utils/index.md)。
@@ -21,7 +21,7 @@
 - `manifests/`：scripts（含 `openfga.{sh,ps1}`、postgres 与 kafka 初始化）、openfga（模型与 `tuples/platform-services.yaml` 平台服务元组）、traefik（`traefik.yaml` 启用 Consul Catalog + File，Traces/Metrics/AccessLog 经 OTLP 推送至 OTel Collector，`routes.yaml` 仅作纯前端兜底，Go 后端路由归各自 `bootstrap.yaml` 的 `registry.consul.tags`）、otel（OpenTelemetry Collector，三信号转发至 OpenObserve）等部署资源。
 - `docs/adr/`：架构决策；任务研究、迁移差异留在 `.trellis/tasks/`。
 - `pnpm-workspace.yaml`、`pnpm-lock.yaml`：根依赖 workspace 和共享锁文件；独立第三方 workspace 保留自己的依赖边界。
-- `buf.yaml`：单一模块（`buf.build/servora/plateau`）、依赖、lint 和 breaking 配置；`buf.go.gen.yaml`、`buf.typescript.gen.yaml`、`buf.openapi.gen.yaml`：仓库根级统一生成模板（Go、TS 与各服务 OpenAPI）。`buf.es.gen.yaml` 当前停用，只作参考。
+- `buf.yaml`：Buf v2 多模块 Workspace（具名公开模块 `proto` -> `buf.build/servora/plateau` 与各服务无名私有配置模块 `app/*/service/internal/conf`）、依赖、lint 和 breaking 配置；`buf.go.gen.yaml`、`buf.conf.gen.yaml`、`buf.typescript.gen.yaml`、`buf.openapi.gen.yaml`：仓库根级统一生成模板（公开 Go、服务私有配置、公开 TS 与按 `OPENAPI_PROTO_PATHS` 筛选的各服务 OpenAPI）。`buf.es.gen.yaml` 当前停用，只作参考。
 - `go.mod`、`go.sum`：统一管理共享代码与所有服务后端；父级 `go.work` 仅用于本机跨仓联调，仓库不跟踪它。
 - `docker-compose.yaml`、`docker-compose.override.yaml`：共享基础设施/可观测编排与本地开发叠加层（开发端口、`mailpit` 与开发态 Traefik 仅留在 `override`）。
 - `deploy/`：容器化构建与自托管部署资源（`docker/` 按框架参数化的多阶段 Dockerfile、`compose/` 自托管生产叠层与网关配置、`k3s/` 原生 Kustomize 基础骨架）。

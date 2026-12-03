@@ -10,7 +10,7 @@
 
 ### 2. Signatures
 
-- 配置源：[config.proto](../../../../api/protos/plateau/infra/kafka/v1/config.proto)（`package plateau.infra.kafka.v1`，`message Kafka`，`section = true` 对应 `kafka:` 段）。
+- 配置源：[config.proto](../../../../proto/plateau/infra/kafka/v1/config.proto)（`package plateau.infra.kafka.v1`，`message Kafka`，`section = true` 对应 `kafka:` 段）。
 - 连接构造（[infra/kafka/kafka.go](../../../../infra/kafka/kafka.go)）：
   - `BuildOpts(cfg *kafkapb.Kafka, extra ...kgo.Opt) ([]kgo.Opt, error)`
   - `NewClient(ctx context.Context, cfg *kafkapb.Kafka, extra ...kgo.Opt) (*kgo.Client, error)`

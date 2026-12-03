@@ -14,12 +14,12 @@
   - `type EventRow struct { ... ch:"<column>" }`（与表全部 20 列包含 `client_id`、`ingested_at` 1:1 对齐；存量库由 `EnsureEventsTable` 幂等执行 `ADD COLUMN/INDEX IF NOT EXISTS` 升级）
   - `EnsureEventsTable(ctx context.Context, conn driver.Conn, retentionDays int32) error`
 - **入站装配（`internal/server/kafka.go`）**：
-  - `NewKafkaServer(kafkaCfg *kafkapb.Kafka, auditCfg *auditconfv1.Audit, events *service.EventService, l *slog.Logger) (*svrkafka.Server, error)`
+  - `NewKafkaServer(kafkaCfg *kafkapb.Kafka, auditCfg *conf.Audit, events *service.EventService, l *slog.Logger) (*svrkafka.Server, error)`（私有配置位于 `app/audit/service/internal/conf/audit.proto`）
 
 ## 3. 关键契约
 
 - **单向终点与强依赖启动**：
-  - `app/audit/service` 不配置 `audit_emitter`、不挂载 `audit.Server`，仅暴露 `10020` 内部运维 HTTP（`/healthz`、`/readyz`、`/metrics`，无业务路由与公开 Traefik 标签）与 `10021` 内部 gRPC（强制 `jwt.ServerFor[jwt.ServiceClaims]` + `openfga.Server` 校验 `audit:global#read_events`）。
+  - `app/audit/service` 不配置 `audit_emitter`、不挂载 `audit.Server`，也不声明 `OPENAPI_PROTO_PATHS`（跳过 OpenAPI 生成）；仅暴露 `10020` 内部运维 HTTP（`/healthz`、`/readyz`、`/metrics`，无业务路由与公开 Traefik 标签）与 `10021` 内部 gRPC（强制 `jwt.ServerFor[jwt.ServiceClaims]` + `openfga.Server` 校验 `platform:default#service_read_audit`）。
   - ClickHouse 与 Kafka 在 `audit.service` 启动期均为必填强依赖，配置缺失、返回 `nil` 或网络不可达时必须终止启动，禁止降级为空跑。
 - **CloudEvents 入库三项归一化**：
   1. 从 W3C `traceparent` 提取中间 32 位小写非全零 hex `trace_id`（缺失时回退读 `traceid`），确保跨服务不同 `span_id` 精确串联；
@@ -31,7 +31,7 @@
   - `ListEvents` 使用 `FINAL SETTINGS do_not_merge_across_partitions_select_final = 1` 且不隐式截断未传时间范围；`GetEvent` 使用 `WHERE event_id = ? ORDER BY ingested_at DESC LIMIT 1`（不加 `FINAL`）直接命中 `idx_event_id` 跳数索引。
   - `ListServices` 使用无 `FINAL` 的 `SELECT DISTINCT service FROM events WHERE service != '' ORDER BY service ASC` 直接扫描 `LowCardinality(String)` 分区词典元数据（重复 `event_id` 不改变服务集合），毫秒级返回已观测生产服务标识。
 - **环境配置键**：
-  - `jwt_authn_config` 在 `local`（`http://127.0.0.1:10000/keys`）与 `docker`（`https://iam.plateau.local/keys`）统一使用 `jwks.uri`（支持 `IAM_JWKS_URI` 覆盖），不维护静态公钥与手工 `kid`。
+  - `jwt_authn_config` 在 `local`（`http://127.0.0.1:10000/keys`）与 `docker`（`https://id.plateau.local/keys`）统一使用 `jwks.uri`（支持 `IDENTITY_JWKS_URI` 覆盖），不维护静态公钥与手工 `kid`。
 
 ## 4. 校验与错误矩阵
 
@@ -43,11 +43,11 @@
 | 篡改任一过滤条件复用旧 `page_token` 或游标损坏 | `EVENT_ERROR_REASON_INVALID_PAGE_TOKEN`（400） |
 | `GetEvent` 未命中记录 | `EVENT_ERROR_REASON_NOT_FOUND`（404） |
 | 缺失令牌、人类令牌或非 `audit` 受众令牌 | gRPC `Unauthenticated` |
-| 未获授 `audit:global` `read_events` 的服务令牌 | gRPC `PermissionDenied` |
+| 未获授 `platform:default` `service_read_audit` 的服务令牌 | gRPC `PermissionDenied` |
 
 ## 5. 典型用例（Good / Base / Bad）
 
-- **Good**：Admin 与 IAM 产生共享 `trace_id` 的双跳事件 → 消费端批处理去重写入 `audit.events` → `service:admin` 仅凭 `trace_id` 跨月查询返回完整两跳记录。
+- **Good**：Admin 与 Identity 产生共享 `trace_id` 的双跳事件 → 消费端批处理去重写入 `audit.events` → `service:admin` 仅凭 `trace_id` 跨月查询返回完整两跳记录。
 - **Base**：空载荷事件入库 `detail_json = "{}"`，无下一页时 `next_page_token = ""`。
 - **Bad**：批内首条为损坏 JSON 帧、后两条合法 → 剔除坏帧、写入后两条成功后一次性提交整批位点；若 ClickHouse 断连则整批不提交位点。
 

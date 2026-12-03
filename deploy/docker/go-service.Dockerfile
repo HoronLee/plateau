@@ -15,7 +15,7 @@ ARG VERSION=dev
 
 WORKDIR /src
 
-RUN test -n "${SERVICE}" || (echo "build-arg SERVICE is required (e.g. iam, admin, audit, blog)" >&2 && exit 1)
+RUN test -n "${SERVICE}" || (echo "build-arg SERVICE is required (e.g. identity, admin, audit, blog)" >&2 && exit 1)
 
 COPY go.mod go.sum ./
 RUN --mount=type=cache,target=/go/pkg/mod \

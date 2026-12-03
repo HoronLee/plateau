@@ -14,9 +14,9 @@ processes:
       just compose-up --wait --wait-timeout 90 postgres openfga consul openobserve otel-collector traefik kafka clickhouse redis meilisearch rustfs mailpit
       docker compose run --rm --no-deps kafka-provision
 
-  iam-keygen:
+  identity-keygen:
     namespace: infra
-    command: just service::iam::keygen
+    command: just service::identity::keygen
 
   openfga-setup:
     namespace: infra
@@ -25,13 +25,13 @@ processes:
       compose-up:
         condition: process_completed_successfully
 
-  iam-service:
-    namespace: iam
-    command: just service::iam::run
+  identity-service:
+    namespace: identity
+    command: just service::identity::run
     depends_on:
       compose-up:
         condition: process_completed_successfully
-      iam-keygen:
+      identity-keygen:
         condition: process_completed_successfully
       openfga-setup:
         condition: process_completed_successfully
@@ -58,7 +58,7 @@ processes:
     namespace: audit
     command: just service::audit::run
     depends_on:
-      iam-service:
+      identity-service:
         condition: process_healthy
     shutdown:
       signal: 15
@@ -79,11 +79,11 @@ processes:
       success_threshold: 1
       failure_threshold: 40
 
-  iam-web:
-    namespace: iam
-    command: just web::iam::dev
+  identity-web:
+    namespace: identity
+    command: just web::identity::dev
     depends_on:
-      iam-service:
+      identity-service:
         condition: process_healthy
     shutdown:
       signal: 15
@@ -108,7 +108,7 @@ processes:
     namespace: admin
     command: just service::admin::run
     depends_on:
-      iam-service:
+      identity-service:
         condition: process_healthy
       audit-service:
         condition: process_healthy
@@ -160,7 +160,7 @@ processes:
     namespace: blog
     command: just service::blog::run
     depends_on:
-      iam-service:
+      identity-service:
         condition: process_healthy
       audit-service:
         condition: process_healthy

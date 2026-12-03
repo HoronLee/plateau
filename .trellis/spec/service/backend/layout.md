@@ -2,9 +2,9 @@
 
 服务位于 `app/*/service/`，共享根 Go module，但各自是独立二进制与部署单元。目录职责见 [app 服务结构](../../../../app/AGENTS.md)：
 
-- 源 Proto（业务接口与私有配置）统一集中在根 `api/protos/plateau/<service>/**`；服务目录不再保留 `app/*/service/api/` 目录，各服务统一经仓库根级唯一 `buf.openapi.gen.yaml` 按 `api/protos/plateau/<service>` 过滤生成 `internal/assets/openapi.yaml`。
+- 公开业务源 Proto 统一集中在根 `proto/plateau/`，服务目录不保留公开 `app/*/service/api/` 目录；服务私有运行时配置 `.proto` 归属各自 `app/<service>/service/internal/conf/`（无名 Buf 模块，经 `buf.conf.gen.yaml` / `just conf` 生成至 `internal/conf/gen/`，利用 Go `internal/` 隔离跨服务访问）；对外提供 HTTP 文档的服务在各自 `justfile` 显式声明 `OPENAPI_PROTO_PATHS`，由 `just/service.just` 经根级唯一 `buf.openapi.gen.yaml` 生成 `internal/assets/openapi.yaml`（默认留空，纯内部服务如 `audit` 只需 `import "../../../just/service.just"` 即可自动跳过）。
 - `cmd/server/` 是启动入口；`configs/local/` 与 `configs/docker/` 分别承载本地和容器配置。
-- `internal/assets/` 放 OpenAPI 等内嵌产物；`internal/server`、`service`、`biz`、`data` 承担通用四层。
+- `internal/assets/` 按需放 OpenAPI 等内嵌产物；`internal/conf/` 放私有配置 Proto，生成代码统一输出在 `internal/conf/gen/`；`internal/server`、`service`、`biz`、`data` 承担通用四层。
 - Ent schema 属于手写持久化模型；Ent/Wire 产物通过根 module 固定版本的 `go tool ent`、`go tool wire` 生成，不手改。
 
 服务保留自己的 `justfile` 与配置，依赖统一由根 `go.mod` 管理。生成入口与产物所有权遵循 [API 生成规范](../../api/proto/generation.md)，服务细节以自身 `justfile` 为准。

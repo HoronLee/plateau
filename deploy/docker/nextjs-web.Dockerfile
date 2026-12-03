@@ -23,8 +23,8 @@ RUN apk add --no-cache libc6-compat \
 # ------------------------------------------------------------------------------
 FROM base AS deps
 
-ARG APP=iam
-ARG PACKAGE=@plateau/iam-web
+ARG APP=identity
+ARG PACKAGE=@plateau/identity-web
 
 WORKDIR /workspace
 
@@ -45,11 +45,11 @@ RUN --mount=type=cache,id=pnpm-root,target=/pnpm/store \
 # ------------------------------------------------------------------------------
 FROM deps AS builder
 
-ARG APP=iam
-ARG PACKAGE=@plateau/iam-web
-ARG IAM_BACKEND_ORIGIN=http://iam-service:10000
+ARG APP=identity
+ARG PACKAGE=@plateau/identity-web
+ARG IDENTITY_BACKEND_ORIGIN=http://identity-service:10000
 
-ENV IAM_BACKEND_ORIGIN="${IAM_BACKEND_ORIGIN}"
+ENV IDENTITY_BACKEND_ORIGIN="${IDENTITY_BACKEND_ORIGIN}"
 
 COPY api/gen ./api/gen
 COPY web/packages ./web/packages
@@ -65,7 +65,7 @@ RUN pnpm --filter "${PACKAGE}..." --if-present run build \
 # ------------------------------------------------------------------------------
 FROM node:${NODE_VERSION} AS runner
 
-ARG APP=iam
+ARG APP=identity
 ARG PORT=10002
 ARG VERSION=dev
 ARG REVISION=unknown

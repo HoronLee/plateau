@@ -1,18 +1,18 @@
 # AGENTS.md - api/
 
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-03-15 | Updated: 2026-11-27 -->
+<!-- Generated: 2026-03-15 | Updated: 2026-12-03 -->
 
 ## 目录职责
 
 完整开发约定见 [api/proto](../.trellis/spec/api/proto/index.md)：[契约](../.trellis/spec/api/proto/contracts.md)、[注解](../.trellis/spec/api/proto/annotations.md) 与 [生成物归属](../.trellis/spec/api/proto/generation.md)。
 
-- `protos/`：全集中式源 Proto 定义（单一 BSR 模块 `buf.build/servora/plateau`），全部 29 个公开 `.proto` 统一位于 `protos/plateau/{security,crud,infra,iam,admin,audit}/.../v1`（包名 `plateau.*.*.v1`，含平台共享契约及核心服务接口与私有配置）
-- 仓库级 Go 生成产物位于 `api/gen/go/`；共享 TypeScript HTTP client、error reason 与 CRUD helper 位于 `api/gen/ts/`
+- 公开源 Proto 定义位于仓库根 `proto/plateau/`（单一具名 BSR 模块 `buf.build/servora/plateau`，涵盖 `proto/plateau/{security,crud,infra,identity,admin,audit,blog}/**/v1`，其中 `identity` 按 AIP-191 为单包多 service `plateau.identity.v1`）；各服务私有运行配置 `.proto` 归属各自 `app/<service>/service/internal/conf/`（无名私有 Buf 模块，通过 `buf.conf.gen.yaml` 与 `just conf` 生成，不进入 `api/gen/` 与公开 BSR）
+- `api/gen/go/`：仓库级公开 Go 生成产物（import path 保持 `github.com/Servora-Kit/plateau/api/gen/go/...`）
+- `api/gen/ts/`：共享 TypeScript HTTP client、error reason 与 CRUD helper
   - `api/gen/package.json` 以 wildcard ESM exports 直接暴露 `ts/` 中的 service index 与 sidecar；当前 `api/gen/tsconfig.json` 使用 `noEmit: true`，不构建 `dist/`。依赖安装与锁文件由仓库根 pnpm workspace 统一管理
-- Go 生成 package 位于根 module 的 `api/gen/go/`，import path 继续以 `github.com/Servora-Kit/plateau/api/gen/go` 开头
 
 ## Proto 约定
 
 - gRPC 与 HTTP 共用同一个领域 Proto `service`：HTTP annotation 与 RPC 写在同一领域 Proto 内。
-- 平台共享与核心服务的接口及私有配置 Proto 均位于 `protos/plateau/{security,crud,infra,iam,admin,audit}/.../v1`；OpenAPI 由仓库根级唯一 `buf.openapi.gen.yaml` 按服务路径筛选生成，服务目录不保留 `api/` 子目录。
+- 平台共享组件配置（`proto/plateau/{infra,security}/.../config.proto`）与对外业务契约统一位于仓库根 `proto/plateau/`；OpenAPI 由仓库根级唯一 `buf.openapi.gen.yaml` 按各服务 `justfile` 显式声明的 `OPENAPI_PROTO_PATHS` 过滤生成至服务自身 `internal/assets/openapi.yaml`（纯内部服务如 `audit` 不声明并跳过），服务目录不保留公开 `api/` 子目录。

@@ -6,11 +6,11 @@ namespace: plateau
 resources:
   - namespace.yaml
   - configmap-env.yaml
-  - iam-service.yaml
+  - identity-service.yaml
   - audit-service.yaml
   - admin-service.yaml
   - blog-service.yaml
-  - iam-web.yaml
+  - identity-web.yaml
   - admin-web.yaml
   - blog-web.yaml
   - ingress.yaml
@@ -18,7 +18,7 @@ resources:
 configMapGenerator:
   - name: plateau-k3s-bootstrap
     files:
-      - configs/iam-bootstrap.yaml
+      - configs/identity-bootstrap.yaml
       - configs/audit-bootstrap.yaml
       - configs/admin-bootstrap.yaml
       - configs/blog-bootstrap.yaml

@@ -6,7 +6,7 @@ resources:
 
 # 单机 k3s 轻量演示覆盖：按需替换镜像仓库与版本标签。
 images:
-  - name: plateau/iam-service
+  - name: plateau/identity-service
     newTag: dev
   - name: plateau/audit-service
     newTag: dev
@@ -14,7 +14,7 @@ images:
     newTag: dev
   - name: plateau/blog-service
     newTag: dev
-  - name: plateau/iam-web
+  - name: plateau/identity-web
     newTag: dev
   - name: plateau/admin-web
     newTag: dev

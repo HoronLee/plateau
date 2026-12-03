@@ -221,8 +221,8 @@ packages:
 
   # 应用按领域统一命名；index.md 导航，architecture.md 描述共同设计，
   # frontend.md / backend.md 分别维护两端入口，专题按需要独立成文。
-  iam:
-    path: app/iam
+  identity:
+    path: app/identity
   admin:
     path: app/admin
   audit:

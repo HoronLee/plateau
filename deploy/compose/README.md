@@ -22,10 +22,10 @@ docker compose \
   up -d --build
 ```
 
-首次启动后，可在 `iam-service` 日志中查看初始管理员的随机密码：
+首次启动后，可在 `identity-service` 日志中查看初始管理员的随机密码：
 
 ```bash
-docker compose -f docker-compose.yaml -f deploy/compose/docker-compose.prod.yaml logs iam-service
+docker compose -f docker-compose.yaml -f deploy/compose/docker-compose.prod.yaml logs identity-service
 ```
 
 ## 3. 覆写外接云托管中间件
@@ -45,7 +45,7 @@ docker compose \
 
 ### 4.1 升级应用代码 / 增量数据库 Schema 变更
 
-`iam`、`admin`、`blog` 启动自带幂等 Ent `Schema.Create`，`audit` 启动自带 ClickHouse `EnsureEventsTable`。新增表、列或索引时直接重建并更新容器即可：
+`identity`、`admin`、`blog` 启动自带幂等 Ent `Schema.Create`，`audit` 启动自带 ClickHouse `EnsureEventsTable`。新增表、列或索引时直接重建并更新容器即可：
 
 ```bash
 docker compose \
@@ -72,7 +72,7 @@ docker compose \
   -f docker-compose.yaml \
   -f deploy/compose/docker-compose.prod.yaml \
   --env-file deploy/compose/.env.prod \
-  restart iam-service audit-service admin-service blog-service
+  restart identity-service audit-service admin-service blog-service
 ```
 
 > 若移除了旧的静态 tuple，演示环境可通过 `fga tuple delete` 清理，或直接执行下方清卷重置。

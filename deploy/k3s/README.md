@@ -4,7 +4,7 @@
 
 ## 架构特点
 
-- **免部署 Consul**：通过 `base/configs/*-bootstrap.yaml` 覆盖镜像内 `bootstrap.yaml`（省略 `registry` 段），服务间 gRPC 直接走 k3s 内置 CoreDNS Service（`iam-service:10001`、`audit-service:10021`），公网入口直接走 k3s 内置 Traefik `Ingress`，显著降低单机内存占用。
+- **免部署 Consul**：通过 `base/configs/*-bootstrap.yaml` 覆盖镜像内 `bootstrap.yaml`（省略 `registry` 段），服务间 gRPC 直接走 k3s 内置 CoreDNS Service（`identity-service:10001`、`audit-service:10021`），公网入口直接走 k3s 内置 Traefik `Ingress`，显著降低单机内存占用。
 - **零 root 与只读根文件系统**：所有工作负载默认开启 `runAsNonRoot: true`、`readOnlyRootFilesystem: true`、`capabilities.drop: [ALL]`，并配置 `/healthz` 与 `/readyz` 探针。
 - **与未来 `deploy/k8s/` Helm Chart 正交**：本骨架聚焦轻量单机快速验证，后续如需在 `deploy/k8s/` 引入 Helm Chart，可直接沿用同一套镜像、环境变量与配置目录约定。
 
@@ -32,11 +32,11 @@ cp deploy/k3s/base/secret-env.example.yaml /tmp/plateau-secrets.yaml
 kubectl apply -f /tmp/plateau-secrets.yaml
 rm -f /tmp/plateau-secrets.yaml
 
-# 2. 使用 iam-service 镜像幂等生成 OIDC 密钥并导入 Secret
+# 2. 使用 identity-service 镜像幂等生成 OIDC 密钥并导入 Secret
 mkdir -p /tmp/plateau-oidc-keys
-docker run --rm -u "$(id -u):$(id -g)" -v /tmp/plateau-oidc-keys:/keys plateau/iam-service:dev \
+docker run --rm -u "$(id -u):$(id -g)" -v /tmp/plateau-oidc-keys:/keys plateau/identity-service:dev \
   /app/bin/keygen -signing-key /keys/oidc-signing.pem -crypto-key /keys/oidc-crypto.key
-kubectl -n plateau create secret generic iam-oidc-keys \
+kubectl -n plateau create secret generic identity-oidc-keys \
   --from-file=oidc-signing.pem=/tmp/plateau-oidc-keys/oidc-signing.pem \
   --from-file=oidc-crypto.key=/tmp/plateau-oidc-keys/oidc-crypto.key
 rm -rf /tmp/plateau-oidc-keys
@@ -57,7 +57,7 @@ kubectl -n plateau logs job/openfga-setup
 
 ```bash
 # 如在本机构建镜像并直接导入单机 k3s containerd：
-# docker save plateau/iam-service:dev | sudo k3s ctr images import -
+# docker save plateau/identity-service:dev | sudo k3s ctr images import -
 
 kubectl apply -k deploy/k3s/overlays/single-node
 ```
@@ -67,5 +67,5 @@ kubectl apply -k deploy/k3s/overlays/single-node
 - **应用代码 / 增量表结构变更**：更新镜像标签后执行 `kubectl apply -k deploy/k3s/overlays/single-node`（Ent 与 ClickHouse 启动时自动同步增量结构）。
 - **OpenFGA Model / Tuples 更新**：删除旧 Job 后重新应用 `openfga-setup-job.yaml`，直接重启 Go 服务即可自动发现最新 Model（若显式固定了 `FGA_MODEL_ID` 需先更新 ConfigMap）：
   ```bash
-  kubectl -n plateau rollout restart deploy/iam-service deploy/audit-service deploy/admin-service deploy/blog-service
+  kubectl -n plateau rollout restart deploy/identity-service deploy/audit-service deploy/admin-service deploy/blog-service
   ```

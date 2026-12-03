@@ -15,84 +15,84 @@ metadata:
 spec:
   ingressClassName: traefik
   rules:
-    - host: iam.example.com
+    - host: id.example.com
       http:
         paths:
           - path: /v1/
             pathType: Prefix
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /cap/
             pathType: Prefix
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /.well-known/
             pathType: Prefix
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /keys
             pathType: Exact
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /authorize
             pathType: Prefix
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /oauth/
             pathType: Prefix
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /userinfo
             pathType: Exact
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /revoke
             pathType: Exact
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /end_session
             pathType: Exact
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /docs
             pathType: Prefix
             backend:
               service:
-                name: iam-service
+                name: identity-service
                 port:
                   number: 10000
           - path: /
             pathType: Prefix
             backend:
               service:
-                name: iam-web
+                name: identity-web
                 port:
                   number: 10002
     - host: admin.example.com
@@ -159,7 +159,7 @@ spec:
                   number: 10032
   # tls:
   #   - hosts:
-  #       - iam.example.com
+  #       - id.example.com
   #       - admin.example.com
   #       - blog.example.com
   #     secretName: plateau-tls

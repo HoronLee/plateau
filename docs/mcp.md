@@ -8,12 +8,12 @@ Plateau MCP 是一套面向平台入口与 BFF 微服务的无状态 Streamable 
 
 | 组件 | 路径 | 职责 |
 | --- | --- | --- |
-| Proto 注解 | `api/protos/plateau/security/mcp/v1` | 声明 `McpMode`、`ToolSafety` 与 `ToolRule`（`50400` 方法级 / `50401` 服务默认） |
+| Proto 注解 | `proto/plateau/security/mcp/v1` | 声明 `McpMode`、`ToolSafety` 与 `ToolRule`（`50400` 方法级 / `50401` 服务默认） |
 | Go 生成器 | `cmd/protoc-gen-plateau-mcp` | 生成 `*_mcp.pb.go`（`<Service>MCPServer` 接口、`Register*MCPServer`、编译期 JSON Schema） |
 | 传输适配层 | `transport/server/mcp` | 无状态 Streamable HTTP、RFC 9728 资源元数据、`RegisterHTTPServer`、内建 `whoami`、Kratos 中间件桥接 |
 | OpenFGA 过滤 | `security/authz/openfga` | `NewOperationFilter` 在 `tools/list` 阶段对静态资源规则去重执行 `BatchCheck` |
 | 安全出站 HTTP | `security/safehttp` | 封装 `doyensec/safeurl` 拦截私网/特殊网段 SSRF、限制跨源重定向与响应体积（`ReadBounded`） |
-| IAM 协议能力 | `app/iam/service/internal/oidc`（含 `cimd/`） | 纯 OAuth 2.1、RFC 8707 `resource` 受众收窄、CIMD 客户端元数据解析与同意页/撤销兼容 |
+| Identity 协议能力 | `app/identity/service/internal/oidc`（含 `cimd/`） | 纯 OAuth 2.1、RFC 8707 `resource` 受众收窄、CIMD 客户端元数据解析与同意页/撤销兼容 |
 
 ## Proto 注解与生成规则
 
@@ -29,7 +29,7 @@ service UserService {
     option (google.api.http) = {get: "/v1/admin/users"};
   }
 
-  rpc UpdateUser(UpdateUserRequest) returns (plateau.iam.user.v1.User) {
+  rpc UpdateUser(UpdateUserRequest) returns (plateau.identity.v1.User) {
     option (google.api.http) = {patch: "/v1/admin/{user.name=users/*}" body: "user"};
     option (plateau.security.mcp.v1.rule) = {
       mode: MCP_MODE_ENABLED
@@ -37,7 +37,7 @@ service UserService {
     };
   }
 
-  rpc DeleteUser(DeleteUserRequest) returns (plateau.iam.user.v1.User) {
+  rpc DeleteUser(DeleteUserRequest) returns (plateau.identity.v1.User) {
     option (google.api.http) = {delete: "/v1/admin/{name=users/*}"};
     option (plateau.security.mcp.v1.rule) = {
       mode: MCP_MODE_ENABLED
@@ -57,9 +57,9 @@ service UserService {
 
 1. **受保护资源发现（RFC 9728）**：未携带有效令牌请求 `/mcp` 返回 `401 Unauthorized` 与 `WWW-Authenticate: Bearer resource_metadata="<origin>/.well-known/oauth-protected-resource"`。`platmcp.RegisterHTTPServer` 同时挂载 `/.well-known/oauth-protected-resource` 与路径插入式 `/.well-known/oauth-protected-resource/mcp`。
 2. **CIMD 与预注册客户端并存**：
-   - 外部桌面/CLI 智能体（如 Claude Code、Cursor）可直接使用 HTTPS URL 作为 `client_id`（Client ID Metadata Documents，IAM 通过 `security/safehttp` + `infra/cache` 解析并强制 `token_endpoint_auth_method = "none"` 与用户同意页确认，不写入 `oauth_clients` 表）；
+   - 外部桌面/CLI 智能体（如 Claude Code、Cursor）可直接使用 HTTPS URL 作为 `client_id`（Client ID Metadata Documents，Identity 通过 `security/safehttp` + `infra/cache` 解析并强制 `token_endpoint_auth_method = "none"` 与用户同意页确认，不写入 `oauth_clients` 表）；
    - 不支持 CIMD 的客户端可由管理员在管理后台预注册 OAuth 客户端。
-3. **目标资源受众绑定（RFC 8707）**：客户端在 `/authorize` 与 `/oauth/token` 携带 `resource=<public_origin>/mcp`（须命中 IAM `oidc.allowed_resources`），签发的委托人类访问令牌固定 `actor_type = "human"`、`sub = <user_id>`、`client_id = <oauth_client_id>`、`aud = ["<public_origin>/mcp"]`。
+3. **目标资源受众绑定（RFC 8707）**：客户端在 `/authorize` 与 `/oauth/token` 携带 `resource=<public_origin>/mcp`（须命中 Identity `oidc.allowed_resources`），签发的委托人类访问令牌固定 `actor_type = "human"`、`sub = <user_id>`、`client_id = <oauth_client_id>`、`aud = ["<public_origin>/mcp"]`。
 4. **严格通道隔离**：浏览器 `/v1/<app>/*` 路由仅接受 SCS Cookie 会话；`/mcp` 仅接受受众精确为 `<public_origin>/mcp` 的人类 Bearer JWT，拒绝服务令牌与其他受众令牌。
 5. **双阶段 OpenFGA 鉴权与全链路审计**：
    - `tools/list`：通过 `openfga.NewOperationFilter` 对静态 `resource_id` 规则去重调用 `BatchCheck`，按操作者角色裁剪工具列表（`AUTHZ_MODE_NONE` 与动态 `resource_id_field` 工具保留至调用期校验）；
@@ -68,6 +68,6 @@ service UserService {
 ## 新服务接入步骤
 
 1. 在目标公开 `.proto` 为 Service 或 RPC 添加 `plateau.security.mcp.v1` 注解，执行 `just gen`。
-2. 在 IAM `oidc.yaml` 的 `allowed_resources` 登记 `<service_public_origin>/mcp`，并在该服务配置 `jwt_authn.yaml`（`audience: "${<APP>_MCP_RESOURCE_URI:https://.../mcp}"`）。
+2. 在 Identity `oidc.yaml` 的 `allowed_resources` 登记 `<service_public_origin>/mcp`，并在该服务配置 `jwt_authn.yaml`（`audience: "${<APP>_MCP_RESOURCE_URI:https://.../mcp}"`）。
 3. 在服务 `internal/server/server.go` 的 `ProviderSet` 注入 `jwt.NewDefault`，并在 `internal/server/mcp.go` 通过声明式 `ServerOption` 构造 `*platmcp.Server`（`platmcp.WithApp(app)`、`platmcp.WithObservability(obs, m, log)`、`platmcp.WithJWTAuthn(jwtCfg, jwtAuthn)`、`platmcp.WithInstructions(...)`、`platmcp.WithMiddleware(...)`、`platmcp.WithOperationFilter(openfga.NewOperationFilter(...))`、`platmcp.WithServices(func(s *platmcp.Server) { ... })`）。
 4. 在 Kratos HTTP 服务注册回调中调用一行 `platmcp.RegisterHTTPServer(s, mcpSrv)`（自动挂载 `/mcp` 及两条 RFC 9728 元数据路径），并在网关路由规则放行 `Path(\`/mcp\`) || PathPrefix(\`/.well-known/\`)`。

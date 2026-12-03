@@ -1,19 +1,20 @@
 # AGENTS.md - app/
 
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-03-15 | Updated: 2026-11-27 -->
+<!-- Generated: 2026-03-15 | Updated: 2026-12-03 -->
 
 ## 目录概览
 
 `app/` 存放可运行服务，所有 Go 后端都属于仓库根 module；服务目录仍分别承载独立二进制与部署单元。当前包含：
 
-- `app/iam/service/` + `app/iam/web/`：主要业务实践（账号/会话/OIDC/AuthZ）
+- `app/identity/service/` + `app/identity/web/`：身份认证与账号中心（品牌 **Plateau Account Center**，覆盖账号/会话/OIDC/外部 IdP/AuthZ）
 - `app/admin/service/` + `app/admin/web/`：平台管理应用（OIDC 本地会话 BFF 与 Vben 管理前端）
 - `app/audit/service/`：平台控制面审计服务（Kafka CloudEvents 入站消费、ClickHouse `audit.events` 去重存储与受 Service JWT + OpenFGA 保护的只读 gRPC 查询）
+- `app/blog/service/` + `app/blog/web/`：平台博客示例应用（Go service + Nuxt Web）
 
 各服务目录可包含：
 
-- `service/`：后端（各服务在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
+- `service/`：后端（在 `internal/conf/` 维护服务私有运行时配置 Proto，生成代码位于 `internal/conf/gen/`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
 - `web/`：前端（如有）
 - `manifests/`：服务专属补充资源（如有）
 
@@ -29,8 +30,9 @@
 ├── configs/                   运行时配置
 │   ├── local/                 本地开发环境（数据库、消息队列指向 127.0.0.1）
 │   └── docker/                容器化环境（指向 Docker Compose network 中的服务名）
-├── internal/                  业务逻辑（可额外按领域增加子包，如 iam 的 oidc/、authn/、authz/、mail/）
-│   ├── assets/                包含根级 buf.openapi.gen.yaml 生成的 openapi.yaml
+├── internal/                  业务逻辑（可额外按领域增加子包，如 identity 的 oidc/、authn/、authz/、mail/）
+│   ├── assets/                包含根级 buf.openapi.gen.yaml 按 OPENAPI_PROTO_PATHS 生成的 openapi.yaml（纯内部服务跳过）
+│   ├── conf/                  服务私有运行时配置 Proto（<service>.proto），生成代码位于 conf/gen/（buf.conf.gen.yaml）
 │   ├── server/                http/grpc 等服务层
 │   │   ├── server.go          除了 ProviderSet，一般不能有别的方法
 │   │   └── http.go|grpc.go    服务具体实现，后续若有 WebSocket、Asynq 的服务端也可以放这里
@@ -55,21 +57,23 @@
 ## 关键约定
 
 - 业务分层：`service -> biz <- data`；service 只适配接口，biz 定义 Use Case/Repo，data 实现存储。
-- 服务 leaf 的 `just gen` 会执行 `api + openapi + wire + gen-ent`
+- 服务 leaf 的 `just gen` 会执行 `api + gen-conf + openapi + wire + gen-ent`
 - 服务 leaf 的 `just build` 会先执行 `just gen`，再默认以 `CGO_ENABLED=0`（可通过环境变量覆盖）编译当前服务
-- 服务 leaf 的 `just api` 会回到仓库根目录生成统一 Go API；TypeScript API 统一由仓库根 `just api-ts`（`buf.typescript.gen.yaml`）生成至 `api/gen/ts`
-- 服务 leaf 的 `just openapi` 调用仓库根级唯一 `buf.openapi.gen.yaml`，按 `api/protos/plateau/{ServiceName}` 过滤生成至本服务 `internal/assets/openapi.yaml`
+- 服务 leaf 的 `just api` 会回到仓库根目录生成统一公开 Go API；TypeScript API 统一由仓库根 `just api-ts`（`buf.typescript.gen.yaml`）生成至 `api/gen/ts`
+- 服务 leaf 的 `just gen-conf` 使用根级 `buf.conf.gen.yaml`（`clean: true`）为本服务 `internal/conf/*.proto` 生成配置代码至 `internal/conf/gen/`（根命令 `just conf` 遍历所有服务）
+- 服务 leaf 的 `just openapi` 调用仓库根级唯一 `buf.openapi.gen.yaml`，按各服务 `justfile` 显式声明的 `OPENAPI_PROTO_PATHS`（支持零、一或多个路径）过滤生成至本服务 `internal/assets/openapi.yaml`；未声明时跳过（如纯内部服务 `audit`）
 - root `just build` 使用隐藏 build helper，避免生成完成后重复生成
 - Wire 与 Ent CLI 由根 `go.mod` 的 `tool` 声明固定版本，服务生成入口通过 `go tool wire`／`go tool ent` 调用
 
 ## 常用命令
 
 ```bash
-just service::iam::run        # IAM 服务
+just service::identity::run   # Identity 服务
 just service::admin::run      # Admin 服务
-just web::iam::dev            # IAM 前端开发服务
+just web::identity::dev       # Identity 前端开发服务
 just web::admin::dev          # Admin 前端开发服务
-just gen                      # 生成平台 API/Wire/Ent
+just conf                     # 生成各服务私有 internal/conf 配置代码
+just gen                      # 生成平台 API/Conf/OpenAPI/Wire/Ent
 just lint                     # 全项目只读质量检查
 ```
 
@@ -81,4 +85,4 @@ just lint                     # 全项目只读质量检查
   - 使用 `just service::<name>::dev` 或 `just service::<name>::run` 启动时，服务读取此目录。
 - `configs/docker/`：**容器化环境**。数据库、缓存、消息队列地址指向容器网络中的服务名（如 `postgres:5432`、`redis:6379`、`kafka:9092`）。
 
-在 `configs/` 中定义的 `.yaml` 在代码中通过配置结构体映射，对应的 Protobuf 配置消息统一定义在根 `api/protos/plateau/{ServiceName}/conf/`（及子模块 `conf/`）下。
+在 `configs/` 中定义的 `.yaml` 在代码中通过配置结构体映射：服务私有运行配置 Proto 统一定义在各自 `app/{ServiceName}/service/internal/conf/` 下（package `plateau.internal.<service>.conf`），平台共享基础设施与安全组件配置定义在根 `proto/plateau/{infra,security}/` 下。

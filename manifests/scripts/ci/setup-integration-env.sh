@@ -122,12 +122,9 @@ model_id="$(read_env_key FGA_MODEL_ID)"
 pg_user="${POSTGRES_USER:-postgres}"
 pg_password="${POSTGRES_PASSWORD:-postgres}"
 pg_port="${POSTGRES_PORT:-5432}"
-iam_db="${IAM_DATABASE_NAME:-iam}"
-admin_db="${ADMIN_DATABASE_NAME:-admin}"
-
-iam_dsn="${IAM_TEST_POSTGRES_DSN:-postgres://${pg_user}:${pg_password}@127.0.0.1:${pg_port}/${iam_db}?sslmode=disable}"
-admin_dsn="${ADMIN_TEST_POSTGRES_DSN:-postgres://${pg_user}:${pg_password}@127.0.0.1:${pg_port}/${admin_db}?sslmode=disable}"
-ent_dsn="${PLATEAU_ENT_POSTGRES_DSN:-${iam_dsn}}"
+identity_dsn="${IDENTITY_TEST_POSTGRES_DSN:-postgres://${pg_user}:${pg_password}@127.0.0.1:${pg_port}/identity?sslmode=disable}"
+admin_dsn="${ADMIN_TEST_POSTGRES_DSN:-postgres://${pg_user}:${pg_password}@127.0.0.1:${pg_port}/admin?sslmode=disable}"
+ent_dsn="${PLATEAU_ENT_POSTGRES_DSN:-${identity_dsn}}"
 
 emit_var() {
   local key="$1" value="$2"
@@ -139,13 +136,13 @@ emit_var() {
   fi
 }
 
-emit_var "IAM_TEST_POSTGRES_DSN" "$iam_dsn"
+emit_var "IDENTITY_TEST_POSTGRES_DSN" "$identity_dsn"
 emit_var "ADMIN_TEST_POSTGRES_DSN" "$admin_dsn"
 emit_var "PLATEAU_ENT_POSTGRES_DSN" "$ent_dsn"
 emit_var "FGA_API_URL" "$api_url"
-emit_var "IAM_TEST_FGA_URL" "$api_url"
-emit_var "IAM_TEST_FGA_STORE_ID" "$store_id"
-emit_var "IAM_TEST_FGA_MODEL_ID" "$model_id"
+emit_var "IDENTITY_TEST_FGA_URL" "$api_url"
+emit_var "IDENTITY_TEST_FGA_STORE_ID" "$store_id"
+emit_var "IDENTITY_TEST_FGA_MODEL_ID" "$model_id"
 
 if ((write_github_env == 1)); then
   printf 'Exported integration test env to GITHUB_ENV (FGA_API_URL=%s, store=%s, model=%s)\n' \

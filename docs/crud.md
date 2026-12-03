@@ -8,7 +8,7 @@ Plateau CRUD 是一组显式组合的资源 API 组件。它从 Proto resource d
 
 | 组件 | 路径 | 职责 |
 |---|---|---|
-| 公共协议 | `api/protos/plateau/crud/v1` | CRUD 框架错误 reason（`CrudErrorReason`）、服务端 page-token payload |
+| 公共协议 | `proto/plateau/crud/v1` | CRUD 框架错误 reason（`CrudErrorReason`）、服务端 page-token payload |
 | 代码生成器 | `cmd/protoc-gen-plateau-crud` | Go `*_crud.pb.go` 与 TS `*.crud.ts`：资源类型、descriptor、`*Fields`、`*UpdateFields`、资源名 helper |
 | Go runtime | `crud` | `ResourcePlan`（`plan.go`）、`ListQuery`/`ListResult`（`list.go`）、AIP-160 过滤（`filter.go`）、page token（`page_token.go`） |
 | 读映射 | `crud/mapper` | PO → 资源 PB 的同名映射、`WithEnum`、`WithFlatten`、`WithFieldMapping`、`WithConverters`、`WithResourceName`、`WithPostToDTOHook` |
@@ -39,7 +39,7 @@ import "google/protobuf/timestamp.proto";
 
 message User {
   option (google.api.resource) = {
-    type: "iam.plateau.dev/User"
+    type: "identity.plateau.dev/User"
     pattern: "users/{user}"
     singular: "user"
     plural: "users"
@@ -81,13 +81,13 @@ Go 伴随文件 `*_crud.pb.go` 提供：
 在 service 构造函数中初始化不可变 `ResourcePlan`：
 
 ```go
-plan := crud.MustBuildResourcePlan[*userv1.User](userv1.UserCRUDDescriptor())
+plan := crud.MustBuildResourcePlan[*identityv1.User](identityv1.UserCRUDDescriptor())
 ```
 
 ### Create
 
 ```go
-name := userv1.NewUserName(userID)
+name := identityv1.NewUserName(userID)
 if err := name.Validate(); err != nil {
     return nil, err
 }
@@ -107,7 +107,7 @@ return s.plan.ToResponse(created)
 ### Update 与 FieldMask
 
 ```go
-name, err := userv1.ParseUserName(req.GetUser().GetName())
+name, err := identityv1.ParseUserName(req.GetUser().GetName())
 if err != nil {
     return nil, err
 }
@@ -127,7 +127,7 @@ Update 规则：
 - 省略 `update_mask` 时，按字段设置状态（`HasPresence` 或非零值）推导隐式掩码；省略掩码不能表达标量字段清空。
 - 显式 `update_mask` 使用 Proto `snake_case` 路径；重复路径自动去重排序，祖先/后代重叠、未知路径和非法列表/字典元素遍历返回 `INVALID_FIELD_MASK`；`*` 只能单独出现并展开为全部可写叶子路径。
 - 掩码命中存在值表示 Set；命中 optional/message 缺省值表示 Clear；repeated/map 采用整体 Replace（空切片/空字典表示清空集合）。
-- `PreparedUpdate.Has(userv1.UserUpdateFields.ProfileNickname)` 在 `biz` 层以编译期类型安全的方式检查字段或其子字段是否在本次写掩码内。
+- `PreparedUpdate.Has(identityv1.UserUpdateFields.ProfileNickname)` 在 `biz` 层以编译期类型安全的方式检查字段或其子字段是否在本次写掩码内。
 - 若资源顶层声明 `string etag`，`PrepareUpdate` 自动提取 `req.GetUser().GetEtag()` 到 `prepared.Etag()`；当 RPC 请求外层单独携带 `etag` 或 `allow_missing` 时，可通过 `crud.WithEtag(req.GetEtag())`、`crud.WithAllowMissing(req.GetAllowMissing())` 覆盖。
 - `IMMUTABLE` 字段不会进入可变 `WriteMask()`，调用方可在需要同值比对时执行 `prepared.ValidateImmutable(current)`。
 
@@ -159,12 +159,12 @@ query, err := s.plan.PrepareList(crud.ListInput{
 持久化模型（Ent Entity、ClickHouse Row 等）到资源 PB 的读投影统一使用 `crud/mapper`：
 
 ```go
-resourceMapper, err := mapper.NewResourceMapper[*userv1.User, ent.User](
+resourceMapper, err := mapper.NewResourceMapper[*identityv1.User, ent.User](
     mapper.WithEnum(biz.UserStatusFromStorage),
-    mapper.WithFlatten(userv1.UserFields.Profile),
-    mapper.WithFieldMapping("ID", userv1.UserFields.UserId),
+    mapper.WithFlatten(identityv1.UserFields.Profile),
+    mapper.WithFieldMapping("ID", identityv1.UserFields.UserId),
     mapper.WithResourceName(func(po *ent.User) (string, error) {
-        return userv1.NewUserName(po.ID).Format()
+        return identityv1.NewUserName(po.ID).Format()
     }),
 )
 ```
@@ -184,15 +184,15 @@ resourceMapper, err := mapper.NewResourceMapper[*userv1.User, ent.User](
 ```go
 fields, err := entcrud.NewListFields[*ent.User](
     entcrud.Columns(entuser.ValidColumn),
-    entcrud.Bind(userv1.UserFields.UserId, entuser.FieldID).Filter().Order(),
+    entcrud.Bind(identityv1.UserFields.UserId, entuser.FieldID).Filter().Order(),
     entcrud.WithEnum(
-        entcrud.Bind(userv1.UserFields.Status, entuser.FieldStatus).Filter().Order(),
+        entcrud.Bind(identityv1.UserFields.Status, entuser.FieldStatus).Filter().Order(),
         biz.UserStatusToStorage,
         biz.UserStatusFromStorage,
     ),
-    entcrud.Bind(userv1.UserFields.Nickname, entuser.FieldNickname).Filter().Order().Nullable(),
-    entcrud.Bind(userv1.UserFields.CreateTime, entuser.FieldCreateTime).Filter().Order(),
-    entcrud.DefaultOrder(userv1.UserFields.CreateTime, crud.OrderDescending),
+    entcrud.Bind(identityv1.UserFields.Nickname, entuser.FieldNickname).Filter().Order().Nullable(),
+    entcrud.Bind(identityv1.UserFields.CreateTime, entuser.FieldCreateTime).Filter().Order(),
+    entcrud.DefaultOrder(identityv1.UserFields.CreateTime, crud.OrderDescending),
     entcrud.CursorKey[string](entuser.FieldID, crud.OrderAscending),
 )
 ```
@@ -228,8 +228,9 @@ if err := r.clear.Apply(prepared.Resource(), prepared.WriteMask(), upd.Mutation(
 `protoc-gen-plateau-crud target=ts` 生成 `*.crud.ts`，配合 `@servora/plateau-utils/crud` 完成类型安全的筛选、排序、差量更新补丁构建与双向游标分页：
 
 ```ts
-import type { UserStatus } from "@plateau/api/plateau/iam/user/v1"
-import { UserFields, UserName, UserUpdateFields } from "@plateau/api/plateau/iam/user/v1/user.crud"
+import type { UserStatus } from "@plateau/api/plateau/identity/v1"
+import { OAuthClientUpdateFields } from "@plateau/api/plateau/identity/v1/oauth_client_service.crud"
+import { UserFields, UserName } from "@plateau/api/plateau/identity/v1/user_service.crud"
 import {
   applyCursorPage,
   buildFilter,
@@ -280,6 +281,6 @@ pnpm --dir app/admin/web test:unit
 
 ```bash
 docker compose up -d --wait postgres
-PLATEAU_ENT_POSTGRES_DSN='postgres://postgres:postgres@127.0.0.1:5432/iam?sslmode=disable' \
+PLATEAU_ENT_POSTGRES_DSN='postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable' \
   go test -count=1 ./infra/entgo/crud -run '^TestPostgresLiveContract$'
 ```
