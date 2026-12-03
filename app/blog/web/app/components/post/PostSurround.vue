@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { AdjacentPost } from '@plateau/api/plateau/blog/post/v1'
+import type { AdjacentPost } from '@plateau/api/plateau/blog/v1'
 
 defineProps<{
   previousPost?: AdjacentPost

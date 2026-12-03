@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
@@ -25,11 +25,11 @@ var (
 type linkRepo struct {
 	ent             *entmodel.Client
 	groupListFields *entcrud.ListFields[*entmodel.LinkGroup]
-	groupMapper     *crudmapper.ResourceMapper[*bloglinkv1.LinkGroup, entmodel.LinkGroup]
+	groupMapper     *crudmapper.ResourceMapper[*blogv1.LinkGroup, entmodel.LinkGroup]
 	groupClear      *entcrud.ClearHelper
 
 	linkListFields *entcrud.ListFields[*entmodel.FriendLink]
-	linkMapper     *crudmapper.ResourceMapper[*bloglinkv1.FriendLink, entmodel.FriendLink]
+	linkMapper     *crudmapper.ResourceMapper[*blogv1.FriendLink, entmodel.FriendLink]
 	linkClear      *entcrud.ClearHelper
 }
 
@@ -41,30 +41,30 @@ func NewLinkRepo(data *Data) (biz.LinkRepo, error) {
 
 	groupListFields, err := entcrud.NewListFields[*entmodel.LinkGroup](
 		entcrud.Columns(linkgroup.ValidColumn),
-		entcrud.Bind(bloglinkv1.LinkGroupFields.LinkGroupId, linkgroup.FieldID).Filter().Order(),
-		entcrud.Bind(bloglinkv1.LinkGroupFields.Title, linkgroup.FieldTitle).Filter().Order(),
-		entcrud.Bind(bloglinkv1.LinkGroupFields.SortOrder, linkgroup.FieldSortOrder).Filter().Order(),
-		entcrud.Bind(bloglinkv1.LinkGroupFields.CreateTime, linkgroup.FieldCreateTime).Filter().Order(),
-		entcrud.Bind(bloglinkv1.LinkGroupFields.UpdateTime, linkgroup.FieldUpdateTime).Filter().Order(),
-		entcrud.DefaultOrder(bloglinkv1.LinkGroupFields.SortOrder, corecrud.OrderAscending),
+		entcrud.Bind(blogv1.LinkGroupFields.LinkGroupId, linkgroup.FieldID).Filter().Order(),
+		entcrud.Bind(blogv1.LinkGroupFields.Title, linkgroup.FieldTitle).Filter().Order(),
+		entcrud.Bind(blogv1.LinkGroupFields.SortOrder, linkgroup.FieldSortOrder).Filter().Order(),
+		entcrud.Bind(blogv1.LinkGroupFields.CreateTime, linkgroup.FieldCreateTime).Filter().Order(),
+		entcrud.Bind(blogv1.LinkGroupFields.UpdateTime, linkgroup.FieldUpdateTime).Filter().Order(),
+		entcrud.DefaultOrder(blogv1.LinkGroupFields.SortOrder, corecrud.OrderAscending),
 		entcrud.CursorKey[string](linkgroup.FieldID, corecrud.OrderAscending),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build LinkGroup ListFields: %w", err)
 	}
-	groupMapper, err := crudmapper.NewResourceMapper[*bloglinkv1.LinkGroup, entmodel.LinkGroup](
-		crudmapper.WithFieldMapping("ID", bloglinkv1.LinkGroupFields.LinkGroupId),
+	groupMapper, err := crudmapper.NewResourceMapper[*blogv1.LinkGroup, entmodel.LinkGroup](
+		crudmapper.WithFieldMapping("ID", blogv1.LinkGroupFields.LinkGroupId),
 		crudmapper.WithResourceName(func(po *entmodel.LinkGroup) (string, error) {
-			return bloglinkv1.NewLinkGroupName(po.ID).Format()
+			return blogv1.NewLinkGroupName(po.ID).Format()
 		}),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build LinkGroup ResourceMapper: %w", err)
 	}
 	groupClear, err := entcrud.NewClearHelper(
-		entcrud.ClearValue(bloglinkv1.LinkGroupUpdateFields.Description, ""),
-		entcrud.ClearValue(bloglinkv1.LinkGroupUpdateFields.SortOrder, int32(0)),
-		entcrud.ClearValue(bloglinkv1.LinkGroupUpdateFields.RandomInGroup, false),
+		entcrud.ClearValue(blogv1.LinkGroupUpdateFields.Description, ""),
+		entcrud.ClearValue(blogv1.LinkGroupUpdateFields.SortOrder, int32(0)),
+		entcrud.ClearValue(blogv1.LinkGroupUpdateFields.RandomInGroup, false),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build LinkGroup ClearHelper: %w", err)
@@ -72,50 +72,50 @@ func NewLinkRepo(data *Data) (biz.LinkRepo, error) {
 
 	linkListFields, err := entcrud.NewListFields[*entmodel.FriendLink](
 		entcrud.Columns(friendlink.ValidColumn),
-		entcrud.Bind(bloglinkv1.FriendLinkFields.FriendLinkId, friendlink.FieldID).Filter().Order(),
-		entcrud.Bind(bloglinkv1.FriendLinkFields.Group, friendlink.FieldGroupID).Filter().Order().
+		entcrud.Bind(blogv1.FriendLinkFields.FriendLinkId, friendlink.FieldID).Filter().Order(),
+		entcrud.Bind(blogv1.FriendLinkFields.Group, friendlink.FieldGroupID).Filter().Order().
 			WithQueryConverter(linkGroupQueryConverter).
 			WithCursorConverter(linkGroupCursorConverter),
-		entcrud.Bind(bloglinkv1.FriendLinkFields.Title, friendlink.FieldTitle).Filter().Order(),
-		entcrud.Bind(bloglinkv1.FriendLinkFields.Author, friendlink.FieldAuthor).Filter().Order(),
-		entcrud.Bind(bloglinkv1.FriendLinkFields.SortOrder, friendlink.FieldSortOrder).Filter().Order(),
-		entcrud.Bind(bloglinkv1.FriendLinkFields.CreateTime, friendlink.FieldCreateTime).Filter().Order(),
-		entcrud.Bind(bloglinkv1.FriendLinkFields.UpdateTime, friendlink.FieldUpdateTime).Filter().Order(),
-		entcrud.DefaultOrder(bloglinkv1.FriendLinkFields.SortOrder, corecrud.OrderAscending),
+		entcrud.Bind(blogv1.FriendLinkFields.Title, friendlink.FieldTitle).Filter().Order(),
+		entcrud.Bind(blogv1.FriendLinkFields.Author, friendlink.FieldAuthor).Filter().Order(),
+		entcrud.Bind(blogv1.FriendLinkFields.SortOrder, friendlink.FieldSortOrder).Filter().Order(),
+		entcrud.Bind(blogv1.FriendLinkFields.CreateTime, friendlink.FieldCreateTime).Filter().Order(),
+		entcrud.Bind(blogv1.FriendLinkFields.UpdateTime, friendlink.FieldUpdateTime).Filter().Order(),
+		entcrud.DefaultOrder(blogv1.FriendLinkFields.SortOrder, corecrud.OrderAscending),
 		entcrud.CursorKey[string](friendlink.FieldID, corecrud.OrderAscending),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build FriendLink ListFields: %w", err)
 	}
-	linkMapper, err := crudmapper.NewResourceMapper[*bloglinkv1.FriendLink, entmodel.FriendLink](
-		crudmapper.WithFieldMapping("ID", bloglinkv1.FriendLinkFields.FriendLinkId),
-		crudmapper.WithFieldMapping("SiteURI", bloglinkv1.FriendLinkFields.SiteUri),
-		crudmapper.WithFieldMapping("FeedURI", bloglinkv1.FriendLinkFields.FeedUri),
-		crudmapper.WithFieldMapping("IconURI", bloglinkv1.FriendLinkFields.IconUri),
-		crudmapper.WithFieldMapping("AvatarURI", bloglinkv1.FriendLinkFields.AvatarUri),
-		crudmapper.WithPostToDTOHook(func(po *entmodel.FriendLink, dto *bloglinkv1.FriendLink) error {
-			groupName := bloglinkv1.NewLinkGroupName(po.GroupID).MustFormat()
+	linkMapper, err := crudmapper.NewResourceMapper[*blogv1.FriendLink, entmodel.FriendLink](
+		crudmapper.WithFieldMapping("ID", blogv1.FriendLinkFields.FriendLinkId),
+		crudmapper.WithFieldMapping("SiteURI", blogv1.FriendLinkFields.SiteUri),
+		crudmapper.WithFieldMapping("FeedURI", blogv1.FriendLinkFields.FeedUri),
+		crudmapper.WithFieldMapping("IconURI", blogv1.FriendLinkFields.IconUri),
+		crudmapper.WithFieldMapping("AvatarURI", blogv1.FriendLinkFields.AvatarUri),
+		crudmapper.WithPostToDTOHook(func(po *entmodel.FriendLink, dto *blogv1.FriendLink) error {
+			groupName := blogv1.NewLinkGroupName(po.GroupID).MustFormat()
 			dto.Group = &groupName
 			return nil
 		}),
 		crudmapper.WithResourceName(func(po *entmodel.FriendLink) (string, error) {
-			return bloglinkv1.NewFriendLinkName(po.ID).Format()
+			return blogv1.NewFriendLinkName(po.ID).Format()
 		}),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build FriendLink ResourceMapper: %w", err)
 	}
 	linkClear, err := entcrud.NewClearHelper(
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.Author, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.Sitenick, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.Description, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.FeedUri, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.IconUri, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.AvatarUri, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.EstablishedDate, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.Comment, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.ErrorNote, ""),
-		entcrud.ClearValue(bloglinkv1.FriendLinkUpdateFields.SortOrder, int32(0)),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.Author, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.Sitenick, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.Description, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.FeedUri, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.IconUri, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.AvatarUri, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.EstablishedDate, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.Comment, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.ErrorNote, ""),
+		entcrud.ClearValue(blogv1.FriendLinkUpdateFields.SortOrder, int32(0)),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build FriendLink ClearHelper: %w", err)
@@ -137,7 +137,7 @@ func linkGroupQueryConverter(value corecrud.FilterValue) (any, error) {
 	if !ok || match.Kind() != corecrud.StringMatchExact {
 		return nil, fmt.Errorf("group filter requires exact LinkGroup resource name string")
 	}
-	parsed, err := bloglinkv1.ParseLinkGroupName(strings.TrimSpace(match.Literal()))
+	parsed, err := blogv1.ParseLinkGroupName(strings.TrimSpace(match.Literal()))
 	if err != nil {
 		return nil, err
 	}
@@ -149,7 +149,7 @@ func linkGroupCursorConverter(raw any) (any, error) {
 	if !ok {
 		return nil, fmt.Errorf("group cursor is %T, want string", raw)
 	}
-	return bloglinkv1.NewLinkGroupName(id).Format()
+	return blogv1.NewLinkGroupName(id).Format()
 }
 
 func (r *linkRepo) linkCountsByGroup(ctx context.Context) (map[string]int64, error) {
@@ -164,7 +164,7 @@ func (r *linkRepo) linkCountsByGroup(ctx context.Context) (map[string]int64, err
 	return counts, nil
 }
 
-func (r *linkRepo) projectGroups(rows []*entmodel.LinkGroup, counts map[string]int64) []*bloglinkv1.LinkGroup {
+func (r *linkRepo) projectGroups(rows []*entmodel.LinkGroup, counts map[string]int64) []*blogv1.LinkGroup {
 	items := r.groupMapper.ToDTOs(rows)
 	for i, dto := range items {
 		dto.LinkCount = counts[rows[i].ID]
@@ -172,7 +172,7 @@ func (r *linkRepo) projectGroups(rows []*entmodel.LinkGroup, counts map[string]i
 	return items
 }
 
-func (r *linkRepo) CreateLinkGroup(ctx context.Context, id string, res *bloglinkv1.LinkGroup, etag string) (*bloglinkv1.LinkGroup, error) {
+func (r *linkRepo) CreateLinkGroup(ctx context.Context, id string, res *blogv1.LinkGroup, etag string) (*blogv1.LinkGroup, error) {
 	saved, err := r.ent.LinkGroup.Create().
 		SetID(id).
 		SetTitle(strings.TrimSpace(res.GetTitle())).
@@ -187,7 +187,7 @@ func (r *linkRepo) CreateLinkGroup(ctx context.Context, id string, res *bloglink
 	return r.groupMapper.ToDTO(saved), nil
 }
 
-func (r *linkRepo) GetLinkGroup(ctx context.Context, id string) (*bloglinkv1.LinkGroup, error) {
+func (r *linkRepo) GetLinkGroup(ctx context.Context, id string) (*blogv1.LinkGroup, error) {
 	row, err := r.ent.LinkGroup.Get(ctx, id)
 	if err != nil {
 		if entmodel.IsNotFound(err) {
@@ -204,19 +204,19 @@ func (r *linkRepo) GetLinkGroup(ctx context.Context, id string) (*bloglinkv1.Lin
 	return dto, nil
 }
 
-func (r *linkRepo) ListLinkGroups(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*bloglinkv1.LinkGroup], error) {
+func (r *linkRepo) ListLinkGroups(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.LinkGroup], error) {
 	result, err := entcrud.List(ctx, r.ent.LinkGroup.Query(), query, r.groupListFields, listLinkGroupsScope)
 	if err != nil {
-		return corecrud.ListResult[*bloglinkv1.LinkGroup]{}, err
+		return corecrud.ListResult[*blogv1.LinkGroup]{}, err
 	}
 	counts, err := r.linkCountsByGroup(ctx)
 	if err != nil {
-		return corecrud.ListResult[*bloglinkv1.LinkGroup]{}, err
+		return corecrud.ListResult[*blogv1.LinkGroup]{}, err
 	}
 	return corecrud.MapListResult(result, r.projectGroups(result.Items(), counts)), nil
 }
 
-func (r *linkRepo) UpdateLinkGroup(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*bloglinkv1.LinkGroup], newETag string) (*bloglinkv1.LinkGroup, error) {
+func (r *linkRepo) UpdateLinkGroup(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogv1.LinkGroup], newETag string) (*blogv1.LinkGroup, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
 	expectedETag := prepared.Etag()
@@ -239,19 +239,19 @@ func (r *linkRepo) UpdateLinkGroup(ctx context.Context, id string, prepared core
 		}
 		for _, path := range mask.GetPaths() {
 			switch path {
-			case bloglinkv1.LinkGroupFields.Title.String():
+			case blogv1.LinkGroupFields.Title.String():
 				if res.Title != nil {
 					builder.SetTitle(strings.TrimSpace(res.GetTitle()))
 				}
-			case bloglinkv1.LinkGroupFields.Description.String():
+			case blogv1.LinkGroupFields.Description.String():
 				if res.Description != nil {
 					builder.SetDescription(strings.TrimSpace(res.GetDescription()))
 				}
-			case bloglinkv1.LinkGroupFields.SortOrder.String():
+			case blogv1.LinkGroupFields.SortOrder.String():
 				if res.SortOrder != nil {
 					builder.SetSortOrder(res.GetSortOrder())
 				}
-			case bloglinkv1.LinkGroupFields.RandomInGroup.String():
+			case blogv1.LinkGroupFields.RandomInGroup.String():
 				if res.RandomInGroup != nil {
 					builder.SetRandomInGroup(res.GetRandomInGroup())
 				}
@@ -320,7 +320,7 @@ func ensureGroupExists(ctx context.Context, tx *entmodel.Tx, groupID string) err
 	return nil
 }
 
-func (r *linkRepo) CreateFriendLink(ctx context.Context, id, groupID string, res *bloglinkv1.FriendLink, etag string) (*bloglinkv1.FriendLink, error) {
+func (r *linkRepo) CreateFriendLink(ctx context.Context, id, groupID string, res *blogv1.FriendLink, etag string) (*blogv1.FriendLink, error) {
 	var saved *entmodel.FriendLink
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		if err := ensureGroupExists(ctx, tx, groupID); err != nil {
@@ -356,7 +356,7 @@ func (r *linkRepo) CreateFriendLink(ctx context.Context, id, groupID string, res
 	return r.linkMapper.ToDTO(saved), nil
 }
 
-func (r *linkRepo) GetFriendLink(ctx context.Context, id string) (*bloglinkv1.FriendLink, error) {
+func (r *linkRepo) GetFriendLink(ctx context.Context, id string) (*blogv1.FriendLink, error) {
 	row, err := r.ent.FriendLink.Get(ctx, id)
 	if err != nil {
 		if entmodel.IsNotFound(err) {
@@ -367,10 +367,10 @@ func (r *linkRepo) GetFriendLink(ctx context.Context, id string) (*bloglinkv1.Fr
 	return r.linkMapper.ToDTO(row), nil
 }
 
-func (r *linkRepo) ListFriendLinks(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*bloglinkv1.FriendLink], error) {
+func (r *linkRepo) ListFriendLinks(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.FriendLink], error) {
 	result, err := entcrud.List(ctx, r.ent.FriendLink.Query(), query, r.linkListFields, listFriendLinksScope)
 	if err != nil {
-		return corecrud.ListResult[*bloglinkv1.FriendLink]{}, err
+		return corecrud.ListResult[*blogv1.FriendLink]{}, err
 	}
 	return corecrud.MapListResult(result, r.linkMapper.ToDTOs(result.Items())), nil
 }
@@ -378,10 +378,10 @@ func (r *linkRepo) ListFriendLinks(ctx context.Context, query corecrud.ListQuery
 func (r *linkRepo) UpdateFriendLink(
 	ctx context.Context,
 	id string,
-	prepared corecrud.PreparedUpdate[*bloglinkv1.FriendLink],
+	prepared corecrud.PreparedUpdate[*blogv1.FriendLink],
 	groupID *string,
 	newETag string,
-) (*bloglinkv1.FriendLink, error) {
+) (*blogv1.FriendLink, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
 	expectedETag := prepared.Etag()
@@ -410,57 +410,57 @@ func (r *linkRepo) UpdateFriendLink(
 		}
 		for _, path := range mask.GetPaths() {
 			switch path {
-			case bloglinkv1.FriendLinkFields.Group.String():
+			case blogv1.FriendLinkFields.Group.String():
 				if groupID != nil {
 					builder.SetGroupID(*groupID)
 				}
-			case bloglinkv1.FriendLinkFields.Author.String():
+			case blogv1.FriendLinkFields.Author.String():
 				if res.Author != nil {
 					builder.SetAuthor(strings.TrimSpace(res.GetAuthor()))
 				}
-			case bloglinkv1.FriendLinkFields.Sitenick.String():
+			case blogv1.FriendLinkFields.Sitenick.String():
 				if res.Sitenick != nil {
 					builder.SetSitenick(strings.TrimSpace(res.GetSitenick()))
 				}
-			case bloglinkv1.FriendLinkFields.Title.String():
+			case blogv1.FriendLinkFields.Title.String():
 				if res.Title != nil {
 					builder.SetTitle(strings.TrimSpace(res.GetTitle()))
 				}
-			case bloglinkv1.FriendLinkFields.Description.String():
+			case blogv1.FriendLinkFields.Description.String():
 				if res.Description != nil {
 					builder.SetDescription(strings.TrimSpace(res.GetDescription()))
 				}
-			case bloglinkv1.FriendLinkFields.SiteUri.String():
+			case blogv1.FriendLinkFields.SiteUri.String():
 				if res.SiteUri != nil {
 					builder.SetSiteURI(strings.TrimSpace(res.GetSiteUri()))
 				}
-			case bloglinkv1.FriendLinkFields.FeedUri.String():
+			case blogv1.FriendLinkFields.FeedUri.String():
 				if res.FeedUri != nil {
 					builder.SetFeedURI(strings.TrimSpace(res.GetFeedUri()))
 				}
-			case bloglinkv1.FriendLinkFields.IconUri.String():
+			case blogv1.FriendLinkFields.IconUri.String():
 				if res.IconUri != nil {
 					builder.SetIconURI(strings.TrimSpace(res.GetIconUri()))
 				}
-			case bloglinkv1.FriendLinkFields.AvatarUri.String():
+			case blogv1.FriendLinkFields.AvatarUri.String():
 				if res.AvatarUri != nil {
 					builder.SetAvatarURI(strings.TrimSpace(res.GetAvatarUri()))
 				}
-			case bloglinkv1.FriendLinkFields.Archs.String():
+			case blogv1.FriendLinkFields.Archs.String():
 				builder.SetArchs(cleanArchs(res.GetArchs()))
-			case bloglinkv1.FriendLinkFields.EstablishedDate.String():
+			case blogv1.FriendLinkFields.EstablishedDate.String():
 				if res.EstablishedDate != nil {
 					builder.SetEstablishedDate(strings.TrimSpace(res.GetEstablishedDate()))
 				}
-			case bloglinkv1.FriendLinkFields.Comment.String():
+			case blogv1.FriendLinkFields.Comment.String():
 				if res.Comment != nil {
 					builder.SetComment(strings.TrimSpace(res.GetComment()))
 				}
-			case bloglinkv1.FriendLinkFields.ErrorNote.String():
+			case blogv1.FriendLinkFields.ErrorNote.String():
 				if res.ErrorNote != nil {
 					builder.SetErrorNote(strings.TrimSpace(res.GetErrorNote()))
 				}
-			case bloglinkv1.FriendLinkFields.SortOrder.String():
+			case blogv1.FriendLinkFields.SortOrder.String():
 				if res.SortOrder != nil {
 					builder.SetSortOrder(res.GetSortOrder())
 				}
@@ -496,7 +496,7 @@ func (r *linkRepo) DeleteFriendLink(ctx context.Context, id, expectedETag string
 	})
 }
 
-func (r *linkRepo) ListPublicLinkGroups(ctx context.Context) ([]*bloglinkv1.PublicLinkGroup, error) {
+func (r *linkRepo) ListPublicLinkGroups(ctx context.Context) ([]*blogv1.PublicLinkGroup, error) {
 	groupRows, err := r.ent.LinkGroup.Query().
 		Order(entmodel.Asc(linkgroup.FieldSortOrder), entmodel.Asc(linkgroup.FieldCreateTime)).
 		All(ctx)
@@ -514,17 +514,17 @@ func (r *linkRepo) ListPublicLinkGroups(ctx context.Context) ([]*bloglinkv1.Publ
 		return nil, err
 	}
 
-	byGroup := make(map[string][]*bloglinkv1.FriendLink, len(groupRows))
+	byGroup := make(map[string][]*blogv1.FriendLink, len(groupRows))
 	for _, row := range linkRows {
 		byGroup[row.GroupID] = append(byGroup[row.GroupID], r.linkMapper.ToDTO(row))
 	}
 
-	out := make([]*bloglinkv1.PublicLinkGroup, 0, len(groupRows))
+	out := make([]*blogv1.PublicLinkGroup, 0, len(groupRows))
 	for _, gRow := range groupRows {
 		entries := byGroup[gRow.ID]
 		gDTO := r.groupMapper.ToDTO(gRow)
 		gDTO.LinkCount = int64(len(entries))
-		out = append(out, &bloglinkv1.PublicLinkGroup{
+		out = append(out, &blogv1.PublicLinkGroup{
 			Group:   gDTO,
 			Entries: entries,
 		})

@@ -1,8 +1,6 @@
 <script setup lang="ts">
-import type { BlogRole } from '@plateau/api/plateau/blog/auth/v1'
-import type { SocialLink } from '@plateau/api/plateau/blog/profile/v1'
-import type { Site, SiteUser } from '@plateau/api/plateau/blog/site/v1'
-import { SiteName, SiteUpdateFields } from '@plateau/api/plateau/blog/site/v1/site.crud'
+import type { BlogRole, Site, SiteUser, SocialLink } from '@plateau/api/plateau/blog/v1'
+import { SiteName, SiteUpdateFields } from '@plateau/api/plateau/blog/v1/site.crud'
 import { buildUpdatePatch } from '@servora/plateau-utils/crud'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { resolveBlogApiError } from '~/utils/errors'

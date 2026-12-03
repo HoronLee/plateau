@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
 	securityauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
@@ -169,7 +169,7 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 	novTime2 := time.Date(2026, 11, 1, 0, 0, 2, 100000000, time.UTC)
 	sharedTrace := "4bf92f3577b34da6a3ce929d0e0e4736"
 
-	ev1 := &auditeventpb.Event{
+	ev1 := &auditv1.Event{
 		EventId:      "ev-oct-identity",
 		EventType:    audit.DefaultRPCEventType,
 		Category:     securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE,
@@ -185,13 +185,13 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 		RequestId:    "req-1",
 		DetailJson:   `{"name":"users/u-100"}`,
 	}
-	ev2 := &auditeventpb.Event{
+	ev2 := &auditv1.Event{
 		EventId:      "ev-nov-admin",
 		EventType:    audit.DefaultRPCEventType,
 		Category:     securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE,
 		OccurredTime: timestamppb.New(novTime1),
 		Service:      "admin.service",
-		Operation:    "/plateau.admin.user.v1.UserService/DisableUser",
+		Operation:    "/plateau.admin.v1.UserService/DisableUser",
 		ActorType:    "human",
 		ActorId:      "admin-1",
 		ResourceType: "identity.plateau.dev/User",
@@ -203,13 +203,13 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 		UserAgent:    "Mozilla/5.0",
 		DetailJson:   `{"name":"users/u-100"}`,
 	}
-	ev3 := &auditeventpb.Event{
+	ev3 := &auditv1.Event{
 		EventId:      "ev-nov-denied",
 		EventType:    audit.AuthzDeniedEventType,
 		Category:     securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ,
 		OccurredTime: timestamppb.New(novTime2),
 		Service:      "admin.service",
-		Operation:    "/plateau.admin.user.v1.UserService/ExpungeUser",
+		Operation:    "/plateau.admin.v1.UserService/ExpungeUser",
 		ActorType:    "human",
 		ActorId:      "guest-9",
 		ResourceType: "platform",
@@ -221,10 +221,10 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 		DetailJson:   "{}",
 	}
 
-	if err := repo.SaveBatch(context.Background(), []*auditeventpb.Event{ev1, ev2, ev3}); err != nil {
+	if err := repo.SaveBatch(context.Background(), []*auditv1.Event{ev1, ev2, ev3}); err != nil {
 		t.Fatalf("SaveBatch(1): %v", err)
 	}
-	if err := repo.SaveBatch(context.Background(), []*auditeventpb.Event{ev2}); err != nil {
+	if err := repo.SaveBatch(context.Background(), []*auditv1.Event{ev2}); err != nil {
 		t.Fatalf("SaveBatch(duplicate retry): %v", err)
 	}
 

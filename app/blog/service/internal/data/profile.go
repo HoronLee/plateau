@@ -6,9 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
-	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
@@ -22,10 +20,10 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-func socialLinksToProto(items []schema.SocialLinkItem) []*blogprofilev1.SocialLink {
-	out := make([]*blogprofilev1.SocialLink, 0, len(items))
+func socialLinksToProto(items []schema.SocialLinkItem) []*blogv1.SocialLink {
+	out := make([]*blogv1.SocialLink, 0, len(items))
 	for _, item := range items {
-		out = append(out, &blogprofilev1.SocialLink{
+		out = append(out, &blogv1.SocialLink{
 			Platform: item.Platform,
 			Uri:      item.URI,
 			Label:    item.Label,
@@ -36,7 +34,7 @@ func socialLinksToProto(items []schema.SocialLinkItem) []*blogprofilev1.SocialLi
 
 var socialLinksConverter = crudmapper.TypeConverter{
 	SrcType: []schema.SocialLinkItem(nil),
-	DstType: []*blogprofilev1.SocialLink(nil),
+	DstType: []*blogv1.SocialLink(nil),
 	Fn: func(source any) (any, error) {
 		items, ok := source.([]schema.SocialLinkItem)
 		if !ok {
@@ -46,7 +44,7 @@ var socialLinksConverter = crudmapper.TypeConverter{
 	},
 }
 
-func socialLinksFromProto(links []*blogprofilev1.SocialLink) []schema.SocialLinkItem {
+func socialLinksFromProto(links []*blogv1.SocialLink) []schema.SocialLinkItem {
 	out := make([]schema.SocialLinkItem, 0, len(links))
 	for _, link := range links {
 		uri := strings.TrimSpace(link.GetUri())
@@ -73,7 +71,7 @@ func firstNonEmpty(values ...*string) string {
 	return ""
 }
 
-func projectAuthor(row *entmodel.Profile, postCount int64) *blogprofilev1.Author {
+func projectAuthor(row *entmodel.Profile, postCount int64) *blogv1.Author {
 	displayName := firstNonEmpty(
 		row.DisplayNameOverride,
 		row.OidcNickname,
@@ -88,7 +86,7 @@ func projectAuthor(row *entmodel.Profile, postCount int64) *blogprofilev1.Author
 	if row.Bio != nil {
 		bio = *row.Bio
 	}
-	return &blogprofilev1.Author{
+	return &blogv1.Author{
 		UserId:      row.ID,
 		Slug:        row.Slug,
 		DisplayName: displayName,
@@ -99,8 +97,8 @@ func projectAuthor(row *entmodel.Profile, postCount int64) *blogprofilev1.Author
 	}
 }
 
-func loadAuthorsByIDs(ctx context.Context, client *entmodel.Client, ownerIDs []string) (map[string]*blogprofilev1.Author, error) {
-	authors := make(map[string]*blogprofilev1.Author, len(ownerIDs))
+func loadAuthorsByIDs(ctx context.Context, client *entmodel.Client, ownerIDs []string) (map[string]*blogv1.Author, error) {
+	authors := make(map[string]*blogv1.Author, len(ownerIDs))
 	if len(ownerIDs) == 0 {
 		return authors, nil
 	}
@@ -114,11 +112,11 @@ func loadAuthorsByIDs(ctx context.Context, client *entmodel.Client, ownerIDs []s
 	return authors, nil
 }
 
-func resolveOwnerAuthor(authors map[string]*blogprofilev1.Author, ownerID string) *blogprofilev1.Author {
+func resolveOwnerAuthor(authors map[string]*blogv1.Author, ownerID string) *blogv1.Author {
 	if owner := authors[ownerID]; owner != nil {
 		return owner
 	}
-	return &blogprofilev1.Author{UserId: ownerID, DisplayName: ownerID}
+	return &blogv1.Author{UserId: ownerID, DisplayName: ownerID}
 }
 
 func publishedCountsByOwner(ctx context.Context, client *entmodel.Client) (map[string]int64, error) {
@@ -138,7 +136,7 @@ func publishedCountsByOwner(ctx context.Context, client *entmodel.Client) (map[s
 
 type profileRepo struct {
 	ent    *entmodel.Client
-	mapper *crudmapper.ResourceMapper[*blogprofilev1.Profile, entmodel.Profile]
+	mapper *crudmapper.ResourceMapper[*blogv1.Profile, entmodel.Profile]
 	clear  *entcrud.ClearHelper
 }
 
@@ -147,10 +145,10 @@ func NewProfileRepo(data *Data) (biz.ProfileRepo, error) {
 	if data == nil || data.ent == nil {
 		return nil, fmt.Errorf("blog profile repo: data is nil")
 	}
-	mapper, err := crudmapper.NewResourceMapper[*blogprofilev1.Profile, entmodel.Profile](
+	mapper, err := crudmapper.NewResourceMapper[*blogv1.Profile, entmodel.Profile](
 		crudmapper.WithConverters(socialLinksConverter),
-		crudmapper.WithFieldMapping("ID", blogprofilev1.ProfileFields.UserId),
-		crudmapper.WithPostToDTOHook(func(po *entmodel.Profile, dto *blogprofilev1.Profile) error {
+		crudmapper.WithFieldMapping("ID", blogv1.ProfileFields.UserId),
+		crudmapper.WithPostToDTOHook(func(po *entmodel.Profile, dto *blogv1.Profile) error {
 			dto.OidcProfile = &identityv1.UserProfile{
 				Name:              po.OidcName,
 				Nickname:          po.OidcNickname,
@@ -161,7 +159,7 @@ func NewProfileRepo(data *Data) (biz.ProfileRepo, error) {
 			return nil
 		}),
 		crudmapper.WithResourceName(func(po *entmodel.Profile) (string, error) {
-			return blogprofilev1.NewProfileName(po.ID).Format()
+			return blogv1.NewProfileName(po.ID).Format()
 		}),
 	)
 	if err != nil {
@@ -174,7 +172,7 @@ func NewProfileRepo(data *Data) (biz.ProfileRepo, error) {
 	return &profileRepo{ent: data.ent, mapper: mapper, clear: clear}, nil
 }
 
-func (r *profileRepo) projectProfile(row *entmodel.Profile, postCount int64) *blogprofilev1.Profile {
+func (r *profileRepo) projectProfile(row *entmodel.Profile, postCount int64) *blogv1.Profile {
 	dto := r.mapper.ToDTO(row)
 	if dto.EffectiveAuthor != nil {
 		dto.EffectiveAuthor.PostCount = postCount
@@ -208,7 +206,7 @@ func (r *profileRepo) countPublishedByOwner(ctx context.Context, userID string) 
 	return int64(count), err
 }
 
-func (r *profileRepo) UpsertOIDCSnapshot(ctx context.Context, user *identityv1.User, defaultSlug, etag string) (*blogprofilev1.Profile, error) {
+func (r *profileRepo) UpsertOIDCSnapshot(ctx context.Context, user *identityv1.User, defaultSlug, etag string) (*blogv1.Profile, error) {
 	userID := user.GetUserId()
 	oidcProf := user.GetProfile()
 
@@ -279,7 +277,7 @@ func (r *profileRepo) UpsertOIDCSnapshot(ctx context.Context, user *identityv1.U
 	return r.projectProfile(updated, count), nil
 }
 
-func (r *profileRepo) GetProfile(ctx context.Context, userID string) (*blogprofilev1.Profile, error) {
+func (r *profileRepo) GetProfile(ctx context.Context, userID string) (*blogv1.Profile, error) {
 	row, err := r.ent.Profile.Get(ctx, userID)
 	if err != nil {
 		if entmodel.IsNotFound(err) {
@@ -297,9 +295,9 @@ func (r *profileRepo) GetProfile(ctx context.Context, userID string) (*blogprofi
 func (r *profileRepo) UpdateProfile(
 	ctx context.Context,
 	userID string,
-	prepared corecrud.PreparedUpdate[*blogprofilev1.Profile],
+	prepared corecrud.PreparedUpdate[*blogv1.Profile],
 	slugOverride, newETag string,
-) (*blogprofilev1.Profile, error) {
+) (*blogv1.Profile, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
 	expectedETag := prepared.Etag()
@@ -323,7 +321,7 @@ func (r *profileRepo) UpdateProfile(
 		}
 		for _, path := range mask.GetPaths() {
 			switch path {
-			case blogprofilev1.ProfileFields.Slug.String():
+			case blogv1.ProfileFields.Slug.String():
 				if slugOverride != "" && slugOverride != current.Slug {
 					exists, err := tx.Profile.Query().Where(profile.SlugEQ(slugOverride), profile.IDNEQ(userID)).Exist(ctx)
 					if err != nil {
@@ -334,7 +332,7 @@ func (r *profileRepo) UpdateProfile(
 					}
 					upd.SetSlug(slugOverride)
 				}
-			case blogprofilev1.ProfileFields.DisplayNameOverride.String():
+			case blogv1.ProfileFields.DisplayNameOverride.String():
 				if res.DisplayNameOverride != nil {
 					if v := strings.TrimSpace(res.GetDisplayNameOverride()); v != "" {
 						upd.SetDisplayNameOverride(v)
@@ -342,7 +340,7 @@ func (r *profileRepo) UpdateProfile(
 						upd.ClearDisplayNameOverride()
 					}
 				}
-			case blogprofilev1.ProfileFields.AvatarOverride.String():
+			case blogv1.ProfileFields.AvatarOverride.String():
 				if res.AvatarOverride != nil {
 					if v := strings.TrimSpace(res.GetAvatarOverride()); v != "" {
 						upd.SetAvatarOverride(v)
@@ -350,7 +348,7 @@ func (r *profileRepo) UpdateProfile(
 						upd.ClearAvatarOverride()
 					}
 				}
-			case blogprofilev1.ProfileFields.Bio.String():
+			case blogv1.ProfileFields.Bio.String():
 				if res.Bio != nil {
 					if v := strings.TrimSpace(res.GetBio()); v != "" {
 						upd.SetBio(v)
@@ -358,7 +356,7 @@ func (r *profileRepo) UpdateProfile(
 						upd.ClearBio()
 					}
 				}
-			case blogprofilev1.ProfileFields.SocialLinks.String():
+			case blogv1.ProfileFields.SocialLinks.String():
 				upd.SetSocialLinks(socialLinksFromProto(res.GetSocialLinks()))
 			}
 		}
@@ -383,7 +381,7 @@ func (r *profileRepo) UpdateProfile(
 	return r.projectProfile(result, count), nil
 }
 
-func (r *profileRepo) ListAllSiteProfiles(ctx context.Context) ([]*blogsitev1.SiteUser, error) {
+func (r *profileRepo) ListAllSiteProfiles(ctx context.Context) ([]*blogv1.SiteUser, error) {
 	rows, err := r.ent.Profile.Query().Order(entmodel.Asc(profile.FieldCreateTime)).All(ctx)
 	if err != nil {
 		return nil, fmt.Errorf("list site profiles: %w", err)
@@ -392,18 +390,18 @@ func (r *profileRepo) ListAllSiteProfiles(ctx context.Context) ([]*blogsitev1.Si
 	if err != nil {
 		return nil, err
 	}
-	out := make([]*blogsitev1.SiteUser, 0, len(rows))
+	out := make([]*blogv1.SiteUser, 0, len(rows))
 	for _, row := range rows {
-		out = append(out, &blogsitev1.SiteUser{
+		out = append(out, &blogv1.SiteUser{
 			Profile:    projectAuthor(row, counts[row.ID]),
-			Role:       blogauthv1.BlogRole_BLOG_ROLE_READER,
+			Role:       blogv1.BlogRole_BLOG_ROLE_READER,
 			CreateTime: timestamppb.New(row.CreateTime),
 		})
 	}
 	return out, nil
 }
 
-func (r *profileRepo) ListPublicAuthors(ctx context.Context, creatorUserIDs map[string]struct{}) ([]*blogprofilev1.Author, error) {
+func (r *profileRepo) ListPublicAuthors(ctx context.Context, creatorUserIDs map[string]struct{}) ([]*blogv1.Author, error) {
 	rows, err := r.ent.Profile.Query().Order(entmodel.Asc(profile.FieldCreateTime)).All(ctx)
 	if err != nil {
 		return nil, err
@@ -412,7 +410,7 @@ func (r *profileRepo) ListPublicAuthors(ctx context.Context, creatorUserIDs map[
 	if err != nil {
 		return nil, err
 	}
-	out := make([]*blogprofilev1.Author, 0, len(rows))
+	out := make([]*blogv1.Author, 0, len(rows))
 	for _, row := range rows {
 		count := counts[row.ID]
 		_, isCreator := creatorUserIDs[row.ID]
@@ -424,7 +422,7 @@ func (r *profileRepo) ListPublicAuthors(ctx context.Context, creatorUserIDs map[
 	return out, nil
 }
 
-func (r *profileRepo) GetPublicAuthorBySlug(ctx context.Context, slug string, creatorUserIDs map[string]struct{}) (*blogprofilev1.Author, error) {
+func (r *profileRepo) GetPublicAuthorBySlug(ctx context.Context, slug string, creatorUserIDs map[string]struct{}) (*blogv1.Author, error) {
 	row, err := r.ent.Profile.Query().Where(profile.SlugEQ(slug)).Only(ctx)
 	if err != nil {
 		if entmodel.IsNotFound(err) {

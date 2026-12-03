@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 )
 
 // ErrInvalidAuditArgument indicates invalid query parameters supplied to AuditUsecase.
@@ -13,9 +13,9 @@ var ErrInvalidAuditArgument = errors.New("admin: invalid audit query argument")
 
 // AuditEventRepo abstracts downstream audit.service EventService gRPC operations.
 type AuditEventRepo interface {
-	ListEvents(ctx context.Context, req *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error)
-	GetEvent(ctx context.Context, req *auditeventpb.GetEventRequest) (*auditeventpb.Event, error)
-	ListServices(ctx context.Context, req *auditeventpb.ListServicesRequest) (*auditeventpb.ListServicesResponse, error)
+	ListEvents(ctx context.Context, req *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error)
+	GetEvent(ctx context.Context, req *auditv1.GetEventRequest) (*auditv1.Event, error)
+	ListServices(ctx context.Context, req *auditv1.ListServicesRequest) (*auditv1.ListServicesResponse, error)
 }
 
 // AuditUsecase orchestrates read-only platform audit event queries for platform administrators.
@@ -32,7 +32,7 @@ func NewAuditUsecase(repo AuditEventRepo) (*AuditUsecase, error) {
 }
 
 // ListEvents validates basic query constraints and delegates pagination/filtering to audit.service.
-func (uc *AuditUsecase) ListEvents(ctx context.Context, req *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {
+func (uc *AuditUsecase) ListEvents(ctx context.Context, req *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error) {
 	if req.GetPageSize() < 0 {
 		return nil, fmt.Errorf("%w: page_size must not be negative", ErrInvalidAuditArgument)
 	}
@@ -53,17 +53,17 @@ func (uc *AuditUsecase) ListEvents(ctx context.Context, req *auditeventpb.ListEv
 }
 
 // GetEvent retrieves one platform audit event by validated resource name.
-func (uc *AuditUsecase) GetEvent(ctx context.Context, name auditeventpb.EventName) (*auditeventpb.Event, error) {
+func (uc *AuditUsecase) GetEvent(ctx context.Context, name auditv1.EventName) (*auditv1.Event, error) {
 	formatted, err := name.Format()
 	if err != nil {
 		return nil, fmt.Errorf("%w: %v", ErrInvalidAuditArgument, err)
 	}
-	return uc.repo.GetEvent(ctx, &auditeventpb.GetEventRequest{Name: formatted})
+	return uc.repo.GetEvent(ctx, &auditv1.GetEventRequest{Name: formatted})
 }
 
 // ListServices retrieves distinct producer service identifiers for human administrators.
 func (uc *AuditUsecase) ListServices(ctx context.Context) ([]string, error) {
-	resp, err := uc.repo.ListServices(ctx, &auditeventpb.ListServicesRequest{})
+	resp, err := uc.repo.ListServices(ctx, &auditv1.ListServicesRequest{})
 	if err != nil {
 		return nil, err
 	}

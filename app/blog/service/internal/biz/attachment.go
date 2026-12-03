@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
@@ -36,35 +36,35 @@ type AttachmentRepo interface {
 	PresignPut(ctx context.Context, objectKey, mimeType string) (uploadURL string, headers map[string]string, expireTime time.Time, err error)
 	StatObject(ctx context.Context, objectKey string) (sizeBytes int64, mimeType string, err error)
 	DeleteObject(ctx context.Context, objectKey string) error
-	CreateUploading(ctx context.Context, params AttachmentCreateParams) (*blogattachmentv1.Attachment, error)
-	CompleteUpload(ctx context.Context, id string, sizeBytes int64, mimeType, kind, newETag string) (*blogattachmentv1.Attachment, error)
-	GetAttachment(ctx context.Context, id string) (*blogattachmentv1.Attachment, error)
-	ListAttachments(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogattachmentv1.Attachment], error)
+	CreateUploading(ctx context.Context, params AttachmentCreateParams) (*blogv1.Attachment, error)
+	CompleteUpload(ctx context.Context, id string, sizeBytes int64, mimeType, kind, newETag string) (*blogv1.Attachment, error)
+	GetAttachment(ctx context.Context, id string) (*blogv1.Attachment, error)
+	ListAttachments(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogv1.Attachment], error)
 	DeleteAttachment(ctx context.Context, id, expectedETag string) (ownerID, objectKey string, err error)
 }
 
 // AttachmentKindFromStorage maps stored attachment kind string to Protobuf enum.
-func AttachmentKindFromStorage(s string) (blogattachmentv1.AttachmentKind, error) {
+func AttachmentKindFromStorage(s string) (blogv1.AttachmentKind, error) {
 	switch s {
 	case AttachmentKindImage:
-		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_IMAGE, nil
+		return blogv1.AttachmentKind_ATTACHMENT_KIND_IMAGE, nil
 	case AttachmentKindMedia:
-		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_MEDIA, nil
+		return blogv1.AttachmentKind_ATTACHMENT_KIND_MEDIA, nil
 	case AttachmentKindFile:
-		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_FILE, nil
+		return blogv1.AttachmentKind_ATTACHMENT_KIND_FILE, nil
 	default:
-		return blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_UNSPECIFIED, fmt.Errorf("unknown stored attachment kind %q", s)
+		return blogv1.AttachmentKind_ATTACHMENT_KIND_UNSPECIFIED, fmt.Errorf("unknown stored attachment kind %q", s)
 	}
 }
 
 // AttachmentKindToStorage maps Protobuf AttachmentKind enum to stored string.
-func AttachmentKindToStorage(k blogattachmentv1.AttachmentKind) (string, error) {
+func AttachmentKindToStorage(k blogv1.AttachmentKind) (string, error) {
 	switch k {
-	case blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_IMAGE:
+	case blogv1.AttachmentKind_ATTACHMENT_KIND_IMAGE:
 		return AttachmentKindImage, nil
-	case blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_MEDIA:
+	case blogv1.AttachmentKind_ATTACHMENT_KIND_MEDIA:
 		return AttachmentKindMedia, nil
-	case blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_FILE:
+	case blogv1.AttachmentKind_ATTACHMENT_KIND_FILE:
 		return AttachmentKindFile, nil
 	default:
 		return "", fmt.Errorf("%w: unsupported attachment kind %v", ErrInvalidArgument, k)
@@ -72,14 +72,14 @@ func AttachmentKindToStorage(k blogattachmentv1.AttachmentKind) (string, error) 
 }
 
 // AttachmentStatusFromStorage maps stored attachment status string to Protobuf enum.
-func AttachmentStatusFromStorage(s string) (blogattachmentv1.AttachmentStatus, error) {
+func AttachmentStatusFromStorage(s string) (blogv1.AttachmentStatus, error) {
 	switch s {
 	case AttachmentStatusUploading:
-		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_UPLOADING, nil
+		return blogv1.AttachmentStatus_ATTACHMENT_STATUS_UPLOADING, nil
 	case AttachmentStatusReady:
-		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_READY, nil
+		return blogv1.AttachmentStatus_ATTACHMENT_STATUS_READY, nil
 	default:
-		return blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored attachment status %q", s)
+		return blogv1.AttachmentStatus_ATTACHMENT_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored attachment status %q", s)
 	}
 }
 
@@ -153,7 +153,7 @@ func NewAttachmentUsecase(
 		maxBytes = cfg.GetMaxUploadBytes()
 	}
 	return &AttachmentUsecase{
-		siteID:         resolveSiteID(cfg),
+		siteID:         DefaultSiteID,
 		maxUploadBytes: maxBytes,
 		repo:           repo,
 		roles:          roles,
@@ -165,8 +165,8 @@ func NewAttachmentUsecase(
 func (uc *AttachmentUsecase) CreateUploadTicket(
 	ctx context.Context,
 	actor security.Actor,
-	req *blogattachmentv1.CreateUploadTicketRequest,
-) (*blogattachmentv1.CreateUploadTicketResponse, error) {
+	req *blogv1.CreateUploadTicketRequest,
+) (*blogv1.CreateUploadTicketResponse, error) {
 	filename := strings.TrimSpace(filepath.Base(req.GetFilename()))
 	if filename == "" || filename == "." || filename == "/" {
 		return nil, fmt.Errorf("%w: filename is required", ErrInvalidArgument)
@@ -212,7 +212,7 @@ func (uc *AttachmentUsecase) CreateUploadTicket(
 		return nil, err
 	}
 
-	return &blogattachmentv1.CreateUploadTicketResponse{
+	return &blogv1.CreateUploadTicketResponse{
 		Attachment:    created,
 		UploadUrl:     uploadURL,
 		UploadHeaders: headers,
@@ -223,8 +223,8 @@ func (uc *AttachmentUsecase) CreateUploadTicket(
 func (uc *AttachmentUsecase) CompleteAttachmentUpload(
 	ctx context.Context,
 	actor security.Actor,
-	name blogattachmentv1.AttachmentName,
-) (*blogattachmentv1.Attachment, error) {
+	name blogv1.AttachmentName,
+) (*blogv1.Attachment, error) {
 	if err := checkCanManageResource(ctx, uc.authorizer, actor, AttachmentResourceType, name.Attachment, "attachment"); err != nil {
 		return nil, err
 	}
@@ -232,7 +232,7 @@ func (uc *AttachmentUsecase) CompleteAttachmentUpload(
 	if err != nil {
 		return nil, err
 	}
-	if current.GetStatus() == blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_READY {
+	if current.GetStatus() == blogv1.AttachmentStatus_ATTACHMENT_STATUS_READY {
 		return current, nil
 	}
 
@@ -260,8 +260,8 @@ func (uc *AttachmentUsecase) CompleteAttachmentUpload(
 func (uc *AttachmentUsecase) GetAttachment(
 	ctx context.Context,
 	actor security.Actor,
-	name blogattachmentv1.AttachmentName,
-) (*blogattachmentv1.Attachment, error) {
+	name blogv1.AttachmentName,
+) (*blogv1.Attachment, error) {
 	if err := checkCanManageResource(ctx, uc.authorizer, actor, AttachmentResourceType, name.Attachment, "attachment"); err != nil {
 		return nil, err
 	}
@@ -273,12 +273,12 @@ func (uc *AttachmentUsecase) ListAttachments(
 	actor security.Actor,
 	query corecrud.ListQuery,
 	allAuthors bool,
-) (corecrud.ListResult[*blogattachmentv1.Attachment], error) {
+) (corecrud.ListResult[*blogv1.Attachment], error) {
 	ownerFilter := actor.ID
 	if allAuthors {
 		admin, err := checkIsSiteAdmin(ctx, uc.authorizer, actor, uc.siteID)
 		if err != nil {
-			return corecrud.ListResult[*blogattachmentv1.Attachment]{}, err
+			return corecrud.ListResult[*blogv1.Attachment]{}, err
 		}
 		if admin {
 			ownerFilter = ""
@@ -290,7 +290,7 @@ func (uc *AttachmentUsecase) ListAttachments(
 func (uc *AttachmentUsecase) DeleteAttachment(
 	ctx context.Context,
 	actor security.Actor,
-	name blogattachmentv1.AttachmentName,
+	name blogv1.AttachmentName,
 	expectedETag string,
 ) error {
 	if err := checkCanManageResource(ctx, uc.authorizer, actor, AttachmentResourceType, name.Attachment, "attachment"); err != nil {

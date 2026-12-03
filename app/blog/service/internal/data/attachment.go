@@ -9,7 +9,7 @@ import (
 	"sync"
 	"time"
 
-	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/attachment"
@@ -30,7 +30,7 @@ type attachmentRepo struct {
 	ent        *entmodel.Client
 	s3         *infras3.Client
 	listFields *entcrud.ListFields[*entmodel.Attachment]
-	mapper     *crudmapper.ResourceMapper[*blogattachmentv1.Attachment, entmodel.Attachment]
+	mapper     *crudmapper.ResourceMapper[*blogv1.Attachment, entmodel.Attachment]
 
 	bucketMu    sync.Mutex
 	bucketReady bool
@@ -43,29 +43,29 @@ func NewAttachmentRepo(data *Data) (biz.AttachmentRepo, error) {
 	}
 	listFields, err := entcrud.NewListFields[*entmodel.Attachment](
 		entcrud.Columns(attachment.ValidColumn),
-		entcrud.Bind(blogattachmentv1.AttachmentFields.AttachmentId, attachment.FieldID).Filter().Order(),
-		entcrud.Bind(blogattachmentv1.AttachmentFields.Filename, attachment.FieldFilename).Filter().Order(),
-		entcrud.Bind(blogattachmentv1.AttachmentFields.MimeType, attachment.FieldMimeType).Filter().Order(),
+		entcrud.Bind(blogv1.AttachmentFields.AttachmentId, attachment.FieldID).Filter().Order(),
+		entcrud.Bind(blogv1.AttachmentFields.Filename, attachment.FieldFilename).Filter().Order(),
+		entcrud.Bind(blogv1.AttachmentFields.MimeType, attachment.FieldMimeType).Filter().Order(),
 		entcrud.WithEnum(
-			entcrud.Bind(blogattachmentv1.AttachmentFields.Kind, attachment.FieldKind).Filter().Order(),
+			entcrud.Bind(blogv1.AttachmentFields.Kind, attachment.FieldKind).Filter().Order(),
 			biz.AttachmentKindToStorage,
 			biz.AttachmentKindFromStorage,
 		),
-		entcrud.Bind(blogattachmentv1.AttachmentFields.SizeBytes, attachment.FieldSizeBytes).Filter().Order(),
-		entcrud.Bind(blogattachmentv1.AttachmentFields.CreateTime, attachment.FieldCreateTime).Filter().Order(),
-		entcrud.Bind(blogattachmentv1.AttachmentFields.UpdateTime, attachment.FieldUpdateTime).Filter().Order(),
-		entcrud.DefaultOrder(blogattachmentv1.AttachmentFields.CreateTime, corecrud.OrderDescending),
+		entcrud.Bind(blogv1.AttachmentFields.SizeBytes, attachment.FieldSizeBytes).Filter().Order(),
+		entcrud.Bind(blogv1.AttachmentFields.CreateTime, attachment.FieldCreateTime).Filter().Order(),
+		entcrud.Bind(blogv1.AttachmentFields.UpdateTime, attachment.FieldUpdateTime).Filter().Order(),
+		entcrud.DefaultOrder(blogv1.AttachmentFields.CreateTime, corecrud.OrderDescending),
 		entcrud.CursorKey[string](attachment.FieldID, corecrud.OrderAscending),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Attachment ListFields: %w", err)
 	}
-	mapper, err := crudmapper.NewResourceMapper[*blogattachmentv1.Attachment, entmodel.Attachment](
+	mapper, err := crudmapper.NewResourceMapper[*blogv1.Attachment, entmodel.Attachment](
 		crudmapper.WithEnum(biz.AttachmentKindFromStorage),
 		crudmapper.WithEnum(biz.AttachmentStatusFromStorage),
-		crudmapper.WithFieldMapping("ID", blogattachmentv1.AttachmentFields.AttachmentId),
+		crudmapper.WithFieldMapping("ID", blogv1.AttachmentFields.AttachmentId),
 		crudmapper.WithResourceName(func(po *entmodel.Attachment) (string, error) {
-			return blogattachmentv1.NewAttachmentName(po.ID).Format()
+			return blogv1.NewAttachmentName(po.ID).Format()
 		}),
 	)
 	if err != nil {
@@ -161,7 +161,7 @@ func (r *attachmentRepo) DeleteObject(ctx context.Context, objectKey string) err
 	return nil
 }
 
-func (r *attachmentRepo) projectAttachments(ctx context.Context, rows []*entmodel.Attachment) ([]*blogattachmentv1.Attachment, error) {
+func (r *attachmentRepo) projectAttachments(ctx context.Context, rows []*entmodel.Attachment) ([]*blogv1.Attachment, error) {
 	if len(rows) == 0 {
 		return nil, nil
 	}
@@ -189,7 +189,7 @@ func (r *attachmentRepo) projectAttachments(ctx context.Context, rows []*entmode
 	return items, nil
 }
 
-func (r *attachmentRepo) CreateUploading(ctx context.Context, params biz.AttachmentCreateParams) (*blogattachmentv1.Attachment, error) {
+func (r *attachmentRepo) CreateUploading(ctx context.Context, params biz.AttachmentCreateParams) (*blogv1.Attachment, error) {
 	saved, err := r.ent.Attachment.Create().
 		SetID(params.ID).
 		SetOwnerID(params.OwnerID).
@@ -211,7 +211,7 @@ func (r *attachmentRepo) CreateUploading(ctx context.Context, params biz.Attachm
 	return items[0], nil
 }
 
-func (r *attachmentRepo) CompleteUpload(ctx context.Context, id string, sizeBytes int64, mimeType, kind, newETag string) (*blogattachmentv1.Attachment, error) {
+func (r *attachmentRepo) CompleteUpload(ctx context.Context, id string, sizeBytes int64, mimeType, kind, newETag string) (*blogv1.Attachment, error) {
 	saved, err := r.ent.Attachment.UpdateOneID(id).
 		SetSizeBytes(sizeBytes).
 		SetMimeType(mimeType).
@@ -232,7 +232,7 @@ func (r *attachmentRepo) CompleteUpload(ctx context.Context, id string, sizeByte
 	return items[0], nil
 }
 
-func (r *attachmentRepo) GetAttachment(ctx context.Context, id string) (*blogattachmentv1.Attachment, error) {
+func (r *attachmentRepo) GetAttachment(ctx context.Context, id string) (*blogv1.Attachment, error) {
 	row, err := r.ent.Attachment.Get(ctx, id)
 	if err != nil {
 		if entmodel.IsNotFound(err) {
@@ -247,7 +247,7 @@ func (r *attachmentRepo) GetAttachment(ctx context.Context, id string) (*blogatt
 	return items[0], nil
 }
 
-func (r *attachmentRepo) ListAttachments(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogattachmentv1.Attachment], error) {
+func (r *attachmentRepo) ListAttachments(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogv1.Attachment], error) {
 	q := r.ent.Attachment.Query().Where(attachment.StatusEQ(biz.AttachmentStatusReady))
 	scope := []byte("blog.attachments.v1:all")
 	if ownerFilter != "" {
@@ -256,11 +256,11 @@ func (r *attachmentRepo) ListAttachments(ctx context.Context, query corecrud.Lis
 	}
 	result, err := entcrud.List(ctx, q, query, r.listFields, scope)
 	if err != nil {
-		return corecrud.ListResult[*blogattachmentv1.Attachment]{}, err
+		return corecrud.ListResult[*blogv1.Attachment]{}, err
 	}
 	items, err := r.projectAttachments(ctx, result.Items())
 	if err != nil {
-		return corecrud.ListResult[*blogattachmentv1.Attachment]{}, err
+		return corecrud.ListResult[*blogv1.Attachment]{}, err
 	}
 	return corecrud.MapListResult(result, items), nil
 }

@@ -18,7 +18,7 @@ import (
 	"testing"
 	"time"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
@@ -165,9 +165,9 @@ type stubIDPRepo struct{ biz.IdentityProviderRepo }
 
 type stubAuditRepo struct{ biz.AuditEventRepo }
 
-func (stubAuditRepo) ListEvents(_ context.Context, req *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {
-	return &auditeventpb.ListEventsResponse{
-		Events: []*auditeventpb.Event{{
+func (stubAuditRepo) ListEvents(_ context.Context, req *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error) {
+	return &auditv1.ListEventsResponse{
+		Events: []*auditv1.Event{{
 			Name:     "events/evt_1",
 			EventId:  "evt_1",
 			ClientId: req.GetClientId(),
@@ -700,7 +700,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	for _, ev := range events {
 		ext := ev.Extensions()
 		switch ev.Subject() {
-		case "/plateau.admin.user.v1.UserService/CreateUser":
+		case "/plateau.admin.v1.UserService/CreateUser":
 			sawCreateUser = true
 			if ext[audit.ExtClientID] != cimdClientID || ext[audit.ExtActorID] != "usr_full_admin" {
 				t.Fatalf("CreateUser audit extensions = %+v", ext)
@@ -708,7 +708,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 			if strings.Contains(string(ev.Data()), rawPass) {
 				t.Fatalf("CreateUser audit leaked plaintext password: %s", string(ev.Data()))
 			}
-		case "/plateau.admin.user.v1.UserService/DeleteUser":
+		case "/plateau.admin.v1.UserService/DeleteUser":
 			sawDeniedDelete = true
 			if ev.Type() != audit.AuthzDeniedEventType || ext[audit.ExtClientID] != cimdClientID || ext[audit.ExtActorID] != "usr_auditor" {
 				t.Fatalf("DeleteUser denied audit = type:%q ext:%+v", ev.Type(), ext)

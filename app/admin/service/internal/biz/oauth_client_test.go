@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/Servora-Kit/plateau/security"
 	"google.golang.org/protobuf/proto"
@@ -148,7 +148,7 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 	adminCtx := t.Context()
 
 	// 1. ListOAuthClients forwards pagination/filtering/sorting and preserves optional TotalSize.
-	listResp, err := uc.ListOAuthClients(adminCtx, &adminclientpb.ListOAuthClientsRequest{
+	listResp, err := uc.ListOAuthClients(adminCtx, &adminv1.ListOAuthClientsRequest{
 		PageSize:     25,
 		PageToken:    "cursor-1",
 		Filter:       `source = "CLIENT_SOURCE_DYNAMIC"`,
@@ -185,7 +185,7 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 		AllowedGrantTypes:       []string{"authorization_code"},
 		AllowedScopes:           []string{"openid", "profile"},
 	}
-	createResp, err := uc.CreateOAuthClient(adminCtx, &adminclientpb.CreateOAuthClientRequest{
+	createResp, err := uc.CreateOAuthClient(adminCtx, &adminv1.CreateOAuthClientRequest{
 		OauthClientId:     "blog-web",
 		OauthClient:       createIn,
 		InitialSecretName: "生产密钥",

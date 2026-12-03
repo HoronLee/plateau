@@ -1,8 +1,7 @@
 <script setup lang="ts">
-import type { Category } from '@plateau/api/plateau/blog/category/v1'
-import { CategoryFields, CategoryUpdateFields } from '@plateau/api/plateau/blog/category/v1/category.crud'
-import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
-import { TagFields, TagUpdateFields } from '@plateau/api/plateau/blog/tag/v1/tag.crud'
+import type { Category, Tag } from '@plateau/api/plateau/blog/v1'
+import { CategoryFields, CategoryUpdateFields } from '@plateau/api/plateau/blog/v1/category.crud'
+import { TagFields, TagUpdateFields } from '@plateau/api/plateau/blog/v1/tag.crud'
 import { buildOrderBy, buildUpdatePatch } from '@servora/plateau-utils/crud'
 import { resolveBlogApiError } from '~/utils/errors'
 

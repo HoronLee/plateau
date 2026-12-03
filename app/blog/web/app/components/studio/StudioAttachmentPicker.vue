@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Attachment, AttachmentKind } from '@plateau/api/plateau/blog/attachment/v1'
-import { AttachmentFields } from '@plateau/api/plateau/blog/attachment/v1/attachment.crud'
+import type { Attachment, AttachmentKind } from '@plateau/api/plateau/blog/v1'
+import { AttachmentFields } from '@plateau/api/plateau/blog/v1/attachment.crud'
 import { buildFilter, buildOrderBy, enumFilterValue } from '@servora/plateau-utils/crud'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { useAttachmentUpload } from '~/composables/useAttachmentUpload'

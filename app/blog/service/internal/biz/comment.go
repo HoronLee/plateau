@@ -8,9 +8,7 @@ import (
 	"strings"
 	"time"
 
-	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogcommentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/comment/v1"
-	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 )
@@ -51,11 +49,11 @@ type CommentWriteParams struct {
 // CommentRepo persists dual-mode nested comments and enforces Redis submission rate limits.
 type CommentRepo interface {
 	CheckRateLimit(ctx context.Context, subjectKey string, shortWin time.Duration, shortMax int64, longWin time.Duration, longMax int64) (bool, error)
-	ResolveTarget(ctx context.Context, targetType blogcommentv1.CommentTargetType, targetID string) (CommentTargetMeta, error)
-	CreateComment(ctx context.Context, params CommentWriteParams) (*blogcommentv1.Comment, error)
-	ListPublicComments(ctx context.Context, req *blogcommentv1.ListPublicCommentsRequest, isSiteAdmin func(ctx context.Context, userID string) bool) (*blogcommentv1.ListPublicCommentsResponse, error)
-	ListStudioComments(ctx context.Context, req *blogcommentv1.ListStudioCommentsRequest, restrictPostOwnerID string, isSiteAdmin func(ctx context.Context, userID string) bool) (*blogcommentv1.ListStudioCommentsResponse, error)
-	SetCommentPinned(ctx context.Context, commentID string, pinned bool, isSiteAdmin func(ctx context.Context, userID string) bool) (*blogcommentv1.Comment, error)
+	ResolveTarget(ctx context.Context, targetType blogv1.CommentTargetType, targetID string) (CommentTargetMeta, error)
+	CreateComment(ctx context.Context, params CommentWriteParams) (*blogv1.Comment, error)
+	ListPublicComments(ctx context.Context, req *blogv1.ListPublicCommentsRequest, isSiteAdmin func(ctx context.Context, userID string) bool) (*blogv1.ListPublicCommentsResponse, error)
+	ListStudioComments(ctx context.Context, req *blogv1.ListStudioCommentsRequest, restrictPostOwnerID string, isSiteAdmin func(ctx context.Context, userID string) bool) (*blogv1.ListStudioCommentsResponse, error)
+	SetCommentPinned(ctx context.Context, commentID string, pinned bool, isSiteAdmin func(ctx context.Context, userID string) bool) (*blogv1.Comment, error)
 	DeleteComment(ctx context.Context, commentID string, cascadeThread bool) (removedIDs []string, tombstonedOwnerID string, err error)
 }
 
@@ -71,7 +69,6 @@ type CommentUsecase struct {
 
 // NewCommentUsecase constructs CommentUsecase.
 func NewCommentUsecase(
-	cfg *blogconf.Blog,
 	siteRepo SiteRepo,
 	repo CommentRepo,
 	roles RoleRepo,
@@ -85,7 +82,7 @@ func NewCommentUsecase(
 		log = slog.Default()
 	}
 	return &CommentUsecase{
-		siteID:     resolveSiteID(cfg),
+		siteID:     DefaultSiteID,
 		siteRepo:   siteRepo,
 		repo:       repo,
 		roles:      roles,
@@ -95,13 +92,13 @@ func NewCommentUsecase(
 }
 
 // CommentTargetTypeToStorage maps Protobuf CommentTargetType to stored string.
-func CommentTargetTypeToStorage(t blogcommentv1.CommentTargetType) (string, error) {
+func CommentTargetTypeToStorage(t blogv1.CommentTargetType) (string, error) {
 	switch t {
-	case blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST:
+	case blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST:
 		return CommentTargetPost, nil
-	case blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE:
+	case blogv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE:
 		return CommentTargetPage, nil
-	case blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS:
+	case blogv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS:
 		return CommentTargetLinks, nil
 	default:
 		return "", fmt.Errorf("%w: invalid comment target_type", ErrInvalidArgument)
@@ -109,16 +106,16 @@ func CommentTargetTypeToStorage(t blogcommentv1.CommentTargetType) (string, erro
 }
 
 // CommentTargetTypeFromStorage maps stored target type string to Protobuf enum.
-func CommentTargetTypeFromStorage(s string) (blogcommentv1.CommentTargetType, error) {
+func CommentTargetTypeFromStorage(s string) (blogv1.CommentTargetType, error) {
 	switch s {
 	case CommentTargetPost:
-		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST, nil
+		return blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST, nil
 	case CommentTargetPage:
-		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE, nil
+		return blogv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE, nil
 	case CommentTargetLinks:
-		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS, nil
+		return blogv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS, nil
 	default:
-		return blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_UNSPECIFIED, fmt.Errorf("unknown stored comment target_type %q", s)
+		return blogv1.CommentTargetType_COMMENT_TARGET_TYPE_UNSPECIFIED, fmt.Errorf("unknown stored comment target_type %q", s)
 	}
 }
 
@@ -126,7 +123,7 @@ func (uc *CommentUsecase) adminResolver(ctx context.Context) func(context.Contex
 	direct, _ := uc.roles.ListDirectSiteRoles(ctx, uc.siteID)
 	cache := make(map[string]bool, len(direct))
 	for uid, role := range direct {
-		if role == blogauthv1.BlogRole_BLOG_ROLE_ADMIN {
+		if role == blogv1.BlogRole_BLOG_ROLE_ADMIN {
 			cache[uid] = true
 		}
 	}
@@ -160,8 +157,8 @@ func normalizeWebsiteURI(raw string) (string, error) {
 
 func (uc *CommentUsecase) ListPublicComments(
 	ctx context.Context,
-	req *blogcommentv1.ListPublicCommentsRequest,
-) (*blogcommentv1.ListPublicCommentsResponse, error) {
+	req *blogv1.ListPublicCommentsRequest,
+) (*blogv1.ListPublicCommentsResponse, error) {
 	if _, err := uc.repo.ResolveTarget(ctx, req.GetTargetType(), req.GetTargetId()); err != nil {
 		return nil, err
 	}
@@ -172,8 +169,8 @@ func (uc *CommentUsecase) SubmitComment(
 	ctx context.Context,
 	actor security.Actor,
 	clientIP string,
-	req *blogcommentv1.SubmitCommentRequest,
-) (*blogcommentv1.Comment, error) {
+	req *blogv1.SubmitCommentRequest,
+) (*blogv1.Comment, error) {
 	content := strings.TrimSpace(req.GetContentMarkdown())
 	if content == "" {
 		return nil, fmt.Errorf("%w: comment content cannot be empty", ErrInvalidArgument)
@@ -216,9 +213,9 @@ func (uc *CommentUsecase) SubmitComment(
 		return nil, err
 	}
 	if uc.adminResolver(ctx)(ctx, actor.ID) {
-		created.AuthorBadge = blogcommentv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_ADMIN
+		created.AuthorBadge = blogv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_ADMIN
 	} else if targetMeta.PostOwnerID != "" && targetMeta.PostOwnerID == actor.ID {
-		created.AuthorBadge = blogcommentv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_AUTHOR
+		created.AuthorBadge = blogv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_AUTHOR
 	}
 	return created, nil
 }
@@ -226,8 +223,8 @@ func (uc *CommentUsecase) SubmitComment(
 func (uc *CommentUsecase) SubmitAnonymousComment(
 	ctx context.Context,
 	clientIP string,
-	req *blogcommentv1.SubmitAnonymousCommentRequest,
-) (*blogcommentv1.Comment, error) {
+	req *blogv1.SubmitAnonymousCommentRequest,
+) (*blogv1.Comment, error) {
 	if strings.TrimSpace(req.GetHoneypot()) != "" {
 		return nil, ErrSpamRejected
 	}
@@ -299,7 +296,7 @@ func (uc *CommentUsecase) SubmitAnonymousComment(
 func (uc *CommentUsecase) DeleteComment(
 	ctx context.Context,
 	actor security.Actor,
-	name blogcommentv1.CommentName,
+	name blogv1.CommentName,
 ) error {
 	if err := checkCanManageResource(ctx, uc.authorizer, actor, CommentResourceType, name.Comment, "comment"); err != nil {
 		return err
@@ -328,9 +325,9 @@ func (uc *CommentUsecase) DeleteComment(
 func (uc *CommentUsecase) SetCommentPinned(
 	ctx context.Context,
 	actor security.Actor,
-	name blogcommentv1.CommentName,
+	name blogv1.CommentName,
 	pinned bool,
-) (*blogcommentv1.Comment, error) {
+) (*blogv1.Comment, error) {
 	if err := checkRelationOnResource(ctx, uc.authorizer, actor, RelationCanModerate, CommentResourceType, name.Comment, "comment"); err != nil {
 		return nil, err
 	}
@@ -340,8 +337,8 @@ func (uc *CommentUsecase) SetCommentPinned(
 func (uc *CommentUsecase) ListStudioComments(
 	ctx context.Context,
 	actor security.Actor,
-	req *blogcommentv1.ListStudioCommentsRequest,
-) (*blogcommentv1.ListStudioCommentsResponse, error) {
+	req *blogv1.ListStudioCommentsRequest,
+) (*blogv1.ListStudioCommentsResponse, error) {
 	isAdmin, err := checkIsSiteAdmin(ctx, uc.authorizer, actor, uc.siteID)
 	if err != nil {
 		return nil, err

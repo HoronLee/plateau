@@ -6,17 +6,17 @@ import (
 	"fmt"
 	"strings"
 
-	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 
-// SiteService adapts plateau.blog.site.v1.SiteServiceServer to biz.SiteUsecase.
+// SiteService adapts plateau.blog.v1.SiteServiceServer to biz.SiteUsecase.
 type SiteService struct {
-	blogsitev1.UnimplementedSiteServiceServer
+	blogv1.UnimplementedSiteServiceServer
 	uc   *biz.SiteUsecase
-	plan *corecrud.ResourcePlan[*blogsitev1.Site]
+	plan *corecrud.ResourcePlan[*blogv1.Site]
 }
 
 // NewSiteService constructs SiteService.
@@ -26,19 +26,19 @@ func NewSiteService(uc *biz.SiteUsecase) (*SiteService, error) {
 	}
 	return &SiteService{
 		uc:   uc,
-		plan: corecrud.MustBuildResourcePlan[*blogsitev1.Site](blogsitev1.SiteCRUDDescriptor()),
+		plan: corecrud.MustBuildResourcePlan[*blogv1.Site](blogv1.SiteCRUDDescriptor()),
 	}, nil
 }
 
-func (s *SiteService) resolveSiteName(raw string) (blogsitev1.SiteName, error) {
+func (s *SiteService) resolveSiteName(raw string) (blogv1.SiteName, error) {
 	trimmed := strings.TrimSpace(raw)
 	if trimmed == "" {
-		return blogsitev1.NewSiteName(s.uc.DefaultSiteID()), nil
+		return blogv1.NewSiteName(s.uc.DefaultSiteID()), nil
 	}
-	return blogsitev1.ParseSiteName(trimmed)
+	return blogv1.ParseSiteName(trimmed)
 }
 
-func (s *SiteService) GetSite(ctx context.Context, req *blogsitev1.GetSiteRequest) (*blogsitev1.Site, error) {
+func (s *SiteService) GetSite(ctx context.Context, req *blogv1.GetSiteRequest) (*blogv1.Site, error) {
 	name, err := s.resolveSiteName(req.GetName())
 	if err != nil {
 		return nil, err
@@ -50,7 +50,7 @@ func (s *SiteService) GetSite(ctx context.Context, req *blogsitev1.GetSiteReques
 	return s.plan.ToResponse(res)
 }
 
-func (s *SiteService) UpdateSite(ctx context.Context, req *blogsitev1.UpdateSiteRequest) (*blogsitev1.Site, error) {
+func (s *SiteService) UpdateSite(ctx context.Context, req *blogv1.UpdateSiteRequest) (*blogv1.Site, error) {
 	if req.GetSite() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "site is required")
 	}
@@ -69,15 +69,15 @@ func (s *SiteService) UpdateSite(ctx context.Context, req *blogsitev1.UpdateSite
 	return s.plan.ToResponse(updated)
 }
 
-func (s *SiteService) ListSiteUsers(ctx context.Context, _ *blogsitev1.ListSiteUsersRequest) (*blogsitev1.ListSiteUsersResponse, error) {
+func (s *SiteService) ListSiteUsers(ctx context.Context, _ *blogv1.ListSiteUsersRequest) (*blogv1.ListSiteUsersResponse, error) {
 	users, err := s.uc.ListSiteUsers(ctx)
 	if err != nil {
 		return nil, siteError(ctx, err)
 	}
-	return &blogsitev1.ListSiteUsersResponse{Users: users}, nil
+	return &blogv1.ListSiteUsersResponse{Users: users}, nil
 }
 
-func (s *SiteService) UpdateSiteUserRole(ctx context.Context, req *blogsitev1.UpdateSiteUserRoleRequest) (*blogsitev1.SiteUser, error) {
+func (s *SiteService) UpdateSiteUserRole(ctx context.Context, req *blogv1.UpdateSiteUserRoleRequest) (*blogv1.SiteUser, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
@@ -89,7 +89,7 @@ func (s *SiteService) UpdateSiteUserRole(ctx context.Context, req *blogsitev1.Up
 	return updated, nil
 }
 
-func (s *SiteService) GetPublicSite(ctx context.Context, _ *blogsitev1.GetPublicSiteRequest) (*blogsitev1.GetPublicSiteResponse, error) {
+func (s *SiteService) GetPublicSite(ctx context.Context, _ *blogv1.GetPublicSiteRequest) (*blogv1.GetPublicSiteResponse, error) {
 	res, err := s.uc.GetPublicSite(ctx)
 	if err != nil {
 		return nil, siteError(ctx, err)
@@ -105,15 +105,15 @@ func (s *SiteService) GetPublicSite(ctx context.Context, _ *blogsitev1.GetPublic
 func siteError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, biz.ErrNotFound):
-		return blogsitev1.ErrorSiteErrorReasonNotFound("site not found").WithCause(err)
+		return blogv1.ErrorSiteErrorReasonNotFound("site not found").WithCause(err)
 	case errors.Is(err, biz.ErrUserProfileNotFound):
-		return blogsitev1.ErrorSiteErrorReasonUserProfileNotFound("user profile not found").WithCause(err)
+		return blogv1.ErrorSiteErrorReasonUserProfileNotFound("user profile not found").WithCause(err)
 	case errors.Is(err, biz.ErrSelfDemotionForbidden):
-		return blogsitev1.ErrorSiteErrorReasonSelfDemotionForbidden("cannot remove your own site admin role").WithCause(err)
+		return blogv1.ErrorSiteErrorReasonSelfDemotionForbidden("cannot remove your own site admin role").WithCause(err)
 	case errors.Is(err, biz.ErrEtagMismatch):
-		return blogsitev1.ErrorSiteErrorReasonEtagMismatch("site settings were modified concurrently; refresh and retry").WithCause(err)
+		return blogv1.ErrorSiteErrorReasonEtagMismatch("site settings were modified concurrently; refresh and retry").WithCause(err)
 	case errors.Is(err, biz.ErrDownstreamUnavailable):
-		return blogsitev1.ErrorSiteErrorReasonDownstreamUnavailable("downstream dependency is unavailable").WithCause(err)
+		return blogv1.ErrorSiteErrorReasonDownstreamUnavailable("downstream dependency is unavailable").WithCause(err)
 	default:
 		return localServiceError(ctx, err)
 	}

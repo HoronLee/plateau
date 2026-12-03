@@ -58,11 +58,11 @@ func TestNewEventActorTypesTraceAndDualProtocolMetadata(t *testing.T) {
 		httpReq.Header.Set("User-Agent", "Mozilla/5.0 PlateauTest")
 		httpReq.Header.Set("X-Request-Id", "req-http-123")
 		ctx = transport.NewServerContext(ctx, &fakeHTTPTransport{
-			operation: "/plateau.admin.user.v1.UserService/CreateUser",
+			operation: "/plateau.admin.v1.UserService/CreateUser",
 			req:       httpReq,
 		})
 
-		ev := NewEvent(ctx, WithSubject("/plateau.admin.user.v1.UserService/CreateUser"))
+		ev := NewEvent(ctx, WithSubject("/plateau.admin.v1.UserService/CreateUser"))
 		parsedID, parseErr := uuid.Parse(ev.ID())
 		if parseErr != nil || parsedID.Version() != 7 {
 			t.Fatalf("event ID = %q (err=%v), want UUIDv7", ev.ID(), parseErr)

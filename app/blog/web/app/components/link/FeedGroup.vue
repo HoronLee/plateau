@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FriendLink, LinkGroup } from '@plateau/api/plateau/blog/link/v1'
+import type { FriendLink, LinkGroup } from '@plateau/api/plateau/blog/v1'
 
 const props = defineProps<{
   group?: LinkGroup

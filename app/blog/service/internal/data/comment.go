@@ -10,8 +10,7 @@ import (
 	"strings"
 	"time"
 
-	blogcommentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/comment/v1"
-	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/comment"
@@ -43,7 +42,7 @@ return 1
 type commentRepo struct {
 	ent    *entmodel.Client
 	redis  *goredis.Client
-	mapper *crudmapper.ResourceMapper[*blogcommentv1.Comment, entmodel.Comment]
+	mapper *crudmapper.ResourceMapper[*blogv1.Comment, entmodel.Comment]
 }
 
 // NewCommentRepo constructs biz.CommentRepo backed by Ent, ResourceMapper, and optional Redis.
@@ -51,14 +50,14 @@ func NewCommentRepo(data *Data) (biz.CommentRepo, error) {
 	if data == nil || data.ent == nil {
 		return nil, fmt.Errorf("blog comment repo: data is nil")
 	}
-	mapper, err := crudmapper.NewResourceMapper[*blogcommentv1.Comment, entmodel.Comment](
+	mapper, err := crudmapper.NewResourceMapper[*blogv1.Comment, entmodel.Comment](
 		crudmapper.WithEnum(biz.CommentTargetTypeFromStorage),
-		crudmapper.WithFieldMapping("ID", blogcommentv1.CommentFields.CommentId),
-		crudmapper.WithFieldMapping("TargetID", blogcommentv1.CommentFields.TargetId),
-		crudmapper.WithFieldMapping("RootID", blogcommentv1.CommentFields.RootId),
-		crudmapper.WithFieldMapping("ParentID", blogcommentv1.CommentFields.ParentId),
+		crudmapper.WithFieldMapping("ID", blogv1.CommentFields.CommentId),
+		crudmapper.WithFieldMapping("TargetID", blogv1.CommentFields.TargetId),
+		crudmapper.WithFieldMapping("RootID", blogv1.CommentFields.RootId),
+		crudmapper.WithFieldMapping("ParentID", blogv1.CommentFields.ParentId),
 		crudmapper.WithResourceName(func(po *entmodel.Comment) (string, error) {
-			return blogcommentv1.NewCommentName(po.ID).Format()
+			return blogv1.NewCommentName(po.ID).Format()
 		}),
 	)
 	if err != nil {
@@ -99,7 +98,7 @@ func (r *commentRepo) CheckRateLimit(
 
 func (r *commentRepo) ResolveTarget(
 	ctx context.Context,
-	targetType blogcommentv1.CommentTargetType,
+	targetType blogv1.CommentTargetType,
 	targetID string,
 ) (biz.CommentTargetMeta, error) {
 	storedType, err := biz.CommentTargetTypeToStorage(targetType)
@@ -195,7 +194,7 @@ func collectOwnerIDs(rows []*entmodel.Comment) []string {
 	return out
 }
 
-func commentDisplayName(row *entmodel.Comment, authors map[string]*blogprofilev1.Author) string {
+func commentDisplayName(row *entmodel.Comment, authors map[string]*blogv1.Author) string {
 	if row.Deleted {
 		return "已删除"
 	}
@@ -207,10 +206,10 @@ func commentDisplayName(row *entmodel.Comment, authors map[string]*blogprofilev1
 
 func (r *commentRepo) projectPublicComment(
 	row *entmodel.Comment,
-	authors map[string]*blogprofilev1.Author,
+	authors map[string]*blogv1.Author,
 	ctx context.Context,
 	isSiteAdmin func(context.Context, string) bool,
-) *blogcommentv1.Comment {
+) *blogv1.Comment {
 	dto := r.mapper.ToDTO(row)
 	if row.Deleted {
 		dto.DisplayName = "已删除"
@@ -232,15 +231,15 @@ func (r *commentRepo) projectPublicComment(
 			}
 		}
 		if isSiteAdmin != nil && isSiteAdmin(ctx, row.OwnerID) {
-			dto.AuthorBadge = blogcommentv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_ADMIN
+			dto.AuthorBadge = blogv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_ADMIN
 		} else if row.PostOwnerID != "" && row.PostOwnerID == row.OwnerID {
-			dto.AuthorBadge = blogcommentv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_AUTHOR
+			dto.AuthorBadge = blogv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_AUTHOR
 		}
 	} else {
 		dto.DisplayName = row.GuestName
 		dto.AvatarUri = cravatarURL(row.GuestEmail)
 		dto.WebsiteUri = row.GuestWebsite
-		dto.AuthorBadge = blogcommentv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_GUEST
+		dto.AuthorBadge = blogv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_GUEST
 	}
 	return dto
 }
@@ -263,7 +262,7 @@ func normalizePageSize(size, def, maxSize int32) int {
 	return int(size)
 }
 
-func (r *commentRepo) CreateComment(ctx context.Context, params biz.CommentWriteParams) (*blogcommentv1.Comment, error) {
+func (r *commentRepo) CreateComment(ctx context.Context, params biz.CommentWriteParams) (*blogv1.Comment, error) {
 	var rootID, parentID, replyToName string
 	if params.ParentID != "" {
 		parent, err := r.ent.Comment.Get(ctx, params.ParentID)
@@ -317,9 +316,9 @@ func (r *commentRepo) CreateComment(ctx context.Context, params biz.CommentWrite
 
 func (r *commentRepo) ListPublicComments(
 	ctx context.Context,
-	req *blogcommentv1.ListPublicCommentsRequest,
+	req *blogv1.ListPublicCommentsRequest,
 	isSiteAdmin func(context.Context, string) bool,
-) (*blogcommentv1.ListPublicCommentsResponse, error) {
+) (*blogv1.ListPublicCommentsResponse, error) {
 	storedType, _ := biz.CommentTargetTypeToStorage(req.GetTargetType())
 	targetID := strings.TrimSpace(req.GetTargetId())
 	if storedType == biz.CommentTargetLinks {
@@ -360,7 +359,7 @@ func (r *commentRepo) ListPublicComments(
 		nextToken = strconv.Itoa(offset + limit)
 	}
 	if len(roots) == 0 {
-		return &blogcommentv1.ListPublicCommentsResponse{
+		return &blogv1.ListPublicCommentsResponse{
 			TotalCount: int64(totalActive),
 		}, nil
 	}
@@ -385,12 +384,12 @@ func (r *commentRepo) ListPublicComments(
 		return nil, err
 	}
 
-	repliesByRoot := make(map[string][]*blogcommentv1.Comment, len(roots))
+	repliesByRoot := make(map[string][]*blogv1.Comment, len(roots))
 	for _, rep := range replies {
 		repliesByRoot[rep.RootID] = append(repliesByRoot[rep.RootID], r.projectPublicComment(rep, authors, ctx, isSiteAdmin))
 	}
 
-	items := make([]*blogcommentv1.Comment, 0, len(roots))
+	items := make([]*blogv1.Comment, 0, len(roots))
 	for _, root := range roots {
 		rootDTO := r.projectPublicComment(root, authors, ctx, isSiteAdmin)
 		rootDTO.Replies = repliesByRoot[root.ID]
@@ -400,7 +399,7 @@ func (r *commentRepo) ListPublicComments(
 		items = append(items, rootDTO)
 	}
 
-	return &blogcommentv1.ListPublicCommentsResponse{
+	return &blogv1.ListPublicCommentsResponse{
 		Comments:      items,
 		NextPageToken: nextToken,
 		TotalCount:    int64(totalActive),
@@ -412,7 +411,7 @@ func (r *commentRepo) SetCommentPinned(
 	commentID string,
 	pinned bool,
 	isSiteAdmin func(context.Context, string) bool,
-) (*blogcommentv1.Comment, error) {
+) (*blogv1.Comment, error) {
 	current, err := r.ent.Comment.Get(ctx, commentID)
 	if err != nil {
 		if entmodel.IsNotFound(err) {
@@ -503,15 +502,15 @@ func (r *commentRepo) DeleteComment(ctx context.Context, commentID string, casca
 
 func (r *commentRepo) ListStudioComments(
 	ctx context.Context,
-	req *blogcommentv1.ListStudioCommentsRequest,
+	req *blogv1.ListStudioCommentsRequest,
 	restrictPostOwnerID string,
 	isSiteAdmin func(context.Context, string) bool,
-) (*blogcommentv1.ListStudioCommentsResponse, error) {
+) (*blogv1.ListStudioCommentsResponse, error) {
 	q := r.ent.Comment.Query().Where(comment.DeletedEQ(false))
 	if restrictPostOwnerID != "" {
 		q = q.Where(comment.PostOwnerIDEQ(restrictPostOwnerID))
 	}
-	if req.GetTargetType() != blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_UNSPECIFIED {
+	if req.GetTargetType() != blogv1.CommentTargetType_COMMENT_TARGET_TYPE_UNSPECIFIED {
 		if stored, err := biz.CommentTargetTypeToStorage(req.GetTargetType()); err == nil {
 			q = q.Where(comment.TargetTypeEQ(stored))
 		}
@@ -546,7 +545,7 @@ func (r *commentRepo) ListStudioComments(
 		nextToken = strconv.Itoa(offset + limit)
 	}
 	if len(rows) == 0 {
-		return &blogcommentv1.ListStudioCommentsResponse{TotalCount: int64(total)}, nil
+		return &blogv1.ListStudioCommentsResponse{TotalCount: int64(total)}, nil
 	}
 
 	authors, err := loadAuthorsByIDs(ctx, r.ent, collectOwnerIDs(rows))
@@ -589,7 +588,7 @@ func (r *commentRepo) ListStudioComments(
 		}
 	}
 
-	items := make([]*blogcommentv1.StudioComment, 0, len(rows))
+	items := make([]*blogv1.StudioComment, 0, len(rows))
 	for _, row := range rows {
 		dto := r.projectPublicComment(row, authors, ctx, isSiteAdmin)
 		var title, path string
@@ -608,7 +607,7 @@ func (r *commentRepo) ListStudioComments(
 			title = "友情链接"
 			path = "/links#comment-" + row.ID
 		}
-		items = append(items, &blogcommentv1.StudioComment{
+		items = append(items, &blogv1.StudioComment{
 			Comment:     dto,
 			TargetTitle: title,
 			TargetPath:  path,
@@ -617,7 +616,7 @@ func (r *commentRepo) ListStudioComments(
 		})
 	}
 
-	return &blogcommentv1.ListStudioCommentsResponse{
+	return &blogv1.ListStudioCommentsResponse{
 		Comments:      items,
 		NextPageToken: nextToken,
 		TotalCount:    int64(total),

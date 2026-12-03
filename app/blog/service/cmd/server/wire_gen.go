@@ -167,7 +167,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	profileUsecase, err := biz.NewProfileUsecase(blog, profileRepo, roleRepo)
+	profileUsecase, err := biz.NewProfileUsecase(profileRepo, roleRepo)
 	if err != nil {
 		cleanup7()
 		cleanup6()
@@ -178,7 +178,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	authUsecase, err := biz.NewAuthUsecase(blog, profileUsecase, authorizer)
+	authUsecase, err := biz.NewAuthUsecase(profileUsecase, authorizer)
 	if err != nil {
 		cleanup7()
 		cleanup6()
@@ -222,7 +222,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	siteUsecase, err := biz.NewSiteUsecase(blog, siteRepo, profileRepo, roleRepo, authorizer)
+	siteUsecase, err := biz.NewSiteUsecase(siteRepo, profileRepo, roleRepo, authorizer)
 	if err != nil {
 		cleanup7()
 		cleanup6()
@@ -332,7 +332,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	postUsecase, err := biz.NewPostUsecase(blog, postRepo, roleRepo, postSearchRepo, authorizer, logger)
+	postUsecase, err := biz.NewPostUsecase(postRepo, roleRepo, postSearchRepo, authorizer, logger)
 	if err != nil {
 		cleanup7()
 		cleanup6()
@@ -431,7 +431,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	linkUsecase, err := biz.NewLinkUsecase(blog, app, siteRepo, linkRepo)
+	linkUsecase, err := biz.NewLinkUsecase(app, siteRepo, linkRepo)
 	if err != nil {
 		cleanup7()
 		cleanup6()
@@ -464,7 +464,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	commentUsecase, err := biz.NewCommentUsecase(blog, siteRepo, commentRepo, roleRepo, authorizer, logger)
+	commentUsecase, err := biz.NewCommentUsecase(siteRepo, commentRepo, roleRepo, authorizer, logger)
 	if err != nil {
 		cleanup7()
 		cleanup6()

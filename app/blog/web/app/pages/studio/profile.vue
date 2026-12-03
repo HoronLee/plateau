@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Profile, SocialLink } from '@plateau/api/plateau/blog/profile/v1'
-import { ProfileUpdateFields } from '@plateau/api/plateau/blog/profile/v1/profile.crud'
+import type { Profile, SocialLink } from '@plateau/api/plateau/blog/v1'
+import { ProfileUpdateFields } from '@plateau/api/plateau/blog/v1/profile.crud'
 import { buildUpdatePatch } from '@servora/plateau-utils/crud'
 import { resolveBlogApiError } from '~/utils/errors'
 

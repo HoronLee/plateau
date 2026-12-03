@@ -6,9 +6,7 @@ import (
 	"strings"
 	"time"
 
-	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
-	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
@@ -27,15 +25,15 @@ type PublicSiteStats struct {
 
 // SiteRepo manages global blog instance configuration and aggregate site counts.
 type SiteRepo interface {
-	GetSite(ctx context.Context, siteID string) (*blogsitev1.Site, error)
-	UpdateSite(ctx context.Context, siteID string, prepared corecrud.PreparedUpdate[*blogsitev1.Site], newETag string) (*blogsitev1.Site, error)
+	GetSite(ctx context.Context, siteID string) (*blogv1.Site, error)
+	UpdateSite(ctx context.Context, siteID string, prepared corecrud.PreparedUpdate[*blogv1.Site], newETag string) (*blogv1.Site, error)
 	CountPublicStats(ctx context.Context) (PublicSiteStats, error)
 }
 
 // RoleRepo manages direct OpenFGA relations on the blog instance and individual owned resources.
 type RoleRepo interface {
-	ListDirectSiteRoles(ctx context.Context, siteID string) (map[string]blogauthv1.BlogRole, error)
-	SetDirectSiteRole(ctx context.Context, siteID, userID string, role blogauthv1.BlogRole) error
+	ListDirectSiteRoles(ctx context.Context, siteID string) (map[string]blogv1.BlogRole, error)
+	SetDirectSiteRole(ctx context.Context, siteID, userID string, role blogv1.BlogRole) error
 	BindPostOwner(ctx context.Context, siteID, postID, ownerUserID string) error
 	UnbindPost(ctx context.Context, siteID, postID, ownerUserID string) error
 	BindAttachmentOwner(ctx context.Context, siteID, attachmentID, ownerUserID string) error
@@ -56,7 +54,6 @@ type SiteUsecase struct {
 
 // NewSiteUsecase constructs SiteUsecase.
 func NewSiteUsecase(
-	cfg *blogconf.Blog,
 	siteRepo SiteRepo,
 	profiles ProfileRepo,
 	roles RoleRepo,
@@ -66,7 +63,7 @@ func NewSiteUsecase(
 		return nil, fmt.Errorf("blog site usecase: dependency is nil")
 	}
 	return &SiteUsecase{
-		siteID:     resolveSiteID(cfg),
+		siteID:     DefaultSiteID,
 		siteRepo:   siteRepo,
 		profiles:   profiles,
 		roles:      roles,
@@ -79,26 +76,26 @@ func (uc *SiteUsecase) DefaultSiteID() string {
 	return uc.siteID
 }
 
-func (uc *SiteUsecase) validateTargetSite(name blogsitev1.SiteName) error {
+func (uc *SiteUsecase) validateTargetSite(name blogv1.SiteName) error {
 	if name.Site != uc.siteID {
 		return ErrNotFound
 	}
 	return nil
 }
 
-func (uc *SiteUsecase) GetSite(ctx context.Context, name blogsitev1.SiteName) (*blogsitev1.Site, error) {
+func (uc *SiteUsecase) GetSite(ctx context.Context, name blogv1.SiteName) (*blogv1.Site, error) {
 	if err := uc.validateTargetSite(name); err != nil {
 		return nil, err
 	}
 	return uc.siteRepo.GetSite(ctx, uc.siteID)
 }
 
-func (uc *SiteUsecase) UpdateSite(ctx context.Context, name blogsitev1.SiteName, prepared corecrud.PreparedUpdate[*blogsitev1.Site]) (*blogsitev1.Site, error) {
+func (uc *SiteUsecase) UpdateSite(ctx context.Context, name blogv1.SiteName, prepared corecrud.PreparedUpdate[*blogv1.Site]) (*blogv1.Site, error) {
 	if err := uc.validateTargetSite(name); err != nil {
 		return nil, err
 	}
 	res := prepared.Resource()
-	if prepared.Has(blogsitev1.SiteUpdateFields.Title) {
+	if prepared.Has(blogv1.SiteUpdateFields.Title) {
 		title := strings.TrimSpace(res.GetTitle())
 		if title == "" {
 			return nil, fmt.Errorf("%w: site title cannot be empty", ErrInvalidArgument)
@@ -111,7 +108,7 @@ func (uc *SiteUsecase) UpdateSite(ctx context.Context, name blogsitev1.SiteName,
 	return uc.siteRepo.UpdateSite(ctx, uc.siteID, prepared, newETag)
 }
 
-func (uc *SiteUsecase) GetPublicSite(ctx context.Context) (*blogsitev1.GetPublicSiteResponse, error) {
+func (uc *SiteUsecase) GetPublicSite(ctx context.Context) (*blogv1.GetPublicSiteResponse, error) {
 	site, err := uc.siteRepo.GetSite(ctx, uc.siteID)
 	if err != nil {
 		return nil, err
@@ -120,7 +117,7 @@ func (uc *SiteUsecase) GetPublicSite(ctx context.Context) (*blogsitev1.GetPublic
 	if err != nil {
 		return nil, err
 	}
-	resp := &blogsitev1.GetPublicSiteResponse{
+	resp := &blogv1.GetPublicSiteResponse{
 		Site:               site,
 		PublishedPostCount: stats.Posts,
 		CategoryCount:      stats.Categories,
@@ -140,7 +137,7 @@ func (uc *SiteUsecase) GetPublicSite(ctx context.Context) (*blogsitev1.GetPublic
 	return resp, nil
 }
 
-func (uc *SiteUsecase) ListSiteUsers(ctx context.Context) ([]*blogsitev1.SiteUser, error) {
+func (uc *SiteUsecase) ListSiteUsers(ctx context.Context) ([]*blogv1.SiteUser, error) {
 	users, err := uc.profiles.ListAllSiteProfiles(ctx)
 	if err != nil {
 		return nil, err
@@ -154,15 +151,15 @@ func (uc *SiteUsecase) ListSiteUsers(ctx context.Context) ([]*blogsitev1.SiteUse
 		if r, ok := roleMap[uid]; ok {
 			u.Role = r
 		} else {
-			u.Role = blogauthv1.BlogRole_BLOG_ROLE_READER
+			u.Role = blogv1.BlogRole_BLOG_ROLE_READER
 		}
-		if u.Role != blogauthv1.BlogRole_BLOG_ROLE_ADMIN && uid != "" {
+		if u.Role != blogv1.BlogRole_BLOG_ROLE_ADMIN && uid != "" {
 			isAdmin, err := checkIsSiteAdmin(ctx, uc.authorizer, security.Actor{Type: security.ActorTypeHuman, ID: uid}, uc.siteID)
 			if err != nil {
 				return nil, err
 			}
 			if isAdmin {
-				u.Role = blogauthv1.BlogRole_BLOG_ROLE_ADMIN
+				u.Role = blogv1.BlogRole_BLOG_ROLE_ADMIN
 				u.InheritedAdmin = true
 			}
 		}
@@ -170,12 +167,12 @@ func (uc *SiteUsecase) ListSiteUsers(ctx context.Context) ([]*blogsitev1.SiteUse
 	return users, nil
 }
 
-func (uc *SiteUsecase) UpdateSiteUserRole(ctx context.Context, actor security.Actor, targetUserID string, role blogauthv1.BlogRole) (*blogsitev1.SiteUser, error) {
+func (uc *SiteUsecase) UpdateSiteUserRole(ctx context.Context, actor security.Actor, targetUserID string, role blogv1.BlogRole) (*blogv1.SiteUser, error) {
 	targetID := strings.TrimSpace(targetUserID)
 	if targetID == "" {
 		return nil, fmt.Errorf("%w: user_id is required", ErrInvalidArgument)
 	}
-	if actor.ID == targetID && role != blogauthv1.BlogRole_BLOG_ROLE_ADMIN {
+	if actor.ID == targetID && role != blogv1.BlogRole_BLOG_ROLE_ADMIN {
 		return nil, ErrSelfDemotionForbidden
 	}
 
@@ -183,7 +180,7 @@ func (uc *SiteUsecase) UpdateSiteUserRole(ctx context.Context, actor security.Ac
 	if err != nil {
 		return nil, err
 	}
-	var target *blogsitev1.SiteUser
+	var target *blogv1.SiteUser
 	for _, u := range users {
 		if u.GetProfile().GetUserId() == targetID {
 			target = u

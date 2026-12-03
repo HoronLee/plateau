@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -116,7 +116,7 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 	targetName := identityv1.NewIdentityProviderName("google")
 	adminCtx := t.Context()
 
-	listResp, err := uc.ListIdentityProviders(adminCtx, &adminidpv1.ListIdentityProvidersRequest{
+	listResp, err := uc.ListIdentityProviders(adminCtx, &adminv1.ListIdentityProvidersRequest{
 		PageSize:     20,
 		PageToken:    "cursor-1",
 		Filter:       `status = "IDENTITY_PROVIDER_STATUS_ACTIVE"`,
@@ -143,7 +143,7 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 		t.Fatalf("GetIdentityProvider got=%+v req=%+v err=%v", got, repo.lastGet, err)
 	}
 
-	created, err := uc.CreateIdentityProvider(adminCtx, &adminidpv1.CreateIdentityProviderRequest{
+	created, err := uc.CreateIdentityProvider(adminCtx, &adminv1.CreateIdentityProviderRequest{
 		IdentityProviderId: "google",
 		IdentityProvider: &identityv1.IdentityProvider{
 			DisplayName:  proto.String("Google"),

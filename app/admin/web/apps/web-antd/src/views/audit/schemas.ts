@@ -1,13 +1,13 @@
-import type { ListEventsRequest } from '@plateau/api/plateau/admin/audit/v1';
-import type { Event } from '@plateau/api/plateau/audit/event/v1';
+import type { ListEventsRequest } from '@plateau/api/plateau/admin/v1';
+import type { Event } from '@plateau/api/plateau/audit/v1';
 import type { AuditCategory } from '@plateau/api/plateau/security/audit/v1';
 import type { Dayjs } from 'dayjs';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
-import { EventName } from '@plateau/api/plateau/audit/event/v1/event.crud';
-import { UserName } from '@plateau/api/plateau/identity/v1/user_service.crud';
+import { EventName } from '@plateau/api/plateau/audit/v1/event.crud';
+import { UserName } from '@plateau/api/plateau/identity/v1/user.crud';
 import dayjs from 'dayjs';
 
 export const BASELINE_AUDIT_SERVICES = [
@@ -672,7 +672,7 @@ export function getAuditSearchFormSchema(options: {
       component: 'Input',
       componentProps: {
         allowClear: true,
-        placeholder: '如 /plateau.admin.user.v1.UserService/DisableUser',
+        placeholder: '如 /plateau.admin.v1.UserService/DisableUser',
       },
       defaultValue: initialValues.operation ?? '',
       fieldName: 'operation',

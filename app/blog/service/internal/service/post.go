@@ -5,18 +5,18 @@ import (
 	"errors"
 	"fmt"
 
-	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// PostService adapts plateau.blog.post.v1.PostServiceServer to biz.PostUsecase.
+// PostService adapts plateau.blog.v1.PostServiceServer to biz.PostUsecase.
 type PostService struct {
-	blogpostv1.UnimplementedPostServiceServer
+	blogv1.UnimplementedPostServiceServer
 	uc   *biz.PostUsecase
-	plan *corecrud.ResourcePlan[*blogpostv1.Post]
+	plan *corecrud.ResourcePlan[*blogv1.Post]
 }
 
 // NewPostService constructs PostService.
@@ -26,11 +26,11 @@ func NewPostService(uc *biz.PostUsecase) (*PostService, error) {
 	}
 	return &PostService{
 		uc:   uc,
-		plan: corecrud.MustBuildResourcePlan[*blogpostv1.Post](blogpostv1.PostCRUDDescriptor()),
+		plan: corecrud.MustBuildResourcePlan[*blogv1.Post](blogv1.PostCRUDDescriptor()),
 	}, nil
 }
 
-func (s *PostService) CreatePost(ctx context.Context, req *blogpostv1.CreatePostRequest) (*blogpostv1.Post, error) {
+func (s *PostService) CreatePost(ctx context.Context, req *blogv1.CreatePostRequest) (*blogv1.Post, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
@@ -42,7 +42,7 @@ func (s *PostService) CreatePost(ctx context.Context, req *blogpostv1.CreatePost
 	if err != nil {
 		return nil, err
 	}
-	name := blogpostv1.NewPostName(postID)
+	name := blogv1.NewPostName(postID)
 	if err := name.Validate(); err != nil {
 		return nil, err
 	}
@@ -57,12 +57,12 @@ func (s *PostService) CreatePost(ctx context.Context, req *blogpostv1.CreatePost
 	return s.plan.ToResponse(created)
 }
 
-func (s *PostService) GetPost(ctx context.Context, req *blogpostv1.GetPostRequest) (*blogpostv1.Post, error) {
+func (s *PostService) GetPost(ctx context.Context, req *blogv1.GetPostRequest) (*blogv1.Post, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	name, err := blogpostv1.ParsePostName(req.GetName())
+	name, err := blogv1.ParsePostName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +73,7 @@ func (s *PostService) GetPost(ctx context.Context, req *blogpostv1.GetPostReques
 	return s.plan.ToResponse(res)
 }
 
-func (s *PostService) ListPosts(ctx context.Context, req *blogpostv1.ListPostsRequest) (*blogpostv1.ListPostsResponse, error) {
+func (s *PostService) ListPosts(ctx context.Context, req *blogv1.ListPostsRequest) (*blogv1.ListPostsResponse, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
@@ -97,14 +97,14 @@ func (s *PostService) ListPosts(ctx context.Context, req *blogpostv1.ListPostsRe
 	if err != nil {
 		return nil, err
 	}
-	return &blogpostv1.ListPostsResponse{
+	return &blogv1.ListPostsResponse{
 		Posts:         items,
 		NextPageToken: result.NextPageToken(),
 		TotalSize:     result.TotalSizePtr(),
 	}, nil
 }
 
-func (s *PostService) UpdatePost(ctx context.Context, req *blogpostv1.UpdatePostRequest) (*blogpostv1.Post, error) {
+func (s *PostService) UpdatePost(ctx context.Context, req *blogv1.UpdatePostRequest) (*blogv1.Post, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
@@ -112,7 +112,7 @@ func (s *PostService) UpdatePost(ctx context.Context, req *blogpostv1.UpdatePost
 	if req.GetPost() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "post is required")
 	}
-	name, err := blogpostv1.ParsePostName(req.GetPost().GetName())
+	name, err := blogv1.ParsePostName(req.GetPost().GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -127,12 +127,12 @@ func (s *PostService) UpdatePost(ctx context.Context, req *blogpostv1.UpdatePost
 	return s.plan.ToResponse(updated)
 }
 
-func (s *PostService) PublishPost(ctx context.Context, req *blogpostv1.PublishPostRequest) (*blogpostv1.Post, error) {
+func (s *PostService) PublishPost(ctx context.Context, req *blogv1.PublishPostRequest) (*blogv1.Post, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	name, err := blogpostv1.ParsePostName(req.GetName())
+	name, err := blogv1.ParsePostName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -143,12 +143,12 @@ func (s *PostService) PublishPost(ctx context.Context, req *blogpostv1.PublishPo
 	return s.plan.ToResponse(res)
 }
 
-func (s *PostService) ArchivePost(ctx context.Context, req *blogpostv1.ArchivePostRequest) (*blogpostv1.Post, error) {
+func (s *PostService) ArchivePost(ctx context.Context, req *blogv1.ArchivePostRequest) (*blogv1.Post, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	name, err := blogpostv1.ParsePostName(req.GetName())
+	name, err := blogv1.ParsePostName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -159,12 +159,12 @@ func (s *PostService) ArchivePost(ctx context.Context, req *blogpostv1.ArchivePo
 	return s.plan.ToResponse(res)
 }
 
-func (s *PostService) DeletePost(ctx context.Context, req *blogpostv1.DeletePostRequest) (*emptypb.Empty, error) {
+func (s *PostService) DeletePost(ctx context.Context, req *blogv1.DeletePostRequest) (*emptypb.Empty, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	name, err := blogpostv1.ParsePostName(req.GetName())
+	name, err := blogv1.ParsePostName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -174,15 +174,15 @@ func (s *PostService) DeletePost(ctx context.Context, req *blogpostv1.DeletePost
 	return &emptypb.Empty{}, nil
 }
 
-func (s *PostService) RebuildPostIndex(ctx context.Context, _ *blogpostv1.RebuildPostIndexRequest) (*blogpostv1.RebuildPostIndexResponse, error) {
+func (s *PostService) RebuildPostIndex(ctx context.Context, _ *blogv1.RebuildPostIndexRequest) (*blogv1.RebuildPostIndexResponse, error) {
 	count, err := s.uc.RebuildPostIndex(ctx)
 	if err != nil {
 		return nil, postError(ctx, err)
 	}
-	return &blogpostv1.RebuildPostIndexResponse{IndexedCount: count}, nil
+	return &blogv1.RebuildPostIndexResponse{IndexedCount: count}, nil
 }
 
-func (s *PostService) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) (*blogpostv1.ListPublicPostsResponse, error) {
+func (s *PostService) ListPublicPosts(ctx context.Context, req *blogv1.ListPublicPostsRequest) (*blogv1.ListPublicPostsResponse, error) {
 	res, err := s.uc.ListPublicPosts(ctx, req)
 	if err != nil {
 		return nil, postError(ctx, err)
@@ -190,7 +190,7 @@ func (s *PostService) ListPublicPosts(ctx context.Context, req *blogpostv1.ListP
 	return res, nil
 }
 
-func (s *PostService) GetPublicPost(ctx context.Context, req *blogpostv1.GetPublicPostRequest) (*blogpostv1.GetPublicPostResponse, error) {
+func (s *PostService) GetPublicPost(ctx context.Context, req *blogv1.GetPublicPostRequest) (*blogv1.GetPublicPostResponse, error) {
 	res, err := s.uc.GetPublicPost(ctx, req.GetSlug())
 	if err != nil {
 		return nil, postError(ctx, err)
@@ -203,7 +203,7 @@ func (s *PostService) GetPublicPost(ctx context.Context, req *blogpostv1.GetPubl
 	return res, nil
 }
 
-func (s *PostService) ListArchives(ctx context.Context, req *blogpostv1.ListArchivesRequest) (*blogpostv1.ListArchivesResponse, error) {
+func (s *PostService) ListArchives(ctx context.Context, req *blogv1.ListArchivesRequest) (*blogv1.ListArchivesResponse, error) {
 	res, err := s.uc.ListArchives(ctx, req)
 	if err != nil {
 		return nil, postError(ctx, err)
@@ -211,7 +211,7 @@ func (s *PostService) ListArchives(ctx context.Context, req *blogpostv1.ListArch
 	return res, nil
 }
 
-func (s *PostService) SearchPublicPosts(ctx context.Context, req *blogpostv1.SearchPublicPostsRequest) (*blogpostv1.SearchPublicPostsResponse, error) {
+func (s *PostService) SearchPublicPosts(ctx context.Context, req *blogv1.SearchPublicPostsRequest) (*blogv1.SearchPublicPostsResponse, error) {
 	res, err := s.uc.SearchPublicPosts(ctx, req.GetQuery(), req.GetLimit(), req.GetCategorySlug(), req.GetTagSlug())
 	if err != nil {
 		return nil, postError(ctx, err)
@@ -222,19 +222,19 @@ func (s *PostService) SearchPublicPosts(ctx context.Context, req *blogpostv1.Sea
 func postError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, biz.ErrNotFound):
-		return blogpostv1.ErrorPostErrorReasonNotFound("post not found").WithCause(err)
+		return blogv1.ErrorPostErrorReasonNotFound("post not found").WithCause(err)
 	case errors.Is(err, biz.ErrCategoryNotFound):
-		return blogpostv1.ErrorPostErrorReasonCategoryNotFound("category not found").WithCause(err)
+		return blogv1.ErrorPostErrorReasonCategoryNotFound("category not found").WithCause(err)
 	case errors.Is(err, biz.ErrTagNotFound):
-		return blogpostv1.ErrorPostErrorReasonTagNotFound("tag not found").WithCause(err)
+		return blogv1.ErrorPostErrorReasonTagNotFound("tag not found").WithCause(err)
 	case errors.Is(err, biz.ErrSlugAlreadyExists):
-		return blogpostv1.ErrorPostErrorReasonSlugAlreadyExists("post slug already exists").WithCause(err)
+		return blogv1.ErrorPostErrorReasonSlugAlreadyExists("post slug already exists").WithCause(err)
 	case errors.Is(err, biz.ErrInvalidState):
-		return blogpostv1.ErrorPostErrorReasonInvalidState("invalid post state transition").WithCause(err)
+		return blogv1.ErrorPostErrorReasonInvalidState("invalid post state transition").WithCause(err)
 	case errors.Is(err, biz.ErrEtagMismatch):
-		return blogpostv1.ErrorPostErrorReasonEtagMismatch("post was modified concurrently; refresh and retry").WithCause(err)
+		return blogv1.ErrorPostErrorReasonEtagMismatch("post was modified concurrently; refresh and retry").WithCause(err)
 	case errors.Is(err, biz.ErrDownstreamUnavailable):
-		return blogpostv1.ErrorPostErrorReasonDownstreamUnavailable("downstream dependency is unavailable").WithCause(err)
+		return blogv1.ErrorPostErrorReasonDownstreamUnavailable("downstream dependency is unavailable").WithCause(err)
 	default:
 		return localServiceError(ctx, err)
 	}

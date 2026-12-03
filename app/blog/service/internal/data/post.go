@@ -7,10 +7,7 @@ import (
 	"slices"
 	"time"
 
-	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
-	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
-	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
-	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
@@ -28,9 +25,9 @@ import (
 type postRepo struct {
 	ent        *entmodel.Client
 	listFields *entcrud.ListFields[*entmodel.Post]
-	mapper     *crudmapper.ResourceMapper[*blogpostv1.Post, entmodel.Post]
-	catMapper  *crudmapper.ResourceMapper[*blogcategoryv1.Category, entmodel.Category]
-	tagMapper  *crudmapper.ResourceMapper[*blogtagv1.Tag, entmodel.Tag]
+	mapper     *crudmapper.ResourceMapper[*blogv1.Post, entmodel.Post]
+	catMapper  *crudmapper.ResourceMapper[*blogv1.Category, entmodel.Category]
+	tagMapper  *crudmapper.ResourceMapper[*blogv1.Tag, entmodel.Tag]
 	clear      *entcrud.ClearHelper
 }
 
@@ -41,30 +38,30 @@ func NewPostRepo(data *Data) (biz.PostRepo, error) {
 	}
 	listFields, err := entcrud.NewListFields[*entmodel.Post](
 		entcrud.Columns(post.ValidColumn),
-		entcrud.Bind(blogpostv1.PostFields.PostId, post.FieldID).Filter().Order(),
-		entcrud.Bind(blogpostv1.PostFields.Slug, post.FieldSlug).Filter().Order(),
-		entcrud.Bind(blogpostv1.PostFields.Title, post.FieldTitle).Filter().Order(),
-		entcrud.Bind(blogpostv1.PostFields.Pinned, post.FieldPinned).Filter().Order(),
+		entcrud.Bind(blogv1.PostFields.PostId, post.FieldID).Filter().Order(),
+		entcrud.Bind(blogv1.PostFields.Slug, post.FieldSlug).Filter().Order(),
+		entcrud.Bind(blogv1.PostFields.Title, post.FieldTitle).Filter().Order(),
+		entcrud.Bind(blogv1.PostFields.Pinned, post.FieldPinned).Filter().Order(),
 		entcrud.WithEnum(
-			entcrud.Bind(blogpostv1.PostFields.Status, post.FieldStatus).Filter().Order(),
+			entcrud.Bind(blogv1.PostFields.Status, post.FieldStatus).Filter().Order(),
 			biz.PostStatusToStorage,
 			biz.PostStatusFromStorage,
 		),
-		entcrud.Bind(blogpostv1.PostFields.PublishTime, post.FieldPublishTime).Filter().Order().Nullable(),
-		entcrud.Bind(blogpostv1.PostFields.CreateTime, post.FieldCreateTime).Filter().Order(),
-		entcrud.Bind(blogpostv1.PostFields.UpdateTime, post.FieldUpdateTime).Filter().Order(),
-		entcrud.DefaultOrder(blogpostv1.PostFields.UpdateTime, corecrud.OrderDescending),
+		entcrud.Bind(blogv1.PostFields.PublishTime, post.FieldPublishTime).Filter().Order().Nullable(),
+		entcrud.Bind(blogv1.PostFields.CreateTime, post.FieldCreateTime).Filter().Order(),
+		entcrud.Bind(blogv1.PostFields.UpdateTime, post.FieldUpdateTime).Filter().Order(),
+		entcrud.DefaultOrder(blogv1.PostFields.UpdateTime, corecrud.OrderDescending),
 		entcrud.CursorKey[string](post.FieldID, corecrud.OrderAscending),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Post ListFields: %w", err)
 	}
-	mapper, err := crudmapper.NewResourceMapper[*blogpostv1.Post, entmodel.Post](
+	mapper, err := crudmapper.NewResourceMapper[*blogv1.Post, entmodel.Post](
 		crudmapper.WithEnum(biz.PostStatusFromStorage),
-		crudmapper.WithFieldMapping("ID", blogpostv1.PostFields.PostId),
-		crudmapper.WithFieldMapping("CoverURI", blogpostv1.PostFields.CoverUri),
+		crudmapper.WithFieldMapping("ID", blogv1.PostFields.PostId),
+		crudmapper.WithFieldMapping("CoverURI", blogv1.PostFields.CoverUri),
 		crudmapper.WithResourceName(func(po *entmodel.Post) (string, error) {
-			return blogpostv1.NewPostName(po.ID).Format()
+			return blogv1.NewPostName(po.ID).Format()
 		}),
 	)
 	if err != nil {
@@ -79,11 +76,11 @@ func NewPostRepo(data *Data) (biz.PostRepo, error) {
 		return nil, err
 	}
 	clearHelper, err := entcrud.NewClearHelper(
-		entcrud.RenameClear(blogpostv1.PostUpdateFields.CoverUri, post.FieldCoverURI),
-		entcrud.RenameClear(blogpostv1.PostUpdateFields.Category, post.FieldCategoryID),
-		entcrud.ClearValue(blogpostv1.PostUpdateFields.Summary, ""),
-		entcrud.ClearValue(blogpostv1.PostUpdateFields.ContentMarkdown, ""),
-		entcrud.ClearValue(blogpostv1.PostUpdateFields.Pinned, false),
+		entcrud.RenameClear(blogv1.PostUpdateFields.CoverUri, post.FieldCoverURI),
+		entcrud.RenameClear(blogv1.PostUpdateFields.Category, post.FieldCategoryID),
+		entcrud.ClearValue(blogv1.PostUpdateFields.Summary, ""),
+		entcrud.ClearValue(blogv1.PostUpdateFields.ContentMarkdown, ""),
+		entcrud.ClearValue(blogv1.PostUpdateFields.Pinned, false),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Post ClearHelper: %w", err)
@@ -99,16 +96,16 @@ func NewPostRepo(data *Data) (biz.PostRepo, error) {
 }
 
 type postRelationMaps struct {
-	categories map[string]*blogcategoryv1.Category
-	tagsByPost map[string][]*blogtagv1.Tag
-	authors    map[string]*blogprofilev1.Author
+	categories map[string]*blogv1.Category
+	tagsByPost map[string][]*blogv1.Tag
+	authors    map[string]*blogv1.Author
 }
 
 func (r *postRepo) loadPostRelations(ctx context.Context, rows []*entmodel.Post) (*postRelationMaps, error) {
 	maps := &postRelationMaps{
-		categories: make(map[string]*blogcategoryv1.Category),
-		tagsByPost: make(map[string][]*blogtagv1.Tag),
-		authors:    make(map[string]*blogprofilev1.Author),
+		categories: make(map[string]*blogv1.Category),
+		tagsByPost: make(map[string][]*blogv1.Tag),
+		authors:    make(map[string]*blogv1.Author),
 	}
 	if len(rows) == 0 {
 		return maps, nil
@@ -159,7 +156,7 @@ func (r *postRepo) loadPostRelations(ctx context.Context, rows []*entmodel.Post)
 		if err != nil {
 			return nil, err
 		}
-		tagByID := make(map[string]*blogtagv1.Tag, len(tagRows))
+		tagByID := make(map[string]*blogv1.Tag, len(tagRows))
 		for _, t := range tagRows {
 			tagByID[t.ID] = r.tagMapper.ToDTO(t)
 		}
@@ -183,10 +180,10 @@ func (r *postRepo) loadPostRelations(ctx context.Context, rows []*entmodel.Post)
 	return maps, nil
 }
 
-func (r *postRepo) projectPost(row *entmodel.Post, rel *postRelationMaps) *blogpostv1.Post {
+func (r *postRepo) projectPost(row *entmodel.Post, rel *postRelationMaps) *blogv1.Post {
 	dto := r.mapper.ToDTO(row)
 	if row.CategoryID != nil && *row.CategoryID != "" {
-		catName := blogcategoryv1.NewCategoryName(*row.CategoryID).MustFormat()
+		catName := blogv1.NewCategoryName(*row.CategoryID).MustFormat()
 		dto.Category = &catName
 		dto.CategoryDetail = rel.categories[*row.CategoryID]
 	}
@@ -202,12 +199,12 @@ func (r *postRepo) projectPost(row *entmodel.Post, rel *postRelationMaps) *blogp
 	return dto
 }
 
-func projectPostSummary(row *entmodel.Post, rel *postRelationMaps) *blogpostv1.PostSummary {
+func projectPostSummary(row *entmodel.Post, rel *postRelationMaps) *blogv1.PostSummary {
 	cover := ""
 	if row.CoverURI != nil {
 		cover = *row.CoverURI
 	}
-	sum := &blogpostv1.PostSummary{
+	sum := &blogv1.PostSummary{
 		PostId:             row.ID,
 		Slug:               row.Slug,
 		Title:              row.Title,
@@ -313,7 +310,7 @@ func ensureActivePostSlugUnique(ctx context.Context, tx *entmodel.Tx, slug, excl
 	return nil
 }
 
-func (r *postRepo) loadPostWithSearchDoc(ctx context.Context, id string) (*blogpostv1.Post, *biz.SearchPostDoc, error) {
+func (r *postRepo) loadPostWithSearchDoc(ctx context.Context, id string) (*blogv1.Post, *biz.SearchPostDoc, error) {
 	row, err := r.ent.Post.Query().Where(post.IDEQ(id), post.DeleteTimeIsNil()).Only(ctx)
 	if err != nil {
 		return nil, nil, err
@@ -330,7 +327,7 @@ func (r *postRepo) loadPostWithSearchDoc(ctx context.Context, id string) (*blogp
 	return r.projectPost(row, rel), searchDoc, nil
 }
 
-func (r *postRepo) CreatePost(ctx context.Context, params biz.PostCreateParams) (*blogpostv1.Post, error) {
+func (r *postRepo) CreatePost(ctx context.Context, params biz.PostCreateParams) (*blogv1.Post, error) {
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		if err := ensureActivePostSlugUnique(ctx, tx, params.Slug, ""); err != nil {
 			return err
@@ -368,7 +365,7 @@ func (r *postRepo) CreatePost(ctx context.Context, params biz.PostCreateParams) 
 	return dto, err
 }
 
-func (r *postRepo) GetPost(ctx context.Context, id string) (*blogpostv1.Post, string, error) {
+func (r *postRepo) GetPost(ctx context.Context, id string) (*blogv1.Post, string, error) {
 	row, err := r.ent.Post.Query().Where(post.IDEQ(id), post.DeleteTimeIsNil()).Only(ctx)
 	if err != nil {
 		if entmodel.IsNotFound(err) {
@@ -383,7 +380,7 @@ func (r *postRepo) GetPost(ctx context.Context, id string) (*blogpostv1.Post, st
 	return r.projectPost(row, rel), row.OwnerID, nil
 }
 
-func (r *postRepo) ListPosts(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogpostv1.Post], error) {
+func (r *postRepo) ListPosts(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogv1.Post], error) {
 	q := r.ent.Post.Query()
 	scope := []byte("blog.posts.v1:all")
 	if ownerFilter != "" {
@@ -392,13 +389,13 @@ func (r *postRepo) ListPosts(ctx context.Context, query corecrud.ListQuery, owne
 	}
 	result, err := entcrud.List(ctx, q, query, r.listFields, scope)
 	if err != nil {
-		return corecrud.ListResult[*blogpostv1.Post]{}, err
+		return corecrud.ListResult[*blogv1.Post]{}, err
 	}
 	rel, err := r.loadPostRelations(ctx, result.Items())
 	if err != nil {
-		return corecrud.ListResult[*blogpostv1.Post]{}, err
+		return corecrud.ListResult[*blogv1.Post]{}, err
 	}
-	items := make([]*blogpostv1.Post, 0, len(result.Items()))
+	items := make([]*blogv1.Post, 0, len(result.Items()))
 	for _, row := range result.Items() {
 		items = append(items, r.projectPost(row, rel))
 	}
@@ -408,7 +405,7 @@ func (r *postRepo) ListPosts(ctx context.Context, query corecrud.ListQuery, owne
 func (r *postRepo) UpdatePost(
 	ctx context.Context,
 	id string,
-	prepared corecrud.PreparedUpdate[*blogpostv1.Post],
+	prepared corecrud.PreparedUpdate[*blogv1.Post],
 	slugOverride string,
 	categoryID *string,
 	setCategory bool,
@@ -416,7 +413,7 @@ func (r *postRepo) UpdatePost(
 	setTags bool,
 	isAdmin bool,
 	newETag string,
-) (*blogpostv1.Post, *biz.SearchPostDoc, error) {
+) (*blogv1.Post, *biz.SearchPostDoc, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
 	expectedETag := prepared.Etag()
@@ -447,7 +444,7 @@ func (r *postRepo) UpdatePost(
 
 		for _, path := range mask.GetPaths() {
 			switch path {
-			case blogpostv1.PostFields.Slug.String():
+			case blogv1.PostFields.Slug.String():
 				if slugOverride != "" && slugOverride != current.Slug {
 					if err := ensureActivePostSlugUnique(ctx, tx, slugOverride, id); err != nil {
 						return err
@@ -458,24 +455,24 @@ func (r *postRepo) UpdatePost(
 						builder.SetPreviousSlugs(prev)
 					}
 				}
-			case blogpostv1.PostFields.Title.String():
+			case blogv1.PostFields.Title.String():
 				if res.Title != nil {
 					builder.SetTitle(res.GetTitle())
 				}
-			case blogpostv1.PostFields.Summary.String():
+			case blogv1.PostFields.Summary.String():
 				explicitSummary = res.GetSummary()
 				recomputeMeta = true
-			case blogpostv1.PostFields.CoverUri.String():
+			case blogv1.PostFields.CoverUri.String():
 				if res.CoverUri != nil && res.GetCoverUri() != "" {
 					builder.SetCoverURI(res.GetCoverUri())
 				} else {
 					builder.ClearCoverURI()
 				}
-			case blogpostv1.PostFields.ContentMarkdown.String():
+			case blogv1.PostFields.ContentMarkdown.String():
 				markdown = res.GetContentMarkdown()
 				builder.SetContentMarkdown(markdown)
 				recomputeMeta = true
-			case blogpostv1.PostFields.Pinned.String():
+			case blogv1.PostFields.Pinned.String():
 				if isAdmin && res.Pinned != nil {
 					builder.SetPinned(res.GetPinned())
 				}
@@ -513,7 +510,7 @@ func (r *postRepo) UpdatePost(
 	return r.loadPostWithSearchDoc(ctx, id)
 }
 
-func (r *postRepo) TransitionStatus(ctx context.Context, id, targetStatus, expectedETag, newETag string) (*blogpostv1.Post, *biz.SearchPostDoc, error) {
+func (r *postRepo) TransitionStatus(ctx context.Context, id, targetStatus, expectedETag, newETag string) (*blogv1.Post, *biz.SearchPostDoc, error) {
 	now := time.Now()
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		current, err := tx.Post.Query().Where(post.IDEQ(id), post.DeleteTimeIsNil()).Only(ctx)
@@ -631,7 +628,7 @@ func publicPostSortOrders(sortBy string, ascending bool) (byUpdated bool, orders
 	return byUpdated, []post.OrderOption{entmodel.Desc(primary), entmodel.Desc(post.FieldCreateTime)}
 }
 
-func (r *postRepo) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) (*blogpostv1.ListPublicPostsResponse, error) {
+func (r *postRepo) ListPublicPosts(ctx context.Context, req *blogv1.ListPublicPostsRequest) (*blogv1.ListPublicPostsResponse, error) {
 	page := max(req.GetPage(), 1)
 	pageSize := req.GetPageSize()
 	if pageSize <= 0 {
@@ -640,7 +637,7 @@ func (r *postRepo) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPubl
 		pageSize = 50
 	}
 
-	resp := &blogpostv1.ListPublicPostsResponse{
+	resp := &blogv1.ListPublicPostsResponse{
 		Page:     page,
 		PageSize: pageSize,
 	}
@@ -697,12 +694,12 @@ func (r *postRepo) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPubl
 	if err != nil {
 		return nil, err
 	}
-	resp.Posts = make([]*blogpostv1.PostSummary, 0, len(rows))
+	resp.Posts = make([]*blogv1.PostSummary, 0, len(rows))
 	for _, row := range rows {
 		resp.Posts = append(resp.Posts, projectPostSummary(row, rel))
 	}
 	if len(pinnedRows) > 0 {
-		resp.PinnedPosts = make([]*blogpostv1.PostSummary, 0, len(pinnedRows))
+		resp.PinnedPosts = make([]*blogv1.PostSummary, 0, len(pinnedRows))
 		for _, row := range pinnedRows {
 			resp.PinnedPosts = append(resp.PinnedPosts, projectPostSummary(row, rel))
 		}
@@ -710,7 +707,7 @@ func (r *postRepo) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPubl
 	return resp, nil
 }
 
-func (r *postRepo) GetPublicPostBySlug(ctx context.Context, slug string) (*blogpostv1.GetPublicPostResponse, error) {
+func (r *postRepo) GetPublicPostBySlug(ctx context.Context, slug string) (*blogv1.GetPublicPostResponse, error) {
 	redirected := false
 	row, err := r.ent.Post.Query().
 		Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil(), post.SlugEQ(slug)).
@@ -742,7 +739,7 @@ func (r *postRepo) GetPublicPostBySlug(ctx context.Context, slug string) (*blogp
 		return nil, err
 	}
 
-	resp := &blogpostv1.GetPublicPostResponse{
+	resp := &blogv1.GetPublicPostResponse{
 		Post:       r.projectPost(row, rel),
 		Redirected: redirected,
 	}
@@ -761,7 +758,7 @@ func (r *postRepo) GetPublicPostBySlug(ctx context.Context, slug string) (*blogp
 		).
 		Order(entmodel.Desc(post.FieldPublishTime)).
 		First(ctx); err == nil {
-		resp.PreviousPost = &blogpostv1.AdjacentPost{Slug: prevRow.Slug, Title: prevRow.Title}
+		resp.PreviousPost = &blogv1.AdjacentPost{Slug: prevRow.Slug, Title: prevRow.Title}
 	}
 	if nextRow, err := r.ent.Post.Query().
 		Where(
@@ -772,20 +769,20 @@ func (r *postRepo) GetPublicPostBySlug(ctx context.Context, slug string) (*blogp
 		).
 		Order(entmodel.Asc(post.FieldPublishTime)).
 		First(ctx); err == nil {
-		resp.NextPost = &blogpostv1.AdjacentPost{Slug: nextRow.Slug, Title: nextRow.Title}
+		resp.NextPost = &blogv1.AdjacentPost{Slug: nextRow.Slug, Title: nextRow.Title}
 	}
 
 	return resp, nil
 }
 
-func (r *postRepo) ListArchives(ctx context.Context, req *blogpostv1.ListArchivesRequest) (*blogpostv1.ListArchivesResponse, error) {
+func (r *postRepo) ListArchives(ctx context.Context, req *blogv1.ListArchivesRequest) (*blogv1.ListArchivesResponse, error) {
 	baseQ := r.ent.Post.Query().Where(post.StatusEQ(biz.PostStatusPublished), post.DeleteTimeIsNil())
 	filteredQ, matched, err := r.applyPublicTaxonomyFilters(ctx, baseQ, req.GetCategorySlug(), req.GetTagSlug(), "")
 	if err != nil {
 		return nil, err
 	}
 	if !matched {
-		return &blogpostv1.ListArchivesResponse{}, nil
+		return &blogv1.ListArchivesResponse{}, nil
 	}
 
 	byUpdated, timeOrders := publicPostSortOrders(req.GetSortBy(), req.GetAscending())
@@ -798,7 +795,7 @@ func (r *postRepo) ListArchives(ctx context.Context, req *blogpostv1.ListArchive
 		return nil, err
 	}
 
-	var groups []*blogpostv1.ArchiveYearGroup
+	var groups []*blogv1.ArchiveYearGroup
 	groupIndex := make(map[int32]int)
 	for _, row := range rows {
 		ts := row.CreateTime
@@ -812,11 +809,11 @@ func (r *postRepo) ListArchives(ctx context.Context, req *blogpostv1.ListArchive
 		if !exists {
 			idx = len(groups)
 			groupIndex[year] = idx
-			groups = append(groups, &blogpostv1.ArchiveYearGroup{Year: year})
+			groups = append(groups, &blogv1.ArchiveYearGroup{Year: year})
 		}
 		groups[idx].Posts = append(groups[idx].Posts, projectPostSummary(row, rel))
 	}
-	return &blogpostv1.ListArchivesResponse{
+	return &blogv1.ListArchivesResponse{
 		Groups:    groups,
 		TotalSize: int64(len(rows)),
 	}, nil

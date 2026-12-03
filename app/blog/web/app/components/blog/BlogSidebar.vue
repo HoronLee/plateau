@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { NavPageItem } from '@plateau/api/plateau/blog/page/v1'
-import type { Site } from '@plateau/api/plateau/blog/site/v1'
+import type { NavPageItem, Site } from '@plateau/api/plateau/blog/v1'
 import { resolveSocialIcon } from '~/utils/icons'
 
 const props = defineProps<{

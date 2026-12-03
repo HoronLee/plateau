@@ -9,7 +9,7 @@ import (
 	"slices"
 	"testing"
 
-	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
@@ -203,7 +203,7 @@ func TestUserUsecaseProtectionCreateAndUpdateRules(t *testing.T) {
 
 	// CreateUser preserves tri-state require_password_change and degrades gracefully on email failure.
 	emailErr = identityv1.ErrorUserErrorReasonVerificationEmailFailed("smtp down")
-	created, sent, err := uc.CreateUser(ctx, &adminuserpb.CreateUserRequest{
+	created, sent, err := uc.CreateUser(ctx, &adminv1.CreateUserRequest{
 		User:                  &identityv1.User{Email: proto.String("u@example.com")},
 		Password:              "StrongPass!123",
 		RequirePasswordChange: proto.Bool(false),

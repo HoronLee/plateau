@@ -1,0 +1,186 @@
+syntax = "proto3";
+
+package plateau.admin.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "plateau/identity/v1/idp.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "plateau/security/mcp/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1";
+
+// IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
+service IdentityProviderService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {
+    mode: AUTHZ_MODE_REQUIRED
+    action: "manage_idps"
+    resource_type: "platform"
+    resource_id: "default"
+  };
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+  option (plateau.security.mcp.v1.service_default) = {mode: MCP_MODE_ENABLED};
+
+  // ListIdentityProviders 分页查询外部身份提供商列表。
+  rpc ListIdentityProviders(ListIdentityProvidersRequest) returns (ListIdentityProvidersResponse) {
+    option (google.api.http) = {get: "/v1/admin/identity-providers"};
+    option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // GetIdentityProvider 按规范资源名查询单个外部身份提供商详情。
+  rpc GetIdentityProvider(GetIdentityProviderRequest) returns (plateau.identity.v1.IdentityProvider) {
+    option (google.api.http) = {get: "/v1/admin/{name=identityProviders/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // CreateIdentityProvider 创建外部身份提供商并加密持久化客户端密钥。
+  rpc CreateIdentityProvider(CreateIdentityProviderRequest) returns (plateau.identity.v1.IdentityProvider) {
+    option (google.api.http) = {
+      post: "/v1/admin/identity-providers"
+      body: "*"
+    };
+    option (google.api.method_signature) = "identity_provider,identity_provider_id";
+  }
+
+  // UpdateIdentityProvider 更新外部身份提供商的可编辑配置与可选轮换密钥。
+  rpc UpdateIdentityProvider(UpdateIdentityProviderRequest) returns (plateau.identity.v1.IdentityProvider) {
+    option (google.api.http) = {
+      patch: "/v1/admin/{identity_provider.name=identityProviders/*}"
+      body: "identity_provider"
+    };
+    option (google.api.method_signature) = "identity_provider,update_mask";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
+  }
+
+  // DisableIdentityProvider 停用外部身份提供商并保留既有用户绑定。
+  rpc DisableIdentityProvider(DisableIdentityProviderRequest) returns (plateau.identity.v1.IdentityProvider) {
+    option (google.api.http) = {
+      post: "/v1/admin/{name=identityProviders/*}:disable"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
+  }
+
+  // EnableIdentityProvider 重新启用已停用的外部身份提供商。
+  rpc EnableIdentityProvider(EnableIdentityProviderRequest) returns (plateau.identity.v1.IdentityProvider) {
+    option (google.api.http) = {
+      post: "/v1/admin/{name=identityProviders/*}:enable"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_IDEMPOTENT
+    };
+  }
+
+  // DeleteIdentityProvider 永久删除外部身份提供商并级联清理关联的用户绑定。
+  rpc DeleteIdentityProvider(DeleteIdentityProviderRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/admin/{name=identityProviders/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.mcp.v1.rule) = {
+      mode: MCP_MODE_ENABLED
+      safety: TOOL_SAFETY_DESTRUCTIVE
+    };
+  }
+}
+
+// AdminIdentityProviderErrorReason 定义 Admin 外部身份提供商管理编排的公开业务错误原因。
+enum AdminIdentityProviderErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  ADMIN_IDENTITY_PROVIDER_ERROR_REASON_UNSPECIFIED = 0;
+  ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS = 2 [(servora.errors.v1.code) = 409];
+  ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG = 3 [(servora.errors.v1.code) = 400];
+  ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE = 4 [(servora.errors.v1.code) = 409];
+  ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH = 5 [(servora.errors.v1.code) = 409];
+  ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE = 6 [(servora.errors.v1.code) = 503];
+}
+
+message ListIdentityProvidersRequest {
+  int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  // AIP-160 filter using snake_case paths: idp_id, template (unquoted IdentityProviderTemplate), status (unquoted IdentityProviderStatus), display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy (unquoted EmailLinkingPolicy), create_time, update_time. String fields accept "*" edge wildcards with = or !=.
+  string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): template, status, display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy, create_time, update_time.
+  string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  // Populate total_size count in response when true.
+  bool include_total = 5 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListIdentityProvidersResponse {
+  repeated plateau.identity.v1.IdentityProvider identity_providers = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+message GetIdentityProviderRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "identity.plateau.dev/IdentityProvider"}
+  ];
+}
+
+message CreateIdentityProviderRequest {
+  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
+  string identity_provider_id = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.pattern = "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+    (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
+  ];
+  // Identity provider configuration; template, displayName, clientId, and clientSecret are required on creation.
+  plateau.identity.v1.IdentityProvider identity_provider = 2 [(google.api.field_behavior) = REQUIRED];
+}
+
+message UpdateIdentityProviderRequest {
+  // Target identity provider carrying name ("identityProviders/{identity_provider}"), current etag, and mutable fields (set clientSecret only when rotating secret).
+  plateau.identity.v1.IdentityProvider identity_provider = 1 [(google.api.field_behavior) = REQUIRED];
+  // Optional explicit field mask in lowerCamelCase (e.g. "displayName,allowAutoSignup,clientSecret"); omitted mask updates explicitly set mutable fields.
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message DisableIdentityProviderRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "identity.plateau.dev/IdentityProvider"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message EnableIdentityProviderRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "identity.plateau.dev/IdentityProvider"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message DeleteIdentityProviderRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "identity.plateau.dev/IdentityProvider"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}

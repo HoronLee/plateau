@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Page, PageStatus } from '@plateau/api/plateau/blog/page/v1'
-import { PageFields } from '@plateau/api/plateau/blog/page/v1/page.crud'
+import type { Page, PageStatus } from '@plateau/api/plateau/blog/v1'
+import { PageFields } from '@plateau/api/plateau/blog/v1/page.crud'
 import {
   applyCursorPage,
   buildFilter,

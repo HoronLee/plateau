@@ -56,10 +56,6 @@ func (m *Blog) validate(all bool) error {
 
 	var errors []error
 
-	if m.SiteId != nil {
-		// no validation rules for SiteId
-	}
-
 	if m.MaxUploadBytes != nil {
 		// no validation rules for MaxUploadBytes
 	}

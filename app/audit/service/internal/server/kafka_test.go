@@ -14,7 +14,7 @@ import (
 	"testing"
 	"time"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
 	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
@@ -28,12 +28,12 @@ import (
 
 type captureRepo struct {
 	mu        sync.Mutex
-	events    []*auditeventpb.Event
+	events    []*auditv1.Event
 	failFirst atomic.Bool
 	attempts  atomic.Int32
 }
 
-func (c *captureRepo) SaveBatch(_ context.Context, batch []*auditeventpb.Event) error {
+func (c *captureRepo) SaveBatch(_ context.Context, batch []*auditv1.Event) error {
 	c.attempts.Add(1)
 	if c.failFirst.CompareAndSwap(true, false) {
 		return errors.New("simulated transient clickhouse write error")
@@ -44,11 +44,11 @@ func (c *captureRepo) SaveBatch(_ context.Context, batch []*auditeventpb.Event) 
 	return nil
 }
 
-func (c *captureRepo) GetByID(context.Context, string) (*auditeventpb.Event, error) {
+func (c *captureRepo) GetByID(context.Context, string) (*auditv1.Event, error) {
 	return nil, biz.ErrEventNotFound
 }
 
-func (c *captureRepo) List(context.Context, biz.ListEventsFilter) ([]*auditeventpb.Event, error) {
+func (c *captureRepo) List(context.Context, biz.ListEventsFilter) ([]*auditv1.Event, error) {
 	return nil, nil
 }
 
@@ -56,10 +56,10 @@ func (c *captureRepo) ListServices(context.Context) ([]string, error) {
 	return nil, nil
 }
 
-func (c *captureRepo) snapshot() []*auditeventpb.Event {
+func (c *captureRepo) snapshot() []*auditv1.Event {
 	c.mu.Lock()
 	defer c.mu.Unlock()
-	cp := make([]*auditeventpb.Event, len(c.events))
+	cp := make([]*auditv1.Event, len(c.events))
 	copy(cp, c.events)
 	return cp
 }

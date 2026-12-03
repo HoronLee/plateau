@@ -2,7 +2,7 @@ import type {
   CreateUserRequest,
   ListUsersRequest,
   UpdateUserRequest,
-} from '@plateau/api/plateau/admin/user/v1';
+} from '@plateau/api/plateau/admin/v1';
 import type {
   User,
   UserProfile,
@@ -17,7 +17,7 @@ import {
   UserFields,
   UserName,
   UserUpdateFields,
-} from '@plateau/api/plateau/identity/v1/user_service.crud';
+} from '@plateau/api/plateau/identity/v1/user.crud';
 import {
   applyCursorPage,
   buildFilter,

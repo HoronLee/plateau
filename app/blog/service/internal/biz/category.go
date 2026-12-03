@@ -5,18 +5,18 @@ import (
 	"fmt"
 	"strings"
 
-	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 )
 
 // CategoryRepo persists site categories and computes published post counts.
 type CategoryRepo interface {
-	CreateCategory(ctx context.Context, id, slug, displayName string, description *string, sortOrder int32, etag string) (*blogcategoryv1.Category, error)
-	GetCategory(ctx context.Context, id string) (*blogcategoryv1.Category, error)
-	ListCategories(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogcategoryv1.Category], error)
-	UpdateCategory(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogcategoryv1.Category], slugOverride, newETag string) (*blogcategoryv1.Category, error)
+	CreateCategory(ctx context.Context, id, slug, displayName string, description *string, sortOrder int32, etag string) (*blogv1.Category, error)
+	GetCategory(ctx context.Context, id string) (*blogv1.Category, error)
+	ListCategories(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.Category], error)
+	UpdateCategory(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogv1.Category], slugOverride, newETag string) (*blogv1.Category, error)
 	DeleteCategory(ctx context.Context, id, expectedETag string) error
-	ListPublicCategories(ctx context.Context) ([]*blogcategoryv1.Category, error)
+	ListPublicCategories(ctx context.Context) ([]*blogv1.Category, error)
 }
 
 // CategoryUsecase manages studio categories and public category listings.
@@ -32,7 +32,7 @@ func NewCategoryUsecase(repo CategoryRepo) (*CategoryUsecase, error) {
 	return &CategoryUsecase{repo: repo}, nil
 }
 
-func (uc *CategoryUsecase) CreateCategory(ctx context.Context, name blogcategoryv1.CategoryName, prepared corecrud.PreparedCreate[*blogcategoryv1.Category]) (*blogcategoryv1.Category, error) {
+func (uc *CategoryUsecase) CreateCategory(ctx context.Context, name blogv1.CategoryName, prepared corecrud.PreparedCreate[*blogv1.Category]) (*blogv1.Category, error) {
 	res := prepared.Resource()
 	displayName := strings.TrimSpace(res.GetDisplayName())
 	if displayName == "" {
@@ -50,21 +50,21 @@ func (uc *CategoryUsecase) CreateCategory(ctx context.Context, name blogcategory
 	return uc.repo.CreateCategory(ctx, name.Category, slug, displayName, res.Description, res.GetSortOrder(), etag)
 }
 
-func (uc *CategoryUsecase) GetCategory(ctx context.Context, name blogcategoryv1.CategoryName) (*blogcategoryv1.Category, error) {
+func (uc *CategoryUsecase) GetCategory(ctx context.Context, name blogv1.CategoryName) (*blogv1.Category, error) {
 	return uc.repo.GetCategory(ctx, name.Category)
 }
 
-func (uc *CategoryUsecase) ListCategories(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogcategoryv1.Category], error) {
+func (uc *CategoryUsecase) ListCategories(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.Category], error) {
 	return uc.repo.ListCategories(ctx, query)
 }
 
-func (uc *CategoryUsecase) UpdateCategory(ctx context.Context, name blogcategoryv1.CategoryName, prepared corecrud.PreparedUpdate[*blogcategoryv1.Category]) (*blogcategoryv1.Category, error) {
+func (uc *CategoryUsecase) UpdateCategory(ctx context.Context, name blogv1.CategoryName, prepared corecrud.PreparedUpdate[*blogv1.Category]) (*blogv1.Category, error) {
 	res := prepared.Resource()
-	if prepared.Has(blogcategoryv1.CategoryUpdateFields.DisplayName) && strings.TrimSpace(res.GetDisplayName()) == "" {
+	if prepared.Has(blogv1.CategoryUpdateFields.DisplayName) && strings.TrimSpace(res.GetDisplayName()) == "" {
 		return nil, fmt.Errorf("%w: display_name cannot be empty", ErrInvalidArgument)
 	}
 	var slugOverride string
-	if prepared.Has(blogcategoryv1.CategoryUpdateFields.Slug) {
+	if prepared.Has(blogv1.CategoryUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(res.GetSlug(), "cat")
 	}
 	newETag, err := NewETag()
@@ -74,10 +74,10 @@ func (uc *CategoryUsecase) UpdateCategory(ctx context.Context, name blogcategory
 	return uc.repo.UpdateCategory(ctx, name.Category, prepared, slugOverride, newETag)
 }
 
-func (uc *CategoryUsecase) DeleteCategory(ctx context.Context, name blogcategoryv1.CategoryName, expectedETag string) error {
+func (uc *CategoryUsecase) DeleteCategory(ctx context.Context, name blogv1.CategoryName, expectedETag string) error {
 	return uc.repo.DeleteCategory(ctx, name.Category, strings.TrimSpace(expectedETag))
 }
 
-func (uc *CategoryUsecase) ListPublicCategories(ctx context.Context) ([]*blogcategoryv1.Category, error) {
+func (uc *CategoryUsecase) ListPublicCategories(ctx context.Context) ([]*blogv1.Category, error) {
 	return uc.repo.ListPublicCategories(ctx)
 }

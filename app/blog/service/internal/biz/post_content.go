@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 )
 
 var (
@@ -92,13 +92,13 @@ func truncateRunes(text string, maxRunes int) string {
 }
 
 // PostStatusToStorage maps a proto PostStatus enum to canonical storage string.
-func PostStatusToStorage(status blogpostv1.PostStatus) (string, error) {
+func PostStatusToStorage(status blogv1.PostStatus) (string, error) {
 	switch status {
-	case blogpostv1.PostStatus_POST_STATUS_DRAFT:
+	case blogv1.PostStatus_POST_STATUS_DRAFT:
 		return PostStatusDraft, nil
-	case blogpostv1.PostStatus_POST_STATUS_PUBLISHED:
+	case blogv1.PostStatus_POST_STATUS_PUBLISHED:
 		return PostStatusPublished, nil
-	case blogpostv1.PostStatus_POST_STATUS_ARCHIVED:
+	case blogv1.PostStatus_POST_STATUS_ARCHIVED:
 		return PostStatusArchived, nil
 	default:
 		return "", fmt.Errorf("%w: unsupported post status %v", ErrInvalidArgument, status)
@@ -106,15 +106,15 @@ func PostStatusToStorage(status blogpostv1.PostStatus) (string, error) {
 }
 
 // PostStatusFromStorage maps a canonical storage status string to proto PostStatus.
-func PostStatusFromStorage(status string) (blogpostv1.PostStatus, error) {
+func PostStatusFromStorage(status string) (blogv1.PostStatus, error) {
 	switch status {
 	case PostStatusDraft:
-		return blogpostv1.PostStatus_POST_STATUS_DRAFT, nil
+		return blogv1.PostStatus_POST_STATUS_DRAFT, nil
 	case PostStatusPublished:
-		return blogpostv1.PostStatus_POST_STATUS_PUBLISHED, nil
+		return blogv1.PostStatus_POST_STATUS_PUBLISHED, nil
 	case PostStatusArchived:
-		return blogpostv1.PostStatus_POST_STATUS_ARCHIVED, nil
+		return blogv1.PostStatus_POST_STATUS_ARCHIVED, nil
 	default:
-		return blogpostv1.PostStatus_POST_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored post status %q", status)
+		return blogv1.PostStatus_POST_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored post status %q", status)
 	}
 }

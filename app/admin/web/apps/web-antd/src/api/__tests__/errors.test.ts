@@ -1,7 +1,7 @@
-import { AdminAuditErrorReason } from '@plateau/api/plateau/admin/audit/v1/audit.errors';
-import { AdminClientErrorReason } from '@plateau/api/plateau/admin/client/v1/client.errors';
-import { AdminIdentityProviderErrorReason } from '@plateau/api/plateau/admin/idp/v1/idp.errors';
-import { AdminUserErrorReason } from '@plateau/api/plateau/admin/user/v1/user.errors';
+import { AdminAuditErrorReason } from '@plateau/api/plateau/admin/v1/audit.errors';
+import { AdminClientErrorReason } from '@plateau/api/plateau/admin/v1/client.errors';
+import { AdminIdentityProviderErrorReason } from '@plateau/api/plateau/admin/v1/idp.errors';
+import { AdminUserErrorReason } from '@plateau/api/plateau/admin/v1/user.errors';
 import { CrudErrorReason } from '@servora/plateau-utils/error-reasons/plateau/crud/v1/errors';
 import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
 import { ApiError } from '@servora/proto-utils/errors';

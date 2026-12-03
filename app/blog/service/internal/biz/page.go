@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 )
 
@@ -38,23 +38,23 @@ func isReservedPageSlug(slug string) bool {
 }
 
 // PageStatusFromStorage maps stored page status string to Protobuf enum.
-func PageStatusFromStorage(s string) (blogpagev1.PageStatus, error) {
+func PageStatusFromStorage(s string) (blogv1.PageStatus, error) {
 	switch s {
 	case PageStatusDraft:
-		return blogpagev1.PageStatus_PAGE_STATUS_DRAFT, nil
+		return blogv1.PageStatus_PAGE_STATUS_DRAFT, nil
 	case PageStatusPublished:
-		return blogpagev1.PageStatus_PAGE_STATUS_PUBLISHED, nil
+		return blogv1.PageStatus_PAGE_STATUS_PUBLISHED, nil
 	default:
-		return blogpagev1.PageStatus_PAGE_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored page status %q", s)
+		return blogv1.PageStatus_PAGE_STATUS_UNSPECIFIED, fmt.Errorf("unknown stored page status %q", s)
 	}
 }
 
 // PageStatusToStorage maps Protobuf PageStatus enum to stored string.
-func PageStatusToStorage(st blogpagev1.PageStatus) (string, error) {
+func PageStatusToStorage(st blogv1.PageStatus) (string, error) {
 	switch st {
-	case blogpagev1.PageStatus_PAGE_STATUS_DRAFT:
+	case blogv1.PageStatus_PAGE_STATUS_DRAFT:
 		return PageStatusDraft, nil
-	case blogpagev1.PageStatus_PAGE_STATUS_PUBLISHED:
+	case blogv1.PageStatus_PAGE_STATUS_PUBLISHED:
 		return PageStatusPublished, nil
 	default:
 		return "", fmt.Errorf("%w: invalid page status", ErrInvalidArgument)
@@ -79,13 +79,13 @@ type PageCreateParams struct {
 
 // PageRepo persists standalone pages and serves public navigation and slug lookups.
 type PageRepo interface {
-	CreatePage(ctx context.Context, params PageCreateParams) (*blogpagev1.Page, error)
-	GetPage(ctx context.Context, id string) (*blogpagev1.Page, error)
-	ListPages(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogpagev1.Page], error)
-	UpdatePage(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogpagev1.Page], slugOverride, statusOverride, newETag string) (*blogpagev1.Page, error)
+	CreatePage(ctx context.Context, params PageCreateParams) (*blogv1.Page, error)
+	GetPage(ctx context.Context, id string) (*blogv1.Page, error)
+	ListPages(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.Page], error)
+	UpdatePage(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogv1.Page], slugOverride, statusOverride, newETag string) (*blogv1.Page, error)
 	DeletePage(ctx context.Context, id, expectedETag string) error
-	ListPublicNavPages(ctx context.Context) ([]*blogpagev1.NavPageItem, error)
-	GetPublicPageBySlug(ctx context.Context, slug string) (*blogpagev1.GetPublicPageResponse, error)
+	ListPublicNavPages(ctx context.Context) ([]*blogv1.NavPageItem, error)
+	GetPublicPageBySlug(ctx context.Context, slug string) (*blogv1.GetPublicPageResponse, error)
 }
 
 // PageUsecase manages standalone pages (such as /about or /links guide).
@@ -118,9 +118,9 @@ func normalizeAndValidatePageSlug(raw string) (string, error) {
 
 func (uc *PageUsecase) CreatePage(
 	ctx context.Context,
-	name blogpagev1.PageName,
-	prepared corecrud.PreparedCreate[*blogpagev1.Page],
-) (*blogpagev1.Page, error) {
+	name blogv1.PageName,
+	prepared corecrud.PreparedCreate[*blogv1.Page],
+) (*blogv1.Page, error) {
 	res := prepared.Resource()
 	title := strings.TrimSpace(res.GetTitle())
 	if title == "" {
@@ -132,7 +132,7 @@ func (uc *PageUsecase) CreatePage(
 	}
 
 	status := PageStatusDraft
-	if res.Status != nil && res.GetStatus() != blogpagev1.PageStatus_PAGE_STATUS_UNSPECIFIED {
+	if res.Status != nil && res.GetStatus() != blogv1.PageStatus_PAGE_STATUS_UNSPECIFIED {
 		mapped, err := PageStatusToStorage(res.GetStatus())
 		if err != nil {
 			return nil, err
@@ -165,26 +165,26 @@ func (uc *PageUsecase) CreatePage(
 	})
 }
 
-func (uc *PageUsecase) GetPage(ctx context.Context, name blogpagev1.PageName) (*blogpagev1.Page, error) {
+func (uc *PageUsecase) GetPage(ctx context.Context, name blogv1.PageName) (*blogv1.Page, error) {
 	return uc.repo.GetPage(ctx, name.Page)
 }
 
-func (uc *PageUsecase) ListPages(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogpagev1.Page], error) {
+func (uc *PageUsecase) ListPages(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.Page], error) {
 	return uc.repo.ListPages(ctx, query)
 }
 
 func (uc *PageUsecase) UpdatePage(
 	ctx context.Context,
-	name blogpagev1.PageName,
-	prepared corecrud.PreparedUpdate[*blogpagev1.Page],
-) (*blogpagev1.Page, error) {
+	name blogv1.PageName,
+	prepared corecrud.PreparedUpdate[*blogv1.Page],
+) (*blogv1.Page, error) {
 	res := prepared.Resource()
-	if prepared.Has(blogpagev1.PageUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
+	if prepared.Has(blogv1.PageUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
 
 	var slugOverride string
-	if prepared.Has(blogpagev1.PageUpdateFields.Slug) {
+	if prepared.Has(blogv1.PageUpdateFields.Slug) {
 		var err error
 		slugOverride, err = normalizeAndValidatePageSlug(res.GetSlug())
 		if err != nil {
@@ -193,8 +193,8 @@ func (uc *PageUsecase) UpdatePage(
 	}
 
 	var statusOverride string
-	if prepared.Has(blogpagev1.PageUpdateFields.Status) {
-		if res.Status == nil || res.GetStatus() == blogpagev1.PageStatus_PAGE_STATUS_UNSPECIFIED {
+	if prepared.Has(blogv1.PageUpdateFields.Status) {
+		if res.Status == nil || res.GetStatus() == blogv1.PageStatus_PAGE_STATUS_UNSPECIFIED {
 			statusOverride = PageStatusDraft
 		} else {
 			mapped, err := PageStatusToStorage(res.GetStatus())
@@ -212,15 +212,15 @@ func (uc *PageUsecase) UpdatePage(
 	return uc.repo.UpdatePage(ctx, name.Page, prepared, slugOverride, statusOverride, newETag)
 }
 
-func (uc *PageUsecase) DeletePage(ctx context.Context, name blogpagev1.PageName, expectedETag string) error {
+func (uc *PageUsecase) DeletePage(ctx context.Context, name blogv1.PageName, expectedETag string) error {
 	return uc.repo.DeletePage(ctx, name.Page, strings.TrimSpace(expectedETag))
 }
 
-func (uc *PageUsecase) ListPublicNavPages(ctx context.Context) ([]*blogpagev1.NavPageItem, error) {
+func (uc *PageUsecase) ListPublicNavPages(ctx context.Context) ([]*blogv1.NavPageItem, error) {
 	return uc.repo.ListPublicNavPages(ctx)
 }
 
-func (uc *PageUsecase) GetPublicPage(ctx context.Context, slug string) (*blogpagev1.GetPublicPageResponse, error) {
+func (uc *PageUsecase) GetPublicPage(ctx context.Context, slug string) (*blogv1.GetPublicPageResponse, error) {
 	trimmed := strings.TrimSpace(slug)
 	if trimmed == "" {
 		return nil, fmt.Errorf("%w: slug is required", ErrInvalidArgument)

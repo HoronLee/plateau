@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -37,7 +37,7 @@ func NewOAuthClientUsecase(repo IdentityOAuthClientRepo) (*OAuthClientUsecase, e
 	return &OAuthClientUsecase{repo: repo}, nil
 }
 
-func (uc *OAuthClientUsecase) ListOAuthClients(ctx context.Context, req *adminclientpb.ListOAuthClientsRequest) (*adminclientpb.ListOAuthClientsResponse, error) {
+func (uc *OAuthClientUsecase) ListOAuthClients(ctx context.Context, req *adminv1.ListOAuthClientsRequest) (*adminv1.ListOAuthClientsResponse, error) {
 	resp, err := uc.repo.ListOAuthClients(ctx, &identityv1.ListOAuthClientsRequest{
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
@@ -48,7 +48,7 @@ func (uc *OAuthClientUsecase) ListOAuthClients(ctx context.Context, req *admincl
 	if err != nil {
 		return nil, err
 	}
-	return &adminclientpb.ListOAuthClientsResponse{
+	return &adminv1.ListOAuthClientsResponse{
 		Clients:       resp.GetClients(),
 		NextPageToken: resp.GetNextPageToken(),
 		TotalSize:     resp.TotalSize,
@@ -63,7 +63,7 @@ func (uc *OAuthClientUsecase) GetOAuthClient(ctx context.Context, name identityv
 	return uc.repo.GetOAuthClient(ctx, &identityv1.GetOAuthClientRequest{Name: formatted})
 }
 
-func (uc *OAuthClientUsecase) CreateOAuthClient(ctx context.Context, req *adminclientpb.CreateOAuthClientRequest) (*adminclientpb.CreateOAuthClientResponse, error) {
+func (uc *OAuthClientUsecase) CreateOAuthClient(ctx context.Context, req *adminv1.CreateOAuthClientRequest) (*adminv1.CreateOAuthClientResponse, error) {
 	resp, err := uc.repo.RegisterOAuthClient(ctx, &identityv1.RegisterOAuthClientRequest{
 		OauthClient:       req.GetOauthClient(),
 		OauthClientId:     req.GetOauthClientId(),
@@ -72,7 +72,7 @@ func (uc *OAuthClientUsecase) CreateOAuthClient(ctx context.Context, req *adminc
 	if err != nil {
 		return nil, err
 	}
-	return &adminclientpb.CreateOAuthClientResponse{
+	return &adminv1.CreateOAuthClientResponse{
 		Client:       resp.GetClient(),
 		ClientSecret: resp.GetClientSecret(),
 	}, nil
@@ -125,7 +125,7 @@ func (uc *OAuthClientUsecase) DeleteOAuthClient(ctx context.Context, name identi
 	})
 }
 
-func (uc *OAuthClientUsecase) CreateOAuthClientSecret(ctx context.Context, name identityv1.OAuthClientName, secretName string, expiresTime *timestamppb.Timestamp) (*adminclientpb.CreateOAuthClientSecretResponse, error) {
+func (uc *OAuthClientUsecase) CreateOAuthClientSecret(ctx context.Context, name identityv1.OAuthClientName, secretName string, expiresTime *timestamppb.Timestamp) (*adminv1.CreateOAuthClientSecretResponse, error) {
 	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
@@ -138,7 +138,7 @@ func (uc *OAuthClientUsecase) CreateOAuthClientSecret(ctx context.Context, name 
 	if err != nil {
 		return nil, err
 	}
-	return &adminclientpb.CreateOAuthClientSecretResponse{
+	return &adminv1.CreateOAuthClientSecretResponse{
 		Secret:      resp.GetSecret(),
 		SecretValue: resp.GetSecretValue(),
 	}, nil

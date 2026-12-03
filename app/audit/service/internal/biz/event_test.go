@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	securityauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/security/audit"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
@@ -17,15 +17,15 @@ import (
 )
 
 type fakeEventRepo struct {
-	saved      []*auditeventpb.Event
+	saved      []*auditv1.Event
 	saveErr    error
-	byID       map[string]*auditeventpb.Event
-	listFn     func(ListEventsFilter) ([]*auditeventpb.Event, error)
+	byID       map[string]*auditv1.Event
+	listFn     func(ListEventsFilter) ([]*auditv1.Event, error)
 	saveCalled int
 	services   []string
 }
 
-func (f *fakeEventRepo) SaveBatch(_ context.Context, events []*auditeventpb.Event) error {
+func (f *fakeEventRepo) SaveBatch(_ context.Context, events []*auditv1.Event) error {
 	f.saveCalled++
 	if f.saveErr != nil {
 		return f.saveErr
@@ -34,7 +34,7 @@ func (f *fakeEventRepo) SaveBatch(_ context.Context, events []*auditeventpb.Even
 	return nil
 }
 
-func (f *fakeEventRepo) GetByID(_ context.Context, eventID string) (*auditeventpb.Event, error) {
+func (f *fakeEventRepo) GetByID(_ context.Context, eventID string) (*auditv1.Event, error) {
 	ev, ok := f.byID[eventID]
 	if !ok {
 		return nil, ErrEventNotFound
@@ -42,7 +42,7 @@ func (f *fakeEventRepo) GetByID(_ context.Context, eventID string) (*auditeventp
 	return ev, nil
 }
 
-func (f *fakeEventRepo) List(_ context.Context, filter ListEventsFilter) ([]*auditeventpb.Event, error) {
+func (f *fakeEventRepo) List(_ context.Context, filter ListEventsFilter) ([]*auditv1.Event, error) {
 	if f.listFn != nil {
 		return f.listFn(filter)
 	}
@@ -66,7 +66,7 @@ func TestIngestEventsNormalizationAndPoisonIsolation(t *testing.T) {
 	evAdmin.SetID("ev-admin-1")
 	evAdmin.SetType(audit.DefaultRPCEventType)
 	evAdmin.SetSource("admin.service")
-	evAdmin.SetSubject("/plateau.admin.user.v1.UserService/DisableUser")
+	evAdmin.SetSubject("/plateau.admin.v1.UserService/DisableUser")
 	evAdmin.SetTime(now)
 	evAdmin.SetExtension(audit.ExtCategory, "resource")
 	evAdmin.SetExtension(audit.ExtActorType, "human")
@@ -161,15 +161,15 @@ func TestListEventsPaginationAndFilterFingerprintBinding(t *testing.T) {
 	t1 := time.Date(2026, 11, 24, 12, 0, 2, 0, time.UTC)
 	t2 := time.Date(2026, 11, 24, 12, 0, 1, 0, time.UTC)
 	t3 := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
-	all := []*auditeventpb.Event{
+	all := []*auditv1.Event{
 		{EventId: "ev-3", OccurredTime: timestamppb.New(t1), Service: "identity.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
 		{EventId: "ev-2", OccurredTime: timestamppb.New(t2), Service: "identity.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
 		{EventId: "ev-1", OccurredTime: timestamppb.New(t3), Service: "identity.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
 	}
 
 	repo := &fakeEventRepo{
-		listFn: func(f ListEventsFilter) ([]*auditeventpb.Event, error) {
-			var out []*auditeventpb.Event
+		listFn: func(f ListEventsFilter) ([]*auditv1.Event, error) {
+			var out []*auditv1.Event
 			for _, ev := range all {
 				if f.Cursor != nil {
 					evTime := ev.GetOccurredTime().AsTime()

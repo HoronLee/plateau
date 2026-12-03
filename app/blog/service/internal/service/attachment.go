@@ -5,17 +5,17 @@ import (
 	"errors"
 	"fmt"
 
-	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// AttachmentService adapts plateau.blog.attachment.v1.AttachmentServiceServer to biz.AttachmentUsecase.
+// AttachmentService adapts plateau.blog.v1.AttachmentServiceServer to biz.AttachmentUsecase.
 type AttachmentService struct {
-	blogattachmentv1.UnimplementedAttachmentServiceServer
+	blogv1.UnimplementedAttachmentServiceServer
 	uc   *biz.AttachmentUsecase
-	plan *corecrud.ResourcePlan[*blogattachmentv1.Attachment]
+	plan *corecrud.ResourcePlan[*blogv1.Attachment]
 }
 
 // NewAttachmentService constructs AttachmentService.
@@ -25,14 +25,14 @@ func NewAttachmentService(uc *biz.AttachmentUsecase) (*AttachmentService, error)
 	}
 	return &AttachmentService{
 		uc:   uc,
-		plan: corecrud.MustBuildResourcePlan[*blogattachmentv1.Attachment](blogattachmentv1.AttachmentCRUDDescriptor()),
+		plan: corecrud.MustBuildResourcePlan[*blogv1.Attachment](blogv1.AttachmentCRUDDescriptor()),
 	}, nil
 }
 
 func (s *AttachmentService) CreateUploadTicket(
 	ctx context.Context,
-	req *blogattachmentv1.CreateUploadTicketRequest,
-) (*blogattachmentv1.CreateUploadTicketResponse, error) {
+	req *blogv1.CreateUploadTicketRequest,
+) (*blogv1.CreateUploadTicketResponse, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
@@ -51,13 +51,13 @@ func (s *AttachmentService) CreateUploadTicket(
 
 func (s *AttachmentService) CompleteAttachmentUpload(
 	ctx context.Context,
-	req *blogattachmentv1.CompleteAttachmentUploadRequest,
-) (*blogattachmentv1.Attachment, error) {
+	req *blogv1.CompleteAttachmentUploadRequest,
+) (*blogv1.Attachment, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	name, err := blogattachmentv1.ParseAttachmentName(req.GetName())
+	name, err := blogv1.ParseAttachmentName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -70,13 +70,13 @@ func (s *AttachmentService) CompleteAttachmentUpload(
 
 func (s *AttachmentService) GetAttachment(
 	ctx context.Context,
-	req *blogattachmentv1.GetAttachmentRequest,
-) (*blogattachmentv1.Attachment, error) {
+	req *blogv1.GetAttachmentRequest,
+) (*blogv1.Attachment, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	name, err := blogattachmentv1.ParseAttachmentName(req.GetName())
+	name, err := blogv1.ParseAttachmentName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -89,8 +89,8 @@ func (s *AttachmentService) GetAttachment(
 
 func (s *AttachmentService) ListAttachments(
 	ctx context.Context,
-	req *blogattachmentv1.ListAttachmentsRequest,
-) (*blogattachmentv1.ListAttachmentsResponse, error) {
+	req *blogv1.ListAttachmentsRequest,
+) (*blogv1.ListAttachmentsResponse, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
@@ -114,7 +114,7 @@ func (s *AttachmentService) ListAttachments(
 	if err != nil {
 		return nil, err
 	}
-	return &blogattachmentv1.ListAttachmentsResponse{
+	return &blogv1.ListAttachmentsResponse{
 		Attachments:   items,
 		NextPageToken: result.NextPageToken(),
 		TotalSize:     result.TotalSizePtr(),
@@ -123,13 +123,13 @@ func (s *AttachmentService) ListAttachments(
 
 func (s *AttachmentService) DeleteAttachment(
 	ctx context.Context,
-	req *blogattachmentv1.DeleteAttachmentRequest,
+	req *blogv1.DeleteAttachmentRequest,
 ) (*emptypb.Empty, error) {
 	actor, err := requireHumanActor(ctx)
 	if err != nil {
 		return nil, err
 	}
-	name, err := blogattachmentv1.ParseAttachmentName(req.GetName())
+	name, err := blogv1.ParseAttachmentName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -142,15 +142,15 @@ func (s *AttachmentService) DeleteAttachment(
 func attachmentError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, biz.ErrNotFound):
-		return blogattachmentv1.ErrorAttachmentErrorReasonNotFound("attachment not found").WithCause(err)
+		return blogv1.ErrorAttachmentErrorReasonNotFound("attachment not found").WithCause(err)
 	case errors.Is(err, biz.ErrUploadNotCompleted):
-		return blogattachmentv1.ErrorAttachmentErrorReasonUploadNotCompleted("attachment upload has not completed in object storage").WithCause(err)
+		return blogv1.ErrorAttachmentErrorReasonUploadNotCompleted("attachment upload has not completed in object storage").WithCause(err)
 	case errors.Is(err, biz.ErrFileTooLarge):
-		return blogattachmentv1.ErrorAttachmentErrorReasonFileTooLarge("attachment exceeds maximum upload size").WithCause(err)
+		return blogv1.ErrorAttachmentErrorReasonFileTooLarge("attachment exceeds maximum upload size").WithCause(err)
 	case errors.Is(err, biz.ErrEtagMismatch):
-		return blogattachmentv1.ErrorAttachmentErrorReasonEtagMismatch("attachment was modified concurrently; refresh and retry").WithCause(err)
+		return blogv1.ErrorAttachmentErrorReasonEtagMismatch("attachment was modified concurrently; refresh and retry").WithCause(err)
 	case errors.Is(err, biz.ErrDownstreamUnavailable):
-		return blogattachmentv1.ErrorAttachmentErrorReasonDownstreamUnavailable("object storage is unavailable").WithCause(err)
+		return blogv1.ErrorAttachmentErrorReasonDownstreamUnavailable("object storage is unavailable").WithCause(err)
 	default:
 		return localServiceError(ctx, err)
 	}

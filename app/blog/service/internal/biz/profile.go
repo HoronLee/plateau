@@ -5,22 +5,19 @@ import (
 	"fmt"
 	"strings"
 
-	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
-	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 )
 
 // ProfileRepo manages local OIDC snapshots, blog persona overrides, and public author projections.
 type ProfileRepo interface {
-	UpsertOIDCSnapshot(ctx context.Context, user *identityv1.User, defaultSlug, etag string) (*blogprofilev1.Profile, error)
-	GetProfile(ctx context.Context, userID string) (*blogprofilev1.Profile, error)
-	UpdateProfile(ctx context.Context, userID string, prepared corecrud.PreparedUpdate[*blogprofilev1.Profile], slugOverride, newETag string) (*blogprofilev1.Profile, error)
-	ListAllSiteProfiles(ctx context.Context) ([]*blogsitev1.SiteUser, error)
-	ListPublicAuthors(ctx context.Context, creatorUserIDs map[string]struct{}) ([]*blogprofilev1.Author, error)
-	GetPublicAuthorBySlug(ctx context.Context, slug string, creatorUserIDs map[string]struct{}) (*blogprofilev1.Author, error)
+	UpsertOIDCSnapshot(ctx context.Context, user *identityv1.User, defaultSlug, etag string) (*blogv1.Profile, error)
+	GetProfile(ctx context.Context, userID string) (*blogv1.Profile, error)
+	UpdateProfile(ctx context.Context, userID string, prepared corecrud.PreparedUpdate[*blogv1.Profile], slugOverride, newETag string) (*blogv1.Profile, error)
+	ListAllSiteProfiles(ctx context.Context) ([]*blogv1.SiteUser, error)
+	ListPublicAuthors(ctx context.Context, creatorUserIDs map[string]struct{}) ([]*blogv1.Author, error)
+	GetPublicAuthorBySlug(ctx context.Context, slug string, creatorUserIDs map[string]struct{}) (*blogv1.Author, error)
 }
 
 // ProfileUsecase manages user-owned persona overrides and public author directories.
@@ -31,19 +28,19 @@ type ProfileUsecase struct {
 }
 
 // NewProfileUsecase constructs ProfileUsecase.
-func NewProfileUsecase(cfg *blogconf.Blog, repo ProfileRepo, roles RoleRepo) (*ProfileUsecase, error) {
+func NewProfileUsecase(repo ProfileRepo, roles RoleRepo) (*ProfileUsecase, error) {
 	if repo == nil || roles == nil {
 		return nil, fmt.Errorf("blog profile usecase: dependency is nil")
 	}
 	return &ProfileUsecase{
-		siteID: resolveSiteID(cfg),
+		siteID: DefaultSiteID,
 		repo:   repo,
 		roles:  roles,
 	}, nil
 }
 
 // SyncOIDCUser refreshes the local OIDC profile snapshot upon login or lazy initialization.
-func (uc *ProfileUsecase) SyncOIDCUser(ctx context.Context, user *identityv1.User) (*blogprofilev1.Profile, error) {
+func (uc *ProfileUsecase) SyncOIDCUser(ctx context.Context, user *identityv1.User) (*blogv1.Profile, error) {
 	seed := user.GetProfile().GetPreferredUsername()
 	if strings.TrimSpace(seed) == "" {
 		seed = user.GetProfile().GetNickname()
@@ -60,7 +57,7 @@ func (uc *ProfileUsecase) SyncOIDCUser(ctx context.Context, user *identityv1.Use
 }
 
 // GetMyProfile returns the caller's persona record, initializing from session user if needed.
-func (uc *ProfileUsecase) GetMyProfile(ctx context.Context, user *identityv1.User) (*blogprofilev1.Profile, error) {
+func (uc *ProfileUsecase) GetMyProfile(ctx context.Context, user *identityv1.User) (*blogv1.Profile, error) {
 	profile, err := uc.repo.GetProfile(ctx, user.GetUserId())
 	if err != nil {
 		return uc.SyncOIDCUser(ctx, user)
@@ -69,12 +66,12 @@ func (uc *ProfileUsecase) GetMyProfile(ctx context.Context, user *identityv1.Use
 }
 
 // UpdateMyProfile updates the signed-in user's blog persona overrides.
-func (uc *ProfileUsecase) UpdateMyProfile(ctx context.Context, user *identityv1.User, prepared corecrud.PreparedUpdate[*blogprofilev1.Profile]) (*blogprofilev1.Profile, error) {
+func (uc *ProfileUsecase) UpdateMyProfile(ctx context.Context, user *identityv1.User, prepared corecrud.PreparedUpdate[*blogv1.Profile]) (*blogv1.Profile, error) {
 	if _, err := uc.GetMyProfile(ctx, user); err != nil {
 		return nil, err
 	}
 	var slugOverride string
-	if prepared.Has(blogprofilev1.ProfileUpdateFields.Slug) {
+	if prepared.Has(blogv1.ProfileUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(prepared.Resource().GetSlug(), "user")
 	}
 	newETag, err := NewETag()
@@ -88,7 +85,7 @@ func (uc *ProfileUsecase) resolveCreatorIDs(ctx context.Context) map[string]stru
 	creators := make(map[string]struct{})
 	if roleMap, err := uc.roles.ListDirectSiteRoles(ctx, uc.siteID); err == nil {
 		for uid, r := range roleMap {
-			if r == blogauthv1.BlogRole_BLOG_ROLE_ADMIN || r == blogauthv1.BlogRole_BLOG_ROLE_AUTHOR {
+			if r == blogv1.BlogRole_BLOG_ROLE_ADMIN || r == blogv1.BlogRole_BLOG_ROLE_AUTHOR {
 				creators[uid] = struct{}{}
 			}
 		}
@@ -96,11 +93,11 @@ func (uc *ProfileUsecase) resolveCreatorIDs(ctx context.Context) map[string]stru
 	return creators
 }
 
-func (uc *ProfileUsecase) ListPublicAuthors(ctx context.Context) ([]*blogprofilev1.Author, error) {
+func (uc *ProfileUsecase) ListPublicAuthors(ctx context.Context) ([]*blogv1.Author, error) {
 	return uc.repo.ListPublicAuthors(ctx, uc.resolveCreatorIDs(ctx))
 }
 
-func (uc *ProfileUsecase) GetPublicAuthor(ctx context.Context, slug string) (*blogprofilev1.Author, error) {
+func (uc *ProfileUsecase) GetPublicAuthor(ctx context.Context, slug string) (*blogv1.Author, error) {
 	trimmed := strings.TrimSpace(slug)
 	if trimmed == "" {
 		return nil, fmt.Errorf("%w: slug is required", ErrInvalidArgument)

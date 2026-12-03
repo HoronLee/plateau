@@ -26,9 +26,15 @@ breaking:
     - FILE
   ignore_unstable_packages: true
 
+# Default lint config: applies only to modules without their own lint block
+# (the public `proto` module above overrides it entirely).
 lint:
   use:
     - STANDARD
   except:
+    # Private runtime config modules live at app/*/service/internal/conf with
+    # packages named plateau.internal.<service>.conf, so the package can never
+    # match the directory path.
     - PACKAGE_DIRECTORY_MATCH
+    # Config packages are internal and unversioned by design.
     - PACKAGE_VERSION_SUFFIX

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	"github.com/Servora-Kit/plateau/crud"
 	"google.golang.org/protobuf/proto"
@@ -16,7 +16,7 @@ import (
 // TODO(plateau-crud): 待 infra/clickhouse 提供分页与过滤适配器后，
 // 将此处的强类型过滤指纹及游标编解码统一收归共享 CRUD 管线（对标 infra/entgo/crud）。
 
-func encodeEventPageToken(fingerprint []byte, last *auditeventpb.Event) (string, error) {
+func encodeEventPageToken(fingerprint []byte, last *auditv1.Event) (string, error) {
 	codec := crud.NewUnsignedPageTokenCodec()
 	return codec.Encode(&crudpb.PageTokenPayload{
 		Version:            crud.CurrentPageTokenVersion,
@@ -57,7 +57,7 @@ func decodeEventPageToken(token string, fingerprint []byte) (*EventCursor, error
 }
 
 func queryFingerprint(q ListEventsQuery) ([]byte, error) {
-	canonical := &auditeventpb.ListEventsRequest{
+	canonical := &auditv1.ListEventsRequest{
 		Category:     q.Category,
 		Service:      q.Service,
 		EventType:    q.EventType,

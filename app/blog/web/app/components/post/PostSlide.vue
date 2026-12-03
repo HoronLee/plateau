@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { PostSummary } from '@plateau/api/plateau/blog/post/v1'
+import type { PostSummary } from '@plateau/api/plateau/blog/v1'
 import { formatDate } from '~/utils/format'
 
 defineProps<{

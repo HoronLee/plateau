@@ -7,7 +7,7 @@ import (
 	"strings"
 	"sync"
 
-	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
@@ -118,7 +118,7 @@ func escapeMeiliFilterLiteral(v string) string {
 	return `"` + escaped + `"`
 }
 
-func (r *meiliPostSearchRepo) Search(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) ([]*blogpostv1.SearchPostHit, int64, error) {
+func (r *meiliPostSearchRepo) Search(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) ([]*blogv1.SearchPostHit, int64, error) {
 	if r.meili == nil {
 		return r.fallbackDBSearch(ctx, query, limit, categorySlug, tagSlug)
 	}
@@ -151,7 +151,7 @@ func (r *meiliPostSearchRepo) Search(ctx context.Context, query string, limit in
 		return nil, 0, err
 	}
 
-	hits := make([]*blogpostv1.SearchPostHit, 0, len(resp.Hits))
+	hits := make([]*blogv1.SearchPostHit, 0, len(resp.Hits))
 	for _, rawHit := range resp.Hits {
 		rawBytes, err := json.Marshal(rawHit)
 		if err != nil {
@@ -172,7 +172,7 @@ func (r *meiliPostSearchRepo) Search(ctx context.Context, query string, limit in
 		if snippet == "" {
 			snippet = item.Summary
 		}
-		hits = append(hits, &blogpostv1.SearchPostHit{
+		hits = append(hits, &blogv1.SearchPostHit{
 			PostId:           item.ID,
 			Slug:             item.Slug,
 			Title:            item.Title,
@@ -189,7 +189,7 @@ func (r *meiliPostSearchRepo) Search(ctx context.Context, query string, limit in
 	return hits, resp.EstimatedTotalHits, nil
 }
 
-func (r *meiliPostSearchRepo) fallbackDBSearch(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) ([]*blogpostv1.SearchPostHit, int64, error) {
+func (r *meiliPostSearchRepo) fallbackDBSearch(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) ([]*blogv1.SearchPostHit, int64, error) {
 	q := r.ent.Post.Query().Where(
 		post.StatusEQ(biz.PostStatusPublished),
 		post.DeleteTimeIsNil(),
@@ -216,10 +216,10 @@ func (r *meiliPostSearchRepo) fallbackDBSearch(ctx context.Context, query string
 	if err != nil {
 		return nil, 0, err
 	}
-	hits := make([]*blogpostv1.SearchPostHit, 0, len(rows))
+	hits := make([]*blogv1.SearchPostHit, 0, len(rows))
 	for _, row := range rows {
 		doc := buildSearchDoc(row, rel)
-		hits = append(hits, &blogpostv1.SearchPostHit{
+		hits = append(hits, &blogv1.SearchPostHit{
 			PostId:           doc.ID,
 			Slug:             doc.Slug,
 			Title:            doc.Title,

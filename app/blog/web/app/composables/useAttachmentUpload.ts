@@ -1,4 +1,4 @@
-import type { Attachment } from '@plateau/api/plateau/blog/attachment/v1'
+import type { Attachment } from '@plateau/api/plateau/blog/v1'
 import { formatAttachmentSnippet } from '~/utils/markdown'
 
 export function useAttachmentUpload() {

@@ -3,7 +3,7 @@ import type {
   CreateIdentityProviderRequest,
   ListIdentityProvidersRequest,
   UpdateIdentityProviderRequest,
-} from '@plateau/api/plateau/admin/idp/v1';
+} from '@plateau/api/plateau/admin/v1';
 import type {
   EmailLinkingPolicy,
   IdentityProvider,
@@ -19,7 +19,7 @@ import {
   IdentityProviderFields,
   IdentityProviderName,
   IdentityProviderUpdateFields,
-} from '@plateau/api/plateau/identity/v1/idp_service.crud';
+} from '@plateau/api/plateau/identity/v1/idp.crud';
 import {
   applyCursorPage,
   buildFilter,

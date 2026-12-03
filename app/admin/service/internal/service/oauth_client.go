@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -15,13 +15,13 @@ import (
 )
 
 var (
-	_ adminclientpb.OAuthClientServiceServer     = (*OAuthClientService)(nil)
-	_ adminclientpb.OAuthClientServiceHTTPServer = (*OAuthClientService)(nil)
+	_ adminv1.OAuthClientServiceServer     = (*OAuthClientService)(nil)
+	_ adminv1.OAuthClientServiceHTTPServer = (*OAuthClientService)(nil)
 )
 
-// OAuthClientService implements plateau.admin.client.v1.OAuthClientServiceServer and HTTP handlers.
+// OAuthClientService implements plateau.admin.v1.OAuthClientServiceServer and HTTP handlers.
 type OAuthClientService struct {
-	adminclientpb.UnimplementedOAuthClientServiceServer
+	adminv1.UnimplementedOAuthClientServiceServer
 	uc *biz.OAuthClientUsecase
 }
 
@@ -33,7 +33,7 @@ func NewOAuthClientService(uc *biz.OAuthClientUsecase) (*OAuthClientService, err
 	return &OAuthClientService{uc: uc}, nil
 }
 
-func (s *OAuthClientService) ListOAuthClients(ctx context.Context, req *adminclientpb.ListOAuthClientsRequest) (*adminclientpb.ListOAuthClientsResponse, error) {
+func (s *OAuthClientService) ListOAuthClients(ctx context.Context, req *adminv1.ListOAuthClientsRequest) (*adminv1.ListOAuthClientsResponse, error) {
 	resp, err := s.uc.ListOAuthClients(ctx, req)
 	if err != nil {
 		return nil, oauthClientError(ctx, err)
@@ -41,7 +41,7 @@ func (s *OAuthClientService) ListOAuthClients(ctx context.Context, req *admincli
 	return resp, nil
 }
 
-func (s *OAuthClientService) GetOAuthClient(ctx context.Context, req *adminclientpb.GetOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (s *OAuthClientService) GetOAuthClient(ctx context.Context, req *adminv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	name, err := identityv1.ParseOAuthClientName(req.GetName())
 	if err != nil {
 		return nil, err
@@ -53,7 +53,7 @@ func (s *OAuthClientService) GetOAuthClient(ctx context.Context, req *adminclien
 	return client, nil
 }
 
-func (s *OAuthClientService) CreateOAuthClient(ctx context.Context, req *adminclientpb.CreateOAuthClientRequest) (*adminclientpb.CreateOAuthClientResponse, error) {
+func (s *OAuthClientService) CreateOAuthClient(ctx context.Context, req *adminv1.CreateOAuthClientRequest) (*adminv1.CreateOAuthClientResponse, error) {
 	if req.GetOauthClient() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "oauth_client is required")
 	}
@@ -72,7 +72,7 @@ func (s *OAuthClientService) CreateOAuthClient(ctx context.Context, req *admincl
 	return resp, nil
 }
 
-func (s *OAuthClientService) UpdateOAuthClient(ctx context.Context, req *adminclientpb.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (s *OAuthClientService) UpdateOAuthClient(ctx context.Context, req *adminv1.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	if req.GetOauthClient() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "oauth_client is required")
 	}
@@ -87,7 +87,7 @@ func (s *OAuthClientService) UpdateOAuthClient(ctx context.Context, req *admincl
 	return updated, nil
 }
 
-func (s *OAuthClientService) DisableOAuthClient(ctx context.Context, req *adminclientpb.DisableOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (s *OAuthClientService) DisableOAuthClient(ctx context.Context, req *adminv1.DisableOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	name, err := parseAndAuditOAuthClientName(ctx, req.GetName())
 	if err != nil {
 		return nil, err
@@ -99,7 +99,7 @@ func (s *OAuthClientService) DisableOAuthClient(ctx context.Context, req *adminc
 	return disabled, nil
 }
 
-func (s *OAuthClientService) EnableOAuthClient(ctx context.Context, req *adminclientpb.EnableOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (s *OAuthClientService) EnableOAuthClient(ctx context.Context, req *adminv1.EnableOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	name, err := parseAndAuditOAuthClientName(ctx, req.GetName())
 	if err != nil {
 		return nil, err
@@ -111,7 +111,7 @@ func (s *OAuthClientService) EnableOAuthClient(ctx context.Context, req *admincl
 	return enabled, nil
 }
 
-func (s *OAuthClientService) DeleteOAuthClient(ctx context.Context, req *adminclientpb.DeleteOAuthClientRequest) (*emptypb.Empty, error) {
+func (s *OAuthClientService) DeleteOAuthClient(ctx context.Context, req *adminv1.DeleteOAuthClientRequest) (*emptypb.Empty, error) {
 	name, err := parseAndAuditOAuthClientName(ctx, req.GetName())
 	if err != nil {
 		return nil, err
@@ -122,14 +122,14 @@ func (s *OAuthClientService) DeleteOAuthClient(ctx context.Context, req *admincl
 	return &emptypb.Empty{}, nil
 }
 
-func (s *OAuthClientService) CreateOAuthClientSecret(ctx context.Context, req *adminclientpb.CreateOAuthClientSecretRequest) (*adminclientpb.CreateOAuthClientSecretResponse, error) {
+func (s *OAuthClientService) CreateOAuthClientSecret(ctx context.Context, req *adminv1.CreateOAuthClientSecretRequest) (*adminv1.CreateOAuthClientSecretResponse, error) {
 	name, err := parseAndAuditOAuthClientName(ctx, req.GetName())
 	if err != nil {
 		return nil, err
 	}
 	if req.GetExpiresTime() != nil {
 		if tsErr := req.GetExpiresTime().CheckValid(); tsErr != nil {
-			return nil, adminclientpb.ErrorAdminClientErrorReasonInvalidConfig("invalid expires_time").WithCause(tsErr)
+			return nil, adminv1.ErrorAdminClientErrorReasonInvalidConfig("invalid expires_time").WithCause(tsErr)
 		}
 	}
 	resp, err := s.uc.CreateOAuthClientSecret(ctx, name, req.GetSecretName(), req.GetExpiresTime())
@@ -139,7 +139,7 @@ func (s *OAuthClientService) CreateOAuthClientSecret(ctx context.Context, req *a
 	return resp, nil
 }
 
-func (s *OAuthClientService) DeleteOAuthClientSecret(ctx context.Context, req *adminclientpb.DeleteOAuthClientSecretRequest) (*emptypb.Empty, error) {
+func (s *OAuthClientService) DeleteOAuthClientSecret(ctx context.Context, req *adminv1.DeleteOAuthClientSecretRequest) (*emptypb.Empty, error) {
 	name, err := parseAndAuditOAuthClientName(ctx, req.GetName())
 	if err != nil {
 		return nil, err
@@ -167,25 +167,25 @@ func oauthClientError(ctx context.Context, err error) error {
 	return terrors.Map(
 		ctx,
 		err,
-		adminclientpb.ErrorAdminClientErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable"),
+		adminv1.ErrorAdminClientErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable"),
 		func(err error, se *kerrors.Error) *kerrors.Error {
 			switch {
 			case identityv1.IsClientErrorReasonNotFound(err):
-				return adminclientpb.ErrorAdminClientErrorReasonNotFound("oauth client or secret not found")
+				return adminv1.ErrorAdminClientErrorReasonNotFound("oauth client or secret not found")
 			case identityv1.IsClientErrorReasonAlreadyExists(err):
-				return adminclientpb.ErrorAdminClientErrorReasonAlreadyExists("oauth client already exists")
+				return adminv1.ErrorAdminClientErrorReasonAlreadyExists("oauth client already exists")
 			case identityv1.IsClientErrorReasonStaticClientImmutable(err):
-				return adminclientpb.ErrorAdminClientErrorReasonStaticClientImmutable("static oauth client is managed by configuration and cannot be modified")
+				return adminv1.ErrorAdminClientErrorReasonStaticClientImmutable("static oauth client is managed by configuration and cannot be modified")
 			case identityv1.IsClientErrorReasonInvalidConfig(err):
-				return adminclientpb.ErrorAdminClientErrorReasonInvalidConfig("%s", terrors.Message(se, "invalid oauth client configuration"))
+				return adminv1.ErrorAdminClientErrorReasonInvalidConfig("%s", terrors.Message(se, "invalid oauth client configuration"))
 			case identityv1.IsClientErrorReasonInvalidState(err):
-				return adminclientpb.ErrorAdminClientErrorReasonInvalidState("oauth client state does not allow this operation")
+				return adminv1.ErrorAdminClientErrorReasonInvalidState("oauth client state does not allow this operation")
 			case identityv1.IsClientErrorReasonEtagMismatch(err):
-				return adminclientpb.ErrorAdminClientErrorReasonEtagMismatch("oauth client etag does not match")
+				return adminv1.ErrorAdminClientErrorReasonEtagMismatch("oauth client etag does not match")
 			case identityv1.IsClientErrorReasonSecretLimitExceeded(err):
-				return adminclientpb.ErrorAdminClientErrorReasonSecretLimitExceeded("oauth client secret limit exceeded")
+				return adminv1.ErrorAdminClientErrorReasonSecretLimitExceeded("oauth client secret limit exceeded")
 			case identityv1.IsClientErrorReasonLastActiveSecret(err):
-				return adminclientpb.ErrorAdminClientErrorReasonLastActiveSecret("cannot delete the last active secret of a confidential oauth client")
+				return adminv1.ErrorAdminClientErrorReasonLastActiveSecret("cannot delete the last active secret of a confidential oauth client")
 			default:
 				return nil
 			}

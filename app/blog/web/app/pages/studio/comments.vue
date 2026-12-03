@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { CommentTargetType, StudioComment } from '@plateau/api/plateau/blog/comment/v1'
-import { CommentName } from '@plateau/api/plateau/blog/comment/v1/comment.crud'
+import type { CommentTargetType, StudioComment } from '@plateau/api/plateau/blog/v1'
+import { CommentName } from '@plateau/api/plateau/blog/v1/comment.crud'
 import { resolveBlogApiError } from '~/utils/errors'
 import { formatDate, formatRelativeTime } from '~/utils/format'
 

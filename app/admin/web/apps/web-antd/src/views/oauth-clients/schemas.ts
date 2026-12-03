@@ -2,7 +2,7 @@ import type {
   CreateOAuthClientRequest,
   ListOAuthClientsRequest,
   UpdateOAuthClientRequest,
-} from '@plateau/api/plateau/admin/client/v1';
+} from '@plateau/api/plateau/admin/v1';
 import type {
   ApplicationType,
   ClientSource,
@@ -20,7 +20,7 @@ import {
   OAuthClientFields,
   OAuthClientName,
   OAuthClientUpdateFields,
-} from '@plateau/api/plateau/identity/v1/oauth_client_service.crud';
+} from '@plateau/api/plateau/identity/v1/oauth_client.crud';
 import {
   applyCursorPage,
   buildFilter,

@@ -1,0 +1,360 @@
+syntax = "proto3";
+
+package plateau.blog.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/blog/v1/category.proto";
+import "plateau/blog/v1/profile.proto";
+import "plateau/blog/v1/tag.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1";
+
+// PostErrorReason classifies domain failures returned by PostService.
+enum PostErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  POST_ERROR_REASON_UNSPECIFIED = 0;
+  POST_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  POST_ERROR_REASON_CATEGORY_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
+  POST_ERROR_REASON_TAG_NOT_FOUND = 3 [(servora.errors.v1.code) = 404];
+  POST_ERROR_REASON_SLUG_ALREADY_EXISTS = 4 [(servora.errors.v1.code) = 409];
+  POST_ERROR_REASON_INVALID_STATE = 5 [(servora.errors.v1.code) = 409];
+  POST_ERROR_REASON_ETAG_MISMATCH = 6 [(servora.errors.v1.code) = 409];
+  POST_ERROR_REASON_DOWNSTREAM_UNAVAILABLE = 7 [(servora.errors.v1.code) = 503];
+}
+
+// PostStatus describes the publication lifecycle state of a post.
+enum PostStatus {
+  POST_STATUS_UNSPECIFIED = 0;
+  POST_STATUS_DRAFT = 1;
+  POST_STATUS_PUBLISHED = 2;
+  POST_STATUS_ARCHIVED = 3;
+}
+
+// Post is the canonical article resource.
+message Post {
+  option (google.api.resource) = {
+    type: "blog.plateau.dev/Post"
+    pattern: "posts/{post}"
+    singular: "post"
+    plural: "posts"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string post_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string slug = 3 [(google.api.field_behavior) = OPTIONAL];
+  repeated string previous_slugs = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string title = 5 [(google.api.field_behavior) = REQUIRED];
+  optional string summary = 6 [(google.api.field_behavior) = OPTIONAL];
+  optional string cover_uri = 7 [(google.api.field_behavior) = OPTIONAL];
+  optional string content_markdown = 8 [(google.api.field_behavior) = OPTIONAL];
+  int32 reading_time_minutes = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 word_count = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional bool pinned = 11 [(google.api.field_behavior) = OPTIONAL];
+  PostStatus status = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string category = 13 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Category"}
+  ];
+  repeated string tags = 14 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Tag"}
+  ];
+  Category category_detail = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated Tag tag_details = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  Author owner = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 18;
+  google.protobuf.Timestamp publish_time = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// PostSummary is the lightweight published-post projection for feeds and lists.
+message PostSummary {
+  string post_id = 1;
+  string slug = 2;
+  string title = 3;
+  string summary = 4;
+  string cover_uri = 5;
+  int32 reading_time_minutes = 6;
+  int32 word_count = 7;
+  bool pinned = 8;
+  Category category = 9;
+  repeated Tag tags = 10;
+  Author owner = 11;
+  google.protobuf.Timestamp publish_time = 12;
+  google.protobuf.Timestamp update_time = 13;
+}
+
+// AdjacentPost summarizes a neighboring published post in chronological order.
+message AdjacentPost {
+  string slug = 1;
+  string title = 2;
+}
+
+// ArchiveYearGroup groups published post summaries under a calendar year.
+message ArchiveYearGroup {
+  int32 year = 1;
+  repeated PostSummary posts = 2;
+}
+
+// SearchPostHit represents one highlighted search result for a published post.
+message SearchPostHit {
+  string post_id = 1;
+  string slug = 2;
+  string title = 3;
+  string highlighted_title = 4;
+  string snippet = 5;
+  string category_name = 6;
+  string category_slug = 7;
+  repeated string tag_names = 8;
+  string author_name = 9;
+  string author_slug = 10;
+  int64 publish_unix = 11;
+}
+
+// PostService manages studio article lifecycle, search indexing, and public reading feeds.
+service PostService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {
+    mode: AUTHZ_MODE_REQUIRED
+    action: "author"
+    resource_type: "blog"
+    resource_id: "default"
+  };
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreatePost creates a new draft post owned by the signed-in author.
+  rpc CreatePost(CreatePostRequest) returns (Post) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/posts"
+      body: "post"
+    };
+    option (google.api.method_signature) = "post,post_id";
+  }
+
+  // GetPost returns one studio post when the caller can manage it.
+  rpc GetPost(GetPostRequest) returns (Post) {
+    option (google.api.http) = {get: "/v1/blog/studio/{name=posts/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ListPosts returns studio posts (own posts by default; all posts when site admin requests all).
+  rpc ListPosts(ListPostsRequest) returns (ListPostsResponse) {
+    option (google.api.http) = {get: "/v1/blog/studio/posts"};
+    option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UpdatePost updates mutable fields on a post with optimistic etag concurrency control.
+  rpc UpdatePost(UpdatePostRequest) returns (Post) {
+    option (google.api.http) = {
+      patch: "/v1/blog/studio/{post.name=posts/*}"
+      body: "post"
+    };
+    option (google.api.method_signature) = "post,update_mask";
+  }
+
+  // PublishPost transitions a draft or archived post to PUBLISHED and indexes it in search.
+  rpc PublishPost(PublishPostRequest) returns (Post) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/{name=posts/*}:publish"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+  }
+
+  // ArchivePost transitions a published post to ARCHIVED and removes it from public search.
+  rpc ArchivePost(ArchivePostRequest) returns (Post) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/{name=posts/*}:archive"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+  }
+
+  // DeletePost soft-deletes a post and removes it from public search.
+  rpc DeletePost(DeletePostRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/blog/studio/{name=posts/*}"};
+    option (google.api.method_signature) = "name";
+  }
+
+  // RebuildPostIndex triggers a full reindex of all published posts into Meilisearch (site admin only).
+  rpc RebuildPostIndex(RebuildPostIndexRequest) returns (RebuildPostIndexResponse) {
+    option (google.api.http) = {
+      post: "/v1/blog/studio/posts:rebuildIndex"
+      body: "*"
+    };
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "admin"
+      resource_type: "blog"
+      resource_id: "default"
+    };
+  }
+
+  // ListPublicPosts returns a page of published posts ordered with pinned items first.
+  rpc ListPublicPosts(ListPublicPostsRequest) returns (ListPublicPostsResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/posts"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // GetPublicPost returns one published post by current or historical SEO slug.
+  rpc GetPublicPost(GetPublicPostRequest) returns (GetPublicPostResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/posts/{slug}"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // ListArchives returns published posts grouped chronologically by year.
+  rpc ListArchives(ListArchivesRequest) returns (ListArchivesResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/archives"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // SearchPublicPosts searches published posts through Meilisearch with highlighted snippets.
+  rpc SearchPublicPosts(SearchPublicPostsRequest) returns (SearchPublicPostsResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/search"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+}
+
+message CreatePostRequest {
+  Post post = 1 [(google.api.field_behavior) = REQUIRED];
+  string post_id = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message GetPostRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Post"}
+  ];
+}
+
+message ListPostsRequest {
+  int32 page_size = 1 [(google.api.field_behavior) = OPTIONAL];
+  string page_token = 2 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 3 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 4 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 5 [(google.api.field_behavior) = OPTIONAL];
+  // When true and caller is site admin, returns posts across all authors; otherwise scopes to caller's own posts.
+  bool all_authors = 6 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListPostsResponse {
+  repeated Post posts = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+message UpdatePostRequest {
+  Post post = 1 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message PublishPostRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Post"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ArchivePostRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Post"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message DeletePostRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Post"}
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message RebuildPostIndexRequest {}
+
+message RebuildPostIndexResponse {
+  int64 indexed_count = 1;
+}
+
+message ListPublicPostsRequest {
+  int32 page = 1;
+  int32 page_size = 2;
+  string category_slug = 3;
+  string tag_slug = 4;
+  string author_slug = 5;
+  bool pinned_first = 6;
+  string sort_by = 7;
+  bool ascending = 8;
+}
+
+message ListPublicPostsResponse {
+  repeated PostSummary posts = 1;
+  int64 total_size = 2;
+  int32 page = 3;
+  int32 page_size = 4;
+  repeated PostSummary pinned_posts = 5;
+}
+
+message GetPublicPostRequest {
+  string slug = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message GetPublicPostResponse {
+  Post post = 1;
+  // True when request slug matched previous_slugs and callers should 301 redirect to post.slug.
+  bool redirected = 2;
+  AdjacentPost previous_post = 3;
+  AdjacentPost next_post = 4;
+}
+
+message ListArchivesRequest {
+  string category_slug = 1;
+  string tag_slug = 2;
+  string sort_by = 3;
+  bool ascending = 4;
+}
+
+message ListArchivesResponse {
+  repeated ArchiveYearGroup groups = 1;
+  int64 total_size = 2;
+}
+
+message SearchPublicPostsRequest {
+  string query = 1 [(buf.validate.field).string.max_len = 200];
+  int32 limit = 2;
+  string category_slug = 3;
+  string tag_slug = 4;
+}
+
+message SearchPublicPostsResponse {
+  repeated SearchPostHit hits = 1;
+  int64 estimated_total = 2;
+}

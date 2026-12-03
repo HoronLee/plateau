@@ -5,18 +5,18 @@ import (
 	"errors"
 	"fmt"
 
-	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// CategoryService adapts plateau.blog.category.v1.CategoryServiceServer to biz.CategoryUsecase.
+// CategoryService adapts plateau.blog.v1.CategoryServiceServer to biz.CategoryUsecase.
 type CategoryService struct {
-	blogcategoryv1.UnimplementedCategoryServiceServer
+	blogv1.UnimplementedCategoryServiceServer
 	uc   *biz.CategoryUsecase
-	plan *corecrud.ResourcePlan[*blogcategoryv1.Category]
+	plan *corecrud.ResourcePlan[*blogv1.Category]
 }
 
 // NewCategoryService constructs CategoryService.
@@ -26,11 +26,11 @@ func NewCategoryService(uc *biz.CategoryUsecase) (*CategoryService, error) {
 	}
 	return &CategoryService{
 		uc:   uc,
-		plan: corecrud.MustBuildResourcePlan[*blogcategoryv1.Category](blogcategoryv1.CategoryCRUDDescriptor()),
+		plan: corecrud.MustBuildResourcePlan[*blogv1.Category](blogv1.CategoryCRUDDescriptor()),
 	}, nil
 }
 
-func (s *CategoryService) CreateCategory(ctx context.Context, req *blogcategoryv1.CreateCategoryRequest) (*blogcategoryv1.Category, error) {
+func (s *CategoryService) CreateCategory(ctx context.Context, req *blogv1.CreateCategoryRequest) (*blogv1.Category, error) {
 	if req.GetCategory() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "category is required")
 	}
@@ -38,7 +38,7 @@ func (s *CategoryService) CreateCategory(ctx context.Context, req *blogcategoryv
 	if err != nil {
 		return nil, err
 	}
-	name := blogcategoryv1.NewCategoryName(id)
+	name := blogv1.NewCategoryName(id)
 	if err := name.Validate(); err != nil {
 		return nil, err
 	}
@@ -53,8 +53,8 @@ func (s *CategoryService) CreateCategory(ctx context.Context, req *blogcategoryv
 	return s.plan.ToResponse(created)
 }
 
-func (s *CategoryService) GetCategory(ctx context.Context, req *blogcategoryv1.GetCategoryRequest) (*blogcategoryv1.Category, error) {
-	name, err := blogcategoryv1.ParseCategoryName(req.GetName())
+func (s *CategoryService) GetCategory(ctx context.Context, req *blogv1.GetCategoryRequest) (*blogv1.Category, error) {
+	name, err := blogv1.ParseCategoryName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (s *CategoryService) GetCategory(ctx context.Context, req *blogcategoryv1.G
 	return s.plan.ToResponse(res)
 }
 
-func (s *CategoryService) ListCategories(ctx context.Context, req *blogcategoryv1.ListCategoriesRequest) (*blogcategoryv1.ListCategoriesResponse, error) {
+func (s *CategoryService) ListCategories(ctx context.Context, req *blogv1.ListCategoriesRequest) (*blogv1.ListCategoriesResponse, error) {
 	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "categories",
 		PageSize:     req.GetPageSize(),
@@ -85,18 +85,18 @@ func (s *CategoryService) ListCategories(ctx context.Context, req *blogcategoryv
 	if err != nil {
 		return nil, err
 	}
-	return &blogcategoryv1.ListCategoriesResponse{
+	return &blogv1.ListCategoriesResponse{
 		Categories:    items,
 		NextPageToken: result.NextPageToken(),
 		TotalSize:     result.TotalSizePtr(),
 	}, nil
 }
 
-func (s *CategoryService) UpdateCategory(ctx context.Context, req *blogcategoryv1.UpdateCategoryRequest) (*blogcategoryv1.Category, error) {
+func (s *CategoryService) UpdateCategory(ctx context.Context, req *blogv1.UpdateCategoryRequest) (*blogv1.Category, error) {
 	if req.GetCategory() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "category is required")
 	}
-	name, err := blogcategoryv1.ParseCategoryName(req.GetCategory().GetName())
+	name, err := blogv1.ParseCategoryName(req.GetCategory().GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -111,8 +111,8 @@ func (s *CategoryService) UpdateCategory(ctx context.Context, req *blogcategoryv
 	return s.plan.ToResponse(updated)
 }
 
-func (s *CategoryService) DeleteCategory(ctx context.Context, req *blogcategoryv1.DeleteCategoryRequest) (*emptypb.Empty, error) {
-	name, err := blogcategoryv1.ParseCategoryName(req.GetName())
+func (s *CategoryService) DeleteCategory(ctx context.Context, req *blogv1.DeleteCategoryRequest) (*emptypb.Empty, error) {
+	name, err := blogv1.ParseCategoryName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (s *CategoryService) DeleteCategory(ctx context.Context, req *blogcategoryv
 	return &emptypb.Empty{}, nil
 }
 
-func (s *CategoryService) ListPublicCategories(ctx context.Context, _ *blogcategoryv1.ListPublicCategoriesRequest) (*blogcategoryv1.ListPublicCategoriesResponse, error) {
+func (s *CategoryService) ListPublicCategories(ctx context.Context, _ *blogv1.ListPublicCategoriesRequest) (*blogv1.ListPublicCategoriesResponse, error) {
 	raw, err := s.uc.ListPublicCategories(ctx)
 	if err != nil {
 		return nil, categoryError(ctx, err)
@@ -131,19 +131,19 @@ func (s *CategoryService) ListPublicCategories(ctx context.Context, _ *blogcateg
 	if err != nil {
 		return nil, err
 	}
-	return &blogcategoryv1.ListPublicCategoriesResponse{Categories: items}, nil
+	return &blogv1.ListPublicCategoriesResponse{Categories: items}, nil
 }
 
 func categoryError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, biz.ErrCategoryNotFound), errors.Is(err, biz.ErrNotFound):
-		return blogcategoryv1.ErrorCategoryErrorReasonNotFound("category not found").WithCause(err)
+		return blogv1.ErrorCategoryErrorReasonNotFound("category not found").WithCause(err)
 	case errors.Is(err, biz.ErrSlugAlreadyExists):
-		return blogcategoryv1.ErrorCategoryErrorReasonSlugAlreadyExists("category slug already exists").WithCause(err)
+		return blogv1.ErrorCategoryErrorReasonSlugAlreadyExists("category slug already exists").WithCause(err)
 	case errors.Is(err, biz.ErrCategoryInUse):
-		return blogcategoryv1.ErrorCategoryErrorReasonCategoryInUse("category is still referenced by posts").WithCause(err)
+		return blogv1.ErrorCategoryErrorReasonCategoryInUse("category is still referenced by posts").WithCause(err)
 	case errors.Is(err, biz.ErrEtagMismatch):
-		return blogcategoryv1.ErrorCategoryErrorReasonEtagMismatch("category was modified concurrently; refresh and retry").WithCause(err)
+		return blogv1.ErrorCategoryErrorReasonEtagMismatch("category was modified concurrently; refresh and retry").WithCause(err)
 	default:
 		return localServiceError(ctx, err)
 	}

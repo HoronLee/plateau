@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
@@ -14,10 +14,10 @@ import (
 
 // EventService adapts gRPC EventService calls and inbound Kafka batches to biz.EventUsecase.
 type EventService struct {
-	auditeventpb.UnimplementedEventServiceServer
+	auditv1.UnimplementedEventServiceServer
 
 	uc   *biz.EventUsecase
-	plan *corecrud.ResourcePlan[*auditeventpb.Event]
+	plan *corecrud.ResourcePlan[*auditv1.Event]
 }
 
 // NewEventService constructs an EventService.
@@ -27,7 +27,7 @@ func NewEventService(uc *biz.EventUsecase) (*EventService, error) {
 	}
 	return &EventService{
 		uc:   uc,
-		plan: corecrud.MustBuildResourcePlan[*auditeventpb.Event](auditeventpb.EventCRUDDescriptor()),
+		plan: corecrud.MustBuildResourcePlan[*auditv1.Event](auditv1.EventCRUDDescriptor()),
 	}, nil
 }
 
@@ -37,13 +37,13 @@ func (s *EventService) IngestEvents(ctx context.Context, events []cloudevents.Ev
 }
 
 // GetEvent retrieves a single platform audit event by canonical resource name ("events/{event}").
-func (s *EventService) GetEvent(ctx context.Context, req *auditeventpb.GetEventRequest) (*auditeventpb.Event, error) {
+func (s *EventService) GetEvent(ctx context.Context, req *auditv1.GetEventRequest) (*auditv1.Event, error) {
 	if req == nil {
-		return nil, auditeventpb.ErrorEventErrorReasonInvalidArgument("request is required")
+		return nil, auditv1.ErrorEventErrorReasonInvalidArgument("request is required")
 	}
-	parsed, err := auditeventpb.ParseEventName(strings.TrimSpace(req.GetName()))
+	parsed, err := auditv1.ParseEventName(strings.TrimSpace(req.GetName()))
 	if err != nil || strings.TrimSpace(parsed.Event) == "" {
-		return nil, auditeventpb.ErrorEventErrorReasonInvalidArgument("invalid event resource name")
+		return nil, auditv1.ErrorEventErrorReasonInvalidArgument("invalid event resource name")
 	}
 
 	ev, err := s.uc.GetEvent(ctx, parsed.Event)
@@ -58,9 +58,9 @@ func (s *EventService) GetEvent(ctx context.Context, req *auditeventpb.GetEventR
 }
 
 // ListEvents returns a filtered page of platform audit events.
-func (s *EventService) ListEvents(ctx context.Context, req *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {
+func (s *EventService) ListEvents(ctx context.Context, req *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error) {
 	if req == nil {
-		req = &auditeventpb.ListEventsRequest{}
+		req = &auditv1.ListEventsRequest{}
 	}
 
 	query := biz.ListEventsQuery{
@@ -79,14 +79,14 @@ func (s *EventService) ListEvents(ctx context.Context, req *auditeventpb.ListEve
 	}
 	if ts := req.GetStartTime(); ts != nil {
 		if !ts.IsValid() {
-			return nil, auditeventpb.ErrorEventErrorReasonInvalidArgument("invalid start_time")
+			return nil, auditv1.ErrorEventErrorReasonInvalidArgument("invalid start_time")
 		}
 		t := ts.AsTime()
 		query.StartTime = &t
 	}
 	if ts := req.GetEndTime(); ts != nil {
 		if !ts.IsValid() {
-			return nil, auditeventpb.ErrorEventErrorReasonInvalidArgument("invalid end_time")
+			return nil, auditv1.ErrorEventErrorReasonInvalidArgument("invalid end_time")
 		}
 		t := ts.AsTime()
 		query.EndTime = &t
@@ -105,19 +105,19 @@ func (s *EventService) ListEvents(ctx context.Context, req *auditeventpb.ListEve
 		return nil, eventError(err)
 	}
 
-	return &auditeventpb.ListEventsResponse{
+	return &auditv1.ListEventsResponse{
 		Events:        cleanItems,
 		NextPageToken: nextToken,
 	}, nil
 }
 
 // ListServices returns distinct producer service identifiers observed in audit storage.
-func (s *EventService) ListServices(ctx context.Context, _ *auditeventpb.ListServicesRequest) (*auditeventpb.ListServicesResponse, error) {
+func (s *EventService) ListServices(ctx context.Context, _ *auditv1.ListServicesRequest) (*auditv1.ListServicesResponse, error) {
 	services, err := s.uc.ListServices(ctx)
 	if err != nil {
 		return nil, eventError(err)
 	}
-	return &auditeventpb.ListServicesResponse{Services: services}, nil
+	return &auditv1.ListServicesResponse{Services: services}, nil
 }
 
 func eventError(err error) error {
@@ -129,14 +129,14 @@ func eventError(err error) error {
 	}
 	switch {
 	case errors.Is(err, biz.ErrEventNotFound):
-		return auditeventpb.ErrorEventErrorReasonNotFound("audit event not found").WithCause(err)
+		return auditv1.ErrorEventErrorReasonNotFound("audit event not found").WithCause(err)
 	case errors.Is(err, biz.ErrInvalidPageToken):
-		return auditeventpb.ErrorEventErrorReasonInvalidPageToken("invalid page token").WithCause(err)
+		return auditv1.ErrorEventErrorReasonInvalidPageToken("invalid page token").WithCause(err)
 	case errors.Is(err, biz.ErrInvalidArgument):
-		return auditeventpb.ErrorEventErrorReasonInvalidArgument("invalid request argument").WithCause(err)
+		return auditv1.ErrorEventErrorReasonInvalidArgument("invalid request argument").WithCause(err)
 	case errors.Is(err, biz.ErrStorageUnavailable):
-		return auditeventpb.ErrorEventErrorReasonStorageUnavailable("audit storage unavailable").WithCause(err)
+		return auditv1.ErrorEventErrorReasonStorageUnavailable("audit storage unavailable").WithCause(err)
 	default:
-		return auditeventpb.ErrorEventErrorReasonUnspecified("internal server error").WithCause(err)
+		return auditv1.ErrorEventErrorReasonUnspecified("internal server error").WithCause(err)
 	}
 }

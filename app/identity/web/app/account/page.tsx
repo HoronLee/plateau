@@ -1,7 +1,7 @@
 "use client"
 
 import type { User, UserProfile } from "@plateau/api/plateau/identity/v1"
-import { UserUpdateFields } from "@plateau/api/plateau/identity/v1/user_service.crud"
+import { UserUpdateFields } from "@plateau/api/plateau/identity/v1/user.crud"
 import { buildUpdatePatch } from "@servora/plateau-utils/crud"
 import { CheckCircle2, Mail } from "lucide-react"
 import { useRouter } from "next/navigation"

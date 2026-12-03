@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Site } from '@plateau/api/plateau/blog/site/v1'
+import type { Site } from '@plateau/api/plateau/blog/v1'
 
 const props = withDefaults(defineProps<{
   site?: Site

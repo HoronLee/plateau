@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
@@ -61,7 +61,7 @@ func NewUserUsecase(repo IdentityUserRepo, authorizer *openfga.Authorizer, l *sl
 	}, nil
 }
 
-func (uc *UserUsecase) ListUsers(ctx context.Context, req *adminuserpb.ListUsersRequest) (*adminuserpb.ListUsersResponse, error) {
+func (uc *UserUsecase) ListUsers(ctx context.Context, req *adminv1.ListUsersRequest) (*adminv1.ListUsersResponse, error) {
 	resp, err := uc.repo.ListUsers(ctx, &identityv1.ListUsersRequest{
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
@@ -73,7 +73,7 @@ func (uc *UserUsecase) ListUsers(ctx context.Context, req *adminuserpb.ListUsers
 	if err != nil {
 		return nil, err
 	}
-	return &adminuserpb.ListUsersResponse{
+	return &adminv1.ListUsersResponse{
 		Users:         resp.GetUsers(),
 		NextPageToken: resp.GetNextPageToken(),
 		TotalSize:     resp.TotalSize,
@@ -84,7 +84,7 @@ func (uc *UserUsecase) GetUser(ctx context.Context, name identityv1.UserName) (*
 	return uc.repo.GetUser(ctx, &identityv1.GetUserRequest{Name: name.MustFormat()})
 }
 
-func (uc *UserUsecase) CreateUser(ctx context.Context, req *adminuserpb.CreateUserRequest) (*identityv1.User, bool, error) {
+func (uc *UserUsecase) CreateUser(ctx context.Context, req *adminv1.CreateUserRequest) (*identityv1.User, bool, error) {
 	created, err := uc.repo.CreateUser(ctx, &identityv1.CreateUserRequest{
 		UserId:                req.GetUserId(),
 		User:                  req.GetUser(),
@@ -98,7 +98,7 @@ func (uc *UserUsecase) CreateUser(ctx context.Context, req *adminuserpb.CreateUs
 	if err := uc.repo.SendUserVerificationEmail(ctx, &identityv1.SendUserVerificationEmailRequest{
 		Name: created.GetName(),
 	}); err != nil {
-		reason := adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String()
+		reason := adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String()
 		if identityv1.IsUserErrorReasonVerificationEmailFailed(err) {
 			reason = identityv1.UserErrorReason_USER_ERROR_REASON_VERIFICATION_EMAIL_FAILED.String()
 		}

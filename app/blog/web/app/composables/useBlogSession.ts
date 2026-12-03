@@ -1,4 +1,4 @@
-import type { GetSessionResponse } from '@plateau/api/plateau/blog/auth/v1'
+import type { GetSessionResponse } from '@plateau/api/plateau/blog/v1'
 
 export function useBlogSession() {
   const api = useBlogApi()

@@ -1,7 +1,4 @@
-import type { Category } from '@plateau/api/plateau/blog/category/v1'
-import type { NavPageItem } from '@plateau/api/plateau/blog/page/v1'
-import type { GetPublicSiteResponse } from '@plateau/api/plateau/blog/site/v1'
-import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
+import type { Category, GetPublicSiteResponse, NavPageItem, Tag } from '@plateau/api/plateau/blog/v1'
 import type { TocItem } from '~/utils/markdown'
 
 export interface LightboxPayload {

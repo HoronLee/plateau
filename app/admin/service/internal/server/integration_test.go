@@ -28,9 +28,7 @@ import (
 	"testing"
 	"time"
 
-	adminauthpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1"
-	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
-	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
@@ -1073,7 +1071,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if sessRes.StatusCode != http.StatusOK {
 		t.Fatalf("GetSession status=%d body=%s", sessRes.StatusCode, string(sessRaw))
 	}
-	sessionPayload := new(adminauthpb.GetSessionResponse)
+	sessionPayload := new(adminv1.GetSessionResponse)
 	if err := protojson.Unmarshal(sessRaw, sessionPayload); err != nil {
 		t.Fatal(err)
 	}
@@ -1164,7 +1162,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if createBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateUser(bob) status=%d body=%s", createBobRes.StatusCode, string(createBobRaw))
 	}
-	createdBob := new(adminuserpb.CreateUserResponse)
+	createdBob := new(adminv1.CreateUserResponse)
 	if err := protojson.Unmarshal(createBobRaw, createdBob); err != nil {
 		t.Fatal(err)
 	}
@@ -1200,7 +1198,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if createCharlieRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateUser(charlie with SMTP down) status=%d body=%s", createCharlieRes.StatusCode, string(createCharlieRaw))
 	}
-	createdCharlie := new(adminuserpb.CreateUserResponse)
+	createdCharlie := new(adminv1.CreateUserResponse)
 	if err := protojson.Unmarshal(createCharlieRaw, createdCharlie); err != nil {
 		t.Fatal(err)
 	}
@@ -1378,7 +1376,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if activeListRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListUsers status=%d", activeListRes.StatusCode)
 	}
-	activeList := new(adminuserpb.ListUsersResponse)
+	activeList := new(adminv1.ListUsersResponse)
 	_ = protojson.Unmarshal(activeListRaw, activeList)
 	if activeList.TotalSize == nil || activeList.GetTotalSize() != 2 {
 		t.Fatalf("ListUsers(includeTotal=true) totalSize = %v, want 2", activeList.TotalSize)
@@ -1394,7 +1392,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if trashRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListUsers(trash) status=%d body=%s", trashRes.StatusCode, string(trashRaw))
 	}
-	trashList := new(adminuserpb.ListUsersResponse)
+	trashList := new(adminv1.ListUsersResponse)
 	_ = protojson.Unmarshal(trashRaw, trashList)
 	if len(trashList.GetUsers()) != 1 || trashList.GetUsers()[0].GetName() != bobName {
 		t.Fatalf("unexpected trash list: %+v", trashList.GetUsers())
@@ -1468,7 +1466,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if listCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListOAuthClients status=%d body=%s", listCliRes.StatusCode, string(listCliRaw))
 	}
-	listClientsPayload := new(adminclientpb.ListOAuthClientsResponse)
+	listClientsPayload := new(adminv1.ListOAuthClientsResponse)
 	if err := protojson.Unmarshal(listCliRaw, listClientsPayload); err != nil {
 		t.Fatal(err)
 	}
@@ -1503,7 +1501,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if createCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateOAuthClient status=%d body=%s", createCliRes.StatusCode, string(createCliRaw))
 	}
-	createdClientResp := new(adminclientpb.CreateOAuthClientResponse)
+	createdClientResp := new(adminv1.CreateOAuthClientResponse)
 	if err := protojson.Unmarshal(createCliRaw, createdClientResp); err != nil {
 		t.Fatal(err)
 	}
@@ -1538,7 +1536,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if addSecRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateOAuthClientSecret status=%d body=%s", addSecRes.StatusCode, string(addSecRaw))
 	}
-	createdSecResp := new(adminclientpb.CreateOAuthClientSecretResponse)
+	createdSecResp := new(adminv1.CreateOAuthClientSecretResponse)
 	if err := protojson.Unmarshal(addSecRaw, createdSecResp); err != nil {
 		t.Fatal(err)
 	}

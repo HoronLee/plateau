@@ -12,16 +12,7 @@ import (
 	"testing"
 	"time"
 
-	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
-	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
-	blogcommentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/comment/v1"
-	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
-	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
-	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
-	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
-	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
-	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
 	s3pb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1"
@@ -242,13 +233,12 @@ func TestBlogEndToEndFlow(t *testing.T) {
 		t.Fatalf("NewPostSearchRepo: %v", err)
 	}
 
-	cfg := &blogconf.Blog{}
-	profileUC, _ := biz.NewProfileUsecase(cfg, profileRepo, roleRepo)
-	authUC, _ := biz.NewAuthUsecase(cfg, profileUC, authorizer)
-	siteUC, _ := biz.NewSiteUsecase(cfg, siteRepo, profileRepo, roleRepo, authorizer)
+	profileUC, _ := biz.NewProfileUsecase(profileRepo, roleRepo)
+	authUC, _ := biz.NewAuthUsecase(profileUC, authorizer)
+	siteUC, _ := biz.NewSiteUsecase(siteRepo, profileRepo, roleRepo, authorizer)
 	catUC, _ := biz.NewCategoryUsecase(catRepo)
 	tagUC, _ := biz.NewTagUsecase(tagRepo)
-	postUC, _ := biz.NewPostUsecase(cfg, postRepo, roleRepo, searchRepo, authorizer, nil)
+	postUC, _ := biz.NewPostUsecase(postRepo, roleRepo, searchRepo, authorizer, nil)
 
 	siteSvc, err := service.NewSiteService(siteUC)
 	if err != nil {
@@ -289,36 +279,36 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	bobCtx := security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "bob"})
 
 	// Verify self-demotion protection and platform:default relation filtering.
-	if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogsitev1.UpdateSiteUserRoleRequest{
+	if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogv1.UpdateSiteUserRoleRequest{
 		UserId: "platform-admin",
-		Role:   blogauthv1.BlogRole_BLOG_ROLE_READER,
-	}); !blogsitev1.IsSiteErrorReasonSelfDemotionForbidden(err) {
+		Role:   blogv1.BlogRole_BLOG_ROLE_READER,
+	}); !blogv1.IsSiteErrorReasonSelfDemotionForbidden(err) {
 		t.Fatalf("self demotion got %v, want SELF_DEMOTION_FORBIDDEN", err)
 	}
 
-	usersResp, err := siteSvc.ListSiteUsers(adminCtx, &blogsitev1.ListSiteUsersRequest{})
+	usersResp, err := siteSvc.ListSiteUsers(adminCtx, &blogv1.ListSiteUsersRequest{})
 	if err != nil || len(usersResp.GetUsers()) != 3 {
 		t.Fatalf("ListSiteUsers got (%v, %v), want 3 human profiles without userset pseudo-rows", usersResp, err)
 	}
-	if usersResp.GetUsers()[0].GetRole() != blogauthv1.BlogRole_BLOG_ROLE_ADMIN || !usersResp.GetUsers()[0].GetInheritedAdmin() {
+	if usersResp.GetUsers()[0].GetRole() != blogv1.BlogRole_BLOG_ROLE_ADMIN || !usersResp.GetUsers()[0].GetInheritedAdmin() {
 		t.Fatalf("platform-admin SiteUser got %v, want ADMIN + inherited_admin=true", usersResp.GetUsers()[0])
 	}
 
 	// Grant Alice and Bob author roles.
 	for _, uid := range []string{"alice", "bob"} {
-		if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogsitev1.UpdateSiteUserRoleRequest{
+		if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogv1.UpdateSiteUserRoleRequest{
 			UserId: uid,
-			Role:   blogauthv1.BlogRole_BLOG_ROLE_AUTHOR,
+			Role:   blogv1.BlogRole_BLOG_ROLE_AUTHOR,
 		}); err != nil {
 			t.Fatalf("grant author to %s: %v", uid, err)
 		}
 	}
 
 	// Persona override and ClearHelper fallback verification via ResourcePlan.
-	profilePlan := corecrud.MustBuildResourcePlan[*blogprofilev1.Profile](blogprofilev1.ProfileCRUDDescriptor())
+	profilePlan := corecrud.MustBuildResourcePlan[*blogv1.Profile](blogv1.ProfileCRUDDescriptor())
 	customName := "Alice PenName"
 	prepSet, err := profilePlan.PrepareUpdate(
-		&blogprofilev1.Profile{DisplayNameOverride: &customName},
+		&blogv1.Profile{DisplayNameOverride: &customName},
 		&fieldmaskpb.FieldMask{Paths: []string{"display_name_override"}},
 	)
 	if err != nil {
@@ -330,7 +320,7 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	}
 
 	prepClear, err := profilePlan.PrepareUpdate(
-		&blogprofilev1.Profile{},
+		&blogv1.Profile{},
 		&fieldmaskpb.FieldMask{Paths: []string{"display_name_override"}},
 	)
 	if err != nil {
@@ -344,15 +334,15 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	// Admin creates category; Alice creates tag and draft post.
 	catDisplay := "Architecture"
 	catOrder := int32(2)
-	cat, err := catSvc.CreateCategory(adminCtx, &blogcategoryv1.CreateCategoryRequest{
-		Category: &blogcategoryv1.Category{DisplayName: &catDisplay, SortOrder: &catOrder},
+	cat, err := catSvc.CreateCategory(adminCtx, &blogv1.CreateCategoryRequest{
+		Category: &blogv1.Category{DisplayName: &catDisplay, SortOrder: &catOrder},
 	})
 	if err != nil || cat.GetSortOrder() != 2 {
 		t.Fatalf("CreateCategory: (%v, %v)", cat, err)
 	}
 	tagDisplay := "OpenFGA"
-	tag, err := tagSvc.CreateTag(aliceCtx, &blogtagv1.CreateTagRequest{
-		Tag: &blogtagv1.Tag{DisplayName: &tagDisplay},
+	tag, err := tagSvc.CreateTag(aliceCtx, &blogv1.CreateTagRequest{
+		Tag: &blogv1.Tag{DisplayName: &tagDisplay},
 	})
 	if err != nil {
 		t.Fatalf("CreateTag: %v", err)
@@ -361,8 +351,8 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	postTitle := "Plateau Blog Architecture"
 	postContent := "::alert\nHello\n::\n\n深入解析中文全文检索与权限设计。"
 	catRef := cat.GetName()
-	createdPost, err := postSvc.CreatePost(aliceCtx, &blogpostv1.CreatePostRequest{
-		Post: &blogpostv1.Post{
+	createdPost, err := postSvc.CreatePost(aliceCtx, &blogv1.CreatePostRequest{
+		Post: &blogv1.Post{
 			Title:           &postTitle,
 			ContentMarkdown: &postContent,
 			Category:        &catRef,
@@ -374,53 +364,53 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	}
 
 	// Draft must NOT leak into public PostService endpoints.
-	if _, err := postSvc.GetPublicPost(ctx, &blogpostv1.GetPublicPostRequest{Slug: createdPost.GetSlug()}); !blogpostv1.IsPostErrorReasonNotFound(err) {
+	if _, err := postSvc.GetPublicPost(ctx, &blogv1.GetPublicPostRequest{Slug: createdPost.GetSlug()}); !blogv1.IsPostErrorReasonNotFound(err) {
 		t.Fatalf("draft post visible in public API: %v", err)
 	}
 
 	// Bob (another author) must NOT be able to edit or publish Alice's post.
-	if _, err := postSvc.PublishPost(bobCtx, &blogpostv1.PublishPostRequest{Name: createdPost.GetName()}); !securityerrorspb.IsSecurityErrorReasonPermissionDenied(err) {
+	if _, err := postSvc.PublishPost(bobCtx, &blogv1.PublishPostRequest{Name: createdPost.GetName()}); !securityerrorspb.IsSecurityErrorReasonPermissionDenied(err) {
 		t.Fatalf("Bob publish Alice post got %v, want PERMISSION_DENIED", err)
 	}
 
 	// Category referenced by active post cannot be deleted.
-	if _, err := catSvc.DeleteCategory(adminCtx, &blogcategoryv1.DeleteCategoryRequest{Name: cat.GetName()}); !blogcategoryv1.IsCategoryErrorReasonCategoryInUse(err) {
+	if _, err := catSvc.DeleteCategory(adminCtx, &blogv1.DeleteCategoryRequest{Name: cat.GetName()}); !blogv1.IsCategoryErrorReasonCategoryInUse(err) {
 		t.Fatalf("DeleteCategory in use got %v, want CATEGORY_IN_USE", err)
 	}
 
 	// Alice publishes her post.
-	published, err := postSvc.PublishPost(aliceCtx, &blogpostv1.PublishPostRequest{
+	published, err := postSvc.PublishPost(aliceCtx, &blogv1.PublishPostRequest{
 		Name: createdPost.GetName(),
 		Etag: createdPost.GetEtag(),
 	})
-	if err != nil || published.GetStatus() != blogpostv1.PostStatus_POST_STATUS_PUBLISHED {
+	if err != nil || published.GetStatus() != blogv1.PostStatus_POST_STATUS_PUBLISHED {
 		t.Fatalf("PublishPost got (%v, %v)", published, err)
 	}
 
 	// Public site stats reflect the published post, category, tag, total word count, and established time.
-	pubSite, err := siteSvc.GetPublicSite(ctx, &blogsitev1.GetPublicSiteRequest{})
+	pubSite, err := siteSvc.GetPublicSite(ctx, &blogv1.GetPublicSiteRequest{})
 	if err != nil || pubSite.GetPublishedPostCount() != 1 || pubSite.GetCategoryCount() != 1 || pubSite.GetTagCount() != 1 || pubSite.GetTotalWordCount() <= 0 || pubSite.GetEstablishedTime() == nil {
 		t.Fatalf("GetPublicSite got (%v, %v)", pubSite, err)
 	}
 
 	// Stale etag update must return 409 ETAG_MISMATCH.
 	newTitle := "Updated Title"
-	if _, err := postSvc.UpdatePost(aliceCtx, &blogpostv1.UpdatePostRequest{
-		Post: &blogpostv1.Post{
+	if _, err := postSvc.UpdatePost(aliceCtx, &blogv1.UpdatePostRequest{
+		Post: &blogv1.Post{
 			Name:  published.GetName(),
 			Title: &newTitle,
 			Etag:  "stale-etag",
 		},
 		UpdateMask: &fieldmaskpb.FieldMask{Paths: []string{"title"}},
-	}); !blogpostv1.IsPostErrorReasonEtagMismatch(err) {
+	}); !blogv1.IsPostErrorReasonEtagMismatch(err) {
 		t.Fatalf("stale etag update got %v, want ETAG_MISMATCH", err)
 	}
 
 	// Rename published post slug and verify 301 redirect flag on old slug.
 	oldSlug := published.GetSlug()
 	nextSlug := "plateau-blog-v1-guide"
-	renamed, err := postSvc.UpdatePost(aliceCtx, &blogpostv1.UpdatePostRequest{
-		Post: &blogpostv1.Post{
+	renamed, err := postSvc.UpdatePost(aliceCtx, &blogv1.UpdatePostRequest{
+		Post: &blogv1.Post{
 			Name: published.GetName(),
 			Slug: &nextSlug,
 			Etag: published.GetEtag(),
@@ -431,21 +421,21 @@ func TestBlogEndToEndFlow(t *testing.T) {
 		t.Fatalf("UpdatePost slug got (%v, %v)", renamed, err)
 	}
 
-	pubResp, err := postSvc.GetPublicPost(ctx, &blogpostv1.GetPublicPostRequest{Slug: oldSlug})
+	pubResp, err := postSvc.GetPublicPost(ctx, &blogv1.GetPublicPostRequest{Slug: oldSlug})
 	if err != nil || !pubResp.GetRedirected() || pubResp.GetPost().GetSlug() != nextSlug {
 		t.Fatalf("GetPublicPost by historical slug got (%v, %v), want redirected=true to %s", pubResp, err, nextSlug)
 	}
 
 	// Search fallback hits Chinese content on published post, and disappears after archive.
-	searchResp, err := postSvc.SearchPublicPosts(ctx, &blogpostv1.SearchPublicPostsRequest{Query: "中文全文检索"})
+	searchResp, err := postSvc.SearchPublicPosts(ctx, &blogv1.SearchPublicPostsRequest{Query: "中文全文检索"})
 	if err != nil || len(searchResp.GetHits()) != 1 {
 		t.Fatalf("SearchPublicPosts got (%v, %v), want 1 hit", searchResp, err)
 	}
 
-	if _, err := postSvc.ArchivePost(adminCtx, &blogpostv1.ArchivePostRequest{Name: renamed.GetName()}); err != nil {
+	if _, err := postSvc.ArchivePost(adminCtx, &blogv1.ArchivePostRequest{Name: renamed.GetName()}); err != nil {
 		t.Fatalf("site admin ArchivePost failed: %v", err)
 	}
-	searchAfterArchive, err := postSvc.SearchPublicPosts(ctx, &blogpostv1.SearchPublicPostsRequest{Query: "中文全文检索"})
+	searchAfterArchive, err := postSvc.SearchPublicPosts(ctx, &blogv1.SearchPublicPostsRequest{Query: "中文全文检索"})
 	if err != nil || len(searchAfterArchive.GetHits()) != 0 {
 		t.Fatalf("archived post still in search: (%v, %v)", searchAfterArchive, err)
 	}
@@ -571,12 +561,12 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	cfg := &blogconf.Blog{MaxUploadBytes: &maxBytes}
 	appCfg := &corepb.App{ExternalUrl: "https://blog.plateau.localhost:8443"}
 
-	profileUC, _ := biz.NewProfileUsecase(cfg, profileRepo, roleRepo)
-	authUC, _ := biz.NewAuthUsecase(cfg, profileUC, authorizer)
-	siteUC, _ := biz.NewSiteUsecase(cfg, siteRepo, profileRepo, roleRepo, authorizer)
+	profileUC, _ := biz.NewProfileUsecase(profileRepo, roleRepo)
+	authUC, _ := biz.NewAuthUsecase(profileUC, authorizer)
+	siteUC, _ := biz.NewSiteUsecase(siteRepo, profileRepo, roleRepo, authorizer)
 	attUC, _ := biz.NewAttachmentUsecase(cfg, attRepo, roleRepo, authorizer, nil)
 	pageUC, _ := biz.NewPageUsecase(pageRepo)
-	linkUC, _ := biz.NewLinkUsecase(cfg, appCfg, siteRepo, linkRepo)
+	linkUC, _ := biz.NewLinkUsecase(appCfg, siteRepo, linkRepo)
 
 	siteSvc, _ := service.NewSiteService(siteUC)
 	attSvc, _ := service.NewAttachmentService(attUC)
@@ -598,24 +588,24 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	bobCtx := security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "bob"})
 
 	for _, uid := range []string{"alice", "bob"} {
-		if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogsitev1.UpdateSiteUserRoleRequest{
+		if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogv1.UpdateSiteUserRoleRequest{
 			UserId: uid,
-			Role:   blogauthv1.BlogRole_BLOG_ROLE_AUTHOR,
+			Role:   blogv1.BlogRole_BLOG_ROLE_AUTHOR,
 		}); err != nil {
 			t.Fatalf("grant author %s: %v", uid, err)
 		}
 	}
 
 	// 1. Attachment upload ticket -> size check -> incomplete check -> PUT -> complete -> isolation -> delete.
-	if _, err := attSvc.CreateUploadTicket(aliceCtx, &blogattachmentv1.CreateUploadTicketRequest{
+	if _, err := attSvc.CreateUploadTicket(aliceCtx, &blogv1.CreateUploadTicketRequest{
 		Filename:  "huge.mp4",
 		MimeType:  "video/mp4",
 		SizeBytes: 2048,
-	}); !blogattachmentv1.IsAttachmentErrorReasonFileTooLarge(err) {
+	}); !blogv1.IsAttachmentErrorReasonFileTooLarge(err) {
 		t.Fatalf("oversized ticket got %v, want FILE_TOO_LARGE", err)
 	}
 
-	ticket, err := attSvc.CreateUploadTicket(aliceCtx, &blogattachmentv1.CreateUploadTicketRequest{
+	ticket, err := attSvc.CreateUploadTicket(aliceCtx, &blogv1.CreateUploadTicketRequest{
 		Filename:  "cover.png",
 		MimeType:  "image/png",
 		SizeBytes: 16,
@@ -626,9 +616,9 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	attName := ticket.GetAttachment().GetName()
 
 	// Complete before PUT must fail with UPLOAD_NOT_COMPLETED.
-	if _, err := attSvc.CompleteAttachmentUpload(aliceCtx, &blogattachmentv1.CompleteAttachmentUploadRequest{
+	if _, err := attSvc.CompleteAttachmentUpload(aliceCtx, &blogv1.CompleteAttachmentUploadRequest{
 		Name: attName,
-	}); !blogattachmentv1.IsAttachmentErrorReasonUploadNotCompleted(err) {
+	}); !blogv1.IsAttachmentErrorReasonUploadNotCompleted(err) {
 		t.Fatalf("premature complete got %v, want UPLOAD_NOT_COMPLETED", err)
 	}
 
@@ -647,30 +637,30 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	}
 	_ = putResp.Body.Close()
 
-	readyAtt, err := attSvc.CompleteAttachmentUpload(aliceCtx, &blogattachmentv1.CompleteAttachmentUploadRequest{
+	readyAtt, err := attSvc.CompleteAttachmentUpload(aliceCtx, &blogv1.CompleteAttachmentUploadRequest{
 		Name: attName,
 	})
-	if err != nil || readyAtt.GetStatus() != blogattachmentv1.AttachmentStatus_ATTACHMENT_STATUS_READY || readyAtt.GetKind() != blogattachmentv1.AttachmentKind_ATTACHMENT_KIND_IMAGE || readyAtt.GetSizeBytes() != int64(len(payload)) {
+	if err != nil || readyAtt.GetStatus() != blogv1.AttachmentStatus_ATTACHMENT_STATUS_READY || readyAtt.GetKind() != blogv1.AttachmentKind_ATTACHMENT_KIND_IMAGE || readyAtt.GetSizeBytes() != int64(len(payload)) {
 		t.Fatalf("CompleteAttachmentUpload got (%v, %v)", readyAtt, err)
 	}
 
 	// Bob cannot delete Alice's attachment, and Bob's own list is empty.
-	if _, err := attSvc.DeleteAttachment(bobCtx, &blogattachmentv1.DeleteAttachmentRequest{Name: attName}); !securityerrorspb.IsSecurityErrorReasonPermissionDenied(err) {
+	if _, err := attSvc.DeleteAttachment(bobCtx, &blogv1.DeleteAttachmentRequest{Name: attName}); !securityerrorspb.IsSecurityErrorReasonPermissionDenied(err) {
 		t.Fatalf("Bob delete Alice attachment got %v, want PERMISSION_DENIED", err)
 	}
-	bobList, err := attSvc.ListAttachments(bobCtx, &blogattachmentv1.ListAttachmentsRequest{})
+	bobList, err := attSvc.ListAttachments(bobCtx, &blogv1.ListAttachmentsRequest{})
 	if err != nil || len(bobList.GetAttachments()) != 0 {
 		t.Fatalf("Bob ListAttachments got (%v, %v), want 0", bobList, err)
 	}
 
-	aliceList, err := attSvc.ListAttachments(aliceCtx, &blogattachmentv1.ListAttachmentsRequest{
+	aliceList, err := attSvc.ListAttachments(aliceCtx, &blogv1.ListAttachmentsRequest{
 		Filter: `kind = ATTACHMENT_KIND_IMAGE`,
 	})
 	if err != nil || len(aliceList.GetAttachments()) != 1 {
 		t.Fatalf("Alice ListAttachments got (%v, %v), want 1 image", aliceList, err)
 	}
 
-	if _, err := attSvc.DeleteAttachment(aliceCtx, &blogattachmentv1.DeleteAttachmentRequest{
+	if _, err := attSvc.DeleteAttachment(aliceCtx, &blogv1.DeleteAttachmentRequest{
 		Name: attName,
 		Etag: readyAtt.GetEtag(),
 	}); err != nil {
@@ -680,18 +670,18 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	// 2. Standalone Pages: reserved slug rejection, /links guide page allowed, nav list, and 301 redirect.
 	reservedSlug := "posts"
 	pageTitle := "About Me"
-	if _, err := pageSvc.CreatePage(adminCtx, &blogpagev1.CreatePageRequest{
-		Page: &blogpagev1.Page{Slug: &reservedSlug, Title: &pageTitle},
-	}); !blogpagev1.IsPageErrorReasonReservedSlug(err) {
+	if _, err := pageSvc.CreatePage(adminCtx, &blogv1.CreatePageRequest{
+		Page: &blogv1.Page{Slug: &reservedSlug, Title: &pageTitle},
+	}); !blogv1.IsPageErrorReasonReservedSlug(err) {
 		t.Fatalf("reserved slug 'posts' got %v, want RESERVED_SLUG", err)
 	}
 
 	linksGuideSlug := "links"
 	linksGuideTitle := "友链申请说明"
 	linksGuideContent := "欢迎互换友链"
-	pubStatus := blogpagev1.PageStatus_PAGE_STATUS_PUBLISHED
-	if _, err := pageSvc.CreatePage(adminCtx, &blogpagev1.CreatePageRequest{
-		Page: &blogpagev1.Page{
+	pubStatus := blogv1.PageStatus_PAGE_STATUS_PUBLISHED
+	if _, err := pageSvc.CreatePage(adminCtx, &blogv1.CreatePageRequest{
+		Page: &blogv1.Page{
 			Slug:            &linksGuideSlug,
 			Title:           &linksGuideTitle,
 			ContentMarkdown: &linksGuideContent,
@@ -704,8 +694,8 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	aboutSlug := "about"
 	showNav := true
 	icon := "ph:info-bold"
-	aboutPage, err := pageSvc.CreatePage(adminCtx, &blogpagev1.CreatePageRequest{
-		Page: &blogpagev1.Page{
+	aboutPage, err := pageSvc.CreatePage(adminCtx, &blogv1.CreatePageRequest{
+		Page: &blogv1.Page{
 			Slug:      &aboutSlug,
 			Title:     &pageTitle,
 			ShowInNav: &showNav,
@@ -717,14 +707,14 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 		t.Fatalf("CreatePage about: %v", err)
 	}
 
-	navResp, err := pageSvc.ListPublicNavPages(ctx, &blogpagev1.ListPublicNavPagesRequest{})
+	navResp, err := pageSvc.ListPublicNavPages(ctx, &blogv1.ListPublicNavPagesRequest{})
 	if err != nil || len(navResp.GetItems()) != 1 || navResp.GetItems()[0].GetSlug() != "about" {
 		t.Fatalf("ListPublicNavPages got (%v, %v), want [about]", navResp, err)
 	}
 
 	renamedPageSlug := "about-author"
-	if _, err := pageSvc.UpdatePage(adminCtx, &blogpagev1.UpdatePageRequest{
-		Page: &blogpagev1.Page{
+	if _, err := pageSvc.UpdatePage(adminCtx, &blogv1.UpdatePageRequest{
+		Page: &blogv1.Page{
 			Name: aboutPage.GetName(),
 			Slug: &renamedPageSlug,
 			Etag: aboutPage.GetEtag(),
@@ -734,7 +724,7 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 		t.Fatalf("UpdatePage slug: %v", err)
 	}
 
-	pubPage, err := pageSvc.GetPublicPage(ctx, &blogpagev1.GetPublicPageRequest{Slug: "about"})
+	pubPage, err := pageSvc.GetPublicPage(ctx, &blogv1.GetPublicPageRequest{Slug: "about"})
 	if err != nil || !pubPage.GetRedirected() || pubPage.GetPage().GetSlug() != renamedPageSlug {
 		t.Fatalf("GetPublicPage historical slug got (%v, %v), want redirected=true", pubPage, err)
 	}
@@ -742,8 +732,8 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	// 3. Friend Links: group + card CRUD, non-empty delete protection, and public /links aggregation.
 	groupTitle := "野生博客"
 	randomTrue := true
-	group, err := linkSvc.CreateLinkGroup(adminCtx, &bloglinkv1.CreateLinkGroupRequest{
-		LinkGroup: &bloglinkv1.LinkGroup{
+	group, err := linkSvc.CreateLinkGroup(adminCtx, &blogv1.CreateLinkGroupRequest{
+		LinkGroup: &blogv1.LinkGroup{
 			Title:         &groupTitle,
 			RandomInGroup: &randomTrue,
 		},
@@ -756,8 +746,8 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	friendTitle := "纸鹿摸鱼处"
 	friendURI := "https://blog.zhilu.site"
 	friendAuthor := "Zhilu"
-	card, err := linkSvc.CreateFriendLink(adminCtx, &bloglinkv1.CreateFriendLinkRequest{
-		FriendLink: &bloglinkv1.FriendLink{
+	card, err := linkSvc.CreateFriendLink(adminCtx, &blogv1.CreateFriendLinkRequest{
+		FriendLink: &blogv1.FriendLink{
 			Group:   &groupRef,
 			Title:   &friendTitle,
 			Author:  &friendAuthor,
@@ -769,19 +759,19 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 		t.Fatalf("CreateFriendLink: %v", err)
 	}
 
-	if _, err := linkSvc.DeleteLinkGroup(adminCtx, &bloglinkv1.DeleteLinkGroupRequest{Name: groupRef}); !bloglinkv1.IsLinkErrorReasonGroupNotEmpty(err) {
+	if _, err := linkSvc.DeleteLinkGroup(adminCtx, &blogv1.DeleteLinkGroupRequest{Name: groupRef}); !blogv1.IsLinkErrorReasonGroupNotEmpty(err) {
 		t.Fatalf("DeleteLinkGroup non-empty got %v, want GROUP_NOT_EMPTY", err)
 	}
 
-	pubLinks, err := linkSvc.ListPublicLinks(ctx, &bloglinkv1.ListPublicLinksRequest{})
+	pubLinks, err := linkSvc.ListPublicLinks(ctx, &blogv1.ListPublicLinksRequest{})
 	if err != nil || len(pubLinks.GetGroups()) != 1 || len(pubLinks.GetGroups()[0].GetEntries()) != 1 || pubLinks.GetMyFeed().GetSiteUri() != "https://blog.plateau.localhost:8443" {
 		t.Fatalf("ListPublicLinks got (%v, %v)", pubLinks, err)
 	}
 
-	if _, err := linkSvc.DeleteFriendLink(adminCtx, &bloglinkv1.DeleteFriendLinkRequest{Name: card.GetName()}); err != nil {
+	if _, err := linkSvc.DeleteFriendLink(adminCtx, &blogv1.DeleteFriendLinkRequest{Name: card.GetName()}); err != nil {
 		t.Fatalf("DeleteFriendLink: %v", err)
 	}
-	if _, err := linkSvc.DeleteLinkGroup(adminCtx, &bloglinkv1.DeleteLinkGroupRequest{Name: groupRef}); err != nil {
+	if _, err := linkSvc.DeleteLinkGroup(adminCtx, &blogv1.DeleteLinkGroupRequest{Name: groupRef}); err != nil {
 		t.Fatalf("DeleteLinkGroup empty: %v", err)
 	}
 }
@@ -835,13 +825,12 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 		t.Fatalf("NewCommentRepo: %v", err)
 	}
 
-	cfg := &blogconf.Blog{}
-	profileUC, _ := biz.NewProfileUsecase(cfg, profileRepo, roleRepo)
-	authUC, _ := biz.NewAuthUsecase(cfg, profileUC, authorizer)
-	siteUC, _ := biz.NewSiteUsecase(cfg, siteRepo, profileRepo, roleRepo, authorizer)
-	postUC, _ := biz.NewPostUsecase(cfg, postRepo, roleRepo, searchRepo, authorizer, nil)
+	profileUC, _ := biz.NewProfileUsecase(profileRepo, roleRepo)
+	authUC, _ := biz.NewAuthUsecase(profileUC, authorizer)
+	siteUC, _ := biz.NewSiteUsecase(siteRepo, profileRepo, roleRepo, authorizer)
+	postUC, _ := biz.NewPostUsecase(postRepo, roleRepo, searchRepo, authorizer, nil)
 	pageUC, _ := biz.NewPageUsecase(pageRepo)
-	commentUC, err := biz.NewCommentUsecase(cfg, siteRepo, commentRepo, roleRepo, authorizer, nil)
+	commentUC, err := biz.NewCommentUsecase(siteRepo, commentRepo, roleRepo, authorizer, nil)
 	if err != nil {
 		t.Fatalf("NewCommentUsecase: %v", err)
 	}
@@ -874,9 +863,9 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 	eveCtx := security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "eve"})
 
 	for _, uid := range []string{"alice", "bob"} {
-		if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogsitev1.UpdateSiteUserRoleRequest{
+		if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogv1.UpdateSiteUserRoleRequest{
 			UserId: uid,
-			Role:   blogauthv1.BlogRole_BLOG_ROLE_AUTHOR,
+			Role:   blogv1.BlogRole_BLOG_ROLE_AUTHOR,
 		}); err != nil {
 			t.Fatalf("grant author %s: %v", uid, err)
 		}
@@ -884,20 +873,20 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 
 	title := "Commented Post"
 	body := "Hello world"
-	draft, err := postSvc.CreatePost(aliceCtx, &blogpostv1.CreatePostRequest{
-		Post: &blogpostv1.Post{Title: &title, ContentMarkdown: &body},
+	draft, err := postSvc.CreatePost(aliceCtx, &blogv1.CreatePostRequest{
+		Post: &blogv1.Post{Title: &title, ContentMarkdown: &body},
 	})
 	if err != nil {
 		t.Fatalf("CreatePost: %v", err)
 	}
-	pubPost, err := postSvc.PublishPost(aliceCtx, &blogpostv1.PublishPostRequest{Name: draft.GetName()})
+	pubPost, err := postSvc.PublishPost(aliceCtx, &blogv1.PublishPostRequest{Name: draft.GetName()})
 	if err != nil {
 		t.Fatalf("PublishPost: %v", err)
 	}
 
 	// 1. Reader Eve posts a root comment; Author Alice replies; Admin replies to Alice (flattened under root with reply_to_name).
-	eveRoot, err := commentSvc.SubmitComment(eveCtx, &blogcommentv1.SubmitCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	eveRoot, err := commentSvc.SubmitComment(eveCtx, &blogv1.SubmitCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:        pubPost.GetPostId(),
 		ContentMarkdown: "Great article!",
 	})
@@ -905,63 +894,63 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 		t.Fatalf("Eve SubmitComment: %v", err)
 	}
 
-	aliceReply, err := commentSvc.SubmitComment(aliceCtx, &blogcommentv1.SubmitCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	aliceReply, err := commentSvc.SubmitComment(aliceCtx, &blogv1.SubmitCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:        pubPost.GetPostId(),
 		ParentId:        eveRoot.GetCommentId(),
 		ContentMarkdown: "Thanks Eve!",
 	})
-	if err != nil || aliceReply.GetAuthorBadge() != blogcommentv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_AUTHOR {
+	if err != nil || aliceReply.GetAuthorBadge() != blogv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_AUTHOR {
 		t.Fatalf("Alice SubmitComment got (%v, %v), want AUTHOR badge", aliceReply, err)
 	}
 
-	adminSubReply, err := commentSvc.SubmitComment(adminCtx, &blogcommentv1.SubmitCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	adminSubReply, err := commentSvc.SubmitComment(adminCtx, &blogv1.SubmitCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:        pubPost.GetPostId(),
 		ParentId:        aliceReply.GetCommentId(),
 		ContentMarkdown: "Pinned worthy discussion!",
 	})
-	if err != nil || adminSubReply.GetAuthorBadge() != blogcommentv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_ADMIN || adminSubReply.GetRootId() != eveRoot.GetCommentId() || adminSubReply.GetReplyToName() != "AliceWriter" {
+	if err != nil || adminSubReply.GetAuthorBadge() != blogv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_ADMIN || adminSubReply.GetRootId() != eveRoot.GetCommentId() || adminSubReply.GetReplyToName() != "AliceWriter" {
 		t.Fatalf("Admin 3rd-level reply got (%v, %v), want ADMIN badge + flattened root + reply_to_name=AliceWriter", adminSubReply, err)
 	}
 
 	// 2. Anonymous comment: honeypot blocked, IP rate-limit enforced, zero email leak on public response, cannot spoof ADMIN badge.
 	guestCtxIP1 := transport.NewServerContext(ctx, fakeTransport{hdr: fakeHeader{"X-Forwarded-For": "203.0.113.50"}})
-	if _, err := commentSvc.SubmitAnonymousComment(guestCtxIP1, &blogcommentv1.SubmitAnonymousCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	if _, err := commentSvc.SubmitAnonymousComment(guestCtxIP1, &blogv1.SubmitAnonymousCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:        pubPost.GetPostId(),
 		GuestName:       "Bot",
 		ContentMarkdown: "Buy spam",
 		Honeypot:        "https://spam.example",
-	}); !blogcommentv1.IsCommentErrorReasonSpamRejected(err) {
+	}); !blogv1.IsCommentErrorReasonSpamRejected(err) {
 		t.Fatalf("honeypot comment got %v, want SPAM_REJECTED", err)
 	}
 
-	guestComment, err := commentSvc.SubmitAnonymousComment(guestCtxIP1, &blogcommentv1.SubmitAnonymousCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	guestComment, err := commentSvc.SubmitAnonymousComment(guestCtxIP1, &blogv1.SubmitAnonymousCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:        pubPost.GetPostId(),
 		GuestName:       "站长",
 		GuestEmail:      "guest-private@example.com",
 		GuestWebsite:    "https://guest.example.com",
 		ContentMarkdown: "Hello from anonymous visitor!",
 	})
-	if err != nil || guestComment.GetAuthorBadge() != blogcommentv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_GUEST {
+	if err != nil || guestComment.GetAuthorBadge() != blogv1.CommentAuthorBadge_COMMENT_AUTHOR_BADGE_GUEST {
 		t.Fatalf("Guest SubmitAnonymousComment got (%v, %v), want GUEST badge", guestComment, err)
 	}
 
 	// Immediate second anonymous comment from same IP must hit 429 RATE_LIMITED.
-	if _, err := commentSvc.SubmitAnonymousComment(guestCtxIP1, &blogcommentv1.SubmitAnonymousCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	if _, err := commentSvc.SubmitAnonymousComment(guestCtxIP1, &blogv1.SubmitAnonymousCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:        pubPost.GetPostId(),
 		GuestName:       "GuestAgain",
 		ContentMarkdown: "Too fast!",
-	}); !blogcommentv1.IsCommentErrorReasonRateLimited(err) {
+	}); !blogv1.IsCommentErrorReasonRateLimited(err) {
 		t.Fatalf("rapid second guest comment got %v, want RATE_LIMITED", err)
 	}
 
 	// Public listing must have zero email or IP strings anywhere in serialized JSON!
-	pubComments, err := commentSvc.ListPublicComments(ctx, &blogcommentv1.ListPublicCommentsRequest{
-		TargetType: blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	pubComments, err := commentSvc.ListPublicComments(ctx, &blogv1.ListPublicCommentsRequest{
+		TargetType: blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:   pubPost.GetPostId(),
 	})
 	if err != nil || pubComments.GetTotalCount() != 4 || len(pubComments.GetComments()) != 2 {
@@ -975,19 +964,19 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 	}
 
 	// 3. Pinning & authorization: Bob (other author) cannot pin or delete comments on Alice's post; Alice can pin guestComment.
-	if _, err := commentSvc.SetCommentPinned(bobCtx, &blogcommentv1.SetCommentPinnedRequest{
+	if _, err := commentSvc.SetCommentPinned(bobCtx, &blogv1.SetCommentPinnedRequest{
 		Name:   guestComment.GetName(),
 		Pinned: true,
 	}); !securityerrorspb.IsSecurityErrorReasonPermissionDenied(err) {
 		t.Fatalf("Bob SetCommentPinned on Alice post got %v, want PERMISSION_DENIED", err)
 	}
-	if _, err := commentSvc.DeleteComment(eveCtx, &blogcommentv1.DeleteCommentRequest{
+	if _, err := commentSvc.DeleteComment(eveCtx, &blogv1.DeleteCommentRequest{
 		Name: guestComment.GetName(),
 	}); !securityerrorspb.IsSecurityErrorReasonPermissionDenied(err) {
 		t.Fatalf("Eve delete guest comment got %v, want PERMISSION_DENIED", err)
 	}
 
-	pinnedGuest, err := commentSvc.SetCommentPinned(aliceCtx, &blogcommentv1.SetCommentPinnedRequest{
+	pinnedGuest, err := commentSvc.SetCommentPinned(aliceCtx, &blogv1.SetCommentPinnedRequest{
 		Name:   guestComment.GetName(),
 		Pinned: true,
 	})
@@ -996,11 +985,11 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 	}
 
 	// 4. Tombstone protection: Eve self-deleting her root comment preserves Alice & Admin replies underneath!
-	if _, err := commentSvc.DeleteComment(eveCtx, &blogcommentv1.DeleteCommentRequest{Name: eveRoot.GetName()}); err != nil {
+	if _, err := commentSvc.DeleteComment(eveCtx, &blogv1.DeleteCommentRequest{Name: eveRoot.GetName()}); err != nil {
 		t.Fatalf("Eve self-delete root with replies: %v", err)
 	}
-	afterSelfDel, err := commentSvc.ListPublicComments(ctx, &blogcommentv1.ListPublicCommentsRequest{
-		TargetType: blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	afterSelfDel, err := commentSvc.ListPublicComments(ctx, &blogv1.ListPublicCommentsRequest{
+		TargetType: blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:   pubPost.GetPostId(),
 	})
 	if err != nil || afterSelfDel.GetTotalCount() != 3 || len(afterSelfDel.GetComments()) != 2 {
@@ -1016,11 +1005,11 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 	}
 
 	// 5. Studio comment listing: Alice sees her post's 3 active comments; Bob sees 0; Admin sees all + guest_email.
-	bobStudio, err := commentSvc.ListStudioComments(bobCtx, &blogcommentv1.ListStudioCommentsRequest{})
+	bobStudio, err := commentSvc.ListStudioComments(bobCtx, &blogv1.ListStudioCommentsRequest{})
 	if err != nil || bobStudio.GetTotalCount() != 0 {
 		t.Fatalf("Bob ListStudioComments got (%v, %v), want 0", bobStudio, err)
 	}
-	adminStudio, err := commentSvc.ListStudioComments(adminCtx, &blogcommentv1.ListStudioCommentsRequest{
+	adminStudio, err := commentSvc.ListStudioComments(adminCtx, &blogv1.ListStudioCommentsRequest{
 		Keyword: "guest-private@example.com",
 	})
 	if err != nil || len(adminStudio.GetComments()) != 1 || adminStudio.GetComments()[0].GetGuestEmail() != "guest-private@example.com" {
@@ -1028,11 +1017,11 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 	}
 
 	// Moderator (Alice) deleting tombstone root cascades and removes remaining replies!
-	if _, err := commentSvc.DeleteComment(aliceCtx, &blogcommentv1.DeleteCommentRequest{Name: eveRoot.GetName()}); err != nil {
+	if _, err := commentSvc.DeleteComment(aliceCtx, &blogv1.DeleteCommentRequest{Name: eveRoot.GetName()}); err != nil {
 		t.Fatalf("Alice cascade delete thread: %v", err)
 	}
-	afterCascade, _ := commentSvc.ListPublicComments(ctx, &blogcommentv1.ListPublicCommentsRequest{
-		TargetType: blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
+	afterCascade, _ := commentSvc.ListPublicComments(ctx, &blogv1.ListPublicCommentsRequest{
+		TargetType: blogv1.CommentTargetType_COMMENT_TARGET_TYPE_POST,
 		TargetId:   pubPost.GetPostId(),
 	})
 	if afterCascade.GetTotalCount() != 1 {
@@ -1041,8 +1030,8 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 
 	// 6. Standalone Page allow_comment=false & Site allow_anonymous_comment=false toggles + /links comments.
 	mr.FastForward(4 * time.Second)
-	if _, err := commentSvc.SubmitComment(eveCtx, &blogcommentv1.SubmitCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS,
+	if _, err := commentSvc.SubmitComment(eveCtx, &blogv1.SubmitCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS,
 		ContentMarkdown: "Want to exchange friend links!",
 	}); err != nil {
 		t.Fatalf("SubmitComment on LINKS failed: %v", err)
@@ -1050,10 +1039,10 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 
 	noCommentSlug := "terms"
 	noCommentTitle := "Terms"
-	pubPageStatus := blogpagev1.PageStatus_PAGE_STATUS_PUBLISHED
+	pubPageStatus := blogv1.PageStatus_PAGE_STATUS_PUBLISHED
 	allowFalse := false
-	termsPage, err := pageSvc.CreatePage(adminCtx, &blogpagev1.CreatePageRequest{
-		Page: &blogpagev1.Page{
+	termsPage, err := pageSvc.CreatePage(adminCtx, &blogv1.CreatePageRequest{
+		Page: &blogv1.Page{
 			Slug:         &noCommentSlug,
 			Title:        &noCommentTitle,
 			Status:       &pubPageStatus,
@@ -1063,17 +1052,17 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 	if err != nil {
 		t.Fatalf("CreatePage terms: %v", err)
 	}
-	if _, err := commentSvc.SubmitComment(eveCtx, &blogcommentv1.SubmitCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE,
+	if _, err := commentSvc.SubmitComment(eveCtx, &blogv1.SubmitCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_PAGE,
 		TargetId:        termsPage.GetPageId(),
 		ContentMarkdown: "Can I comment?",
-	}); !blogcommentv1.IsCommentErrorReasonCommentsDisabled(err) {
+	}); !blogv1.IsCommentErrorReasonCommentsDisabled(err) {
 		t.Fatalf("comment on disabled page got %v, want COMMENTS_DISABLED", err)
 	}
 
-	siteCur, _ := siteSvc.GetSite(adminCtx, &blogsitev1.GetSiteRequest{})
-	if _, err := siteSvc.UpdateSite(adminCtx, &blogsitev1.UpdateSiteRequest{
-		Site: &blogsitev1.Site{
+	siteCur, _ := siteSvc.GetSite(adminCtx, &blogv1.GetSiteRequest{})
+	if _, err := siteSvc.UpdateSite(adminCtx, &blogv1.UpdateSiteRequest{
+		Site: &blogv1.Site{
 			Etag:                  siteCur.GetEtag(),
 			AllowAnonymousComment: &allowFalse,
 		},
@@ -1082,11 +1071,11 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 		t.Fatalf("UpdateSite allow_anonymous_comment=false: %v", err)
 	}
 	guestCtxIP2 := transport.NewServerContext(ctx, fakeTransport{hdr: fakeHeader{"X-Forwarded-For": "198.51.100.77"}})
-	if _, err := commentSvc.SubmitAnonymousComment(guestCtxIP2, &blogcommentv1.SubmitAnonymousCommentRequest{
-		TargetType:      blogcommentv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS,
+	if _, err := commentSvc.SubmitAnonymousComment(guestCtxIP2, &blogv1.SubmitAnonymousCommentRequest{
+		TargetType:      blogv1.CommentTargetType_COMMENT_TARGET_TYPE_LINKS,
 		GuestName:       "Visitor2",
 		ContentMarkdown: "Blocked when anonymous disabled",
-	}); !blogcommentv1.IsCommentErrorReasonAnonymousDisabled(err) {
+	}); !blogv1.IsCommentErrorReasonAnonymousDisabled(err) {
 		t.Fatalf("anonymous comment when site disabled got %v, want ANONYMOUS_DISABLED", err)
 	}
 }

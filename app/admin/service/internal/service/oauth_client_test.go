@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
@@ -129,47 +129,47 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 
 	// Request validation checks before downstream RPC.
 	for _, badName := range []string{"", "users/123", "oauthClients/", "oauthClients/a/b"} {
-		if _, err := svc.GetOAuthClient(adminCtx, &adminclientpb.GetOAuthClientRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.GetOAuthClient(adminCtx, &adminv1.GetOAuthClientRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("GetOAuthClient(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.UpdateOAuthClient(adminCtx, &adminclientpb.UpdateOAuthClientRequest{
+		if _, err := svc.UpdateOAuthClient(adminCtx, &adminv1.UpdateOAuthClientRequest{
 			OauthClient: &identityv1.OAuthClient{Name: badName},
 		}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("UpdateOAuthClient(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.DisableOAuthClient(adminCtx, &adminclientpb.DisableOAuthClientRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.DisableOAuthClient(adminCtx, &adminv1.DisableOAuthClientRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("DisableOAuthClient(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.EnableOAuthClient(adminCtx, &adminclientpb.EnableOAuthClientRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.EnableOAuthClient(adminCtx, &adminv1.EnableOAuthClientRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("EnableOAuthClient(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.DeleteOAuthClient(adminCtx, &adminclientpb.DeleteOAuthClientRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.DeleteOAuthClient(adminCtx, &adminv1.DeleteOAuthClientRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("DeleteOAuthClient(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.CreateOAuthClientSecret(adminCtx, &adminclientpb.CreateOAuthClientSecretRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.CreateOAuthClientSecret(adminCtx, &adminv1.CreateOAuthClientSecretRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("CreateOAuthClientSecret(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.DeleteOAuthClientSecret(adminCtx, &adminclientpb.DeleteOAuthClientSecretRequest{Name: badName, SecretId: "s1"}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.DeleteOAuthClientSecret(adminCtx, &adminv1.DeleteOAuthClientSecretRequest{Name: badName, SecretId: "s1"}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("DeleteOAuthClientSecret(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
 	}
 
-	if _, err := svc.CreateOAuthClient(adminCtx, &adminclientpb.CreateOAuthClientRequest{}); kerrors.Code(err) != 400 {
+	if _, err := svc.CreateOAuthClient(adminCtx, &adminv1.CreateOAuthClientRequest{}); kerrors.Code(err) != 400 {
 		t.Fatalf("CreateOAuthClient(nil oauth_client) err = %v, want 400", err)
 	}
-	if _, err := svc.UpdateOAuthClient(adminCtx, &adminclientpb.UpdateOAuthClientRequest{}); kerrors.Code(err) != 400 {
+	if _, err := svc.UpdateOAuthClient(adminCtx, &adminv1.UpdateOAuthClientRequest{}); kerrors.Code(err) != 400 {
 		t.Fatalf("UpdateOAuthClient(nil oauth_client) err = %v, want 400", err)
 	}
-	if _, err := svc.DeleteOAuthClientSecret(adminCtx, &adminclientpb.DeleteOAuthClientSecretRequest{
+	if _, err := svc.DeleteOAuthClientSecret(adminCtx, &adminv1.DeleteOAuthClientSecretRequest{
 		Name:     "oauthClients/app-1",
 		SecretId: "   ",
 	}); kerrors.Code(err) != 400 {
 		t.Fatalf("DeleteOAuthClientSecret(blank secret_id) err = %v, want 400", err)
 	}
-	if _, err := svc.CreateOAuthClientSecret(adminCtx, &adminclientpb.CreateOAuthClientSecretRequest{
+	if _, err := svc.CreateOAuthClientSecret(adminCtx, &adminv1.CreateOAuthClientSecretRequest{
 		Name:        "oauthClients/app-1",
 		ExpiresTime: &timestamppb.Timestamp{Nanos: -1},
-	}); !adminclientpb.IsAdminClientErrorReasonInvalidConfig(err) {
+	}); !adminv1.IsAdminClientErrorReasonInvalidConfig(err) {
 		t.Fatalf("CreateOAuthClientSecret(invalid timestamp) err = %v, want 400 INVALID_CONFIG", err)
 	}
 
@@ -184,49 +184,49 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 			name:       "NOT_FOUND -> 404 ADMIN_CLIENT_ERROR_REASON_NOT_FOUND",
 			err:        identityv1.ErrorClientErrorReasonNotFound("missing"),
 			wantCode:   404,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_NOT_FOUND.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_NOT_FOUND.String(),
 		},
 		{
 			name:       "ALREADY_EXISTS -> 409 ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS",
 			err:        identityv1.ErrorClientErrorReasonAlreadyExists("duplicate client_id"),
 			wantCode:   409,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS.String(),
 		},
 		{
 			name:       "STATIC_CLIENT_IMMUTABLE -> 403 ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE",
 			err:        identityv1.ErrorClientErrorReasonStaticClientImmutable("static"),
 			wantCode:   403,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE.String(),
 		},
 		{
 			name:       "INVALID_CONFIG -> 400 ADMIN_CLIENT_ERROR_REASON_INVALID_CONFIG",
 			err:        identityv1.ErrorClientErrorReasonInvalidConfig("redirect_uris required"),
 			wantCode:   400,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_INVALID_CONFIG.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_INVALID_CONFIG.String(),
 		},
 		{
 			name:       "INVALID_STATE -> 409 ADMIN_CLIENT_ERROR_REASON_INVALID_STATE",
 			err:        identityv1.ErrorClientErrorReasonInvalidState("public client has no secrets"),
 			wantCode:   409,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_INVALID_STATE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_INVALID_STATE.String(),
 		},
 		{
 			name:       "ETAG_MISMATCH -> 409 ADMIN_CLIENT_ERROR_REASON_ETAG_MISMATCH",
 			err:        identityv1.ErrorClientErrorReasonEtagMismatch("stale etag"),
 			wantCode:   409,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_ETAG_MISMATCH.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_ETAG_MISMATCH.String(),
 		},
 		{
 			name:       "SECRET_LIMIT_EXCEEDED -> 409 ADMIN_CLIENT_ERROR_REASON_SECRET_LIMIT_EXCEEDED",
 			err:        identityv1.ErrorClientErrorReasonSecretLimitExceeded("max 5 secrets"),
 			wantCode:   409,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_SECRET_LIMIT_EXCEEDED.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_SECRET_LIMIT_EXCEEDED.String(),
 		},
 		{
 			name:       "LAST_ACTIVE_SECRET -> 409 ADMIN_CLIENT_ERROR_REASON_LAST_ACTIVE_SECRET",
 			err:        identityv1.ErrorClientErrorReasonLastActiveSecret("last secret"),
 			wantCode:   409,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_LAST_ACTIVE_SECRET.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_LAST_ACTIVE_SECRET.String(),
 		},
 		{
 			name:       "CRUD_ERROR_REASON_INVALID_FILTER -> 400 pass-through reason",
@@ -250,7 +250,7 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 			name:       "CRUD_ERROR_REASON_INTERNAL (500) -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        crudpb.ErrorCrudErrorReasonInternal("internal crud invariant"),
 			wantCode:   503,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "gRPC InvalidArgument -> 400 INVALID_ARGUMENT",
@@ -262,37 +262,37 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 			name:       "gRPC Unavailable -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        status.Error(codes.Unavailable, "identity unreachable"),
 			wantCode:   503,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "gRPC DeadlineExceeded with live caller ctx -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        status.Error(codes.DeadlineExceeded, "downstream rpc timeout"),
 			wantCode:   503,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "context.DeadlineExceeded from downstream with live caller ctx -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        context.DeadlineExceeded,
 			wantCode:   503,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "downstream service JWT 401 -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("bad m2m token"),
 			wantCode:   503,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "downstream OpenFGA 403 -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin service_manage_clients"),
 			wantCode:   503,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "raw internal error -> 503 DOWNSTREAM_UNAVAILABLE without leaking message",
 			err:        errors.New("sensitive sql connection string leaked"),
 			wantCode:   503,
-			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 	}
 
@@ -301,7 +301,7 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 			repo.listFn = func(context.Context, *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
 				return nil, tc.err
 			}
-			_, gotErr := svc.ListOAuthClients(adminCtx, &adminclientpb.ListOAuthClientsRequest{})
+			_, gotErr := svc.ListOAuthClients(adminCtx, &adminv1.ListOAuthClientsRequest{})
 			se := kerrors.FromError(gotErr)
 			if se == nil || se.Code != tc.wantCode || se.Reason != tc.wantReason {
 				t.Fatalf("ListOAuthClients(%s) = %+v, want (%d, %q)", tc.name, se, tc.wantCode, tc.wantReason)
@@ -318,13 +318,13 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 	repo.listFn = func(ctx context.Context, _ *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
 		return nil, ctx.Err()
 	}
-	if _, err := svc.ListOAuthClients(canceledCtx, &adminclientpb.ListOAuthClientsRequest{}); kerrors.Code(err) != 499 {
+	if _, err := svc.ListOAuthClients(canceledCtx, &adminv1.ListOAuthClientsRequest{}); kerrors.Code(err) != 499 {
 		t.Fatalf("caller canceled code = %d, want 499", kerrors.Code(err))
 	}
 
 	expiredCtx, cancelDeadline := context.WithDeadline(adminCtx, time.Now().Add(-time.Second))
 	defer cancelDeadline()
-	if _, err := svc.ListOAuthClients(expiredCtx, &adminclientpb.ListOAuthClientsRequest{}); kerrors.Code(err) != 504 {
+	if _, err := svc.ListOAuthClients(expiredCtx, &adminv1.ListOAuthClientsRequest{}); kerrors.Code(err) != 504 {
 		t.Fatalf("caller deadline exceeded code = %d, want 504", kerrors.Code(err))
 	}
 }
@@ -337,20 +337,20 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	)
 
 	// Verify protoc-gen-redact / audit.RedactClone clears both one-time secret fields without mutating originals.
-	origCreateResp := &adminclientpb.CreateOAuthClientResponse{
+	origCreateResp := &adminv1.CreateOAuthClientResponse{
 		Client:       &identityv1.OAuthClient{Name: "oauthClients/app-1", ClientId: "app-1"},
 		ClientSecret: initialPlaintextSecret,
 	}
-	redactedCreateResp := audit.RedactClone(origCreateResp).(*adminclientpb.CreateOAuthClientResponse)
+	redactedCreateResp := audit.RedactClone(origCreateResp).(*adminv1.CreateOAuthClientResponse)
 	if redactedCreateResp.GetClientSecret() != "" || origCreateResp.GetClientSecret() != initialPlaintextSecret {
 		t.Fatalf("CreateOAuthClientResponse RedactClone broken: redacted=%q orig=%q", redactedCreateResp.GetClientSecret(), origCreateResp.GetClientSecret())
 	}
 
-	origSecResp := &adminclientpb.CreateOAuthClientSecretResponse{
+	origSecResp := &adminv1.CreateOAuthClientSecretResponse{
 		Secret:      &identityv1.OAuthClientSecret{SecretId: "sec-2", SecretPrefix: "pcs_abcd1234"},
 		SecretValue: rotatedPlaintextSecret,
 	}
-	redactedSecResp := audit.RedactClone(origSecResp).(*adminclientpb.CreateOAuthClientSecretResponse)
+	redactedSecResp := audit.RedactClone(origSecResp).(*adminv1.CreateOAuthClientSecretResponse)
 	if redactedSecResp.GetSecretValue() != "" || origSecResp.GetSecretValue() != rotatedPlaintextSecret {
 		t.Fatalf("CreateOAuthClientSecretResponse RedactClone broken: redacted=%q orig=%q", redactedSecResp.GetSecretValue(), origSecResp.GetSecretValue())
 	}
@@ -477,12 +477,12 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	srv := khttp.NewServer(
 		khttp.Filter(browserFilter),
 		khttp.Middleware(
-			authnsession.Server(userAuthn, security.WithRulesFuncs(adminclientpb.AuthnRules)),
-			audit.Server(recAuditor, security.WithRulesFuncs(adminclientpb.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(adminclientpb.AuthzRules)),
+			authnsession.Server(userAuthn, security.WithRulesFuncs(adminv1.AuthnRules)),
+			audit.Server(recAuditor, security.WithRulesFuncs(adminv1.AuditRules)),
+			openfga.Server(authorizer, security.WithRulesFuncs(adminv1.AuthzRules)),
 		),
 	)
-	adminclientpb.RegisterOAuthClientServiceHTTPServer(srv, svc)
+	adminv1.RegisterOAuthClientServiceHTTPServer(srv, svc)
 
 	issueSessionCookie := func(userID, email string) *http.Cookie {
 		w := httptest.NewRecorder()
@@ -569,7 +569,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	if createW.Code != http.StatusOK {
 		t.Fatalf("CreateOAuthClient status = %d body = %s", createW.Code, createW.Body.String())
 	}
-	gotCreate := new(adminclientpb.CreateOAuthClientResponse)
+	gotCreate := new(adminv1.CreateOAuthClientResponse)
 	if err := protojson.Unmarshal(createW.Body.Bytes(), gotCreate); err != nil {
 		t.Fatal(err)
 	}
@@ -591,7 +591,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	if createSecW.Code != http.StatusOK {
 		t.Fatalf("CreateOAuthClientSecret status = %d body = %s", createSecW.Code, createSecW.Body.String())
 	}
-	gotSec := new(adminclientpb.CreateOAuthClientSecretResponse)
+	gotSec := new(adminv1.CreateOAuthClientSecretResponse)
 	if err := protojson.Unmarshal(createSecW.Body.Bytes(), gotSec); err != nil {
 		t.Fatal(err)
 	}
@@ -620,14 +620,14 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 		outcome string
 		errCode string
 	}{
-		{adminclientpb.OperationOAuthClientServiceCreateOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
-		{adminclientpb.OperationOAuthClientServiceUpdateOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
-		{adminclientpb.OperationOAuthClientServiceDisableOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
-		{adminclientpb.OperationOAuthClientServiceEnableOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
-		{adminclientpb.OperationOAuthClientServiceCreateOAuthClientSecret, "oauthClients/app-1", audit.OutcomeSuccess, ""},
-		{adminclientpb.OperationOAuthClientServiceDeleteOAuthClientSecret, "oauthClients/app-1", audit.OutcomeSuccess, ""},
-		{adminclientpb.OperationOAuthClientServiceDeleteOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
-		{adminclientpb.OperationOAuthClientServiceCreateOAuthClient, "oauthClients/dup-app", audit.OutcomeFailure, "ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS"},
+		{adminv1.OperationOAuthClientServiceCreateOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
+		{adminv1.OperationOAuthClientServiceUpdateOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
+		{adminv1.OperationOAuthClientServiceDisableOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
+		{adminv1.OperationOAuthClientServiceEnableOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
+		{adminv1.OperationOAuthClientServiceCreateOAuthClientSecret, "oauthClients/app-1", audit.OutcomeSuccess, ""},
+		{adminv1.OperationOAuthClientServiceDeleteOAuthClientSecret, "oauthClients/app-1", audit.OutcomeSuccess, ""},
+		{adminv1.OperationOAuthClientServiceDeleteOAuthClient, "oauthClients/app-1", audit.OutcomeSuccess, ""},
+		{adminv1.OperationOAuthClientServiceCreateOAuthClient, "oauthClients/dup-app", audit.OutcomeFailure, "ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS"},
 	}
 	if len(recAuditor.events) != len(wantOps) {
 		t.Fatalf("captured %d audit events, want %d", len(recAuditor.events), len(wantOps))

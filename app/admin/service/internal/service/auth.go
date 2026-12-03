@@ -7,7 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	adminauthpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
@@ -28,9 +28,9 @@ const (
 	webLoginPath     = "/auth/login"
 )
 
-// AuthService implements plateau.admin.auth.v1.AuthServiceServer and browser OIDC login/callback handlers.
+// AuthService implements plateau.admin.v1.AuthServiceServer and browser OIDC login/callback handlers.
 type AuthService struct {
-	adminauthpb.UnimplementedAuthServiceServer
+	adminv1.UnimplementedAuthServiceServer
 	uc      *biz.AuthUsecase
 	seed    *biz.SeedInitializer
 	oidcRP  *securityoidc.RelyingParty
@@ -148,7 +148,7 @@ func (s *AuthService) handleCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, returnTo, http.StatusFound)
 }
 
-func (s *AuthService) GetSession(ctx context.Context, _ *adminauthpb.GetSessionRequest) (*adminauthpb.GetSessionResponse, error) {
+func (s *AuthService) GetSession(ctx context.Context, _ *adminv1.GetSessionRequest) (*adminv1.GetSessionResponse, error) {
 	user, ok := session.UserFrom(ctx)
 	actor, actorOK := security.ActorFrom(ctx)
 	if !ok || !actorOK || !actor.Valid() {
@@ -160,18 +160,18 @@ func (s *AuthService) GetSession(ctx context.Context, _ *adminauthpb.GetSessionR
 		return nil, terrors.Map(ctx, err, securityerrorspb.ErrorSecurityErrorReasonUnavailable("authorization service unavailable"), nil)
 	}
 
-	return &adminauthpb.GetSessionResponse{
+	return &adminv1.GetSessionResponse{
 		User:        user,
 		Permissions: perms,
 	}, nil
 }
 
-func (s *AuthService) Logout(ctx context.Context, _ *adminauthpb.LogoutRequest) (*adminauthpb.LogoutResponse, error) {
+func (s *AuthService) Logout(ctx context.Context, _ *adminv1.LogoutRequest) (*adminv1.LogoutResponse, error) {
 	if actor, ok := security.ActorFrom(ctx); ok && actor.Type == security.ActorTypeHuman && actor.ID != "" {
 		audit.SetResource(ctx, identityv1.UserResourceType, identityv1.NewUserName(actor.ID).MustFormat())
 	}
 	if err := s.manager.Destroy(ctx); err != nil {
 		return nil, kerrors.InternalServer("SESSION_DESTROY_FAILED", "failed to destroy local admin session").WithCause(err)
 	}
-	return &adminauthpb.LogoutResponse{}, nil
+	return &adminv1.LogoutResponse{}, nil
 }

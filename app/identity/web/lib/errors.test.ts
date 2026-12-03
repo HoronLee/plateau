@@ -1,8 +1,8 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
-import { AccountErrorReason } from "@plateau/api/plateau/identity/v1/account_service.errors"
-import { AuthnErrorReason } from "@plateau/api/plateau/identity/v1/authn_service.errors"
+import { AccountErrorReason } from "@plateau/api/plateau/identity/v1/account.errors"
+import { AuthnErrorReason } from "@plateau/api/plateau/identity/v1/authn.errors"
 import { ApiError } from "@servora/proto-utils/errors"
 
 import {

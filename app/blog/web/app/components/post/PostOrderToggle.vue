@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { Category } from '@plateau/api/plateau/blog/category/v1'
+import type { Category } from '@plateau/api/plateau/blog/v1'
 import { PopoverContent, PopoverPortal, PopoverRoot, PopoverTrigger } from 'reka-ui'
 import { resolveCategoryIcon } from '~/utils/icons'
 

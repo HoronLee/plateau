@@ -5,19 +5,19 @@ import (
 	"errors"
 	"fmt"
 
-	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// LinkService adapts plateau.blog.link.v1.LinkServiceServer to biz.LinkUsecase.
+// LinkService adapts plateau.blog.v1.LinkServiceServer to biz.LinkUsecase.
 type LinkService struct {
-	bloglinkv1.UnimplementedLinkServiceServer
+	blogv1.UnimplementedLinkServiceServer
 	uc        *biz.LinkUsecase
-	groupPlan *corecrud.ResourcePlan[*bloglinkv1.LinkGroup]
-	linkPlan  *corecrud.ResourcePlan[*bloglinkv1.FriendLink]
+	groupPlan *corecrud.ResourcePlan[*blogv1.LinkGroup]
+	linkPlan  *corecrud.ResourcePlan[*blogv1.FriendLink]
 }
 
 // NewLinkService constructs LinkService.
@@ -27,12 +27,12 @@ func NewLinkService(uc *biz.LinkUsecase) (*LinkService, error) {
 	}
 	return &LinkService{
 		uc:        uc,
-		groupPlan: corecrud.MustBuildResourcePlan[*bloglinkv1.LinkGroup](bloglinkv1.LinkGroupCRUDDescriptor()),
-		linkPlan:  corecrud.MustBuildResourcePlan[*bloglinkv1.FriendLink](bloglinkv1.FriendLinkCRUDDescriptor()),
+		groupPlan: corecrud.MustBuildResourcePlan[*blogv1.LinkGroup](blogv1.LinkGroupCRUDDescriptor()),
+		linkPlan:  corecrud.MustBuildResourcePlan[*blogv1.FriendLink](blogv1.FriendLinkCRUDDescriptor()),
 	}, nil
 }
 
-func (s *LinkService) CreateLinkGroup(ctx context.Context, req *bloglinkv1.CreateLinkGroupRequest) (*bloglinkv1.LinkGroup, error) {
+func (s *LinkService) CreateLinkGroup(ctx context.Context, req *blogv1.CreateLinkGroupRequest) (*blogv1.LinkGroup, error) {
 	if req.GetLinkGroup() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "link_group is required")
 	}
@@ -40,7 +40,7 @@ func (s *LinkService) CreateLinkGroup(ctx context.Context, req *bloglinkv1.Creat
 	if err != nil {
 		return nil, err
 	}
-	name := bloglinkv1.NewLinkGroupName(groupID)
+	name := blogv1.NewLinkGroupName(groupID)
 	if err := name.Validate(); err != nil {
 		return nil, err
 	}
@@ -55,8 +55,8 @@ func (s *LinkService) CreateLinkGroup(ctx context.Context, req *bloglinkv1.Creat
 	return s.groupPlan.ToResponse(created)
 }
 
-func (s *LinkService) GetLinkGroup(ctx context.Context, req *bloglinkv1.GetLinkGroupRequest) (*bloglinkv1.LinkGroup, error) {
-	name, err := bloglinkv1.ParseLinkGroupName(req.GetName())
+func (s *LinkService) GetLinkGroup(ctx context.Context, req *blogv1.GetLinkGroupRequest) (*blogv1.LinkGroup, error) {
+	name, err := blogv1.ParseLinkGroupName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (s *LinkService) GetLinkGroup(ctx context.Context, req *bloglinkv1.GetLinkG
 	return s.groupPlan.ToResponse(res)
 }
 
-func (s *LinkService) ListLinkGroups(ctx context.Context, req *bloglinkv1.ListLinkGroupsRequest) (*bloglinkv1.ListLinkGroupsResponse, error) {
+func (s *LinkService) ListLinkGroups(ctx context.Context, req *blogv1.ListLinkGroupsRequest) (*blogv1.ListLinkGroupsResponse, error) {
 	query, err := s.groupPlan.PrepareList(corecrud.ListInput{
 		Collection:   "linkGroups",
 		PageSize:     req.GetPageSize(),
@@ -87,18 +87,18 @@ func (s *LinkService) ListLinkGroups(ctx context.Context, req *bloglinkv1.ListLi
 	if err != nil {
 		return nil, err
 	}
-	return &bloglinkv1.ListLinkGroupsResponse{
+	return &blogv1.ListLinkGroupsResponse{
 		LinkGroups:    items,
 		NextPageToken: result.NextPageToken(),
 		TotalSize:     result.TotalSizePtr(),
 	}, nil
 }
 
-func (s *LinkService) UpdateLinkGroup(ctx context.Context, req *bloglinkv1.UpdateLinkGroupRequest) (*bloglinkv1.LinkGroup, error) {
+func (s *LinkService) UpdateLinkGroup(ctx context.Context, req *blogv1.UpdateLinkGroupRequest) (*blogv1.LinkGroup, error) {
 	if req.GetLinkGroup() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "link_group is required")
 	}
-	name, err := bloglinkv1.ParseLinkGroupName(req.GetLinkGroup().GetName())
+	name, err := blogv1.ParseLinkGroupName(req.GetLinkGroup().GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -113,8 +113,8 @@ func (s *LinkService) UpdateLinkGroup(ctx context.Context, req *bloglinkv1.Updat
 	return s.groupPlan.ToResponse(updated)
 }
 
-func (s *LinkService) DeleteLinkGroup(ctx context.Context, req *bloglinkv1.DeleteLinkGroupRequest) (*emptypb.Empty, error) {
-	name, err := bloglinkv1.ParseLinkGroupName(req.GetName())
+func (s *LinkService) DeleteLinkGroup(ctx context.Context, req *blogv1.DeleteLinkGroupRequest) (*emptypb.Empty, error) {
+	name, err := blogv1.ParseLinkGroupName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (s *LinkService) DeleteLinkGroup(ctx context.Context, req *bloglinkv1.Delet
 	return &emptypb.Empty{}, nil
 }
 
-func (s *LinkService) CreateFriendLink(ctx context.Context, req *bloglinkv1.CreateFriendLinkRequest) (*bloglinkv1.FriendLink, error) {
+func (s *LinkService) CreateFriendLink(ctx context.Context, req *blogv1.CreateFriendLinkRequest) (*blogv1.FriendLink, error) {
 	if req.GetFriendLink() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "friend_link is required")
 	}
@@ -132,7 +132,7 @@ func (s *LinkService) CreateFriendLink(ctx context.Context, req *bloglinkv1.Crea
 	if err != nil {
 		return nil, err
 	}
-	name := bloglinkv1.NewFriendLinkName(linkID)
+	name := blogv1.NewFriendLinkName(linkID)
 	if err := name.Validate(); err != nil {
 		return nil, err
 	}
@@ -147,8 +147,8 @@ func (s *LinkService) CreateFriendLink(ctx context.Context, req *bloglinkv1.Crea
 	return s.linkPlan.ToResponse(created)
 }
 
-func (s *LinkService) GetFriendLink(ctx context.Context, req *bloglinkv1.GetFriendLinkRequest) (*bloglinkv1.FriendLink, error) {
-	name, err := bloglinkv1.ParseFriendLinkName(req.GetName())
+func (s *LinkService) GetFriendLink(ctx context.Context, req *blogv1.GetFriendLinkRequest) (*blogv1.FriendLink, error) {
+	name, err := blogv1.ParseFriendLinkName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -159,7 +159,7 @@ func (s *LinkService) GetFriendLink(ctx context.Context, req *bloglinkv1.GetFrie
 	return s.linkPlan.ToResponse(res)
 }
 
-func (s *LinkService) ListFriendLinks(ctx context.Context, req *bloglinkv1.ListFriendLinksRequest) (*bloglinkv1.ListFriendLinksResponse, error) {
+func (s *LinkService) ListFriendLinks(ctx context.Context, req *blogv1.ListFriendLinksRequest) (*blogv1.ListFriendLinksResponse, error) {
 	query, err := s.linkPlan.PrepareList(corecrud.ListInput{
 		Collection:   "friendLinks",
 		PageSize:     req.GetPageSize(),
@@ -179,18 +179,18 @@ func (s *LinkService) ListFriendLinks(ctx context.Context, req *bloglinkv1.ListF
 	if err != nil {
 		return nil, err
 	}
-	return &bloglinkv1.ListFriendLinksResponse{
+	return &blogv1.ListFriendLinksResponse{
 		FriendLinks:   items,
 		NextPageToken: result.NextPageToken(),
 		TotalSize:     result.TotalSizePtr(),
 	}, nil
 }
 
-func (s *LinkService) UpdateFriendLink(ctx context.Context, req *bloglinkv1.UpdateFriendLinkRequest) (*bloglinkv1.FriendLink, error) {
+func (s *LinkService) UpdateFriendLink(ctx context.Context, req *blogv1.UpdateFriendLinkRequest) (*blogv1.FriendLink, error) {
 	if req.GetFriendLink() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "friend_link is required")
 	}
-	name, err := bloglinkv1.ParseFriendLinkName(req.GetFriendLink().GetName())
+	name, err := blogv1.ParseFriendLinkName(req.GetFriendLink().GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -205,8 +205,8 @@ func (s *LinkService) UpdateFriendLink(ctx context.Context, req *bloglinkv1.Upda
 	return s.linkPlan.ToResponse(updated)
 }
 
-func (s *LinkService) DeleteFriendLink(ctx context.Context, req *bloglinkv1.DeleteFriendLinkRequest) (*emptypb.Empty, error) {
-	name, err := bloglinkv1.ParseFriendLinkName(req.GetName())
+func (s *LinkService) DeleteFriendLink(ctx context.Context, req *blogv1.DeleteFriendLinkRequest) (*emptypb.Empty, error) {
+	name, err := blogv1.ParseFriendLinkName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -216,7 +216,7 @@ func (s *LinkService) DeleteFriendLink(ctx context.Context, req *bloglinkv1.Dele
 	return &emptypb.Empty{}, nil
 }
 
-func (s *LinkService) ListPublicLinks(ctx context.Context, _ *bloglinkv1.ListPublicLinksRequest) (*bloglinkv1.ListPublicLinksResponse, error) {
+func (s *LinkService) ListPublicLinks(ctx context.Context, _ *blogv1.ListPublicLinksRequest) (*blogv1.ListPublicLinksResponse, error) {
 	res, err := s.uc.ListPublicLinks(ctx)
 	if err != nil {
 		return nil, linkError(ctx, err)
@@ -243,13 +243,13 @@ func (s *LinkService) ListPublicLinks(ctx context.Context, _ *bloglinkv1.ListPub
 func linkError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, biz.ErrGroupNotFound):
-		return bloglinkv1.ErrorLinkErrorReasonGroupNotFound("link group not found").WithCause(err)
+		return blogv1.ErrorLinkErrorReasonGroupNotFound("link group not found").WithCause(err)
 	case errors.Is(err, biz.ErrLinkNotFound):
-		return bloglinkv1.ErrorLinkErrorReasonLinkNotFound("friend link not found").WithCause(err)
+		return blogv1.ErrorLinkErrorReasonLinkNotFound("friend link not found").WithCause(err)
 	case errors.Is(err, biz.ErrGroupNotEmpty):
-		return bloglinkv1.ErrorLinkErrorReasonGroupNotEmpty("cannot delete link group while it still contains friend links").WithCause(err)
+		return blogv1.ErrorLinkErrorReasonGroupNotEmpty("cannot delete link group while it still contains friend links").WithCause(err)
 	case errors.Is(err, biz.ErrEtagMismatch):
-		return bloglinkv1.ErrorLinkErrorReasonEtagMismatch("link resource was modified concurrently; refresh and retry").WithCause(err)
+		return blogv1.ErrorLinkErrorReasonEtagMismatch("link resource was modified concurrently; refresh and retry").WithCause(err)
 	default:
 		return localServiceError(ctx, err)
 	}

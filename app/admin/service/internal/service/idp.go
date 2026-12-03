@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -15,13 +15,13 @@ import (
 )
 
 var (
-	_ adminidpv1.IdentityProviderServiceServer     = (*IdentityProviderService)(nil)
-	_ adminidpv1.IdentityProviderServiceHTTPServer = (*IdentityProviderService)(nil)
+	_ adminv1.IdentityProviderServiceServer     = (*IdentityProviderService)(nil)
+	_ adminv1.IdentityProviderServiceHTTPServer = (*IdentityProviderService)(nil)
 )
 
-// IdentityProviderService implements plateau.admin.idp.v1.IdentityProviderServiceServer and HTTP handlers.
+// IdentityProviderService implements plateau.admin.v1.IdentityProviderServiceServer and HTTP handlers.
 type IdentityProviderService struct {
-	adminidpv1.UnimplementedIdentityProviderServiceServer
+	adminv1.UnimplementedIdentityProviderServiceServer
 	uc *biz.IdentityProviderUsecase
 }
 
@@ -33,7 +33,7 @@ func NewIdentityProviderService(uc *biz.IdentityProviderUsecase) (*IdentityProvi
 	return &IdentityProviderService{uc: uc}, nil
 }
 
-func (s *IdentityProviderService) ListIdentityProviders(ctx context.Context, req *adminidpv1.ListIdentityProvidersRequest) (*adminidpv1.ListIdentityProvidersResponse, error) {
+func (s *IdentityProviderService) ListIdentityProviders(ctx context.Context, req *adminv1.ListIdentityProvidersRequest) (*adminv1.ListIdentityProvidersResponse, error) {
 	resp, err := s.uc.ListIdentityProviders(ctx, req)
 	if err != nil {
 		return nil, identityProviderError(ctx, err)
@@ -41,7 +41,7 @@ func (s *IdentityProviderService) ListIdentityProviders(ctx context.Context, req
 	return resp, nil
 }
 
-func (s *IdentityProviderService) GetIdentityProvider(ctx context.Context, req *adminidpv1.GetIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+func (s *IdentityProviderService) GetIdentityProvider(ctx context.Context, req *adminv1.GetIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	name, err := identityv1.ParseIdentityProviderName(req.GetName())
 	if err != nil {
 		return nil, err
@@ -53,7 +53,7 @@ func (s *IdentityProviderService) GetIdentityProvider(ctx context.Context, req *
 	return idp, nil
 }
 
-func (s *IdentityProviderService) CreateIdentityProvider(ctx context.Context, req *adminidpv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+func (s *IdentityProviderService) CreateIdentityProvider(ctx context.Context, req *adminv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	audit.SetResource(ctx, identityv1.IdentityProviderResourceType, "")
 	if req.GetIdentityProvider() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "identity_provider is required")
@@ -73,7 +73,7 @@ func (s *IdentityProviderService) CreateIdentityProvider(ctx context.Context, re
 	return created, nil
 }
 
-func (s *IdentityProviderService) UpdateIdentityProvider(ctx context.Context, req *adminidpv1.UpdateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+func (s *IdentityProviderService) UpdateIdentityProvider(ctx context.Context, req *adminv1.UpdateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	audit.SetResource(ctx, identityv1.IdentityProviderResourceType, "")
 	if req.GetIdentityProvider() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "identity_provider is required")
@@ -89,7 +89,7 @@ func (s *IdentityProviderService) UpdateIdentityProvider(ctx context.Context, re
 	return updated, nil
 }
 
-func (s *IdentityProviderService) DisableIdentityProvider(ctx context.Context, req *adminidpv1.DisableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+func (s *IdentityProviderService) DisableIdentityProvider(ctx context.Context, req *adminv1.DisableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	name, err := parseAndAuditIdentityProviderName(ctx, req.GetName())
 	if err != nil {
 		return nil, err
@@ -101,7 +101,7 @@ func (s *IdentityProviderService) DisableIdentityProvider(ctx context.Context, r
 	return disabled, nil
 }
 
-func (s *IdentityProviderService) EnableIdentityProvider(ctx context.Context, req *adminidpv1.EnableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+func (s *IdentityProviderService) EnableIdentityProvider(ctx context.Context, req *adminv1.EnableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	name, err := parseAndAuditIdentityProviderName(ctx, req.GetName())
 	if err != nil {
 		return nil, err
@@ -113,7 +113,7 @@ func (s *IdentityProviderService) EnableIdentityProvider(ctx context.Context, re
 	return enabled, nil
 }
 
-func (s *IdentityProviderService) DeleteIdentityProvider(ctx context.Context, req *adminidpv1.DeleteIdentityProviderRequest) (*emptypb.Empty, error) {
+func (s *IdentityProviderService) DeleteIdentityProvider(ctx context.Context, req *adminv1.DeleteIdentityProviderRequest) (*emptypb.Empty, error) {
 	name, err := parseAndAuditIdentityProviderName(ctx, req.GetName())
 	if err != nil {
 		return nil, err
@@ -137,19 +137,19 @@ func identityProviderError(ctx context.Context, err error) error {
 	return terrors.Map(
 		ctx,
 		err,
-		adminidpv1.ErrorAdminIdentityProviderErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable"),
+		adminv1.ErrorAdminIdentityProviderErrorReasonDownstreamUnavailable("downstream identity service is temporarily unavailable"),
 		func(err error, se *kerrors.Error) *kerrors.Error {
 			switch {
 			case identityv1.IsIdentityProviderErrorReasonNotFound(err):
-				return adminidpv1.ErrorAdminIdentityProviderErrorReasonNotFound("identity provider not found")
+				return adminv1.ErrorAdminIdentityProviderErrorReasonNotFound("identity provider not found")
 			case identityv1.IsIdentityProviderErrorReasonAlreadyExists(err):
-				return adminidpv1.ErrorAdminIdentityProviderErrorReasonAlreadyExists("identity provider already exists")
+				return adminv1.ErrorAdminIdentityProviderErrorReasonAlreadyExists("identity provider already exists")
 			case identityv1.IsIdentityProviderErrorReasonInvalidConfig(err):
-				return adminidpv1.ErrorAdminIdentityProviderErrorReasonInvalidConfig("%s", terrors.Message(se, "invalid identity provider configuration"))
+				return adminv1.ErrorAdminIdentityProviderErrorReasonInvalidConfig("%s", terrors.Message(se, "invalid identity provider configuration"))
 			case identityv1.IsIdentityProviderErrorReasonInvalidState(err):
-				return adminidpv1.ErrorAdminIdentityProviderErrorReasonInvalidState("identity provider state does not allow this operation")
+				return adminv1.ErrorAdminIdentityProviderErrorReasonInvalidState("identity provider state does not allow this operation")
 			case identityv1.IsIdentityProviderErrorReasonEtagMismatch(err):
-				return adminidpv1.ErrorAdminIdentityProviderErrorReasonEtagMismatch("identity provider etag does not match")
+				return adminv1.ErrorAdminIdentityProviderErrorReasonEtagMismatch("identity provider etag does not match")
 			default:
 				return nil
 			}

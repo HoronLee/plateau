@@ -2,19 +2,19 @@
 import {
   AdminAuditErrorReason,
   isAdminAuditErrorReason,
-} from '@plateau/api/plateau/admin/audit/v1/audit.errors';
+} from '@plateau/api/plateau/admin/v1/audit.errors';
 import {
   AdminClientErrorReason,
   isAdminClientErrorReason,
-} from '@plateau/api/plateau/admin/client/v1/client.errors';
+} from '@plateau/api/plateau/admin/v1/client.errors';
 import {
   AdminIdentityProviderErrorReason,
   isAdminIdentityProviderErrorReason,
-} from '@plateau/api/plateau/admin/idp/v1/idp.errors';
+} from '@plateau/api/plateau/admin/v1/idp.errors';
 import {
   AdminUserErrorReason,
   isAdminUserErrorReason,
-} from '@plateau/api/plateau/admin/user/v1/user.errors';
+} from '@plateau/api/plateau/admin/v1/user.errors';
 import { classifyApiError } from '@servora/plateau-utils/client';
 import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
 

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { CreateOAuthClientSecretResponse } from '@plateau/api/plateau/admin/client/v1';
+import type { CreateOAuthClientSecretResponse } from '@plateau/api/plateau/admin/v1';
 import type { OAuthClient } from '@plateau/api/plateau/identity/v1';
 
 import type {

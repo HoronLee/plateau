@@ -5,7 +5,7 @@ import (
 	"slices"
 	"testing"
 
-	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	"github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/crud/mapper/testdata/nestedpb"
@@ -206,7 +206,7 @@ func TestPrepareUpdateWildcardAndInvalidMasks(t *testing.T) {
 
 	// Post embeds OUTPUT_ONLY Category (which itself declares an IDENTIFIER field);
 	// BuildResourcePlan must ignore nested IDENTIFIER and exclude OUTPUT_ONLY descendants from WritablePaths.
-	postPlan := crud.MustBuildResourcePlan[*blogpostv1.Post](blogpostv1.PostCRUDDescriptor())
+	postPlan := crud.MustBuildResourcePlan[*blogv1.Post](blogv1.PostCRUDDescriptor())
 	if slices.Contains(postPlan.WritablePaths(), "category_detail.slug") || slices.Contains(postPlan.WritablePaths(), "owner.display_name") {
 		t.Fatalf("OUTPUT_ONLY submessage children leaked into Post WritablePaths: %v", postPlan.WritablePaths())
 	}

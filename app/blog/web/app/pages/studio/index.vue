@@ -1,6 +1,6 @@
 <script setup lang="ts">
-import type { Post, PostStatus } from '@plateau/api/plateau/blog/post/v1'
-import { PostFields } from '@plateau/api/plateau/blog/post/v1/post.crud'
+import type { Post, PostStatus } from '@plateau/api/plateau/blog/v1'
+import { PostFields } from '@plateau/api/plateau/blog/v1/post.crud'
 import {
   applyCursorPage,
   buildFilter,

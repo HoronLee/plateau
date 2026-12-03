@@ -5,27 +5,26 @@ import (
 	"fmt"
 	"strings"
 
-	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
-	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 )
 
 // LinkRepo persists structured friend link groups and cards.
 type LinkRepo interface {
-	CreateLinkGroup(ctx context.Context, id string, res *bloglinkv1.LinkGroup, etag string) (*bloglinkv1.LinkGroup, error)
-	GetLinkGroup(ctx context.Context, id string) (*bloglinkv1.LinkGroup, error)
-	ListLinkGroups(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*bloglinkv1.LinkGroup], error)
-	UpdateLinkGroup(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*bloglinkv1.LinkGroup], newETag string) (*bloglinkv1.LinkGroup, error)
+	CreateLinkGroup(ctx context.Context, id string, res *blogv1.LinkGroup, etag string) (*blogv1.LinkGroup, error)
+	GetLinkGroup(ctx context.Context, id string) (*blogv1.LinkGroup, error)
+	ListLinkGroups(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.LinkGroup], error)
+	UpdateLinkGroup(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogv1.LinkGroup], newETag string) (*blogv1.LinkGroup, error)
 	DeleteLinkGroup(ctx context.Context, id, expectedETag string) error
 
-	CreateFriendLink(ctx context.Context, id, groupID string, res *bloglinkv1.FriendLink, etag string) (*bloglinkv1.FriendLink, error)
-	GetFriendLink(ctx context.Context, id string) (*bloglinkv1.FriendLink, error)
-	ListFriendLinks(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*bloglinkv1.FriendLink], error)
-	UpdateFriendLink(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*bloglinkv1.FriendLink], groupID *string, newETag string) (*bloglinkv1.FriendLink, error)
+	CreateFriendLink(ctx context.Context, id, groupID string, res *blogv1.FriendLink, etag string) (*blogv1.FriendLink, error)
+	GetFriendLink(ctx context.Context, id string) (*blogv1.FriendLink, error)
+	ListFriendLinks(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.FriendLink], error)
+	UpdateFriendLink(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogv1.FriendLink], groupID *string, newETag string) (*blogv1.FriendLink, error)
 	DeleteFriendLink(ctx context.Context, id, expectedETag string) error
 
-	ListPublicLinkGroups(ctx context.Context) ([]*bloglinkv1.PublicLinkGroup, error)
+	ListPublicLinkGroups(ctx context.Context) ([]*blogv1.PublicLinkGroup, error)
 }
 
 // LinkUsecase coordinates LinkGroup and FriendLink CRUD plus aggregated public /links metadata.
@@ -38,7 +37,6 @@ type LinkUsecase struct {
 
 // NewLinkUsecase constructs LinkUsecase.
 func NewLinkUsecase(
-	cfg *blogconf.Blog,
 	appCfg *corepb.App,
 	siteRepo SiteRepo,
 	repo LinkRepo,
@@ -51,7 +49,7 @@ func NewLinkUsecase(
 		ext = strings.TrimRight(strings.TrimSpace(appCfg.GetExternalUrl()), "/")
 	}
 	return &LinkUsecase{
-		siteID:      resolveSiteID(cfg),
+		siteID:      DefaultSiteID,
 		externalURL: ext,
 		siteRepo:    siteRepo,
 		repo:        repo,
@@ -60,9 +58,9 @@ func NewLinkUsecase(
 
 func (uc *LinkUsecase) CreateLinkGroup(
 	ctx context.Context,
-	name bloglinkv1.LinkGroupName,
-	prepared corecrud.PreparedCreate[*bloglinkv1.LinkGroup],
-) (*bloglinkv1.LinkGroup, error) {
+	name blogv1.LinkGroupName,
+	prepared corecrud.PreparedCreate[*blogv1.LinkGroup],
+) (*blogv1.LinkGroup, error) {
 	res := prepared.Resource()
 	if strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title is required", ErrInvalidArgument)
@@ -74,21 +72,21 @@ func (uc *LinkUsecase) CreateLinkGroup(
 	return uc.repo.CreateLinkGroup(ctx, name.LinkGroup, res, etag)
 }
 
-func (uc *LinkUsecase) GetLinkGroup(ctx context.Context, name bloglinkv1.LinkGroupName) (*bloglinkv1.LinkGroup, error) {
+func (uc *LinkUsecase) GetLinkGroup(ctx context.Context, name blogv1.LinkGroupName) (*blogv1.LinkGroup, error) {
 	return uc.repo.GetLinkGroup(ctx, name.LinkGroup)
 }
 
-func (uc *LinkUsecase) ListLinkGroups(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*bloglinkv1.LinkGroup], error) {
+func (uc *LinkUsecase) ListLinkGroups(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.LinkGroup], error) {
 	return uc.repo.ListLinkGroups(ctx, query)
 }
 
 func (uc *LinkUsecase) UpdateLinkGroup(
 	ctx context.Context,
-	name bloglinkv1.LinkGroupName,
-	prepared corecrud.PreparedUpdate[*bloglinkv1.LinkGroup],
-) (*bloglinkv1.LinkGroup, error) {
+	name blogv1.LinkGroupName,
+	prepared corecrud.PreparedUpdate[*blogv1.LinkGroup],
+) (*blogv1.LinkGroup, error) {
 	res := prepared.Resource()
-	if prepared.Has(bloglinkv1.LinkGroupUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
+	if prepared.Has(blogv1.LinkGroupUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
 	newETag, err := NewETag()
@@ -98,12 +96,12 @@ func (uc *LinkUsecase) UpdateLinkGroup(
 	return uc.repo.UpdateLinkGroup(ctx, name.LinkGroup, prepared, newETag)
 }
 
-func (uc *LinkUsecase) DeleteLinkGroup(ctx context.Context, name bloglinkv1.LinkGroupName, expectedETag string) error {
+func (uc *LinkUsecase) DeleteLinkGroup(ctx context.Context, name blogv1.LinkGroupName, expectedETag string) error {
 	return uc.repo.DeleteLinkGroup(ctx, name.LinkGroup, strings.TrimSpace(expectedETag))
 }
 
 func parseLinkGroupID(ref string) (string, error) {
-	parsed, err := bloglinkv1.ParseLinkGroupName(strings.TrimSpace(ref))
+	parsed, err := blogv1.ParseLinkGroupName(strings.TrimSpace(ref))
 	if err != nil {
 		return "", err
 	}
@@ -112,9 +110,9 @@ func parseLinkGroupID(ref string) (string, error) {
 
 func (uc *LinkUsecase) CreateFriendLink(
 	ctx context.Context,
-	name bloglinkv1.FriendLinkName,
-	prepared corecrud.PreparedCreate[*bloglinkv1.FriendLink],
-) (*bloglinkv1.FriendLink, error) {
+	name blogv1.FriendLinkName,
+	prepared corecrud.PreparedCreate[*blogv1.FriendLink],
+) (*blogv1.FriendLink, error) {
 	res := prepared.Resource()
 	if strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title is required", ErrInvalidArgument)
@@ -133,29 +131,29 @@ func (uc *LinkUsecase) CreateFriendLink(
 	return uc.repo.CreateFriendLink(ctx, name.FriendLink, groupID, res, etag)
 }
 
-func (uc *LinkUsecase) GetFriendLink(ctx context.Context, name bloglinkv1.FriendLinkName) (*bloglinkv1.FriendLink, error) {
+func (uc *LinkUsecase) GetFriendLink(ctx context.Context, name blogv1.FriendLinkName) (*blogv1.FriendLink, error) {
 	return uc.repo.GetFriendLink(ctx, name.FriendLink)
 }
 
-func (uc *LinkUsecase) ListFriendLinks(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*bloglinkv1.FriendLink], error) {
+func (uc *LinkUsecase) ListFriendLinks(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.FriendLink], error) {
 	return uc.repo.ListFriendLinks(ctx, query)
 }
 
 func (uc *LinkUsecase) UpdateFriendLink(
 	ctx context.Context,
-	name bloglinkv1.FriendLinkName,
-	prepared corecrud.PreparedUpdate[*bloglinkv1.FriendLink],
-) (*bloglinkv1.FriendLink, error) {
+	name blogv1.FriendLinkName,
+	prepared corecrud.PreparedUpdate[*blogv1.FriendLink],
+) (*blogv1.FriendLink, error) {
 	res := prepared.Resource()
-	if prepared.Has(bloglinkv1.FriendLinkUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
+	if prepared.Has(blogv1.FriendLinkUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
-	if prepared.Has(bloglinkv1.FriendLinkUpdateFields.SiteUri) && strings.TrimSpace(res.GetSiteUri()) == "" {
+	if prepared.Has(blogv1.FriendLinkUpdateFields.SiteUri) && strings.TrimSpace(res.GetSiteUri()) == "" {
 		return nil, fmt.Errorf("%w: site_uri cannot be empty", ErrInvalidArgument)
 	}
 
 	var groupID *string
-	if prepared.Has(bloglinkv1.FriendLinkUpdateFields.Group) {
+	if prepared.Has(blogv1.FriendLinkUpdateFields.Group) {
 		gid, err := parseLinkGroupID(res.GetGroup())
 		if err != nil {
 			return nil, err
@@ -170,11 +168,11 @@ func (uc *LinkUsecase) UpdateFriendLink(
 	return uc.repo.UpdateFriendLink(ctx, name.FriendLink, prepared, groupID, newETag)
 }
 
-func (uc *LinkUsecase) DeleteFriendLink(ctx context.Context, name bloglinkv1.FriendLinkName, expectedETag string) error {
+func (uc *LinkUsecase) DeleteFriendLink(ctx context.Context, name blogv1.FriendLinkName, expectedETag string) error {
 	return uc.repo.DeleteFriendLink(ctx, name.FriendLink, strings.TrimSpace(expectedETag))
 }
 
-func (uc *LinkUsecase) ListPublicLinks(ctx context.Context) (*bloglinkv1.ListPublicLinksResponse, error) {
+func (uc *LinkUsecase) ListPublicLinks(ctx context.Context) (*blogv1.ListPublicLinksResponse, error) {
 	groups, err := uc.repo.ListPublicLinkGroups(ctx)
 	if err != nil {
 		return nil, err
@@ -203,7 +201,7 @@ func (uc *LinkUsecase) ListPublicLinks(ctx context.Context) (*bloglinkv1.ListPub
 		avatarURI = iconURI
 	}
 
-	myFeed := &bloglinkv1.FriendLink{
+	myFeed := &blogv1.FriendLink{
 		Title:       &title,
 		Sitenick:    &title,
 		Description: &desc,
@@ -213,7 +211,7 @@ func (uc *LinkUsecase) ListPublicLinks(ctx context.Context) (*bloglinkv1.ListPub
 		AvatarUri:   &avatarURI,
 		Archs:       []string{"Nuxt", "Go", "Plateau"},
 	}
-	return &bloglinkv1.ListPublicLinksResponse{
+	return &blogv1.ListPublicLinksResponse{
 		Groups: groups,
 		MyFeed: myFeed,
 	}, nil

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { SearchPostHit } from '@plateau/api/plateau/blog/post/v1'
+import type { SearchPostHit } from '@plateau/api/plateau/blog/v1'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { formatDate, sanitizeHighlightHtml } from '~/utils/format'
 

@@ -1,9 +1,7 @@
 <script setup lang="ts">
-import type { Category } from '@plateau/api/plateau/blog/category/v1'
-import type { Post, PostStatus } from '@plateau/api/plateau/blog/post/v1'
-import { PostName, PostUpdateFields } from '@plateau/api/plateau/blog/post/v1/post.crud'
-import { PostErrorReason } from '@plateau/api/plateau/blog/post/v1/post.errors'
-import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
+import type { Category, Post, PostStatus, Tag } from '@plateau/api/plateau/blog/v1'
+import { PostName, PostUpdateFields } from '@plateau/api/plateau/blog/v1/post.crud'
+import { PostErrorReason } from '@plateau/api/plateau/blog/v1/post.errors'
 import { buildUpdatePatch } from '@servora/plateau-utils/crud'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { resolveBlogApiError } from '~/utils/errors'

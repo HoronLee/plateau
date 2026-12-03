@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { GetPublicSiteResponse } from '@plateau/api/plateau/blog/site/v1'
-import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
+import type { GetPublicSiteResponse, Tag } from '@plateau/api/plateau/blog/v1'
 import type { TocItem } from '~/utils/markdown'
 import { formatDate, formatElapsedDuration, formatNumber, formatRelativeTime } from '~/utils/format'
 

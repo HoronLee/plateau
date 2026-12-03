@@ -1,7 +1,7 @@
 /* eslint-disable vue/one-component-per-file */
 
-import type { ListEventsRequest } from '@plateau/api/plateau/admin/audit/v1';
-import type { Event } from '@plateau/api/plateau/audit/event/v1';
+import type { ListEventsRequest } from '@plateau/api/plateau/admin/v1';
+import type { Event } from '@plateau/api/plateau/audit/v1';
 import type { Dayjs } from 'dayjs';
 
 import type { App } from 'vue';
@@ -156,7 +156,7 @@ function createEvent(id: string, occurredTime: string): Event {
     eventId: id,
     name: `events/${id}`,
     occurredTime,
-    operation: '/plateau.admin.user.v1.UserService/DisableUser',
+    operation: '/plateau.admin.v1.UserService/DisableUser',
     service: '//admin.service',
     success: true,
   };

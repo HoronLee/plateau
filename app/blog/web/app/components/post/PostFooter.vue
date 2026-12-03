@@ -1,6 +1,5 @@
 <script setup lang="ts">
-import type { Author } from '@plateau/api/plateau/blog/profile/v1'
-import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
+import type { Author, Tag } from '@plateau/api/plateau/blog/v1'
 
 defineProps<{
   tags?: Tag[]

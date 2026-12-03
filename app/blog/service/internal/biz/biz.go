@@ -11,7 +11,6 @@ import (
 	"unicode"
 
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/google/uuid"
@@ -33,6 +32,7 @@ var ProviderSet = wire.NewSet(
 )
 
 const (
+	DefaultSiteID          = "default"
 	BlogResourceType       = "blog"
 	PostResourceType       = "blog_post"
 	AttachmentResourceType = "blog_attachment"
@@ -127,13 +127,6 @@ func checkIsSiteAdmin(
 		return false, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
 	}
 	return allowed, nil
-}
-
-func resolveSiteID(cfg *blogconf.Blog) string {
-	if id := strings.TrimSpace(cfg.GetSiteId()); id != "" {
-		return id
-	}
-	return "default"
 }
 
 // NewID generates a canonical UUIDv7 string identifier.

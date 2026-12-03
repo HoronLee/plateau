@@ -1,9 +1,4 @@
-import type { Category } from '@plateau/api/plateau/blog/category/v1'
-import type { NavPageItem } from '@plateau/api/plateau/blog/page/v1'
-import type { PostSummary } from '@plateau/api/plateau/blog/post/v1'
-import type { Author } from '@plateau/api/plateau/blog/profile/v1'
-import type { Site } from '@plateau/api/plateau/blog/site/v1'
-import type { Tag } from '@plateau/api/plateau/blog/tag/v1'
+import type { Author, Category, NavPageItem, PostSummary, Site, Tag } from '@plateau/api/plateau/blog/v1'
 
 export function escapeXml(value?: string): string {
   if (!value) return ''

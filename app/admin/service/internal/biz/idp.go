@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -34,7 +34,7 @@ func NewIdentityProviderUsecase(repo IdentityProviderRepo) (*IdentityProviderUse
 	return &IdentityProviderUsecase{repo: repo}, nil
 }
 
-func (uc *IdentityProviderUsecase) ListIdentityProviders(ctx context.Context, req *adminidpv1.ListIdentityProvidersRequest) (*adminidpv1.ListIdentityProvidersResponse, error) {
+func (uc *IdentityProviderUsecase) ListIdentityProviders(ctx context.Context, req *adminv1.ListIdentityProvidersRequest) (*adminv1.ListIdentityProvidersResponse, error) {
 	resp, err := uc.repo.ListIdentityProviders(ctx, &identityv1.ListIdentityProvidersRequest{
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
@@ -45,7 +45,7 @@ func (uc *IdentityProviderUsecase) ListIdentityProviders(ctx context.Context, re
 	if err != nil {
 		return nil, err
 	}
-	return &adminidpv1.ListIdentityProvidersResponse{
+	return &adminv1.ListIdentityProvidersResponse{
 		IdentityProviders: resp.GetIdentityProviders(),
 		NextPageToken:     resp.GetNextPageToken(),
 		TotalSize:         resp.TotalSize,
@@ -60,7 +60,7 @@ func (uc *IdentityProviderUsecase) GetIdentityProvider(ctx context.Context, name
 	return uc.repo.GetIdentityProvider(ctx, &identityv1.GetIdentityProviderRequest{Name: formatted})
 }
 
-func (uc *IdentityProviderUsecase) CreateIdentityProvider(ctx context.Context, req *adminidpv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+func (uc *IdentityProviderUsecase) CreateIdentityProvider(ctx context.Context, req *adminv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	return uc.repo.CreateIdentityProvider(ctx, &identityv1.CreateIdentityProviderRequest{
 		IdentityProvider:   req.GetIdentityProvider(),
 		IdentityProviderId: req.GetIdentityProviderId(),

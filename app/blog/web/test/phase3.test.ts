@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { CommentErrorReason } from '@plateau/api/plateau/blog/comment/v1/comment.errors'
+import { CommentErrorReason } from '@plateau/api/plateau/blog/v1/comment.errors'
 import { resolveBlogApiError } from '../app/utils/errors.ts'
 import { formatRelativeTime } from '../app/utils/format.ts'
 

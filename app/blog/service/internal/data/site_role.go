@@ -5,7 +5,7 @@ import (
 	"fmt"
 	"strings"
 
-	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	fgasdk "github.com/openfga/go-sdk"
 	fgaclient "github.com/openfga/go-sdk/client"
@@ -48,12 +48,12 @@ func (r *openFGARoleRepo) readTuplesForObject(ctx context.Context, object string
 	return all, nil
 }
 
-func (r *openFGARoleRepo) ListDirectSiteRoles(ctx context.Context, siteID string) (map[string]blogauthv1.BlogRole, error) {
+func (r *openFGARoleRepo) ListDirectSiteRoles(ctx context.Context, siteID string) (map[string]blogv1.BlogRole, error) {
 	tuples, err := r.readTuplesForObject(ctx, biz.BlogResourceType+":"+siteID)
 	if err != nil {
 		return nil, err
 	}
-	roles := make(map[string]blogauthv1.BlogRole)
+	roles := make(map[string]blogv1.BlogRole)
 	for _, t := range tuples {
 		key := t.GetKey()
 		userField := key.GetUser()
@@ -64,17 +64,17 @@ func (r *openFGARoleRepo) ListDirectSiteRoles(ctx context.Context, siteID string
 		uid := strings.TrimPrefix(userField, "user:")
 		switch key.GetRelation() {
 		case biz.RelationAdmin:
-			roles[uid] = blogauthv1.BlogRole_BLOG_ROLE_ADMIN
+			roles[uid] = blogv1.BlogRole_BLOG_ROLE_ADMIN
 		case biz.RelationAuthor:
-			if roles[uid] != blogauthv1.BlogRole_BLOG_ROLE_ADMIN {
-				roles[uid] = blogauthv1.BlogRole_BLOG_ROLE_AUTHOR
+			if roles[uid] != blogv1.BlogRole_BLOG_ROLE_ADMIN {
+				roles[uid] = blogv1.BlogRole_BLOG_ROLE_AUTHOR
 			}
 		}
 	}
 	return roles, nil
 }
 
-func (r *openFGARoleRepo) SetDirectSiteRole(ctx context.Context, siteID, userID string, role blogauthv1.BlogRole) error {
+func (r *openFGARoleRepo) SetDirectSiteRole(ctx context.Context, siteID, userID string, role blogv1.BlogRole) error {
 	object := biz.BlogResourceType + ":" + siteID
 	subject := "user:" + userID
 
@@ -92,9 +92,9 @@ func (r *openFGARoleRepo) SetDirectSiteRole(ctx context.Context, siteID, userID 
 
 	var wantRelation string
 	switch role {
-	case blogauthv1.BlogRole_BLOG_ROLE_ADMIN:
+	case blogv1.BlogRole_BLOG_ROLE_ADMIN:
 		wantRelation = biz.RelationAdmin
-	case blogauthv1.BlogRole_BLOG_ROLE_AUTHOR:
+	case blogv1.BlogRole_BLOG_ROLE_AUTHOR:
 		wantRelation = biz.RelationAuthor
 	}
 

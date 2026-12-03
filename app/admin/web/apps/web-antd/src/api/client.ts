@@ -1,15 +1,18 @@
-/* cspell:ignore idp */
-import type { AuditService } from '@plateau/api/plateau/admin/audit/v1';
-import type { AuthService } from '@plateau/api/plateau/admin/auth/v1';
-import type { OAuthClientService } from '@plateau/api/plateau/admin/client/v1';
-import type { IdentityProviderService } from '@plateau/api/plateau/admin/idp/v1';
-import type { UserService } from '@plateau/api/plateau/admin/user/v1';
+import type {
+  AuditService,
+  AuthService,
+  IdentityProviderService,
+  OAuthClientService,
+  UserService,
+} from '@plateau/api/plateau/admin/v1';
 
-import { createAuditServiceClient } from '@plateau/api/plateau/admin/audit/v1';
-import { createAuthServiceClient } from '@plateau/api/plateau/admin/auth/v1';
-import { createOAuthClientServiceClient } from '@plateau/api/plateau/admin/client/v1';
-import { createIdentityProviderServiceClient } from '@plateau/api/plateau/admin/idp/v1';
-import { createUserServiceClient } from '@plateau/api/plateau/admin/user/v1';
+import {
+  createAuditServiceClient,
+  createAuthServiceClient,
+  createIdentityProviderServiceClient,
+  createOAuthClientServiceClient,
+  createUserServiceClient,
+} from '@plateau/api/plateau/admin/v1';
 import {
   createHttpClient,
   createTransport,

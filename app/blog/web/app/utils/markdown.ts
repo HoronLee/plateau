@@ -1,4 +1,4 @@
-import type { Attachment } from '@plateau/api/plateau/blog/attachment/v1'
+import type { Attachment } from '@plateau/api/plateau/blog/v1'
 import type { ParserOptions } from '@comark/vue'
 import math from '@comark/vue/plugins/math'
 import security from '@comark/vue/plugins/security'

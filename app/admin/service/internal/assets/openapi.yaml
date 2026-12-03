@@ -45,7 +45,7 @@ paths:
                     type: string
                 - name: operation
                   in: query
-                  description: Exact RPC operation or HTTP route subject (e.g. "/plateau.admin.user.v1.UserService/SetUserPassword").
+                  description: Exact RPC operation or HTTP route subject (e.g. "/plateau.admin.v1.UserService/SetUserPassword").
                   schema:
                     type: string
                 - name: actorType

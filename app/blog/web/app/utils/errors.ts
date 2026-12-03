@@ -1,39 +1,39 @@
 import {
   AttachmentErrorReason,
   isAttachmentErrorReason,
-} from '@plateau/api/plateau/blog/attachment/v1/attachment.errors'
+} from '@plateau/api/plateau/blog/v1/attachment.errors'
 import {
   CategoryErrorReason,
   isCategoryErrorReason,
-} from '@plateau/api/plateau/blog/category/v1/category.errors'
+} from '@plateau/api/plateau/blog/v1/category.errors'
 import {
   CommentErrorReason,
   isCommentErrorReason,
-} from '@plateau/api/plateau/blog/comment/v1/comment.errors'
+} from '@plateau/api/plateau/blog/v1/comment.errors'
 import {
   isLinkErrorReason,
   LinkErrorReason,
-} from '@plateau/api/plateau/blog/link/v1/link.errors'
+} from '@plateau/api/plateau/blog/v1/link.errors'
 import {
   isPageErrorReason,
   PageErrorReason,
-} from '@plateau/api/plateau/blog/page/v1/page.errors'
+} from '@plateau/api/plateau/blog/v1/page.errors'
 import {
   isPostErrorReason,
   PostErrorReason,
-} from '@plateau/api/plateau/blog/post/v1/post.errors'
+} from '@plateau/api/plateau/blog/v1/post.errors'
 import {
   isProfileErrorReason,
   ProfileErrorReason,
-} from '@plateau/api/plateau/blog/profile/v1/profile.errors'
+} from '@plateau/api/plateau/blog/v1/profile.errors'
 import {
   isSiteErrorReason,
   SiteErrorReason,
-} from '@plateau/api/plateau/blog/site/v1/site.errors'
+} from '@plateau/api/plateau/blog/v1/site.errors'
 import {
   isTagErrorReason,
   TagErrorReason,
-} from '@plateau/api/plateau/blog/tag/v1/tag.errors'
+} from '@plateau/api/plateau/blog/v1/tag.errors'
 import { classifyApiError } from '@servora/plateau-utils/client'
 import { CrudErrorReason } from '@servora/plateau-utils/error-reasons/plateau/crud/v1/errors'
 import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors'

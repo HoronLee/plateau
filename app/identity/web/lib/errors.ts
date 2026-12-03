@@ -1,11 +1,11 @@
 import {
   AccountErrorReason,
   isAccountErrorReason,
-} from "@plateau/api/plateau/identity/v1/account_service.errors"
+} from "@plateau/api/plateau/identity/v1/account.errors"
 import {
   AuthnErrorReason,
   isAuthnErrorReason,
-} from "@plateau/api/plateau/identity/v1/authn_service.errors"
+} from "@plateau/api/plateau/identity/v1/authn.errors"
 import { ApiError, parseKratosError } from "@servora/proto-utils/errors"
 
 export function authnErrorReason(error: unknown): AuthnErrorReason | null {

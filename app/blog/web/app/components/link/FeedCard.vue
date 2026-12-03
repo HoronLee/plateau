@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import type { FriendLink } from '@plateau/api/plateau/blog/link/v1'
+import type { FriendLink } from '@plateau/api/plateau/blog/v1'
 import { HoverCardContent, HoverCardPortal, HoverCardRoot, HoverCardTrigger } from 'reka-ui'
 import { extractDomain, resolveArchIcon } from '~/utils/icons'
 

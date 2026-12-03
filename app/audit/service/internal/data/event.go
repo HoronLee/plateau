@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/data/schema"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
@@ -22,7 +22,7 @@ const selectEventColumns = `event_id, event_type, category, occurred_at, ingeste
 
 type eventRepo struct {
 	data   *Data
-	mapper *crudmapper.ResourceMapper[*auditeventpb.Event, schema.EventRow]
+	mapper *crudmapper.ResourceMapper[*auditv1.Event, schema.EventRow]
 }
 
 // NewEventRepo constructs the ClickHouse-backed biz.EventRepo implementation.
@@ -30,18 +30,18 @@ func NewEventRepo(d *Data) (biz.EventRepo, error) {
 	if d == nil || d.ClickHouse() == nil {
 		return nil, fmt.Errorf("audit data: ClickHouse connection is required")
 	}
-	mapper, err := crudmapper.NewResourceMapper[*auditeventpb.Event, schema.EventRow](
+	mapper, err := crudmapper.NewResourceMapper[*auditv1.Event, schema.EventRow](
 		crudmapper.WithEnum(biz.AuditCategoryFromStorage),
-		crudmapper.WithFieldMapping("EventID", auditeventpb.EventFields.EventId),
-		crudmapper.WithFieldMapping("OccurredAt", auditeventpb.EventFields.OccurredTime),
-		crudmapper.WithFieldMapping("ActorID", auditeventpb.EventFields.ActorId),
-		crudmapper.WithFieldMapping("ClientID", auditeventpb.EventFields.ClientId),
-		crudmapper.WithFieldMapping("TraceID", auditeventpb.EventFields.TraceId),
-		crudmapper.WithFieldMapping("RequestID", auditeventpb.EventFields.RequestId),
-		crudmapper.WithFieldMapping("ClientIP", auditeventpb.EventFields.ClientIp),
-		crudmapper.WithFieldMapping("DetailJSON", auditeventpb.EventFields.DetailJson),
+		crudmapper.WithFieldMapping("EventID", auditv1.EventFields.EventId),
+		crudmapper.WithFieldMapping("OccurredAt", auditv1.EventFields.OccurredTime),
+		crudmapper.WithFieldMapping("ActorID", auditv1.EventFields.ActorId),
+		crudmapper.WithFieldMapping("ClientID", auditv1.EventFields.ClientId),
+		crudmapper.WithFieldMapping("TraceID", auditv1.EventFields.TraceId),
+		crudmapper.WithFieldMapping("RequestID", auditv1.EventFields.RequestId),
+		crudmapper.WithFieldMapping("ClientIP", auditv1.EventFields.ClientIp),
+		crudmapper.WithFieldMapping("DetailJSON", auditv1.EventFields.DetailJson),
 		crudmapper.WithResourceName(func(row *schema.EventRow) (string, error) {
-			return auditeventpb.NewEventName(row.EventID).Format()
+			return auditv1.NewEventName(row.EventID).Format()
 		}),
 	)
 	if err != nil {
@@ -50,7 +50,7 @@ func NewEventRepo(d *Data) (biz.EventRepo, error) {
 	return &eventRepo{data: d, mapper: mapper}, nil
 }
 
-func (r *eventRepo) SaveBatch(ctx context.Context, events []*auditeventpb.Event) error {
+func (r *eventRepo) SaveBatch(ctx context.Context, events []*auditv1.Event) error {
 	if len(events) == 0 {
 		return nil
 	}
@@ -94,7 +94,7 @@ func (r *eventRepo) SaveBatch(ctx context.Context, events []*auditeventpb.Event)
 	return batch.Send()
 }
 
-func (r *eventRepo) GetByID(ctx context.Context, eventID string) (*auditeventpb.Event, error) {
+func (r *eventRepo) GetByID(ctx context.Context, eventID string) (*auditv1.Event, error) {
 	query := fmt.Sprintf(
 		"SELECT %s FROM %s WHERE event_id = ? ORDER BY ingested_at DESC LIMIT 1",
 		selectEventColumns,
@@ -114,7 +114,7 @@ func (r *eventRepo) GetByID(ctx context.Context, eventID string) (*auditeventpb.
 	return r.mapper.ToDTO(&rows[0]), nil
 }
 
-func (r *eventRepo) List(ctx context.Context, f biz.ListEventsFilter) ([]*auditeventpb.Event, error) {
+func (r *eventRepo) List(ctx context.Context, f biz.ListEventsFilter) ([]*auditv1.Event, error) {
 	conds := make([]string, 0, 13)
 	args := make([]any, 0, 16)
 
@@ -200,7 +200,7 @@ SETTINGS do_not_merge_across_partitions_select_final = 1`,
 		return nil, errors.Join(biz.ErrStorageUnavailable, err)
 	}
 
-	out := make([]*auditeventpb.Event, len(rows))
+	out := make([]*auditv1.Event, len(rows))
 	for i := range rows {
 		out[i] = r.mapper.ToDTO(&rows[i])
 	}

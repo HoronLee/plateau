@@ -7,7 +7,7 @@ import (
 	"slices"
 	"time"
 
-	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
@@ -22,7 +22,7 @@ var listPagesScope = []byte("blog.pages.v1")
 type pageRepo struct {
 	ent        *entmodel.Client
 	listFields *entcrud.ListFields[*entmodel.Page]
-	mapper     *crudmapper.ResourceMapper[*blogpagev1.Page, entmodel.Page]
+	mapper     *crudmapper.ResourceMapper[*blogv1.Page, entmodel.Page]
 	clear      *entcrud.ClearHelper
 }
 
@@ -33,45 +33,45 @@ func NewPageRepo(data *Data) (biz.PageRepo, error) {
 	}
 	listFields, err := entcrud.NewListFields[*entmodel.Page](
 		entcrud.Columns(page.ValidColumn),
-		entcrud.Bind(blogpagev1.PageFields.PageId, page.FieldID).Filter().Order(),
-		entcrud.Bind(blogpagev1.PageFields.Slug, page.FieldSlug).Filter().Order(),
-		entcrud.Bind(blogpagev1.PageFields.Title, page.FieldTitle).Filter().Order(),
-		entcrud.Bind(blogpagev1.PageFields.ShowInNav, page.FieldShowInNav).Filter().Order(),
-		entcrud.Bind(blogpagev1.PageFields.SortOrder, page.FieldSortOrder).Filter().Order(),
+		entcrud.Bind(blogv1.PageFields.PageId, page.FieldID).Filter().Order(),
+		entcrud.Bind(blogv1.PageFields.Slug, page.FieldSlug).Filter().Order(),
+		entcrud.Bind(blogv1.PageFields.Title, page.FieldTitle).Filter().Order(),
+		entcrud.Bind(blogv1.PageFields.ShowInNav, page.FieldShowInNav).Filter().Order(),
+		entcrud.Bind(blogv1.PageFields.SortOrder, page.FieldSortOrder).Filter().Order(),
 		entcrud.WithEnum(
-			entcrud.Bind(blogpagev1.PageFields.Status, page.FieldStatus).Filter().Order(),
+			entcrud.Bind(blogv1.PageFields.Status, page.FieldStatus).Filter().Order(),
 			biz.PageStatusToStorage,
 			biz.PageStatusFromStorage,
 		),
-		entcrud.Bind(blogpagev1.PageFields.PublishTime, page.FieldPublishTime).Filter().Order().Nullable(),
-		entcrud.Bind(blogpagev1.PageFields.CreateTime, page.FieldCreateTime).Filter().Order(),
-		entcrud.Bind(blogpagev1.PageFields.UpdateTime, page.FieldUpdateTime).Filter().Order(),
-		entcrud.DefaultOrder(blogpagev1.PageFields.SortOrder, corecrud.OrderAscending),
+		entcrud.Bind(blogv1.PageFields.PublishTime, page.FieldPublishTime).Filter().Order().Nullable(),
+		entcrud.Bind(blogv1.PageFields.CreateTime, page.FieldCreateTime).Filter().Order(),
+		entcrud.Bind(blogv1.PageFields.UpdateTime, page.FieldUpdateTime).Filter().Order(),
+		entcrud.DefaultOrder(blogv1.PageFields.SortOrder, corecrud.OrderAscending),
 		entcrud.CursorKey[string](page.FieldID, corecrud.OrderAscending),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Page ListFields: %w", err)
 	}
-	mapper, err := crudmapper.NewResourceMapper[*blogpagev1.Page, entmodel.Page](
+	mapper, err := crudmapper.NewResourceMapper[*blogv1.Page, entmodel.Page](
 		crudmapper.WithEnum(biz.PageStatusFromStorage),
-		crudmapper.WithFieldMapping("ID", blogpagev1.PageFields.PageId),
-		crudmapper.WithFieldMapping("CoverURI", blogpagev1.PageFields.CoverUri),
+		crudmapper.WithFieldMapping("ID", blogv1.PageFields.PageId),
+		crudmapper.WithFieldMapping("CoverURI", blogv1.PageFields.CoverUri),
 		crudmapper.WithResourceName(func(po *entmodel.Page) (string, error) {
-			return blogpagev1.NewPageName(po.ID).Format()
+			return blogv1.NewPageName(po.ID).Format()
 		}),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Page ResourceMapper: %w", err)
 	}
 	clearHelper, err := entcrud.NewClearHelper(
-		entcrud.RenameClear(blogpagev1.PageUpdateFields.CoverUri, page.FieldCoverURI),
-		entcrud.ClearValue(blogpagev1.PageUpdateFields.Summary, ""),
-		entcrud.ClearValue(blogpagev1.PageUpdateFields.Icon, ""),
-		entcrud.ClearValue(blogpagev1.PageUpdateFields.ContentMarkdown, ""),
-		entcrud.ClearValue(blogpagev1.PageUpdateFields.ShowInNav, false),
-		entcrud.ClearValue(blogpagev1.PageUpdateFields.AllowComment, true),
-		entcrud.ClearValue(blogpagev1.PageUpdateFields.SortOrder, int32(0)),
-		entcrud.ClearValue(blogpagev1.PageUpdateFields.Status, biz.PageStatusDraft),
+		entcrud.RenameClear(blogv1.PageUpdateFields.CoverUri, page.FieldCoverURI),
+		entcrud.ClearValue(blogv1.PageUpdateFields.Summary, ""),
+		entcrud.ClearValue(blogv1.PageUpdateFields.Icon, ""),
+		entcrud.ClearValue(blogv1.PageUpdateFields.ContentMarkdown, ""),
+		entcrud.ClearValue(blogv1.PageUpdateFields.ShowInNav, false),
+		entcrud.ClearValue(blogv1.PageUpdateFields.AllowComment, true),
+		entcrud.ClearValue(blogv1.PageUpdateFields.SortOrder, int32(0)),
+		entcrud.ClearValue(blogv1.PageUpdateFields.Status, biz.PageStatusDraft),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Page ClearHelper: %w", err)
@@ -84,7 +84,7 @@ func NewPageRepo(data *Data) (biz.PageRepo, error) {
 	}, nil
 }
 
-func (r *pageRepo) CreatePage(ctx context.Context, params biz.PageCreateParams) (*blogpagev1.Page, error) {
+func (r *pageRepo) CreatePage(ctx context.Context, params biz.PageCreateParams) (*blogv1.Page, error) {
 	builder := r.ent.Page.Create().
 		SetID(params.ID).
 		SetSlug(params.Slug).
@@ -116,7 +116,7 @@ func (r *pageRepo) CreatePage(ctx context.Context, params biz.PageCreateParams) 
 	return r.mapper.ToDTO(saved), nil
 }
 
-func (r *pageRepo) GetPage(ctx context.Context, id string) (*blogpagev1.Page, error) {
+func (r *pageRepo) GetPage(ctx context.Context, id string) (*blogv1.Page, error) {
 	row, err := r.ent.Page.Get(ctx, id)
 	if err != nil {
 		if entmodel.IsNotFound(err) {
@@ -127,10 +127,10 @@ func (r *pageRepo) GetPage(ctx context.Context, id string) (*blogpagev1.Page, er
 	return r.mapper.ToDTO(row), nil
 }
 
-func (r *pageRepo) ListPages(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogpagev1.Page], error) {
+func (r *pageRepo) ListPages(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*blogv1.Page], error) {
 	result, err := entcrud.List(ctx, r.ent.Page.Query(), query, r.listFields, listPagesScope)
 	if err != nil {
-		return corecrud.ListResult[*blogpagev1.Page]{}, err
+		return corecrud.ListResult[*blogv1.Page]{}, err
 	}
 	return corecrud.MapListResult(result, r.mapper.ToDTOs(result.Items())), nil
 }
@@ -138,9 +138,9 @@ func (r *pageRepo) ListPages(ctx context.Context, query corecrud.ListQuery) (cor
 func (r *pageRepo) UpdatePage(
 	ctx context.Context,
 	id string,
-	prepared corecrud.PreparedUpdate[*blogpagev1.Page],
+	prepared corecrud.PreparedUpdate[*blogv1.Page],
 	slugOverride, statusOverride, newETag string,
-) (*blogpagev1.Page, error) {
+) (*blogv1.Page, error) {
 	res := prepared.Resource()
 	mask := prepared.WriteMask()
 	expectedETag := prepared.Etag()
@@ -169,7 +169,7 @@ func (r *pageRepo) UpdatePage(
 
 		for _, path := range mask.GetPaths() {
 			switch path {
-			case blogpagev1.PageFields.Slug.String():
+			case blogv1.PageFields.Slug.String():
 				if slugOverride != "" && slugOverride != current.Slug {
 					builder.SetSlug(slugOverride)
 					if current.Status == biz.PageStatusPublished && !slices.Contains(current.PreviousSlugs, current.Slug) {
@@ -177,40 +177,40 @@ func (r *pageRepo) UpdatePage(
 						builder.SetPreviousSlugs(prev)
 					}
 				}
-			case blogpagev1.PageFields.Title.String():
+			case blogv1.PageFields.Title.String():
 				if res.Title != nil {
 					builder.SetTitle(res.GetTitle())
 				}
-			case blogpagev1.PageFields.Summary.String():
+			case blogv1.PageFields.Summary.String():
 				explicitSummary = res.GetSummary()
 				recomputeMeta = true
-			case blogpagev1.PageFields.CoverUri.String():
+			case blogv1.PageFields.CoverUri.String():
 				if res.CoverUri != nil && res.GetCoverUri() != "" {
 					builder.SetCoverURI(res.GetCoverUri())
 				} else {
 					builder.ClearCoverURI()
 				}
-			case blogpagev1.PageFields.Icon.String():
+			case blogv1.PageFields.Icon.String():
 				if res.Icon != nil {
 					builder.SetIcon(res.GetIcon())
 				}
-			case blogpagev1.PageFields.ContentMarkdown.String():
+			case blogv1.PageFields.ContentMarkdown.String():
 				markdown = res.GetContentMarkdown()
 				builder.SetContentMarkdown(markdown)
 				recomputeMeta = true
-			case blogpagev1.PageFields.ShowInNav.String():
+			case blogv1.PageFields.ShowInNav.String():
 				if res.ShowInNav != nil {
 					builder.SetShowInNav(res.GetShowInNav())
 				}
-			case blogpagev1.PageFields.AllowComment.String():
+			case blogv1.PageFields.AllowComment.String():
 				if res.AllowComment != nil {
 					builder.SetAllowComment(res.GetAllowComment())
 				}
-			case blogpagev1.PageFields.SortOrder.String():
+			case blogv1.PageFields.SortOrder.String():
 				if res.SortOrder != nil {
 					builder.SetSortOrder(res.GetSortOrder())
 				}
-			case blogpagev1.PageFields.Status.String():
+			case blogv1.PageFields.Status.String():
 				if statusOverride != "" {
 					builder.SetStatus(statusOverride)
 					if statusOverride == biz.PageStatusPublished && current.PublishTime == nil {
@@ -260,7 +260,7 @@ func (r *pageRepo) DeletePage(ctx context.Context, id, expectedETag string) erro
 	})
 }
 
-func (r *pageRepo) ListPublicNavPages(ctx context.Context) ([]*blogpagev1.NavPageItem, error) {
+func (r *pageRepo) ListPublicNavPages(ctx context.Context) ([]*blogv1.NavPageItem, error) {
 	rows, err := r.ent.Page.Query().
 		Where(page.StatusEQ(biz.PageStatusPublished), page.ShowInNavEQ(true)).
 		Order(entmodel.Asc(page.FieldSortOrder), entmodel.Asc(page.FieldCreateTime)).
@@ -268,9 +268,9 @@ func (r *pageRepo) ListPublicNavPages(ctx context.Context) ([]*blogpagev1.NavPag
 	if err != nil {
 		return nil, err
 	}
-	items := make([]*blogpagev1.NavPageItem, 0, len(rows))
+	items := make([]*blogv1.NavPageItem, 0, len(rows))
 	for _, row := range rows {
-		items = append(items, &blogpagev1.NavPageItem{
+		items = append(items, &blogv1.NavPageItem{
 			Slug:      row.Slug,
 			Title:     row.Title,
 			Icon:      row.Icon,
@@ -280,7 +280,7 @@ func (r *pageRepo) ListPublicNavPages(ctx context.Context) ([]*blogpagev1.NavPag
 	return items, nil
 }
 
-func (r *pageRepo) GetPublicPageBySlug(ctx context.Context, slug string) (*blogpagev1.GetPublicPageResponse, error) {
+func (r *pageRepo) GetPublicPageBySlug(ctx context.Context, slug string) (*blogv1.GetPublicPageResponse, error) {
 	redirected := false
 	row, err := r.ent.Page.Query().
 		Where(page.StatusEQ(biz.PageStatusPublished), page.SlugEQ(slug)).
@@ -306,7 +306,7 @@ func (r *pageRepo) GetPublicPageBySlug(ctx context.Context, slug string) (*blogp
 			return nil, biz.ErrNotFound
 		}
 	}
-	return &blogpagev1.GetPublicPageResponse{
+	return &blogv1.GetPublicPageResponse{
 		Page:       r.mapper.ToDTO(row),
 		Redirected: redirected,
 	}, nil

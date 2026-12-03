@@ -10,9 +10,8 @@ import (
 	"testing"
 	"time"
 
-	adminauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1"
-	adminauthpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1"
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
@@ -34,30 +33,30 @@ import (
 )
 
 type fakeAuditRepo struct {
-	listFn     func(context.Context, *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error)
-	getFn      func(context.Context, *auditeventpb.GetEventRequest) (*auditeventpb.Event, error)
-	servicesFn func(context.Context, *auditeventpb.ListServicesRequest) (*auditeventpb.ListServicesResponse, error)
+	listFn     func(context.Context, *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error)
+	getFn      func(context.Context, *auditv1.GetEventRequest) (*auditv1.Event, error)
+	servicesFn func(context.Context, *auditv1.ListServicesRequest) (*auditv1.ListServicesResponse, error)
 }
 
-func (f *fakeAuditRepo) ListEvents(ctx context.Context, req *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {
+func (f *fakeAuditRepo) ListEvents(ctx context.Context, req *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error) {
 	if f.listFn != nil {
 		return f.listFn(ctx, req)
 	}
-	return &auditeventpb.ListEventsResponse{}, nil
+	return &auditv1.ListEventsResponse{}, nil
 }
 
-func (f *fakeAuditRepo) GetEvent(ctx context.Context, req *auditeventpb.GetEventRequest) (*auditeventpb.Event, error) {
+func (f *fakeAuditRepo) GetEvent(ctx context.Context, req *auditv1.GetEventRequest) (*auditv1.Event, error) {
 	if f.getFn != nil {
 		return f.getFn(ctx, req)
 	}
-	return &auditeventpb.Event{}, nil
+	return &auditv1.Event{}, nil
 }
 
-func (f *fakeAuditRepo) ListServices(ctx context.Context, req *auditeventpb.ListServicesRequest) (*auditeventpb.ListServicesResponse, error) {
+func (f *fakeAuditRepo) ListServices(ctx context.Context, req *auditv1.ListServicesRequest) (*auditv1.ListServicesResponse, error) {
 	if f.servicesFn != nil {
 		return f.servicesFn(ctx, req)
 	}
-	return &auditeventpb.ListServicesResponse{Services: []string{"//admin.service", "//identity.service"}}, nil
+	return &auditv1.ListServicesResponse{Services: []string{"//admin.service", "//identity.service"}}, nil
 }
 
 func TestAuditServiceErrorMappingShieldsHumanSession(t *testing.T) {
@@ -75,31 +74,31 @@ func TestAuditServiceErrorMappingShieldsHumanSession(t *testing.T) {
 
 	// 1. Invalid resource names and invalid query arguments -> 400 ADMIN_AUDIT_ERROR_REASON_INVALID_ARGUMENT.
 	for _, badName := range []string{"", "users/123", "events/", "events/a/b"} {
-		_, err := svc.GetEvent(adminCtx, &adminauditpb.GetEventRequest{Name: badName})
-		if !adminauditpb.IsAdminAuditErrorReasonInvalidArgument(err) {
+		_, err := svc.GetEvent(adminCtx, &adminv1.GetEventRequest{Name: badName})
+		if !adminv1.IsAdminAuditErrorReasonInvalidArgument(err) {
 			t.Fatalf("GetEvent(%q) err = %v, want INVALID_ARGUMENT (400)", badName, err)
 		}
 	}
 	now := time.Now().UTC()
-	if _, err := svc.ListEvents(adminCtx, &adminauditpb.ListEventsRequest{
+	if _, err := svc.ListEvents(adminCtx, &adminv1.ListEventsRequest{
 		StartTime: timestamppb.New(now),
 		EndTime:   timestamppb.New(now.Add(-time.Hour)),
-	}); !adminauditpb.IsAdminAuditErrorReasonInvalidArgument(err) {
+	}); !adminv1.IsAdminAuditErrorReasonInvalidArgument(err) {
 		t.Fatalf("ListEvents(start > end) err = %v, want INVALID_ARGUMENT (400)", err)
 	}
 
 	// 2. Downstream NOT_FOUND -> 404 EVENT_NOT_FOUND; INVALID_PAGE_TOKEN -> 400 INVALID_PAGE_TOKEN.
-	repo.getFn = func(context.Context, *auditeventpb.GetEventRequest) (*auditeventpb.Event, error) {
-		return nil, auditeventpb.ErrorEventErrorReasonNotFound("not found")
+	repo.getFn = func(context.Context, *auditv1.GetEventRequest) (*auditv1.Event, error) {
+		return nil, auditv1.ErrorEventErrorReasonNotFound("not found")
 	}
-	if _, err := svc.GetEvent(adminCtx, &adminauditpb.GetEventRequest{Name: "events/missing"}); !adminauditpb.IsAdminAuditErrorReasonEventNotFound(err) {
+	if _, err := svc.GetEvent(adminCtx, &adminv1.GetEventRequest{Name: "events/missing"}); !adminv1.IsAdminAuditErrorReasonEventNotFound(err) {
 		t.Fatalf("GetEvent(missing) err = %v, want EVENT_NOT_FOUND (404)", err)
 	}
 
-	repo.listFn = func(context.Context, *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {
-		return nil, auditeventpb.ErrorEventErrorReasonInvalidPageToken("bad cursor")
+	repo.listFn = func(context.Context, *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error) {
+		return nil, auditv1.ErrorEventErrorReasonInvalidPageToken("bad cursor")
 	}
-	if _, err := svc.ListEvents(adminCtx, &adminauditpb.ListEventsRequest{PageToken: "bad"}); !adminauditpb.IsAdminAuditErrorReasonInvalidPageToken(err) {
+	if _, err := svc.ListEvents(adminCtx, &adminv1.ListEventsRequest{PageToken: "bad"}); !adminv1.IsAdminAuditErrorReasonInvalidPageToken(err) {
 		t.Fatalf("ListEvents(bad token) err = %v, want INVALID_PAGE_TOKEN (400)", err)
 	}
 
@@ -108,7 +107,7 @@ func TestAuditServiceErrorMappingShieldsHumanSession(t *testing.T) {
 		name string
 		err  error
 	}{
-		{"storage_unavailable", auditeventpb.ErrorEventErrorReasonStorageUnavailable("clickhouse down")},
+		{"storage_unavailable", auditv1.ErrorEventErrorReasonStorageUnavailable("clickhouse down")},
 		{"service_jwt_unauthenticated", securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("bad service token")},
 		{"grpc_unauthenticated", status.Error(codes.Unauthenticated, "expired service token")},
 		{"openfga_permission_denied", securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin service_read_audit")},
@@ -119,18 +118,18 @@ func TestAuditServiceErrorMappingShieldsHumanSession(t *testing.T) {
 	}
 	for _, tc := range downstreamFailures {
 		t.Run(tc.name, func(t *testing.T) {
-			repo.listFn = func(context.Context, *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {
+			repo.listFn = func(context.Context, *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error) {
 				return nil, tc.err
 			}
-			_, gotErr := svc.ListEvents(adminCtx, &adminauditpb.ListEventsRequest{})
-			if !adminauditpb.IsAdminAuditErrorReasonDownstreamUnavailable(gotErr) {
+			_, gotErr := svc.ListEvents(adminCtx, &adminv1.ListEventsRequest{})
+			if !adminv1.IsAdminAuditErrorReasonDownstreamUnavailable(gotErr) {
 				t.Fatalf("ListEvents(%s) err = %v (kratos=%+v), want 503 ADMIN_AUDIT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE", tc.name, gotErr, kerrors.FromError(gotErr))
 			}
-			repo.servicesFn = func(context.Context, *auditeventpb.ListServicesRequest) (*auditeventpb.ListServicesResponse, error) {
+			repo.servicesFn = func(context.Context, *auditv1.ListServicesRequest) (*auditv1.ListServicesResponse, error) {
 				return nil, tc.err
 			}
-			_, gotSvcErr := svc.ListServices(adminCtx, &adminauditpb.ListServicesRequest{})
-			if !adminauditpb.IsAdminAuditErrorReasonDownstreamUnavailable(gotSvcErr) {
+			_, gotSvcErr := svc.ListServices(adminCtx, &adminv1.ListServicesRequest{})
+			if !adminv1.IsAdminAuditErrorReasonDownstreamUnavailable(gotSvcErr) {
 				t.Fatalf("ListServices(%s) err = %v, want 503 ADMIN_AUDIT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE", tc.name, gotSvcErr)
 			}
 		})
@@ -139,16 +138,16 @@ func TestAuditServiceErrorMappingShieldsHumanSession(t *testing.T) {
 	// 4. Caller's own canceled or deadline-exceeded context maps to 499 / 504.
 	canceledCtx, cancel := context.WithCancel(adminCtx)
 	cancel()
-	repo.listFn = func(ctx context.Context, _ *auditeventpb.ListEventsRequest) (*auditeventpb.ListEventsResponse, error) {
+	repo.listFn = func(ctx context.Context, _ *auditv1.ListEventsRequest) (*auditv1.ListEventsResponse, error) {
 		return nil, ctx.Err()
 	}
-	if _, err := svc.ListEvents(canceledCtx, &adminauditpb.ListEventsRequest{}); kerrors.Code(err) != 499 {
+	if _, err := svc.ListEvents(canceledCtx, &adminv1.ListEventsRequest{}); kerrors.Code(err) != 499 {
 		t.Fatalf("ListEvents(caller canceled) code = %d, want 499", kerrors.Code(err))
 	}
 
 	expiredCtx, cancelTimeout := context.WithDeadline(adminCtx, time.Now().Add(-time.Second))
 	defer cancelTimeout()
-	if _, err := svc.ListEvents(expiredCtx, &adminauditpb.ListEventsRequest{}); kerrors.Code(err) != 504 {
+	if _, err := svc.ListEvents(expiredCtx, &adminv1.ListEventsRequest{}); kerrors.Code(err) != 504 {
 		t.Fatalf("ListEvents(caller deadline exceeded) code = %d, want 504", kerrors.Code(err))
 	}
 }
@@ -215,12 +214,12 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 	srv := khttp.NewServer(
 		khttp.Filter(browserFilter),
 		khttp.Middleware(
-			authnsession.Server(userAuthn, security.WithRulesFuncs(adminauthpb.AuthnRules)),
-			audit.Server(recAuditor, security.WithRulesFuncs(adminauthpb.AuditRules)),
+			authnsession.Server(userAuthn, security.WithRulesFuncs(adminv1.AuthnRules)),
+			audit.Server(recAuditor, security.WithRulesFuncs(adminv1.AuditRules)),
 		),
 	)
 	authSvc.RegisterOIDCHTTP(srv, recAuditor)
-	adminauthpb.RegisterAuthServiceHTTPServer(srv, authSvc)
+	adminv1.RegisterAuthServiceHTTPServer(srv, authSvc)
 
 	// 1. Callback without handshake cookie -> redirects ?error=login_failed and emits OIDC_LOGIN_FAILED without leaking code.
 	const leakedCallbackCode = "{{SECRET_0007cbcode}}"
@@ -282,7 +281,7 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 		t.Fatalf("expected 1 logout audit event, got %d", len(recAuditor.events))
 	}
 	logoutEv := recAuditor.events[0]
-	if logoutEv.Subject() != adminauthpb.OperationAuthServiceLogout ||
+	if logoutEv.Subject() != adminv1.OperationAuthServiceLogout ||
 		logoutEv.Extensions()[audit.ExtActorType] != "human" ||
 		logoutEv.Extensions()[audit.ExtActorID] != "admin-42" ||
 		logoutEv.Extensions()[audit.ExtResourceType] != identityv1.UserResourceType ||

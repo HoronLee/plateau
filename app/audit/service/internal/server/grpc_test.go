@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	securityauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
@@ -36,18 +36,18 @@ import (
 )
 
 type memoryRepo struct {
-	event *auditeventpb.Event
+	event *auditv1.Event
 }
 
-func (m *memoryRepo) SaveBatch(context.Context, []*auditeventpb.Event) error { return nil }
-func (m *memoryRepo) GetByID(_ context.Context, id string) (*auditeventpb.Event, error) {
+func (m *memoryRepo) SaveBatch(context.Context, []*auditv1.Event) error { return nil }
+func (m *memoryRepo) GetByID(_ context.Context, id string) (*auditv1.Event, error) {
 	if id == m.event.GetEventId() {
 		return m.event, nil
 	}
 	return nil, biz.ErrEventNotFound
 }
-func (m *memoryRepo) List(context.Context, biz.ListEventsFilter) ([]*auditeventpb.Event, error) {
-	return []*auditeventpb.Event{m.event}, nil
+func (m *memoryRepo) List(context.Context, biz.ListEventsFilter) ([]*auditv1.Event, error) {
+	return []*auditv1.Event{m.event}, nil
 }
 func (m *memoryRepo) ListServices(context.Context) ([]string, error) {
 	return []string{m.event.GetService()}, nil
@@ -122,7 +122,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	uc, err := biz.NewEventUsecase(&memoryRepo{
-		event: &auditeventpb.Event{
+		event: &auditv1.Event{
 			Name:         "events/ev-authz-ok",
 			EventId:      "ev-authz-ok",
 			EventType:    audit.DefaultRPCEventType,
@@ -176,7 +176,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 	}
 	t.Cleanup(func() { _ = conn.Close() })
 
-	client := auditeventpb.NewEventServiceClient(conn)
+	client := auditv1.NewEventServiceClient(conn)
 
 	signToken := func(claims jwtlib.MapClaims) string {
 		t.Helper()
@@ -194,7 +194,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 		return metadata.AppendToOutgoingContext(context.Background(), "authorization", "Bearer "+token)
 	}
 
-	if _, err := client.ListEvents(context.Background(), &auditeventpb.ListEventsRequest{}); status.Code(err) != codes.Unauthenticated {
+	if _, err := client.ListEvents(context.Background(), &auditv1.ListEventsRequest{}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("missing token code = %v, want Unauthenticated (err=%v)", status.Code(err), err)
 	}
 
@@ -208,7 +208,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 		"token_use":  "access",
 		"actor_type": "human",
 	})
-	if _, err := client.ListEvents(withBearer(humanTok), &auditeventpb.ListEventsRequest{}); status.Code(err) != codes.Unauthenticated {
+	if _, err := client.ListEvents(withBearer(humanTok), &auditv1.ListEventsRequest{}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("human token code = %v, want Unauthenticated (err=%v)", status.Code(err), err)
 	}
 
@@ -223,7 +223,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 		"token_use":  "access",
 		"actor_type": "service",
 	})
-	if _, err := client.ListEvents(withBearer(wrongAudTok), &auditeventpb.ListEventsRequest{}); status.Code(err) != codes.Unauthenticated {
+	if _, err := client.ListEvents(withBearer(wrongAudTok), &auditv1.ListEventsRequest{}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("wrong audience code = %v, want Unauthenticated (err=%v)", status.Code(err), err)
 	}
 
@@ -238,7 +238,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 		"token_use":  "access",
 		"actor_type": "service",
 	})
-	if _, err := client.GetEvent(withBearer(otherSvcTok), &auditeventpb.GetEventRequest{Name: "events/ev-authz-ok"}); status.Code(err) != codes.PermissionDenied {
+	if _, err := client.GetEvent(withBearer(otherSvcTok), &auditv1.GetEventRequest{Name: "events/ev-authz-ok"}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("unauthorized service code = %v, want PermissionDenied (err=%v)", status.Code(err), err)
 	}
 
@@ -253,15 +253,15 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 		"token_use":  "access",
 		"actor_type": "service",
 	})
-	gotEvent, err := client.GetEvent(withBearer(adminSvcTok), &auditeventpb.GetEventRequest{Name: "events/ev-authz-ok"})
+	gotEvent, err := client.GetEvent(withBearer(adminSvcTok), &auditv1.GetEventRequest{Name: "events/ev-authz-ok"})
 	if err != nil || gotEvent.GetName() != "events/ev-authz-ok" {
 		t.Fatalf("authorized GetEvent = (%+v, %v)", gotEvent, err)
 	}
-	listResp, err := client.ListEvents(withBearer(adminSvcTok), &auditeventpb.ListEventsRequest{})
+	listResp, err := client.ListEvents(withBearer(adminSvcTok), &auditv1.ListEventsRequest{})
 	if err != nil || len(listResp.GetEvents()) != 1 {
 		t.Fatalf("authorized ListEvents = (%+v, %v)", listResp, err)
 	}
-	svcResp, err := client.ListServices(withBearer(adminSvcTok), &auditeventpb.ListServicesRequest{})
+	svcResp, err := client.ListServices(withBearer(adminSvcTok), &auditv1.ListServicesRequest{})
 	if err != nil || len(svcResp.GetServices()) != 1 || svcResp.GetServices()[0] != gotEvent.GetService() {
 		t.Fatalf("authorized ListServices = (%+v, %v)", svcResp, err)
 	}

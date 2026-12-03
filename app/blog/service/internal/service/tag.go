@@ -5,18 +5,18 @@ import (
 	"errors"
 	"fmt"
 
-	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// TagService adapts plateau.blog.tag.v1.TagServiceServer to biz.TagUsecase.
+// TagService adapts plateau.blog.v1.TagServiceServer to biz.TagUsecase.
 type TagService struct {
-	blogtagv1.UnimplementedTagServiceServer
+	blogv1.UnimplementedTagServiceServer
 	uc   *biz.TagUsecase
-	plan *corecrud.ResourcePlan[*blogtagv1.Tag]
+	plan *corecrud.ResourcePlan[*blogv1.Tag]
 }
 
 // NewTagService constructs TagService.
@@ -26,11 +26,11 @@ func NewTagService(uc *biz.TagUsecase) (*TagService, error) {
 	}
 	return &TagService{
 		uc:   uc,
-		plan: corecrud.MustBuildResourcePlan[*blogtagv1.Tag](blogtagv1.TagCRUDDescriptor()),
+		plan: corecrud.MustBuildResourcePlan[*blogv1.Tag](blogv1.TagCRUDDescriptor()),
 	}, nil
 }
 
-func (s *TagService) CreateTag(ctx context.Context, req *blogtagv1.CreateTagRequest) (*blogtagv1.Tag, error) {
+func (s *TagService) CreateTag(ctx context.Context, req *blogv1.CreateTagRequest) (*blogv1.Tag, error) {
 	if req.GetTag() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "tag is required")
 	}
@@ -38,7 +38,7 @@ func (s *TagService) CreateTag(ctx context.Context, req *blogtagv1.CreateTagRequ
 	if err != nil {
 		return nil, err
 	}
-	name := blogtagv1.NewTagName(id)
+	name := blogv1.NewTagName(id)
 	if err := name.Validate(); err != nil {
 		return nil, err
 	}
@@ -53,8 +53,8 @@ func (s *TagService) CreateTag(ctx context.Context, req *blogtagv1.CreateTagRequ
 	return s.plan.ToResponse(created)
 }
 
-func (s *TagService) GetTag(ctx context.Context, req *blogtagv1.GetTagRequest) (*blogtagv1.Tag, error) {
-	name, err := blogtagv1.ParseTagName(req.GetName())
+func (s *TagService) GetTag(ctx context.Context, req *blogv1.GetTagRequest) (*blogv1.Tag, error) {
+	name, err := blogv1.ParseTagName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (s *TagService) GetTag(ctx context.Context, req *blogtagv1.GetTagRequest) (
 	return s.plan.ToResponse(res)
 }
 
-func (s *TagService) ListTags(ctx context.Context, req *blogtagv1.ListTagsRequest) (*blogtagv1.ListTagsResponse, error) {
+func (s *TagService) ListTags(ctx context.Context, req *blogv1.ListTagsRequest) (*blogv1.ListTagsResponse, error) {
 	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "tags",
 		PageSize:     req.GetPageSize(),
@@ -85,18 +85,18 @@ func (s *TagService) ListTags(ctx context.Context, req *blogtagv1.ListTagsReques
 	if err != nil {
 		return nil, err
 	}
-	return &blogtagv1.ListTagsResponse{
+	return &blogv1.ListTagsResponse{
 		Tags:          items,
 		NextPageToken: result.NextPageToken(),
 		TotalSize:     result.TotalSizePtr(),
 	}, nil
 }
 
-func (s *TagService) UpdateTag(ctx context.Context, req *blogtagv1.UpdateTagRequest) (*blogtagv1.Tag, error) {
+func (s *TagService) UpdateTag(ctx context.Context, req *blogv1.UpdateTagRequest) (*blogv1.Tag, error) {
 	if req.GetTag() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "tag is required")
 	}
-	name, err := blogtagv1.ParseTagName(req.GetTag().GetName())
+	name, err := blogv1.ParseTagName(req.GetTag().GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -111,8 +111,8 @@ func (s *TagService) UpdateTag(ctx context.Context, req *blogtagv1.UpdateTagRequ
 	return s.plan.ToResponse(updated)
 }
 
-func (s *TagService) DeleteTag(ctx context.Context, req *blogtagv1.DeleteTagRequest) (*emptypb.Empty, error) {
-	name, err := blogtagv1.ParseTagName(req.GetName())
+func (s *TagService) DeleteTag(ctx context.Context, req *blogv1.DeleteTagRequest) (*emptypb.Empty, error) {
+	name, err := blogv1.ParseTagName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -122,7 +122,7 @@ func (s *TagService) DeleteTag(ctx context.Context, req *blogtagv1.DeleteTagRequ
 	return &emptypb.Empty{}, nil
 }
 
-func (s *TagService) ListPublicTags(ctx context.Context, _ *blogtagv1.ListPublicTagsRequest) (*blogtagv1.ListPublicTagsResponse, error) {
+func (s *TagService) ListPublicTags(ctx context.Context, _ *blogv1.ListPublicTagsRequest) (*blogv1.ListPublicTagsResponse, error) {
 	raw, err := s.uc.ListPublicTags(ctx)
 	if err != nil {
 		return nil, tagError(ctx, err)
@@ -131,17 +131,17 @@ func (s *TagService) ListPublicTags(ctx context.Context, _ *blogtagv1.ListPublic
 	if err != nil {
 		return nil, err
 	}
-	return &blogtagv1.ListPublicTagsResponse{Tags: items}, nil
+	return &blogv1.ListPublicTagsResponse{Tags: items}, nil
 }
 
 func tagError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, biz.ErrTagNotFound), errors.Is(err, biz.ErrNotFound):
-		return blogtagv1.ErrorTagErrorReasonNotFound("tag not found").WithCause(err)
+		return blogv1.ErrorTagErrorReasonNotFound("tag not found").WithCause(err)
 	case errors.Is(err, biz.ErrSlugAlreadyExists):
-		return blogtagv1.ErrorTagErrorReasonSlugAlreadyExists("tag slug already exists").WithCause(err)
+		return blogv1.ErrorTagErrorReasonSlugAlreadyExists("tag slug already exists").WithCause(err)
 	case errors.Is(err, biz.ErrEtagMismatch):
-		return blogtagv1.ErrorTagErrorReasonEtagMismatch("tag was modified concurrently; refresh and retry").WithCause(err)
+		return blogv1.ErrorTagErrorReasonEtagMismatch("tag was modified concurrently; refresh and retry").WithCause(err)
 	default:
 		return localServiceError(ctx, err)
 	}

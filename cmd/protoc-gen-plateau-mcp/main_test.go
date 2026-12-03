@@ -168,7 +168,7 @@ func TestGenerateStubSchemaSafetyAndCompiles(t *testing.T) {
 			fieldWithBehavior("email", "email", 1, descriptorpb.FieldDescriptorProto_TYPE_STRING, "", annotations.FieldBehavior_REQUIRED),
 			fieldWithBehavior("created_at", "createdAt", 2, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".google.protobuf.Timestamp"),
 			fieldWithBehavior("update_mask", "updateMask", 3, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".google.protobuf.FieldMask"),
-			fieldWithBehavior("status", "status", 4, descriptorpb.FieldDescriptorProto_TYPE_ENUM, ".plateau.admin.demo.v1.UserStatus"),
+			fieldWithBehavior("status", "status", 4, descriptorpb.FieldDescriptorProto_TYPE_ENUM, ".plateau.admin.v1.UserStatus"),
 			fieldWithBehavior("page_size", "pageSize", 5, descriptorpb.FieldDescriptorProto_TYPE_INT64, ""),
 			fieldWithBehavior("secret_hash", "secretHash", 6, descriptorpb.FieldDescriptorProto_TYPE_STRING, "", annotations.FieldBehavior_OUTPUT_ONLY),
 			{
@@ -177,7 +177,7 @@ func TestGenerateStubSchemaSafetyAndCompiles(t *testing.T) {
 				Number:   new(int32(7)),
 				Label:    descriptorpb.FieldDescriptorProto_LABEL_REPEATED.Enum(),
 				Type:     descriptorpb.FieldDescriptorProto_TYPE_MESSAGE.Enum(),
-				TypeName: new(".plateau.admin.demo.v1.FilterNode"),
+				TypeName: new(".plateau.admin.v1.FilterNode"),
 			},
 		},
 	}
@@ -191,9 +191,9 @@ func TestGenerateStubSchemaSafetyAndCompiles(t *testing.T) {
 	}
 
 	files := []fileSpec{{
-		name:     "plateau/admin/demo/v1/demo.proto",
-		protoPkg: "plateau.admin.demo.v1",
-		goPkg:    "example.com/gen/plateau/admin/demo/v1;demov1",
+		name:     "plateau/admin/v1/demo.proto",
+		protoPkg: "plateau.admin.v1",
+		goPkg:    "example.com/gen/plateau/admin/v1;adminv1",
 		generate: true,
 		messages: []*descriptorpb.DescriptorProto{recursiveNode},
 		enums:    []*descriptorpb.EnumDescriptorProto{statusEnum},
@@ -210,7 +210,7 @@ func TestGenerateStubSchemaSafetyAndCompiles(t *testing.T) {
 				{
 					name:     "CreateOAuthClient",
 					httpPost: "/v1/admin/clients",
-					input:    ".plateau.admin.demo.v1.FilterNode",
+					input:    ".plateau.admin.v1.FilterNode",
 					output:   ".google.protobuf.Empty",
 				},
 				{
@@ -256,9 +256,9 @@ func TestGenerateStubSchemaSafetyAndCompiles(t *testing.T) {
 
 	// Verify generated code compiles cleanly with go vet/test against transport/server/mcp.
 	compileFiles := []fileSpec{{
-		name:     "plateau/admin/ping/v1/ping.proto",
-		protoPkg: "plateau.admin.ping.v1",
-		goPkg:    "example.com/gen/plateau/admin/ping/v1;pingv1",
+		name:     "plateau/admin/v1/ping.proto",
+		protoPkg: "plateau.admin.v1",
+		goPkg:    "example.com/gen/plateau/admin/v1;adminv1",
 		generate: true,
 		services: []serviceSpec{{
 			name:           "PingService",
@@ -276,7 +276,7 @@ func TestGenerateStubSchemaSafetyAndCompiles(t *testing.T) {
 		t.Fatalf("compile scenario error = %v", err)
 	}
 	compileSrc := plugintest.OnlyGeneratedFile(t, plugintest.ResponseFiles(compilePlugin), "ping_mcp.pb.go")
-	plugintest.AssertGeneratedGoCompiles(t, compileSrc, "pingv1")
+	plugintest.AssertGeneratedGoCompiles(t, compileSrc, "adminv1")
 
 	// Also ensure every InputSchema literal in demo_mcp.pb.go is valid JSON object.
 	for _, line := range strings.Split(src, "\n") {
@@ -342,8 +342,8 @@ func TestGenerateRejectsInvalidDeclarations(t *testing.T) {
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
 			_, err := runPluginScenario(t, []fileSpec{{
-				name:     "plateau/admin/bad/v1/bad.proto",
-				protoPkg: "plateau.admin.bad.v1",
+				name:     "plateau/admin/v1/bad.proto",
+				protoPkg: "plateau.admin.v1",
 				goPkg:    "example.com/gen/bad;badv1",
 				generate: true,
 				services: []serviceSpec{tc.service},
@@ -397,7 +397,7 @@ func TestSchemaResourceCreateVsUpdateAndAnnotations(t *testing.T) {
 		Name: new("CreateUserRequest"),
 		Field: []*descriptorpb.FieldDescriptorProto{
 			userIDField,
-			fieldWithBehavior("user", "user", 2, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".plateau.admin.res.v1.User", annotations.FieldBehavior_REQUIRED),
+			fieldWithBehavior("user", "user", 2, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".plateau.admin.v1.User", annotations.FieldBehavior_REQUIRED),
 			pwdField,
 		},
 	}
@@ -405,7 +405,7 @@ func TestSchemaResourceCreateVsUpdateAndAnnotations(t *testing.T) {
 	updateReq := &descriptorpb.DescriptorProto{
 		Name: new("UpdateUserRequest"),
 		Field: []*descriptorpb.FieldDescriptorProto{
-			fieldWithBehavior("user", "user", 1, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".plateau.admin.res.v1.User", annotations.FieldBehavior_REQUIRED),
+			fieldWithBehavior("user", "user", 1, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".plateau.admin.v1.User", annotations.FieldBehavior_REQUIRED),
 			fieldWithBehavior("update_mask", "updateMask", 2, descriptorpb.FieldDescriptorProto_TYPE_MESSAGE, ".google.protobuf.FieldMask", annotations.FieldBehavior_REQUIRED),
 		},
 	}
@@ -420,8 +420,8 @@ func TestSchemaResourceCreateVsUpdateAndAnnotations(t *testing.T) {
 	}
 
 	plugin, err := runPluginScenario(t, []fileSpec{{
-		name:     "plateau/admin/res/v1/res.proto",
-		protoPkg: "plateau.admin.res.v1",
+		name:     "plateau/admin/v1/res.proto",
+		protoPkg: "plateau.admin.v1",
 		goPkg:    "example.com/gen/res;resv1",
 		generate: true,
 		messages: []*descriptorpb.DescriptorProto{userMsg, createReq, updateReq, getReq},
@@ -429,9 +429,9 @@ func TestSchemaResourceCreateVsUpdateAndAnnotations(t *testing.T) {
 			name:           "UserService",
 			serviceDefault: &mcppb.ToolRule{Mode: mcppb.McpMode_MCP_MODE_ENABLED},
 			methods: []methodSpec{
-				{name: "CreateUser", httpPost: "/v1/users", input: ".plateau.admin.res.v1.CreateUserRequest"},
-				{name: "UpdateUser", httpPost: "/v1/users/patch", input: ".plateau.admin.res.v1.UpdateUserRequest"},
-				{name: "GetUser", httpGet: "/v1/users/{name}", input: ".plateau.admin.res.v1.GetUserRequest"},
+				{name: "CreateUser", httpPost: "/v1/users", input: ".plateau.admin.v1.CreateUserRequest"},
+				{name: "UpdateUser", httpPost: "/v1/users/patch", input: ".plateau.admin.v1.UpdateUserRequest"},
+				{name: "GetUser", httpGet: "/v1/users/{name}", input: ".plateau.admin.v1.GetUserRequest"},
 			},
 		}},
 	}})

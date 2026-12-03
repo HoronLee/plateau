@@ -1,0 +1,56 @@
+syntax = "proto3";
+
+package plateau.blog.v1;
+
+import "google/api/annotations.proto";
+import "plateau/blog/v1/profile.proto";
+import "plateau/identity/v1/user.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1";
+
+// BlogRole describes a user's site-level role in a blog instance.
+enum BlogRole {
+  BLOG_ROLE_UNSPECIFIED = 0;
+  BLOG_ROLE_READER = 1;
+  BLOG_ROLE_AUTHOR = 2;
+  BLOG_ROLE_ADMIN = 3;
+}
+
+// AuthService manages local blog browser sessions.
+service AuthService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+
+  // GetSession returns the signed-in identity user, active blog role, and merged persona.
+  rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
+    option (google.api.http) = {get: "/v1/blog/auth/session"};
+  }
+
+  // Logout destroys only the local blog SCS session without revoking upstream identity sessions.
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (google.api.http) = {
+      post: "/v1/blog/auth/logout"
+      body: "*"
+    };
+    option (plateau.security.audit.v1.rule) = {
+      mode: AUDIT_MODE_ENABLED
+      category: AUDIT_CATEGORY_AUTHN
+    };
+  }
+}
+
+message GetSessionRequest {}
+
+message GetSessionResponse {
+  plateau.identity.v1.User user = 1;
+  BlogRole role = 2;
+  Profile profile = 3;
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}

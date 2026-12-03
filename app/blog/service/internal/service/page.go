@@ -5,18 +5,18 @@ import (
 	"errors"
 	"fmt"
 
-	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
-// PageService adapts plateau.blog.page.v1.PageServiceServer to biz.PageUsecase.
+// PageService adapts plateau.blog.v1.PageServiceServer to biz.PageUsecase.
 type PageService struct {
-	blogpagev1.UnimplementedPageServiceServer
+	blogv1.UnimplementedPageServiceServer
 	uc   *biz.PageUsecase
-	plan *corecrud.ResourcePlan[*blogpagev1.Page]
+	plan *corecrud.ResourcePlan[*blogv1.Page]
 }
 
 // NewPageService constructs PageService.
@@ -26,11 +26,11 @@ func NewPageService(uc *biz.PageUsecase) (*PageService, error) {
 	}
 	return &PageService{
 		uc:   uc,
-		plan: corecrud.MustBuildResourcePlan[*blogpagev1.Page](blogpagev1.PageCRUDDescriptor()),
+		plan: corecrud.MustBuildResourcePlan[*blogv1.Page](blogv1.PageCRUDDescriptor()),
 	}, nil
 }
 
-func (s *PageService) CreatePage(ctx context.Context, req *blogpagev1.CreatePageRequest) (*blogpagev1.Page, error) {
+func (s *PageService) CreatePage(ctx context.Context, req *blogv1.CreatePageRequest) (*blogv1.Page, error) {
 	if req.GetPage() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "page is required")
 	}
@@ -38,7 +38,7 @@ func (s *PageService) CreatePage(ctx context.Context, req *blogpagev1.CreatePage
 	if err != nil {
 		return nil, err
 	}
-	name := blogpagev1.NewPageName(pageID)
+	name := blogv1.NewPageName(pageID)
 	if err := name.Validate(); err != nil {
 		return nil, err
 	}
@@ -53,8 +53,8 @@ func (s *PageService) CreatePage(ctx context.Context, req *blogpagev1.CreatePage
 	return s.plan.ToResponse(created)
 }
 
-func (s *PageService) GetPage(ctx context.Context, req *blogpagev1.GetPageRequest) (*blogpagev1.Page, error) {
-	name, err := blogpagev1.ParsePageName(req.GetName())
+func (s *PageService) GetPage(ctx context.Context, req *blogv1.GetPageRequest) (*blogv1.Page, error) {
+	name, err := blogv1.ParsePageName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -65,7 +65,7 @@ func (s *PageService) GetPage(ctx context.Context, req *blogpagev1.GetPageReques
 	return s.plan.ToResponse(res)
 }
 
-func (s *PageService) ListPages(ctx context.Context, req *blogpagev1.ListPagesRequest) (*blogpagev1.ListPagesResponse, error) {
+func (s *PageService) ListPages(ctx context.Context, req *blogv1.ListPagesRequest) (*blogv1.ListPagesResponse, error) {
 	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   "pages",
 		PageSize:     req.GetPageSize(),
@@ -85,18 +85,18 @@ func (s *PageService) ListPages(ctx context.Context, req *blogpagev1.ListPagesRe
 	if err != nil {
 		return nil, err
 	}
-	return &blogpagev1.ListPagesResponse{
+	return &blogv1.ListPagesResponse{
 		Pages:         items,
 		NextPageToken: result.NextPageToken(),
 		TotalSize:     result.TotalSizePtr(),
 	}, nil
 }
 
-func (s *PageService) UpdatePage(ctx context.Context, req *blogpagev1.UpdatePageRequest) (*blogpagev1.Page, error) {
+func (s *PageService) UpdatePage(ctx context.Context, req *blogv1.UpdatePageRequest) (*blogv1.Page, error) {
 	if req.GetPage() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "page is required")
 	}
-	name, err := blogpagev1.ParsePageName(req.GetPage().GetName())
+	name, err := blogv1.ParsePageName(req.GetPage().GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -111,8 +111,8 @@ func (s *PageService) UpdatePage(ctx context.Context, req *blogpagev1.UpdatePage
 	return s.plan.ToResponse(updated)
 }
 
-func (s *PageService) DeletePage(ctx context.Context, req *blogpagev1.DeletePageRequest) (*emptypb.Empty, error) {
-	name, err := blogpagev1.ParsePageName(req.GetName())
+func (s *PageService) DeletePage(ctx context.Context, req *blogv1.DeletePageRequest) (*emptypb.Empty, error) {
+	name, err := blogv1.ParsePageName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -122,15 +122,15 @@ func (s *PageService) DeletePage(ctx context.Context, req *blogpagev1.DeletePage
 	return &emptypb.Empty{}, nil
 }
 
-func (s *PageService) ListPublicNavPages(ctx context.Context, _ *blogpagev1.ListPublicNavPagesRequest) (*blogpagev1.ListPublicNavPagesResponse, error) {
+func (s *PageService) ListPublicNavPages(ctx context.Context, _ *blogv1.ListPublicNavPagesRequest) (*blogv1.ListPublicNavPagesResponse, error) {
 	items, err := s.uc.ListPublicNavPages(ctx)
 	if err != nil {
 		return nil, pageError(ctx, err)
 	}
-	return &blogpagev1.ListPublicNavPagesResponse{Items: items}, nil
+	return &blogv1.ListPublicNavPagesResponse{Items: items}, nil
 }
 
-func (s *PageService) GetPublicPage(ctx context.Context, req *blogpagev1.GetPublicPageRequest) (*blogpagev1.GetPublicPageResponse, error) {
+func (s *PageService) GetPublicPage(ctx context.Context, req *blogv1.GetPublicPageRequest) (*blogv1.GetPublicPageResponse, error) {
 	res, err := s.uc.GetPublicPage(ctx, req.GetSlug())
 	if err != nil {
 		return nil, pageError(ctx, err)
@@ -146,13 +146,13 @@ func (s *PageService) GetPublicPage(ctx context.Context, req *blogpagev1.GetPubl
 func pageError(ctx context.Context, err error) error {
 	switch {
 	case errors.Is(err, biz.ErrNotFound):
-		return blogpagev1.ErrorPageErrorReasonNotFound("page not found").WithCause(err)
+		return blogv1.ErrorPageErrorReasonNotFound("page not found").WithCause(err)
 	case errors.Is(err, biz.ErrSlugAlreadyExists):
-		return blogpagev1.ErrorPageErrorReasonSlugAlreadyExists("page slug already exists").WithCause(err)
+		return blogv1.ErrorPageErrorReasonSlugAlreadyExists("page slug already exists").WithCause(err)
 	case errors.Is(err, biz.ErrReservedSlug):
-		return blogpagev1.ErrorPageErrorReasonReservedSlug("page slug conflicts with reserved blog routes").WithCause(err)
+		return blogv1.ErrorPageErrorReasonReservedSlug("page slug conflicts with reserved blog routes").WithCause(err)
 	case errors.Is(err, biz.ErrEtagMismatch):
-		return blogpagev1.ErrorPageErrorReasonEtagMismatch("page was modified concurrently; refresh and retry").WithCause(err)
+		return blogv1.ErrorPageErrorReasonEtagMismatch("page was modified concurrently; refresh and retry").WithCause(err)
 	default:
 		return localServiceError(ctx, err)
 	}

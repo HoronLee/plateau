@@ -6,7 +6,7 @@ import (
 	"testing"
 	"time"
 
-	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
@@ -46,7 +46,7 @@ func TestUserErrorMatrixMapping(t *testing.T) {
 			name:       "downstream deadline exceeded with live caller ctx maps to 503 DOWNSTREAM_UNAVAILABLE",
 			err:        context.DeadlineExceeded,
 			wantCode:   503,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "unauthenticated maps to 401 SECURITY_ERROR_REASON_UNAUTHENTICATED",
@@ -58,13 +58,13 @@ func TestUserErrorMatrixMapping(t *testing.T) {
 			name:       "self action forbidden maps to 403 SELF_ACTION_FORBIDDEN",
 			err:        biz.ErrSelfActionForbidden,
 			wantCode:   403,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_SELF_ACTION_FORBIDDEN.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_SELF_ACTION_FORBIDDEN.String(),
 		},
 		{
 			name:       "target is admin maps to 403 TARGET_IS_ADMIN",
 			err:        biz.ErrTargetIsAdmin,
 			wantCode:   403,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_TARGET_IS_ADMIN.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_TARGET_IS_ADMIN.String(),
 		},
 		{
 			name:       "invalid update mask maps to 400 INVALID_ARGUMENT",
@@ -90,43 +90,43 @@ func TestUserErrorMatrixMapping(t *testing.T) {
 			name:       "downstream Identity not found maps to 404 USER_NOT_FOUND",
 			err:        identityv1.ErrorUserErrorReasonNotFound("not found"),
 			wantCode:   404,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_USER_NOT_FOUND.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_USER_NOT_FOUND.String(),
 		},
 		{
 			name:       "downstream Identity already exists maps to 409 USER_ALREADY_EXISTS",
 			err:        identityv1.ErrorUserErrorReasonAlreadyExists("exists"),
 			wantCode:   409,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_USER_ALREADY_EXISTS.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_USER_ALREADY_EXISTS.String(),
 		},
 		{
 			name:       "downstream Identity invalid state maps to 409 INVALID_STATE",
 			err:        identityv1.ErrorUserErrorReasonInvalidState("bad state"),
 			wantCode:   409,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_INVALID_STATE.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_INVALID_STATE.String(),
 		},
 		{
 			name:       "downstream Identity etag mismatch maps to 409 ETAG_MISMATCH",
 			err:        identityv1.ErrorUserErrorReasonEtagMismatch("stale etag"),
 			wantCode:   409,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_ETAG_MISMATCH.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_ETAG_MISMATCH.String(),
 		},
 		{
 			name:       "downstream Identity verification email failed maps to 503 VERIFICATION_EMAIL_FAILED",
 			err:        identityv1.ErrorUserErrorReasonVerificationEmailFailed("smtp error"),
 			wantCode:   503,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_VERIFICATION_EMAIL_FAILED.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_VERIFICATION_EMAIL_FAILED.String(),
 		},
 		{
 			name:       "downstream 401/403 service credential failure isolates to 503 DOWNSTREAM_UNAVAILABLE",
 			err:        securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("service:admin denied"),
 			wantCode:   503,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "unknown internal error maps to 503 DOWNSTREAM_UNAVAILABLE without leaking raw message",
 			err:        errors.New("raw sql/secret internal failure"),
 			wantCode:   503,
-			wantReason: adminuserpb.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminUserErrorReason_ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 	}
 

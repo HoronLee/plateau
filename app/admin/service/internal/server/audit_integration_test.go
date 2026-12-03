@@ -22,9 +22,8 @@ import (
 	"testing"
 	"time"
 
-	adminauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1"
-	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
@@ -843,7 +842,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	if createRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateUser status=%d body=%s", createRes.StatusCode, string(createRaw))
 	}
-	createdBob := new(adminuserpb.CreateUserResponse)
+	createdBob := new(adminv1.CreateUserResponse)
 	if err := protojson.Unmarshal(createRaw, createdBob); err != nil {
 		t.Fatal(err)
 	}
@@ -920,12 +919,12 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	}
 
 	// 5. Poll GET /v1/admin/audit/events until Kafka -> Audit -> ClickHouse flushes all expected events.
-	var allEvents []*auditeventpb.Event
+	var allEvents []*auditv1.Event
 	pollDeadline := time.Now().Add(12 * time.Second)
 	for time.Now().Before(pollDeadline) {
 		listRes, listRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/audit/events?pageSize=100", adminOrigin, "", adminCookie)
 		if listRes.StatusCode == http.StatusOK {
-			payload := new(adminauditpb.ListEventsResponse)
+			payload := new(adminv1.ListEventsResponse)
 			if err := protojson.Unmarshal(listRaw, payload); err == nil {
 				allEvents = payload.GetEvents()
 				hasAdminUpdate := false
@@ -933,16 +932,16 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 				hasAdminClientCreate := false
 				hasAuthzDenied := false
 				for _, ev := range allEvents {
-					if ev.GetOperation() == "/plateau.admin.user.v1.UserService/UpdateUser" && ev.GetService() == "//admin.service" {
+					if ev.GetOperation() == "/plateau.admin.v1.UserService/UpdateUser" && ev.GetService() == "//admin.service" {
 						hasAdminUpdate = true
 					}
 					if ev.GetOperation() == "/plateau.identity.v1.UserService/UpdateUser" && ev.GetService() == "//identity.service" {
 						hasIAMUpdate = true
 					}
-					if ev.GetOperation() == "/plateau.admin.client.v1.OAuthClientService/CreateOAuthClient" && ev.GetService() == "//admin.service" {
+					if ev.GetOperation() == "/plateau.admin.v1.OAuthClientService/CreateOAuthClient" && ev.GetService() == "//admin.service" {
 						hasAdminClientCreate = true
 					}
-					if ev.GetOperation() == "/plateau.admin.audit.v1.AuditService/ListEvents" && ev.GetEventType() == "plateau.security.authz.denied.v1" {
+					if ev.GetOperation() == "/plateau.admin.v1.AuditService/ListEvents" && ev.GetEventType() == "plateau.security.authz.denied.v1" {
 						hasAuthzDenied = true
 					}
 				}
@@ -958,20 +957,20 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	}
 
 	// Verify AC-P1 & AC-P2 across persisted ClickHouse events:
-	var adminUpdateEv, iamUpdateEv *auditeventpb.Event
+	var adminUpdateEv, iamUpdateEv *auditv1.Event
 	var hasOIDCAuthorize, hasAdminCallback, hasFailedLogin bool
 	for _, ev := range allEvents {
 		// Read-only RPCs and successful token exchanges must NEVER appear!
 		switch ev.GetOperation() {
-		case "/plateau.admin.user.v1.UserService/ListUsers",
-			"/plateau.admin.user.v1.UserService/GetUser",
+		case "/plateau.admin.v1.UserService/ListUsers",
+			"/plateau.admin.v1.UserService/GetUser",
 			"/plateau.identity.v1.UserService/ListUsers",
 			"/plateau.identity.v1.UserService/GetUser",
-			"/plateau.admin.client.v1.OAuthClientService/ListOAuthClients",
-			"/plateau.admin.client.v1.OAuthClientService/GetOAuthClient",
+			"/plateau.admin.v1.OAuthClientService/ListOAuthClients",
+			"/plateau.admin.v1.OAuthClientService/GetOAuthClient",
 			"/plateau.identity.v1.OAuthClientService/ListOAuthClients",
 			"/plateau.identity.v1.OAuthClientService/GetOAuthClient",
-			"/plateau.admin.auth.v1.AuthService/GetSession",
+			"/plateau.admin.v1.AuthService/GetSession",
 			"/plateau.identity.v1.AccountService/GetProfile",
 			"/plateau.identity.v1.AuthnService/CreateAuthFlow",
 			"/plateau.identity.v1.AuthnService/GetAuthFlow",
@@ -990,7 +989,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		if ev.GetOperation() == "/plateau.identity.v1.AuthnService/SubmitPassword" && !ev.GetSuccess() && ev.GetActorType() == "anonymous" {
 			hasFailedLogin = true
 		}
-		if ev.GetOperation() == "/plateau.admin.user.v1.UserService/UpdateUser" && ev.GetService() == "//admin.service" {
+		if ev.GetOperation() == "/plateau.admin.v1.UserService/UpdateUser" && ev.GetService() == "//admin.service" {
 			adminUpdateEv = ev
 		}
 		if ev.GetOperation() == "/plateau.identity.v1.UserService/UpdateUser" && ev.GetService() == "//identity.service" {
@@ -1040,7 +1039,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	if traceRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListEvents(traceId) status=%d body=%s", traceRes.StatusCode, string(traceRaw))
 	}
-	tracePayload := new(adminauditpb.ListEventsResponse)
+	tracePayload := new(adminv1.ListEventsResponse)
 	if err := protojson.Unmarshal(traceRaw, tracePayload); err != nil {
 		t.Fatal(err)
 	}
@@ -1052,7 +1051,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	if getRes.StatusCode != http.StatusOK {
 		t.Fatalf("GetEvent(%s) status=%d body=%s", adminUpdateEv.GetName(), getRes.StatusCode, string(getRaw))
 	}
-	singleEv := new(auditeventpb.Event)
+	singleEv := new(auditv1.Event)
 	if err := protojson.Unmarshal(getRaw, singleEv); err != nil || singleEv.GetEventId() != adminUpdateEv.GetEventId() {
 		t.Fatalf("GetEvent unmarshal err=%v got=%+v", err, singleEv)
 	}

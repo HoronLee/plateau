@@ -1,6 +1,6 @@
 /* eslint-disable vue/one-component-per-file */
 
-import type { ListUsersRequest } from '@plateau/api/plateau/admin/user/v1';
+import type { ListUsersRequest } from '@plateau/api/plateau/admin/v1';
 
 import type { App } from 'vue';
 

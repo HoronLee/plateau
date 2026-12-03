@@ -1,0 +1,165 @@
+syntax = "proto3";
+
+package plateau.blog.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/blog/v1/auth.proto";
+import "plateau/blog/v1/profile.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1";
+
+// SiteErrorReason classifies domain failures returned by SiteService.
+enum SiteErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  SITE_ERROR_REASON_UNSPECIFIED = 0;
+  SITE_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  SITE_ERROR_REASON_USER_PROFILE_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
+  SITE_ERROR_REASON_SELF_DEMOTION_FORBIDDEN = 3 [(servora.errors.v1.code) = 403];
+  SITE_ERROR_REASON_ETAG_MISMATCH = 4 [(servora.errors.v1.code) = 409];
+  SITE_ERROR_REASON_DOWNSTREAM_UNAVAILABLE = 5 [(servora.errors.v1.code) = 503];
+}
+
+// Site represents the global publication settings and branding of a blog instance.
+message Site {
+  option (google.api.resource) = {
+    type: "blog.plateau.dev/Site"
+    pattern: "sites/{site}"
+    singular: "site"
+    plural: "sites"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string site_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string title = 3 [(google.api.field_behavior) = REQUIRED];
+  optional string subtitle = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional string description = 5 [(google.api.field_behavior) = OPTIONAL];
+  optional string logo_uri = 6 [(google.api.field_behavior) = OPTIONAL];
+  optional string favicon_uri = 7 [(google.api.field_behavior) = OPTIONAL];
+  optional string announcement = 8 [(google.api.field_behavior) = OPTIONAL];
+  optional string footer_text = 9 [(google.api.field_behavior) = OPTIONAL];
+  repeated SocialLink social_links = 10 [(google.api.field_behavior) = OPTIONAL];
+  string etag = 11;
+  google.protobuf.Timestamp update_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional bool allow_anonymous_comment = 13 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// SiteUser pairs a local user profile with its effective and direct site-level role.
+message SiteUser {
+  Author profile = 1;
+  BlogRole role = 2;
+  google.protobuf.Timestamp create_time = 3;
+  bool inherited_admin = 4;
+}
+
+// SiteService manages global blog configuration, minimal site role assignments, and public site metadata.
+service SiteService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {
+    mode: AUTHZ_MODE_REQUIRED
+    action: "admin"
+    resource_type: "blog"
+    resource_id: "default"
+  };
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // GetSite returns global site configuration for studio admins.
+  rpc GetSite(GetSiteRequest) returns (Site) {
+    option (google.api.http) = {
+      get: "/v1/blog/studio/{name=sites/*}"
+      additional_bindings: {get: "/v1/blog/studio/site"}
+    };
+    option (google.api.method_signature) = "name";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UpdateSite updates global site configuration.
+  rpc UpdateSite(UpdateSiteRequest) returns (Site) {
+    option (google.api.http) = {
+      patch: "/v1/blog/studio/{site.name=sites/*}"
+      body: "site"
+      additional_bindings: {
+        patch: "/v1/blog/studio/site"
+        body: "site"
+      }
+    };
+    option (google.api.method_signature) = "site,update_mask";
+  }
+
+  // ListSiteUsers returns users who have signed into the blog paired with their direct site role.
+  rpc ListSiteUsers(ListSiteUsersRequest) returns (ListSiteUsersResponse) {
+    option (google.api.http) = {get: "/v1/blog/studio/users"};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // UpdateSiteUserRole sets or clears a user's direct site role (ADMIN, AUTHOR, or READER).
+  rpc UpdateSiteUserRole(UpdateSiteUserRoleRequest) returns (SiteUser) {
+    option (google.api.http) = {
+      put: "/v1/blog/studio/users/{user_id}/role"
+      body: "*"
+    };
+    option (plateau.security.audit.v1.rule) = {
+      mode: AUDIT_MODE_ENABLED
+      category: AUDIT_CATEGORY_AUTHZ
+    };
+  }
+
+  // GetPublicSite returns public site settings and aggregate content counts.
+  rpc GetPublicSite(GetPublicSiteRequest) returns (GetPublicSiteResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/site"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+}
+
+message GetSiteRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "blog.plateau.dev/Site"}
+  ];
+}
+
+message UpdateSiteRequest {
+  Site site = 1 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListSiteUsersRequest {}
+
+message ListSiteUsersResponse {
+  repeated SiteUser users = 1;
+}
+
+message UpdateSiteUserRoleRequest {
+  string user_id = 1 [(buf.validate.field).string.min_len = 1];
+  BlogRole role = 2 [(buf.validate.field).enum = {
+    defined_only: true
+    not_in: [0]
+  }];
+}
+
+message GetPublicSiteRequest {}
+
+message GetPublicSiteResponse {
+  Site site = 1;
+  int64 published_post_count = 2;
+  int64 category_count = 3;
+  int64 tag_count = 4;
+  int64 total_word_count = 5;
+  google.protobuf.Timestamp established_time = 6;
+  google.protobuf.Timestamp last_updated_time = 7;
+}

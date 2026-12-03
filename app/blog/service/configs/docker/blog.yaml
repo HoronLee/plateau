@@ -1,2 +1,2 @@
 blog:
-  site_id: "default"
+  max_upload_bytes: 209715200

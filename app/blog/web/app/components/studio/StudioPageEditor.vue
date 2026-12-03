@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import type { Page, PageStatus } from '@plateau/api/plateau/blog/page/v1'
-import { PageName, PageUpdateFields } from '@plateau/api/plateau/blog/page/v1/page.crud'
-import { PageErrorReason } from '@plateau/api/plateau/blog/page/v1/page.errors'
+import type { Page, PageStatus } from '@plateau/api/plateau/blog/v1'
+import { PageName, PageUpdateFields } from '@plateau/api/plateau/blog/v1/page.crud'
+import { PageErrorReason } from '@plateau/api/plateau/blog/v1/page.errors'
 import { buildUpdatePatch } from '@servora/plateau-utils/crud'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { resolveBlogApiError } from '~/utils/errors'

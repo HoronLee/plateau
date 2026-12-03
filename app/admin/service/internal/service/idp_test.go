@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
@@ -112,29 +112,29 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 
 	// Request validation checks before downstream RPC.
 	for _, badName := range []string{"", "users/123", "identityProviders/", "identityProviders/a/b"} {
-		if _, err := svc.GetIdentityProvider(adminCtx, &adminidpv1.GetIdentityProviderRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.GetIdentityProvider(adminCtx, &adminv1.GetIdentityProviderRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("GetIdentityProvider(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.UpdateIdentityProvider(adminCtx, &adminidpv1.UpdateIdentityProviderRequest{
+		if _, err := svc.UpdateIdentityProvider(adminCtx, &adminv1.UpdateIdentityProviderRequest{
 			IdentityProvider: &identityv1.IdentityProvider{Name: badName},
 		}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("UpdateIdentityProvider(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.DisableIdentityProvider(adminCtx, &adminidpv1.DisableIdentityProviderRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.DisableIdentityProvider(adminCtx, &adminv1.DisableIdentityProviderRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("DisableIdentityProvider(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.EnableIdentityProvider(adminCtx, &adminidpv1.EnableIdentityProviderRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.EnableIdentityProvider(adminCtx, &adminv1.EnableIdentityProviderRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("EnableIdentityProvider(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
-		if _, err := svc.DeleteIdentityProvider(adminCtx, &adminidpv1.DeleteIdentityProviderRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
+		if _, err := svc.DeleteIdentityProvider(adminCtx, &adminv1.DeleteIdentityProviderRequest{Name: badName}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("DeleteIdentityProvider(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
 	}
 
-	if _, err := svc.CreateIdentityProvider(adminCtx, &adminidpv1.CreateIdentityProviderRequest{}); kerrors.Code(err) != 400 {
+	if _, err := svc.CreateIdentityProvider(adminCtx, &adminv1.CreateIdentityProviderRequest{}); kerrors.Code(err) != 400 {
 		t.Fatalf("CreateIdentityProvider(nil identity_provider) err = %v, want 400", err)
 	}
-	if _, err := svc.UpdateIdentityProvider(adminCtx, &adminidpv1.UpdateIdentityProviderRequest{}); kerrors.Code(err) != 400 {
+	if _, err := svc.UpdateIdentityProvider(adminCtx, &adminv1.UpdateIdentityProviderRequest{}); kerrors.Code(err) != 400 {
 		t.Fatalf("UpdateIdentityProvider(nil identity_provider) err = %v, want 400", err)
 	}
 
@@ -150,45 +150,45 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 			name:       "NOT_FOUND -> 404 ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND",
 			err:        identityv1.ErrorIdentityProviderErrorReasonNotFound("missing"),
 			wantCode:   404,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND.String(),
 		},
 		{
 			name:       "ALREADY_EXISTS -> 409 ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS",
 			err:        identityv1.ErrorIdentityProviderErrorReasonAlreadyExists("duplicate idp_id"),
 			wantCode:   409,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS.String(),
 		},
 		{
 			name:        "INVALID_CONFIG preserves downstream readable message",
 			err:         identityv1.ErrorIdentityProviderErrorReasonInvalidConfig("issuer must use https scheme"),
 			wantCode:    400,
-			wantReason:  adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG.String(),
+			wantReason:  adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG.String(),
 			wantMessage: "issuer must use https scheme",
 		},
 		{
 			name:        "INVALID_CONFIG blank message falls back to default message",
 			err:         identityv1.ErrorIdentityProviderErrorReasonInvalidConfig("   "),
 			wantCode:    400,
-			wantReason:  adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG.String(),
+			wantReason:  adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG.String(),
 			wantMessage: "invalid identity provider configuration",
 		},
 		{
 			name:       "INVALID_STATE -> 409 ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE",
 			err:        identityv1.ErrorIdentityProviderErrorReasonInvalidState("already disabled"),
 			wantCode:   409,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE.String(),
 		},
 		{
 			name:       "ETAG_MISMATCH -> 409 ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH",
 			err:        identityv1.ErrorIdentityProviderErrorReasonEtagMismatch("stale etag"),
 			wantCode:   409,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH.String(),
 		},
 		{
 			name:       "UNSPECIFIED (500) -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        identityv1.ErrorIdentityProviderErrorReasonUnspecified("unexpected identity error"),
 			wantCode:   503,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:        "CRUD_ERROR_REASON_INVALID_FILTER -> 400 pass-through reason and message",
@@ -215,7 +215,7 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 			name:       "CRUD_ERROR_REASON_INTERNAL (500) -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        crudpb.ErrorCrudErrorReasonInternal("internal crud invariant"),
 			wantCode:   503,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "gRPC InvalidArgument -> 400 INVALID_ARGUMENT",
@@ -227,37 +227,37 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 			name:       "gRPC Unavailable -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        status.Error(codes.Unavailable, "identity unreachable"),
 			wantCode:   503,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "gRPC DeadlineExceeded with live caller ctx -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        status.Error(codes.DeadlineExceeded, "downstream rpc timeout"),
 			wantCode:   503,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "context.DeadlineExceeded from downstream with live caller ctx -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        context.DeadlineExceeded,
 			wantCode:   503,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "downstream service JWT 401 -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("bad m2m token"),
 			wantCode:   503,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "downstream OpenFGA 403 -> 503 DOWNSTREAM_UNAVAILABLE",
 			err:        securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin service_manage_idps"),
 			wantCode:   503,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 		{
 			name:       "raw internal error -> 503 DOWNSTREAM_UNAVAILABLE without leaking message",
 			err:        errors.New("sensitive aes-gcm key material error"),
 			wantCode:   503,
-			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
+			wantReason: adminv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
 	}
 
@@ -266,7 +266,7 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 			repo.listFn = func(context.Context, *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error) {
 				return nil, tc.err
 			}
-			_, gotErr := svc.ListIdentityProviders(adminCtx, &adminidpv1.ListIdentityProvidersRequest{})
+			_, gotErr := svc.ListIdentityProviders(adminCtx, &adminv1.ListIdentityProvidersRequest{})
 			se := kerrors.FromError(gotErr)
 			if se == nil || se.Code != tc.wantCode || se.Reason != tc.wantReason {
 				t.Fatalf("ListIdentityProviders(%s) = %+v, want (%d, %q)", tc.name, se, tc.wantCode, tc.wantReason)
@@ -286,13 +286,13 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 	repo.listFn = func(ctx context.Context, _ *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error) {
 		return nil, ctx.Err()
 	}
-	if _, err := svc.ListIdentityProviders(canceledCtx, &adminidpv1.ListIdentityProvidersRequest{}); kerrors.Code(err) != 499 {
+	if _, err := svc.ListIdentityProviders(canceledCtx, &adminv1.ListIdentityProvidersRequest{}); kerrors.Code(err) != 499 {
 		t.Fatalf("caller canceled code = %d, want 499", kerrors.Code(err))
 	}
 
 	expiredCtx, cancelDeadline := context.WithDeadline(adminCtx, time.Now().Add(-time.Second))
 	defer cancelDeadline()
-	if _, err := svc.ListIdentityProviders(expiredCtx, &adminidpv1.ListIdentityProvidersRequest{}); kerrors.Code(err) != 504 {
+	if _, err := svc.ListIdentityProviders(expiredCtx, &adminv1.ListIdentityProvidersRequest{}); kerrors.Code(err) != 504 {
 		t.Fatalf("caller deadline exceeded code = %d, want 504", kerrors.Code(err))
 	}
 }
@@ -305,7 +305,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 	)
 
 	// Verify audit.RedactClone clears nested IdentityProvider.client_secret to "" without mutating originals.
-	origCreateReq := &adminidpv1.CreateIdentityProviderRequest{
+	origCreateReq := &adminv1.CreateIdentityProviderRequest{
 		IdentityProviderId: "google",
 		IdentityProvider: &identityv1.IdentityProvider{
 			DisplayName:  proto.String("Google"),
@@ -313,7 +313,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 			ClientSecret: proto.String(createPlaintextSecret),
 		},
 	}
-	redactedCreateReq := audit.RedactClone(origCreateReq).(*adminidpv1.CreateIdentityProviderRequest)
+	redactedCreateReq := audit.RedactClone(origCreateReq).(*adminv1.CreateIdentityProviderRequest)
 	if redactedCreateReq.GetIdentityProvider().ClientSecret == nil ||
 		redactedCreateReq.GetIdentityProvider().GetClientSecret() != "" ||
 		origCreateReq.GetIdentityProvider().GetClientSecret() != createPlaintextSecret {
@@ -322,13 +322,13 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 			origCreateReq.GetIdentityProvider().GetClientSecret())
 	}
 
-	origUpdateReq := &adminidpv1.UpdateIdentityProviderRequest{
+	origUpdateReq := &adminv1.UpdateIdentityProviderRequest{
 		IdentityProvider: &identityv1.IdentityProvider{
 			Name:         "identityProviders/google",
 			ClientSecret: proto.String(updatePlaintextSecret),
 		},
 	}
-	redactedUpdateReq := audit.RedactClone(origUpdateReq).(*adminidpv1.UpdateIdentityProviderRequest)
+	redactedUpdateReq := audit.RedactClone(origUpdateReq).(*adminv1.UpdateIdentityProviderRequest)
 	if redactedUpdateReq.GetIdentityProvider().ClientSecret == nil ||
 		redactedUpdateReq.GetIdentityProvider().GetClientSecret() != "" ||
 		origUpdateReq.GetIdentityProvider().GetClientSecret() != updatePlaintextSecret {
@@ -466,12 +466,12 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 	srv := khttp.NewServer(
 		khttp.Filter(browserFilter),
 		khttp.Middleware(
-			authnsession.Server(userAuthn, security.WithRulesFuncs(adminidpv1.AuthnRules)),
-			audit.Server(recAuditor, security.WithRulesFuncs(adminidpv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(adminidpv1.AuthzRules)),
+			authnsession.Server(userAuthn, security.WithRulesFuncs(adminv1.AuthnRules)),
+			audit.Server(recAuditor, security.WithRulesFuncs(adminv1.AuditRules)),
+			openfga.Server(authorizer, security.WithRulesFuncs(adminv1.AuthzRules)),
 		),
 	)
-	adminidpv1.RegisterIdentityProviderServiceHTTPServer(srv, svc)
+	adminv1.RegisterIdentityProviderServiceHTTPServer(srv, svc)
 
 	issueSessionCookie := func(userID, email string) *http.Cookie {
 		w := httptest.NewRecorder()
@@ -616,13 +616,13 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 		errCode     string
 		checkSecret bool
 	}{
-		{adminidpv1.OperationIdentityProviderServiceCreateIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", true},
-		{adminidpv1.OperationIdentityProviderServiceCreateIdentityProvider, "identityProviders/idp_auto123", audit.OutcomeSuccess, "", true},
-		{adminidpv1.OperationIdentityProviderServiceUpdateIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", true},
-		{adminidpv1.OperationIdentityProviderServiceDisableIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", false},
-		{adminidpv1.OperationIdentityProviderServiceEnableIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", false},
-		{adminidpv1.OperationIdentityProviderServiceDeleteIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", false},
-		{adminidpv1.OperationIdentityProviderServiceCreateIdentityProvider, "identityProviders/dup-idp", audit.OutcomeFailure, "ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS", true},
+		{adminv1.OperationIdentityProviderServiceCreateIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", true},
+		{adminv1.OperationIdentityProviderServiceCreateIdentityProvider, "identityProviders/idp_auto123", audit.OutcomeSuccess, "", true},
+		{adminv1.OperationIdentityProviderServiceUpdateIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", true},
+		{adminv1.OperationIdentityProviderServiceDisableIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", false},
+		{adminv1.OperationIdentityProviderServiceEnableIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", false},
+		{adminv1.OperationIdentityProviderServiceDeleteIdentityProvider, "identityProviders/google", audit.OutcomeSuccess, "", false},
+		{adminv1.OperationIdentityProviderServiceCreateIdentityProvider, "identityProviders/dup-idp", audit.OutcomeFailure, "ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS", true},
 	}
 	if len(recAuditor.events) != len(wantOps) {
 		t.Fatalf("captured %d audit events, want %d", len(recAuditor.events), len(wantOps))

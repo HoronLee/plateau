@@ -4,10 +4,7 @@ import (
 	"fmt"
 	"log/slog"
 
-	adminauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1"
-	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
-	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
-	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
+	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
 	"github.com/Servora-Kit/plateau/security"
@@ -44,8 +41,8 @@ func NewMCPServer(
 	auditSvc *service.AuditService,
 	l *slog.Logger,
 ) (*platmcp.Server, error) {
-	authzRules := security.WithRulesFuncs(adminuserpb.AuthzRules, adminclientpb.AuthzRules, adminidpv1.AuthzRules, adminauditpb.AuthzRules)
-	auditRules := security.WithRulesFuncs(adminuserpb.AuditRules, adminclientpb.AuditRules, adminidpv1.AuditRules, adminauditpb.AuditRules)
+	authzRules := security.WithRulesFuncs(adminv1.AuthzRules)
+	auditRules := security.WithRulesFuncs(adminv1.AuditRules)
 
 	srv, err := platmcp.NewServer(
 		platmcp.WithApp(app),
@@ -58,10 +55,10 @@ func NewMCPServer(
 		),
 		platmcp.WithOperationFilter(openfga.NewOperationFilter(authorizer, authzRules)),
 		platmcp.WithServices(func(s *platmcp.Server) {
-			adminuserpb.RegisterUserServiceMCPServer(s, userSvc)
-			adminclientpb.RegisterOAuthClientServiceMCPServer(s, oauthClientSvc)
-			adminidpv1.RegisterIdentityProviderServiceMCPServer(s, idpSvc)
-			adminauditpb.RegisterAuditServiceMCPServer(s, auditSvc)
+			adminv1.RegisterUserServiceMCPServer(s, userSvc)
+			adminv1.RegisterOAuthClientServiceMCPServer(s, oauthClientSvc)
+			adminv1.RegisterIdentityProviderServiceMCPServer(s, idpSvc)
+			adminv1.RegisterAuditServiceMCPServer(s, auditSvc)
 		}),
 	)
 	if err != nil {

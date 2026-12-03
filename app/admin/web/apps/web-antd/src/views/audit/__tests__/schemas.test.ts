@@ -205,7 +205,7 @@ describe('audit detail formatting and user link extraction', () => {
 
   it('extracts short RPC operation and canonical userId from resource names', () => {
     expect(
-      formatShortOperation('/plateau.admin.user.v1.UserService/DisableUser'),
+      formatShortOperation('/plateau.admin.v1.UserService/DisableUser'),
     ).toBe('DisableUser');
     expect(formatShortOperation('GET /v1/admin/auth/callback')).toBe(
       'GET /v1/admin/auth/callback',

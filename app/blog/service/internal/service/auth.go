@@ -7,8 +7,7 @@ import (
 	"log/slog"
 	"net/http"
 
-	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
@@ -29,11 +28,11 @@ const (
 	studioWebPath    = "/studio"
 )
 
-// AuthService implements plateau.blog.auth.v1.AuthServiceServer and browser OIDC handshake routes.
+// AuthService implements plateau.blog.v1.AuthServiceServer and browser OIDC handshake routes.
 type AuthService struct {
-	blogauthv1.UnimplementedAuthServiceServer
+	blogv1.UnimplementedAuthServiceServer
 	uc          *biz.AuthUsecase
-	profilePlan *corecrud.ResourcePlan[*blogprofilev1.Profile]
+	profilePlan *corecrud.ResourcePlan[*blogv1.Profile]
 	oidcRP      *securityoidc.RelyingParty
 	manager     *scs.SessionManager
 	log         *slog.Logger
@@ -58,7 +57,7 @@ func NewAuthService(
 	}
 	return &AuthService{
 		uc:          uc,
-		profilePlan: corecrud.MustBuildResourcePlan[*blogprofilev1.Profile](blogprofilev1.ProfileCRUDDescriptor()),
+		profilePlan: corecrud.MustBuildResourcePlan[*blogv1.Profile](blogv1.ProfileCRUDDescriptor()),
 		oidcRP:      oidcRP,
 		manager:     manager,
 		log:         l.With("scope", "blog/service/auth"),
@@ -131,7 +130,7 @@ func (s *AuthService) handleCallback(w http.ResponseWriter, r *http.Request) {
 	http.Redirect(w, r, returnTo, http.StatusFound)
 }
 
-func (s *AuthService) GetSession(ctx context.Context, _ *blogauthv1.GetSessionRequest) (*blogauthv1.GetSessionResponse, error) {
+func (s *AuthService) GetSession(ctx context.Context, _ *blogv1.GetSessionRequest) (*blogv1.GetSessionResponse, error) {
 	user, ok := session.UserFrom(ctx)
 	actor, actorErr := requireHumanActor(ctx)
 	if !ok || actorErr != nil {
@@ -146,14 +145,14 @@ func (s *AuthService) GetSession(ctx context.Context, _ *blogauthv1.GetSessionRe
 	if err != nil {
 		return nil, err
 	}
-	return &blogauthv1.GetSessionResponse{
+	return &blogv1.GetSessionResponse{
 		User:    user,
 		Role:    role,
 		Profile: cleanProfile,
 	}, nil
 }
 
-func (s *AuthService) Logout(ctx context.Context, _ *blogauthv1.LogoutRequest) (*blogauthv1.LogoutResponse, error) {
+func (s *AuthService) Logout(ctx context.Context, _ *blogv1.LogoutRequest) (*blogv1.LogoutResponse, error) {
 	if actor, err := requireHumanActor(ctx); err == nil {
 		if resName, fmtErr := identityv1.NewUserName(actor.ID).Format(); fmtErr == nil {
 			audit.SetResource(ctx, identityv1.UserResourceType, resName)
@@ -162,7 +161,7 @@ func (s *AuthService) Logout(ctx context.Context, _ *blogauthv1.LogoutRequest) (
 	if err := s.manager.Destroy(ctx); err != nil {
 		return nil, kerrors.InternalServer("SESSION_DESTROY_FAILED", "failed to destroy local blog session").WithCause(err)
 	}
-	return &blogauthv1.LogoutResponse{}, nil
+	return &blogv1.LogoutResponse{}, nil
 }
 
 func authError(ctx context.Context, err error) error {

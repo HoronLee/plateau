@@ -6,10 +6,7 @@ import (
 	"log/slog"
 	"strings"
 
-	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
-	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
-	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
-	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
@@ -49,16 +46,16 @@ type PostCreateParams struct {
 
 // PostRepo persists studio posts, resolves search projection documents, and serves public feeds.
 type PostRepo interface {
-	CreatePost(ctx context.Context, params PostCreateParams) (*blogpostv1.Post, error)
-	GetPost(ctx context.Context, id string) (*blogpostv1.Post, string, error)
-	ListPosts(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogpostv1.Post], error)
-	UpdatePost(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogpostv1.Post], slugOverride string, categoryID *string, setCategory bool, tagIDs []string, setTags bool, isAdmin bool, newETag string) (*blogpostv1.Post, *SearchPostDoc, error)
-	TransitionStatus(ctx context.Context, id, targetStatus, expectedETag, newETag string) (*blogpostv1.Post, *SearchPostDoc, error)
+	CreatePost(ctx context.Context, params PostCreateParams) (*blogv1.Post, error)
+	GetPost(ctx context.Context, id string) (*blogv1.Post, string, error)
+	ListPosts(ctx context.Context, query corecrud.ListQuery, ownerFilter string) (corecrud.ListResult[*blogv1.Post], error)
+	UpdatePost(ctx context.Context, id string, prepared corecrud.PreparedUpdate[*blogv1.Post], slugOverride string, categoryID *string, setCategory bool, tagIDs []string, setTags bool, isAdmin bool, newETag string) (*blogv1.Post, *SearchPostDoc, error)
+	TransitionStatus(ctx context.Context, id, targetStatus, expectedETag, newETag string) (*blogv1.Post, *SearchPostDoc, error)
 	DeletePost(ctx context.Context, id, expectedETag string) (string, error)
 	ListAllPublishedSearchDocs(ctx context.Context) ([]SearchPostDoc, error)
-	ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) (*blogpostv1.ListPublicPostsResponse, error)
-	GetPublicPostBySlug(ctx context.Context, slug string) (*blogpostv1.GetPublicPostResponse, error)
-	ListArchives(ctx context.Context, req *blogpostv1.ListArchivesRequest) (*blogpostv1.ListArchivesResponse, error)
+	ListPublicPosts(ctx context.Context, req *blogv1.ListPublicPostsRequest) (*blogv1.ListPublicPostsResponse, error)
+	GetPublicPostBySlug(ctx context.Context, slug string) (*blogv1.GetPublicPostResponse, error)
+	ListArchives(ctx context.Context, req *blogv1.ListArchivesRequest) (*blogv1.ListArchivesResponse, error)
 }
 
 // PostSearchRepo synchronizes and queries the external search engine.
@@ -66,7 +63,7 @@ type PostSearchRepo interface {
 	UpsertPost(ctx context.Context, doc SearchPostDoc) error
 	DeletePost(ctx context.Context, postID string) error
 	ReplaceAll(ctx context.Context, docs []SearchPostDoc) error
-	Search(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) ([]*blogpostv1.SearchPostHit, int64, error)
+	Search(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) ([]*blogv1.SearchPostHit, int64, error)
 }
 
 // PostUsecase coordinates post lifecycle, per-post OpenFGA checks, search synchronization, and public reading feeds.
@@ -81,7 +78,6 @@ type PostUsecase struct {
 
 // NewPostUsecase constructs PostUsecase.
 func NewPostUsecase(
-	cfg *blogconf.Blog,
 	repo PostRepo,
 	roles RoleRepo,
 	search PostSearchRepo,
@@ -95,7 +91,7 @@ func NewPostUsecase(
 		l = slog.Default()
 	}
 	return &PostUsecase{
-		siteID:     resolveSiteID(cfg),
+		siteID:     DefaultSiteID,
 		repo:       repo,
 		roles:      roles,
 		search:     search,
@@ -117,7 +113,7 @@ func parseCategoryRef(ref string) (*string, error) {
 	if trimmed == "" {
 		return nil, nil
 	}
-	parsed, err := blogcategoryv1.ParseCategoryName(trimmed)
+	parsed, err := blogv1.ParseCategoryName(trimmed)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +124,7 @@ func parseTagRefs(refs []string) ([]string, error) {
 	seen := make(map[string]struct{}, len(refs))
 	ids := make([]string, 0, len(refs))
 	for _, ref := range refs {
-		parsed, err := blogtagv1.ParseTagName(strings.TrimSpace(ref))
+		parsed, err := blogv1.ParseTagName(strings.TrimSpace(ref))
 		if err != nil {
 			return nil, err
 		}
@@ -141,7 +137,7 @@ func parseTagRefs(refs []string) ([]string, error) {
 	return ids, nil
 }
 
-func (uc *PostUsecase) CreatePost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, prepared corecrud.PreparedCreate[*blogpostv1.Post]) (*blogpostv1.Post, error) {
+func (uc *PostUsecase) CreatePost(ctx context.Context, actor security.Actor, name blogv1.PostName, prepared corecrud.PreparedCreate[*blogv1.Post]) (*blogv1.Post, error) {
 	res := prepared.Resource()
 	title := strings.TrimSpace(res.GetTitle())
 	if title == "" {
@@ -203,7 +199,7 @@ func (uc *PostUsecase) CreatePost(ctx context.Context, actor security.Actor, nam
 	return created, nil
 }
 
-func (uc *PostUsecase) GetPost(ctx context.Context, actor security.Actor, name blogpostv1.PostName) (*blogpostv1.Post, error) {
+func (uc *PostUsecase) GetPost(ctx context.Context, actor security.Actor, name blogv1.PostName) (*blogv1.Post, error) {
 	if err := uc.ensureCanManage(ctx, actor, name.Post); err != nil {
 		return nil, err
 	}
@@ -211,12 +207,12 @@ func (uc *PostUsecase) GetPost(ctx context.Context, actor security.Actor, name b
 	return post, err
 }
 
-func (uc *PostUsecase) ListPosts(ctx context.Context, actor security.Actor, query corecrud.ListQuery, allAuthors bool) (corecrud.ListResult[*blogpostv1.Post], error) {
+func (uc *PostUsecase) ListPosts(ctx context.Context, actor security.Actor, query corecrud.ListQuery, allAuthors bool) (corecrud.ListResult[*blogv1.Post], error) {
 	ownerFilter := actor.ID
 	if allAuthors {
 		admin, err := uc.isSiteAdmin(ctx, actor)
 		if err != nil {
-			return corecrud.ListResult[*blogpostv1.Post]{}, err
+			return corecrud.ListResult[*blogv1.Post]{}, err
 		}
 		if admin {
 			ownerFilter = ""
@@ -225,21 +221,21 @@ func (uc *PostUsecase) ListPosts(ctx context.Context, actor security.Actor, quer
 	return uc.repo.ListPosts(ctx, query, ownerFilter)
 }
 
-func (uc *PostUsecase) UpdatePost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, prepared corecrud.PreparedUpdate[*blogpostv1.Post]) (*blogpostv1.Post, error) {
+func (uc *PostUsecase) UpdatePost(ctx context.Context, actor security.Actor, name blogv1.PostName, prepared corecrud.PreparedUpdate[*blogv1.Post]) (*blogv1.Post, error) {
 	if err := uc.ensureCanManage(ctx, actor, name.Post); err != nil {
 		return nil, err
 	}
 	res := prepared.Resource()
-	if prepared.Has(blogpostv1.PostUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
+	if prepared.Has(blogv1.PostUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
 	var slugOverride string
-	if prepared.Has(blogpostv1.PostUpdateFields.Slug) {
+	if prepared.Has(blogv1.PostUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(res.GetSlug(), "post")
 	}
 
 	var categoryID *string
-	setCategory := prepared.Has(blogpostv1.PostUpdateFields.Category)
+	setCategory := prepared.Has(blogv1.PostUpdateFields.Category)
 	if setCategory && res.Category != nil {
 		var err error
 		categoryID, err = parseCategoryRef(res.GetCategory())
@@ -249,7 +245,7 @@ func (uc *PostUsecase) UpdatePost(ctx context.Context, actor security.Actor, nam
 	}
 
 	var tagIDs []string
-	setTags := prepared.Has(blogpostv1.PostUpdateFields.Tags)
+	setTags := prepared.Has(blogv1.PostUpdateFields.Tags)
 	if setTags {
 		var err error
 		tagIDs, err = parseTagRefs(res.GetTags())
@@ -279,7 +275,7 @@ func (uc *PostUsecase) UpdatePost(ctx context.Context, actor security.Actor, nam
 	return updated, nil
 }
 
-func (uc *PostUsecase) PublishPost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, expectedETag string) (*blogpostv1.Post, error) {
+func (uc *PostUsecase) PublishPost(ctx context.Context, actor security.Actor, name blogv1.PostName, expectedETag string) (*blogv1.Post, error) {
 	if err := uc.ensureCanManage(ctx, actor, name.Post); err != nil {
 		return nil, err
 	}
@@ -299,7 +295,7 @@ func (uc *PostUsecase) PublishPost(ctx context.Context, actor security.Actor, na
 	return post, nil
 }
 
-func (uc *PostUsecase) ArchivePost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, expectedETag string) (*blogpostv1.Post, error) {
+func (uc *PostUsecase) ArchivePost(ctx context.Context, actor security.Actor, name blogv1.PostName, expectedETag string) (*blogv1.Post, error) {
 	if err := uc.ensureCanManage(ctx, actor, name.Post); err != nil {
 		return nil, err
 	}
@@ -317,7 +313,7 @@ func (uc *PostUsecase) ArchivePost(ctx context.Context, actor security.Actor, na
 	return post, nil
 }
 
-func (uc *PostUsecase) DeletePost(ctx context.Context, actor security.Actor, name blogpostv1.PostName, expectedETag string) error {
+func (uc *PostUsecase) DeletePost(ctx context.Context, actor security.Actor, name blogv1.PostName, expectedETag string) error {
 	if err := uc.ensureCanManage(ctx, actor, name.Post); err != nil {
 		return err
 	}
@@ -345,11 +341,11 @@ func (uc *PostUsecase) RebuildPostIndex(ctx context.Context) (int64, error) {
 	return int64(len(docs)), nil
 }
 
-func (uc *PostUsecase) ListPublicPosts(ctx context.Context, req *blogpostv1.ListPublicPostsRequest) (*blogpostv1.ListPublicPostsResponse, error) {
+func (uc *PostUsecase) ListPublicPosts(ctx context.Context, req *blogv1.ListPublicPostsRequest) (*blogv1.ListPublicPostsResponse, error) {
 	return uc.repo.ListPublicPosts(ctx, req)
 }
 
-func (uc *PostUsecase) GetPublicPost(ctx context.Context, slug string) (*blogpostv1.GetPublicPostResponse, error) {
+func (uc *PostUsecase) GetPublicPost(ctx context.Context, slug string) (*blogv1.GetPublicPostResponse, error) {
 	trimmed := strings.TrimSpace(slug)
 	if trimmed == "" {
 		return nil, fmt.Errorf("%w: slug is required", ErrInvalidArgument)
@@ -357,14 +353,14 @@ func (uc *PostUsecase) GetPublicPost(ctx context.Context, slug string) (*blogpos
 	return uc.repo.GetPublicPostBySlug(ctx, trimmed)
 }
 
-func (uc *PostUsecase) ListArchives(ctx context.Context, req *blogpostv1.ListArchivesRequest) (*blogpostv1.ListArchivesResponse, error) {
+func (uc *PostUsecase) ListArchives(ctx context.Context, req *blogv1.ListArchivesRequest) (*blogv1.ListArchivesResponse, error) {
 	return uc.repo.ListArchives(ctx, req)
 }
 
-func (uc *PostUsecase) SearchPublicPosts(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) (*blogpostv1.SearchPublicPostsResponse, error) {
+func (uc *PostUsecase) SearchPublicPosts(ctx context.Context, query string, limit int32, categorySlug, tagSlug string) (*blogv1.SearchPublicPostsResponse, error) {
 	trimmed := strings.TrimSpace(query)
 	if trimmed == "" {
-		return &blogpostv1.SearchPublicPostsResponse{}, nil
+		return &blogv1.SearchPublicPostsResponse{}, nil
 	}
 	if limit <= 0 {
 		limit = 20
@@ -375,7 +371,7 @@ func (uc *PostUsecase) SearchPublicPosts(ctx context.Context, query string, limi
 	if err != nil {
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
 	}
-	return &blogpostv1.SearchPublicPostsResponse{
+	return &blogv1.SearchPublicPostsResponse{
 		Hits:           hits,
 		EstimatedTotal: total,
 	}, nil

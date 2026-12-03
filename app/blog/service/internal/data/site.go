@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
+	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
@@ -17,7 +17,7 @@ import (
 
 type siteRepo struct {
 	ent    *entmodel.Client
-	mapper *crudmapper.ResourceMapper[*blogsitev1.Site, entmodel.SiteSetting]
+	mapper *crudmapper.ResourceMapper[*blogv1.Site, entmodel.SiteSetting]
 	clear  *entcrud.ClearHelper
 }
 
@@ -26,26 +26,26 @@ func NewSiteRepo(data *Data) (biz.SiteRepo, error) {
 	if data == nil || data.ent == nil {
 		return nil, fmt.Errorf("blog site repo: data is nil")
 	}
-	mapper, err := crudmapper.NewResourceMapper[*blogsitev1.Site, entmodel.SiteSetting](
+	mapper, err := crudmapper.NewResourceMapper[*blogv1.Site, entmodel.SiteSetting](
 		crudmapper.WithConverters(socialLinksConverter),
-		crudmapper.WithFieldMapping("ID", blogsitev1.SiteFields.SiteId),
-		crudmapper.WithFieldMapping("LogoURI", blogsitev1.SiteFields.LogoUri),
-		crudmapper.WithFieldMapping("FaviconURI", blogsitev1.SiteFields.FaviconUri),
+		crudmapper.WithFieldMapping("ID", blogv1.SiteFields.SiteId),
+		crudmapper.WithFieldMapping("LogoURI", blogv1.SiteFields.LogoUri),
+		crudmapper.WithFieldMapping("FaviconURI", blogv1.SiteFields.FaviconUri),
 		crudmapper.WithResourceName(func(po *entmodel.SiteSetting) (string, error) {
-			return blogsitev1.NewSiteName(po.ID).Format()
+			return blogv1.NewSiteName(po.ID).Format()
 		}),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Site ResourceMapper: %w", err)
 	}
 	clear, err := entcrud.NewClearHelper(
-		entcrud.ClearValue(blogsitev1.SiteUpdateFields.Subtitle, ""),
-		entcrud.ClearValue(blogsitev1.SiteUpdateFields.Description, ""),
-		entcrud.ClearValue(blogsitev1.SiteUpdateFields.LogoUri, ""),
-		entcrud.ClearValue(blogsitev1.SiteUpdateFields.FaviconUri, ""),
-		entcrud.ClearValue(blogsitev1.SiteUpdateFields.Announcement, ""),
-		entcrud.ClearValue(blogsitev1.SiteUpdateFields.FooterText, ""),
-		entcrud.ClearValue(blogsitev1.SiteUpdateFields.AllowAnonymousComment, true),
+		entcrud.ClearValue(blogv1.SiteUpdateFields.Subtitle, ""),
+		entcrud.ClearValue(blogv1.SiteUpdateFields.Description, ""),
+		entcrud.ClearValue(blogv1.SiteUpdateFields.LogoUri, ""),
+		entcrud.ClearValue(blogv1.SiteUpdateFields.FaviconUri, ""),
+		entcrud.ClearValue(blogv1.SiteUpdateFields.Announcement, ""),
+		entcrud.ClearValue(blogv1.SiteUpdateFields.FooterText, ""),
+		entcrud.ClearValue(blogv1.SiteUpdateFields.AllowAnonymousComment, true),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Site ClearHelper: %w", err)
@@ -82,7 +82,7 @@ func (r *siteRepo) ensureSiteSettings(ctx context.Context, siteID string) (*entm
 	return created, nil
 }
 
-func (r *siteRepo) GetSite(ctx context.Context, siteID string) (*blogsitev1.Site, error) {
+func (r *siteRepo) GetSite(ctx context.Context, siteID string) (*blogv1.Site, error) {
 	row, err := r.ensureSiteSettings(ctx, siteID)
 	if err != nil {
 		return nil, err
@@ -90,7 +90,7 @@ func (r *siteRepo) GetSite(ctx context.Context, siteID string) (*blogsitev1.Site
 	return r.mapper.ToDTO(row), nil
 }
 
-func (r *siteRepo) UpdateSite(ctx context.Context, siteID string, prepared corecrud.PreparedUpdate[*blogsitev1.Site], newETag string) (*blogsitev1.Site, error) {
+func (r *siteRepo) UpdateSite(ctx context.Context, siteID string, prepared corecrud.PreparedUpdate[*blogv1.Site], newETag string) (*blogv1.Site, error) {
 	if _, err := r.ensureSiteSettings(ctx, siteID); err != nil {
 		return nil, err
 	}
@@ -113,37 +113,37 @@ func (r *siteRepo) UpdateSite(ctx context.Context, siteID string, prepared corec
 		}
 		for _, path := range mask.GetPaths() {
 			switch path {
-			case blogsitev1.SiteFields.Title.String():
+			case blogv1.SiteFields.Title.String():
 				if res.Title != nil {
 					upd.SetTitle(res.GetTitle())
 				}
-			case blogsitev1.SiteFields.Subtitle.String():
+			case blogv1.SiteFields.Subtitle.String():
 				if res.Subtitle != nil {
 					upd.SetSubtitle(res.GetSubtitle())
 				}
-			case blogsitev1.SiteFields.Description.String():
+			case blogv1.SiteFields.Description.String():
 				if res.Description != nil {
 					upd.SetDescription(res.GetDescription())
 				}
-			case blogsitev1.SiteFields.LogoUri.String():
+			case blogv1.SiteFields.LogoUri.String():
 				if res.LogoUri != nil {
 					upd.SetLogoURI(res.GetLogoUri())
 				}
-			case blogsitev1.SiteFields.FaviconUri.String():
+			case blogv1.SiteFields.FaviconUri.String():
 				if res.FaviconUri != nil {
 					upd.SetFaviconURI(res.GetFaviconUri())
 				}
-			case blogsitev1.SiteFields.Announcement.String():
+			case blogv1.SiteFields.Announcement.String():
 				if res.Announcement != nil {
 					upd.SetAnnouncement(res.GetAnnouncement())
 				}
-			case blogsitev1.SiteFields.FooterText.String():
+			case blogv1.SiteFields.FooterText.String():
 				if res.FooterText != nil {
 					upd.SetFooterText(res.GetFooterText())
 				}
-			case blogsitev1.SiteFields.SocialLinks.String():
+			case blogv1.SiteFields.SocialLinks.String():
 				upd.SetSocialLinks(socialLinksFromProto(res.GetSocialLinks()))
-			case blogsitev1.SiteFields.AllowAnonymousComment.String():
+			case blogv1.SiteFields.AllowAnonymousComment.String():
 				if res.AllowAnonymousComment != nil {
 					upd.SetAllowAnonymousComment(res.GetAllowAnonymousComment())
 				}

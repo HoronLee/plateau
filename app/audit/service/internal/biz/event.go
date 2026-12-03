@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
+	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	securityauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/security/audit"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
@@ -100,9 +100,9 @@ type ListEventsFilter struct {
 
 // EventRepo defines the persistence port owned by biz and implemented by data.
 type EventRepo interface {
-	SaveBatch(ctx context.Context, events []*auditeventpb.Event) error
-	GetByID(ctx context.Context, eventID string) (*auditeventpb.Event, error)
-	List(ctx context.Context, filter ListEventsFilter) ([]*auditeventpb.Event, error)
+	SaveBatch(ctx context.Context, events []*auditv1.Event) error
+	GetByID(ctx context.Context, eventID string) (*auditv1.Event, error)
+	List(ctx context.Context, filter ListEventsFilter) ([]*auditv1.Event, error)
 	ListServices(ctx context.Context) ([]string, error)
 }
 
@@ -133,7 +133,7 @@ func (uc *EventUsecase) IngestEvents(ctx context.Context, rawEvents []cloudevent
 		return nil
 	}
 
-	valid := make([]*auditeventpb.Event, 0, len(rawEvents))
+	valid := make([]*auditv1.Event, 0, len(rawEvents))
 	for i := range rawEvents {
 		ev := &rawEvents[i]
 		eventID := strings.TrimSpace(ev.ID())
@@ -213,7 +213,7 @@ func (uc *EventUsecase) IngestEvents(ctx context.Context, rawEvents []cloudevent
 			}
 		}
 
-		name, err := auditeventpb.NewEventName(eventID).Format()
+		name, err := auditv1.NewEventName(eventID).Format()
 		if err != nil {
 			uc.log.WarnContext(ctx, "dropping cloud event with invalid resource segment id",
 				"event_id", eventID,
@@ -223,7 +223,7 @@ func (uc *EventUsecase) IngestEvents(ctx context.Context, rawEvents []cloudevent
 			continue
 		}
 
-		valid = append(valid, &auditeventpb.Event{
+		valid = append(valid, &auditv1.Event{
 			Name:         name,
 			EventId:      eventID,
 			EventType:    eventType,
@@ -254,7 +254,7 @@ func (uc *EventUsecase) IngestEvents(ctx context.Context, rawEvents []cloudevent
 }
 
 // GetEvent retrieves one audit event by bare event_id.
-func (uc *EventUsecase) GetEvent(ctx context.Context, eventID string) (*auditeventpb.Event, error) {
+func (uc *EventUsecase) GetEvent(ctx context.Context, eventID string) (*auditv1.Event, error) {
 	eventID = strings.TrimSpace(eventID)
 	if eventID == "" {
 		return nil, ErrInvalidArgument
@@ -263,7 +263,7 @@ func (uc *EventUsecase) GetEvent(ctx context.Context, eventID string) (*auditeve
 }
 
 // ListEvents validates query filters, verifies page_token integrity, and fetches one page.
-func (uc *EventUsecase) ListEvents(ctx context.Context, q ListEventsQuery) ([]*auditeventpb.Event, string, error) {
+func (uc *EventUsecase) ListEvents(ctx context.Context, q ListEventsQuery) ([]*auditv1.Event, string, error) {
 	if q.PageSize < 0 {
 		return nil, "", ErrInvalidArgument
 	}

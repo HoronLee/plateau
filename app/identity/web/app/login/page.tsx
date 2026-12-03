@@ -4,7 +4,7 @@ import type {
   AuthFlow,
   ExternalIdentityProvider,
 } from "@plateau/api/plateau/identity/v1"
-import { AuthnErrorReason } from "@plateau/api/plateau/identity/v1/authn_service.errors"
+import { AuthnErrorReason } from "@plateau/api/plateau/identity/v1/authn.errors"
 import Link from "next/link"
 import { useCallback, useEffect, useState, type FormEvent } from "react"
 
