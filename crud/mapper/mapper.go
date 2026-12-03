@@ -4,6 +4,7 @@ package mapper
 
 import (
 	"fmt"
+	"go/token"
 	"reflect"
 	"slices"
 	"strings"
@@ -191,9 +192,10 @@ func NewResourceMapper[DTO proto.Message, PO any](options ...Option) (*ResourceM
 		return nil, err
 	}
 	copyOption := copier.Option{
-		IgnoreEmpty: false,
-		DeepCopy:    true,
-		Converters:  slices.Clone(configuration.converters),
+		IgnoreEmpty:   false,
+		CaseSensitive: true,
+		DeepCopy:      true,
+		Converters:    slices.Clone(configuration.converters),
 	}
 	fieldNameMap := make(map[string]string, len(configuration.mappings))
 	explicitSources := make(map[string]struct{}, len(configuration.mappings))
@@ -297,8 +299,8 @@ func NewResourceMapper[DTO proto.Message, PO any](options ...Option) (*ResourceM
 		if !ok {
 			return nil, fmt.Errorf("mapper: generated DTO Go field for %s is missing", target.FullName())
 		}
-		source, ok := poType.FieldByName(destination.Name)
-		if !ok || source.PkgPath != "" {
+		source, ok := matchExportedField(poType, destination.Name)
+		if !ok {
 			continue
 		}
 		if _, explicitlyMapped := seenSources[source.Name]; explicitlyMapped {
@@ -310,6 +312,10 @@ func NewResourceMapper[DTO proto.Message, PO any](options ...Option) (*ResourceM
 		if !typesMappable(source.Type, destination.Type, configuration.converters) {
 			return nil, fmt.Errorf("mapper: no converter from %v to %v for same-name field %s", source.Type, destination.Type, target.FullName())
 		}
+		if source.Name != destination.Name {
+			fieldNameMap[source.Name] = destination.Name
+		}
+		seenSources[source.Name] = struct{}{}
 	}
 	if len(fieldNameMap) > 0 {
 		copyOption.FieldNameMapping = []copier.FieldNameMapping{{
@@ -429,6 +435,19 @@ func resourceIdentifier(descriptor protoreflect.MessageDescriptor) (protoreflect
 	return identifier, nil
 }
 
+func matchExportedField(structType reflect.Type, targetName string) (reflect.StructField, bool) {
+	if field, ok := structType.FieldByName(targetName); ok && field.PkgPath == "" {
+		return field, true
+	}
+	field, ok := structType.FieldByNameFunc(func(name string) bool {
+		return token.IsExported(name) && strings.EqualFold(name, targetName)
+	})
+	if !ok || field.PkgPath != "" {
+		return reflect.StructField{}, false
+	}
+	return field, true
+}
+
 func protoGoField(dtoType reflect.Type, name protoreflect.Name) (reflect.StructField, bool) {
 	for field := range dtoType.Fields() {
 		for part := range strings.SplitSeq(field.Tag.Get("protobuf"), ",") {
@@ -476,7 +495,7 @@ func expandFlattenedProjections(
 			continue
 		}
 		if goTopField, ok := protoGoField(rootGoType, topField.Name()); ok {
-			topLevelByGoName[goTopField.Name] = topField
+			topLevelByGoName[strings.ToLower(goTopField.Name)] = topField
 		}
 	}
 
@@ -521,8 +540,8 @@ func expandFlattenedProjections(
 			if !ok {
 				return fmt.Errorf("mapper: generated DTO Go field for %s is missing", child.FullName())
 			}
-			source, ok := poType.FieldByName(goChildField.Name)
-			if !ok || source.PkgPath != "" {
+			source, ok := matchExportedField(poType, goChildField.Name)
+			if !ok {
 				continue
 			}
 			if _, usedExplicitly := explicitSources[source.Name]; usedExplicitly {
@@ -531,7 +550,7 @@ func expandFlattenedProjections(
 			if prevTarget, usedByFlatten := flattenedSources[source.Name]; usedByFlatten {
 				return fmt.Errorf("mapper: PO field %q matches multiple flattened fields (%s and %s)", source.Name, prevTarget, child.FullName())
 			}
-			if topField, existsOnTop := topLevelByGoName[source.Name]; existsOnTop {
+			if topField, existsOnTop := topLevelByGoName[strings.ToLower(source.Name)]; existsOnTop {
 				isFormatterOwnedIdentifier := topField.FullName() == identifier.FullName() && hasResourceNameFormatter
 				if !isFormatterOwnedIdentifier {
 					return fmt.Errorf("mapper: PO field %q is ambiguous between top-level %s and flattened %s", source.Name, topField.FullName(), child.FullName())

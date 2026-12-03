@@ -8,6 +8,7 @@ import (
 	"time"
 
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 	"github.com/Servora-Kit/plateau/crud/mapper/testdata/nestedpb"
 	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
@@ -711,6 +712,52 @@ func TestWithEnumProjectsValueAndPointerTargets(t *testing.T) {
 
 	if _, err := mapper.TryToDTO(&clientPO{ClientId: "cli-1", Status: "bad", ApplicationType: "web"}); err == nil {
 		t.Fatal("TryToDTO accepted invalid storage enum value")
+	}
+}
+
+func TestResourceMapperProjectsStateFieldAndCaseFoldedAcronyms(t *testing.T) {
+	t.Parallel()
+
+	type orgPO struct {
+		ID          string
+		OwnerUserID *string
+		State       string
+	}
+	stateFromStorage := func(raw string) (resourcemanagerv1.OrganizationState, error) {
+		switch raw {
+		case "active":
+			return resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE, nil
+		case "frozen":
+			return resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_FROZEN, nil
+		default:
+			return 0, fmt.Errorf("unknown state %q", raw)
+		}
+	}
+
+	mapper, err := crudmapper.NewResourceMapper[*resourcemanagerv1.Organization, orgPO](
+		crudmapper.WithEnum(stateFromStorage),
+		crudmapper.WithFieldMapping("ID", resourcemanagerv1.OrganizationFields.OrganizationId),
+		crudmapper.WithResourceName(func(po *orgPO) (string, error) {
+			return resourcemanagerv1.NewOrganizationName(po.ID).Format()
+		}),
+	)
+	if err != nil {
+		t.Fatalf("NewResourceMapper: %v", err)
+	}
+
+	owner := "user-1"
+	dto, err := mapper.TryToDTO(&orgPO{ID: "org-1", OwnerUserID: &owner, State: "frozen"})
+	if err != nil {
+		t.Fatalf("TryToDTO: %v", err)
+	}
+	if dto.GetState() != resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_FROZEN {
+		t.Fatalf("State = %v, want FROZEN", dto.GetState())
+	}
+	if dto.GetOwnerUserId() != "user-1" {
+		t.Fatalf("OwnerUserId = %q, want user-1", dto.GetOwnerUserId())
+	}
+	if dto.GetOrganizationId() != "org-1" || dto.GetName() != "organizations/org-1" {
+		t.Fatalf("unexpected organization identity: id=%q name=%q", dto.GetOrganizationId(), dto.GetName())
 	}
 }
 

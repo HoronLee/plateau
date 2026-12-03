@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 // Tx captures the minimal commit/rollback contract satisfied by generated Ent transaction types.
@@ -37,4 +40,13 @@ func InTx[T Tx](ctx context.Context, begin func(context.Context) (T, error), fn 
 		return fmt.Errorf("commit transaction: %w", err)
 	}
 	return nil
+}
+
+// ForUpdate acquires a row-level UPDATE lock (SELECT ... FOR UPDATE) on dialects
+// that support it (such as PostgreSQL and MySQL) while skipping it on SQLite, where
+// write transactions are already serialized and FOR UPDATE syntax is unsupported.
+func ForUpdate(s *entsql.Selector) {
+	if s.Dialect() != dialect.SQLite {
+		s.ForUpdate()
+	}
 }

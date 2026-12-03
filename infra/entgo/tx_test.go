@@ -3,7 +3,11 @@ package ent
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
+
+	"entgo.io/ent/dialect"
+	entsql "entgo.io/ent/dialect/sql"
 )
 
 type stubTx struct {
@@ -71,4 +75,26 @@ func TestInTxLifecycle(t *testing.T) {
 			panic("panic-signal")
 		})
 	})
+}
+
+func TestForUpdateDialectCompatibility(t *testing.T) {
+	pg := entsql.Dialect(dialect.Postgres).Select("id").From(entsql.Table("organizations"))
+	ForUpdate(pg)
+	pgQuery, _ := pg.Query()
+	if pg.Err() != nil {
+		t.Fatalf("postgres ForUpdate error: %v", pg.Err())
+	}
+	if !strings.Contains(pgQuery, "FOR UPDATE") {
+		t.Fatalf("postgres query = %q, want FOR UPDATE clause", pgQuery)
+	}
+
+	sq := entsql.Dialect(dialect.SQLite).Select("id").From(entsql.Table("organizations"))
+	ForUpdate(sq)
+	sqQuery, _ := sq.Query()
+	if sq.Err() != nil {
+		t.Fatalf("sqlite ForUpdate error: %v", sq.Err())
+	}
+	if strings.Contains(sqQuery, "FOR UPDATE") {
+		t.Fatalf("sqlite query = %q, unexpectedly contains FOR UPDATE", sqQuery)
+	}
 }
