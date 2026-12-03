@@ -1,0 +1,926 @@
+# Generated with protoc-gen-openapi
+# https://github.com/google/gnostic/tree/master/cmd/protoc-gen-openapi
+
+openapi: 3.0.3
+info:
+    title: ""
+    version: 0.0.1
+paths:
+    /v1/resourcemanager/organizations:
+        get:
+            tags:
+                - OrganizationService
+            description: ListOrganizations returns organizations visible to the caller.
+            operationId: OrganizationService_ListOrganizations
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: showDeleted
+                  in: query
+                  schema:
+                    type: boolean
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListOrganizationsResponse'
+        post:
+            tags:
+                - OrganizationService
+            description: CreateOrganization creates a team organization and assigns the caller as its initial owner.
+            operationId: OrganizationService_CreateOrganization
+            parameters:
+                - name: organizationId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Organization'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/resourcemanager/organizations/{organization}:
+        get:
+            tags:
+                - OrganizationService
+            description: GetOrganization returns one organization by canonical resource name.
+            operationId: OrganizationService_GetOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+        delete:
+            tags:
+                - OrganizationService
+            description: DeleteOrganization soft-deletes a team organization that has no active projects.
+            operationId: OrganizationService_DeleteOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+        patch:
+            tags:
+                - OrganizationService
+            description: UpdateOrganization updates mutable metadata on an active organization with optimistic etag concurrency.
+            operationId: OrganizationService_UpdateOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Organization'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/resourcemanager/organizations/{organization}/members:
+        get:
+            tags:
+                - MembershipService
+            description: ListOrganizationMembers returns direct members of an organization.
+            operationId: MembershipService_ListOrganizationMembers
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListOrganizationMembersResponse'
+        post:
+            tags:
+                - MembershipService
+            description: AddOrganizationMember binds a user to a team organization with a predefined role.
+            operationId: MembershipService_AddOrganizationMember
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/OrganizationMember'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationMember'
+    /v1/resourcemanager/organizations/{organization}/members/{member}:
+        delete:
+            tags:
+                - MembershipService
+            description: RemoveOrganizationMember removes a member from a team organization and cleans up their project memberships within it.
+            operationId: MembershipService_RemoveOrganizationMember
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: member
+                  in: path
+                  description: The member id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - MembershipService
+            description: UpdateOrganizationMember changes an existing organization member's role while protecting the last owner.
+            operationId: MembershipService_UpdateOrganizationMember
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: member
+                  in: path
+                  description: The member id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/OrganizationMember'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/OrganizationMember'
+    /v1/resourcemanager/organizations/{organization}/projects:
+        get:
+            tags:
+                - ProjectService
+            description: ListProjects returns projects under a parent organization visible to the caller.
+            operationId: ProjectService_ListProjects
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: showDeleted
+                  in: query
+                  schema:
+                    type: boolean
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListProjectsResponse'
+        post:
+            tags:
+                - ProjectService
+            description: CreateProject creates a new project under an active organization.
+            operationId: ProjectService_CreateProject
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: projectId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Project'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Project'
+    /v1/resourcemanager/organizations/{organization}:freeze:
+        post:
+            tags:
+                - OrganizationService
+            description: FreezeOrganization marks an active organization as frozen by platform operations.
+            operationId: OrganizationService_FreezeOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FreezeOrganizationRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/resourcemanager/organizations/{organization}:undelete:
+        post:
+            tags:
+                - OrganizationService
+            description: UndeleteOrganization restores a soft-deleted organization when its slug remains available.
+            operationId: OrganizationService_UndeleteOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UndeleteOrganizationRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/resourcemanager/organizations/{organization}:unfreeze:
+        post:
+            tags:
+                - OrganizationService
+            description: UnfreezeOrganization restores a frozen organization to active status by platform operations.
+            operationId: OrganizationService_UnfreezeOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UnfreezeOrganizationRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/resourcemanager/organizations:ensurePersonal:
+        post:
+            tags:
+                - OrganizationService
+            description: EnsurePersonalOrganization idempotently returns or creates the signed-in user's personal organization.
+            operationId: OrganizationService_EnsurePersonalOrganization
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/EnsurePersonalOrganizationRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/resourcemanager/projects/{project}:
+        get:
+            tags:
+                - ProjectService
+            description: GetProject returns one project by canonical resource name.
+            operationId: ProjectService_GetProject
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Project'
+        delete:
+            tags:
+                - ProjectService
+            description: DeleteProject soft-deletes a project in an active organization.
+            operationId: ProjectService_DeleteProject
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Project'
+        patch:
+            tags:
+                - ProjectService
+            description: UpdateProject updates mutable metadata on an active project with optimistic etag concurrency.
+            operationId: ProjectService_UpdateProject
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Project'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Project'
+    /v1/resourcemanager/projects/{project}/members:
+        get:
+            tags:
+                - MembershipService
+            description: ListProjectMembers returns direct members of a project.
+            operationId: MembershipService_ListProjectMembers
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListProjectMembersResponse'
+        post:
+            tags:
+                - MembershipService
+            description: AddProjectMember binds an existing organization member to a project with a predefined role.
+            operationId: MembershipService_AddProjectMember
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ProjectMember'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ProjectMember'
+    /v1/resourcemanager/projects/{project}/members/{member}:
+        delete:
+            tags:
+                - MembershipService
+            description: RemoveProjectMember removes a direct member binding from a project.
+            operationId: MembershipService_RemoveProjectMember
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: member
+                  in: path
+                  description: The member id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - MembershipService
+            description: UpdateProjectMember changes an existing project member's role.
+            operationId: MembershipService_UpdateProjectMember
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: member
+                  in: path
+                  description: The member id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ProjectMember'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ProjectMember'
+    /v1/resourcemanager/projects/{project}:undelete:
+        post:
+            tags:
+                - ProjectService
+            description: UndeleteProject restores a soft-deleted project when its parent organization is active.
+            operationId: ProjectService_UndeleteProject
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UndeleteProjectRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Project'
+components:
+    schemas:
+        EnsurePersonalOrganizationRequest:
+            type: object
+            properties:
+                displayName:
+                    type: string
+            description: EnsurePersonalOrganizationRequest requests idempotent initialization of the caller's personal organization.
+        FreezeOrganizationRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                reason:
+                    type: string
+                etag:
+                    type: string
+            description: FreezeOrganizationRequest freezes an active organization.
+        ListOrganizationMembersResponse:
+            type: object
+            properties:
+                organizationMembers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/OrganizationMember'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListOrganizationMembersResponse returns direct members of an organization.
+        ListOrganizationsResponse:
+            type: object
+            properties:
+                organizations:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Organization'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListOrganizationsResponse returns a page of organizations.
+        ListProjectMembersResponse:
+            type: object
+            properties:
+                projectMembers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ProjectMember'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListProjectMembersResponse returns direct members of a project.
+        ListProjectsResponse:
+            type: object
+            properties:
+                projects:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Project'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListProjectsResponse returns a page of projects.
+        Organization:
+            required:
+                - displayName
+            type: object
+            properties:
+                name:
+                    type: string
+                organizationId:
+                    readOnly: true
+                    type: string
+                slug:
+                    type: string
+                displayName:
+                    type: string
+                description:
+                    type: string
+                kind:
+                    readOnly: true
+                    enum:
+                        - ORGANIZATION_KIND_UNSPECIFIED
+                        - ORGANIZATION_KIND_PERSONAL
+                        - ORGANIZATION_KIND_TEAM
+                    type: string
+                    format: enum
+                state:
+                    readOnly: true
+                    enum:
+                        - ORGANIZATION_STATE_UNSPECIFIED
+                        - ORGANIZATION_STATE_ACTIVE
+                        - ORGANIZATION_STATE_FROZEN
+                        - ORGANIZATION_STATE_DELETED
+                    type: string
+                    format: enum
+                ownerUserId:
+                    readOnly: true
+                    type: string
+                freezeReason:
+                    readOnly: true
+                    type: string
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                deleteTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Organization is the top-level multi-tenant container for projects and memberships.
+        OrganizationMember:
+            required:
+                - userId
+                - role
+            type: object
+            properties:
+                name:
+                    type: string
+                organization:
+                    readOnly: true
+                    type: string
+                userId:
+                    type: string
+                role:
+                    enum:
+                        - ORGANIZATION_ROLE_UNSPECIFIED
+                        - ORGANIZATION_ROLE_OWNER
+                        - ORGANIZATION_ROLE_ADMIN
+                        - ORGANIZATION_ROLE_MEMBER
+                    type: string
+                    format: enum
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: OrganizationMember represents a user's direct role within an organization.
+        Project:
+            required:
+                - displayName
+            type: object
+            properties:
+                name:
+                    type: string
+                projectId:
+                    readOnly: true
+                    type: string
+                parent:
+                    readOnly: true
+                    type: string
+                slug:
+                    type: string
+                displayName:
+                    type: string
+                description:
+                    type: string
+                state:
+                    readOnly: true
+                    enum:
+                        - PROJECT_STATE_UNSPECIFIED
+                        - PROJECT_STATE_ACTIVE
+                        - PROJECT_STATE_DELETED
+                    type: string
+                    format: enum
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                deleteTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Project is the tenant resource container scoped to one parent organization.
+        ProjectMember:
+            required:
+                - userId
+                - role
+            type: object
+            properties:
+                name:
+                    type: string
+                project:
+                    readOnly: true
+                    type: string
+                userId:
+                    type: string
+                role:
+                    enum:
+                        - PROJECT_ROLE_UNSPECIFIED
+                        - PROJECT_ROLE_ADMIN
+                        - PROJECT_ROLE_EDITOR
+                        - PROJECT_ROLE_VIEWER
+                    type: string
+                    format: enum
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: ProjectMember represents a user's direct role within a project.
+        UndeleteOrganizationRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
+            description: UndeleteOrganizationRequest restores a soft-deleted organization.
+        UndeleteProjectRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
+            description: UndeleteProjectRequest restores a soft-deleted project.
+        UnfreezeOrganizationRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
+            description: UnfreezeOrganizationRequest restores a frozen organization to active state.
+tags:
+    - name: MembershipService
+      description: MembershipService manages direct organization and project role bindings synchronized with OpenFGA.
+    - name: OrganizationService
+      description: |-
+        OrganizationService manages SaaS top-level tenant organizations, personal space initialization,
+         soft deletion, and platform-operator freeze controls.
+    - name: ProjectService
+      description: ProjectService manages tenant projects belonging to organizations.

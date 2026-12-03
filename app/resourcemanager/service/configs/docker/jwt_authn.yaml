@@ -1,0 +1,5 @@
+jwt_authn_config:
+  issuer: "${IDENTITY_PUBLIC_ORIGIN:https://id.plateau.local}"
+  audience: "${RESOURCEMANAGER_AUDIENCE:https://rm.plateau.local}"
+  jwks:
+    uri: "${IDENTITY_JWKS_URI:https://id.plateau.local/keys}"
