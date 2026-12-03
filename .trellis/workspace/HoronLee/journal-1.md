@@ -796,3 +796,28 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 27: SaaS 前置重构子任务 1：工程契约解耦、Identity 更名与 Platform 授权收敛
+<!-- trellis-session: v=2 fp=976434441b881d56 -->
+
+**Date**: 2026-12-03
+**Task**: SaaS 前置重构子任务 1：工程契约解耦、Identity 更名与 Platform 授权收敛
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+公开源 Proto 迁至 proto/plateau/，服务私有配置迁至 internal/conf/gen/，OpenAPI 通过 OPENAPI_PROTO_PATHS 按需生成；全仓完成 iam -> identity 破坏性更名并合并为 plateau.identity.v1；OpenFGA 统一为 platform.fga + blog.fga；精简 postgres-provision 并同步本地 .env 与全部部署/规范文档，全量校验通过。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `a1cfee30` | refactor(proto)!: 迁移公开 Proto 根目录、隔离私有配置并合并 Identity 契约 |
+| `c34ef92d` | refactor(identity)!: 完成 iam 到 identity 全栈更名与 Platform 授权重构 |
+| `01229a0c` | chore(deploy): 同步部署配置、运维脚本与架构规范文档 |
+
+### Status
+
+[OK] **Completed**
