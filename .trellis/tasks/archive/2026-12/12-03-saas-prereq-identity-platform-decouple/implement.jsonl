@@ -1,0 +1,14 @@
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "平台总体结构、端口分配与模块注册约定"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "目录、生成产物、部署配置与规范归属规则"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "本地开发、端口段与验证命令约定"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "Proto 契约、注解与生成规范入口"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "API 契约、资源名与 0.x 兼容规则"}
+{"file": ".trellis/spec/api/proto/generation.md", "reason": "Buf 模板、Go/TS/OpenAPI 生成链与 gen-check 约定"}
+{"file": ".trellis/spec/plateau/infra/openfga.md", "reason": "OpenFGA 模型组织、静态元组层与校验规则"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "AuthZ 注解与 OpenFGA PEP 鉴权契约"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务目录结构、配置加载与分层约定"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "服务目录命名与内部子包组织规范"}
+{"file": ".trellis/spec/iam/index.md", "reason": "原 IAM（将更名为 identity）服务与前端规范入口"}
+{"file": ".trellis/spec/admin/index.md", "reason": "Admin BFF、冷启动种子与前端权限码适配约定"}
+{"file": ".trellis/spec/audit/index.md", "reason": "Audit gRPC 鉴权与内部运维 HTTP 规范"}
+{"file": ".trellis/spec/blog/index.md", "reason": "Blog 站点 OpenFGA 授权挂接与测试约定"}
