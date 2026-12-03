@@ -4,7 +4,6 @@
 package main
 
 import (
-	adminconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
@@ -12,6 +11,7 @@ import (
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/server"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
@@ -23,7 +23,7 @@ import (
 
 func wireApp(
 	*bootstrap.Runtime,
-	*adminconfpb.Admin,
+	*adminconf.Admin,
 	*oidcpb.OIDCClient,
 	*openfgapb.OpenFGA,
 	*sessionpb.Session,

@@ -16,18 +16,18 @@ import (
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
 	blogcommentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/comment/v1"
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
 	blogpagev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/page/v1"
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
 	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
 	s3pb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/enttest"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/service"
@@ -60,8 +60,8 @@ func newFakeOpenFGAServer(t *testing.T) (*fakeOpenFGA, *fgaclient.OpenFgaClient)
 	t.Helper()
 	store := &fakeOpenFGA{
 		tuples: []memFGATuple{
-			{User: "user:platform-admin", Relation: "admin", Object: "admin:global"},
-			{User: "admin:global#admin", Relation: "admin", Object: "blog:default"},
+			{User: "user:platform-admin", Relation: "super_admin", Object: "platform:default"},
+			{User: "platform:default", Relation: "platform", Object: "blog:default"},
 		},
 	}
 
@@ -77,7 +77,8 @@ func newFakeOpenFGAServer(t *testing.T) (*fakeOpenFGA, *fgaclient.OpenFgaClient)
 		if hasDirect(user, "admin", siteObj) {
 			return true
 		}
-		if hasDirect("admin:global#admin", "admin", siteObj) && hasDirect(user, "admin", "admin:global") {
+		if hasDirect("platform:default", "platform", siteObj) &&
+			(hasDirect(user, "operator", "platform:default") || hasDirect(user, "super_admin", "platform:default")) {
 			return true
 		}
 		return false
@@ -241,7 +242,7 @@ func TestBlogEndToEndFlow(t *testing.T) {
 		t.Fatalf("NewPostSearchRepo: %v", err)
 	}
 
-	cfg := &blogconfpb.Blog{}
+	cfg := &blogconf.Blog{}
 	profileUC, _ := biz.NewProfileUsecase(cfg, profileRepo, roleRepo)
 	authUC, _ := biz.NewAuthUsecase(cfg, profileUC, authorizer)
 	siteUC, _ := biz.NewSiteUsecase(cfg, siteRepo, profileRepo, roleRepo, authorizer)
@@ -275,9 +276,9 @@ func TestBlogEndToEndFlow(t *testing.T) {
 		{"bob", bobNick},
 	} {
 		nick := item.nick
-		if _, err := authUC.SyncLoginUser(ctx, &userpb.User{
+		if _, err := authUC.SyncLoginUser(ctx, &identityv1.User{
 			UserId:  item.id,
-			Profile: &userpb.UserProfile{Nickname: &nick},
+			Profile: &identityv1.UserProfile{Nickname: &nick},
 		}); err != nil {
 			t.Fatalf("sync %s: %v", item.id, err)
 		}
@@ -287,7 +288,7 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	aliceCtx := security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "alice"})
 	bobCtx := security.WithActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "bob"})
 
-	// Verify self-demotion protection and admin:global#admin filtering.
+	// Verify self-demotion protection and platform:default relation filtering.
 	if _, err := siteSvc.UpdateSiteUserRole(adminCtx, &blogsitev1.UpdateSiteUserRoleRequest{
 		UserId: "platform-admin",
 		Role:   blogauthv1.BlogRole_BLOG_ROLE_READER,
@@ -323,7 +324,7 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PrepareUpdate profile set: %v", err)
 	}
-	updatedProf, err := profileUC.UpdateMyProfile(aliceCtx, &userpb.User{UserId: "alice"}, prepSet)
+	updatedProf, err := profileUC.UpdateMyProfile(aliceCtx, &identityv1.User{UserId: "alice"}, prepSet)
 	if err != nil || updatedProf.GetEffectiveAuthor().GetDisplayName() != "Alice PenName" {
 		t.Fatalf("persona override got (%v, %v)", updatedProf, err)
 	}
@@ -335,7 +336,7 @@ func TestBlogEndToEndFlow(t *testing.T) {
 	if err != nil {
 		t.Fatalf("PrepareUpdate profile clear: %v", err)
 	}
-	clearedProf, err := profileUC.UpdateMyProfile(aliceCtx, &userpb.User{UserId: "alice"}, prepClear)
+	clearedProf, err := profileUC.UpdateMyProfile(aliceCtx, &identityv1.User{UserId: "alice"}, prepClear)
 	if err != nil || clearedProf.GetEffectiveAuthor().GetDisplayName() != "Alice Writer" {
 		t.Fatalf("persona clear fallback got (%v, %v)", clearedProf, err)
 	}
@@ -567,7 +568,7 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	}
 
 	maxBytes := int64(1024)
-	cfg := &blogconfpb.Blog{MaxUploadBytes: &maxBytes}
+	cfg := &blogconf.Blog{MaxUploadBytes: &maxBytes}
 	appCfg := &corepb.App{ExternalUrl: "https://blog.plateau.localhost:8443"}
 
 	profileUC, _ := biz.NewProfileUsecase(cfg, profileRepo, roleRepo)
@@ -584,9 +585,9 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 
 	for _, id := range []string{"platform-admin", "alice", "bob"} {
 		nick := id
-		if _, err := authUC.SyncLoginUser(ctx, &userpb.User{
+		if _, err := authUC.SyncLoginUser(ctx, &identityv1.User{
 			UserId:  id,
-			Profile: &userpb.UserProfile{Nickname: &nick},
+			Profile: &identityv1.UserProfile{Nickname: &nick},
 		}); err != nil {
 			t.Fatalf("sync %s: %v", id, err)
 		}
@@ -834,7 +835,7 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 		t.Fatalf("NewCommentRepo: %v", err)
 	}
 
-	cfg := &blogconfpb.Blog{}
+	cfg := &blogconf.Blog{}
 	profileUC, _ := biz.NewProfileUsecase(cfg, profileRepo, roleRepo)
 	authUC, _ := biz.NewAuthUsecase(cfg, profileUC, authorizer)
 	siteUC, _ := biz.NewSiteUsecase(cfg, siteRepo, profileRepo, roleRepo, authorizer)
@@ -858,10 +859,10 @@ func TestBlogPhase3CommentsAndRateLimit(t *testing.T) {
 	} {
 		nick := u.nick
 		email := u.email
-		if _, err := authUC.SyncLoginUser(ctx, &userpb.User{
+		if _, err := authUC.SyncLoginUser(ctx, &identityv1.User{
 			UserId:  u.id,
 			Email:   &email,
-			Profile: &userpb.UserProfile{Nickname: &nick},
+			Profile: &identityv1.UserProfile{Nickname: &nick},
 		}); err != nil {
 			t.Fatalf("sync %s: %v", u.id, err)
 		}

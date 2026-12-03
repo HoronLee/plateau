@@ -1,7 +1,7 @@
 oidc_client:
-  issuer: "${IAM_PUBLIC_ORIGIN:https://iam.plateau.localhost:8443}"
+  issuer: "${IDENTITY_PUBLIC_ORIGIN:https://id.plateau.localhost:8443}"
   client_id: blog
-  client_secret: "${IAM_BLOG_CLIENT_SECRET:dev-blog-oidc-client-secret-32bytes}"
+  client_secret: "${IDENTITY_BLOG_CLIENT_SECRET:dev-blog-oidc-client-secret-32bytes}"
   redirect_uri: "${BLOG_OIDC_REDIRECT_URI:https://blog.plateau.localhost:8443/v1/blog/auth/callback}"
   cookie_secret: "${BLOG_OIDC_COOKIE_SECRET:dev-blog-oidc-cookie-secret-32bytes}"
   scopes:

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { User } from '@plateau/api/plateau/iam/user/v1';
+import type { User } from '@plateau/api/plateau/identity/v1';
 
 import { nextTick, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -57,7 +57,7 @@ const [Modal, modalApi] = useVbenModal<SetPasswordModalPayload>({
         newPassword: values.password,
       });
       modalApi.close();
-      message.success('已重置该账号的 IAM 登录密码，并撤销其当前 IAM 会话');
+      message.success('已重置该账号的登录密码，并撤销其当前 Identity 会话');
     } catch (error) {
       const resolved = resolveAdminApiError(error);
       if (resolved.silent) {
@@ -99,7 +99,7 @@ const [Modal, modalApi] = useVbenModal<SetPasswordModalPayload>({
   <Modal class="w-full max-w-[520px]">
     <div class="space-y-4">
       <Alert
-        description="直接重置该账号的 IAM 登录密码，并立即撤销其当前全部 IAM 登录与刷新会话。此操作不发送密码通知邮件、不添加下次强制改密标记，也不会自动终止其他应用已建立的本地会话。"
+        description="直接重置该账号在 Plateau Account Center 的登录密码，并立即撤销其当前全部 Identity 登录与刷新会话。此操作不发送密码通知邮件、不添加下次强制改密标记，也不会自动终止其他应用已建立的本地会话。"
         message="操作范围说明"
         show-icon
         type="warning"

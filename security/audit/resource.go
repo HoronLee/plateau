@@ -58,7 +58,7 @@ func redactRecursive(m protoreflect.Message) {
 
 // ExtractResource inspects AIP google.api.resource and google.api.resource_reference
 // annotations on msg (and its direct singular message fields) to resolve the
-// canonical resource type (e.g. "iam.plateau.dev/User") and resource name
+// canonical resource type (e.g. "identity.plateau.dev/User") and resource name
 // (e.g. "users/019...").
 func ExtractResource(msg proto.Message) (resourceType, resourceName string) {
 	if msg == nil {

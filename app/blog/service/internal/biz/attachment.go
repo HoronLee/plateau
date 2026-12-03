@@ -10,7 +10,7 @@ import (
 	"time"
 
 	blogattachmentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/attachment/v1"
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
@@ -136,7 +136,7 @@ type AttachmentUsecase struct {
 
 // NewAttachmentUsecase constructs AttachmentUsecase.
 func NewAttachmentUsecase(
-	cfg *blogconfpb.Blog,
+	cfg *blogconf.Blog,
 	repo AttachmentRepo,
 	roles RoleRepo,
 	authorizer *openfga.Authorizer,

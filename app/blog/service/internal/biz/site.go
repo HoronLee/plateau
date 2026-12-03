@@ -7,8 +7,8 @@ import (
 	"time"
 
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
@@ -56,7 +56,7 @@ type SiteUsecase struct {
 
 // NewSiteUsecase constructs SiteUsecase.
 func NewSiteUsecase(
-	cfg *blogconfpb.Blog,
+	cfg *blogconf.Blog,
 	siteRepo SiteRepo,
 	profiles ProfileRepo,
 	roles RoleRepo,

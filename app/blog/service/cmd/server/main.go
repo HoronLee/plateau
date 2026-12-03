@@ -6,7 +6,6 @@ import (
 	"flag"
 	"fmt"
 
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	meilisearchpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
@@ -15,6 +14,7 @@ import (
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/go-kratos/kratos/v3"
@@ -54,7 +54,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	blogCfg := &blogconfpb.Blog{}
+	blogCfg := &blogconf.Blog{}
 	oidcClientCfg := &oidcpb.OIDCClient{}
 	openFGACfg := &openfgapb.OpenFGA{}
 	sessionCfg := &sessionpb.Session{}

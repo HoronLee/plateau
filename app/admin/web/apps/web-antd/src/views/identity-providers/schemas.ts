@@ -9,7 +9,7 @@ import type {
   IdentityProvider,
   IdentityProviderStatus,
   IdentityProviderTemplate,
-} from '@plateau/api/plateau/iam/idp/v1';
+} from '@plateau/api/plateau/identity/v1';
 import type { FilterExpression } from '@servora/plateau-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
@@ -19,7 +19,7 @@ import {
   IdentityProviderFields,
   IdentityProviderName,
   IdentityProviderUpdateFields,
-} from '@plateau/api/plateau/iam/idp/v1/idp.crud';
+} from '@plateau/api/plateau/identity/v1/idp_service.crud';
 import {
   applyCursorPage,
   buildFilter,
@@ -413,11 +413,11 @@ export function parseLinkedUserCount(linkedUserCount?: null | string): number {
   return Number.isFinite(parsed) && parsed >= 0 ? parsed : 0;
 }
 
-export function resolveIamPublicOrigin(
+export function resolveIdentityPublicOrigin(
   currentOrigin?: null | string,
-  configuredIamOrigin?: null | string,
+  configuredIdentityOrigin?: null | string,
 ): string {
-  const explicit = configuredIamOrigin?.trim();
+  const explicit = configuredIdentityOrigin?.trim();
   if (explicit) {
     return explicit.replace(/\/+$/, '');
   }
@@ -431,7 +431,7 @@ export function resolveIamPublicOrigin(
     const parsed = new URL(rawCurrent);
     const lowerHost = parsed.hostname.toLowerCase();
     if (lowerHost.startsWith('admin.')) {
-      parsed.hostname = `iam.${parsed.hostname.slice('admin.'.length)}`;
+      parsed.hostname = `id.${parsed.hostname.slice('admin.'.length)}`;
       return parsed.origin;
     }
     if (
@@ -450,14 +450,14 @@ export function resolveIamPublicOrigin(
 export function buildPreviewCallbackUrl(
   rawIdpId: string,
   options?: {
-    configuredIamOrigin?: null | string;
+    configuredIdentityOrigin?: null | string;
     currentOrigin?: null | string;
   },
 ): CallbackUrlPreview {
   const trimmed = rawIdpId.trim();
   if (!trimmed) {
     return {
-      callbackPath: '/v1/iam/authn/idp/<自动生成 ID>/callback',
+      callbackPath: '/v1/identity/authn/idp/<自动生成 ID>/callback',
       canCopy: false,
       hint: '当前未指定自定义标识，创建成功后系统将自动生成唯一短 ID，并自动打开详情页展示权威回调地址供一键复制。',
       previewUrl: '',
@@ -475,12 +475,14 @@ export function buildPreviewCallbackUrl(
     };
   }
 
-  const callbackPath = `/v1/iam/authn/idp/${trimmed}/callback`;
-  const iamOrigin = resolveIamPublicOrigin(
+  const callbackPath = `/v1/identity/authn/idp/${trimmed}/callback`;
+  const identityOrigin = resolveIdentityPublicOrigin(
     options?.currentOrigin,
-    options?.configuredIamOrigin,
+    options?.configuredIdentityOrigin,
   );
-  const previewUrl = iamOrigin ? `${iamOrigin}${callbackPath}` : callbackPath;
+  const previewUrl = identityOrigin
+    ? `${identityOrigin}${callbackPath}`
+    : callbackPath;
 
   return {
     callbackPath,

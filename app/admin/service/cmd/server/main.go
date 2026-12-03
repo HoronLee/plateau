@@ -6,13 +6,13 @@ import (
 	"flag"
 	"fmt"
 
-	adminconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/startup"
 	"github.com/Servora-Kit/servora/core/bootstrap"
@@ -53,7 +53,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	adminCfg := &adminconfpb.Admin{}
+	adminCfg := &adminconf.Admin{}
 	oidcClientCfg := &oidcpb.OIDCClient{}
 	openFGACfg := &openfgapb.OpenFGA{}
 	sessionCfg := &sessionpb.Session{}

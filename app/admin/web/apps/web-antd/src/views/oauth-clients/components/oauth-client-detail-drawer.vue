@@ -4,7 +4,7 @@ import type {
   OAuthClient,
   OAuthClientSecret,
   TokenEndpointAuthMethod,
-} from '@plateau/api/plateau/iam/client/v1';
+} from '@plateau/api/plateau/identity/v1';
 
 import type {
   EditOAuthClientFormValues,
@@ -173,7 +173,7 @@ const addSecretState = computed(() => {
     return {
       disabled: true,
       reason:
-        '该客户端由 IAM 静态配置文件（oidc.yaml）托管，不支持在线新增密钥',
+        '该客户端由 Identity 静态配置文件（oidc.yaml）托管，不支持在线新增密钥',
     };
   }
   if (secretsList.value.length >= MAX_OAUTH_CLIENT_SECRETS) {
@@ -581,7 +581,7 @@ async function jumpToServiceActorAudit() {
     <div v-else-if="detailClient" class="space-y-5">
       <Alert
         v-if="isStatic"
-        description="该客户端由 IAM 静态配置文件（oidc.yaml）引导托管，仅支持只读查看。"
+        description="该客户端由 Identity 静态配置文件（oidc.yaml）引导托管，仅支持只读查看。"
         message="系统静态托管客户端"
         show-icon
         type="info"

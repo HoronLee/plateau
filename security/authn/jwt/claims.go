@@ -37,7 +37,7 @@ func (c *AccessClaims) Validate() error {
 	return nil
 }
 
-// ServiceClaims represents an IAM client_credentials service access token.
+// ServiceClaims represents an Identity client_credentials service access token.
 type ServiceClaims struct {
 	AccessClaims
 }
@@ -64,7 +64,7 @@ func (c *ServiceClaims) Actor() (security.Actor, error) {
 	return security.Actor{Type: security.ActorTypeService, ID: c.ClientID}, nil
 }
 
-// HumanClaims represents an IAM user access token.
+// HumanClaims represents an Identity user access token.
 type HumanClaims struct {
 	AccessClaims
 }

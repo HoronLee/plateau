@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	securitypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
@@ -58,12 +58,12 @@ func TestUserSessionSaveRotationAuthAndDefensiveClone(t *testing.T) {
 	}
 
 	// SaveUser rejects unloaded context and empty user_id.
-	validUser := &userpb.User{
+	validUser := &identityv1.User{
 		Name:          "users/user-101",
 		UserId:        "user-101",
 		Email:         new("alice@plateau.local"),
 		EmailVerified: true,
-		Profile: &userpb.UserProfile{
+		Profile: &identityv1.UserProfile{
 			Name:   new("Alice"),
 			Locale: new("zh-CN"),
 		},
@@ -71,7 +71,7 @@ func TestUserSessionSaveRotationAuthAndDefensiveClone(t *testing.T) {
 	if err := SaveUser(context.Background(), manager, validUser); err == nil {
 		t.Fatal("expected SaveUser to reject unloaded session context")
 	}
-	if err := SaveUser(loadedContext(manager), manager, &userpb.User{}); err == nil {
+	if err := SaveUser(loadedContext(manager), manager, &identityv1.User{}); err == nil {
 		t.Fatal("expected SaveUser to reject empty user_id")
 	}
 
@@ -162,7 +162,7 @@ func TestUserSessionEdgeCases(t *testing.T) {
 	mw := Server(userAuthn, requiredRules)
 
 	// Stored protobuf User without user_id -> 401 Unauthenticated via ActorMapper rejection.
-	encodedNoID, err := proto.Marshal(&userpb.User{Email: new("noid@plateau.local")})
+	encodedNoID, err := proto.Marshal(&identityv1.User{Email: new("noid@plateau.local")})
 	if err != nil {
 		t.Fatal(err)
 	}

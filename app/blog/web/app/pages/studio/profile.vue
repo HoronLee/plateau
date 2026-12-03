@@ -127,7 +127,7 @@ async function saveProfile() {
     <div class="card profile-card">
       <h1 class="text-creative">个人博客画像</h1>
       <p class="field-hint" style="margin-bottom: 1.2rem;">
-        留空笔名或头像覆盖字段时，自动回退展示 IAM OIDC 资料（当前上游默认名称：{{ myProfile?.oidcProfile?.nickname || myProfile?.oidcProfile?.name || myProfile?.oidcProfile?.preferredUsername || '未设置' }}）。
+        留空笔名或头像覆盖字段时，自动回退展示 Plateau Account Center OIDC 资料（当前上游默认名称：{{ myProfile?.oidcProfile?.nickname || myProfile?.oidcProfile?.name || myProfile?.oidcProfile?.preferredUsername || '未设置' }}）。
       </p>
 
       <form class="profile-form" @submit.prevent="saveProfile">

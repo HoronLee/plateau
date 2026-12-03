@@ -59,7 +59,12 @@ describe('useAuthStore', () => {
     const p2 = authStore.ensureSession();
 
     resolveCall({
-      permissions: ['access', 'manage_users', 'expunge_users', 'manage_idps'],
+      permissions: [
+        'access_admin',
+        'manage_users',
+        'expunge_users',
+        'manage_idps',
+      ],
       user: {
         email: 'admin@plateau.local',
         profile: {
@@ -80,14 +85,14 @@ describe('useAuthStore', () => {
     expect(authStore.hasPermission('manage_idps')).toBe(true);
     expect(userStore.userInfo?.realName).toBe('Platform Admin');
     expect(accessStore.accessCodes).toEqual([
-      'access',
+      'access_admin',
       'manage_users',
       'expunge_users',
       'manage_idps',
     ]);
   });
 
-  it('rejects authenticated user without access permission as forbidden', async () => {
+  it('rejects authenticated user without access_admin permission as forbidden', async () => {
     getSessionMock.mockResolvedValue({
       permissions: [],
       user: { email: 'member@plateau.local', userId: 'u_member' },
@@ -121,7 +126,7 @@ describe('useAuthStore', () => {
     expect(authStore.sessionStatus).toBe('unavailable');
 
     getSessionMock.mockResolvedValueOnce({
-      permissions: ['access', 'manage_users'],
+      permissions: ['access_admin', 'manage_users'],
       user: { email: 'admin@plateau.local', userId: 'u_admin' },
     });
 
@@ -159,7 +164,7 @@ describe('useAuthStore', () => {
 
   it('invalidates accessStore.isAccessChecked when refreshed session permissions change', async () => {
     getSessionMock.mockResolvedValueOnce({
-      permissions: ['access', 'read_audit'],
+      permissions: ['access_admin', 'read_audit'],
       user: { email: 'admin@plateau.local', userId: 'u_admin' },
     });
 
@@ -169,7 +174,7 @@ describe('useAuthStore', () => {
     accessStore.setIsAccessChecked(true);
 
     getSessionMock.mockResolvedValueOnce({
-      permissions: ['access'],
+      permissions: ['access_admin'],
       user: { email: 'admin@plateau.local', userId: 'u_admin' },
     });
     expect(await authStore.ensureSession(true)).toBe('authenticated');

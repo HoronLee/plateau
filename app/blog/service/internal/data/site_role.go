@@ -57,7 +57,7 @@ func (r *openFGARoleRepo) ListDirectSiteRoles(ctx context.Context, siteID string
 	for _, t := range tuples {
 		key := t.GetKey()
 		userField := key.GetUser()
-		// Strictly keep direct human user:<id> tuples and ignore usersets like admin:global#admin.
+		// Strictly keep direct human user:<id> tuples and ignore non-human tuples like platform:default.
 		if !strings.HasPrefix(userField, "user:") || strings.Contains(userField, "#") {
 			continue
 		}

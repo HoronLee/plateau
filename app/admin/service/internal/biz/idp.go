@@ -5,29 +5,29 @@ import (
 	"fmt"
 
 	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
-	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
-// IAMIdentityProviderRepo abstracts downstream IAM IdentityProviderService gRPC operations.
-type IAMIdentityProviderRepo interface {
-	CreateIdentityProvider(ctx context.Context, req *iamidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	GetIdentityProvider(ctx context.Context, req *iamidpv1.GetIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	ListIdentityProviders(ctx context.Context, req *iamidpv1.ListIdentityProvidersRequest) (*iamidpv1.ListIdentityProvidersResponse, error)
-	UpdateIdentityProvider(ctx context.Context, req *iamidpv1.UpdateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	DisableIdentityProvider(ctx context.Context, req *iamidpv1.DisableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	EnableIdentityProvider(ctx context.Context, req *iamidpv1.EnableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	DeleteIdentityProvider(ctx context.Context, req *iamidpv1.DeleteIdentityProviderRequest) error
+// IdentityProviderRepo abstracts downstream Identity IdentityProviderService gRPC operations.
+type IdentityProviderRepo interface {
+	CreateIdentityProvider(ctx context.Context, req *identityv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	GetIdentityProvider(ctx context.Context, req *identityv1.GetIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	ListIdentityProviders(ctx context.Context, req *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error)
+	UpdateIdentityProvider(ctx context.Context, req *identityv1.UpdateIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	DisableIdentityProvider(ctx context.Context, req *identityv1.DisableIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	EnableIdentityProvider(ctx context.Context, req *identityv1.EnableIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	DeleteIdentityProvider(ctx context.Context, req *identityv1.DeleteIdentityProviderRequest) error
 }
 
-// IdentityProviderUsecase orchestrates IAM external identity provider lifecycle for platform administrators.
+// IdentityProviderUsecase orchestrates Identity external identity provider lifecycle for platform administrators.
 type IdentityProviderUsecase struct {
-	repo IAMIdentityProviderRepo
+	repo IdentityProviderRepo
 }
 
-// NewIdentityProviderUsecase constructs IdentityProviderUsecase backed by IAMIdentityProviderRepo.
-func NewIdentityProviderUsecase(repo IAMIdentityProviderRepo) (*IdentityProviderUsecase, error) {
+// NewIdentityProviderUsecase constructs IdentityProviderUsecase backed by IdentityProviderRepo.
+func NewIdentityProviderUsecase(repo IdentityProviderRepo) (*IdentityProviderUsecase, error) {
 	if repo == nil {
 		return nil, fmt.Errorf("admin identity provider usecase: repo is nil")
 	}
@@ -35,7 +35,7 @@ func NewIdentityProviderUsecase(repo IAMIdentityProviderRepo) (*IdentityProvider
 }
 
 func (uc *IdentityProviderUsecase) ListIdentityProviders(ctx context.Context, req *adminidpv1.ListIdentityProvidersRequest) (*adminidpv1.ListIdentityProvidersResponse, error) {
-	resp, err := uc.repo.ListIdentityProviders(ctx, &iamidpv1.ListIdentityProvidersRequest{
+	resp, err := uc.repo.ListIdentityProviders(ctx, &identityv1.ListIdentityProvidersRequest{
 		PageSize:     req.GetPageSize(),
 		PageToken:    req.GetPageToken(),
 		Filter:       req.GetFilter(),
@@ -52,22 +52,22 @@ func (uc *IdentityProviderUsecase) ListIdentityProviders(ctx context.Context, re
 	}, nil
 }
 
-func (uc *IdentityProviderUsecase) GetIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName) (*iamidpv1.IdentityProvider, error) {
+func (uc *IdentityProviderUsecase) GetIdentityProvider(ctx context.Context, name identityv1.IdentityProviderName) (*identityv1.IdentityProvider, error) {
 	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
 	}
-	return uc.repo.GetIdentityProvider(ctx, &iamidpv1.GetIdentityProviderRequest{Name: formatted})
+	return uc.repo.GetIdentityProvider(ctx, &identityv1.GetIdentityProviderRequest{Name: formatted})
 }
 
-func (uc *IdentityProviderUsecase) CreateIdentityProvider(ctx context.Context, req *adminidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
-	return uc.repo.CreateIdentityProvider(ctx, &iamidpv1.CreateIdentityProviderRequest{
+func (uc *IdentityProviderUsecase) CreateIdentityProvider(ctx context.Context, req *adminidpv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+	return uc.repo.CreateIdentityProvider(ctx, &identityv1.CreateIdentityProviderRequest{
 		IdentityProvider:   req.GetIdentityProvider(),
 		IdentityProviderId: req.GetIdentityProviderId(),
 	})
 }
 
-func (uc *IdentityProviderUsecase) UpdateIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName, idp *iamidpv1.IdentityProvider, mask *fieldmaskpb.FieldMask) (*iamidpv1.IdentityProvider, error) {
+func (uc *IdentityProviderUsecase) UpdateIdentityProvider(ctx context.Context, name identityv1.IdentityProviderName, idp *identityv1.IdentityProvider, mask *fieldmaskpb.FieldMask) (*identityv1.IdentityProvider, error) {
 	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
@@ -75,40 +75,40 @@ func (uc *IdentityProviderUsecase) UpdateIdentityProvider(ctx context.Context, n
 	sanitized := proto.CloneOf(idp)
 	sanitized.Name = formatted
 
-	return uc.repo.UpdateIdentityProvider(ctx, &iamidpv1.UpdateIdentityProviderRequest{
+	return uc.repo.UpdateIdentityProvider(ctx, &identityv1.UpdateIdentityProviderRequest{
 		IdentityProvider: sanitized,
 		UpdateMask:       mask,
 	})
 }
 
-func (uc *IdentityProviderUsecase) DisableIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName, etag string) (*iamidpv1.IdentityProvider, error) {
+func (uc *IdentityProviderUsecase) DisableIdentityProvider(ctx context.Context, name identityv1.IdentityProviderName, etag string) (*identityv1.IdentityProvider, error) {
 	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
 	}
-	return uc.repo.DisableIdentityProvider(ctx, &iamidpv1.DisableIdentityProviderRequest{
+	return uc.repo.DisableIdentityProvider(ctx, &identityv1.DisableIdentityProviderRequest{
 		Name: formatted,
 		Etag: etag,
 	})
 }
 
-func (uc *IdentityProviderUsecase) EnableIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName, etag string) (*iamidpv1.IdentityProvider, error) {
+func (uc *IdentityProviderUsecase) EnableIdentityProvider(ctx context.Context, name identityv1.IdentityProviderName, etag string) (*identityv1.IdentityProvider, error) {
 	formatted, err := name.Format()
 	if err != nil {
 		return nil, err
 	}
-	return uc.repo.EnableIdentityProvider(ctx, &iamidpv1.EnableIdentityProviderRequest{
+	return uc.repo.EnableIdentityProvider(ctx, &identityv1.EnableIdentityProviderRequest{
 		Name: formatted,
 		Etag: etag,
 	})
 }
 
-func (uc *IdentityProviderUsecase) DeleteIdentityProvider(ctx context.Context, name iamidpv1.IdentityProviderName, etag string) error {
+func (uc *IdentityProviderUsecase) DeleteIdentityProvider(ctx context.Context, name identityv1.IdentityProviderName, etag string) error {
 	formatted, err := name.Format()
 	if err != nil {
 		return err
 	}
-	return uc.repo.DeleteIdentityProvider(ctx, &iamidpv1.DeleteIdentityProviderRequest{
+	return uc.repo.DeleteIdentityProvider(ctx, &identityv1.DeleteIdentityProviderRequest{
 		Name: formatted,
 		Etag: etag,
 	})

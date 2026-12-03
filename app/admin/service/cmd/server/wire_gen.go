@@ -7,7 +7,6 @@
 package main
 
 import (
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
@@ -15,6 +14,7 @@ import (
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	"github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/server"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
@@ -36,7 +36,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
 	corev1Bootstrap := runtime.Bootstrap
 	corev1Registry := corev1Bootstrap.Registry
 	registrar := registry.NewRegistrar(corev1Registry)
@@ -130,7 +130,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	iamUserRepo, err := data.NewIAMUserRepo(dataData)
+	identityUserRepo, err := data.NewIdentityUserRepo(dataData)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -148,7 +148,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	seedInitializer, err := biz.NewSeedInitializer(admin, iamUserRepo, adminSeedRepo, logger)
+	seedInitializer, err := biz.NewSeedInitializer(admin, identityUserRepo, adminSeedRepo, logger)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -166,7 +166,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	userUsecase, err := biz.NewUserUsecase(iamUserRepo, authorizer, logger)
+	userUsecase, err := biz.NewUserUsecase(identityUserRepo, authorizer, logger)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -184,7 +184,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	iamoAuthClientRepo, err := data.NewIAMOAuthClientRepo(dataData)
+	identityOAuthClientRepo, err := data.NewIdentityOAuthClientRepo(dataData)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -193,7 +193,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(iamoAuthClientRepo)
+	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(identityOAuthClientRepo)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -211,7 +211,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	iamIdentityProviderRepo, err := data.NewIAMIdentityProviderRepo(dataData)
+	identityProviderRepo, err := data.NewIdentityProviderRepo(dataData)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -220,7 +220,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *adminconfv1.Admin, oidcClient *o
 		cleanup()
 		return nil, nil, err
 	}
-	identityProviderUsecase, err := biz.NewIdentityProviderUsecase(iamIdentityProviderRepo)
+	identityProviderUsecase, err := biz.NewIdentityProviderUsecase(identityProviderRepo)
 	if err != nil {
 		cleanup5()
 		cleanup4()

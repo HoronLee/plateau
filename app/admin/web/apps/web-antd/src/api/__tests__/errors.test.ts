@@ -106,7 +106,7 @@ describe('resolveAdminApiError', () => {
       httpError(
         503,
         AdminUserErrorReason.ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE,
-        'client_credentials secret=xyz failed against iam:10001',
+        'client_credentials secret=xyz failed against identity:10001',
       ),
     );
     expect(downstream).toMatchObject({
@@ -382,7 +382,7 @@ describe('resolveAdminApiError', () => {
       httpError(
         503,
         AdminClientErrorReason.ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE,
-        'iam grpc dial failed client_secret=pcs_super_secret',
+        'identity grpc dial failed client_secret=pcs_super_secret',
       ),
     );
     expect(clientDownstream).toMatchObject({
@@ -470,7 +470,7 @@ describe('resolveAdminApiError', () => {
       httpError(
         503,
         AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE,
-        'iam grpc dial failed client_secret=upstream_secret_value',
+        'identity grpc dial failed client_secret=upstream_secret_value',
       ),
     );
     expect(idpDownstream).toMatchObject({

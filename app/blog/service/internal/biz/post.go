@@ -7,9 +7,9 @@ import (
 	"strings"
 
 	blogcategoryv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/category/v1"
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	blogpostv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/post/v1"
 	blogtagv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/tag/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
@@ -81,7 +81,7 @@ type PostUsecase struct {
 
 // NewPostUsecase constructs PostUsecase.
 func NewPostUsecase(
-	cfg *blogconfpb.Blog,
+	cfg *blogconf.Blog,
 	repo PostRepo,
 	roles RoleRepo,
 	search PostSearchRepo,

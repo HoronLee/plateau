@@ -18,15 +18,14 @@ import (
 	"testing"
 	"time"
 
-	adminconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	iamclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -49,7 +48,7 @@ import (
 
 func mustNewTestMCPServer(
 	t *testing.T,
-	iamOrigin, adminOrigin string,
+	identityOrigin, adminOrigin string,
 	obs *corepb.Observability,
 	auditor audit.Auditor,
 	authorizer *openfga.Authorizer,
@@ -61,9 +60,9 @@ func mustNewTestMCPServer(
 ) *platmcp.Server {
 	t.Helper()
 	jwtCfg := &jwtconfpb.JwtAuthnConfig{
-		Issuer:   iamOrigin,
+		Issuer:   identityOrigin,
 		Audience: strings.TrimRight(adminOrigin, "/") + "/mcp",
-		Jwks:     &jwtkeypb.JWKS{Uri: strings.TrimRight(iamOrigin, "/") + "/keys"},
+		Jwks:     &jwtkeypb.JWKS{Uri: strings.TrimRight(identityOrigin, "/") + "/keys"},
 	}
 	jwtAuthn, closeJWT, err := authnjwt.NewDefault(jwtCfg)
 	if err != nil {
@@ -109,51 +108,51 @@ func (r *recordingAuditor) snapshot() []cloudevents.Event {
 	return slices.Clone(r.events)
 }
 
-type stubUserRepo struct{ biz.IAMUserRepo }
+type stubUserRepo struct{ biz.IdentityUserRepo }
 
-func (stubUserRepo) CreateUser(_ context.Context, req *userpb.CreateUserRequest) (*userpb.User, error) {
+func (stubUserRepo) CreateUser(_ context.Context, req *identityv1.CreateUserRequest) (*identityv1.User, error) {
 	uid := uuid.NewString()
-	return &userpb.User{
+	return &identityv1.User{
 		Name:  "users/" + uid,
 		Email: proto.String(req.GetUser().GetEmail()),
 	}, nil
 }
 
-func (stubUserRepo) SendUserVerificationEmail(_ context.Context, _ *userpb.SendUserVerificationEmailRequest) error {
+func (stubUserRepo) SendUserVerificationEmail(_ context.Context, _ *identityv1.SendUserVerificationEmailRequest) error {
 	return nil
 }
 
-func (stubUserRepo) DeleteUser(_ context.Context, req *userpb.DeleteUserRequest) (*userpb.User, error) {
-	return &userpb.User{Name: req.GetName()}, nil
+func (stubUserRepo) DeleteUser(_ context.Context, req *identityv1.DeleteUserRequest) (*identityv1.User, error) {
+	return &identityv1.User{Name: req.GetName()}, nil
 }
 
-func (stubUserRepo) ListUsers(_ context.Context, req *userpb.ListUsersRequest) (*userpb.ListUsersResponse, error) {
+func (stubUserRepo) ListUsers(_ context.Context, req *identityv1.ListUsersRequest) (*identityv1.ListUsersResponse, error) {
 	if strings.Contains(req.GetFilter(), "displayName") {
 		return nil, crudpb.ErrorCrudErrorReasonInvalidFilter("undeclared identifier 'displayName'")
 	}
-	return &userpb.ListUsersResponse{}, nil
+	return &identityv1.ListUsersResponse{}, nil
 }
 
-func (stubUserRepo) UpdateUser(_ context.Context, req *userpb.UpdateUserRequest) (*userpb.User, error) {
+func (stubUserRepo) UpdateUser(_ context.Context, req *identityv1.UpdateUserRequest) (*identityv1.User, error) {
 	if req.GetUser().GetEtag() == "" {
-		return nil, userpb.ErrorUserErrorReasonEtagMismatch("missing etag")
+		return nil, identityv1.ErrorUserErrorReasonEtagMismatch("missing etag")
 	}
-	return &userpb.User{
+	return &identityv1.User{
 		Name:    req.GetUser().GetName(),
 		Etag:    "etag-next",
 		Profile: req.GetUser().GetProfile(),
 	}, nil
 }
 
-type stubOAuthClientRepo struct{ biz.IAMOAuthClientRepo }
+type stubOAuthClientRepo struct{ biz.IdentityOAuthClientRepo }
 
-func (stubOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *iamclientpb.RegisterOAuthClientRequest) (*iamclientpb.RegisterOAuthClientResponse, error) {
+func (stubOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error) {
 	cid := req.GetOauthClientId()
 	if cid == "" {
 		cid = "dyn-mcp-client"
 	}
-	return &iamclientpb.RegisterOAuthClientResponse{
-		Client: &iamclientpb.OAuthClient{
+	return &identityv1.RegisterOAuthClientResponse{
+		Client: &identityv1.OAuthClient{
 			Name:        "oauthClients/" + cid,
 			ClientId:    cid,
 			DisplayName: proto.String(req.GetOauthClient().GetDisplayName()),
@@ -162,7 +161,7 @@ func (stubOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *iamclient
 	}, nil
 }
 
-type stubIDPRepo struct{ biz.IAMIdentityProviderRepo }
+type stubIDPRepo struct{ biz.IdentityProviderRepo }
 
 type stubAuditRepo struct{ biz.AuditEventRepo }
 
@@ -226,19 +225,19 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		resource      string
 	}
 	var (
-		codeMu sync.Mutex
-		codes  = make(map[string]authCodeGrant)
-		iamSrv *httptest.Server
+		codeMu      sync.Mutex
+		codes       = make(map[string]authCodeGrant)
+		identitySrv *httptest.Server
 	)
-	iamMux := http.NewServeMux()
-	iamSrv = httptest.NewServer(iamMux)
-	t.Cleanup(iamSrv.Close)
+	identityMux := http.NewServeMux()
+	identitySrv = httptest.NewServer(identityMux)
+	t.Cleanup(identitySrv.Close)
 
 	signAccessJWT := func(actorType security.ActorType, sub, clientID, aud string) string {
 		now := time.Now()
 		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, authnjwt.AccessClaims{
 			RegisteredClaims: jwt.RegisteredClaims{
-				Issuer:    iamSrv.URL,
+				Issuer:    identitySrv.URL,
 				Subject:   sub,
 				Audience:  jwt.ClaimStrings{aud},
 				IssuedAt:  jwt.NewNumericDate(now),
@@ -261,17 +260,17 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	discoveryHandler := func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
-			"issuer":                                iamSrv.URL,
-			"authorization_endpoint":                iamSrv.URL + "/authorize",
-			"token_endpoint":                        iamSrv.URL + "/oauth/token",
-			"jwks_uri":                              iamSrv.URL + "/keys",
+			"issuer":                                identitySrv.URL,
+			"authorization_endpoint":                identitySrv.URL + "/authorize",
+			"token_endpoint":                        identitySrv.URL + "/oauth/token",
+			"jwks_uri":                              identitySrv.URL + "/keys",
 			"code_challenge_methods_supported":      []string{"S256"},
 			"client_id_metadata_document_supported": true,
 		})
 	}
-	iamMux.HandleFunc("/.well-known/oauth-authorization-server", discoveryHandler)
-	iamMux.HandleFunc("/.well-known/openid-configuration", discoveryHandler)
-	iamMux.HandleFunc("/keys", func(w http.ResponseWriter, _ *http.Request) {
+	identityMux.HandleFunc("/.well-known/oauth-authorization-server", discoveryHandler)
+	identityMux.HandleFunc("/.well-known/openid-configuration", discoveryHandler)
+	identityMux.HandleFunc("/keys", func(w http.ResponseWriter, _ *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]any{
 			"keys": []map[string]any{{
@@ -284,7 +283,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 			}},
 		})
 	})
-	iamMux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
+	identityMux.HandleFunc("/authorize", func(w http.ResponseWriter, r *http.Request) {
 		q := r.URL.Query()
 		cid := q.Get("client_id")
 		// Fetch and verify CIMD metadata document.
@@ -313,7 +312,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		codeMu.Unlock()
 		http.Redirect(w, r, q.Get("redirect_uri")+"?code="+url.QueryEscape(code)+"&state="+url.QueryEscape(q.Get("state")), http.StatusFound)
 	})
-	iamMux.HandleFunc("/oauth/token", func(w http.ResponseWriter, r *http.Request) {
+	identityMux.HandleFunc("/oauth/token", func(w http.ResponseWriter, r *http.Request) {
 		_ = r.ParseForm()
 		code := r.PostForm.Get("code")
 		codeMu.Lock()
@@ -342,11 +341,11 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	})
 
 	// 3. Host an OpenFGA server modeling two roles:
-	//    - usr_full_admin: all admin:global relations
-	//    - usr_auditor: only read_audit on admin:global
+	//    - usr_full_admin: all platform:default relations
+	//    - usr_auditor: only read_audit on platform:default
 	fgaGrants := map[string]map[string]bool{
 		"user:usr_full_admin": {
-			"access":         true,
+			"access_admin":   true,
 			"manage_users":   true,
 			"expunge_users":  true,
 			"manage_clients": true,
@@ -354,8 +353,8 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 			"read_audit":     true,
 		},
 		"user:usr_auditor": {
-			"access":     true,
-			"read_audit": true,
+			"access_admin": true,
+			"read_audit":   true,
 		},
 	}
 	fgaMux := http.NewServeMux()
@@ -371,7 +370,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 				} `json:"tuple_key"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
-			allowed := body.TupleKey.Object == "admin:global" && fgaGrants[body.TupleKey.User][body.TupleKey.Relation]
+			allowed := body.TupleKey.Object == "platform:default" && fgaGrants[body.TupleKey.User][body.TupleKey.Relation]
 			_ = json.NewEncoder(w).Encode(map[string]any{"allowed": allowed})
 		case strings.HasSuffix(r.URL.Path, "/batch-check"):
 			var body struct {
@@ -387,7 +386,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			result := make(map[string]any, len(body.Checks))
 			for _, c := range body.Checks {
-				allowed := c.TupleKey.Object == "admin:global" && fgaGrants[c.TupleKey.User][c.TupleKey.Relation]
+				allowed := c.TupleKey.Object == "platform:default" && fgaGrants[c.TupleKey.User][c.TupleKey.Relation]
 				result[c.CorrelationID] = map[string]any{"allowed": allowed}
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"result": result})
@@ -425,7 +424,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	}
 
 	oidcCfg := &oidcpb.OIDCClient{
-		Issuer:       proto.String(iamSrv.URL),
+		Issuer:       proto.String(identitySrv.URL),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String(oidcClientSecret),
 		RedirectUri:  adminOrigin + "/v1/admin/auth/callback",
@@ -437,7 +436,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	if err != nil {
 		t.Fatalf("NewAuthUsecase: %v", err)
 	}
-	seedInit, err := biz.NewSeedInitializer(&adminconfpb.Admin{
+	seedInit, err := biz.NewSeedInitializer(&adminconf.Admin{
 		BootstrapAdminEmail: proto.String(adminBootstrapEml),
 	}, stubUserRepo{}, stubSeedRepo{}, logger)
 	if err != nil {
@@ -457,7 +456,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	auditSvc, _ := service.NewAuditService(auditUC)
 
 	recAuditor := &recordingAuditor{}
-	mcpSrv := mustNewTestMCPServer(t, iamSrv.URL, adminOrigin, nil, recAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
+	mcpSrv := mustNewTestMCPServer(t, identitySrv.URL, adminOrigin, nil, recAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
 
 	kratosHTTP, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(10 * time.Second)}}},
@@ -505,7 +504,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		t.Fatalf("path-inserted GetProtectedResourceMetadata: %v", err)
 	}
 
-	asResp, err := iamSrv.Client().Get(prm.AuthorizationServers[0] + "/.well-known/oauth-authorization-server")
+	asResp, err := identitySrv.Client().Get(prm.AuthorizationServers[0] + "/.well-known/oauth-authorization-server")
 	if err != nil {
 		t.Fatalf("fetch AS metadata: %v", err)
 	}
@@ -550,7 +549,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 			t.Fatalf("authorize redirect Location = %q, err = %v", redirResp.Header.Get("Location"), err)
 		}
 
-		tokResp, err := iamSrv.Client().PostForm(asMeta.TokenEndpoint, url.Values{
+		tokResp, err := identitySrv.Client().PostForm(asMeta.TokenEndpoint, url.Values{
 			"grant_type":    {"authorization_code"},
 			"code":          {loc.Query().Get("code")},
 			"client_id":     {cimdClientID},

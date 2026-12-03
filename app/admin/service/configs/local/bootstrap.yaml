@@ -12,10 +12,10 @@ data:
     source: "${ADMIN_DATABASE_SOURCE:postgres://postgres:postgres@localhost:5432/admin?sslmode=disable}"
   client:
     services:
-      - name: iam.service
+      - name: identity.service
         endpoints:
           - protocol: grpc
-            endpoint: "${IAM_GRPC_ENDPOINT:127.0.0.1:10001}"
+            endpoint: "${IDENTITY_GRPC_ENDPOINT:127.0.0.1:10001}"
             timeout: 5s
       - name: audit.service
         endpoints:

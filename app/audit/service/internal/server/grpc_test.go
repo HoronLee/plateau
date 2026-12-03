@@ -89,8 +89,8 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 		}
 		_ = json.NewDecoder(r.Body).Decode(&body)
 		allowed := body.TupleKey.User == "service:admin" &&
-			body.TupleKey.Relation == "read_events" &&
-			body.TupleKey.Object == "audit:global"
+			body.TupleKey.Relation == "service_read_audit" &&
+			body.TupleKey.Object == "platform:default"
 		w.Header().Set("Content-Type", "application/json")
 		_ = json.NewEncoder(w).Encode(map[string]bool{"allowed": allowed})
 	}))
@@ -128,7 +128,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 			EventType:    audit.DefaultRPCEventType,
 			Category:     securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE,
 			OccurredTime: timestamppb.New(time.Date(2026, 11, 24, 10, 0, 0, 0, time.UTC)),
-			Service:      "iam.service",
+			Service:      "identity.service",
 			DetailJson:   "{}",
 		},
 	}, logger)
@@ -214,7 +214,7 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 
 	wrongAudTok := signToken(jwtlib.MapClaims{
 		"iss":        issuer,
-		"aud":        []string{"iam"},
+		"aud":        []string{"identity"},
 		"sub":        "admin",
 		"client_id":  "admin",
 		"jti":        "jti-wrong-aud",

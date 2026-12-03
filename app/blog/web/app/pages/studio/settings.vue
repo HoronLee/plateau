@@ -272,7 +272,7 @@ async function changeUserRole(user: SiteUser, nextRole: string) {
       <TabsContent value="roles" class="card settings-card">
         <h2 class="text-creative">成员角色管理</h2>
         <p class="field-hint" style="margin-bottom: 1rem;">
-          已通过 OIDC 登录过博客的用户会自动出现在下方列表。平台全局管理员通过 <code>admin:global#admin</code> 自动继承博客站长权限；当前登录账号禁止自降权。
+          已通过 OIDC 登录过博客的用户会自动出现在下方列表。平台运营人员通过 <code>platform:default#operator</code> 自动继承博客站长权限；当前登录账号禁止自降权。
         </p>
 
         <div class="studio-table-wrap">
@@ -295,7 +295,7 @@ async function changeUserRole(user: SiteUser, nextRole: string) {
                 <td>{{ item.profile?.postCount ?? '0' }}</td>
                 <td style="max-width: 260px;">
                   <span v-if="item.inheritedAdmin" class="inherited-admin-badge">
-                    站长（平台全局管理员继承）
+                    站长（平台权限继承）
                   </span>
                   <select
                     v-else

@@ -32,7 +32,7 @@ func (s *stubRepo) ListServices(context.Context) ([]string, error) {
 	if s.servicesFn != nil {
 		return s.servicesFn()
 	}
-	return []string{"//admin.service", "//iam.service"}, nil
+	return []string{"//admin.service", "//identity.service"}, nil
 }
 
 func TestEventServiceValidationAndErrorMapping(t *testing.T) {
@@ -46,7 +46,7 @@ func TestEventServiceValidationAndErrorMapping(t *testing.T) {
 					EventType:    audit.DefaultRPCEventType,
 					Category:     securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ,
 					OccurredTime: ts,
-					Service:      "iam.service",
+					Service:      "identity.service",
 					ActorType:    "service",
 					ActorId:      "admin",
 					Success:      false,

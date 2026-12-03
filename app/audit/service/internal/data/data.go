@@ -7,8 +7,8 @@ import (
 	"log/slog"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
-	auditconfv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/conf/v1"
 	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
+	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/data/schema"
 	pkgch "github.com/Servora-Kit/plateau/infra/clickhouse"
 	fgapkg "github.com/Servora-Kit/plateau/infra/openfga"
@@ -53,7 +53,7 @@ func NewClickHouseConn(cfg *clickhousepb.ClickHouse, l *slog.Logger) (driver.Con
 }
 
 // NewData ensures the ClickHouse events table and reconciles configured TTL before serving traffic.
-func NewData(conn driver.Conn, auditCfg *auditconfv1.Audit, l *slog.Logger) (*Data, error) {
+func NewData(conn driver.Conn, auditCfg *auditconf.Audit, l *slog.Logger) (*Data, error) {
 	if conn == nil {
 		return nil, fmt.Errorf("audit data: ClickHouse connection is nil")
 	}
@@ -63,7 +63,7 @@ func NewData(conn driver.Conn, auditCfg *auditconfv1.Audit, l *slog.Logger) (*Da
 	log := l.With("scope", "audit/data")
 
 	retentionDays := schema.DefaultRetentionDays
-	if auditCfg != nil && auditCfg.GetRetentionDays() > 0 {
+	if auditCfg.GetRetentionDays() > 0 {
 		retentionDays = auditCfg.GetRetentionDays()
 	}
 
@@ -80,8 +80,5 @@ func NewData(conn driver.Conn, auditCfg *auditconfv1.Audit, l *slog.Logger) (*Da
 
 // ClickHouse returns the validated ClickHouse connection.
 func (d *Data) ClickHouse() driver.Conn {
-	if d == nil {
-		return nil
-	}
 	return d.clickhouse
 }

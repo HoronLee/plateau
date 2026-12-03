@@ -7,7 +7,6 @@
 package main
 
 import (
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
@@ -17,6 +16,7 @@ import (
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
+	"github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/server"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/service"
@@ -39,7 +39,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, blog *blogconfpb.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, redispbRedis *redispb.Redis, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, redispbRedis *redispb.Redis, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
 	corev1Bootstrap := runtime.Bootstrap
 	corev1Registry := corev1Bootstrap.Registry
 	registrar := registry.NewRegistrar(corev1Registry)

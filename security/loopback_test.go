@@ -10,8 +10,8 @@ func TestIsLoopbackHost(t *testing.T) {
 		"127.0.0.2",
 		"::1",
 		"::ffff:127.0.0.1",
-		"iam.localhost",
-		"iam.plateau.localhost",
+		"id.localhost",
+		"id.plateau.localhost",
 		"ADMIN.Plateau.LocalHost",
 	}
 	for _, host := range allowed {
@@ -26,10 +26,10 @@ func TestIsLoopbackHost(t *testing.T) {
 		".localhost",
 		"..localhost",
 		"foo..localhost",
-		".iam.plateau.localhost",
+		".id.plateau.localhost",
 		"localhost.",
 		"evil-localhost.com",
-		"iam.localhost.evil.com",
+		"id.localhost.evil.com",
 		"192.168.1.1",
 		"10.0.0.1",
 	}

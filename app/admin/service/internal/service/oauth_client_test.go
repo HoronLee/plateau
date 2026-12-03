@@ -14,8 +14,7 @@ import (
 
 	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	iamclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security"
@@ -36,75 +35,75 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-type fakeIAMOAuthClientRepo struct {
-	registerFn  func(context.Context, *iamclientpb.RegisterOAuthClientRequest) (*iamclientpb.RegisterOAuthClientResponse, error)
-	getFn       func(context.Context, *iamclientpb.GetOAuthClientRequest) (*iamclientpb.OAuthClient, error)
-	listFn      func(context.Context, *iamclientpb.ListOAuthClientsRequest) (*iamclientpb.ListOAuthClientsResponse, error)
-	updateFn    func(context.Context, *iamclientpb.UpdateOAuthClientRequest) (*iamclientpb.OAuthClient, error)
-	disableFn   func(context.Context, *iamclientpb.DisableOAuthClientRequest) (*iamclientpb.OAuthClient, error)
-	enableFn    func(context.Context, *iamclientpb.EnableOAuthClientRequest) (*iamclientpb.OAuthClient, error)
-	deleteFn    func(context.Context, *iamclientpb.DeleteOAuthClientRequest) error
-	createSecFn func(context.Context, *iamclientpb.CreateOAuthClientSecretRequest) (*iamclientpb.CreateOAuthClientSecretResponse, error)
-	deleteSecFn func(context.Context, *iamclientpb.DeleteOAuthClientSecretRequest) error
+type fakeIdentityOAuthClientRepo struct {
+	registerFn  func(context.Context, *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error)
+	getFn       func(context.Context, *identityv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error)
+	listFn      func(context.Context, *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error)
+	updateFn    func(context.Context, *identityv1.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error)
+	disableFn   func(context.Context, *identityv1.DisableOAuthClientRequest) (*identityv1.OAuthClient, error)
+	enableFn    func(context.Context, *identityv1.EnableOAuthClientRequest) (*identityv1.OAuthClient, error)
+	deleteFn    func(context.Context, *identityv1.DeleteOAuthClientRequest) error
+	createSecFn func(context.Context, *identityv1.CreateOAuthClientSecretRequest) (*identityv1.CreateOAuthClientSecretResponse, error)
+	deleteSecFn func(context.Context, *identityv1.DeleteOAuthClientSecretRequest) error
 }
 
-func (f *fakeIAMOAuthClientRepo) RegisterOAuthClient(ctx context.Context, req *iamclientpb.RegisterOAuthClientRequest) (*iamclientpb.RegisterOAuthClientResponse, error) {
+func (f *fakeIdentityOAuthClientRepo) RegisterOAuthClient(ctx context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error) {
 	if f.registerFn != nil {
 		return f.registerFn(ctx, req)
 	}
-	return &iamclientpb.RegisterOAuthClientResponse{}, nil
+	return &identityv1.RegisterOAuthClientResponse{}, nil
 }
 
-func (f *fakeIAMOAuthClientRepo) GetOAuthClient(ctx context.Context, req *iamclientpb.GetOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
+func (f *fakeIdentityOAuthClientRepo) GetOAuthClient(ctx context.Context, req *identityv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	if f.getFn != nil {
 		return f.getFn(ctx, req)
 	}
-	return &iamclientpb.OAuthClient{}, nil
+	return &identityv1.OAuthClient{}, nil
 }
 
-func (f *fakeIAMOAuthClientRepo) ListOAuthClients(ctx context.Context, req *iamclientpb.ListOAuthClientsRequest) (*iamclientpb.ListOAuthClientsResponse, error) {
+func (f *fakeIdentityOAuthClientRepo) ListOAuthClients(ctx context.Context, req *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
 	if f.listFn != nil {
 		return f.listFn(ctx, req)
 	}
-	return &iamclientpb.ListOAuthClientsResponse{}, nil
+	return &identityv1.ListOAuthClientsResponse{}, nil
 }
 
-func (f *fakeIAMOAuthClientRepo) UpdateOAuthClient(ctx context.Context, req *iamclientpb.UpdateOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
+func (f *fakeIdentityOAuthClientRepo) UpdateOAuthClient(ctx context.Context, req *identityv1.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	if f.updateFn != nil {
 		return f.updateFn(ctx, req)
 	}
-	return &iamclientpb.OAuthClient{}, nil
+	return &identityv1.OAuthClient{}, nil
 }
 
-func (f *fakeIAMOAuthClientRepo) DisableOAuthClient(ctx context.Context, req *iamclientpb.DisableOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
+func (f *fakeIdentityOAuthClientRepo) DisableOAuthClient(ctx context.Context, req *identityv1.DisableOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	if f.disableFn != nil {
 		return f.disableFn(ctx, req)
 	}
-	return &iamclientpb.OAuthClient{}, nil
+	return &identityv1.OAuthClient{}, nil
 }
 
-func (f *fakeIAMOAuthClientRepo) EnableOAuthClient(ctx context.Context, req *iamclientpb.EnableOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
+func (f *fakeIdentityOAuthClientRepo) EnableOAuthClient(ctx context.Context, req *identityv1.EnableOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	if f.enableFn != nil {
 		return f.enableFn(ctx, req)
 	}
-	return &iamclientpb.OAuthClient{}, nil
+	return &identityv1.OAuthClient{}, nil
 }
 
-func (f *fakeIAMOAuthClientRepo) DeleteOAuthClient(ctx context.Context, req *iamclientpb.DeleteOAuthClientRequest) error {
+func (f *fakeIdentityOAuthClientRepo) DeleteOAuthClient(ctx context.Context, req *identityv1.DeleteOAuthClientRequest) error {
 	if f.deleteFn != nil {
 		return f.deleteFn(ctx, req)
 	}
 	return nil
 }
 
-func (f *fakeIAMOAuthClientRepo) CreateOAuthClientSecret(ctx context.Context, req *iamclientpb.CreateOAuthClientSecretRequest) (*iamclientpb.CreateOAuthClientSecretResponse, error) {
+func (f *fakeIdentityOAuthClientRepo) CreateOAuthClientSecret(ctx context.Context, req *identityv1.CreateOAuthClientSecretRequest) (*identityv1.CreateOAuthClientSecretResponse, error) {
 	if f.createSecFn != nil {
 		return f.createSecFn(ctx, req)
 	}
-	return &iamclientpb.CreateOAuthClientSecretResponse{}, nil
+	return &identityv1.CreateOAuthClientSecretResponse{}, nil
 }
 
-func (f *fakeIAMOAuthClientRepo) DeleteOAuthClientSecret(ctx context.Context, req *iamclientpb.DeleteOAuthClientSecretRequest) error {
+func (f *fakeIdentityOAuthClientRepo) DeleteOAuthClientSecret(ctx context.Context, req *identityv1.DeleteOAuthClientSecretRequest) error {
 	if f.deleteSecFn != nil {
 		return f.deleteSecFn(ctx, req)
 	}
@@ -116,7 +115,7 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 		t.Fatal("NewOAuthClientService(nil) succeeded, want error")
 	}
 
-	repo := &fakeIAMOAuthClientRepo{}
+	repo := &fakeIdentityOAuthClientRepo{}
 	uc, err := biz.NewOAuthClientUsecase(repo)
 	if err != nil {
 		t.Fatal(err)
@@ -134,7 +133,7 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 			t.Fatalf("GetOAuthClient(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
 		if _, err := svc.UpdateOAuthClient(adminCtx, &adminclientpb.UpdateOAuthClientRequest{
-			OauthClient: &iamclientpb.OAuthClient{Name: badName},
+			OauthClient: &identityv1.OAuthClient{Name: badName},
 		}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("UpdateOAuthClient(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
@@ -183,49 +182,49 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 	}{
 		{
 			name:       "NOT_FOUND -> 404 ADMIN_CLIENT_ERROR_REASON_NOT_FOUND",
-			err:        iamclientpb.ErrorClientErrorReasonNotFound("missing"),
+			err:        identityv1.ErrorClientErrorReasonNotFound("missing"),
 			wantCode:   404,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_NOT_FOUND.String(),
 		},
 		{
 			name:       "ALREADY_EXISTS -> 409 ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS",
-			err:        iamclientpb.ErrorClientErrorReasonAlreadyExists("duplicate client_id"),
+			err:        identityv1.ErrorClientErrorReasonAlreadyExists("duplicate client_id"),
 			wantCode:   409,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS.String(),
 		},
 		{
 			name:       "STATIC_CLIENT_IMMUTABLE -> 403 ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE",
-			err:        iamclientpb.ErrorClientErrorReasonStaticClientImmutable("static"),
+			err:        identityv1.ErrorClientErrorReasonStaticClientImmutable("static"),
 			wantCode:   403,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE.String(),
 		},
 		{
 			name:       "INVALID_CONFIG -> 400 ADMIN_CLIENT_ERROR_REASON_INVALID_CONFIG",
-			err:        iamclientpb.ErrorClientErrorReasonInvalidConfig("redirect_uris required"),
+			err:        identityv1.ErrorClientErrorReasonInvalidConfig("redirect_uris required"),
 			wantCode:   400,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_INVALID_CONFIG.String(),
 		},
 		{
 			name:       "INVALID_STATE -> 409 ADMIN_CLIENT_ERROR_REASON_INVALID_STATE",
-			err:        iamclientpb.ErrorClientErrorReasonInvalidState("public client has no secrets"),
+			err:        identityv1.ErrorClientErrorReasonInvalidState("public client has no secrets"),
 			wantCode:   409,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_INVALID_STATE.String(),
 		},
 		{
 			name:       "ETAG_MISMATCH -> 409 ADMIN_CLIENT_ERROR_REASON_ETAG_MISMATCH",
-			err:        iamclientpb.ErrorClientErrorReasonEtagMismatch("stale etag"),
+			err:        identityv1.ErrorClientErrorReasonEtagMismatch("stale etag"),
 			wantCode:   409,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_ETAG_MISMATCH.String(),
 		},
 		{
 			name:       "SECRET_LIMIT_EXCEEDED -> 409 ADMIN_CLIENT_ERROR_REASON_SECRET_LIMIT_EXCEEDED",
-			err:        iamclientpb.ErrorClientErrorReasonSecretLimitExceeded("max 5 secrets"),
+			err:        identityv1.ErrorClientErrorReasonSecretLimitExceeded("max 5 secrets"),
 			wantCode:   409,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_SECRET_LIMIT_EXCEEDED.String(),
 		},
 		{
 			name:       "LAST_ACTIVE_SECRET -> 409 ADMIN_CLIENT_ERROR_REASON_LAST_ACTIVE_SECRET",
-			err:        iamclientpb.ErrorClientErrorReasonLastActiveSecret("last secret"),
+			err:        identityv1.ErrorClientErrorReasonLastActiveSecret("last secret"),
 			wantCode:   409,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_LAST_ACTIVE_SECRET.String(),
 		},
@@ -261,7 +260,7 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 		},
 		{
 			name:       "gRPC Unavailable -> 503 DOWNSTREAM_UNAVAILABLE",
-			err:        status.Error(codes.Unavailable, "iam unreachable"),
+			err:        status.Error(codes.Unavailable, "identity unreachable"),
 			wantCode:   503,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
@@ -285,7 +284,7 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 		},
 		{
 			name:       "downstream OpenFGA 403 -> 503 DOWNSTREAM_UNAVAILABLE",
-			err:        securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin manage_clients"),
+			err:        securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin service_manage_clients"),
 			wantCode:   503,
 			wantReason: adminclientpb.AdminClientErrorReason_ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
@@ -299,7 +298,7 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			repo.listFn = func(context.Context, *iamclientpb.ListOAuthClientsRequest) (*iamclientpb.ListOAuthClientsResponse, error) {
+			repo.listFn = func(context.Context, *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
 				return nil, tc.err
 			}
 			_, gotErr := svc.ListOAuthClients(adminCtx, &adminclientpb.ListOAuthClientsRequest{})
@@ -316,7 +315,7 @@ func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {
 	// Caller's own canceled or deadline-exceeded context -> 499 / 504.
 	canceledCtx, cancel := context.WithCancel(adminCtx)
 	cancel()
-	repo.listFn = func(ctx context.Context, _ *iamclientpb.ListOAuthClientsRequest) (*iamclientpb.ListOAuthClientsResponse, error) {
+	repo.listFn = func(ctx context.Context, _ *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
 		return nil, ctx.Err()
 	}
 	if _, err := svc.ListOAuthClients(canceledCtx, &adminclientpb.ListOAuthClientsRequest{}); kerrors.Code(err) != 499 {
@@ -339,7 +338,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 
 	// Verify protoc-gen-redact / audit.RedactClone clears both one-time secret fields without mutating originals.
 	origCreateResp := &adminclientpb.CreateOAuthClientResponse{
-		Client:       &iamclientpb.OAuthClient{Name: "oauthClients/app-1", ClientId: "app-1"},
+		Client:       &identityv1.OAuthClient{Name: "oauthClients/app-1", ClientId: "app-1"},
 		ClientSecret: initialPlaintextSecret,
 	}
 	redactedCreateResp := audit.RedactClone(origCreateResp).(*adminclientpb.CreateOAuthClientResponse)
@@ -348,7 +347,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	}
 
 	origSecResp := &adminclientpb.CreateOAuthClientSecretResponse{
-		Secret:      &iamclientpb.OAuthClientSecret{SecretId: "sec-2", SecretPrefix: "pcs_abcd1234"},
+		Secret:      &identityv1.OAuthClientSecret{SecretId: "sec-2", SecretPrefix: "pcs_abcd1234"},
 		SecretValue: rotatedPlaintextSecret,
 	}
 	redactedSecResp := audit.RedactClone(origSecResp).(*adminclientpb.CreateOAuthClientSecretResponse)
@@ -369,7 +368,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 		w.Header().Set("Content-Type", "application/json")
 		allowed := payload.TupleKey.User == "user:admin-1" &&
 			payload.TupleKey.Relation == "manage_clients" &&
-			payload.TupleKey.Object == "admin:global"
+			payload.TupleKey.Object == "platform:default"
 		if allowed {
 			_, _ = w.Write([]byte(`{"allowed":true}`))
 			return
@@ -397,55 +396,55 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	slog.SetDefault(logger)
 	t.Cleanup(func() { slog.SetDefault(prevDefaultLogger) })
 
-	repo := &fakeIAMOAuthClientRepo{
-		listFn: func(_ context.Context, _ *iamclientpb.ListOAuthClientsRequest) (*iamclientpb.ListOAuthClientsResponse, error) {
+	repo := &fakeIdentityOAuthClientRepo{
+		listFn: func(_ context.Context, _ *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
 			total := int64(1)
-			return &iamclientpb.ListOAuthClientsResponse{
-				Clients:   []*iamclientpb.OAuthClient{{Name: "oauthClients/app-1", ClientId: "app-1"}},
+			return &identityv1.ListOAuthClientsResponse{
+				Clients:   []*identityv1.OAuthClient{{Name: "oauthClients/app-1", ClientId: "app-1"}},
 				TotalSize: &total,
 			}, nil
 		},
-		getFn: func(_ context.Context, req *iamclientpb.GetOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
-			return &iamclientpb.OAuthClient{Name: req.GetName(), ClientId: "app-1"}, nil
+		getFn: func(_ context.Context, req *identityv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error) {
+			return &identityv1.OAuthClient{Name: req.GetName(), ClientId: "app-1"}, nil
 		},
-		registerFn: func(_ context.Context, req *iamclientpb.RegisterOAuthClientRequest) (*iamclientpb.RegisterOAuthClientResponse, error) {
+		registerFn: func(_ context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error) {
 			if req.GetOauthClientId() == "dup-app" {
-				return nil, iamclientpb.ErrorClientErrorReasonAlreadyExists("already exists")
+				return nil, identityv1.ErrorClientErrorReasonAlreadyExists("already exists")
 			}
 			id := req.GetOauthClientId()
 			if id == "" {
 				id = "app-1"
 			}
-			return &iamclientpb.RegisterOAuthClientResponse{
-				Client:       &iamclientpb.OAuthClient{Name: "oauthClients/" + id, ClientId: id, Etag: "etag-1"},
+			return &identityv1.RegisterOAuthClientResponse{
+				Client:       &identityv1.OAuthClient{Name: "oauthClients/" + id, ClientId: id, Etag: "etag-1"},
 				ClientSecret: initialPlaintextSecret,
 			}, nil
 		},
-		updateFn: func(_ context.Context, req *iamclientpb.UpdateOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
-			return &iamclientpb.OAuthClient{
+		updateFn: func(_ context.Context, req *identityv1.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error) {
+			return &identityv1.OAuthClient{
 				Name:        req.GetOauthClient().GetName(),
 				ClientId:    "app-1",
 				DisplayName: proto.String(req.GetOauthClient().GetDisplayName()),
 				Etag:        "etag-2",
 			}, nil
 		},
-		disableFn: func(_ context.Context, req *iamclientpb.DisableOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
-			return &iamclientpb.OAuthClient{
+		disableFn: func(_ context.Context, req *identityv1.DisableOAuthClientRequest) (*identityv1.OAuthClient, error) {
+			return &identityv1.OAuthClient{
 				Name:   req.GetName(),
-				Status: iamclientpb.ClientStatus_CLIENT_STATUS_DISABLED,
+				Status: identityv1.ClientStatus_CLIENT_STATUS_DISABLED,
 				Etag:   "etag-3",
 			}, nil
 		},
-		enableFn: func(_ context.Context, req *iamclientpb.EnableOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
-			return &iamclientpb.OAuthClient{
+		enableFn: func(_ context.Context, req *identityv1.EnableOAuthClientRequest) (*identityv1.OAuthClient, error) {
+			return &identityv1.OAuthClient{
 				Name:   req.GetName(),
-				Status: iamclientpb.ClientStatus_CLIENT_STATUS_ACTIVE,
+				Status: identityv1.ClientStatus_CLIENT_STATUS_ACTIVE,
 				Etag:   "etag-4",
 			}, nil
 		},
-		createSecFn: func(_ context.Context, req *iamclientpb.CreateOAuthClientSecretRequest) (*iamclientpb.CreateOAuthClientSecretResponse, error) {
-			return &iamclientpb.CreateOAuthClientSecretResponse{
-				Secret:      &iamclientpb.OAuthClientSecret{SecretId: "sec-2", Name: req.GetSecretName(), SecretPrefix: "pcs_rot_pref"},
+		createSecFn: func(_ context.Context, req *identityv1.CreateOAuthClientSecretRequest) (*identityv1.CreateOAuthClientSecretResponse, error) {
+			return &identityv1.CreateOAuthClientSecretResponse{
+				Secret:      &identityv1.OAuthClientSecret{SecretId: "sec-2", Name: req.GetSecretName(), SecretPrefix: "pcs_rot_pref"},
 				SecretValue: rotatedPlaintextSecret,
 			}, nil
 		},
@@ -488,7 +487,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	issueSessionCookie := func(userID, email string) *http.Cookie {
 		w := httptest.NewRecorder()
 		httpsession.LoadAndSave(mgr)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if saveErr := authnsession.SaveUser(r.Context(), mgr, &userpb.User{
+			if saveErr := authnsession.SaveUser(r.Context(), mgr, &identityv1.User{
 				Name:   "users/" + userID,
 				UserId: userID,
 				Email:  &email,
@@ -642,7 +641,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 			exts[audit.ExtCategory] != audit.CategoryResource ||
 			exts[audit.ExtActorType] != "human" ||
 			exts[audit.ExtActorID] != "admin-1" ||
-			exts[audit.ExtResourceType] != iamclientpb.OAuthClientResourceType ||
+			exts[audit.ExtResourceType] != identityv1.OAuthClientResourceType ||
 			exts[audit.ExtResourceName] != want.resName ||
 			exts[audit.ExtOutcome] != want.outcome {
 			t.Fatalf("event[%d] mismatch: subject=%q exts=%+v, want %+v", i, ev.Subject(), exts, want)

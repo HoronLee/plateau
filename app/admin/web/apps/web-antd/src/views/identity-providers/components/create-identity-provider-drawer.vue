@@ -2,7 +2,7 @@
 import type {
   EmailLinkingPolicy,
   IdentityProvider,
-} from '@plateau/api/plateau/iam/idp/v1';
+} from '@plateau/api/plateau/identity/v1';
 
 import type {
   CreateIdentityProviderFormValues,
@@ -94,7 +94,7 @@ const missingGithubEmailScope = computed(() => {
 
 const callbackPreview = computed(() =>
   buildPreviewCallbackUrl(form.value.identityProviderId, {
-    configuredIamOrigin: import.meta.env.VITE_IAM_PUBLIC_ORIGIN as
+    configuredIdentityOrigin: import.meta.env.VITE_IDENTITY_PUBLIC_ORIGIN as
       | string
       | undefined,
     currentOrigin:

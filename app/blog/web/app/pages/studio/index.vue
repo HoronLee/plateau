@@ -143,10 +143,10 @@ async function confirmDelete() {
   <div v-if="!isAuthenticated" class="gate-card card">
     <BlogIcon name="tabler:lock-open" class="gate-icon" />
     <h1 class="text-creative">登录博客创作工作台</h1>
-    <p class="text-muted">使用 Plateau IAM 统一身份认证登录，管理个人专栏文章与作者画像。</p>
+    <p class="text-muted">使用 Plateau Account Center 统一身份认证登录，管理个人专栏文章与作者画像。</p>
     <a :href="loginHref('/studio')" class="btn btn-primary" style="margin-top: 0.75rem;">
       <BlogIcon name="tabler:login" />
-      <span>通过 IAM OIDC 登录</span>
+      <span>通过 Plateau Account Center 登录</span>
     </a>
   </div>
 

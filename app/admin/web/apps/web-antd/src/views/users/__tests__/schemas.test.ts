@@ -166,7 +166,9 @@ describe('buildCreateUserRequest and isExpungeEmailConfirmed', () => {
     }
     expect(checkboxItem.defaultValue).toBe(true);
     const slots = checkboxItem.renderComponentContent?.({});
-    expect(slots?.default?.()).toBe('要求该用户首次登录 IAM 时修改初始密码');
+    expect(slots?.default?.()).toBe(
+      '要求该用户首次登录 Plateau Account Center 时修改初始密码',
+    );
   });
 
   it('matches confirmation email case-insensitively with trim and Unicode NFC', () => {

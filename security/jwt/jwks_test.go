@@ -116,8 +116,8 @@ func TestJWKSLoopbackHostValidation(t *testing.T) {
 		"http://LOCALHOST:10000/keys",
 		"http://127.0.0.1:10000/keys",
 		"http://[::1]:10000/keys",
-		"http://iam.plateau.localhost:8080/keys",
-		"http://IAM.Plateau.LocalHost:8080/keys",
+		"http://id.plateau.localhost:8080/keys",
+		"http://ID.Plateau.LocalHost:8080/keys",
 	}
 	for _, uri := range allowedHTTP {
 		_, cleanup, err := NewJWKS(canceledCtx, &jwtpb.JWKS{Uri: uri})
@@ -139,9 +139,9 @@ func TestJWKSLoopbackHostValidation(t *testing.T) {
 		"http://.localhost:8080/keys",
 		"http://..localhost:8080/keys",
 		"http://foo..localhost:8080/keys",
-		"http://.iam.plateau.localhost:8080/keys",
+		"http://.id.plateau.localhost:8080/keys",
 		"http://evil-localhost.com/keys",
-		"http://iam.plateau.localhost.evil.com/keys",
+		"http://id.plateau.localhost.evil.com/keys",
 		"http://localhost.:8080/keys",
 	}
 	for _, uri := range rejectedHTTP {

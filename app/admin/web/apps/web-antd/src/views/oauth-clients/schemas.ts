@@ -10,7 +10,7 @@ import type {
   OAuthClient,
   OAuthClientSecret,
   TokenEndpointAuthMethod,
-} from '@plateau/api/plateau/iam/client/v1';
+} from '@plateau/api/plateau/identity/v1';
 import type { FilterExpression } from '@servora/plateau-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
@@ -20,7 +20,7 @@ import {
   OAuthClientFields,
   OAuthClientName,
   OAuthClientUpdateFields,
-} from '@plateau/api/plateau/iam/client/v1/client.crud';
+} from '@plateau/api/plateau/identity/v1/oauth_client_service.crud';
 import {
   applyCursorPage,
   buildFilter,
@@ -1057,7 +1057,7 @@ export function resolveSecretDeletionState(
     return {
       deletable: false,
       reason:
-        '该客户端由 IAM 静态配置文件（oidc.yaml）托管，不支持在线删除密钥',
+        '该客户端由 Identity 静态配置文件（oidc.yaml）托管，不支持在线删除密钥',
     };
   }
 

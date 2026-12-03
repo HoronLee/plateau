@@ -7,13 +7,13 @@ import (
 	"testing"
 	"time"
 
-	adminconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	securityoidc "github.com/Servora-Kit/plateau/security/oidc"
 	"github.com/Servora-Kit/plateau/security/session"
 	"github.com/Servora-Kit/servora/core/bootstrap"
@@ -30,9 +30,9 @@ func (fn roundTripFunc) RoundTrip(r *http.Request) (*http.Response, error) {
 func TestDevelopmentConfigScan(t *testing.T) {
 	for _, environment := range []string{"local", "docker"} {
 		t.Run(environment, func(t *testing.T) {
-			t.Setenv("IAM_ADMIN_CLIENT_SECRET", "admin-secret-at-least-32-bytes!!")
+			t.Setenv("IDENTITY_ADMIN_CLIENT_SECRET", "admin-secret-at-least-32-bytes!!")
 			t.Setenv("ADMIN_OIDC_COOKIE_SECRET", "admin-cookie-secret-at-least-32-bytes")
-			t.Setenv("IAM_BOOTSTRAP_USER_EMAIL", "seed@example.com")
+			t.Setenv("IDENTITY_BOOTSTRAP_USER_EMAIL", "seed@example.com")
 			t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
 			t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
 
@@ -42,7 +42,7 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = loaded.Close() })
 
-			adminCfg := new(adminconfpb.Admin)
+			adminCfg := new(adminconf.Admin)
 			oidcCfg := new(oidcpb.OIDCClient)
 			openFGA := new(openfgapb.OpenFGA)
 			httpSession := new(sessionpb.Session)
@@ -96,8 +96,9 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			if jwtAuthnCfg.GetIssuer() == "" || !strings.HasSuffix(jwtAuthnCfg.GetAudience(), "/mcp") || jwtAuthnCfg.GetJwks().GetUri() == "" {
 				t.Fatalf("JwtAuthnConfig did not load: %+v", jwtAuthnCfg)
 			}
-			if len(bc.GetData().GetClient().GetServices()) < 2 {
-				t.Fatalf("expected iam.service and audit.service in data.client.services, got %+v", bc.GetData().GetClient().GetServices())
+			services := bc.GetData().GetClient().GetServices()
+			if len(services) < 2 || services[0].GetName() != "identity.service" || services[1].GetName() != "audit.service" {
+				t.Fatalf("expected identity.service and audit.service in data.client.services, got %+v", services)
 			}
 		})
 	}

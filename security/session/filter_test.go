@@ -44,12 +44,12 @@ func TestNewFilterValidation(t *testing.T) {
 func TestNewFilterThreeTierRoutingAndOriginProtection(t *testing.T) {
 	manager := scs.New()
 	manager.Store = memstore.New()
-	const rawOrigin = "HTTPS://IAM.Example.com:8443///"
-	const normalizedOrigin = "https://iam.example.com:8443"
+	const rawOrigin = "HTTPS://ID.Example.com:8443///"
+	const normalizedOrigin = "https://id.example.com:8443"
 
 	filter, err := NewFilter(manager, FilterConfig{
 		PublicOrigin:     rawOrigin,
-		JSONPrefixes:     []string{"/v1/iam/"},
+		JSONPrefixes:     []string{"/v1/identity/"},
 		SameOriginPaths:  []string{"/authorize/callback"},
 		CrossOriginPaths: []string{"/authorize", "/end_session"},
 	})
@@ -60,7 +60,7 @@ func TestNewFilterThreeTierRoutingAndOriginProtection(t *testing.T) {
 	called := 0
 	h := filter(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		called++
-		wantLoaded := strings.HasPrefix(r.URL.Path, "/v1/iam/") ||
+		wantLoaded := strings.HasPrefix(r.URL.Path, "/v1/identity/") ||
 			r.URL.Path == "/authorize/callback" ||
 			r.URL.Path == "/authorize" ||
 			r.URL.Path == "/end_session"
@@ -76,7 +76,7 @@ func TestNewFilterThreeTierRoutingAndOriginProtection(t *testing.T) {
 	// 1. JSONPrefixes: safe methods bypass Content-Type and Origin checks while loading session.
 	for _, method := range []string{http.MethodGet, http.MethodHead, http.MethodOptions} {
 		before := called
-		r := httptest.NewRequest(method, normalizedOrigin+"/v1/iam/account/profile", nil)
+		r := httptest.NewRequest(method, normalizedOrigin+"/v1/identity/account/profile", nil)
 		r.Header.Set("Origin", "https://other.example")
 		w := httptest.NewRecorder()
 		h.ServeHTTP(w, r)
@@ -89,7 +89,7 @@ func TestNewFilterThreeTierRoutingAndOriginProtection(t *testing.T) {
 	for _, method := range []string{http.MethodPost, http.MethodPatch, http.MethodDelete} {
 		for _, ct := range []string{"", "text/plain", "application/x-www-form-urlencoded", "multipart/form-data; boundary=abc"} {
 			before := called
-			r := httptest.NewRequest(method, normalizedOrigin+"/v1/iam/account/delete", strings.NewReader("{}"))
+			r := httptest.NewRequest(method, normalizedOrigin+"/v1/identity/account/delete", strings.NewReader("{}"))
 			if ct != "" {
 				r.Header.Set("Content-Type", ct)
 			}
@@ -104,7 +104,7 @@ func TestNewFilterThreeTierRoutingAndOriginProtection(t *testing.T) {
 	// 3. JSONPrefixes: cross-site Sec-Fetch-Site or mismatched/duplicate Origin -> 403 before session load.
 	for _, fetchSite := range []string{"cross-site", "same-site"} {
 		before := called
-		r := httptest.NewRequest(http.MethodPost, normalizedOrigin+"/v1/iam/account/delete", strings.NewReader("{}"))
+		r := httptest.NewRequest(http.MethodPost, normalizedOrigin+"/v1/identity/account/delete", strings.NewReader("{}"))
 		r.Header.Set("Content-Type", "application/json")
 		r.Header.Set("Sec-Fetch-Site", fetchSite)
 		w := httptest.NewRecorder()
@@ -116,12 +116,12 @@ func TestNewFilterThreeTierRoutingAndOriginProtection(t *testing.T) {
 	for _, origins := range [][]string{
 		{"https://evil.example"},
 		{"null"},
-		{"http://iam.example.com:8443"},
-		{"https://iam.example.com"},
+		{"http://id.example.com:8443"},
+		{"https://id.example.com"},
 		{normalizedOrigin, "https://evil.example"},
 	} {
 		before := called
-		r := httptest.NewRequest(http.MethodPost, normalizedOrigin+"/v1/iam/account/delete", strings.NewReader("{}"))
+		r := httptest.NewRequest(http.MethodPost, normalizedOrigin+"/v1/identity/account/delete", strings.NewReader("{}"))
 		r.Header.Set("Content-Type", "application/json; charset=utf-8")
 		for _, o := range origins {
 			r.Header.Add("Origin", o)
@@ -137,7 +137,7 @@ func TestNewFilterThreeTierRoutingAndOriginProtection(t *testing.T) {
 	var cookie *http.Cookie
 	for _, origin := range []string{"", normalizedOrigin} {
 		before := called
-		r := httptest.NewRequest(http.MethodPost, normalizedOrigin+"/v1/iam/authn/flows", strings.NewReader("{}"))
+		r := httptest.NewRequest(http.MethodPost, normalizedOrigin+"/v1/identity/authn/flows", strings.NewReader("{}"))
 		r.Header.Set("Content-Type", "application/json; charset=utf-8")
 		r.Header.Set("Sec-Fetch-Site", "same-origin")
 		if origin != "" {
@@ -203,13 +203,13 @@ func TestNewFilterThreeTierRoutingAndOriginProtection(t *testing.T) {
 		w.WriteHeader(http.StatusOK)
 	}))
 	w = httptest.NewRecorder()
-	customHandler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, normalizedOrigin+"/v1/iam/account/profile", nil))
+	customHandler.ServeHTTP(w, httptest.NewRequest(http.MethodGet, normalizedOrigin+"/v1/identity/account/profile", nil))
 	if got := w.Header().Get("Cache-Control"); got != "private, max-age=30" {
 		t.Fatalf("handler Cache-Control override = %q, want private, max-age=30", got)
 	}
 	presetRec := httptest.NewRecorder()
 	presetRec.Header().Set("Cache-Control", "private, no-cache")
-	h.ServeHTTP(presetRec, httptest.NewRequest(http.MethodGet, normalizedOrigin+"/v1/iam/account/profile", nil))
+	h.ServeHTTP(presetRec, httptest.NewRequest(http.MethodGet, normalizedOrigin+"/v1/identity/account/profile", nil))
 	if got := presetRec.Header().Get("Cache-Control"); got != "private, no-cache" {
 		t.Fatalf("pre-set Cache-Control = %q, want private, no-cache", got)
 	}

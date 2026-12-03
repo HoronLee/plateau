@@ -9,35 +9,35 @@ import (
 	"time"
 
 	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
-	iamclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/Servora-Kit/plateau/security"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-type stubIAMOAuthClientRepo struct {
+type stubIdentityOAuthClientRepo struct {
 	calls         int
-	lastRegister  *iamclientpb.RegisterOAuthClientRequest
-	lastGet       *iamclientpb.GetOAuthClientRequest
-	lastList      *iamclientpb.ListOAuthClientsRequest
-	lastUpdate    *iamclientpb.UpdateOAuthClientRequest
-	lastDisable   *iamclientpb.DisableOAuthClientRequest
-	lastEnable    *iamclientpb.EnableOAuthClientRequest
-	lastDelete    *iamclientpb.DeleteOAuthClientRequest
-	lastCreateSec *iamclientpb.CreateOAuthClientSecretRequest
-	lastDeleteSec *iamclientpb.DeleteOAuthClientSecretRequest
-	registerResp  *iamclientpb.RegisterOAuthClientResponse
-	getResp       *iamclientpb.OAuthClient
-	listResp      *iamclientpb.ListOAuthClientsResponse
-	updateResp    *iamclientpb.OAuthClient
-	disableResp   *iamclientpb.OAuthClient
-	enableResp    *iamclientpb.OAuthClient
-	createSecResp *iamclientpb.CreateOAuthClientSecretResponse
+	lastRegister  *identityv1.RegisterOAuthClientRequest
+	lastGet       *identityv1.GetOAuthClientRequest
+	lastList      *identityv1.ListOAuthClientsRequest
+	lastUpdate    *identityv1.UpdateOAuthClientRequest
+	lastDisable   *identityv1.DisableOAuthClientRequest
+	lastEnable    *identityv1.EnableOAuthClientRequest
+	lastDelete    *identityv1.DeleteOAuthClientRequest
+	lastCreateSec *identityv1.CreateOAuthClientSecretRequest
+	lastDeleteSec *identityv1.DeleteOAuthClientSecretRequest
+	registerResp  *identityv1.RegisterOAuthClientResponse
+	getResp       *identityv1.OAuthClient
+	listResp      *identityv1.ListOAuthClientsResponse
+	updateResp    *identityv1.OAuthClient
+	disableResp   *identityv1.OAuthClient
+	enableResp    *identityv1.OAuthClient
+	createSecResp *identityv1.CreateOAuthClientSecretResponse
 	downstreamErr error
 }
 
-func (s *stubIAMOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *iamclientpb.RegisterOAuthClientRequest) (*iamclientpb.RegisterOAuthClientResponse, error) {
+func (s *stubIdentityOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error) {
 	s.calls++
 	s.lastRegister = req
 	if s.downstreamErr != nil {
@@ -46,7 +46,7 @@ func (s *stubIAMOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *iam
 	return s.registerResp, nil
 }
 
-func (s *stubIAMOAuthClientRepo) GetOAuthClient(_ context.Context, req *iamclientpb.GetOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
+func (s *stubIdentityOAuthClientRepo) GetOAuthClient(_ context.Context, req *identityv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	s.calls++
 	s.lastGet = req
 	if s.downstreamErr != nil {
@@ -55,7 +55,7 @@ func (s *stubIAMOAuthClientRepo) GetOAuthClient(_ context.Context, req *iamclien
 	return s.getResp, nil
 }
 
-func (s *stubIAMOAuthClientRepo) ListOAuthClients(_ context.Context, req *iamclientpb.ListOAuthClientsRequest) (*iamclientpb.ListOAuthClientsResponse, error) {
+func (s *stubIdentityOAuthClientRepo) ListOAuthClients(_ context.Context, req *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
 	s.calls++
 	s.lastList = req
 	if s.downstreamErr != nil {
@@ -64,7 +64,7 @@ func (s *stubIAMOAuthClientRepo) ListOAuthClients(_ context.Context, req *iamcli
 	return s.listResp, nil
 }
 
-func (s *stubIAMOAuthClientRepo) UpdateOAuthClient(_ context.Context, req *iamclientpb.UpdateOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
+func (s *stubIdentityOAuthClientRepo) UpdateOAuthClient(_ context.Context, req *identityv1.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	s.calls++
 	s.lastUpdate = req
 	if s.downstreamErr != nil {
@@ -73,7 +73,7 @@ func (s *stubIAMOAuthClientRepo) UpdateOAuthClient(_ context.Context, req *iamcl
 	return s.updateResp, nil
 }
 
-func (s *stubIAMOAuthClientRepo) DisableOAuthClient(_ context.Context, req *iamclientpb.DisableOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
+func (s *stubIdentityOAuthClientRepo) DisableOAuthClient(_ context.Context, req *identityv1.DisableOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	s.calls++
 	s.lastDisable = req
 	if s.downstreamErr != nil {
@@ -82,7 +82,7 @@ func (s *stubIAMOAuthClientRepo) DisableOAuthClient(_ context.Context, req *iamc
 	return s.disableResp, nil
 }
 
-func (s *stubIAMOAuthClientRepo) EnableOAuthClient(_ context.Context, req *iamclientpb.EnableOAuthClientRequest) (*iamclientpb.OAuthClient, error) {
+func (s *stubIdentityOAuthClientRepo) EnableOAuthClient(_ context.Context, req *identityv1.EnableOAuthClientRequest) (*identityv1.OAuthClient, error) {
 	s.calls++
 	s.lastEnable = req
 	if s.downstreamErr != nil {
@@ -91,13 +91,13 @@ func (s *stubIAMOAuthClientRepo) EnableOAuthClient(_ context.Context, req *iamcl
 	return s.enableResp, nil
 }
 
-func (s *stubIAMOAuthClientRepo) DeleteOAuthClient(_ context.Context, req *iamclientpb.DeleteOAuthClientRequest) error {
+func (s *stubIdentityOAuthClientRepo) DeleteOAuthClient(_ context.Context, req *identityv1.DeleteOAuthClientRequest) error {
 	s.calls++
 	s.lastDelete = req
 	return s.downstreamErr
 }
 
-func (s *stubIAMOAuthClientRepo) CreateOAuthClientSecret(_ context.Context, req *iamclientpb.CreateOAuthClientSecretRequest) (*iamclientpb.CreateOAuthClientSecretResponse, error) {
+func (s *stubIdentityOAuthClientRepo) CreateOAuthClientSecret(_ context.Context, req *identityv1.CreateOAuthClientSecretRequest) (*identityv1.CreateOAuthClientSecretResponse, error) {
 	s.calls++
 	s.lastCreateSec = req
 	if s.downstreamErr != nil {
@@ -106,7 +106,7 @@ func (s *stubIAMOAuthClientRepo) CreateOAuthClientSecret(_ context.Context, req 
 	return s.createSecResp, nil
 }
 
-func (s *stubIAMOAuthClientRepo) DeleteOAuthClientSecret(_ context.Context, req *iamclientpb.DeleteOAuthClientSecretRequest) error {
+func (s *stubIdentityOAuthClientRepo) DeleteOAuthClientSecret(_ context.Context, req *identityv1.DeleteOAuthClientSecretRequest) error {
 	s.calls++
 	s.lastDeleteSec = req
 	return s.downstreamErr
@@ -119,22 +119,22 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 
 	total := int64(2)
 	expires := timestamppb.New(time.Date(2027, 1, 2, 3, 4, 5, 0, time.UTC))
-	repo := &stubIAMOAuthClientRepo{
-		listResp: &iamclientpb.ListOAuthClientsResponse{
-			Clients:       []*iamclientpb.OAuthClient{{Name: "oauthClients/admin", ClientId: "admin"}},
+	repo := &stubIdentityOAuthClientRepo{
+		listResp: &identityv1.ListOAuthClientsResponse{
+			Clients:       []*identityv1.OAuthClient{{Name: "oauthClients/admin", ClientId: "admin"}},
 			NextPageToken: "cursor-2",
 			TotalSize:     &total,
 		},
-		getResp: &iamclientpb.OAuthClient{Name: "oauthClients/blog-web", ClientId: "blog-web"},
-		registerResp: &iamclientpb.RegisterOAuthClientResponse{
-			Client:       &iamclientpb.OAuthClient{Name: "oauthClients/blog-web", ClientId: "blog-web"},
+		getResp: &identityv1.OAuthClient{Name: "oauthClients/blog-web", ClientId: "blog-web"},
+		registerResp: &identityv1.RegisterOAuthClientResponse{
+			Client:       &identityv1.OAuthClient{Name: "oauthClients/blog-web", ClientId: "blog-web"},
 			ClientSecret: "pcs_initial_secret_once",
 		},
-		updateResp:  &iamclientpb.OAuthClient{Name: "oauthClients/blog-web", DisplayName: proto.String("Blog Updated")},
-		disableResp: &iamclientpb.OAuthClient{Name: "oauthClients/blog-web", Status: iamclientpb.ClientStatus_CLIENT_STATUS_DISABLED},
-		enableResp:  &iamclientpb.OAuthClient{Name: "oauthClients/blog-web", Status: iamclientpb.ClientStatus_CLIENT_STATUS_ACTIVE},
-		createSecResp: &iamclientpb.CreateOAuthClientSecretResponse{
-			Secret:      &iamclientpb.OAuthClientSecret{SecretId: "sec-2", Name: "轮换密钥", SecretPrefix: "pcs_abcd1234"},
+		updateResp:  &identityv1.OAuthClient{Name: "oauthClients/blog-web", DisplayName: proto.String("Blog Updated")},
+		disableResp: &identityv1.OAuthClient{Name: "oauthClients/blog-web", Status: identityv1.ClientStatus_CLIENT_STATUS_DISABLED},
+		enableResp:  &identityv1.OAuthClient{Name: "oauthClients/blog-web", Status: identityv1.ClientStatus_CLIENT_STATUS_ACTIVE},
+		createSecResp: &identityv1.CreateOAuthClientSecretResponse{
+			Secret:      &identityv1.OAuthClientSecret{SecretId: "sec-2", Name: "轮换密钥", SecretPrefix: "pcs_abcd1234"},
 			SecretValue: "pcs_rotated_secret_once",
 		},
 	}
@@ -144,7 +144,7 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	targetName := iamclientpb.NewOAuthClientName("blog-web")
+	targetName := identityv1.NewOAuthClientName("blog-web")
 	adminCtx := t.Context()
 
 	// 1. ListOAuthClients forwards pagination/filtering/sorting and preserves optional TotalSize.
@@ -168,7 +168,7 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 	}
 
 	// 2. GetOAuthClient formats canonical resource name and rejects invalid OAuthClientName.
-	if _, err := uc.GetOAuthClient(adminCtx, iamclientpb.NewOAuthClientName("bad/id")); err == nil {
+	if _, err := uc.GetOAuthClient(adminCtx, identityv1.NewOAuthClientName("bad/id")); err == nil {
 		t.Fatal("GetOAuthClient(bad/id) succeeded, want validation error")
 	}
 	gotClient, err := uc.GetOAuthClient(adminCtx, targetName)
@@ -177,10 +177,10 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 	}
 
 	// 3. CreateOAuthClient maps to downstream RegisterOAuthClient and returns one-time client_secret.
-	createIn := &iamclientpb.OAuthClient{
+	createIn := &identityv1.OAuthClient{
 		DisplayName:             proto.String("Blog Web"),
-		ApplicationType:         iamclientpb.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
-		TokenEndpointAuthMethod: iamclientpb.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
 		RedirectUris:            []string{"https://blog.example.com/callback"},
 		AllowedGrantTypes:       []string{"authorization_code"},
 		AllowedScopes:           []string{"openid", "profile"},
@@ -203,7 +203,7 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 	}
 
 	// 4. UpdateOAuthClient clones input without mutating caller's struct and enforces canonical Name.
-	callerPatch := &iamclientpb.OAuthClient{
+	callerPatch := &identityv1.OAuthClient{
 		Name:        "tampered/name",
 		DisplayName: proto.String("Blog Updated"),
 		Etag:        "etag-1",
@@ -225,13 +225,13 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 
 	// 5. DisableOAuthClient, EnableOAuthClient, DeleteOAuthClient.
 	disabled, err := uc.DisableOAuthClient(adminCtx, targetName, "etag-2")
-	if err != nil || disabled.GetStatus() != iamclientpb.ClientStatus_CLIENT_STATUS_DISABLED ||
+	if err != nil || disabled.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_DISABLED ||
 		repo.lastDisable.GetName() != "oauthClients/blog-web" || repo.lastDisable.GetEtag() != "etag-2" {
 		t.Fatalf("DisableOAuthClient resp=%+v req=%+v err=%v", disabled, repo.lastDisable, err)
 	}
 
 	enabled, err := uc.EnableOAuthClient(adminCtx, targetName, "etag-3")
-	if err != nil || enabled.GetStatus() != iamclientpb.ClientStatus_CLIENT_STATUS_ACTIVE ||
+	if err != nil || enabled.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_ACTIVE ||
 		repo.lastEnable.GetName() != "oauthClients/blog-web" || repo.lastEnable.GetEtag() != "etag-3" {
 		t.Fatalf("EnableOAuthClient resp=%+v req=%+v err=%v", enabled, repo.lastEnable, err)
 	}
@@ -263,7 +263,7 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 
 func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
 	granted := map[string]bool{
-		PermAccess:        true,
+		PermAccessAdmin:   true,
 		PermManageClients: true,
 	}
 	authz := newTestAuthorizer(t, func(w http.ResponseWriter, r *http.Request) {
@@ -271,6 +271,7 @@ func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
 			Checks []struct {
 				TupleKey struct {
 					Relation string `json:"relation"`
+					Object   string `json:"object"`
 				} `json:"tuple_key"`
 				CorrelationID string `json:"correlation_id"`
 			} `json:"checks"`
@@ -279,7 +280,7 @@ func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
 		result := make(map[string]any, len(payload.Checks))
 		for _, item := range payload.Checks {
 			result[item.CorrelationID] = map[string]bool{
-				"allowed": granted[item.TupleKey.Relation],
+				"allowed": item.TupleKey.Object == "platform:default" && granted[item.TupleKey.Relation],
 			}
 		}
 		w.Header().Set("Content-Type", "application/json")
@@ -296,12 +297,12 @@ func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Permissions(partial) err = %v", err)
 	}
-	if !slices.Equal(partial, []string{"access", "manage_clients"}) {
-		t.Fatalf("Permissions(partial) = %v, want [access manage_clients]", partial)
+	if !slices.Equal(partial, []string{"access_admin", "manage_clients"}) {
+		t.Fatalf("Permissions(partial) = %v, want [access_admin manage_clients]", partial)
 	}
 
 	granted = map[string]bool{
-		PermAccess:        true,
+		PermAccessAdmin:   true,
 		PermManageUsers:   true,
 		PermExpungeUsers:  true,
 		PermManageClients: true,
@@ -312,7 +313,7 @@ func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
 	if err != nil {
 		t.Fatalf("Permissions(all) err = %v", err)
 	}
-	wantAll := []string{"access", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit"}
+	wantAll := []string{"access_admin", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit"}
 	if !slices.Equal(all, wantAll) {
 		t.Fatalf("Permissions(all) = %v, want %v", all, wantAll)
 	}

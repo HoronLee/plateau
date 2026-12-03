@@ -1,5 +1,0 @@
-kafka:
-  brokers:
-    - "${KAFKA_BROKER_ADDR:kafka:9092}"
-  client_id: iam.service
-  required_acks: -1

@@ -16,7 +16,7 @@ import (
 	"strings"
 	"time"
 
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	oidcv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/zitadel/oidc/v3/pkg/client/rp"
 	httphelper "github.com/zitadel/oidc/v3/pkg/http"
@@ -207,8 +207,8 @@ func (p *RelyingParty) BeginLogin(w http.ResponseWriter, r *http.Request, defaul
 // CompleteLogin consumes and deletes the one-time handshake cookie, validates
 // state and RFC 9207 iss, maps verified access_denied responses, exchanges the
 // authorization code with PKCE S256, verifies ID token claims, and returns the
-// verified IAM User snapshot.
-func (p *RelyingParty) CompleteLogin(w http.ResponseWriter, r *http.Request) (*userpb.User, string, error) {
+// verified Identity User snapshot.
+func (p *RelyingParty) CompleteLogin(w http.ResponseWriter, r *http.Request) (*identityv1.User, string, error) {
 	if r == nil || w == nil {
 		return nil, "", fmt.Errorf("oidc: request and response writer are required")
 	}
@@ -331,7 +331,7 @@ func (p *RelyingParty) CompleteLogin(w http.ResponseWriter, r *http.Request) (*u
 		}
 	}
 
-	u := &userpb.User{
+	u := &identityv1.User{
 		Name:          "users/" + subject,
 		UserId:        subject,
 		EmailVerified: emailVerified,
@@ -339,7 +339,7 @@ func (p *RelyingParty) CompleteLogin(w http.ResponseWriter, r *http.Request) (*u
 	if email != "" {
 		u.Email = new(email)
 	}
-	var profile userpb.UserProfile
+	var profile identityv1.UserProfile
 	hasProfile := false
 	if name != "" {
 		profile.Name = new(name)

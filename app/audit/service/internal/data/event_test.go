@@ -14,11 +14,11 @@ import (
 	"testing"
 	"time"
 
-	auditconfv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/conf/v1"
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
 	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
 	securityauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
+	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/data/schema"
 	pkgch "github.com/Servora-Kit/plateau/infra/clickhouse"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -136,7 +136,7 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 	t.Cleanup(closeConn)
 
 	retention180 := int32(180)
-	d, err := NewData(conn, &auditconfv1.Audit{RetentionDays: &retention180}, logger)
+	d, err := NewData(conn, &auditconf.Audit{RetentionDays: &retention180}, logger)
 	if err != nil {
 		t.Fatalf("NewData(180): %v", err)
 	}
@@ -170,15 +170,15 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 	sharedTrace := "4bf92f3577b34da6a3ce929d0e0e4736"
 
 	ev1 := &auditeventpb.Event{
-		EventId:      "ev-oct-iam",
+		EventId:      "ev-oct-identity",
 		EventType:    audit.DefaultRPCEventType,
 		Category:     securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE,
 		OccurredTime: timestamppb.New(octTime),
-		Service:      "iam.service",
-		Operation:    "/plateau.iam.user.v1.UserService/DisableUser",
+		Service:      "identity.service",
+		Operation:    "/plateau.identity.v1.UserService/DisableUser",
 		ActorType:    "service",
 		ActorId:      "admin",
-		ResourceType: "iam.plateau.dev/User",
+		ResourceType: "identity.plateau.dev/User",
 		ResourceName: "users/u-100",
 		Success:      true,
 		TraceId:      sharedTrace,
@@ -194,7 +194,7 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 		Operation:    "/plateau.admin.user.v1.UserService/DisableUser",
 		ActorType:    "human",
 		ActorId:      "admin-1",
-		ResourceType: "iam.plateau.dev/User",
+		ResourceType: "identity.plateau.dev/User",
 		ResourceName: "users/u-100",
 		Success:      true,
 		TraceId:      sharedTrace,
@@ -212,8 +212,8 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 		Operation:    "/plateau.admin.user.v1.UserService/ExpungeUser",
 		ActorType:    "human",
 		ActorId:      "guest-9",
-		ResourceType: "admin",
-		ResourceName: "admin/global",
+		ResourceType: "platform",
+		ResourceName: "platform/default",
 		Success:      false,
 		ErrorCode:    "SECURITY_ERROR_REASON_PERMISSION_DENIED",
 		ErrorMessage: "permission denied",
@@ -252,7 +252,7 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListEvents(trace_id): %v", err)
 	}
-	if len(traceEvents) != 2 || nextToken != "" || traceEvents[0].GetEventId() != "ev-nov-admin" || traceEvents[1].GetEventId() != "ev-oct-iam" {
+	if len(traceEvents) != 2 || nextToken != "" || traceEvents[0].GetEventId() != "ev-nov-admin" || traceEvents[1].GetEventId() != "ev-oct-identity" {
 		t.Fatalf("unexpected trace_id events (dedup/order failed): %+v", traceEvents)
 	}
 
@@ -261,7 +261,7 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 		t.Fatalf("page1 = (%+v, %q, %v)", p1, tok, err)
 	}
 	p2, tok2, err := uc.ListEvents(context.Background(), biz.ListEventsQuery{PageSize: 2, PageToken: tok})
-	if err != nil || len(p2) != 1 || tok2 != "" || p2[0].GetEventId() != "ev-oct-iam" {
+	if err != nil || len(p2) != 1 || tok2 != "" || p2[0].GetEventId() != "ev-oct-identity" {
 		t.Fatalf("page2 = (%+v, %q, %v)", p2, tok2, err)
 	}
 
@@ -278,8 +278,8 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("ListServices(): %v", err)
 	}
-	if len(services) != 2 || services[0] != "admin.service" || services[1] != "iam.service" {
-		t.Fatalf("ListServices() = %v, want [admin.service iam.service]", services)
+	if len(services) != 2 || services[0] != "admin.service" || services[1] != "identity.service" {
+		t.Fatalf("ListServices() = %v, want [admin.service identity.service]", services)
 	}
 }
 

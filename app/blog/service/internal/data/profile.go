@@ -9,7 +9,7 @@ import (
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
@@ -151,7 +151,7 @@ func NewProfileRepo(data *Data) (biz.ProfileRepo, error) {
 		crudmapper.WithConverters(socialLinksConverter),
 		crudmapper.WithFieldMapping("ID", blogprofilev1.ProfileFields.UserId),
 		crudmapper.WithPostToDTOHook(func(po *entmodel.Profile, dto *blogprofilev1.Profile) error {
-			dto.OidcProfile = &userpb.UserProfile{
+			dto.OidcProfile = &identityv1.UserProfile{
 				Name:              po.OidcName,
 				Nickname:          po.OidcNickname,
 				PreferredUsername: po.OidcPreferredUsername,
@@ -208,7 +208,7 @@ func (r *profileRepo) countPublishedByOwner(ctx context.Context, userID string) 
 	return int64(count), err
 }
 
-func (r *profileRepo) UpsertOIDCSnapshot(ctx context.Context, user *userpb.User, defaultSlug, etag string) (*blogprofilev1.Profile, error) {
+func (r *profileRepo) UpsertOIDCSnapshot(ctx context.Context, user *identityv1.User, defaultSlug, etag string) (*blogprofilev1.Profile, error) {
 	userID := user.GetUserId()
 	oidcProf := user.GetProfile()
 

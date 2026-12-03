@@ -10,7 +10,7 @@ import (
 
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
 	blogcommentv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/comment/v1"
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 )
@@ -71,7 +71,7 @@ type CommentUsecase struct {
 
 // NewCommentUsecase constructs CommentUsecase.
 func NewCommentUsecase(
-	cfg *blogconfpb.Blog,
+	cfg *blogconf.Blog,
 	siteRepo SiteRepo,
 	repo CommentRepo,
 	roles RoleRepo,

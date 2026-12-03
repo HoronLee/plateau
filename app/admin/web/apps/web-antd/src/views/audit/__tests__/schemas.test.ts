@@ -30,14 +30,14 @@ import {
 describe('audit service discovery and normalization', () => {
   it('merges baseline, backend ListServices, and page services without duplicates', () => {
     const merged = mergeAuditServices(
-      ['//cms.service', '//iam.service'],
+      ['//cms.service', '//identity.service'],
       ['//mall.service', ''],
     );
     expect(merged).toEqual([
       '//admin.service',
       '//audit.service',
       '//cms.service',
-      '//iam.service',
+      '//identity.service',
       '//mall.service',
     ]);
 
@@ -46,7 +46,7 @@ describe('audit service discovery and normalization', () => {
       { label: 'admin.service', value: 'admin.service' },
       { label: 'audit.service', value: 'audit.service' },
       { label: 'cms.service', value: 'cms.service' },
-      { label: 'iam.service', value: 'iam.service' },
+      { label: 'identity.service', value: 'identity.service' },
       { label: 'mall.service', value: 'mall.service' },
     ]);
   });
@@ -55,11 +55,13 @@ describe('audit service discovery and normalization', () => {
     expect(normalizeServiceFilter('')).toBeUndefined();
     expect(normalizeServiceFilter('  ')).toBeUndefined();
     expect(normalizeServiceFilter('//')).toBeUndefined();
-    expect(normalizeServiceFilter('iam.service')).toBe('//iam.service');
+    expect(normalizeServiceFilter('identity.service')).toBe(
+      '//identity.service',
+    );
     expect(normalizeServiceFilter(' //cms.service ')).toBe('//cms.service');
     expect(
       normalizeServiceFilter('legacy-worker', [
-        '//iam.service',
+        '//identity.service',
         'legacy-worker',
       ]),
     ).toBe('legacy-worker');
@@ -136,9 +138,9 @@ describe('audit list request, frozen time range, and cursor pagination', () => {
     expect(hasPreciseAuditUrlQuery({})).toBe(false);
     expect(hasPreciseAuditUrlQuery({ traceId: 'abc' })).toBe(true);
     expect(hasPreciseAuditUrlQuery({ event: 'events/ev-1' })).toBe(true);
-    expect(shouldExpandAuditAdvancedFilters({ service: 'iam.service' })).toBe(
-      false,
-    );
+    expect(
+      shouldExpandAuditAdvancedFilters({ service: 'identity.service' }),
+    ).toBe(false);
     expect(
       shouldExpandAuditAdvancedFilters({ resourceName: 'users/u-1' }),
     ).toBe(true);
@@ -147,12 +149,12 @@ describe('audit list request, frozen time range, and cursor pagination', () => {
       extractAuditInitialQuery({
         actorId: ' u-1 ',
         actorType: 'human',
-        service: '//iam.service',
+        service: '//identity.service',
       }),
     ).toEqual({
       actorId: 'u-1',
       actorType: 'human',
-      service: 'iam.service',
+      service: 'identity.service',
     });
   });
 
@@ -209,7 +211,7 @@ describe('audit detail formatting and user link extraction', () => {
       'GET /v1/admin/auth/callback',
     );
     expect(extractLinkedUserIdFromResource('users/0195f4a1')).toBe('0195f4a1');
-    expect(extractLinkedUserIdFromResource('admin/global')).toBeNull();
+    expect(extractLinkedUserIdFromResource('platform/default')).toBeNull();
   });
 
   it('distinguishes active or preset relative windows from manual fixed ranges', () => {

@@ -4,7 +4,6 @@
 package main
 
 import (
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	meilisearchpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
@@ -14,6 +13,7 @@ import (
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/server"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/service"
@@ -24,7 +24,7 @@ import (
 
 func wireApp(
 	*bootstrap.Runtime,
-	*blogconfpb.Blog,
+	*blogconf.Blog,
 	*oidcpb.OIDCClient,
 	*openfgapb.OpenFGA,
 	*sessionpb.Session,

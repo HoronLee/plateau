@@ -1,6 +1,6 @@
 /* eslint-disable vue/one-component-per-file */
 
-import type { IdentityProvider } from '@plateau/api/plateau/iam/idp/v1';
+import type { IdentityProvider } from '@plateau/api/plateau/identity/v1';
 
 import type { App } from 'vue';
 
@@ -378,12 +378,12 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
       await flushUi();
 
       expect(host.textContent).toContain(
-        '/v1/iam/authn/idp/github-org/callback',
+        '/v1/identity/authn/idp/github-org/callback',
       );
 
       const createdProvider: IdentityProvider = {
         callbackUrl:
-          'http://iam.plateau.localhost:8080/v1/iam/authn/idp/github-org/callback',
+          'http://id.plateau.localhost:8080/v1/identity/authn/idp/github-org/callback',
         clientId: 'Iv1.123456',
         clientSecretPrefix: 'ghs_••••',
         displayName: 'GitHub 企业组织',
@@ -426,13 +426,13 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
     const authStore = useAuthStore();
     authStore.syncUserSnapshot(
       { email: 'admin@plateau.local', userId: 'u_admin' },
-      ['access', 'manage_idps'],
+      ['access_admin', 'manage_idps'],
     );
 
     const existingProvider: IdentityProvider = {
       allowAutoSignup: true,
       callbackUrl:
-        'http://iam.plateau.localhost:8080/v1/iam/authn/idp/corp-sso/callback',
+        'http://id.plateau.localhost:8080/v1/identity/authn/idp/corp-sso/callback',
       clientId: 'corp-client',
       clientSecretPrefix: 'sec_abcd',
       displayName: '企业 OIDC',
@@ -616,12 +616,12 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
     const authStore = useAuthStore();
     authStore.syncUserSnapshot(
       { email: 'admin@plateau.local', userId: 'u_admin' },
-      ['access', 'manage_idps'],
+      ['access_admin', 'manage_idps'],
     );
 
     const createdProvider: IdentityProvider = {
       callbackUrl:
-        'http://iam.plateau.localhost:8080/v1/iam/authn/idp/idp_auto123/callback',
+        'http://id.plateau.localhost:8080/v1/identity/authn/idp/idp_auto123/callback',
       clientId: 'cli_1',
       displayName: 'Auto IdP',
       etag: 'W/"1"',
@@ -691,7 +691,7 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
         ...host.querySelectorAll<HTMLInputElement>('input[readonly]'),
       ].map((el) => el.value);
       expect(readonlyValues).toContain(
-        'http://iam.plateau.localhost:8080/v1/iam/authn/idp/idp_auto123/callback',
+        'http://id.plateau.localhost:8080/v1/identity/authn/idp/idp_auto123/callback',
       );
     } finally {
       app.unmount();

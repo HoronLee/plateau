@@ -4,12 +4,12 @@
 package main
 
 import (
-	auditconfv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/conf/v1"
 	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
+	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/server"
 	internalservice "github.com/Servora-Kit/plateau/app/audit/service/internal/service"
@@ -20,7 +20,7 @@ import (
 
 func wireApp(
 	*bootstrap.Runtime,
-	*auditconfv1.Audit,
+	*auditconf.Audit,
 	*clickhousepb.ClickHouse,
 	*kafkapb.Kafka,
 	*jwtconfpb.JwtAuthnConfig,

@@ -10,7 +10,7 @@ import type {
   ListIdentityProvidersResponse,
   UpdateIdentityProviderRequest,
 } from '@plateau/api/plateau/admin/idp/v1';
-import type { IdentityProvider } from '@plateau/api/plateau/iam/idp/v1';
+import type { IdentityProvider } from '@plateau/api/plateau/identity/v1';
 
 import { createAdminApi } from './client';
 

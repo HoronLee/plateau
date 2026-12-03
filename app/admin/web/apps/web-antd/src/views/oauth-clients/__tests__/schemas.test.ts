@@ -235,7 +235,7 @@ describe('client_id, callback URI, and protocol form validation', () => {
     const invalidNativeClientCreds = validateProtocolFormFields({
       ...createInitialCreateFormValues('m2m'),
       applicationType: 'APPLICATION_TYPE_NATIVE',
-      audiencesText: 'iam',
+      audiencesText: 'identity',
       displayName: 'Native CLI',
       isCreate: true,
     });
@@ -253,7 +253,7 @@ describe('client_id, callback URI, and protocol form validation', () => {
 
     const validM2m = validateProtocolFormFields({
       ...createInitialCreateFormValues('m2m'),
-      audiencesText: 'iam\naudit',
+      audiencesText: 'identity\naudit',
       displayName: 'Order Worker',
       isCreate: true,
       oauthClientId: 'a',

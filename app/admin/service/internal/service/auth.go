@@ -8,7 +8,7 @@ import (
 	"net/http"
 
 	adminauthpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
@@ -112,7 +112,7 @@ func (s *AuthService) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	audit.SetActor(r.Context(), security.Actor{Type: security.ActorTypeHuman, ID: user.GetUserId()})
-	audit.SetResource(r.Context(), userpb.UserResourceType, userpb.NewUserName(user.GetUserId()).MustFormat())
+	audit.SetResource(r.Context(), identityv1.UserResourceType, identityv1.NewUserName(user.GetUserId()).MustFormat())
 
 	if !s.seed.Seeded() {
 		if seedErr := s.seed.Ensure(r.Context()); seedErr != nil {
@@ -131,7 +131,7 @@ func (s *AuthService) handleCallback(w http.ResponseWriter, r *http.Request) {
 	if !allowed {
 		_ = s.manager.Destroy(r.Context())
 		audit.SetEventOverride(r.Context(), audit.AuthzDeniedEventType, audit.CategoryAuthz)
-		audit.SetResource(r.Context(), biz.AdminResourceType, biz.AdminResourceType+"/"+biz.AdminResourceID)
+		audit.SetResource(r.Context(), biz.PlatformResourceType, biz.PlatformResourceType+"/"+biz.PlatformResourceID)
 		audit.SetError(r.Context(), "SECURITY_ERROR_REASON_PERMISSION_DENIED", "admin access denied")
 		http.Redirect(w, r, webLoginPath+"?error=access_denied", http.StatusFound)
 		return
@@ -168,7 +168,7 @@ func (s *AuthService) GetSession(ctx context.Context, _ *adminauthpb.GetSessionR
 
 func (s *AuthService) Logout(ctx context.Context, _ *adminauthpb.LogoutRequest) (*adminauthpb.LogoutResponse, error) {
 	if actor, ok := security.ActorFrom(ctx); ok && actor.Type == security.ActorTypeHuman && actor.ID != "" {
-		audit.SetResource(ctx, userpb.UserResourceType, userpb.NewUserName(actor.ID).MustFormat())
+		audit.SetResource(ctx, identityv1.UserResourceType, identityv1.NewUserName(actor.ID).MustFormat())
 	}
 	if err := s.manager.Destroy(ctx); err != nil {
 		return nil, kerrors.InternalServer("SESSION_DESTROY_FAILED", "failed to destroy local admin session").WithCause(err)

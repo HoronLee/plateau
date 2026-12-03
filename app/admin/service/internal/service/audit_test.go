@@ -13,7 +13,7 @@ import (
 	adminauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1"
 	adminauthpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1"
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
@@ -57,7 +57,7 @@ func (f *fakeAuditRepo) ListServices(ctx context.Context, req *auditeventpb.List
 	if f.servicesFn != nil {
 		return f.servicesFn(ctx, req)
 	}
-	return &auditeventpb.ListServicesResponse{Services: []string{"//admin.service", "//iam.service"}}, nil
+	return &auditeventpb.ListServicesResponse{Services: []string{"//admin.service", "//identity.service"}}, nil
 }
 
 func TestAuditServiceErrorMappingShieldsHumanSession(t *testing.T) {
@@ -111,7 +111,7 @@ func TestAuditServiceErrorMappingShieldsHumanSession(t *testing.T) {
 		{"storage_unavailable", auditeventpb.ErrorEventErrorReasonStorageUnavailable("clickhouse down")},
 		{"service_jwt_unauthenticated", securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("bad service token")},
 		{"grpc_unauthenticated", status.Error(codes.Unauthenticated, "expired service token")},
-		{"openfga_permission_denied", securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin read_events")},
+		{"openfga_permission_denied", securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin service_read_audit")},
 		{"grpc_permission_denied", status.Error(codes.PermissionDenied, "denied")},
 		{"grpc_unavailable", status.Error(codes.Unavailable, "connection refused")},
 		{"downstream_rpc_timeout_with_live_caller_ctx", context.DeadlineExceeded},
@@ -250,7 +250,7 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 	email := "admin42@plateau.local"
 	seedW := httptest.NewRecorder()
 	httpsession.LoadAndSave(mgr)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if saveErr := authnsession.SaveUser(r.Context(), mgr, &userpb.User{
+		if saveErr := authnsession.SaveUser(r.Context(), mgr, &identityv1.User{
 			Name:   "users/admin-42",
 			UserId: "admin-42",
 			Email:  &email,
@@ -285,7 +285,7 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 	if logoutEv.Subject() != adminauthpb.OperationAuthServiceLogout ||
 		logoutEv.Extensions()[audit.ExtActorType] != "human" ||
 		logoutEv.Extensions()[audit.ExtActorID] != "admin-42" ||
-		logoutEv.Extensions()[audit.ExtResourceType] != userpb.UserResourceType ||
+		logoutEv.Extensions()[audit.ExtResourceType] != identityv1.UserResourceType ||
 		logoutEv.Extensions()[audit.ExtResourceName] != "users/admin-42" {
 		t.Fatalf("unexpected logout audit event: %+v", logoutEv)
 	}

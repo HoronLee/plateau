@@ -27,7 +27,7 @@ const callbackNotice = computed<CallbackNotice | null>(() => {
     case 'access_denied': {
       return {
         description:
-          '当前 IAM 账号未获授平台管理员访问权限，请前往 IAM 切换具备管理权限的账号后再试。',
+          '当前账号未获授平台管理员访问权限，请前往 Plateau Account Center 切换具备管理权限的账号后再试。',
         message: '无平台管理访问权限',
         type: 'warning',
       };
@@ -87,7 +87,8 @@ function handleOidcLogin() {
         管理员登录
       </h2>
       <p class="text-muted-foreground text-sm">
-        仅限配置授权的平台管理员访问，身份凭证由 Plateau IAM 统一验证。
+        仅限配置授权的平台管理员访问，身份凭证由 Plateau Account Center
+        统一验证。
       </p>
     </div>
 
@@ -106,7 +107,7 @@ function handleOidcLogin() {
       type="primary"
       @click="handleOidcLogin"
     >
-      使用 Plateau IAM 登录
+      使用 Plateau Account Center 登录
     </Button>
   </div>
 </template>

@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { User } from '@plateau/api/plateau/iam/user/v1';
+import type { User } from '@plateau/api/plateau/identity/v1';
 
 import type { CreateUserFormValues } from '../schemas';
 
@@ -91,7 +91,7 @@ const [Modal, modalApi] = useVbenModal({
       });
     }
   },
-  title: '创建 IAM 用户',
+  title: '创建 Identity 用户',
 });
 </script>
 
@@ -99,7 +99,7 @@ const [Modal, modalApi] = useVbenModal({
   <Modal class="w-full max-w-[520px]">
     <div class="space-y-4">
       <Alert
-        description="新建账号初始处于“待邮箱验证”状态，完成邮箱验证后方可登录 IAM。若邮件服务暂时故障，账号仍会完成创建并支持后续手动补发验证信。"
+        description="新建账号初始处于“待邮箱验证”状态，完成邮箱验证后方可登录 Plateau Account Center。若邮件服务暂时故障，账号仍会完成创建并支持后续手动补发验证信。"
         message="创建与验证说明"
         show-icon
         type="info"

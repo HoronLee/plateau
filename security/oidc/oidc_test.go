@@ -20,7 +20,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	oidcv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -69,7 +69,7 @@ func (h headerMap) Values(key string) []string { return h[http.CanonicalHeaderKe
 
 func (t *fakeClientTransport) Kind() transport.Kind            { return transport.KindGRPC }
 func (t *fakeClientTransport) Endpoint() string                { return "127.0.0.1:10001" }
-func (t *fakeClientTransport) Operation() string               { return "/plateau.iam.user.v1.UserService/ListUsers" }
+func (t *fakeClientTransport) Operation() string               { return "/plateau.identity.v1.UserService/ListUsers" }
 func (t *fakeClientTransport) RequestHeader() transport.Header { return t.header }
 func (t *fakeClientTransport) ReplyHeader() transport.Header   { return t.header }
 
@@ -210,7 +210,7 @@ func newMockOP(t *testing.T) *mockOP {
 
 func TestRelyingPartyValidationAndEagerDiscovery(t *testing.T) {
 	if _, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
-		Issuer:       new("https://iam.example.com"),
+		Issuer:       new("https://id.example.com"),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
 		RedirectUri:  "https://admin.example.com/v1/admin/auth/callback",
@@ -219,7 +219,7 @@ func TestRelyingPartyValidationAndEagerDiscovery(t *testing.T) {
 		t.Fatal("expected short cookie_secret to be rejected")
 	}
 	if _, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
-		Issuer:       new("https://iam.example.com"),
+		Issuer:       new("https://id.example.com"),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
 		RedirectUri:  "https://admin.example.com/v1/admin/auth/callback",
@@ -235,7 +235,7 @@ func TestRelyingPartyValidationAndEagerDiscovery(t *testing.T) {
 		return nil, errors.New("upstream unavailable")
 	})}
 	if _, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
-		Issuer:       new("https://iam.example.com"),
+		Issuer:       new("https://id.example.com"),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
 		RedirectUri:  "https://admin.example.com/v1/admin/auth/callback",
@@ -247,7 +247,7 @@ func TestRelyingPartyValidationAndEagerDiscovery(t *testing.T) {
 		t.Fatalf("NewRelyingParty() made %d network calls during construction, want 1", networkCalls.Load())
 	}
 
-	const httpsIssuer = "https://iam.example.com"
+	const httpsIssuer = "https://id.example.com"
 	okClient := &http.Client{Transport: roundTripFunc(func(*http.Request) (*http.Response, error) {
 		return &http.Response{
 			StatusCode: http.StatusOK,
@@ -507,12 +507,12 @@ func TestCompleteLoginUserAndProfileExtraction(t *testing.T) {
 	if op.userinfoHits.Load() != 1 {
 		t.Fatalf("userinfoHits = %d, want 1", op.userinfoHits.Load())
 	}
-	wantUser := &userpb.User{
+	wantUser := &identityv1.User{
 		Name:          "users/user-123",
 		UserId:        "user-123",
 		Email:         new("admin@plateau.local"),
 		EmailVerified: true,
-		Profile: &userpb.UserProfile{
+		Profile: &identityv1.UserProfile{
 			Name:              new("Platform Admin"),
 			GivenName:         new("Platform"),
 			FamilyName:        new("Admin"),
@@ -556,12 +556,12 @@ func TestCompleteLoginUserAndProfileExtraction(t *testing.T) {
 	if op.userinfoHits.Load() != 1 {
 		t.Fatalf("expected no extra /userinfo hit when ID token already carries email+profile, got %d", op.userinfoHits.Load())
 	}
-	wantDirect := &userpb.User{
+	wantDirect := &identityv1.User{
 		Name:          "users/user-123",
 		UserId:        "user-123",
 		Email:         new("direct@plateau.local"),
 		EmailVerified: true,
-		Profile: &userpb.UserProfile{
+		Profile: &identityv1.UserProfile{
 			Name:              new("Direct User"),
 			GivenName:         new("Direct"),
 			FamilyName:        new("User"),
@@ -598,7 +598,7 @@ func TestServiceTokenMiddlewareSingleflightCancelAndSecretRedaction(t *testing.T
 		})}
 
 		mw, cleanup, err := NewServiceTokenMiddleware(&oidcv1.OIDCClient{
-			Issuer:       new("https://iam.example.com"),
+			Issuer:       new("https://id.example.com"),
 			ClientId:     new("admin"),
 			ClientSecret: new(testClientSecret),
 			HttpTimeout:  durationpb.New(5 * time.Second),
@@ -652,7 +652,7 @@ func TestServiceTokenMiddlewareSingleflightCancelAndSecretRedaction(t *testing.T
 		return nil, errors.New("aborted")
 	})}
 	mwHang, cleanupHang, err := NewServiceTokenMiddleware(&oidcv1.OIDCClient{
-		Issuer:       new("https://iam.example.com"),
+		Issuer:       new("https://id.example.com"),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
 		HttpTimeout:  durationpb.New(5 * time.Second),
@@ -679,7 +679,7 @@ func TestServiceTokenMiddlewareSingleflightCancelAndSecretRedaction(t *testing.T
 		}, nil
 	})}
 	mwBad, cleanupBad, err := NewServiceTokenMiddleware(&oidcv1.OIDCClient{
-		Issuer:       new("https://iam.example.com"),
+		Issuer:       new("https://id.example.com"),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
 	}, WithHTTPClient(badClient))

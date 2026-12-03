@@ -138,11 +138,11 @@ func TestBackendRegistrationAndRealKgoClientEmit(t *testing.T) {
 	reqCtx, cancelReq := context.WithCancel(ctx)
 	ev := audit.NewEvent(
 		reqCtx,
-		audit.WithSource("//iam.service"),
-		audit.WithSubject("/plateau.iam.user.v1.UserService/DisableUser"),
+		audit.WithSource("//identity.service"),
+		audit.WithSubject("/plateau.identity.v1.UserService/DisableUser"),
 		audit.WithCategory(audit.CategoryResource),
 		audit.WithActor(security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"}),
-		audit.WithResource("iam.plateau.dev/User", "users/u-9"),
+		audit.WithResource("identity.plateau.dev/User", "users/u-9"),
 	)
 	if err := auditor.Emit(reqCtx, ev); err != nil {
 		t.Fatalf("Emit() error = %v", err)
@@ -317,9 +317,9 @@ func sampleEvent(t *testing.T) cloudevents.Event {
 	t.Helper()
 	ev := cloudevents.NewEvent()
 	ev.SetID("0196ed7a-0000-7000-8000-000000000001")
-	ev.SetSource("//iam.service")
+	ev.SetSource("//identity.service")
 	ev.SetType(audit.DefaultRPCEventType)
-	ev.SetSubject("/plateau.iam.user.v1.UserService/CreateUser")
+	ev.SetSubject("/plateau.identity.v1.UserService/CreateUser")
 	ev.SetTime(time.Date(2026, 11, 24, 8, 0, 0, 123456789, time.UTC))
 	ev.SetExtension(audit.ExtCategory, audit.CategoryResource)
 	ev.SetExtension(audit.ExtActorType, string(security.ActorTypeHuman))

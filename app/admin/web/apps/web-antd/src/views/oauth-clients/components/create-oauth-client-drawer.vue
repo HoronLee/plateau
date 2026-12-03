@@ -2,7 +2,7 @@
 import type {
   OAuthClient,
   TokenEndpointAuthMethod,
-} from '@plateau/api/plateau/iam/client/v1';
+} from '@plateau/api/plateau/identity/v1';
 
 import type {
   CreateOAuthClientFormValues,
@@ -505,7 +505,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
           <Textarea
             v-model:value="form.audiencesText"
             class="font-mono text-xs"
-            placeholder="每行填写一个允许签发的服务受众标识，例如：&#10;iam&#10;audit"
+            placeholder="每行填写一个允许签发的服务受众标识，例如：&#10;identity&#10;audit"
             :rows="2"
             :status="errors.audiencesText ? 'error' : undefined"
             @change="clearFieldError('audiencesText')"

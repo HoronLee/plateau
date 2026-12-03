@@ -7,7 +7,7 @@ import (
 	"strings"
 
 	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security/audit"
@@ -38,8 +38,8 @@ func (s *UserService) ListUsers(ctx context.Context, req *adminuserpb.ListUsersR
 	return resp, nil
 }
 
-func (s *UserService) GetUser(ctx context.Context, req *adminuserpb.GetUserRequest) (*userpb.User, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+func (s *UserService) GetUser(ctx context.Context, req *adminuserpb.GetUserRequest) (*identityv1.User, error) {
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -55,8 +55,8 @@ func (s *UserService) CreateUser(ctx context.Context, req *adminuserpb.CreateUse
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "user.email is required")
 	}
 	if candidateID := strings.TrimSpace(req.GetUserId()); candidateID != "" {
-		if candidateName, err := userpb.NewUserName(candidateID).Format(); err == nil {
-			audit.SetResource(ctx, userpb.UserResourceType, candidateName)
+		if candidateName, err := identityv1.NewUserName(candidateID).Format(); err == nil {
+			audit.SetResource(ctx, identityv1.UserResourceType, candidateName)
 		}
 	}
 	user, sent, err := s.uc.CreateUser(ctx, req)
@@ -70,7 +70,7 @@ func (s *UserService) CreateUser(ctx context.Context, req *adminuserpb.CreateUse
 }
 
 func (s *UserService) SendUserVerificationEmail(ctx context.Context, req *adminuserpb.SendUserVerificationEmailRequest) (*adminuserpb.SendUserVerificationEmailResponse, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -80,11 +80,11 @@ func (s *UserService) SendUserVerificationEmail(ctx context.Context, req *adminu
 	return &adminuserpb.SendUserVerificationEmailResponse{}, nil
 }
 
-func (s *UserService) UpdateUser(ctx context.Context, req *adminuserpb.UpdateUserRequest) (*userpb.User, error) {
+func (s *UserService) UpdateUser(ctx context.Context, req *adminuserpb.UpdateUserRequest) (*identityv1.User, error) {
 	if req.GetUser() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "user is required")
 	}
-	name, err := userpb.ParseUserName(req.GetUser().GetName())
+	name, err := identityv1.ParseUserName(req.GetUser().GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -96,7 +96,7 @@ func (s *UserService) UpdateUser(ctx context.Context, req *adminuserpb.UpdateUse
 }
 
 func (s *UserService) SetUserPassword(ctx context.Context, req *adminuserpb.SetUserPasswordRequest) (*adminuserpb.SetUserPasswordResponse, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -107,7 +107,7 @@ func (s *UserService) SetUserPassword(ctx context.Context, req *adminuserpb.SetU
 }
 
 func (s *UserService) RevokeUserSessions(ctx context.Context, req *adminuserpb.RevokeUserSessionsRequest) (*adminuserpb.RevokeUserSessionsResponse, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -117,8 +117,8 @@ func (s *UserService) RevokeUserSessions(ctx context.Context, req *adminuserpb.R
 	return &adminuserpb.RevokeUserSessionsResponse{}, nil
 }
 
-func (s *UserService) DisableUser(ctx context.Context, req *adminuserpb.DisableUserRequest) (*userpb.User, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+func (s *UserService) DisableUser(ctx context.Context, req *adminuserpb.DisableUserRequest) (*identityv1.User, error) {
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -129,8 +129,8 @@ func (s *UserService) DisableUser(ctx context.Context, req *adminuserpb.DisableU
 	return user, nil
 }
 
-func (s *UserService) EnableUser(ctx context.Context, req *adminuserpb.EnableUserRequest) (*userpb.User, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+func (s *UserService) EnableUser(ctx context.Context, req *adminuserpb.EnableUserRequest) (*identityv1.User, error) {
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -141,8 +141,8 @@ func (s *UserService) EnableUser(ctx context.Context, req *adminuserpb.EnableUse
 	return user, nil
 }
 
-func (s *UserService) DeleteUser(ctx context.Context, req *adminuserpb.DeleteUserRequest) (*userpb.User, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+func (s *UserService) DeleteUser(ctx context.Context, req *adminuserpb.DeleteUserRequest) (*identityv1.User, error) {
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -153,8 +153,8 @@ func (s *UserService) DeleteUser(ctx context.Context, req *adminuserpb.DeleteUse
 	return user, nil
 }
 
-func (s *UserService) UndeleteUser(ctx context.Context, req *adminuserpb.UndeleteUserRequest) (*userpb.User, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+func (s *UserService) UndeleteUser(ctx context.Context, req *adminuserpb.UndeleteUserRequest) (*identityv1.User, error) {
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -166,7 +166,7 @@ func (s *UserService) UndeleteUser(ctx context.Context, req *adminuserpb.Undelet
 }
 
 func (s *UserService) ExpungeUser(ctx context.Context, req *adminuserpb.ExpungeUserRequest) (*emptypb.Empty, error) {
-	name, err := userpb.ParseUserName(req.GetName())
+	name, err := identityv1.ParseUserName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -191,15 +191,15 @@ func userError(ctx context.Context, err error) error {
 				return adminuserpb.ErrorAdminUserErrorReasonTargetIsAdmin("cannot disable or delete an administrator account")
 			case errors.Is(err, biz.ErrInvalidUpdateMask):
 				return kerrors.BadRequest("INVALID_ARGUMENT", "update_mask must be non-empty and contain only editable profile fields")
-			case userpb.IsUserErrorReasonNotFound(err):
+			case identityv1.IsUserErrorReasonNotFound(err):
 				return adminuserpb.ErrorAdminUserErrorReasonUserNotFound("user not found")
-			case userpb.IsUserErrorReasonAlreadyExists(err):
+			case identityv1.IsUserErrorReasonAlreadyExists(err):
 				return adminuserpb.ErrorAdminUserErrorReasonUserAlreadyExists("user already exists or email is already registered")
-			case userpb.IsUserErrorReasonInvalidState(err):
+			case identityv1.IsUserErrorReasonInvalidState(err):
 				return adminuserpb.ErrorAdminUserErrorReasonInvalidState("user lifecycle state does not allow this operation")
-			case userpb.IsUserErrorReasonEtagMismatch(err):
+			case identityv1.IsUserErrorReasonEtagMismatch(err):
 				return adminuserpb.ErrorAdminUserErrorReasonEtagMismatch("user etag does not match")
-			case userpb.IsUserErrorReasonVerificationEmailFailed(err):
+			case identityv1.IsUserErrorReasonVerificationEmailFailed(err):
 				return adminuserpb.ErrorAdminUserErrorReasonVerificationEmailFailed("verification email delivery failed")
 			default:
 				return nil

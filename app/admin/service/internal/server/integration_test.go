@@ -30,16 +30,14 @@ import (
 
 	adminauthpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1"
 	adminclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1"
-	adminconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
 	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
-	iamclientpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
-	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/startup"
@@ -58,30 +56,30 @@ import (
 )
 
 const (
-	defaultIAMDSN     = "postgres://postgres:postgres@127.0.0.1:5432/iam?sslmode=disable"
-	defaultAdminDSN   = "postgres://postgres:postgres@127.0.0.1:5432/admin?sslmode=disable"
-	defaultFGAURL     = "http://127.0.0.1:18080"
-	defaultRedisAddr  = "127.0.0.1:6379"
-	defaultRedisPass  = "redis"
-	adminBootstrapEml = "admin@plateau.local"
-	adminNewPassword  = "AdminPermanentPass!2026"
-	oidcClientSecret  = "integration-admin-oidc-secret-32b"
-	oidcCookieSecret  = "integration-admin-cookie-secret-32b"
+	defaultIdentityDSN = "postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable"
+	defaultAdminDSN    = "postgres://postgres:postgres@127.0.0.1:5432/admin?sslmode=disable"
+	defaultFGAURL      = "http://127.0.0.1:18080"
+	defaultRedisAddr   = "127.0.0.1:6379"
+	defaultRedisPass   = "redis"
+	adminBootstrapEml  = "admin@plateau.local"
+	adminNewPassword   = "AdminPermanentPass!2026"
+	oidcClientSecret   = "integration-admin-oidc-secret-32b"
+	oidcCookieSecret   = "integration-admin-cookie-secret-32b"
 )
 
-func buildIAMBinary(t *testing.T) string {
+func buildIdentityBinary(t *testing.T) string {
 	t.Helper()
-	binPath := filepath.Join(t.TempDir(), "iam-server")
+	binPath := filepath.Join(t.TempDir(), "identity-server")
 	repoRoot, err := filepath.Abs("../../../../..")
 	if err != nil {
 		t.Fatal(err)
 	}
-	cmd := exec.Command("go", "build", "-o", binPath, "./app/iam/service/cmd/server")
+	cmd := exec.Command("go", "build", "-o", binPath, "./app/identity/service/cmd/server")
 	cmd.Dir = repoRoot
 	cmd.Env = append(os.Environ(), "CC=/usr/bin/clang")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
-		t.Fatalf("build iam server binary: %v\n%s", err, string(out))
+		t.Fatalf("build identity server binary: %v\n%s", err, string(out))
 	}
 	return binPath
 }
@@ -321,14 +319,14 @@ func createTempOpenFGAStore(t *testing.T) (string, string, string, *fgaclient.Op
 		t.Fatal(err)
 	}
 
-	// Pre-seed IAM service tuples for service:admin (design.md §6.2.3).
-	// Human admin tuple user:<id> admin admin:global is intentionally NOT pre-seeded so SeedInitializer is proven!
+	// Pre-seed platform service tuples for service:admin.
+	// Human admin tuple user:<id> super_admin platform:default is intentionally NOT pre-seeded so SeedInitializer is proven!
 	if _, err := sdk.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
 		Writes: []fgaclient.ClientTupleKey{
-			{User: "service:admin", Relation: "manage_users", Object: "iam:global"},
-			{User: "service:admin", Relation: "expunge_users", Object: "iam:global"},
-			{User: "service:admin", Relation: "manage_clients", Object: "iam:global"},
-			{User: "service:admin", Relation: "manage_idps", Object: "iam:global"},
+			{User: "service:admin", Relation: "service_manage_users", Object: "platform:default"},
+			{User: "service:admin", Relation: "service_expunge_users", Object: "platform:default"},
+			{User: "service:admin", Relation: "service_manage_clients", Object: "platform:default"},
+			{User: "service:admin", Relation: "service_manage_idps", Object: "platform:default"},
 		},
 	}).Execute(); err != nil {
 		t.Fatalf("seed service:admin tuples: %v", err)
@@ -337,12 +335,12 @@ func createTempOpenFGAStore(t *testing.T) (string, string, string, *fgaclient.Op
 	return fgaURL, storeID, modelID, sdk
 }
 
-func startRealIAMProcess(
+func startRealIdentityProcess(
 	t *testing.T,
-	iamBin string,
-	iamHTTPAddr string,
-	iamGRPCAddr string,
-	iamDSN string,
+	identityBin string,
+	identityHTTPAddr string,
+	identityGRPCAddr string,
+	identityDSN string,
 	fgaURL, storeID, modelID string,
 	smtpAddr string,
 	adminCallbackURI string,
@@ -375,7 +373,7 @@ func startRealIAMProcess(
 	if err != nil {
 		t.Fatal(err)
 	}
-	iamOrigin := "http://" + iamHTTPAddr
+	identityOrigin := "http://" + identityHTTPAddr
 
 	files := map[string]string{
 		"bootstrap.yaml": fmt.Sprintf(`server:
@@ -392,7 +390,7 @@ data:
     driver: postgresql
     source: %q
 app:
-  name: iam.service
+  name: identity.service
   version: dev
   env: test
   external_url: %q
@@ -401,8 +399,8 @@ obs:
     level: LOG_LEVEL_UNSPECIFIED
     backends:
       - stdout: {}
-`, iamHTTPAddr, iamGRPCAddr, iamDSN, iamOrigin),
-		"iam.yaml": fmt.Sprintf("iam:\n  bootstrap_user_email: %q\n", adminBootstrapEml),
+`, identityHTTPAddr, identityGRPCAddr, identityDSN, identityOrigin),
+		"identity.yaml": fmt.Sprintf("identity:\n  bootstrap_user_email: %q\n", adminBootstrapEml),
 		"oidc.yaml": fmt.Sprintf(`oidc:
   issuer: %q
   signing_key_path: %q
@@ -415,12 +413,12 @@ obs:
       allowed_scopes: [openid, profile, email]
       trusted: true
       allowed_grant_types: [authorization_code, client_credentials]
-      audiences: [iam, audit]
-`, iamOrigin, signingPath, cryptoPath, oidcClientSecret, adminCallbackURI),
+      audiences: [identity, audit]
+`, identityOrigin, signingPath, cryptoPath, oidcClientSecret, adminCallbackURI),
 		"openfga.yaml": fmt.Sprintf("open_fga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
-		"session.yaml": "session:\n  lifetime: 86400s\n  idle_timeout: 3600s\n  cookie:\n    name: iam_session\n    secure: false\n",
+		"session.yaml": "session:\n  lifetime: 86400s\n  idle_timeout: 3600s\n  cookie:\n    name: identity_session\n    secure: false\n",
 		"redis.yaml":   fmt.Sprintf("redis:\n  network: tcp\n  addr: %q\n  password: %q\n  db: 0\n", defaultRedisAddr, defaultRedisPass),
-		"cap.yaml":     fmt.Sprintf("cap:\n  signing_secret: %q\n  redis_key_prefix: %q\n", "iam-test-cap-secret-at-least-32-bytes", "it_"+uuid.NewString()+":"),
+		"cap.yaml":     fmt.Sprintf("cap:\n  signing_secret: %q\n  redis_key_prefix: %q\n", "identity-test-cap-secret-at-least-32-bytes", "it_"+uuid.NewString()+":"),
 		"mail.yaml": fmt.Sprintf(`mail:
   smtp:
     host: %q
@@ -429,7 +427,7 @@ obs:
     send_timeout: 5s
   from:
     address: "no-reply@plateau.local"
-    name: "Plateau IAM"
+    name: "Plateau Account Center"
 `, smtpHost, smtpPort),
 	}
 	for name, content := range files {
@@ -439,11 +437,11 @@ obs:
 	}
 
 	var logs syncBuffer
-	cmd := exec.Command(iamBin, "-conf", confDir)
+	cmd := exec.Command(identityBin, "-conf", confDir)
 	cmd.Stdout = &logs
 	cmd.Stderr = &logs
 	if err := cmd.Start(); err != nil {
-		t.Fatalf("start iam-server: %v", err)
+		t.Fatalf("start identity-server: %v", err)
 	}
 	t.Cleanup(func() {
 		if cmd.Process != nil {
@@ -462,7 +460,7 @@ obs:
 		}
 	})
 
-	// Wait for IAM discovery endpoint & extract initial_password emitted once at bootstrap.
+	// Wait for Identity discovery endpoint & extract initial_password emitted once at bootstrap.
 	initPassRe := regexp.MustCompile(`initial_password[=:"\s]+([A-Za-z0-9_-]{16,})`)
 	deadline := time.Now().Add(15 * time.Second)
 	var initialPassword string
@@ -472,19 +470,19 @@ obs:
 				initialPassword = m[1]
 			}
 		}
-		res, err := http.Get(iamOrigin + "/.well-known/openid-configuration")
+		res, err := http.Get(identityOrigin + "/.well-known/openid-configuration")
 		if err == nil {
 			_ = res.Body.Close()
 			if res.StatusCode == http.StatusOK && initialPassword != "" {
-				if grpcConn, dialErr := net.DialTimeout("tcp", iamGRPCAddr, 100*time.Millisecond); dialErr == nil {
+				if grpcConn, dialErr := net.DialTimeout("tcp", identityGRPCAddr, 100*time.Millisecond); dialErr == nil {
 					_ = grpcConn.Close()
-					return iamOrigin, initialPassword
+					return identityOrigin, initialPassword
 				}
 			}
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Fatalf("IAM server did not become ready in time; logs:\n%s", logs.String())
+	t.Fatalf("Identity server did not become ready in time; logs:\n%s", logs.String())
 	return "", ""
 }
 
@@ -501,8 +499,8 @@ func buildAdminInstance(
 	t *testing.T,
 	adminDB *sql.DB,
 	adminDataCfg *corepb.Data,
-	iamOrigin string,
-	iamGRPCAddr string,
+	identityOrigin string,
+	identityGRPCAddr string,
 	clientSecret string,
 	fgaURL, storeID, modelID string,
 	existingListener *httptest.Server,
@@ -522,11 +520,11 @@ func buildAdminInstance(
 	dialCfg.Client = &corepb.Data_Client{
 		Services: []*corepb.Data_Client_Service{
 			{
-				Name: "iam.service",
+				Name: "identity.service",
 				Endpoints: []*corepb.Data_Client_Endpoint{
 					{
 						Protocol: "grpc",
-						Endpoint: iamGRPCAddr,
+						Endpoint: identityGRPCAddr,
 						Timeout:  durationpb.New(5 * time.Second),
 					},
 				},
@@ -568,7 +566,7 @@ func buildAdminInstance(
 	t.Cleanup(closeSession)
 
 	oidcCfg := &oidcpb.OIDCClient{
-		Issuer:       proto.String(iamOrigin),
+		Issuer:       proto.String(identityOrigin),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String(clientSecret),
 		RedirectUri:  adminOrigin + "/v1/admin/auth/callback",
@@ -591,23 +589,22 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = openfgapb.OpenFGA{}
 
 	d, err := data.NewData(dialer, entClient, fgaClient)
 	if err != nil {
 		t.Fatal(err)
 	}
-	iamRepo, err := data.NewIAMUserRepo(d)
+	identityUserRepo, err := data.NewIdentityUserRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	iamClientRepo, err := data.NewIAMOAuthClientRepo(d)
+	identityClientRepo, err := data.NewIdentityOAuthClientRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	iamIdpRepo, err := data.NewIAMIdentityProviderRepo(d)
+	identityIdpRepo, err := data.NewIdentityProviderRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -628,15 +625,15 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	userUC, err := biz.NewUserUsecase(iamRepo, authorizer, logger)
+	userUC, err := biz.NewUserUsecase(identityUserRepo, authorizer, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	oauthClientUC, err := biz.NewOAuthClientUsecase(iamClientRepo)
+	oauthClientUC, err := biz.NewOAuthClientUsecase(identityClientRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	idpUC, err := biz.NewIdentityProviderUsecase(iamIdpRepo)
+	idpUC, err := biz.NewIdentityProviderUsecase(identityIdpRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -644,9 +641,9 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedInit, err := biz.NewSeedInitializer(&adminconfpb.Admin{
+	seedInit, err := biz.NewSeedInitializer(&adminconf.Admin{
 		BootstrapAdminEmail: proto.String(adminBootstrapEml),
-	}, iamRepo, seedRepo, logger)
+	}, identityUserRepo, seedRepo, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -679,7 +676,7 @@ func buildAdminInstance(
 		t.Fatal(err)
 	}
 	auditor := audit.Noop()
-	mcpSrv := mustNewTestMCPServer(t, iamOrigin, adminOrigin, nil, auditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
+	mcpSrv := mustNewTestMCPServer(t, identityOrigin, adminOrigin, nil, auditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
 
 	httpServer, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
@@ -759,11 +756,11 @@ func cookieByName(cookies []*http.Cookie, name string) *http.Cookie {
 	return nil
 }
 
-func performIAMAuthFlowLogin(t *testing.T, iamOrigin, email, password, newPassword string) *http.Cookie {
+func performIdentityAuthFlowLogin(t *testing.T, identityOrigin, email, password, newPassword string) *http.Cookie {
 	t.Helper()
-	createRes, createRaw := doJSON(t, http.MethodPost, iamOrigin+"/v1/iam/authn/flows", iamOrigin, "{}")
+	createRes, createRaw := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/authn/flows", identityOrigin, "{}")
 	if createRes.StatusCode != http.StatusOK {
-		t.Fatalf("IAM CreateAuthFlow status=%d body=%s", createRes.StatusCode, string(createRaw))
+		t.Fatalf("Identity CreateAuthFlow status=%d body=%s", createRes.StatusCode, string(createRaw))
 	}
 	var createPayload struct {
 		Flow struct {
@@ -771,55 +768,55 @@ func performIAMAuthFlowLogin(t *testing.T, iamOrigin, email, password, newPasswo
 		} `json:"flow"`
 	}
 	if err := json.Unmarshal(createRaw, &createPayload); err != nil || createPayload.Flow.FlowID == "" {
-		t.Fatalf("IAM CreateAuthFlow decode err=%v body=%s", err, string(createRaw))
+		t.Fatalf("Identity CreateAuthFlow decode err=%v body=%s", err, string(createRaw))
 	}
 	flowID := createPayload.Flow.FlowID
-	ownerCookie := cookieByName(createRes.Cookies(), "iam_session")
+	ownerCookie := cookieByName(createRes.Cookies(), "identity_session")
 	if ownerCookie == nil || ownerCookie.Value == "" {
-		t.Fatal("expected iam_session owner cookie from CreateAuthFlow")
+		t.Fatal("expected identity_session owner cookie from CreateAuthFlow")
 	}
 
 	submitRes, submitRaw := doJSON(
 		t,
 		http.MethodPost,
-		iamOrigin+"/v1/iam/authn/flows/"+flowID+":submitPassword",
-		iamOrigin,
+		identityOrigin+"/v1/identity/authn/flows/"+flowID+":submitPassword",
+		identityOrigin,
 		fmt.Sprintf(`{"email":%q,"password":%q}`, email, password),
 		ownerCookie,
 	)
 	if submitRes.StatusCode != http.StatusOK {
-		t.Fatalf("IAM SubmitPassword(%s) status=%d body=%s", email, submitRes.StatusCode, string(submitRaw))
+		t.Fatalf("Identity SubmitPassword(%s) status=%d body=%s", email, submitRes.StatusCode, string(submitRaw))
 	}
 	if newPassword == "" {
-		loginCookie := cookieByName(submitRes.Cookies(), "iam_session")
+		loginCookie := cookieByName(submitRes.Cookies(), "identity_session")
 		if loginCookie == nil || loginCookie.Value == "" {
-			t.Fatalf("expected rotated iam_session cookie after SubmitPassword(%s)", email)
+			t.Fatalf("expected rotated identity_session cookie after SubmitPassword(%s)", email)
 		}
 		return loginCookie
 	}
 
-	if updated := cookieByName(submitRes.Cookies(), "iam_session"); updated != nil && updated.Value != "" {
+	if updated := cookieByName(submitRes.Cookies(), "identity_session"); updated != nil && updated.Value != "" {
 		ownerCookie = updated
 	}
 	completeRes, completeRaw := doJSON(
 		t,
 		http.MethodPost,
-		iamOrigin+"/v1/iam/authn/flows/"+flowID+":completeUpdatePassword",
-		iamOrigin,
+		identityOrigin+"/v1/identity/authn/flows/"+flowID+":completeUpdatePassword",
+		identityOrigin,
 		fmt.Sprintf(`{"newPassword":%q}`, newPassword),
 		ownerCookie,
 	)
 	if completeRes.StatusCode != http.StatusOK {
-		t.Fatalf("IAM CompleteUpdatePassword(%s) status=%d body=%s", email, completeRes.StatusCode, string(completeRaw))
+		t.Fatalf("Identity CompleteUpdatePassword(%s) status=%d body=%s", email, completeRes.StatusCode, string(completeRaw))
 	}
-	loginCookie := cookieByName(completeRes.Cookies(), "iam_session")
+	loginCookie := cookieByName(completeRes.Cookies(), "identity_session")
 	if loginCookie == nil || loginCookie.Value == "" {
-		t.Fatalf("expected rotated iam_session cookie after CompleteUpdatePassword(%s)", email)
+		t.Fatalf("expected rotated identity_session cookie after CompleteUpdatePassword(%s)", email)
 	}
 	return loginCookie
 }
 
-func performBrowserOIDCLogin(t *testing.T, adminOrigin, iamOrigin, returnTo string, iamSession *http.Cookie, preAdminCookie *http.Cookie) (*http.Response, []*http.Cookie) {
+func performBrowserOIDCLogin(t *testing.T, adminOrigin, identityOrigin, returnTo string, identitySession *http.Cookie, preAdminCookie *http.Cookie) (*http.Response, []*http.Cookie) {
 	t.Helper()
 	noRedirect := &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -852,10 +849,10 @@ func performBrowserOIDCLogin(t *testing.T, adminOrigin, iamOrigin, returnTo stri
 		t.Fatalf("authorize redirect missing PKCE/nonce/state: %s", authURL.String())
 	}
 
-	// Step 2: GET IAM /authorize with IAM browser session cookie.
+	// Step 2: GET Identity /authorize with Identity browser session cookie.
 	req2, _ := http.NewRequest(http.MethodGet, authURL.String(), nil)
-	if iamSession != nil {
-		req2.AddCookie(iamSession)
+	if identitySession != nil {
+		req2.AddCookie(identitySession)
 	}
 	res2, err := noRedirect.Do(req2)
 	if err != nil {
@@ -863,17 +860,17 @@ func performBrowserOIDCLogin(t *testing.T, adminOrigin, iamOrigin, returnTo stri
 	}
 	_ = res2.Body.Close()
 	if res2.StatusCode != http.StatusFound {
-		t.Fatalf("IAM /authorize status = %d, want 302", res2.StatusCode)
+		t.Fatalf("Identity /authorize status = %d, want 302", res2.StatusCode)
 	}
-	iamCallbackLoc := res2.Header.Get("Location")
-	if strings.HasPrefix(iamCallbackLoc, "/") {
-		iamCallbackLoc = iamOrigin + iamCallbackLoc
+	identityCallbackLoc := res2.Header.Get("Location")
+	if strings.HasPrefix(identityCallbackLoc, "/") {
+		identityCallbackLoc = identityOrigin + identityCallbackLoc
 	}
 
-	// Step 3: GET IAM /authorize/callback with IAM browser session cookie.
-	req3, _ := http.NewRequest(http.MethodGet, iamCallbackLoc, nil)
-	if iamSession != nil {
-		req3.AddCookie(iamSession)
+	// Step 3: GET Identity /authorize/callback with Identity browser session cookie.
+	req3, _ := http.NewRequest(http.MethodGet, identityCallbackLoc, nil)
+	if identitySession != nil {
+		req3.AddCookie(identitySession)
 	}
 	res3, err := noRedirect.Do(req3)
 	if err != nil {
@@ -881,7 +878,7 @@ func performBrowserOIDCLogin(t *testing.T, adminOrigin, iamOrigin, returnTo stri
 	}
 	_ = res3.Body.Close()
 	if res3.StatusCode != http.StatusFound {
-		t.Fatalf("IAM /authorize/callback status = %d, want 302 (loc=%s)", res3.StatusCode, iamCallbackLoc)
+		t.Fatalf("Identity /authorize/callback status = %d, want 302 (loc=%s)", res3.StatusCode, identityCallbackLoc)
 	}
 	adminCallbackLoc := res3.Header.Get("Location")
 	if !strings.HasPrefix(adminCallbackLoc, adminOrigin+"/v1/admin/auth/callback") {
@@ -920,16 +917,16 @@ func assertErrorReason(t *testing.T, status int, raw []byte, wantStatus int, wan
 }
 
 func TestAdminEndToEndIntegration(t *testing.T) {
-	iamDSN := prepareIsolatedSchema(t, "IAM_TEST_POSTGRES_DSN", defaultIAMDSN, "iam_e2e")
+	identityDSN := prepareIsolatedSchema(t, "IDENTITY_TEST_POSTGRES_DSN", defaultIdentityDSN, "identity_e2e")
 	adminDSN := prepareIsolatedSchema(t, "ADMIN_TEST_POSTGRES_DSN", defaultAdminDSN, "admin_e2e")
 	fgaURL, storeID, modelID, fgaSDK := createTempOpenFGAStore(t)
 	smtp := startMockSMTPServer(t)
 
-	iamBin := buildIAMBinary(t)
+	identityBin := buildIdentityBinary(t)
 
-	iamHTTPAddr := reserveTCPAddr(t)
-	iamGRPCAddr := reserveTCPAddr(t)
-	iamOrigin := "http://" + iamHTTPAddr
+	identityHTTPAddr := reserveTCPAddr(t)
+	identityGRPCAddr := reserveTCPAddr(t)
+	identityOrigin := "http://" + identityHTTPAddr
 
 	adminUnstarted := httptest.NewUnstartedServer(nil)
 	t.Cleanup(adminUnstarted.Close)
@@ -942,43 +939,43 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 	t.Cleanup(closeAdminDB)
 
-	// Verify Fail-Fast startup checks when IAM is not yet reachable.
+	// Verify Fail-Fast startup checks when Identity is not yet reachable.
 	if _, rpErr := securityoidc.NewRelyingParty(t.Context(), &oidcpb.OIDCClient{
-		Issuer:       proto.String(iamOrigin),
+		Issuer:       proto.String(identityOrigin),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String(oidcClientSecret),
 		RedirectUri:  adminOrigin + "/v1/admin/auth/callback",
 		CookieSecret: oidcCookieSecret,
 		HttpTimeout:  durationpb.New(500 * time.Millisecond),
 	}); rpErr == nil {
-		t.Fatal("expected NewRelyingParty to fail fast while IAM is unreachable")
+		t.Fatal("expected NewRelyingParty to fail fast while Identity is unreachable")
 	}
 	if _, _, jwtErr := authnjwt.NewDefault(&jwtconfpb.JwtAuthnConfig{
-		Issuer:   iamOrigin,
+		Issuer:   identityOrigin,
 		Audience: adminOrigin + "/mcp",
-		Jwks:     &jwtkeypb.JWKS{Uri: iamOrigin + "/keys"},
+		Jwks:     &jwtkeypb.JWKS{Uri: identityOrigin + "/keys"},
 	}); jwtErr == nil {
-		t.Fatal("expected jwt.NewDefault to fail fast while IAM is unreachable")
+		t.Fatal("expected jwt.NewDefault to fail fast while Identity is unreachable")
 	}
 
-	// Start the real IAM server process before booting Admin (matching orchestration depends_on).
-	_, initialPassword := startRealIAMProcess(
+	// Start the real Identity server process before booting Admin (matching orchestration depends_on).
+	_, initialPassword := startRealIdentityProcess(
 		t,
-		iamBin,
-		iamHTTPAddr,
-		iamGRPCAddr,
-		iamDSN,
+		identityBin,
+		identityHTTPAddr,
+		identityGRPCAddr,
+		identityDSN,
 		fgaURL, storeID, modelID,
 		smtp.addr,
 		adminOrigin+"/v1/admin/auth/callback",
 	)
 
-	adminApp := buildAdminInstance(t, adminDB, adminDataCfg, iamOrigin, iamGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, adminUnstarted)
+	adminApp := buildAdminInstance(t, adminDB, adminDataCfg, identityOrigin, identityGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, adminUnstarted)
 	if err := adminApp.init.Initialize(t.Context()); err != nil {
-		t.Fatalf("startup Initialize failed after IAM became healthy: %v", err)
+		t.Fatalf("startup Initialize failed after Identity became healthy: %v", err)
 	}
 	if !adminApp.seed.Seeded() {
-		t.Fatal("expected seed.Seeded() == true after startup Ensure-Seed against healthy IAM")
+		t.Fatal("expected seed.Seeded() == true after startup Ensure-Seed against healthy Identity")
 	}
 
 	// Unauthenticated Admin requests must return 401 SECURITY_ERROR_REASON_UNAUTHENTICATED.
@@ -987,7 +984,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	res, raw = doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/users", adminOrigin, "")
 	assertErrorReason(t, res.StatusCode, raw, http.StatusUnauthorized, "SECURITY_ERROR_REASON_UNAUTHENTICATED")
 
-	// Verify OIDC user cancellation end-to-end: Admin /login -> IAM /authorize -> /authorize/callback -> CreateAuthFlow -> CancelAuthFlow -> Admin /callback -> ?error=login_cancelled.
+	// Verify OIDC user cancellation end-to-end: Admin /login -> Identity /authorize -> /authorize/callback -> CreateAuthFlow -> CancelAuthFlow -> Admin /callback -> ?error=login_cancelled.
 	{
 		noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
 		startRes, err := noRedir.Get(adminOrigin + "/v1/admin/auth/login")
@@ -1003,19 +1000,19 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		_ = authRes.Body.Close()
 		cbLoc := authRes.Header.Get("Location")
 		if strings.HasPrefix(cbLoc, "/") {
-			cbLoc = iamOrigin + cbLoc
+			cbLoc = identityOrigin + cbLoc
 		}
-		iamLoginRedir, err := noRedir.Get(cbLoc)
+		identityLoginRedir, err := noRedir.Get(cbLoc)
 		if err != nil {
 			t.Fatal(err)
 		}
-		_ = iamLoginRedir.Body.Close()
-		loginRedirectURL, err := url.Parse(iamLoginRedir.Header.Get("Location"))
+		_ = identityLoginRedir.Body.Close()
+		loginRedirectURL, err := url.Parse(identityLoginRedir.Header.Get("Location"))
 		if err != nil {
 			t.Fatal(err)
 		}
 		oidcReqID := loginRedirectURL.Query().Get("request_id")
-		cFlowRes, cFlowRaw := doJSON(t, http.MethodPost, iamOrigin+"/v1/iam/authn/flows", iamOrigin, fmt.Sprintf(`{"oidcRequestId":%q}`, oidcReqID))
+		cFlowRes, cFlowRaw := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/authn/flows", identityOrigin, fmt.Sprintf(`{"oidcRequestId":%q}`, oidcReqID))
 		if cFlowRes.StatusCode != http.StatusOK {
 			t.Fatalf("CreateAuthFlow(cancel) status=%d body=%s", cFlowRes.StatusCode, string(cFlowRaw))
 		}
@@ -1027,8 +1024,8 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		if err := json.Unmarshal(cFlowRaw, &cFlowPayload); err != nil {
 			t.Fatal(err)
 		}
-		cOwnerCookie := cookieByName(cFlowRes.Cookies(), "iam_session")
-		cancelRes, cancelRaw := doJSON(t, http.MethodPost, iamOrigin+"/v1/iam/authn/flows/"+cFlowPayload.Flow.FlowID+":cancel", iamOrigin, "{}", cOwnerCookie)
+		cOwnerCookie := cookieByName(cFlowRes.Cookies(), "identity_session")
+		cancelRes, cancelRaw := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/authn/flows/"+cFlowPayload.Flow.FlowID+":cancel", identityOrigin, "{}", cOwnerCookie)
 		if cancelRes.StatusCode != http.StatusOK {
 			t.Fatalf("CancelAuthFlow status=%d body=%s", cancelRes.StatusCode, string(cancelRaw))
 		}
@@ -1050,12 +1047,12 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		}
 	}
 
-	// Complete initial password update via IAM Auth Flow for bootstrap user to obtain IAM browser session.
-	adminIAMCookie := performIAMAuthFlowLogin(t, iamOrigin, adminBootstrapEml, initialPassword, adminNewPassword)
+	// Complete initial password update via Identity Auth Flow for bootstrap user to obtain Identity browser session.
+	adminIdentityCookie := performIdentityAuthFlowLogin(t, identityOrigin, adminBootstrapEml, initialPassword, adminNewPassword)
 
 	// AC-B1: Perform full browser OIDC Authorization Code + PKCE S256 + state + nonce login.
-	// Callback lazily seeds user:<adminID> admin admin:global and creates Admin's local SCS session.
-	cbRes, cbCookies := performBrowserOIDCLogin(t, adminOrigin, iamOrigin, "/users?tab=all", adminIAMCookie, nil)
+	// Callback lazily seeds user:<adminID> super_admin platform:default and creates Admin's local SCS session.
+	cbRes, cbCookies := performBrowserOIDCLogin(t, adminOrigin, identityOrigin, "/users?tab=all", adminIdentityCookie, nil)
 	if cbRes.StatusCode != http.StatusFound || cbRes.Header.Get("Location") != "/users?tab=all" {
 		t.Fatalf("Admin OIDC callback status=%d loc=%q, want 302 /users?tab=all\nadmin logs:\n%s", cbRes.StatusCode, cbRes.Header.Get("Location"), adminApp.logs.String())
 	}
@@ -1071,7 +1068,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatalf("handshake cookie was not deleted on callback: %+v", cbCookies)
 	}
 
-	// Verify GetSession returns plateau.iam.user.v1.User & BatchCheck permissions ["access", "manage_users", "expunge_users"].
+	// Verify GetSession returns plateau.identity.v1.User & BatchCheck permissions ["access_admin", ...].
 	sessRes, sessRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", adminCookie)
 	if sessRes.StatusCode != http.StatusOK {
 		t.Fatalf("GetSession status=%d body=%s", sessRes.StatusCode, string(sessRaw))
@@ -1084,44 +1081,44 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if adminUserID == "" || sessionPayload.GetUser().GetName() != "users/"+adminUserID || sessionPayload.GetUser().GetEmail() != adminBootstrapEml || !sessionPayload.GetUser().GetEmailVerified() {
 		t.Fatalf("unexpected GetSession user: %+v", sessionPayload.GetUser())
 	}
-	wantPerms := []string{"access", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit"}
+	wantPerms := []string{"access_admin", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit"}
 	if !slices.Equal(sessionPayload.GetPermissions(), wantPerms) {
 		t.Fatalf("GetSession permissions = %v, want %v", sessionPayload.GetPermissions(), wantPerms)
 	}
 
 	// AC-B1 / B2: Ensure-Seed must be non-destructive (existing other admin tuples remain untouched).
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{{User: "user:preserved-admin", Relation: "admin", Object: "admin:global"}},
+		Writes: []fgaclient.ClientTupleKey{{User: "user:preserved-admin", Relation: "super_admin", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	secondAdmin := buildAdminInstance(t, adminDB, adminDataCfg, iamOrigin, iamGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, nil)
+	secondAdmin := buildAdminInstance(t, adminDB, adminDataCfg, identityOrigin, identityGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, nil)
 	if err := secondAdmin.seed.Ensure(t.Context()); err != nil {
 		t.Fatalf("re-run Ensure seed failed: %v", err)
 	}
 	preservedCheck, err := fgaSDK.Check(t.Context()).Body(fgaclient.ClientCheckRequest{
-		User: "user:preserved-admin", Relation: "admin", Object: "admin:global",
+		User: "user:preserved-admin", Relation: "super_admin", Object: "platform:default",
 	}).Execute()
 	if err != nil || !preservedCheck.GetAllowed() {
 		t.Fatalf("Ensure-Seed clobbered existing tuple: allowed=%v err=%v", preservedCheck.GetAllowed(), err)
 	}
 
-	// AC-B2: IAM logout does NOT invalidate Admin's local session!
-	iamLogoutRes, _ := doJSON(t, http.MethodPost, iamOrigin+"/v1/iam/sessions/current:logout", iamOrigin, "{}", adminIAMCookie)
-	if iamLogoutRes.StatusCode != http.StatusOK {
-		t.Fatalf("IAM logout status = %d", iamLogoutRes.StatusCode)
+	// AC-B2: Identity logout does NOT invalidate Admin's local session!
+	identityLogoutRes, _ := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/sessions/current:logout", identityOrigin, "{}", adminIdentityCookie)
+	if identityLogoutRes.StatusCode != http.StatusOK {
+		t.Fatalf("Identity logout status = %d", identityLogoutRes.StatusCode)
 	}
-	iamProfAfterLogout, _ := doJSON(t, http.MethodGet, iamOrigin+"/v1/iam/account/profile", iamOrigin, "", adminIAMCookie)
-	if iamProfAfterLogout.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected IAM session to be 401 after IAM logout, got %d", iamProfAfterLogout.StatusCode)
+	identityProfAfterLogout, _ := doJSON(t, http.MethodGet, identityOrigin+"/v1/identity/account/profile", identityOrigin, "", adminIdentityCookie)
+	if identityProfAfterLogout.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("expected Identity session to be 401 after Identity logout, got %d", identityProfAfterLogout.StatusCode)
 	}
 	sessStillOK, _ := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", adminCookie)
 	if sessStillOK.StatusCode != http.StatusOK {
-		t.Fatalf("Admin session was broken by IAM logout: status=%d", sessStillOK.StatusCode)
+		t.Fatalf("Admin session was broken by Identity logout: status=%d", sessStillOK.StatusCode)
 	}
 
-	// Re-login on IAM, then test Admin Logout: destroys ONLY Admin session while IAM session stays valid!
-	adminIAMCookie = performIAMAuthFlowLogin(t, iamOrigin, adminBootstrapEml, adminNewPassword, "")
+	// Re-login on Identity, then test Admin Logout: destroys ONLY Admin session while Identity session stays valid!
+	adminIdentityCookie = performIdentityAuthFlowLogin(t, identityOrigin, adminBootstrapEml, adminNewPassword, "")
 
 	// Cross-origin or non-JSON POST to /v1/admin/auth/logout is blocked by session.NewFilter (403 / 415).
 	badOriginReq, _ := http.NewRequest(http.MethodPost, adminOrigin+"/v1/admin/auth/logout", strings.NewReader("{}"))
@@ -1145,13 +1142,13 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if afterAdminLogout.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("old Admin cookie still accepted after Logout: status=%d", afterAdminLogout.StatusCode)
 	}
-	iamProfStillOK, _ := doJSON(t, http.MethodGet, iamOrigin+"/v1/iam/account/profile", iamOrigin, "", adminIAMCookie)
-	if iamProfStillOK.StatusCode != http.StatusOK {
-		t.Fatalf("Admin logout unexpectedly revoked IAM session: status=%d", iamProfStillOK.StatusCode)
+	identityProfStillOK, _ := doJSON(t, http.MethodGet, identityOrigin+"/v1/identity/account/profile", identityOrigin, "", adminIdentityCookie)
+	if identityProfStillOK.StatusCode != http.StatusOK {
+		t.Fatalf("Admin logout unexpectedly revoked Identity session: status=%d", identityProfStillOK.StatusCode)
 	}
 
 	// Log back into Admin for subsequent management tests.
-	cbRes2, cbCookies2 := performBrowserOIDCLogin(t, adminOrigin, iamOrigin, "/", adminIAMCookie, nil)
+	cbRes2, cbCookies2 := performBrowserOIDCLogin(t, adminOrigin, identityOrigin, "/", adminIdentityCookie, nil)
 	if cbRes2.StatusCode != http.StatusFound {
 		t.Fatalf("Admin OIDC relogin status = %d", cbRes2.StatusCode)
 	}
@@ -1178,14 +1175,14 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	bobUserID := createdBob.GetUser().GetUserId()
 	bobVerifyToken := smtp.latestVerifyToken(t)
 
-	// Activate Bob on IAM and confirm an ordinary IAM user is rejected at Admin OIDC callback (AC-B1).
-	verifyBobRes, verifyBobRaw := doJSON(t, http.MethodPost, iamOrigin+"/v1/iam/account/verify-email", iamOrigin, fmt.Sprintf(`{"token":%q}`, bobVerifyToken))
+	// Activate Bob on Identity and confirm an ordinary user is rejected at Admin OIDC callback (AC-B1).
+	verifyBobRes, verifyBobRaw := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/account/verify-email", identityOrigin, fmt.Sprintf(`{"token":%q}`, bobVerifyToken))
 	if verifyBobRes.StatusCode != http.StatusOK {
-		t.Fatalf("IAM VerifyEmail(bob) status=%d body=%s", verifyBobRes.StatusCode, string(verifyBobRaw))
+		t.Fatalf("Identity VerifyEmail(bob) status=%d body=%s", verifyBobRes.StatusCode, string(verifyBobRaw))
 	}
-	bobIAMCookie := performIAMAuthFlowLogin(t, iamOrigin, "bob@example.com", bobInitialPass, "")
+	bobIdentityCookie := performIdentityAuthFlowLogin(t, identityOrigin, "bob@example.com", bobInitialPass, "")
 
-	bobCBRes, bobCBCookies := performBrowserOIDCLogin(t, adminOrigin, iamOrigin, "/", bobIAMCookie, nil)
+	bobCBRes, bobCBCookies := performBrowserOIDCLogin(t, adminOrigin, identityOrigin, "/", bobIdentityCookie, nil)
 	if bobCBRes.StatusCode != http.StatusFound || bobCBRes.Header.Get("Location") != "/auth/login?error=access_denied" {
 		t.Fatalf("unauthorized user callback status=%d loc=%q, want 302 /auth/login?error=access_denied", bobCBRes.StatusCode, bobCBRes.Header.Get("Location"))
 	}
@@ -1210,7 +1207,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if createdCharlie.GetVerificationEmailSent() {
 		t.Fatal("expected verificationEmailSent == false when SMTP failed")
 	}
-	if !slices.Contains(createdCharlie.GetUser().GetRequiredActions(), userpb.UserRequiredAction_USER_REQUIRED_ACTION_UPDATE_PASSWORD) {
+	if !slices.Contains(createdCharlie.GetUser().GetRequiredActions(), identityv1.UserRequiredAction_USER_REQUIRED_ACTION_UPDATE_PASSWORD) {
 		t.Fatalf("omitted requirePasswordChange did not default to UPDATE_PASSWORD: %v", createdCharlie.GetUser().GetRequiredActions())
 	}
 	charlieName := createdCharlie.GetUser().GetName()
@@ -1248,7 +1245,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if curBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("GetUser(bob before update) status=%d", curBobRes.StatusCode)
 	}
-	currentBob := new(userpb.User)
+	currentBob := new(identityv1.User)
 	if err := protojson.Unmarshal(curBobRaw, currentBob); err != nil {
 		t.Fatal(err)
 	}
@@ -1264,7 +1261,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if updRes.StatusCode != http.StatusOK {
 		t.Fatalf("UpdateUser status=%d body=%s", updRes.StatusCode, string(updRaw))
 	}
-	updatedBob := new(userpb.User)
+	updatedBob := new(identityv1.User)
 	if err := protojson.Unmarshal(updRaw, updatedBob); err != nil {
 		t.Fatal(err)
 	}
@@ -1277,9 +1274,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if revokeRes.StatusCode != http.StatusOK {
 		t.Fatalf("RevokeUserSessions status=%d", revokeRes.StatusCode)
 	}
-	bobProfRevoked, _ := doJSON(t, http.MethodGet, iamOrigin+"/v1/iam/account/profile", iamOrigin, "", bobIAMCookie)
+	bobProfRevoked, _ := doJSON(t, http.MethodGet, identityOrigin+"/v1/identity/account/profile", identityOrigin, "", bobIdentityCookie)
 	if bobProfRevoked.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("expected Bob IAM session to be 401 after RevokeUserSessions, got %d", bobProfRevoked.StatusCode)
+		t.Fatalf("expected Bob Identity session to be 401 after RevokeUserSessions, got %d", bobProfRevoked.StatusCode)
 	}
 
 	bobResetPass := "BobResetPassword!2026"
@@ -1287,9 +1284,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if setPwdRes.StatusCode != http.StatusOK {
 		t.Fatalf("SetUserPassword status=%d body=%s", setPwdRes.StatusCode, string(setPwdRaw))
 	}
-	_ = performIAMAuthFlowLogin(t, iamOrigin, "bob@example.com", bobResetPass, "")
+	_ = performIdentityAuthFlowLogin(t, identityOrigin, "bob@example.com", bobResetPass, "")
 
-	// AC-B5: Self-protection & Fellow-admin protection BEFORE calling IAM.
+	// AC-B5: Self-protection & Fellow-admin protection BEFORE calling Identity.
 	adminResourceName := "users/" + adminUserID
 	selfDisRes, selfDisRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+adminResourceName+":disable", adminOrigin, `{"etag":"any"}`, adminCookie)
 	assertErrorReason(t, selfDisRes.StatusCode, selfDisRaw, http.StatusForbidden, "ADMIN_USER_ERROR_REASON_SELF_ACTION_FORBIDDEN")
@@ -1315,9 +1312,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	forgedSelfRaw, _ := io.ReadAll(forgedSelfRes.Body)
 	_ = forgedSelfRes.Body.Close()
 	assertErrorReason(t, forgedSelfRes.StatusCode, forgedSelfRaw, http.StatusForbidden, "ADMIN_USER_ERROR_REASON_SELF_ACTION_FORBIDDEN")
-	// Grant Bob admin relation temporarily -> disabling/deleting/expunging Bob must return 403 TARGET_IS_ADMIN.
+	// Grant Bob operator relation temporarily -> disabling/deleting/expunging Bob must return 403 TARGET_IS_ADMIN.
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{{User: "user:" + bobUserID, Relation: "admin", Object: "admin:global"}},
+		Writes: []fgaclient.ClientTupleKey{{User: "user:" + bobUserID, Relation: "operator", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
@@ -1327,9 +1324,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	peerDelRes, peerDelRaw := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminOrigin, "", adminCookie)
 	assertErrorReason(t, peerDelRes.StatusCode, peerDelRaw, http.StatusForbidden, "ADMIN_USER_ERROR_REASON_TARGET_IS_ADMIN")
 
-	// Remove Bob's admin tuple so normal user lifecycle operations can proceed on Bob.
+	// Remove Bob's operator tuple so normal user lifecycle operations can proceed on Bob.
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "user:" + bobUserID, Relation: "admin", Object: "admin:global"}},
+		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "user:" + bobUserID, Relation: "operator", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
@@ -1348,9 +1345,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if disBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("DisableUser(bob) status=%d body=%s", disBobRes.StatusCode, string(disBobRaw))
 	}
-	disabledBob := new(userpb.User)
+	disabledBob := new(identityv1.User)
 	_ = protojson.Unmarshal(disBobRaw, disabledBob)
-	if disabledBob.GetStatus() != userpb.UserStatus_USER_STATUS_DISABLED {
+	if disabledBob.GetStatus() != identityv1.UserStatus_USER_STATUS_DISABLED {
 		t.Fatalf("DisableUser status = %v, want DISABLED", disabledBob.GetStatus())
 	}
 
@@ -1358,9 +1355,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if enBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("EnableUser(bob) status=%d body=%s", enBobRes.StatusCode, string(enBobRaw))
 	}
-	enabledBob := new(userpb.User)
+	enabledBob := new(identityv1.User)
 	_ = protojson.Unmarshal(enBobRaw, enabledBob)
-	if enabledBob.GetStatus() != userpb.UserStatus_USER_STATUS_ACTIVE {
+	if enabledBob.GetStatus() != identityv1.UserStatus_USER_STATUS_ACTIVE {
 		t.Fatalf("EnableUser status = %v, want ACTIVE", enabledBob.GetStatus())
 	}
 
@@ -1413,9 +1410,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatalf("second lifecycle DeleteUser(bob) status=%d", delBob2Res.StatusCode)
 	}
 
-	// AC-B6: Operator without admin:global expunge_users permission (even with valid session + forged headers) gets 403 PERMISSION_DENIED.
+	// AC-B6: Operator without platform:default expunge_users permission (even with valid session + forged headers) gets 403 PERMISSION_DENIED.
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "user:" + adminUserID, Relation: "admin", Object: "admin:global"}},
+		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "user:" + adminUserID, Relation: "super_admin", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
@@ -1432,15 +1429,15 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	_ = humanDeniedRes.Body.Close()
 	assertErrorReason(t, humanDeniedRes.StatusCode, humanDeniedRaw, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{{User: "user:" + adminUserID, Relation: "admin", Object: "admin:global"}},
+		Writes: []fgaclient.ClientTupleKey{{User: "user:" + adminUserID, Relation: "super_admin", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
 
-	// AC-B6 & AC-B7: Remove service:admin expunge_users on iam:global -> IAM returns 403 PermissionDenied,
+	// AC-B6 & AC-B7: Remove service:admin service_expunge_users on platform:default -> Identity returns 403 PermissionDenied,
 	// which Admin MUST translate to 503 DOWNSTREAM_UNAVAILABLE (never 401/403!) while keeping Admin session valid!
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "service:admin", Relation: "expunge_users", Object: "iam:global"}},
+		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "service:admin", Relation: "service_expunge_users", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
@@ -1453,9 +1450,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatalf("downstream 403 unexpectedly invalidated Admin session: status=%d", sessAfterSvcDenied.StatusCode)
 	}
 
-	// Restore service:admin expunge_users and verify ExpungeUser permanently deletes Bob!
+	// Restore service:admin service_expunge_users and verify ExpungeUser permanently deletes Bob!
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{{User: "service:admin", Relation: "expunge_users", Object: "iam:global"}},
+		Writes: []fgaclient.ClientTupleKey{{User: "service:admin", Relation: "service_expunge_users", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
@@ -1477,7 +1474,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 	hasStaticAdmin := false
 	for _, c := range listClientsPayload.GetClients() {
-		if c.GetClientId() == "admin" && c.GetSource() == iamclientpb.ClientSource_CLIENT_SOURCE_STATIC {
+		if c.GetClientId() == "admin" && c.GetSource() == identityv1.ClientSource_CLIENT_SOURCE_STATIC {
 			hasStaticAdmin = true
 		}
 	}
@@ -1513,7 +1510,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	dynamicClientSecret := createdClientResp.GetClientSecret()
 	dynamicClientName := createdClientResp.GetClient().GetName()
 	if dynamicClientName != "oauthClients/e2e-web-app" || dynamicClientSecret == "" ||
-		createdClientResp.GetClient().GetSource() != iamclientpb.ClientSource_CLIENT_SOURCE_DYNAMIC ||
+		createdClientResp.GetClient().GetSource() != identityv1.ClientSource_CLIENT_SOURCE_DYNAMIC ||
 		len(createdClientResp.GetClient().GetSecrets()) != 1 {
 		t.Fatalf("unexpected CreateOAuthClient response: %+v", createdClientResp)
 	}
@@ -1531,7 +1528,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if updCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("UpdateOAuthClient status=%d body=%s", updCliRes.StatusCode, string(updCliRaw))
 	}
-	updatedClient := new(iamclientpb.OAuthClient)
+	updatedClient := new(identityv1.OAuthClient)
 	if err := protojson.Unmarshal(updCliRaw, updatedClient); err != nil || updatedClient.GetDisplayName() != "E2E Web App Renamed" {
 		t.Fatalf("UpdateOAuthClient got=%+v err=%v", updatedClient, err)
 	}
@@ -1564,7 +1561,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if getCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("GetOAuthClient status=%d body=%s", getCliRes.StatusCode, string(getCliRaw))
 	}
-	fetchedClient := new(iamclientpb.OAuthClient)
+	fetchedClient := new(identityv1.OAuthClient)
 	if err := protojson.Unmarshal(getCliRaw, fetchedClient); err != nil {
 		t.Fatal(err)
 	}
@@ -1573,9 +1570,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if disCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("DisableOAuthClient status=%d body=%s", disCliRes.StatusCode, string(disCliRaw))
 	}
-	disabledClient := new(iamclientpb.OAuthClient)
+	disabledClient := new(identityv1.OAuthClient)
 	_ = protojson.Unmarshal(disCliRaw, disabledClient)
-	if disabledClient.GetStatus() != iamclientpb.ClientStatus_CLIENT_STATUS_DISABLED {
+	if disabledClient.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_DISABLED {
 		t.Fatalf("DisableOAuthClient status = %v, want DISABLED", disabledClient.GetStatus())
 	}
 
@@ -1583,22 +1580,22 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if enCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("EnableOAuthClient status=%d body=%s", enCliRes.StatusCode, string(enCliRaw))
 	}
-	enabledClient := new(iamclientpb.OAuthClient)
+	enabledClient := new(identityv1.OAuthClient)
 	_ = protojson.Unmarshal(enCliRaw, enabledClient)
-	if enabledClient.GetStatus() != iamclientpb.ClientStatus_CLIENT_STATUS_ACTIVE {
+	if enabledClient.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_ACTIVE {
 		t.Fatalf("EnableOAuthClient status = %v, want ACTIVE", enabledClient.GetStatus())
 	}
 
-	// Removing service:admin manage_clients on iam:global translates downstream 403 to 503 DOWNSTREAM_UNAVAILABLE.
+	// Removing service:admin service_manage_clients on platform:default translates downstream 403 to 503 DOWNSTREAM_UNAVAILABLE.
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "service:admin", Relation: "manage_clients", Object: "iam:global"}},
+		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "service:admin", Relation: "service_manage_clients", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
 	cliSvcDeniedRes, cliSvcDeniedRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/oauth-clients", adminOrigin, "", adminCookie)
 	assertErrorReason(t, cliSvcDeniedRes.StatusCode, cliSvcDeniedRaw, http.StatusServiceUnavailable, "ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE")
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{{User: "service:admin", Relation: "manage_clients", Object: "iam:global"}},
+		Writes: []fgaclient.ClientTupleKey{{User: "service:admin", Relation: "service_manage_clients", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
@@ -1612,9 +1609,9 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 
 	// AC-B7: Misconfigured service client_secret fails fast at startup Initialize AND maps runtime calls to 503 DOWNSTREAM_UNAVAILABLE while preserving Admin session!
 	badSecretVal := "wrong-client-secret-must-not-leak-32b"
-	badSecretAdmin := buildAdminInstance(t, adminDB, adminDataCfg, iamOrigin, iamGRPCAddr, badSecretVal, fgaURL, storeID, modelID, nil)
+	badSecretAdmin := buildAdminInstance(t, adminDB, adminDataCfg, identityOrigin, identityGRPCAddr, badSecretVal, fgaURL, storeID, modelID, nil)
 	if err := badSecretAdmin.init.Initialize(t.Context()); err == nil {
-		t.Fatal("expected Initialize to fail fast with invalid IAM client_secret")
+		t.Fatal("expected Initialize to fail fast with invalid Identity client_secret")
 	}
 	badCredRes, badCredRaw := doJSON(t, http.MethodGet, badSecretAdmin.origin+"/v1/admin/users", badSecretAdmin.origin, "", adminCookie)
 	assertErrorReason(t, badCredRes.StatusCode, badCredRaw, http.StatusServiceUnavailable, "ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE")

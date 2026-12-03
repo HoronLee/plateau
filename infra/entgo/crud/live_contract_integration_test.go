@@ -13,7 +13,7 @@ import (
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	iamuserv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
@@ -620,26 +620,26 @@ func testStringStoredEnumKeyset(t *testing.T, client *entfixture.Client) {
 		}
 	}
 
-	toStorage := func(status iamuserv1.UserStatus) (string, error) {
+	toStorage := func(status identityv1.UserStatus) (string, error) {
 		switch status {
-		case iamuserv1.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION:
+		case identityv1.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION:
 			return "pending_email_verification", nil
-		case iamuserv1.UserStatus_USER_STATUS_ACTIVE:
+		case identityv1.UserStatus_USER_STATUS_ACTIVE:
 			return "active", nil
-		case iamuserv1.UserStatus_USER_STATUS_DISABLED:
+		case identityv1.UserStatus_USER_STATUS_DISABLED:
 			return "disabled", nil
 		default:
 			return "", fmt.Errorf("unsupported user status %d", status)
 		}
 	}
-	fromStorage := func(raw string) (iamuserv1.UserStatus, error) {
+	fromStorage := func(raw string) (identityv1.UserStatus, error) {
 		switch raw {
 		case "pending_email_verification":
-			return iamuserv1.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION, nil
+			return identityv1.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION, nil
 		case "active":
-			return iamuserv1.UserStatus_USER_STATUS_ACTIVE, nil
+			return identityv1.UserStatus_USER_STATUS_ACTIVE, nil
 		case "disabled":
-			return iamuserv1.UserStatus_USER_STATUS_DISABLED, nil
+			return identityv1.UserStatus_USER_STATUS_DISABLED, nil
 		default:
 			return 0, fmt.Errorf("unknown storage status %q", raw)
 		}
@@ -648,18 +648,18 @@ func testStringStoredEnumKeyset(t *testing.T, client *entfixture.Client) {
 	fields, err := crud.NewListFields[*entfixture.ContractRow](
 		crud.Columns(entrow.ValidColumn),
 		crud.WithEnum(
-			crud.Bind(iamuserv1.UserFields.Status, entrow.FieldTextValue).Filter().Order(),
+			crud.Bind(identityv1.UserFields.Status, entrow.FieldTextValue).Filter().Order(),
 			toStorage,
 			fromStorage,
 		),
-		crud.Bind(iamuserv1.UserFields.CreateTime, entrow.FieldTimestampValue).Order(),
-		crud.DefaultOrder(iamuserv1.UserFields.CreateTime, corecrud.OrderDescending),
+		crud.Bind(identityv1.UserFields.CreateTime, entrow.FieldTimestampValue).Order(),
+		crud.DefaultOrder(identityv1.UserFields.CreateTime, corecrud.OrderDescending),
 		crud.CursorKey[uint32](entrow.FieldID, corecrud.OrderAscending),
 	)
 	if err != nil {
 		t.Fatalf("NewListFields WithEnum: %v", err)
 	}
-	plan := corecrud.MustBuildResourcePlan[*iamuserv1.User](iamuserv1.UserCRUDDescriptor())
+	plan := corecrud.MustBuildResourcePlan[*identityv1.User](identityv1.UserCRUDDescriptor())
 
 	filteredQuery, err := plan.PrepareList(corecrud.ListInput{
 		Filter: "status = USER_STATUS_ACTIVE",

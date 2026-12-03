@@ -7,7 +7,7 @@ import (
 	"testing"
 	"time"
 
-	iamclientv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
 	"github.com/Servora-Kit/plateau/crud/mapper/testdata/nestedpb"
 	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
@@ -652,37 +652,37 @@ func TestWithEnumProjectsValueAndPointerTargets(t *testing.T) {
 		ApplicationType         string
 		TokenEndpointAuthMethod *string
 	}
-	statusFromStorage := func(raw string) (iamclientv1.ClientStatus, error) {
+	statusFromStorage := func(raw string) (identityv1.ClientStatus, error) {
 		switch raw {
 		case "active":
-			return iamclientv1.ClientStatus_CLIENT_STATUS_ACTIVE, nil
+			return identityv1.ClientStatus_CLIENT_STATUS_ACTIVE, nil
 		default:
 			return 0, fmt.Errorf("unknown status %q", raw)
 		}
 	}
-	appTypeFromStorage := func(raw string) (iamclientv1.ApplicationType, error) {
+	appTypeFromStorage := func(raw string) (identityv1.ApplicationType, error) {
 		switch raw {
 		case "web":
-			return iamclientv1.ApplicationType_APPLICATION_TYPE_WEB, nil
+			return identityv1.ApplicationType_APPLICATION_TYPE_WEB, nil
 		default:
 			return 0, fmt.Errorf("unknown app type %q", raw)
 		}
 	}
-	authMethodFromStorage := func(raw string) (iamclientv1.TokenEndpointAuthMethod, error) {
+	authMethodFromStorage := func(raw string) (identityv1.TokenEndpointAuthMethod, error) {
 		switch raw {
 		case "none":
-			return iamclientv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE, nil
+			return identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE, nil
 		default:
 			return 0, fmt.Errorf("unknown auth method %q", raw)
 		}
 	}
 
-	mapper, err := crudmapper.NewResourceMapper[*iamclientv1.OAuthClient, clientPO](
+	mapper, err := crudmapper.NewResourceMapper[*identityv1.OAuthClient, clientPO](
 		crudmapper.WithEnum(statusFromStorage),
 		crudmapper.WithEnum(appTypeFromStorage),
 		crudmapper.WithEnum(authMethodFromStorage),
 		crudmapper.WithResourceName(func(po *clientPO) (string, error) {
-			return iamclientv1.NewOAuthClientName(po.ClientId).MustFormat(), nil
+			return identityv1.NewOAuthClientName(po.ClientId).MustFormat(), nil
 		}),
 	)
 	if err != nil {
@@ -699,13 +699,13 @@ func TestWithEnumProjectsValueAndPointerTargets(t *testing.T) {
 	if err != nil {
 		t.Fatalf("TryToDTO: %v", err)
 	}
-	if dto.GetStatus() != iamclientv1.ClientStatus_CLIENT_STATUS_ACTIVE {
+	if dto.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_ACTIVE {
 		t.Fatalf("Status = %v, want ACTIVE", dto.GetStatus())
 	}
-	if dto.GetApplicationType() != iamclientv1.ApplicationType_APPLICATION_TYPE_WEB {
+	if dto.GetApplicationType() != identityv1.ApplicationType_APPLICATION_TYPE_WEB {
 		t.Fatalf("ApplicationType = %v, want WEB", dto.GetApplicationType())
 	}
-	if dto.GetTokenEndpointAuthMethod() != iamclientv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE {
+	if dto.GetTokenEndpointAuthMethod() != identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE {
 		t.Fatalf("TokenEndpointAuthMethod = %v, want NONE", dto.GetTokenEndpointAuthMethod())
 	}
 

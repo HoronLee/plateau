@@ -9,7 +9,7 @@ import (
 
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
@@ -112,8 +112,8 @@ func (s *AuthService) handleCallback(w http.ResponseWriter, r *http.Request) {
 	}
 
 	audit.SetActor(r.Context(), security.Actor{Type: security.ActorTypeHuman, ID: user.GetUserId()})
-	if resName, fmtErr := userpb.NewUserName(user.GetUserId()).Format(); fmtErr == nil {
-		audit.SetResource(r.Context(), userpb.UserResourceType, resName)
+	if resName, fmtErr := identityv1.NewUserName(user.GetUserId()).Format(); fmtErr == nil {
+		audit.SetResource(r.Context(), identityv1.UserResourceType, resName)
 	}
 
 	if _, syncErr := s.uc.SyncLoginUser(r.Context(), user); syncErr != nil {
@@ -155,8 +155,8 @@ func (s *AuthService) GetSession(ctx context.Context, _ *blogauthv1.GetSessionRe
 
 func (s *AuthService) Logout(ctx context.Context, _ *blogauthv1.LogoutRequest) (*blogauthv1.LogoutResponse, error) {
 	if actor, err := requireHumanActor(ctx); err == nil {
-		if resName, fmtErr := userpb.NewUserName(actor.ID).Format(); fmtErr == nil {
-			audit.SetResource(ctx, userpb.UserResourceType, resName)
+		if resName, fmtErr := identityv1.NewUserName(actor.ID).Format(); fmtErr == nil {
+			audit.SetResource(ctx, identityv1.UserResourceType, resName)
 		}
 	}
 	if err := s.manager.Destroy(ctx); err != nil {

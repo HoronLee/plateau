@@ -13,7 +13,7 @@ import type {
   OAuthClientService,
   UpdateOAuthClientRequest,
 } from '@plateau/api/plateau/admin/client/v1';
-import type { OAuthClient } from '@plateau/api/plateau/iam/client/v1';
+import type { OAuthClient } from '@plateau/api/plateau/identity/v1';
 
 import { createAdminApi } from './client';
 

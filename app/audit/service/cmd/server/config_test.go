@@ -5,11 +5,11 @@ import (
 	"testing"
 	"time"
 
-	auditconfv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/conf/v1"
 	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/bootstrap/config"
 )
@@ -38,7 +38,7 @@ func TestDevelopmentConfigScan(t *testing.T) {
 				}
 			}
 
-			auditCfg := new(auditconfv1.Audit)
+			auditCfg := new(auditconf.Audit)
 			clickHouseCfg := new(clickhousepb.ClickHouse)
 			kafkaCfg := new(kafkapb.Kafka)
 			jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)

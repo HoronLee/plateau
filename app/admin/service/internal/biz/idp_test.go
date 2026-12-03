@@ -6,30 +6,30 @@ import (
 	"testing"
 
 	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
-	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
-type stubIAMIdentityProviderRepo struct {
+type stubIdentityProviderRepo struct {
 	calls         int
-	lastCreate    *iamidpv1.CreateIdentityProviderRequest
-	lastGet       *iamidpv1.GetIdentityProviderRequest
-	lastList      *iamidpv1.ListIdentityProvidersRequest
-	lastUpdate    *iamidpv1.UpdateIdentityProviderRequest
-	lastDisable   *iamidpv1.DisableIdentityProviderRequest
-	lastEnable    *iamidpv1.EnableIdentityProviderRequest
-	lastDelete    *iamidpv1.DeleteIdentityProviderRequest
-	createResp    *iamidpv1.IdentityProvider
-	getResp       *iamidpv1.IdentityProvider
-	listResp      *iamidpv1.ListIdentityProvidersResponse
-	updateResp    *iamidpv1.IdentityProvider
-	disableResp   *iamidpv1.IdentityProvider
-	enableResp    *iamidpv1.IdentityProvider
+	lastCreate    *identityv1.CreateIdentityProviderRequest
+	lastGet       *identityv1.GetIdentityProviderRequest
+	lastList      *identityv1.ListIdentityProvidersRequest
+	lastUpdate    *identityv1.UpdateIdentityProviderRequest
+	lastDisable   *identityv1.DisableIdentityProviderRequest
+	lastEnable    *identityv1.EnableIdentityProviderRequest
+	lastDelete    *identityv1.DeleteIdentityProviderRequest
+	createResp    *identityv1.IdentityProvider
+	getResp       *identityv1.IdentityProvider
+	listResp      *identityv1.ListIdentityProvidersResponse
+	updateResp    *identityv1.IdentityProvider
+	disableResp   *identityv1.IdentityProvider
+	enableResp    *identityv1.IdentityProvider
 	downstreamErr error
 }
 
-func (s *stubIAMIdentityProviderRepo) CreateIdentityProvider(_ context.Context, req *iamidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (s *stubIdentityProviderRepo) CreateIdentityProvider(_ context.Context, req *identityv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	s.calls++
 	s.lastCreate = req
 	if s.downstreamErr != nil {
@@ -38,7 +38,7 @@ func (s *stubIAMIdentityProviderRepo) CreateIdentityProvider(_ context.Context, 
 	return s.createResp, nil
 }
 
-func (s *stubIAMIdentityProviderRepo) GetIdentityProvider(_ context.Context, req *iamidpv1.GetIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (s *stubIdentityProviderRepo) GetIdentityProvider(_ context.Context, req *identityv1.GetIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	s.calls++
 	s.lastGet = req
 	if s.downstreamErr != nil {
@@ -47,7 +47,7 @@ func (s *stubIAMIdentityProviderRepo) GetIdentityProvider(_ context.Context, req
 	return s.getResp, nil
 }
 
-func (s *stubIAMIdentityProviderRepo) ListIdentityProviders(_ context.Context, req *iamidpv1.ListIdentityProvidersRequest) (*iamidpv1.ListIdentityProvidersResponse, error) {
+func (s *stubIdentityProviderRepo) ListIdentityProviders(_ context.Context, req *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error) {
 	s.calls++
 	s.lastList = req
 	if s.downstreamErr != nil {
@@ -56,7 +56,7 @@ func (s *stubIAMIdentityProviderRepo) ListIdentityProviders(_ context.Context, r
 	return s.listResp, nil
 }
 
-func (s *stubIAMIdentityProviderRepo) UpdateIdentityProvider(_ context.Context, req *iamidpv1.UpdateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (s *stubIdentityProviderRepo) UpdateIdentityProvider(_ context.Context, req *identityv1.UpdateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	s.calls++
 	s.lastUpdate = req
 	if s.downstreamErr != nil {
@@ -65,7 +65,7 @@ func (s *stubIAMIdentityProviderRepo) UpdateIdentityProvider(_ context.Context, 
 	return s.updateResp, nil
 }
 
-func (s *stubIAMIdentityProviderRepo) DisableIdentityProvider(_ context.Context, req *iamidpv1.DisableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (s *stubIdentityProviderRepo) DisableIdentityProvider(_ context.Context, req *identityv1.DisableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	s.calls++
 	s.lastDisable = req
 	if s.downstreamErr != nil {
@@ -74,7 +74,7 @@ func (s *stubIAMIdentityProviderRepo) DisableIdentityProvider(_ context.Context,
 	return s.disableResp, nil
 }
 
-func (s *stubIAMIdentityProviderRepo) EnableIdentityProvider(_ context.Context, req *iamidpv1.EnableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (s *stubIdentityProviderRepo) EnableIdentityProvider(_ context.Context, req *identityv1.EnableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	s.calls++
 	s.lastEnable = req
 	if s.downstreamErr != nil {
@@ -83,7 +83,7 @@ func (s *stubIAMIdentityProviderRepo) EnableIdentityProvider(_ context.Context, 
 	return s.enableResp, nil
 }
 
-func (s *stubIAMIdentityProviderRepo) DeleteIdentityProvider(_ context.Context, req *iamidpv1.DeleteIdentityProviderRequest) error {
+func (s *stubIdentityProviderRepo) DeleteIdentityProvider(_ context.Context, req *identityv1.DeleteIdentityProviderRequest) error {
 	s.calls++
 	s.lastDelete = req
 	return s.downstreamErr
@@ -95,17 +95,17 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 	}
 
 	total := int64(1)
-	repo := &stubIAMIdentityProviderRepo{
-		listResp: &iamidpv1.ListIdentityProvidersResponse{
-			IdentityProviders: []*iamidpv1.IdentityProvider{{Name: "identityProviders/google", IdpId: "google"}},
+	repo := &stubIdentityProviderRepo{
+		listResp: &identityv1.ListIdentityProvidersResponse{
+			IdentityProviders: []*identityv1.IdentityProvider{{Name: "identityProviders/google", IdpId: "google"}},
 			NextPageToken:     "cursor-next",
 			TotalSize:         &total,
 		},
-		getResp:     &iamidpv1.IdentityProvider{Name: "identityProviders/google", IdpId: "google"},
-		createResp:  &iamidpv1.IdentityProvider{Name: "identityProviders/google", IdpId: "google"},
-		updateResp:  &iamidpv1.IdentityProvider{Name: "identityProviders/google", DisplayName: proto.String("Google Workspace")},
-		disableResp: &iamidpv1.IdentityProvider{Name: "identityProviders/google", Status: iamidpv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_DISABLED},
-		enableResp:  &iamidpv1.IdentityProvider{Name: "identityProviders/google", Status: iamidpv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_ACTIVE},
+		getResp:     &identityv1.IdentityProvider{Name: "identityProviders/google", IdpId: "google"},
+		createResp:  &identityv1.IdentityProvider{Name: "identityProviders/google", IdpId: "google"},
+		updateResp:  &identityv1.IdentityProvider{Name: "identityProviders/google", DisplayName: proto.String("Google Workspace")},
+		disableResp: &identityv1.IdentityProvider{Name: "identityProviders/google", Status: identityv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_DISABLED},
+		enableResp:  &identityv1.IdentityProvider{Name: "identityProviders/google", Status: identityv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_ACTIVE},
 	}
 
 	uc, err := NewIdentityProviderUsecase(repo)
@@ -113,7 +113,7 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	targetName := iamidpv1.NewIdentityProviderName("google")
+	targetName := identityv1.NewIdentityProviderName("google")
 	adminCtx := t.Context()
 
 	listResp, err := uc.ListIdentityProviders(adminCtx, &adminidpv1.ListIdentityProvidersRequest{
@@ -135,7 +135,7 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 		t.Fatalf("unexpected ListIdentityProvidersResponse: %+v", listResp)
 	}
 
-	if _, err := uc.GetIdentityProvider(adminCtx, iamidpv1.NewIdentityProviderName("bad/id")); err == nil {
+	if _, err := uc.GetIdentityProvider(adminCtx, identityv1.NewIdentityProviderName("bad/id")); err == nil {
 		t.Fatal("GetIdentityProvider(bad/id) succeeded, want validation error")
 	}
 	got, err := uc.GetIdentityProvider(adminCtx, targetName)
@@ -145,9 +145,9 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 
 	created, err := uc.CreateIdentityProvider(adminCtx, &adminidpv1.CreateIdentityProviderRequest{
 		IdentityProviderId: "google",
-		IdentityProvider: &iamidpv1.IdentityProvider{
+		IdentityProvider: &identityv1.IdentityProvider{
 			DisplayName:  proto.String("Google"),
-			Template:     iamidpv1.IdentityProviderTemplate_IDENTITY_PROVIDER_TEMPLATE_GOOGLE.Enum(),
+			Template:     identityv1.IdentityProviderTemplate_IDENTITY_PROVIDER_TEMPLATE_GOOGLE.Enum(),
 			ClientId:     proto.String("gid"),
 			ClientSecret: proto.String("gsec"),
 		},
@@ -158,7 +158,7 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 		t.Fatalf("CreateIdentityProvider created=%+v req=%+v err=%v", created, repo.lastCreate, err)
 	}
 
-	callerPatch := &iamidpv1.IdentityProvider{
+	callerPatch := &identityv1.IdentityProvider{
 		Name:        "tampered/name",
 		DisplayName: proto.String("Google Workspace"),
 		Etag:        "etag-1",
@@ -179,13 +179,13 @@ func TestIdentityProviderUsecaseOrchestrationAndGuards(t *testing.T) {
 	}
 
 	disabled, err := uc.DisableIdentityProvider(adminCtx, targetName, "etag-2")
-	if err != nil || disabled.GetStatus() != iamidpv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_DISABLED ||
+	if err != nil || disabled.GetStatus() != identityv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_DISABLED ||
 		repo.lastDisable.GetName() != "identityProviders/google" || repo.lastDisable.GetEtag() != "etag-2" {
 		t.Fatalf("DisableIdentityProvider resp=%+v req=%+v err=%v", disabled, repo.lastDisable, err)
 	}
 
 	enabled, err := uc.EnableIdentityProvider(adminCtx, targetName, "etag-3")
-	if err != nil || enabled.GetStatus() != iamidpv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_ACTIVE ||
+	if err != nil || enabled.GetStatus() != identityv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_ACTIVE ||
 		repo.lastEnable.GetName() != "identityProviders/google" || repo.lastEnable.GetEtag() != "etag-3" {
 		t.Fatalf("EnableIdentityProvider resp=%+v req=%+v err=%v", enabled, repo.lastEnable, err)
 	}

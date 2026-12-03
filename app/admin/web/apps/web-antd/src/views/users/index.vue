@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { User } from '@plateau/api/plateau/iam/user/v1';
+import type { User } from '@plateau/api/plateau/identity/v1';
 
 import type {
   CursorPaginationState,
@@ -412,19 +412,19 @@ async function handleResendVerificationEmail(
   }
 }
 
-function handleConfirmRevokeIamSessions(row: User) {
+function handleConfirmRevokeIdentitySessions(row: User) {
   const name = resolveUserResourceName(row);
   AntModal.confirm({
     cancelText: '取消',
     content:
-      '仅撤销该账号在 IAM 的登录会话与刷新令牌，使其无法通过 IAM 继续签发新令牌；不会自动终止 Admin 或其他应用已建立的本地会话。确认执行？',
-    okText: '确认强制登出 IAM',
+      '仅撤销该账号在 Plateau Account Center（Identity）的登录会话与刷新令牌，使其无法继续签发新令牌；不会自动终止 Admin 或其他应用已建立的本地会话。确认执行？',
+    okText: '确认强制登出 Identity',
     okType: 'primary',
     async onOk() {
       setRowBusy(row, true);
       try {
         await createAdminApi().users.RevokeUserSessions({ name });
-        message.success('已撤销该账号在 IAM 的全部登录与刷新会话');
+        message.success('已撤销该账号在 Identity 的全部登录与刷新会话');
       } catch (error) {
         const resolved = resolveAdminApiError(error);
         if (!resolved.silent) {
@@ -438,7 +438,7 @@ function handleConfirmRevokeIamSessions(row: User) {
         setRowBusy(row, false);
       }
     },
-    title: `强制登出 IAM：${row.email || row.userId}`,
+    title: `强制登出 Identity：${row.email || row.userId}`,
   });
 }
 
@@ -623,7 +623,7 @@ watch(
 </script>
 
 <template>
-  <Page auto-content-height title="IAM 全局用户管理">
+  <Page auto-content-height title="Identity 全局用户管理">
     <div class="flex h-full flex-col gap-3">
       <Alert
         v-if="viewMode === 'deleted'"
@@ -769,9 +769,9 @@ watch(
                   :loading="isRowBusy(row)"
                   size="small"
                   type="link"
-                  @click="handleConfirmRevokeIamSessions(row)"
+                  @click="handleConfirmRevokeIdentitySessions(row)"
                 >
-                  强制登出 IAM
+                  强制登出 Identity
                 </Button>
 
                 <template v-if="row.status !== 'USER_STATUS_DISABLED'">
@@ -787,7 +787,7 @@ watch(
                     v-else
                     cancel-text="取消"
                     ok-text="确认封禁"
-                    title="封禁后该账号将无法登录 IAM 且其当前 IAM 会话将被撤销，确认封禁？"
+                    title="封禁后该账号将无法登录 Plateau Account Center 且其当前身份会话将被撤销，确认封禁？"
                     @confirm="handleDisableUser(row)"
                   >
                     <Button
@@ -966,7 +966,7 @@ watch(
     >
       <div class="space-y-4 py-2">
         <Alert
-          description="该 IAM 账号已在数据库中创建完成（状态为待邮箱验证），但邮件服务暂时不可用导致验证信未能发出。请勿再次点击“创建用户”重复提交同一邮箱！"
+          description="该 Identity 账号已在数据库中创建完成（状态为待邮箱验证），但邮件服务暂时不可用导致验证信未能发出。请勿再次点击“创建用户”重复提交同一邮箱！"
           message="请勿重复创建账号"
           show-icon
           type="warning"

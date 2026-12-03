@@ -1,2 +1,2 @@
 admin:
-  bootstrap_admin_email: "${IAM_BOOTSTRAP_USER_EMAIL:admin@plateau.local}"
+  bootstrap_admin_email: "${IDENTITY_BOOTSTRAP_USER_EMAIL:admin@plateau.local}"

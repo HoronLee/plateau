@@ -10,8 +10,8 @@ import (
 	"strings"
 	"unicode"
 
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/google/uuid"
@@ -129,11 +129,9 @@ func checkIsSiteAdmin(
 	return allowed, nil
 }
 
-func resolveSiteID(cfg *blogconfpb.Blog) string {
-	if cfg != nil {
-		if id := strings.TrimSpace(cfg.GetSiteId()); id != "" {
-			return id
-		}
+func resolveSiteID(cfg *blogconf.Blog) string {
+	if id := strings.TrimSpace(cfg.GetSiteId()); id != "" {
+		return id
 	}
 	return "default"
 }

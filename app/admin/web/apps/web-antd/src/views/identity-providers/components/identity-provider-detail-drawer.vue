@@ -2,7 +2,7 @@
 import type {
   EmailLinkingPolicy,
   IdentityProvider,
-} from '@plateau/api/plateau/iam/idp/v1';
+} from '@plateau/api/plateau/identity/v1';
 
 import type {
   EditIdentityProviderFormValues,

@@ -20,8 +20,8 @@ import {
   nextCursorPage,
   parseLinkedUserCount,
   prevCursorPage,
-  resolveIamPublicOrigin,
   resolveIdentityProviderResourceName,
+  resolveIdentityPublicOrigin,
   validateIdentityProviderForm,
   validateOidcIssuer,
 } from './schemas';
@@ -90,15 +90,15 @@ describe('preset scenarios and callback URL preview', () => {
     });
   });
 
-  it('derives IAM callback URL from admin origin, loopback port, or explicit IAM origin', () => {
-    expect(resolveIamPublicOrigin('http://admin.plateau.localhost:8080')).toBe(
-      'http://iam.plateau.localhost:8080',
-    );
-    expect(resolveIamPublicOrigin('http://127.0.0.1:10012')).toBe(
+  it('derives Identity callback URL from admin origin, loopback port, or explicit Identity origin', () => {
+    expect(
+      resolveIdentityPublicOrigin('http://admin.plateau.localhost:8080'),
+    ).toBe('http://id.plateau.localhost:8080');
+    expect(resolveIdentityPublicOrigin('http://127.0.0.1:10012')).toBe(
       'http://127.0.0.1:10000',
     );
     expect(
-      resolveIamPublicOrigin(
+      resolveIdentityPublicOrigin(
         'https://admin.example.com',
         'https://sso.example.com/',
       ),
@@ -108,10 +108,10 @@ describe('preset scenarios and callback URL preview', () => {
       currentOrigin: 'http://admin.plateau.localhost:8080',
     });
     expect(ready).toMatchObject({
-      callbackPath: '/v1/iam/authn/idp/corp-sso/callback',
+      callbackPath: '/v1/identity/authn/idp/corp-sso/callback',
       canCopy: true,
       previewUrl:
-        'http://iam.plateau.localhost:8080/v1/iam/authn/idp/corp-sso/callback',
+        'http://id.plateau.localhost:8080/v1/identity/authn/idp/corp-sso/callback',
       status: 'ready',
     });
 
@@ -123,7 +123,7 @@ describe('preset scenarios and callback URL preview', () => {
 describe('form validation and request builders', () => {
   it('validates OIDC issuer HTTPS requirement, custom idp_id slug, scopes, and secret rules', () => {
     expect(validateOidcIssuer('https://accounts.google.com')).toBeNull();
-    expect(validateOidcIssuer('http://iam.plateau.localhost:8080')).toBeNull();
+    expect(validateOidcIssuer('http://id.plateau.localhost:8080')).toBeNull();
     expect(validateOidcIssuer('http://idp.example.com')).toContain('https://');
     expect(validateOidcIssuer('https://idp.example.com?foo=1')).toContain(
       '查询参数',

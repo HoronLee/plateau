@@ -1,5 +1,5 @@
 /* cspell:ignore idps */
-import type { User } from '@plateau/api/plateau/iam/user/v1';
+import type { User } from '@plateau/api/plateau/identity/v1';
 
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
@@ -17,7 +17,7 @@ import {
 } from '#/api';
 
 export const ADMIN_PERMISSION_CODES = [
-  'access',
+  'access_admin',
   'manage_users',
   'expunge_users',
   'manage_clients',
@@ -124,10 +124,10 @@ export const useAuthStore = defineStore('auth', () => {
       try {
         const response = await createAdminApi().auth.GetSession({});
         const granted = response.permissions ?? [];
-        if (!response.user || !granted.includes('access')) {
+        if (!response.user || !granted.includes('access_admin')) {
           clearMemorySession(
             'forbidden',
-            '当前 IAM 账号未获授平台管理员访问权限，请切换管理员账号后再试。',
+            '当前 Plateau Account Center 账号未获授平台管理员访问权限，请切换管理员账号后再试。',
           );
           return 'forbidden';
         }

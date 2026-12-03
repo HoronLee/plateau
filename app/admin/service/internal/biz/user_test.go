@@ -9,9 +9,9 @@ import (
 	"slices"
 	"testing"
 
-	adminconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
 	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	fgaclient "github.com/openfga/go-sdk/client"
@@ -20,70 +20,70 @@ import (
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-type fakeIAMUserRepo struct {
-	listFn   func(context.Context, *userpb.ListUsersRequest) (*userpb.ListUsersResponse, error)
-	createFn func(context.Context, *userpb.CreateUserRequest) (*userpb.User, error)
-	emailFn  func(context.Context, *userpb.SendUserVerificationEmailRequest) error
-	updateFn func(context.Context, *userpb.UpdateUserRequest) (*userpb.User, error)
+type fakeIdentityUserRepo struct {
+	listFn   func(context.Context, *identityv1.ListUsersRequest) (*identityv1.ListUsersResponse, error)
+	createFn func(context.Context, *identityv1.CreateUserRequest) (*identityv1.User, error)
+	emailFn  func(context.Context, *identityv1.SendUserVerificationEmailRequest) error
+	updateFn func(context.Context, *identityv1.UpdateUserRequest) (*identityv1.User, error)
 }
 
-func (f *fakeIAMUserRepo) ListUsers(ctx context.Context, req *userpb.ListUsersRequest) (*userpb.ListUsersResponse, error) {
+func (f *fakeIdentityUserRepo) ListUsers(ctx context.Context, req *identityv1.ListUsersRequest) (*identityv1.ListUsersResponse, error) {
 	if f.listFn != nil {
 		return f.listFn(ctx, req)
 	}
-	return &userpb.ListUsersResponse{}, nil
+	return &identityv1.ListUsersResponse{}, nil
 }
 
-func (f *fakeIAMUserRepo) GetUser(context.Context, *userpb.GetUserRequest) (*userpb.User, error) {
-	return &userpb.User{}, nil
+func (f *fakeIdentityUserRepo) GetUser(context.Context, *identityv1.GetUserRequest) (*identityv1.User, error) {
+	return &identityv1.User{}, nil
 }
 
-func (f *fakeIAMUserRepo) CreateUser(ctx context.Context, req *userpb.CreateUserRequest) (*userpb.User, error) {
+func (f *fakeIdentityUserRepo) CreateUser(ctx context.Context, req *identityv1.CreateUserRequest) (*identityv1.User, error) {
 	if f.createFn != nil {
 		return f.createFn(ctx, req)
 	}
-	return &userpb.User{Name: "users/u-1", UserId: "u-1"}, nil
+	return &identityv1.User{Name: "users/u-1", UserId: "u-1"}, nil
 }
 
-func (f *fakeIAMUserRepo) SendUserVerificationEmail(ctx context.Context, req *userpb.SendUserVerificationEmailRequest) error {
+func (f *fakeIdentityUserRepo) SendUserVerificationEmail(ctx context.Context, req *identityv1.SendUserVerificationEmailRequest) error {
 	if f.emailFn != nil {
 		return f.emailFn(ctx, req)
 	}
 	return nil
 }
 
-func (f *fakeIAMUserRepo) UpdateUser(ctx context.Context, req *userpb.UpdateUserRequest) (*userpb.User, error) {
+func (f *fakeIdentityUserRepo) UpdateUser(ctx context.Context, req *identityv1.UpdateUserRequest) (*identityv1.User, error) {
 	if f.updateFn != nil {
 		return f.updateFn(ctx, req)
 	}
 	return req.GetUser(), nil
 }
 
-func (f *fakeIAMUserRepo) SetUserPassword(context.Context, *userpb.SetUserPasswordRequest) error {
+func (f *fakeIdentityUserRepo) SetUserPassword(context.Context, *identityv1.SetUserPasswordRequest) error {
 	return nil
 }
 
-func (f *fakeIAMUserRepo) RevokeUserSessions(context.Context, *userpb.RevokeUserSessionsRequest) error {
+func (f *fakeIdentityUserRepo) RevokeUserSessions(context.Context, *identityv1.RevokeUserSessionsRequest) error {
 	return nil
 }
 
-func (f *fakeIAMUserRepo) DisableUser(context.Context, *userpb.DisableUserRequest) (*userpb.User, error) {
-	return &userpb.User{}, nil
+func (f *fakeIdentityUserRepo) DisableUser(context.Context, *identityv1.DisableUserRequest) (*identityv1.User, error) {
+	return &identityv1.User{}, nil
 }
 
-func (f *fakeIAMUserRepo) EnableUser(context.Context, *userpb.EnableUserRequest) (*userpb.User, error) {
-	return &userpb.User{}, nil
+func (f *fakeIdentityUserRepo) EnableUser(context.Context, *identityv1.EnableUserRequest) (*identityv1.User, error) {
+	return &identityv1.User{}, nil
 }
 
-func (f *fakeIAMUserRepo) DeleteUser(context.Context, *userpb.DeleteUserRequest) (*userpb.User, error) {
-	return &userpb.User{}, nil
+func (f *fakeIdentityUserRepo) DeleteUser(context.Context, *identityv1.DeleteUserRequest) (*identityv1.User, error) {
+	return &identityv1.User{}, nil
 }
 
-func (f *fakeIAMUserRepo) UndeleteUser(context.Context, *userpb.UndeleteUserRequest) (*userpb.User, error) {
-	return &userpb.User{}, nil
+func (f *fakeIdentityUserRepo) UndeleteUser(context.Context, *identityv1.UndeleteUserRequest) (*identityv1.User, error) {
+	return &identityv1.User{}, nil
 }
 
-func (f *fakeIAMUserRepo) ExpungeUser(context.Context, *userpb.ExpungeUserRequest) error {
+func (f *fakeIdentityUserRepo) ExpungeUser(context.Context, *identityv1.ExpungeUserRequest) error {
 	return nil
 }
 
@@ -125,32 +125,36 @@ func TestUserUsecaseProtectionCreateAndUpdateRules(t *testing.T) {
 		}
 		var payload struct {
 			TupleKey struct {
-				User string `json:"user"`
+				User     string `json:"user"`
+				Relation string `json:"relation"`
+				Object   string `json:"object"`
 			} `json:"tuple_key"`
 		}
 		_ = json.NewDecoder(r.Body).Decode(&payload)
 		w.Header().Set("Content-Type", "application/json")
-		if adminUsers[payload.TupleKey.User] {
+		if payload.TupleKey.Relation == RelationOperator &&
+			payload.TupleKey.Object == "platform:default" &&
+			adminUsers[payload.TupleKey.User] {
 			_, _ = w.Write([]byte(`{"allowed":true}`))
 			return
 		}
 		_, _ = w.Write([]byte(`{"allowed":false}`))
 	})
 
-	var lastUpdate *userpb.UpdateUserRequest
-	var lastCreate *userpb.CreateUserRequest
+	var lastUpdate *identityv1.UpdateUserRequest
+	var lastCreate *identityv1.CreateUserRequest
 	var emailSent bool
 	var emailErr error
-	repo := &fakeIAMUserRepo{
-		createFn: func(_ context.Context, req *userpb.CreateUserRequest) (*userpb.User, error) {
+	repo := &fakeIdentityUserRepo{
+		createFn: func(_ context.Context, req *identityv1.CreateUserRequest) (*identityv1.User, error) {
 			lastCreate = req
-			return &userpb.User{Name: "users/new-1", UserId: "new-1"}, nil
+			return &identityv1.User{Name: "users/new-1", UserId: "new-1"}, nil
 		},
-		emailFn: func(context.Context, *userpb.SendUserVerificationEmailRequest) error {
+		emailFn: func(context.Context, *identityv1.SendUserVerificationEmailRequest) error {
 			emailSent = true
 			return emailErr
 		},
-		updateFn: func(_ context.Context, req *userpb.UpdateUserRequest) (*userpb.User, error) {
+		updateFn: func(_ context.Context, req *identityv1.UpdateUserRequest) (*identityv1.User, error) {
 			lastUpdate = req
 			return req.GetUser(), nil
 		},
@@ -162,45 +166,45 @@ func TestUserUsecaseProtectionCreateAndUpdateRules(t *testing.T) {
 	}
 
 	// Missing actor is rejected.
-	if _, err := uc.DisableUser(t.Context(), userpb.NewUserName("target-1"), "", ""); !errors.Is(err, ErrUnauthenticated) {
+	if _, err := uc.DisableUser(t.Context(), identityv1.NewUserName("target-1"), "", ""); !errors.Is(err, ErrUnauthenticated) {
 		t.Fatalf("missing actor err = %v, want ErrUnauthenticated", err)
 	}
 
 	ctx := security.WithActor(t.Context(), security.Actor{Type: security.ActorTypeHuman, ID: "operator-1"})
 
 	// Self-protection across DisableUser, DeleteUser, ExpungeUser.
-	if _, err := uc.DisableUser(ctx, userpb.NewUserName("operator-1"), "", ""); !errors.Is(err, ErrSelfActionForbidden) {
+	if _, err := uc.DisableUser(ctx, identityv1.NewUserName("operator-1"), "", ""); !errors.Is(err, ErrSelfActionForbidden) {
 		t.Fatalf("self disable err = %v, want ErrSelfActionForbidden", err)
 	}
-	if _, err := uc.DeleteUser(ctx, userpb.NewUserName("operator-1")); !errors.Is(err, ErrSelfActionForbidden) {
+	if _, err := uc.DeleteUser(ctx, identityv1.NewUserName("operator-1")); !errors.Is(err, ErrSelfActionForbidden) {
 		t.Fatalf("self delete err = %v, want ErrSelfActionForbidden", err)
 	}
-	if err := uc.ExpungeUser(ctx, userpb.NewUserName("operator-1")); !errors.Is(err, ErrSelfActionForbidden) {
+	if err := uc.ExpungeUser(ctx, identityv1.NewUserName("operator-1")); !errors.Is(err, ErrSelfActionForbidden) {
 		t.Fatalf("self expunge err = %v, want ErrSelfActionForbidden", err)
 	}
 
 	// Fellow-admin protection across DisableUser, DeleteUser, ExpungeUser.
-	if _, err := uc.DisableUser(ctx, userpb.NewUserName("fellow-admin"), "", ""); !errors.Is(err, ErrTargetIsAdmin) {
+	if _, err := uc.DisableUser(ctx, identityv1.NewUserName("fellow-admin"), "", ""); !errors.Is(err, ErrTargetIsAdmin) {
 		t.Fatalf("fellow admin disable err = %v, want ErrTargetIsAdmin", err)
 	}
-	if _, err := uc.DeleteUser(ctx, userpb.NewUserName("fellow-admin")); !errors.Is(err, ErrTargetIsAdmin) {
+	if _, err := uc.DeleteUser(ctx, identityv1.NewUserName("fellow-admin")); !errors.Is(err, ErrTargetIsAdmin) {
 		t.Fatalf("fellow admin delete err = %v, want ErrTargetIsAdmin", err)
 	}
-	if err := uc.ExpungeUser(ctx, userpb.NewUserName("fellow-admin")); !errors.Is(err, ErrTargetIsAdmin) {
+	if err := uc.ExpungeUser(ctx, identityv1.NewUserName("fellow-admin")); !errors.Is(err, ErrTargetIsAdmin) {
 		t.Fatalf("fellow admin expunge err = %v, want ErrTargetIsAdmin", err)
 	}
 
 	// OpenFGA outage during protection check fails closed by propagating the error.
 	failFGA = true
-	if _, err := uc.DeleteUser(ctx, userpb.NewUserName("normal-user")); err == nil {
+	if _, err := uc.DeleteUser(ctx, identityv1.NewUserName("normal-user")); err == nil {
 		t.Fatal("expected OpenFGA failure to fail closed")
 	}
 	failFGA = false
 
 	// CreateUser preserves tri-state require_password_change and degrades gracefully on email failure.
-	emailErr = userpb.ErrorUserErrorReasonVerificationEmailFailed("smtp down")
+	emailErr = identityv1.ErrorUserErrorReasonVerificationEmailFailed("smtp down")
 	created, sent, err := uc.CreateUser(ctx, &adminuserpb.CreateUserRequest{
-		User:                  &userpb.User{Email: proto.String("u@example.com")},
+		User:                  &identityv1.User{Email: proto.String("u@example.com")},
 		Password:              "StrongPass!123",
 		RequirePasswordChange: proto.Bool(false),
 	})
@@ -218,7 +222,7 @@ func TestUserUsecaseProtectionCreateAndUpdateRules(t *testing.T) {
 		{"profile.name", "status"},
 		{"profile"},
 	} {
-		if _, err := uc.UpdateUser(ctx, userpb.NewUserName("u-1"), &userpb.User{}, &fieldmaskpb.FieldMask{Paths: badMask}); !errors.Is(err, ErrInvalidUpdateMask) {
+		if _, err := uc.UpdateUser(ctx, identityv1.NewUserName("u-1"), &identityv1.User{}, &fieldmaskpb.FieldMask{Paths: badMask}); !errors.Is(err, ErrInvalidUpdateMask) {
 			t.Fatalf("UpdateUser(badMask=%v) err = %v, want ErrInvalidUpdateMask", badMask, err)
 		}
 	}
@@ -233,9 +237,9 @@ func TestUserUsecaseProtectionCreateAndUpdateRules(t *testing.T) {
 		"profile.locale",
 		"profile.name", // duplicate should be deduplicated
 	}
-	_, err = uc.UpdateUser(ctx, userpb.NewUserName("u-1"), &userpb.User{
+	_, err = uc.UpdateUser(ctx, identityv1.NewUserName("u-1"), &identityv1.User{
 		Email:   proto.String("tamper@example.com"),
-		Profile: &userpb.UserProfile{Name: proto.String("Alice")},
+		Profile: &identityv1.UserProfile{Name: proto.String("Alice")},
 	}, &fieldmaskpb.FieldMask{Paths: allSeven})
 	if err != nil {
 		t.Fatalf("UpdateUser(all 7 fields) error = %v", err)
@@ -249,27 +253,27 @@ func TestUserUsecaseProtectionCreateAndUpdateRules(t *testing.T) {
 }
 
 func TestSeedInitializerEnsureModes(t *testing.T) {
-	var users []*userpb.User
-	repo := &fakeIAMUserRepo{
-		listFn: func(context.Context, *userpb.ListUsersRequest) (*userpb.ListUsersResponse, error) {
-			return &userpb.ListUsersResponse{Users: users}, nil
+	var users []*identityv1.User
+	repo := &fakeIdentityUserRepo{
+		listFn: func(context.Context, *identityv1.ListUsersRequest) (*identityv1.ListUsersResponse, error) {
+			return &identityv1.ListUsersResponse{Users: users}, nil
 		},
 	}
 	seedRepo := &fakeSeedRepo{}
-	seed, err := NewSeedInitializer(&adminconfpb.Admin{
+	seed, err := NewSeedInitializer(&adminconf.Admin{
 		BootstrapAdminEmail: proto.String("Admin@Plateau.Local"),
 	}, repo, seedRepo, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	// 1. User not created in IAM yet -> returns nil, Seeded() stays false.
+	// 1. User not created in Identity yet -> returns nil, Seeded() stays false.
 	if err := seed.Ensure(t.Context()); err != nil || seed.Seeded() {
 		t.Fatalf("Ensure(missing user) err=%v seeded=%v", err, seed.Seeded())
 	}
 
-	// 2. Soft-deleted user in IAM -> skipped, Seeded() stays false.
-	users = []*userpb.User{{
+	// 2. Soft-deleted user in Identity -> skipped, Seeded() stays false.
+	users = []*identityv1.User{{
 		UserId:     "deleted-admin",
 		Email:      proto.String("admin@plateau.local"),
 		DeleteTime: timestamppb.Now(),
@@ -279,7 +283,7 @@ func TestSeedInitializerEnsureModes(t *testing.T) {
 	}
 
 	// 3. Active user -> writes tuple once and marks Seeded() == true.
-	users = []*userpb.User{{
+	users = []*identityv1.User{{
 		UserId: "active-admin",
 		Email:  proto.String("admin@plateau.local"),
 	}}

@@ -71,7 +71,7 @@ func TestIngestEventsNormalizationAndPoisonIsolation(t *testing.T) {
 	evAdmin.SetExtension(audit.ExtCategory, "resource")
 	evAdmin.SetExtension(audit.ExtActorType, "human")
 	evAdmin.SetExtension(audit.ExtActorID, "user-1")
-	evAdmin.SetExtension(audit.ExtResourceType, "iam.plateau.dev/User")
+	evAdmin.SetExtension(audit.ExtResourceType, "identity.plateau.dev/User")
 	evAdmin.SetExtension(audit.ExtResourceName, "users/user-2")
 	evAdmin.SetExtension(audit.ExtOutcome, audit.OutcomeSuccess)
 	evAdmin.SetExtension(audit.ExtTraceParent, "00-4bf92f3577b34da6a3ce929d0e0e4736-00f067aa0ba902b7-01")
@@ -79,26 +79,26 @@ func TestIngestEventsNormalizationAndPoisonIsolation(t *testing.T) {
 		t.Fatalf("SetData: %v", err)
 	}
 
-	evIAM := cloudevents.NewEvent()
-	evIAM.SetID("ev-iam-1")
-	evIAM.SetType(audit.DefaultRPCEventType)
-	evIAM.SetSource("iam.service")
-	evIAM.SetSubject("/plateau.iam.user.v1.UserService/DisableUser")
-	evIAM.SetTime(now.Add(5 * time.Millisecond))
-	evIAM.SetExtension(audit.ExtCategory, "custom_unknown")
-	evIAM.SetExtension(audit.ExtActorType, "service")
-	evIAM.SetExtension(audit.ExtActorID, "admin")
-	evIAM.SetExtension(audit.ExtOutcome, audit.OutcomeFailure)
-	evIAM.SetExtension(audit.ExtErrorCode, "USER_ERROR_REASON_NOT_FOUND")
-	evIAM.SetExtension(audit.ExtTraceParent, "00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-00")
-	if err := evIAM.SetData(cloudevents.ApplicationJSON, []byte(`["a","b"]`)); err != nil {
+	evIdentity := cloudevents.NewEvent()
+	evIdentity.SetID("ev-identity-1")
+	evIdentity.SetType(audit.DefaultRPCEventType)
+	evIdentity.SetSource("identity.service")
+	evIdentity.SetSubject("/plateau.identity.v1.UserService/DisableUser")
+	evIdentity.SetTime(now.Add(5 * time.Millisecond))
+	evIdentity.SetExtension(audit.ExtCategory, "custom_unknown")
+	evIdentity.SetExtension(audit.ExtActorType, "service")
+	evIdentity.SetExtension(audit.ExtActorID, "admin")
+	evIdentity.SetExtension(audit.ExtOutcome, audit.OutcomeFailure)
+	evIdentity.SetExtension(audit.ExtErrorCode, "USER_ERROR_REASON_NOT_FOUND")
+	evIdentity.SetExtension(audit.ExtTraceParent, "00-4bf92f3577b34da6a3ce929d0e0e4736-b7ad6b7169203331-00")
+	if err := evIdentity.SetData(cloudevents.ApplicationJSON, []byte(`["a","b"]`)); err != nil {
 		t.Fatalf("SetData: %v", err)
 	}
 
 	evBin := cloudevents.NewEvent()
 	evBin.SetID("ev-bin-1")
 	evBin.SetType("custom.binary.v1")
-	evBin.SetSource("iam.service")
+	evBin.SetSource("identity.service")
 	evBin.SetTime(now.Add(10 * time.Millisecond))
 	evBin.SetDataSchema("plateau://schema/v1")
 	evBin.SetExtension("traceid", "ABCDEF0123456789ABCDEF0123456789")
@@ -111,7 +111,7 @@ func TestIngestEventsNormalizationAndPoisonIsolation(t *testing.T) {
 	evBad.SetType("plateau.audit.rpc.v1")
 	evBad.SetTime(now)
 
-	if err := uc.IngestEvents(context.Background(), []cloudevents.Event{evBad, evAdmin, evIAM, evBin}); err != nil {
+	if err := uc.IngestEvents(context.Background(), []cloudevents.Event{evBad, evAdmin, evIdentity, evBin}); err != nil {
 		t.Fatalf("IngestEvents() error = %v", err)
 	}
 
@@ -119,9 +119,9 @@ func TestIngestEventsNormalizationAndPoisonIsolation(t *testing.T) {
 		t.Fatalf("saved count = %d, want 3", len(repo.saved))
 	}
 
-	gotAdmin, gotIAM, gotBin := repo.saved[0], repo.saved[1], repo.saved[2]
-	if gotAdmin.GetTraceId() != "4bf92f3577b34da6a3ce929d0e0e4736" || gotIAM.GetTraceId() != gotAdmin.GetTraceId() {
-		t.Fatalf("trace_id mismatch across hops: admin=%q iam=%q", gotAdmin.GetTraceId(), gotIAM.GetTraceId())
+	gotAdmin, gotIdentity, gotBin := repo.saved[0], repo.saved[1], repo.saved[2]
+	if gotAdmin.GetTraceId() != "4bf92f3577b34da6a3ce929d0e0e4736" || gotIdentity.GetTraceId() != gotAdmin.GetTraceId() {
+		t.Fatalf("trace_id mismatch across hops: admin=%q identity=%q", gotAdmin.GetTraceId(), gotIdentity.GetTraceId())
 	}
 	if gotAdmin.GetOccurredTime().AsTime().Nanosecond()%1000 != 0 {
 		t.Fatalf("OccurredTime not truncated to microsecond: %v", gotAdmin.GetOccurredTime().AsTime())
@@ -132,16 +132,16 @@ func TestIngestEventsNormalizationAndPoisonIsolation(t *testing.T) {
 		gotAdmin.GetDetailJson() != `{"name":"users/user-2"}` {
 		t.Fatalf("unexpected admin projection: %+v", gotAdmin)
 	}
-	if gotIAM.GetCategory() != securityauditpb.AuditCategory_AUDIT_CATEGORY_UNSPECIFIED ||
-		gotIAM.GetSuccess() ||
-		gotIAM.GetDetailJson() != `{"value":["a","b"]}` {
-		t.Fatalf("unexpected iam projection: %+v", gotIAM)
+	if gotIdentity.GetCategory() != securityauditpb.AuditCategory_AUDIT_CATEGORY_UNSPECIFIED ||
+		gotIdentity.GetSuccess() ||
+		gotIdentity.GetDetailJson() != `{"value":["a","b"]}` {
+		t.Fatalf("unexpected identity projection: %+v", gotIdentity)
 	}
 	if gotBin.GetTraceId() != "abcdef0123456789abcdef0123456789" {
 		t.Fatalf("unexpected fallback trace_id: %q", gotBin.GetTraceId())
 	}
 
-	for _, detail := range []string{gotAdmin.GetDetailJson(), gotIAM.GetDetailJson(), gotBin.GetDetailJson()} {
+	for _, detail := range []string{gotAdmin.GetDetailJson(), gotIdentity.GetDetailJson(), gotBin.GetDetailJson()} {
 		var obj map[string]any
 		if err := json.Unmarshal([]byte(detail), &obj); err != nil {
 			t.Fatalf("detail_json %q is not a JSON object: %v", detail, err)
@@ -162,9 +162,9 @@ func TestListEventsPaginationAndFilterFingerprintBinding(t *testing.T) {
 	t2 := time.Date(2026, 11, 24, 12, 0, 1, 0, time.UTC)
 	t3 := time.Date(2026, 11, 24, 12, 0, 0, 0, time.UTC)
 	all := []*auditeventpb.Event{
-		{EventId: "ev-3", OccurredTime: timestamppb.New(t1), Service: "iam.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
-		{EventId: "ev-2", OccurredTime: timestamppb.New(t2), Service: "iam.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
-		{EventId: "ev-1", OccurredTime: timestamppb.New(t3), Service: "iam.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
+		{EventId: "ev-3", OccurredTime: timestamppb.New(t1), Service: "identity.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
+		{EventId: "ev-2", OccurredTime: timestamppb.New(t2), Service: "identity.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
+		{EventId: "ev-1", OccurredTime: timestamppb.New(t3), Service: "identity.service", Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Success: true},
 	}
 
 	repo := &fakeEventRepo{
@@ -194,7 +194,7 @@ func TestListEventsPaginationAndFilterFingerprintBinding(t *testing.T) {
 
 	baseQuery := ListEventsQuery{
 		Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN,
-		Service:  "iam.service",
+		Service:  "identity.service",
 		PageSize: 2,
 	}
 	page1, nextToken, err := uc.ListEvents(context.Background(), baseQuery)
@@ -208,12 +208,12 @@ func TestListEventsPaginationAndFilterFingerprintBinding(t *testing.T) {
 	fBool := false
 	start := t3
 	mutatedQueries := []ListEventsQuery{
-		{StartTime: &start, Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "iam.service", PageToken: nextToken},
-		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE, Service: "iam.service", PageToken: nextToken},
+		{StartTime: &start, Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "identity.service", PageToken: nextToken},
+		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_RESOURCE, Service: "identity.service", PageToken: nextToken},
 		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "admin.service", PageToken: nextToken},
-		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "iam.service", ActorID: "u1", PageToken: nextToken},
-		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "iam.service", Success: &fBool, PageToken: nextToken},
-		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "iam.service", TraceID: "4bf92f3577b34da6a3ce929d0e0e4736", PageToken: nextToken},
+		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "identity.service", ActorID: "u1", PageToken: nextToken},
+		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "identity.service", Success: &fBool, PageToken: nextToken},
+		{Category: securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN, Service: "identity.service", TraceID: "4bf92f3577b34da6a3ce929d0e0e4736", PageToken: nextToken},
 	}
 	for i, mq := range mutatedQueries {
 		if _, _, err := uc.ListEvents(context.Background(), mq); !errors.Is(err, ErrInvalidPageToken) {
@@ -239,7 +239,7 @@ func TestListEventsPaginationAndFilterFingerprintBinding(t *testing.T) {
 		t.Fatalf("inverted time range error = %v, want ErrInvalidArgument", err)
 	}
 
-	repo.services = []string{"//admin.service", "//cms.service", "//iam.service"}
+	repo.services = []string{"//admin.service", "//cms.service", "//identity.service"}
 	gotServices, err := uc.ListServices(context.Background())
 	if err != nil || len(gotServices) != 3 || gotServices[1] != "//cms.service" {
 		t.Fatalf("ListServices() = (%v, %v)", gotServices, err)

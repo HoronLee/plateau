@@ -23,16 +23,16 @@ import (
 	"time"
 
 	adminauditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1"
-	adminconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
 	adminuserpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1"
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/startup"
@@ -177,7 +177,7 @@ func startSilentSinkListener(t *testing.T) string {
 	return ln.Addr().String()
 }
 
-func startRealIAMWithAudit(
+func startRealIdentityWithAudit(
 	t *testing.T,
 	iamBin, iamHTTPAddr, iamGRPCAddr, iamDSN string,
 	fgaURL, storeID, modelID string,
@@ -229,7 +229,7 @@ data:
     driver: postgresql
     source: %q
 app:
-  name: iam.service
+  name: identity.service
   version: dev
   env: test
   external_url: %q
@@ -245,7 +245,7 @@ obs:
     enable: true
     sampling_ratio: 1.0
 `, iamHTTPAddr, iamGRPCAddr, iamDSN, iamOrigin, traceEndpoint),
-		"iam.yaml": fmt.Sprintf("iam:\n  bootstrap_user_email: %q\n", adminBootstrapEml),
+		"identity.yaml": fmt.Sprintf("identity:\n  bootstrap_user_email: %q\n", adminBootstrapEml),
 		"oidc.yaml": fmt.Sprintf(`oidc:
   issuer: %q
   signing_key_path: %q
@@ -258,13 +258,13 @@ obs:
       allowed_scopes: [openid, profile, email]
       trusted: true
       allowed_grant_types: [authorization_code, client_credentials]
-      audiences: [iam, audit]
+      audiences: [identity, audit]
 `, iamOrigin, signingPath, cryptoPath, oidcClientSecret, adminCallbackURI),
 		"openfga.yaml":       fmt.Sprintf("open_fga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
-		"session.yaml":       "session:\n  lifetime: 86400s\n  idle_timeout: 3600s\n  cookie:\n    name: iam_session\n    secure: false\n",
+		"session.yaml":       "session:\n  lifetime: 86400s\n  idle_timeout: 3600s\n  cookie:\n    name: identity_session\n    secure: false\n",
 		"redis.yaml":         fmt.Sprintf("redis:\n  network: tcp\n  addr: %q\n  password: %q\n  db: 0\n", defaultRedisAddr, defaultRedisPass),
-		"cap.yaml":           fmt.Sprintf("cap:\n  signing_secret: %q\n  redis_key_prefix: %q\n", "iam-test-cap-secret-at-least-32-bytes", "it_aud_"+uuid.NewString()+":"),
-		"kafka.yaml":         fmt.Sprintf("kafka:\n  brokers:\n    - %q\n  client_id: iam.service\n  required_acks: -1\n", kafkaBroker),
+		"cap.yaml":           fmt.Sprintf("cap:\n  signing_secret: %q\n  redis_key_prefix: %q\n", "identity-test-cap-secret-at-least-32-bytes", "it_aud_"+uuid.NewString()+":"),
+		"kafka.yaml":         fmt.Sprintf("kafka:\n  brokers:\n    - %q\n  client_id: identity.service\n  required_acks: -1\n", kafkaBroker),
 		"audit_emitter.yaml": fmt.Sprintf("audit_emitter:\n  enabled: true\n  backend: kafka\n  topic: %q\n", auditTopic),
 		"mail.yaml": fmt.Sprintf(`mail:
   smtp:
@@ -274,7 +274,7 @@ obs:
     send_timeout: 5s
   from:
     address: "no-reply@plateau.local"
-    name: "Plateau IAM"
+    name: "Plateau Account Center"
 `, smtpHost, smtpPort),
 	}
 	for name, content := range files {
@@ -288,7 +288,7 @@ obs:
 	cmd.Stdout = &logs
 	cmd.Stderr = &logs
 	if err := cmd.Start(); err != nil {
-		t.Fatalf("start iam-server: %v", err)
+		t.Fatalf("start identity-server: %v", err)
 	}
 	t.Cleanup(func() {
 		stopSubprocess(cmd)
@@ -315,7 +315,7 @@ obs:
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
-	t.Fatalf("IAM server did not become ready in time; logs:\n%s", logs.String())
+	t.Fatalf("Identity server did not become ready in time; logs:\n%s", logs.String())
 	return "", ""
 }
 
@@ -461,7 +461,7 @@ func buildAuditEnabledAdminInstance(
 	dialCfg.Client = &corepb.Data_Client{
 		Services: []*corepb.Data_Client_Service{
 			{
-				Name: "iam.service",
+				Name: "identity.service",
 				Endpoints: []*corepb.Data_Client_Endpoint{
 					{Protocol: "grpc", Endpoint: iamGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
 				},
@@ -527,17 +527,17 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	iamRepo, err := data.NewIAMUserRepo(d)
+	identityRepo, err := data.NewIdentityUserRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	iamClientRepo, err := data.NewIAMOAuthClientRepo(d)
+	identityClientRepo, err := data.NewIdentityOAuthClientRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
 
-	iamIdpRepo, err := data.NewIAMIdentityProviderRepo(d)
+	identityIdpRepo, err := data.NewIdentityProviderRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -579,15 +579,15 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	userUC, err := biz.NewUserUsecase(iamRepo, authorizer, logger)
+	userUC, err := biz.NewUserUsecase(identityRepo, authorizer, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	oauthClientUC, err := biz.NewOAuthClientUsecase(iamClientRepo)
+	oauthClientUC, err := biz.NewOAuthClientUsecase(identityClientRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
-	idpUC, err := biz.NewIdentityProviderUsecase(iamIdpRepo)
+	idpUC, err := biz.NewIdentityProviderUsecase(identityIdpRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -595,9 +595,9 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedInit, err := biz.NewSeedInitializer(&adminconfpb.Admin{
+	seedInit, err := biz.NewSeedInitializer(&adminconf.Admin{
 		BootstrapAdminEmail: proto.String(adminBootstrapEml),
-	}, iamRepo, seedRepo, logger)
+	}, identityRepo, seedRepo, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -669,21 +669,21 @@ func buildAuditEnabledAdminInstance(
 }
 
 func TestCrossServiceAuditEndToEnd(t *testing.T) {
-	iamDSN := prepareIsolatedSchema(t, "IAM_TEST_POSTGRES_DSN", defaultIAMDSN, "iam_aud_e2e")
+	iamDSN := prepareIsolatedSchema(t, "IDENTITY_TEST_POSTGRES_DSN", defaultIdentityDSN, "identity_aud_e2e")
 	adminDSN := prepareIsolatedSchema(t, "ADMIN_DATABASE_SOURCE", defaultAdminDSN, "admin_aud_e2e")
 	kafkaBroker, auditTopic, chAddr, chUser, chPass, chDB := prepareAuditInfra(t)
 	fgaURL, storeID, modelID, fgaSDK := createTempOpenFGAStore(t)
 
-	// Grant service:admin read_events on audit:global (matching docs/iam.md).
+	// Grant service:admin service_read_audit on platform:default.
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
 		Writes: []fgaclient.ClientTupleKey{
-			{User: "service:admin", Relation: "read_events", Object: "audit:global"},
+			{User: "service:admin", Relation: "service_read_audit", Object: "platform:default"},
 		},
 	}).Execute(); err != nil {
-		t.Fatalf("grant service:admin read_events: %v", err)
+		t.Fatalf("grant service:admin service_read_audit: %v", err)
 	}
 
-	// Enable W3C TraceContext propagation in-process so Admin HTTP -> gRPC -> IAM shares trace_id!
+	// Enable W3C TraceContext propagation in-process so Admin HTTP -> gRPC -> Identity shares trace_id!
 	prevTP := otel.GetTracerProvider()
 	prevProp := otel.GetTextMapPropagator()
 	tp := sdktrace.NewTracerProvider(sdktrace.WithSampler(sdktrace.AlwaysSample()))
@@ -697,7 +697,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 
 	traceSinkAddr := startSilentSinkListener(t)
 	smtp := startMockSMTPServer(t)
-	iamBin := buildIAMBinary(t)
+	iamBin := buildIdentityBinary(t)
 	auditBin := buildAuditBinary(t)
 
 	adminListener := httptest.NewUnstartedServer(nil)
@@ -706,7 +706,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 
 	iamHTTPAddr := reserveTCPAddr(t)
 	iamGRPCAddr := reserveTCPAddr(t)
-	iamOrigin, initialPassword := startRealIAMWithAudit(
+	iamOrigin, initialPassword := startRealIdentityWithAudit(
 		t, iamBin, iamHTTPAddr, iamGRPCAddr, iamDSN,
 		fgaURL, storeID, modelID, smtp.addr,
 		adminOrigin+"/v1/admin/auth/callback",
@@ -750,9 +750,9 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t.Fatalf("unauthenticated ListEvents status = %d, want 401", unauthAuditRes.StatusCode)
 	}
 
-	// 2. Failed IAM login (wrong password) + Auth Flow CompleteUpdatePassword + Admin OIDC browser login.
+	// 2. Failed Identity login (wrong password) + Auth Flow CompleteUpdatePassword + Admin OIDC browser login.
 	const wrongPass = "{{SECRET_0008wrongpass}}"
-	badFlowRes, badFlowRaw := doJSON(t, http.MethodPost, iamOrigin+"/v1/iam/authn/flows", iamOrigin, "{}")
+	badFlowRes, badFlowRaw := doJSON(t, http.MethodPost, iamOrigin+"/v1/identity/authn/flows", iamOrigin, "{}")
 	if badFlowRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateAuthFlow(wrong pass) status=%d body=%s", badFlowRes.StatusCode, string(badFlowRaw))
 	}
@@ -764,14 +764,14 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	if err := json.Unmarshal(badFlowRaw, &badFlowPayload); err != nil {
 		t.Fatal(err)
 	}
-	badOwnerCookie := cookieByName(badFlowRes.Cookies(), "iam_session")
-	badLoginRes, _ := doJSON(t, http.MethodPost, iamOrigin+"/v1/iam/authn/flows/"+badFlowPayload.Flow.FlowID+":submitPassword", iamOrigin,
+	badOwnerCookie := cookieByName(badFlowRes.Cookies(), "identity_session")
+	badLoginRes, _ := doJSON(t, http.MethodPost, iamOrigin+"/v1/identity/authn/flows/"+badFlowPayload.Flow.FlowID+":submitPassword", iamOrigin,
 		fmt.Sprintf(`{"email":%q,"password":%q}`, adminBootstrapEml, wrongPass), badOwnerCookie)
 	if badLoginRes.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("wrong password SubmitPassword status = %d, want 401", badLoginRes.StatusCode)
 	}
 
-	// Trigger OIDC login before IAM session exists -> unauthenticated /authorize/callback 302 /login must NOT emit noise.
+	// Trigger OIDC login before Identity session exists -> unauthenticated /authorize/callback 302 /login must NOT emit noise.
 	loginStartRes, err := noRedirect.Get(adminOrigin + "/v1/admin/auth/login")
 	if err != nil {
 		t.Fatal(err)
@@ -793,13 +793,13 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	}
 	_ = unauthIAMCBRes.Body.Close()
 	if unauthIAMCBRes.StatusCode != http.StatusFound || !strings.Contains(unauthIAMCBRes.Header.Get("Location"), "/login?") {
-		t.Fatalf("expected 302 /login redirect on unauthenticated IAM callback, got %d %q", unauthIAMCBRes.StatusCode, unauthIAMCBRes.Header.Get("Location"))
+		t.Fatalf("expected 302 /login redirect on unauthenticated Identity callback, got %d %q", unauthIAMCBRes.StatusCode, unauthIAMCBRes.Header.Get("Location"))
 	}
 
-	// Complete initial password change on IAM to obtain IAM session cookie.
-	iamCookie := performIAMAuthFlowLogin(t, iamOrigin, adminBootstrapEml, initialPassword, adminNewPassword)
+	// Complete initial password change on Identity to obtain Identity session cookie.
+	iamCookie := performIdentityAuthFlowLogin(t, iamOrigin, adminBootstrapEml, initialPassword, adminNewPassword)
 
-	// Complete OIDC callback on IAM & Admin.
+	// Complete OIDC callback on Identity & Admin.
 	iamCBReq, _ := http.NewRequest(http.MethodGet, cbURL, nil)
 	iamCBReq.AddCookie(iamCookie)
 	iamCBRes, err := noRedirect.Do(iamCBReq)
@@ -901,7 +901,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	bobEmail := "bob-audit@plateau.local"
 	seedBobW := httptest.NewRecorder()
 	httpsession.LoadAndSave(adminApp.manager)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if saveErr := authnsession.SaveUser(r.Context(), adminApp.manager, &userpb.User{
+		if saveErr := authnsession.SaveUser(r.Context(), adminApp.manager, &identityv1.User{
 			Name:   bobName,
 			UserId: createdBob.GetUser().GetUserId(),
 			Email:  &bobEmail,
@@ -936,7 +936,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 					if ev.GetOperation() == "/plateau.admin.user.v1.UserService/UpdateUser" && ev.GetService() == "//admin.service" {
 						hasAdminUpdate = true
 					}
-					if ev.GetOperation() == "/plateau.iam.user.v1.UserService/UpdateUser" && ev.GetService() == "//iam.service" {
+					if ev.GetOperation() == "/plateau.identity.v1.UserService/UpdateUser" && ev.GetService() == "//identity.service" {
 						hasIAMUpdate = true
 					}
 					if ev.GetOperation() == "/plateau.admin.client.v1.OAuthClientService/CreateOAuthClient" && ev.GetService() == "//admin.service" {
@@ -965,16 +965,16 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		switch ev.GetOperation() {
 		case "/plateau.admin.user.v1.UserService/ListUsers",
 			"/plateau.admin.user.v1.UserService/GetUser",
-			"/plateau.iam.user.v1.UserService/ListUsers",
-			"/plateau.iam.user.v1.UserService/GetUser",
+			"/plateau.identity.v1.UserService/ListUsers",
+			"/plateau.identity.v1.UserService/GetUser",
 			"/plateau.admin.client.v1.OAuthClientService/ListOAuthClients",
 			"/plateau.admin.client.v1.OAuthClientService/GetOAuthClient",
-			"/plateau.iam.client.v1.OAuthClientService/ListOAuthClients",
-			"/plateau.iam.client.v1.OAuthClientService/GetOAuthClient",
+			"/plateau.identity.v1.OAuthClientService/ListOAuthClients",
+			"/plateau.identity.v1.OAuthClientService/GetOAuthClient",
 			"/plateau.admin.auth.v1.AuthService/GetSession",
-			"/plateau.iam.account.v1.AccountService/GetProfile",
-			"/plateau.iam.authn.v1.AuthnService/CreateAuthFlow",
-			"/plateau.iam.authn.v1.AuthnService/GetAuthFlow",
+			"/plateau.identity.v1.AccountService/GetProfile",
+			"/plateau.identity.v1.AuthnService/CreateAuthFlow",
+			"/plateau.identity.v1.AuthnService/GetAuthFlow",
 			"POST /oauth/token":
 			t.Fatalf("unexpected noise event persisted for read-only/token operation: %+v", ev)
 		}
@@ -987,13 +987,13 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		if ev.GetOperation() == "GET /v1/admin/auth/callback" && ev.GetSuccess() {
 			hasAdminCallback = true
 		}
-		if ev.GetOperation() == "/plateau.iam.authn.v1.AuthnService/SubmitPassword" && !ev.GetSuccess() && ev.GetActorType() == "anonymous" {
+		if ev.GetOperation() == "/plateau.identity.v1.AuthnService/SubmitPassword" && !ev.GetSuccess() && ev.GetActorType() == "anonymous" {
 			hasFailedLogin = true
 		}
 		if ev.GetOperation() == "/plateau.admin.user.v1.UserService/UpdateUser" && ev.GetService() == "//admin.service" {
 			adminUpdateEv = ev
 		}
-		if ev.GetOperation() == "/plateau.iam.user.v1.UserService/UpdateUser" && ev.GetService() == "//iam.service" {
+		if ev.GetOperation() == "/plateau.identity.v1.UserService/UpdateUser" && ev.GetService() == "//identity.service" {
 			iamUpdateEv = ev
 		}
 
@@ -1022,16 +1022,16 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t.Fatalf("missing key authn audit events: oidcAuthorize=%v adminCallback=%v failedLogin=%v", hasOIDCAuthorize, hasAdminCallback, hasFailedLogin)
 	}
 	if adminUpdateEv == nil || iamUpdateEv == nil {
-		t.Fatalf("missing cross-service UpdateUser events: admin=%v iam=%v", adminUpdateEv, iamUpdateEv)
+		t.Fatalf("missing cross-service UpdateUser events: admin=%v identity=%v", adminUpdateEv, iamUpdateEv)
 	}
 	if adminUpdateEv.GetActorType() != "human" || adminUpdateEv.GetActorId() == "" || adminUpdateEv.GetClientIp() == "" {
 		t.Fatalf("unexpected Admin UpdateUser actor/ip: %+v", adminUpdateEv)
 	}
 	if iamUpdateEv.GetActorType() != "service" || iamUpdateEv.GetActorId() != "admin" {
-		t.Fatalf("unexpected IAM UpdateUser actor: %+v", iamUpdateEv)
+		t.Fatalf("unexpected Identity UpdateUser actor: %+v", iamUpdateEv)
 	}
 	if adminUpdateEv.GetTraceId() == "" || adminUpdateEv.GetTraceId() != iamUpdateEv.GetTraceId() {
-		t.Fatalf("cross-service trace_id mismatch: admin=%q iam=%q", adminUpdateEv.GetTraceId(), iamUpdateEv.GetTraceId())
+		t.Fatalf("cross-service trace_id mismatch: admin=%q identity=%q", adminUpdateEv.GetTraceId(), iamUpdateEv.GetTraceId())
 	}
 
 	// Verify traceId filter and GetEvent detail endpoint.
@@ -1057,17 +1057,17 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t.Fatalf("GetEvent unmarshal err=%v got=%+v", err, singleEv)
 	}
 
-	// 6. AC-P3: Remove service:admin read_events -> 503 DOWNSTREAM_UNAVAILABLE while preserving Admin browser session!
+	// 6. AC-P3: Remove service:admin service_read_audit -> 503 DOWNSTREAM_UNAVAILABLE while preserving Admin browser session!
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
 		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{
-			{User: "service:admin", Relation: "read_events", Object: "audit:global"},
+			{User: "service:admin", Relation: "service_read_audit", Object: "platform:default"},
 		},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
 	degradedRes, degradedRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/audit/events", adminOrigin, "", adminCookie)
 	if degradedRes.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(degradedRaw), "ADMIN_AUDIT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE") {
-		t.Fatalf("expected 503 DOWNSTREAM_UNAVAILABLE when service:admin lacks read_events, got status=%d body=%s", degradedRes.StatusCode, string(degradedRaw))
+		t.Fatalf("expected 503 DOWNSTREAM_UNAVAILABLE when service:admin lacks service_read_audit, got status=%d body=%s", degradedRes.StatusCode, string(degradedRaw))
 	}
 	if sessAfter503, _ := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", adminCookie); sessAfter503.StatusCode != http.StatusOK {
 		t.Fatalf("Admin session was invalidated after downstream 403->503: status=%d", sessAfter503.StatusCode)
@@ -1076,13 +1076,13 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	// Restore tuple -> 200 OK again.
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
 		Writes: []fgaclient.ClientTupleKey{
-			{User: "service:admin", Relation: "read_events", Object: "audit:global"},
+			{User: "service:admin", Relation: "service_read_audit", Object: "platform:default"},
 		},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
 	if okAgain, _ := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/audit/events", adminOrigin, "", adminCookie); okAgain.StatusCode != http.StatusOK {
-		t.Fatalf("expected 200 OK after restoring service:admin read_events, got %d", okAgain.StatusCode)
+		t.Fatalf("expected 200 OK after restoring service:admin service_read_audit, got %d", okAgain.StatusCode)
 	}
 
 	// Stop audit.service -> 503 DOWNSTREAM_UNAVAILABLE and Admin session STILL 200 OK!

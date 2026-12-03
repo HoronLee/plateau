@@ -5,9 +5,9 @@ import (
 	"fmt"
 
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 )
@@ -20,7 +20,7 @@ type AuthUsecase struct {
 }
 
 // NewAuthUsecase constructs AuthUsecase.
-func NewAuthUsecase(cfg *blogconfpb.Blog, profiles *ProfileUsecase, authorizer *openfga.Authorizer) (*AuthUsecase, error) {
+func NewAuthUsecase(cfg *blogconf.Blog, profiles *ProfileUsecase, authorizer *openfga.Authorizer) (*AuthUsecase, error) {
 	if profiles == nil || authorizer == nil {
 		return nil, fmt.Errorf("blog auth usecase: dependency is nil")
 	}
@@ -32,12 +32,12 @@ func NewAuthUsecase(cfg *blogconfpb.Blog, profiles *ProfileUsecase, authorizer *
 }
 
 // SyncLoginUser refreshes the local OIDC profile snapshot upon successful OIDC callback.
-func (uc *AuthUsecase) SyncLoginUser(ctx context.Context, user *userpb.User) (*blogprofilev1.Profile, error) {
+func (uc *AuthUsecase) SyncLoginUser(ctx context.Context, user *identityv1.User) (*blogprofilev1.Profile, error) {
 	return uc.profiles.SyncOIDCUser(ctx, user)
 }
 
 // ResolveSession resolves the effective blog role and local persona for the signed-in user.
-func (uc *AuthUsecase) ResolveSession(ctx context.Context, actor security.Actor, user *userpb.User) (blogauthv1.BlogRole, *blogprofilev1.Profile, error) {
+func (uc *AuthUsecase) ResolveSession(ctx context.Context, actor security.Actor, user *identityv1.User) (blogauthv1.BlogRole, *blogprofilev1.Profile, error) {
 	checks, err := uc.authorizer.BatchCheck(ctx, []openfga.Request{
 		{Actor: actor, Action: RelationAdmin, ResourceType: BlogResourceType, ResourceID: uc.siteID},
 		{Actor: actor, Action: RelationAuthor, ResourceType: BlogResourceType, ResourceID: uc.siteID},

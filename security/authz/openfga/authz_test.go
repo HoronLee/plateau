@@ -354,7 +354,7 @@ func TestDefaultSubjectAndNewDefault(t *testing.T) {
 	if err != nil {
 		t.Fatalf("NewDefault() error = %v", err)
 	}
-	allowed, err := authz.Check(context.Background(), security.Actor{Type: security.ActorTypeHuman, ID: "alice"}, "access", "admin", "global")
+	allowed, err := authz.Check(context.Background(), security.Actor{Type: security.ActorTypeHuman, ID: "alice"}, "access_admin", "platform", "default")
 	if err != nil || !allowed {
 		t.Fatalf("Check() = %v, %v", allowed, err)
 	}

@@ -1,2 +1,0 @@
-iam:
-  bootstrap_user_email: "${IAM_BOOTSTRAP_USER_EMAIL:admin@plateau.local}"

@@ -54,7 +54,7 @@ func TestAuditUsecaseValidationAndPassThrough(t *testing.T) {
 		},
 		getResp: &auditeventpb.Event{Name: "events/ev-1", EventId: "ev-1"},
 		servicesResp: &auditeventpb.ListServicesResponse{
-			Services: []string{"//admin.service", "//cms.service", "//iam.service"},
+			Services: []string{"//admin.service", "//cms.service", "//identity.service"},
 		},
 	}
 	uc, err := NewAuditUsecase(repo)
@@ -84,7 +84,7 @@ func TestAuditUsecaseValidationAndPassThrough(t *testing.T) {
 	// Pass through valid ListEvents without overriding zero page_size (delegated to audit.service).
 	successFilter := false
 	resp, err := uc.ListEvents(adminCtx, &auditeventpb.ListEventsRequest{
-		Service: "iam.service",
+		Service: "identity.service",
 		Success: &successFilter,
 	})
 	if err != nil {

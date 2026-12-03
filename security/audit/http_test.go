@@ -43,7 +43,7 @@ func (c *captureAuditor) snapshot() []cloudevents.Event {
 func TestContextHelpersAreNoopWithoutWrapper(t *testing.T) {
 	ctx := context.Background()
 	SetActor(ctx, security.Actor{Type: security.ActorTypeHuman, ID: "u-1"})
-	SetResource(ctx, "iam.plateau.dev/User", "users/u-1")
+	SetResource(ctx, "identity.plateau.dev/User", "users/u-1")
 	SetDetail(ctx, map[string]any{"client_id": "admin"})
 	SetError(ctx, "ERR", "msg")
 	SetEventOverride(ctx, AuthzDeniedEventType, CategoryAuthz)
@@ -51,22 +51,22 @@ func TestContextHelpersAreNoopWithoutWrapper(t *testing.T) {
 }
 
 func TestHTTPHandlerSuccessSkipOverrideAndTraceHeader(t *testing.T) {
-	app := kratos.New(kratos.Name("iam.service"))
+	app := kratos.New(kratos.Name("identity.service"))
 	baseCtx := kratos.NewContext(context.Background(), app)
 
 	t.Run("success enriches actor, resource, merged detail, client meta, and W3C traceparent", func(t *testing.T) {
 		capAud := &captureAuditor{}
-		h := HTTPHandler(capAud, "plateau.iam.oidc.authorize.v1", CategoryAuthn)(
+		h := HTTPHandler(capAud, "plateau.identity.oidc.authorize.v1", CategoryAuthn)(
 			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				SetActor(r.Context(), security.Actor{Type: security.ActorTypeHuman, ID: "user-42"})
-				SetResource(r.Context(), "iam.plateau.dev/User", "users/user-42")
+				SetResource(r.Context(), "identity.plateau.dev/User", "users/user-42")
 				SetDetail(r.Context(), map[string]any{"client_id": "admin"})
 				SetDetail(r.Context(), map[string]any{"scopes": []string{"openid", "profile"}})
 				http.Redirect(w, r, "https://admin.local/callback?code=secret-code", http.StatusFound)
 			}),
 		)
 
-		req := httptest.NewRequest(http.MethodGet, "http://iam.local/authorize/callback?id=req-1", nil).WithContext(baseCtx)
+		req := httptest.NewRequest(http.MethodGet, "http://id.local/authorize/callback?id=req-1", nil).WithContext(baseCtx)
 		req.Header.Set("X-Forwarded-For", "198.51.100.24, 10.0.0.1")
 		req.Header.Set("User-Agent", "PlateauBrowser/1.0")
 		req.Header.Set("X-Request-Id", "req-oidc-1")
@@ -84,7 +84,7 @@ func TestHTTPHandlerSuccessSkipOverrideAndTraceHeader(t *testing.T) {
 			t.Fatalf("len(events) = %d, want 1", len(events))
 		}
 		ev := events[0]
-		if ev.Source() != "//iam.service" || ev.Type() != "plateau.iam.oidc.authorize.v1" || ev.Subject() != "GET /authorize/callback" {
+		if ev.Source() != "//identity.service" || ev.Type() != "plateau.identity.oidc.authorize.v1" || ev.Subject() != "GET /authorize/callback" {
 			t.Fatalf("envelope = (%q, %q, %q)", ev.Source(), ev.Type(), ev.Subject())
 		}
 		exts := ev.Extensions()
@@ -94,7 +94,7 @@ func TestHTTPHandlerSuccessSkipOverrideAndTraceHeader(t *testing.T) {
 		if exts[ExtActorType] != "human" || exts[ExtActorID] != "user-42" {
 			t.Fatalf("actor = (%v, %v)", exts[ExtActorType], exts[ExtActorID])
 		}
-		if exts[ExtResourceType] != "iam.plateau.dev/User" || exts[ExtResourceName] != "users/user-42" {
+		if exts[ExtResourceType] != "identity.plateau.dev/User" || exts[ExtResourceName] != "users/user-42" {
 			t.Fatalf("resource = (%v, %v)", exts[ExtResourceType], exts[ExtResourceName])
 		}
 		if exts[ExtClientIP] != "198.51.100.24" || exts[ExtUserAgent] != "PlateauBrowser/1.0" || exts[ExtRequestID] != "req-oidc-1" {
@@ -118,7 +118,7 @@ func TestHTTPHandlerSuccessSkipOverrideAndTraceHeader(t *testing.T) {
 
 	t.Run("Skip suppresses unauthenticated 302 redirect noise", func(t *testing.T) {
 		capAud := &captureAuditor{}
-		h := HTTPHandler(capAud, "plateau.iam.oidc.authorize.v1", CategoryAuthn)(
+		h := HTTPHandler(capAud, "plateau.identity.oidc.authorize.v1", CategoryAuthn)(
 			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				Skip(r.Context())
 				http.Redirect(w, r, "/login?auth_request_id=req-1", http.StatusFound)
@@ -126,7 +126,7 @@ func TestHTTPHandlerSuccessSkipOverrideAndTraceHeader(t *testing.T) {
 		)
 
 		rec := httptest.NewRecorder()
-		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://iam.local/authorize/callback?id=req-1", nil))
+		h.ServeHTTP(rec, httptest.NewRequest(http.MethodGet, "http://id.local/authorize/callback?id=req-1", nil))
 		if len(capAud.snapshot()) != 0 {
 			t.Fatalf("expected 0 events when Skip called, got %d", len(capAud.snapshot()))
 		}
@@ -138,7 +138,7 @@ func TestHTTPHandlerSuccessSkipOverrideAndTraceHeader(t *testing.T) {
 			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				SetEventOverride(r.Context(), AuthzDeniedEventType, CategoryAuthz)
 				SetActor(r.Context(), security.Actor{Type: security.ActorTypeHuman, ID: "u-non-admin"})
-				SetResource(r.Context(), "admin", "admin/global")
+				SetResource(r.Context(), "platform", "platform/default")
 				SetError(r.Context(), "SECURITY_ERROR_REASON_PERMISSION_DENIED", "admin access denied")
 				http.Redirect(w, r, "/login?error=access_denied", http.StatusFound)
 			}),
@@ -165,7 +165,7 @@ func TestHTTPHandlerOnlyErrorsAndPostHookZeroSecretLeak(t *testing.T) {
 	capAud := &captureAuditor{}
 	wrap := HTTPHandler(
 		capAud,
-		"plateau.iam.oidc.token.v1",
+		"plateau.identity.oidc.token.v1",
 		CategoryAuthn,
 		WithHTTPOnlyErrors(),
 		WithHTTPPostHook(func(ctx context.Context, r *http.Request, statusCode int) {
@@ -201,7 +201,7 @@ func TestHTTPHandlerOnlyErrorsAndPostHookZeroSecretLeak(t *testing.T) {
 		"client_id":     {"admin"},
 		"client_secret": {"top-secret-value"},
 	}
-	okReq := httptest.NewRequest(http.MethodPost, "http://iam.local/oauth/token", strings.NewReader(okForm.Encode()))
+	okReq := httptest.NewRequest(http.MethodPost, "http://id.local/oauth/token", strings.NewReader(okForm.Encode()))
 	okReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	tokenHandler.ServeHTTP(httptest.NewRecorder(), okReq)
 	if len(capAud.snapshot()) != 0 {
@@ -216,7 +216,7 @@ func TestHTTPHandlerOnlyErrorsAndPostHookZeroSecretLeak(t *testing.T) {
 		"code_verifier": {"pkce-verifier-secret"},
 		"client_secret": {"body-client-secret"},
 	}
-	badReq := httptest.NewRequest(http.MethodPost, "http://iam.local/oauth/token", strings.NewReader(badForm.Encode()))
+	badReq := httptest.NewRequest(http.MethodPost, "http://id.local/oauth/token", strings.NewReader(badForm.Encode()))
 	badReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
 	badReq.SetBasicAuth("admin", "basic-client-secret")
 	badRec := httptest.NewRecorder()
@@ -247,13 +247,13 @@ func TestHTTPHandlerOnlyErrorsAndPostHookZeroSecretLeak(t *testing.T) {
 
 	// 3. Emit failure never breaks HTTP response.
 	failAud := &captureAuditor{err: errors.New("broker down")}
-	failHandler := HTTPHandler(failAud, "plateau.iam.oidc.token.v1", CategoryAuthn)(
+	failHandler := HTTPHandler(failAud, "plateau.identity.oidc.token.v1", CategoryAuthn)(
 		http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
 			w.WriteHeader(http.StatusInternalServerError)
 		}),
 	)
 	rec500 := httptest.NewRecorder()
-	failHandler.ServeHTTP(rec500, httptest.NewRequest(http.MethodPost, "http://iam.local/oauth/token", nil))
+	failHandler.ServeHTTP(rec500, httptest.NewRequest(http.MethodPost, "http://id.local/oauth/token", nil))
 	if rec500.Code != http.StatusInternalServerError {
 		t.Fatalf("status = %d, want 500", rec500.Code)
 	}
@@ -279,7 +279,7 @@ func TestHTTPHandlerEmitsFailureOnSessionCommitAbort(t *testing.T) {
 		inner := HTTPHandler(capAud, "plateau.admin.auth.callback.v1", CategoryAuthn)(
 			http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				SetActor(r.Context(), security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
-				SetResource(r.Context(), "iam.plateau.dev/User", "users/admin-1")
+				SetResource(r.Context(), "identity.plateau.dev/User", "users/admin-1")
 				http.Redirect(w, r, "/dashboard", http.StatusFound)
 			}),
 		)

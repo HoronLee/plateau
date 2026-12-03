@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { User } from '@plateau/api/plateau/iam/user/v1';
+import type { User } from '@plateau/api/plateau/identity/v1';
 
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
@@ -93,7 +93,7 @@ watch(emailMatched, (matched) => {
   <Modal class="w-full max-w-[520px]">
     <div class="space-y-4">
       <Alert
-        description="永久删除将从 IAM 物理抹除该账号的身份记录、密码凭证与全部历史授权会话，此操作不可恢复，原占用的登录邮箱将立即释放供重新注册或创建。"
+        description="永久删除将从 Identity 物理抹除该账号的身份记录、密码凭证与全部历史授权会话，此操作不可恢复，原占用的登录邮箱将立即释放供重新注册或创建。"
         message="不可逆高危操作警告"
         show-icon
         type="error"

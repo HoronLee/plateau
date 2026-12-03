@@ -39,8 +39,8 @@ const canReadAudit = computed(() => authStore.hasPermission('read_audit'));
 
 const PERMISSION_CATALOG = [
   {
-    code: 'access',
-    label: '管理台访问（access）',
+    code: 'access_admin',
+    label: '管理台访问（access_admin）',
   },
   {
     code: 'manage_users',
@@ -115,7 +115,7 @@ function goToAuditLogs() {
 
 <template>
   <Page
-    description="展示当前平台管理员真实身份与实时授权范围，并提供 IAM 全局用户管理与全平台审计检索快捷入口。"
+    description="展示当前平台管理员真实身份与实时授权范围，并提供 Identity 全局用户管理与全平台审计检索快捷入口。"
     title="平台管理总览"
   >
     <div class="flex flex-col gap-4">
@@ -195,7 +195,7 @@ function goToAuditLogs() {
 
           <Card size="small" title="创建新用户">
             <p class="text-muted-foreground mb-4 text-sm">
-              创建待验证 IAM
+              创建待验证 Identity
               账号并配置初始密码与首次登录改密要求，支持验证邮件发送状态提示与补发。
             </p>
             <Tooltip

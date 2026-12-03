@@ -8,8 +8,8 @@ import (
 	"strings"
 	"sync/atomic"
 
-	adminconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/conf/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
 	"golang.org/x/sync/singleflight"
 )
@@ -19,11 +19,11 @@ type AdminSeedRepo interface {
 	EnsureAdminTuple(ctx context.Context, userID string) error
 }
 
-// SeedInitializer reconciles bootstrap_admin_email to OpenFGA admin:global in Ensure-Seed mode.
+// SeedInitializer reconciles bootstrap_admin_email to OpenFGA platform:default in Ensure-Seed mode.
 type SeedInitializer struct {
 	displayEmail   string
 	canonicalEmail string
-	users          IAMUserRepo
+	users          IdentityUserRepo
 	seedRepo       AdminSeedRepo
 	log            *slog.Logger
 
@@ -32,7 +32,7 @@ type SeedInitializer struct {
 }
 
 // NewSeedInitializer validates Admin bootstrap configuration and constructs SeedInitializer.
-func NewSeedInitializer(cfg *adminconfpb.Admin, users IAMUserRepo, seedRepo AdminSeedRepo, l *slog.Logger) (*SeedInitializer, error) {
+func NewSeedInitializer(cfg *adminconf.Admin, users IdentityUserRepo, seedRepo AdminSeedRepo, l *slog.Logger) (*SeedInitializer, error) {
 	if users == nil || seedRepo == nil {
 		return nil, fmt.Errorf("admin seed initializer: repository dependency is nil")
 	}
@@ -58,8 +58,8 @@ func (s *SeedInitializer) Seeded() bool {
 	return s.seeded.Load()
 }
 
-// Ensure locates the active/undeleted IAM user matching bootstrap_admin_email and ensures
-// user:<id> admin admin:global exists in OpenFGA without deleting any other tuples.
+// Ensure locates the active/undeleted Identity user matching bootstrap_admin_email and ensures
+// user:<id> super_admin platform:default exists in OpenFGA without deleting any other tuples.
 func (s *SeedInitializer) Ensure(ctx context.Context) error {
 	if s.seeded.Load() {
 		return nil
@@ -72,36 +72,36 @@ func (s *SeedInitializer) Ensure(ctx context.Context) error {
 		if s.seeded.Load() {
 			return nil, nil
 		}
-		resp, err := s.users.ListUsers(ctx, &userpb.ListUsersRequest{
+		resp, err := s.users.ListUsers(ctx, &identityv1.ListUsersRequest{
 			Filter:      fmt.Sprintf("email = %s", strconv.Quote(s.canonicalEmail)),
 			ShowDeleted: true,
 			PageSize:    2,
 		})
 		if err != nil {
-			return nil, fmt.Errorf("lookup bootstrap admin user in IAM: %w", err)
+			return nil, fmt.Errorf("lookup bootstrap admin user in Identity: %w", err)
 		}
 
-		var matched []*userpb.User
+		var matched []*identityv1.User
 		for _, candidate := range resp.GetUsers() {
 			if security.NormalizeEmail(candidate.GetEmail()) == s.canonicalEmail {
 				matched = append(matched, candidate)
 			}
 		}
 		if len(matched) == 0 {
-			s.log.InfoContext(ctx, "bootstrap admin user not registered in IAM yet; will retry on login callback", "email", s.displayEmail)
+			s.log.InfoContext(ctx, "bootstrap admin user not registered in Identity yet; will retry on login callback", "email", s.displayEmail)
 			return nil, nil
 		}
 		if len(matched) > 1 {
-			return nil, fmt.Errorf("ambiguous IAM users matched bootstrap_admin_email")
+			return nil, fmt.Errorf("ambiguous Identity users matched bootstrap_admin_email")
 		}
 
 		target := matched[0]
 		if target.GetDeleteTime() != nil {
-			s.log.WarnContext(ctx, "bootstrap admin user is soft-deleted in IAM; skipping seed", "user_id", target.GetUserId())
+			s.log.WarnContext(ctx, "bootstrap admin user is soft-deleted in Identity; skipping seed", "user_id", target.GetUserId())
 			return nil, nil
 		}
 		if target.GetUserId() == "" {
-			return nil, fmt.Errorf("matched IAM user has empty user_id")
+			return nil, fmt.Errorf("matched Identity user has empty user_id")
 		}
 
 		if err := s.seedRepo.EnsureAdminTuple(ctx, target.GetUserId()); err != nil {

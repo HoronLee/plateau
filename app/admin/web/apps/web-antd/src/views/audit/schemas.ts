@@ -7,13 +7,13 @@ import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
 import { EventName } from '@plateau/api/plateau/audit/event/v1/event.crud';
-import { UserName } from '@plateau/api/plateau/iam/user/v1/user.crud';
+import { UserName } from '@plateau/api/plateau/identity/v1/user_service.crud';
 import dayjs from 'dayjs';
 
 export const BASELINE_AUDIT_SERVICES = [
   '//admin.service',
   '//audit.service',
-  '//iam.service',
+  '//identity.service',
 ] as const;
 
 export const TRACE_TIMELINE_PAGE_SIZE = 200;
@@ -632,7 +632,7 @@ export function getAuditSearchFormSchema(options: {
               .toLowerCase(),
           ),
         options: serviceOptions,
-        placeholder: '选择或输入服务名（如 iam.service）',
+        placeholder: '选择或输入服务名（如 identity.service）',
       },
       defaultValue: initialValues.service ?? '',
       fieldName: 'service',

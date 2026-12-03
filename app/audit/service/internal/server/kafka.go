@@ -6,8 +6,8 @@ import (
 	"log/slog"
 	"time"
 
-	auditconfv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/conf/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
+	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/service"
 	infrakafka "github.com/Servora-Kit/plateau/infra/kafka"
 	auditkafka "github.com/Servora-Kit/plateau/security/audit/kafka"
@@ -23,15 +23,15 @@ const defaultKafkaProbeTimeout = 10 * time.Second
 // CloudEvents consumer server backed by transport/server/kafka.
 func NewKafkaServer(
 	kafkaCfg *kafkapb.Kafka,
-	auditCfg *auditconfv1.Audit,
+	auditCfg *auditconf.Audit,
 	events *service.EventService,
 	l *slog.Logger,
 ) (*svrkafka.Server, error) {
 	log := l.With("scope", "audit/server/kafka")
 
-	cfg := &auditconfv1.Audit{}
+	cfg := &auditconf.Audit{}
 	if auditCfg != nil {
-		cfg = proto.Clone(auditCfg).(*auditconfv1.Audit)
+		cfg = proto.Clone(auditCfg).(*auditconf.Audit)
 	}
 	if err := cfg.Apply(); err != nil {
 		return nil, fmt.Errorf("audit kafka config: %w", err)

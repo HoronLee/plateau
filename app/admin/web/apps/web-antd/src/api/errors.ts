@@ -194,7 +194,7 @@ function resolveKnownReason(
       case AdminClientErrorReason.ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE: {
         return baseResult(
           'static_immutable',
-          '该客户端由 IAM 静态配置文件（oidc.yaml）引导托管，不支持在线修改、启停、轮换密钥或删除',
+          '该客户端由 Identity 静态配置文件（oidc.yaml）引导托管，不支持在线修改、启停、轮换密钥或删除',
         );
       }
       default: {

@@ -14,10 +14,10 @@ import (
 	"testing"
 	"time"
 
-	auditconfv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/conf/v1"
 	auditeventpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1"
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
+	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/service"
 	"github.com/Servora-Kit/plateau/security/audit"
 	auditkafka "github.com/Servora-Kit/plateau/security/audit/kafka"
@@ -69,10 +69,10 @@ func TestNewKafkaServerFailFast(t *testing.T) {
 	uc, _ := biz.NewEventUsecase(&captureRepo{}, logger)
 	svc, _ := service.NewEventService(uc)
 
-	if _, err := NewKafkaServer(nil, &auditconfv1.Audit{}, svc, logger); err == nil {
+	if _, err := NewKafkaServer(nil, &auditconf.Audit{}, svc, logger); err == nil {
 		t.Fatal("NewKafkaServer(nil kafkaCfg) succeeded, want error")
 	}
-	if _, err := NewKafkaServer(&kafkapb.Kafka{}, &auditconfv1.Audit{}, svc, logger); err == nil {
+	if _, err := NewKafkaServer(&kafkapb.Kafka{}, &auditconf.Audit{}, svc, logger); err == nil {
 		t.Fatal("NewKafkaServer(empty brokers) succeeded, want error")
 	}
 
@@ -87,7 +87,7 @@ func TestNewKafkaServerFailFast(t *testing.T) {
 		Brokers:       []string{deadAddr},
 		ConsumerGroup: "audit-consumer",
 		DialTimeout:   durationpb.New(300 * time.Millisecond),
-	}, &auditconfv1.Audit{}, svc, logger); err == nil {
+	}, &auditconf.Audit{}, svc, logger); err == nil {
 		t.Fatal("NewKafkaServer(unreachable broker) succeeded, want error")
 	}
 }
@@ -133,7 +133,7 @@ func TestKafkaServerDualModeDecodePoisonSkipAndRetryIntegration(t *testing.T) {
 			DialTimeout:   durationpb.New(5 * time.Second),
 			RetryBackoff:  durationpb.New(100 * time.Millisecond),
 		},
-		&auditconfv1.Audit{
+		&auditconf.Audit{
 			Topic:         &topic,
 			BatchSize:     &batchSize,
 			FlushInterval: durationpb.New(150 * time.Millisecond),
@@ -159,8 +159,8 @@ func TestKafkaServerDualModeDecodePoisonSkipAndRetryIntegration(t *testing.T) {
 		ev := cloudevents.NewEvent()
 		ev.SetID(id)
 		ev.SetType(audit.DefaultRPCEventType)
-		ev.SetSource("iam.service")
-		ev.SetSubject("/plateau.iam.authn.v1.AuthnService/Login")
+		ev.SetSource("identity.service")
+		ev.SetSubject("/plateau.identity.v1.AuthnService/Login")
 		ev.SetTime(now)
 		ev.SetExtension(audit.ExtCategory, audit.CategoryAuthn)
 		ev.SetExtension(audit.ExtActorType, "human")

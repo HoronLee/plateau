@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	bloglinkv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/link/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 )
@@ -38,7 +38,7 @@ type LinkUsecase struct {
 
 // NewLinkUsecase constructs LinkUsecase.
 func NewLinkUsecase(
-	cfg *blogconfpb.Blog,
+	cfg *blogconf.Blog,
 	appCfg *corepb.App,
 	siteRepo SiteRepo,
 	repo LinkRepo,

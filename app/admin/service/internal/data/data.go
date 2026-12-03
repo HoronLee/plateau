@@ -1,4 +1,4 @@
-// Package data implements Admin persistence, OpenFGA seed storage, and IAM/Audit gRPC clients.
+// Package data implements Admin persistence, OpenFGA seed storage, and Identity/Audit gRPC clients.
 package data
 
 import (
@@ -28,7 +28,7 @@ import (
 	fgaclient "github.com/openfga/go-sdk/client"
 )
 
-// ProviderSet provides the Admin database, SCS session store, OpenFGA client, and IAM/Audit gRPC clients.
+// ProviderSet provides the Admin database, SCS session store, OpenFGA client, and Identity/Audit gRPC clients.
 var ProviderSet = wire.NewSet(
 	NewSQLDB,
 	NewEntDriver,
@@ -36,9 +36,9 @@ var ProviderSet = wire.NewSet(
 	NewHTTPSessionManager,
 	NewDialer,
 	NewData,
-	NewIAMUserRepo,
-	NewIAMOAuthClientRepo,
-	NewIAMIdentityProviderRepo,
+	NewIdentityUserRepo,
+	NewIdentityOAuthClientRepo,
+	NewIdentityProviderRepo,
 	NewAdminSeedRepo,
 	NewAuditEventRepo,
 	fgapkg.New,

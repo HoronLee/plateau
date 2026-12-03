@@ -15,7 +15,7 @@ const logoDark = computed(() => preferences.logo.sourceDark);
     :copyright="false"
     :logo="logo"
     :logo-dark="logoDark"
-    page-description="基于 Plateau IAM 统一身份认证与 OpenFGA 实时授权的平台管理控制台"
+    page-description="基于 Plateau Account Center 统一身份认证与 OpenFGA 实时授权的平台管理控制台"
     page-title="Plateau 平台管理工作台"
     :toolbar-list="['theme']"
   />

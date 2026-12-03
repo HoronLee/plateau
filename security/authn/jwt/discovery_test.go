@@ -42,14 +42,14 @@ func TestDiscoveryAndExplicitSources(t *testing.T) {
 	}))
 	defer server.Close()
 	issuer = server.URL
-	config := &jwtconfpb.JwtAuthnConfig{Issuer: issuer, Audience: "iam"}
+	config := &jwtconfpb.JwtAuthnConfig{Issuer: issuer, Audience: "identity"}
 	authenticator, cleanup, err := New(t.Context(), config)
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(cleanup)
 	claims := validTestClaims("service", "admin")
-	claims.Issuer, claims.Audience = issuer, jwtlib.ClaimStrings{"iam"}
+	claims.Issuer, claims.Audience = issuer, jwtlib.ClaimStrings{"identity"}
 	token := mustToken(t, signer, claims)
 	if _, err := Authenticate(t.Context(), authenticator, "Bearer "+token, newTestClaims, mapTestActor); err != nil {
 		t.Fatal(err)

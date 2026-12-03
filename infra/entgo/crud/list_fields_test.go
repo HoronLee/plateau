@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	iamuserv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
 )
@@ -120,8 +120,8 @@ func TestNewListFieldsRejectsInvalidStaticConfiguration(t *testing.T) {
 				Columns(testValidColumn("email", "created_at", "id")),
 				WithEnum(
 					Bind(examplev1.UserFields.Email, "email").Filter(),
-					func(iamuserv1.UserStatus) (string, error) { return "active", nil },
-					func(string) (iamuserv1.UserStatus, error) { return iamuserv1.UserStatus_USER_STATUS_ACTIVE, nil },
+					func(identityv1.UserStatus) (string, error) { return "active", nil },
+					func(string) (identityv1.UserStatus, error) { return identityv1.UserStatus_USER_STATUS_ACTIVE, nil },
 				),
 				Bind(examplev1.UserFields.CreateTime, "created_at").Order(),
 				DefaultOrder(examplev1.UserFields.CreateTime, corecrud.OrderAscending),

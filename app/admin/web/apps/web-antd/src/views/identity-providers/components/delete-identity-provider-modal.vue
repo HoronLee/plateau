@@ -1,5 +1,5 @@
 <script lang="ts" setup>
-import type { IdentityProvider } from '@plateau/api/plateau/iam/idp/v1';
+import type { IdentityProvider } from '@plateau/api/plateau/identity/v1';
 
 import { computed, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';

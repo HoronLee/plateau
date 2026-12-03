@@ -9,11 +9,13 @@ import (
 )
 
 const (
-	AdminResourceType = "admin"
-	AdminResourceID   = "global"
+	PlatformResourceType = "platform"
+	PlatformResourceID   = "default"
 
-	RelationAdmin     = "admin"
-	PermAccess        = "access"
+	RelationSuperAdmin = "super_admin"
+	RelationOperator   = "operator"
+
+	PermAccessAdmin   = "access_admin"
 	PermManageUsers   = "manage_users"
 	PermExpungeUsers  = "expunge_users"
 	PermManageClients = "manage_clients"
@@ -22,7 +24,7 @@ const (
 )
 
 var adminPermissionOrder = []string{
-	PermAccess,
+	PermAccessAdmin,
 	PermManageUsers,
 	PermExpungeUsers,
 	PermManageClients,
@@ -43,14 +45,14 @@ func NewAuthUsecase(authorizer *openfga.Authorizer) (*AuthUsecase, error) {
 	return &AuthUsecase{authorizer: authorizer}, nil
 }
 
-// CheckAccess verifies whether a human user holds access on admin:global.
+// CheckAccess verifies whether a human user holds access_admin on platform:default.
 func (uc *AuthUsecase) CheckAccess(ctx context.Context, userID string) (bool, error) {
 	return uc.authorizer.Check(
 		ctx,
 		security.Actor{Type: security.ActorTypeHuman, ID: userID},
-		PermAccess,
-		AdminResourceType,
-		AdminResourceID,
+		PermAccessAdmin,
+		PlatformResourceType,
+		PlatformResourceID,
 	)
 }
 
@@ -61,8 +63,8 @@ func (uc *AuthUsecase) Permissions(ctx context.Context, actor security.Actor) ([
 		reqs[i] = openfga.Request{
 			Actor:        actor,
 			Action:       action,
-			ResourceType: AdminResourceType,
-			ResourceID:   AdminResourceID,
+			ResourceType: PlatformResourceType,
+			ResourceID:   PlatformResourceID,
 		}
 	}
 	allowed, err := uc.authorizer.BatchCheck(ctx, reqs)

@@ -7,12 +7,12 @@
 package main
 
 import (
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/conf/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
+	"github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/server"
 	"github.com/Servora-Kit/plateau/app/audit/service/internal/service"
@@ -30,7 +30,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, audit *auditconfv1.Audit, clickHouse *clickhousepb.ClickHouse, kafka *kafkapb.Kafka, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, audit *conf.Audit, clickHouse *clickhousepb.ClickHouse, kafka *kafkapb.Kafka, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA) (*kratos.App, func(), error) {
 	corev1Bootstrap := runtime.Bootstrap
 	corev1Registry := corev1Bootstrap.Registry
 	registrar := registry.NewRegistrar(corev1Registry)

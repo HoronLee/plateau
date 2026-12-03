@@ -153,11 +153,11 @@ func TestServerForAndEmbeddedCustomClaims(t *testing.T) {
 	humMiddleware := ServerFor[HumanClaims](authenticator, requiredRules)
 	customMiddleware := ServerFor[CustomClaims](authenticator, requiredRules)
 
-	svcToken := signAnyClaims(t, validServiceAccessClaims("iam-sync"), signer)
+	svcToken := signAnyClaims(t, validServiceAccessClaims("identity-sync"), signer)
 	humToken := signAnyClaims(t, validHumanAccessClaims("user-99", "admin"), signer)
 
 	gotSvc, err := invokeMiddleware(t, svcMiddleware, middlewareContext("Bearer "+svcToken))
-	if err != nil || gotSvc != (security.Actor{Type: security.ActorTypeService, ID: "iam-sync"}) {
+	if err != nil || gotSvc != (security.Actor{Type: security.ActorTypeService, ID: "identity-sync"}) {
 		t.Fatalf("ServerFor[ServiceClaims] actor=%+v err=%v", gotSvc, err)
 	}
 	if _, err := invokeMiddleware(t, svcMiddleware, middlewareContext("Bearer "+humToken)); !securityerrorspb.IsSecurityErrorReasonUnauthenticated(err) {

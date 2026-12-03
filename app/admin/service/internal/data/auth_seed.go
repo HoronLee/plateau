@@ -22,11 +22,11 @@ func NewAdminSeedRepo(data *Data) (biz.AdminSeedRepo, error) {
 
 func (r *adminSeedRepo) EnsureAdminTuple(ctx context.Context, userID string) error {
 	subject := "user:" + userID
-	object := biz.AdminResourceType + ":" + biz.AdminResourceID
+	object := biz.PlatformResourceType + ":" + biz.PlatformResourceID
 
 	checkResp, err := r.fga.Check(ctx).Body(fgaclient.ClientCheckRequest{
 		User:     subject,
-		Relation: biz.RelationAdmin,
+		Relation: biz.RelationSuperAdmin,
 		Object:   object,
 	}).Execute()
 	if err != nil {
@@ -40,7 +40,7 @@ func (r *adminSeedRepo) EnsureAdminTuple(ctx context.Context, userID string) err
 		Writes: []fgaclient.ClientTupleKey{
 			{
 				User:     subject,
-				Relation: biz.RelationAdmin,
+				Relation: biz.RelationSuperAdmin,
 				Object:   object,
 			},
 		},
@@ -49,13 +49,13 @@ func (r *adminSeedRepo) EnsureAdminTuple(ctx context.Context, userID string) err
 		// If a concurrent replica wrote the same tuple first, re-check before failing.
 		recheck, recheckErr := r.fga.Check(ctx).Body(fgaclient.ClientCheckRequest{
 			User:     subject,
-			Relation: biz.RelationAdmin,
+			Relation: biz.RelationSuperAdmin,
 			Object:   object,
 		}).Execute()
 		if recheckErr == nil && recheck.GetAllowed() {
 			return nil
 		}
-		return fmt.Errorf("write OpenFGA admin tuple: %w", writeErr)
+		return fmt.Errorf("write OpenFGA super_admin tuple: %w", writeErr)
 	}
 	return nil
 }

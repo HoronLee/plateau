@@ -360,7 +360,7 @@ func TestSchemaResourceCreateVsUpdateAndAnnotations(t *testing.T) {
 
 	userMsgOpts := &descriptorpb.MessageOptions{}
 	proto.SetExtension(userMsgOpts, annotations.E_Resource, &annotations.ResourceDescriptor{
-		Type:    "iam.plateau.dev/User",
+		Type:    "identity.plateau.dev/User",
 		Pattern: []string{"users/{user}"},
 	})
 	userMsg := &descriptorpb.DescriptorProto{
@@ -412,7 +412,7 @@ func TestSchemaResourceCreateVsUpdateAndAnnotations(t *testing.T) {
 
 	getNameField := fieldWithBehavior("name", "name", 1, descriptorpb.FieldDescriptorProto_TYPE_STRING, "", annotations.FieldBehavior_REQUIRED)
 	proto.SetExtension(getNameField.Options, annotations.E_ResourceReference, &annotations.ResourceReference{
-		Type: "iam.plateau.dev/User",
+		Type: "identity.plateau.dev/User",
 	})
 	getReq := &descriptorpb.DescriptorProto{
 		Name:  new("GetUserRequest"),

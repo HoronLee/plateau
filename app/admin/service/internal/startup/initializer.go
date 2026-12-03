@@ -28,8 +28,8 @@ func NewInitializer(seed *biz.SeedInitializer) (*Initializer, error) {
 	return &Initializer{seed: seed}, nil
 }
 
-// Initialize reconciles bootstrap_admin_email against IAM and OpenFGA before traffic is served.
-// Downstream IAM or OpenFGA failures fail fast; when the configured user has not registered in IAM yet,
+// Initialize reconciles bootstrap_admin_email against Identity and OpenFGA before traffic is served.
+// Downstream Identity or OpenFGA failures fail fast; when the configured user has not registered in Identity yet,
 // SeedInitializer returns nil and retries on OIDC login callback.
 func (i *Initializer) Initialize(ctx context.Context) error {
 	seedCtx, cancel := context.WithTimeout(ctx, startupSeedTimeout)

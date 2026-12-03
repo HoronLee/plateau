@@ -14,8 +14,7 @@ import (
 
 	adminidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/security"
@@ -35,59 +34,59 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-type fakeIAMIdentityProviderRepo struct {
-	createFn  func(context.Context, *iamidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	getFn     func(context.Context, *iamidpv1.GetIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	listFn    func(context.Context, *iamidpv1.ListIdentityProvidersRequest) (*iamidpv1.ListIdentityProvidersResponse, error)
-	updateFn  func(context.Context, *iamidpv1.UpdateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	disableFn func(context.Context, *iamidpv1.DisableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	enableFn  func(context.Context, *iamidpv1.EnableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error)
-	deleteFn  func(context.Context, *iamidpv1.DeleteIdentityProviderRequest) error
+type fakeIdentityProviderRepo struct {
+	createFn  func(context.Context, *identityv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	getFn     func(context.Context, *identityv1.GetIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	listFn    func(context.Context, *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error)
+	updateFn  func(context.Context, *identityv1.UpdateIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	disableFn func(context.Context, *identityv1.DisableIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	enableFn  func(context.Context, *identityv1.EnableIdentityProviderRequest) (*identityv1.IdentityProvider, error)
+	deleteFn  func(context.Context, *identityv1.DeleteIdentityProviderRequest) error
 }
 
-func (f *fakeIAMIdentityProviderRepo) CreateIdentityProvider(ctx context.Context, req *iamidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (f *fakeIdentityProviderRepo) CreateIdentityProvider(ctx context.Context, req *identityv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	if f.createFn != nil {
 		return f.createFn(ctx, req)
 	}
-	return &iamidpv1.IdentityProvider{}, nil
+	return &identityv1.IdentityProvider{}, nil
 }
 
-func (f *fakeIAMIdentityProviderRepo) GetIdentityProvider(ctx context.Context, req *iamidpv1.GetIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (f *fakeIdentityProviderRepo) GetIdentityProvider(ctx context.Context, req *identityv1.GetIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	if f.getFn != nil {
 		return f.getFn(ctx, req)
 	}
-	return &iamidpv1.IdentityProvider{}, nil
+	return &identityv1.IdentityProvider{}, nil
 }
 
-func (f *fakeIAMIdentityProviderRepo) ListIdentityProviders(ctx context.Context, req *iamidpv1.ListIdentityProvidersRequest) (*iamidpv1.ListIdentityProvidersResponse, error) {
+func (f *fakeIdentityProviderRepo) ListIdentityProviders(ctx context.Context, req *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error) {
 	if f.listFn != nil {
 		return f.listFn(ctx, req)
 	}
-	return &iamidpv1.ListIdentityProvidersResponse{}, nil
+	return &identityv1.ListIdentityProvidersResponse{}, nil
 }
 
-func (f *fakeIAMIdentityProviderRepo) UpdateIdentityProvider(ctx context.Context, req *iamidpv1.UpdateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (f *fakeIdentityProviderRepo) UpdateIdentityProvider(ctx context.Context, req *identityv1.UpdateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	if f.updateFn != nil {
 		return f.updateFn(ctx, req)
 	}
-	return &iamidpv1.IdentityProvider{}, nil
+	return &identityv1.IdentityProvider{}, nil
 }
 
-func (f *fakeIAMIdentityProviderRepo) DisableIdentityProvider(ctx context.Context, req *iamidpv1.DisableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (f *fakeIdentityProviderRepo) DisableIdentityProvider(ctx context.Context, req *identityv1.DisableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	if f.disableFn != nil {
 		return f.disableFn(ctx, req)
 	}
-	return &iamidpv1.IdentityProvider{}, nil
+	return &identityv1.IdentityProvider{}, nil
 }
 
-func (f *fakeIAMIdentityProviderRepo) EnableIdentityProvider(ctx context.Context, req *iamidpv1.EnableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (f *fakeIdentityProviderRepo) EnableIdentityProvider(ctx context.Context, req *identityv1.EnableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	if f.enableFn != nil {
 		return f.enableFn(ctx, req)
 	}
-	return &iamidpv1.IdentityProvider{}, nil
+	return &identityv1.IdentityProvider{}, nil
 }
 
-func (f *fakeIAMIdentityProviderRepo) DeleteIdentityProvider(ctx context.Context, req *iamidpv1.DeleteIdentityProviderRequest) error {
+func (f *fakeIdentityProviderRepo) DeleteIdentityProvider(ctx context.Context, req *identityv1.DeleteIdentityProviderRequest) error {
 	if f.deleteFn != nil {
 		return f.deleteFn(ctx, req)
 	}
@@ -99,7 +98,7 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 		t.Fatal("NewIdentityProviderService(nil) succeeded, want error")
 	}
 
-	repo := &fakeIAMIdentityProviderRepo{}
+	repo := &fakeIdentityProviderRepo{}
 	uc, err := biz.NewIdentityProviderUsecase(repo)
 	if err != nil {
 		t.Fatal(err)
@@ -117,7 +116,7 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 			t.Fatalf("GetIdentityProvider(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
 		if _, err := svc.UpdateIdentityProvider(adminCtx, &adminidpv1.UpdateIdentityProviderRequest{
-			IdentityProvider: &iamidpv1.IdentityProvider{Name: badName},
+			IdentityProvider: &identityv1.IdentityProvider{Name: badName},
 		}); !crudpb.IsCrudErrorReasonInvalidResourceName(err) {
 			t.Fatalf("UpdateIdentityProvider(%q) err = %v, want CRUD_ERROR_REASON_INVALID_RESOURCE_NAME", badName, err)
 		}
@@ -149,45 +148,45 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 	}{
 		{
 			name:       "NOT_FOUND -> 404 ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND",
-			err:        iamidpv1.ErrorIdentityProviderErrorReasonNotFound("missing"),
+			err:        identityv1.ErrorIdentityProviderErrorReasonNotFound("missing"),
 			wantCode:   404,
 			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND.String(),
 		},
 		{
 			name:       "ALREADY_EXISTS -> 409 ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS",
-			err:        iamidpv1.ErrorIdentityProviderErrorReasonAlreadyExists("duplicate idp_id"),
+			err:        identityv1.ErrorIdentityProviderErrorReasonAlreadyExists("duplicate idp_id"),
 			wantCode:   409,
 			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS.String(),
 		},
 		{
 			name:        "INVALID_CONFIG preserves downstream readable message",
-			err:         iamidpv1.ErrorIdentityProviderErrorReasonInvalidConfig("issuer must use https scheme"),
+			err:         identityv1.ErrorIdentityProviderErrorReasonInvalidConfig("issuer must use https scheme"),
 			wantCode:    400,
 			wantReason:  adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG.String(),
 			wantMessage: "issuer must use https scheme",
 		},
 		{
 			name:        "INVALID_CONFIG blank message falls back to default message",
-			err:         iamidpv1.ErrorIdentityProviderErrorReasonInvalidConfig("   "),
+			err:         identityv1.ErrorIdentityProviderErrorReasonInvalidConfig("   "),
 			wantCode:    400,
 			wantReason:  adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG.String(),
 			wantMessage: "invalid identity provider configuration",
 		},
 		{
 			name:       "INVALID_STATE -> 409 ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE",
-			err:        iamidpv1.ErrorIdentityProviderErrorReasonInvalidState("already disabled"),
+			err:        identityv1.ErrorIdentityProviderErrorReasonInvalidState("already disabled"),
 			wantCode:   409,
 			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE.String(),
 		},
 		{
 			name:       "ETAG_MISMATCH -> 409 ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH",
-			err:        iamidpv1.ErrorIdentityProviderErrorReasonEtagMismatch("stale etag"),
+			err:        identityv1.ErrorIdentityProviderErrorReasonEtagMismatch("stale etag"),
 			wantCode:   409,
 			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH.String(),
 		},
 		{
 			name:       "UNSPECIFIED (500) -> 503 DOWNSTREAM_UNAVAILABLE",
-			err:        iamidpv1.ErrorIdentityProviderErrorReasonUnspecified("unexpected iam error"),
+			err:        identityv1.ErrorIdentityProviderErrorReasonUnspecified("unexpected identity error"),
 			wantCode:   503,
 			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
@@ -226,7 +225,7 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 		},
 		{
 			name:       "gRPC Unavailable -> 503 DOWNSTREAM_UNAVAILABLE",
-			err:        status.Error(codes.Unavailable, "iam unreachable"),
+			err:        status.Error(codes.Unavailable, "identity unreachable"),
 			wantCode:   503,
 			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
@@ -250,7 +249,7 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 		},
 		{
 			name:       "downstream OpenFGA 403 -> 503 DOWNSTREAM_UNAVAILABLE",
-			err:        securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin manage_idps"),
+			err:        securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("missing service:admin service_manage_idps"),
 			wantCode:   503,
 			wantReason: adminidpv1.AdminIdentityProviderErrorReason_ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(),
 		},
@@ -264,7 +263,7 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			repo.listFn = func(context.Context, *iamidpv1.ListIdentityProvidersRequest) (*iamidpv1.ListIdentityProvidersResponse, error) {
+			repo.listFn = func(context.Context, *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error) {
 				return nil, tc.err
 			}
 			_, gotErr := svc.ListIdentityProviders(adminCtx, &adminidpv1.ListIdentityProvidersRequest{})
@@ -284,7 +283,7 @@ func TestIdentityProviderServiceValidationAndErrorMapping(t *testing.T) {
 	// Caller's own canceled or deadline-exceeded context -> 499 / 504.
 	canceledCtx, cancel := context.WithCancel(adminCtx)
 	cancel()
-	repo.listFn = func(ctx context.Context, _ *iamidpv1.ListIdentityProvidersRequest) (*iamidpv1.ListIdentityProvidersResponse, error) {
+	repo.listFn = func(ctx context.Context, _ *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error) {
 		return nil, ctx.Err()
 	}
 	if _, err := svc.ListIdentityProviders(canceledCtx, &adminidpv1.ListIdentityProvidersRequest{}); kerrors.Code(err) != 499 {
@@ -308,7 +307,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 	// Verify audit.RedactClone clears nested IdentityProvider.client_secret to "" without mutating originals.
 	origCreateReq := &adminidpv1.CreateIdentityProviderRequest{
 		IdentityProviderId: "google",
-		IdentityProvider: &iamidpv1.IdentityProvider{
+		IdentityProvider: &identityv1.IdentityProvider{
 			DisplayName:  proto.String("Google"),
 			ClientId:     proto.String("google-client-id"),
 			ClientSecret: proto.String(createPlaintextSecret),
@@ -324,7 +323,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 	}
 
 	origUpdateReq := &adminidpv1.UpdateIdentityProviderRequest{
-		IdentityProvider: &iamidpv1.IdentityProvider{
+		IdentityProvider: &identityv1.IdentityProvider{
 			Name:         "identityProviders/google",
 			ClientSecret: proto.String(updatePlaintextSecret),
 		},
@@ -351,7 +350,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 		w.Header().Set("Content-Type", "application/json")
 		allowed := payload.TupleKey.User == "user:admin-1" &&
 			payload.TupleKey.Relation == "manage_idps" &&
-			payload.TupleKey.Object == "admin:global"
+			payload.TupleKey.Object == "platform:default"
 		if allowed {
 			_, _ = w.Write([]byte(`{"allowed":true}`))
 			return
@@ -380,40 +379,40 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 	t.Cleanup(func() { slog.SetDefault(prevDefaultLogger) })
 
 	var capturedCreateSecret, capturedUpdateSecret, capturedUpdateName string
-	repo := &fakeIAMIdentityProviderRepo{
-		listFn: func(_ context.Context, _ *iamidpv1.ListIdentityProvidersRequest) (*iamidpv1.ListIdentityProvidersResponse, error) {
+	repo := &fakeIdentityProviderRepo{
+		listFn: func(_ context.Context, _ *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error) {
 			total := int64(1)
-			return &iamidpv1.ListIdentityProvidersResponse{
-				IdentityProviders: []*iamidpv1.IdentityProvider{{Name: "identityProviders/google", IdpId: "google"}},
+			return &identityv1.ListIdentityProvidersResponse{
+				IdentityProviders: []*identityv1.IdentityProvider{{Name: "identityProviders/google", IdpId: "google"}},
 				TotalSize:         &total,
 			}, nil
 		},
-		getFn: func(_ context.Context, req *iamidpv1.GetIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
-			return &iamidpv1.IdentityProvider{Name: req.GetName(), IdpId: "google"}, nil
+		getFn: func(_ context.Context, req *identityv1.GetIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+			return &identityv1.IdentityProvider{Name: req.GetName(), IdpId: "google"}, nil
 		},
-		createFn: func(_ context.Context, req *iamidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+		createFn: func(_ context.Context, req *identityv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 			if req.GetIdentityProviderId() == "dup-idp" {
-				return nil, iamidpv1.ErrorIdentityProviderErrorReasonAlreadyExists("already exists")
+				return nil, identityv1.ErrorIdentityProviderErrorReasonAlreadyExists("already exists")
 			}
 			capturedCreateSecret = req.GetIdentityProvider().GetClientSecret()
 			id := req.GetIdentityProviderId()
 			if id == "" {
 				id = "idp_auto123"
 			}
-			return &iamidpv1.IdentityProvider{
+			return &identityv1.IdentityProvider{
 				Name:               "identityProviders/" + id,
 				IdpId:              id,
 				DisplayName:        proto.String(req.GetIdentityProvider().GetDisplayName()),
 				HasClientSecret:    true,
 				ClientSecretPrefix: "gsec****",
-				CallbackUrl:        "http://iam.plateau.localhost:8080/v1/iam/authn/idp/" + id + "/callback",
+				CallbackUrl:        "https://id.plateau.localhost:8443/v1/identity/authn/idp/" + id + "/callback",
 				Etag:               "etag-1",
 			}, nil
 		},
-		updateFn: func(_ context.Context, req *iamidpv1.UpdateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+		updateFn: func(_ context.Context, req *identityv1.UpdateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 			capturedUpdateSecret = req.GetIdentityProvider().GetClientSecret()
 			capturedUpdateName = req.GetIdentityProvider().GetName()
-			return &iamidpv1.IdentityProvider{
+			return &identityv1.IdentityProvider{
 				Name:               req.GetIdentityProvider().GetName(),
 				IdpId:              "google",
 				DisplayName:        proto.String(req.GetIdentityProvider().GetDisplayName()),
@@ -422,19 +421,19 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 				Etag:               "etag-2",
 			}, nil
 		},
-		disableFn: func(_ context.Context, req *iamidpv1.DisableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
-			return &iamidpv1.IdentityProvider{
+		disableFn: func(_ context.Context, req *identityv1.DisableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+			return &identityv1.IdentityProvider{
 				Name:   req.GetName(),
 				IdpId:  "google",
-				Status: iamidpv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_DISABLED,
+				Status: identityv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_DISABLED,
 				Etag:   "etag-3",
 			}, nil
 		},
-		enableFn: func(_ context.Context, req *iamidpv1.EnableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
-			return &iamidpv1.IdentityProvider{
+		enableFn: func(_ context.Context, req *identityv1.EnableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
+			return &identityv1.IdentityProvider{
 				Name:   req.GetName(),
 				IdpId:  "google",
-				Status: iamidpv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_ACTIVE,
+				Status: identityv1.IdentityProviderStatus_IDENTITY_PROVIDER_STATUS_ACTIVE,
 				Etag:   "etag-4",
 			}, nil
 		},
@@ -477,7 +476,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 	issueSessionCookie := func(userID, email string) *http.Cookie {
 		w := httptest.NewRecorder()
 		httpsession.LoadAndSave(mgr)(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if saveErr := authnsession.SaveUser(r.Context(), mgr, &userpb.User{
+			if saveErr := authnsession.SaveUser(r.Context(), mgr, &identityv1.User{
 				Name:   "users/" + userID,
 				UserId: userID,
 				Email:  &email,
@@ -553,7 +552,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 	if createW.Code != http.StatusOK {
 		t.Fatalf("CreateIdentityProvider status = %d body = %s", createW.Code, createW.Body.String())
 	}
-	gotCreate := new(iamidpv1.IdentityProvider)
+	gotCreate := new(identityv1.IdentityProvider)
 	if err := protojson.Unmarshal(createW.Body.Bytes(), gotCreate); err != nil {
 		t.Fatal(err)
 	}
@@ -637,7 +636,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 			exts[audit.ExtCategory] != audit.CategoryResource ||
 			exts[audit.ExtActorType] != "human" ||
 			exts[audit.ExtActorID] != "admin-1" ||
-			exts[audit.ExtResourceType] != iamidpv1.IdentityProviderResourceType ||
+			exts[audit.ExtResourceType] != identityv1.IdentityProviderResourceType ||
 			exts[audit.ExtResourceName] != want.resName ||
 			exts[audit.ExtOutcome] != want.outcome {
 			t.Fatalf("event[%d] mismatch: subject=%q exts=%+v, want %+v", i, ev.Subject(), exts, want)

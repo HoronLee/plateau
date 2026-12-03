@@ -13,8 +13,7 @@ import (
 	"sync"
 	"testing"
 
-	iamauthnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/authn/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
 	security "github.com/Servora-Kit/plateau/security"
@@ -91,14 +90,14 @@ func TestNewEventActorTypesTraceAndDualProtocolMetadata(t *testing.T) {
 	})
 
 	t.Run("service actor over gRPC transport and peer", func(t *testing.T) {
-		app := kratos.New(kratos.Name("iam.service"))
+		app := kratos.New(kratos.Name("identity.service"))
 		ctx := kratos.NewContext(context.Background(), app)
 		ctx = security.WithActor(ctx, security.Actor{Type: security.ActorTypeService, ID: "admin-bff-client"})
 		ctx = peer.NewContext(ctx, &peer.Peer{
 			Addr: &net.TCPAddr{IP: net.ParseIP("172.18.0.5"), Port: 41230},
 		})
 		ctx = transport.NewServerContext(ctx, &fakeGRPCTransport{
-			operation: "/plateau.iam.user.v1.UserService/DisableUser",
+			operation: "/plateau.identity.v1.UserService/DisableUser",
 			headers: mapHeader{
 				"x-request-id": "req-grpc-456",
 				"user-agent":   "grpc-go/1.83.2",
@@ -107,8 +106,8 @@ func TestNewEventActorTypesTraceAndDualProtocolMetadata(t *testing.T) {
 
 		ev := NewEvent(ctx)
 		exts := ev.Extensions()
-		if ev.Source() != "//iam.service" {
-			t.Fatalf("Source = %q, want //iam.service", ev.Source())
+		if ev.Source() != "//identity.service" {
+			t.Fatalf("Source = %q, want //identity.service", ev.Source())
 		}
 		if exts[ExtActorType] != "service" || exts[ExtActorID] != "admin-bff-client" {
 			t.Fatalf("service actor extensions = (%v, %v)", exts[ExtActorType], exts[ExtActorID])
@@ -140,11 +139,11 @@ func TestNewEventActorTypesTraceAndDualProtocolMetadata(t *testing.T) {
 
 func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 	const (
-		createOp  = "/plateau.iam.user.v1.UserService/CreateUser"
-		setPwdOp  = "/plateau.iam.user.v1.UserService/SetUserPassword"
-		loginOp   = "/plateau.iam.authn.v1.AuthnService/SubmitPassword"
-		listOp    = "/plateau.iam.user.v1.UserService/ListUsers"
-		disableOp = "/plateau.iam.user.v1.UserService/DisableUser"
+		createOp  = "/plateau.identity.v1.UserService/CreateUser"
+		setPwdOp  = "/plateau.identity.v1.UserService/SetUserPassword"
+		loginOp   = "/plateau.identity.v1.AuthnService/SubmitPassword"
+		listOp    = "/plateau.identity.v1.UserService/ListUsers"
+		disableOp = "/plateau.identity.v1.UserService/DisableUser"
 	)
 
 	rulesFn := func() map[string]*auditpb.AuditRule {
@@ -176,14 +175,14 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		mw := Server(rec, security.WithRulesFuncs(rulesFn))
 
 		const rawCreatePwd = "test-create-cred-val"
-		req := &userpb.CreateUserRequest{
-			User:     &userpb.User{Email: new("alice@example.com")},
+		req := &identityv1.CreateUserRequest{
+			User:     &identityv1.User{Email: new("alice@example.com")},
 			Password: rawCreatePwd,
 		}
 		ctx := serverCtx(createOp, security.Actor{Type: security.ActorTypeService, ID: "admin-service"})
 
 		resp, err := mw(func(context.Context, any) (any, error) {
-			return &userpb.User{
+			return &identityv1.User{
 				Name:   "users/01950000-0000-7000-8000-000000000099",
 				UserId: "01950000-0000-7000-8000-000000000099",
 			}, nil
@@ -204,7 +203,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		if exts[ExtCategory] != CategoryResource || exts[ExtOutcome] != OutcomeSuccess {
 			t.Fatalf("category/outcome = (%v, %v)", exts[ExtCategory], exts[ExtOutcome])
 		}
-		if exts[ExtResourceType] != "iam.plateau.dev/User" || exts[ExtResourceName] != "users/01950000-0000-7000-8000-000000000099" {
+		if exts[ExtResourceType] != "identity.plateau.dev/User" || exts[ExtResourceName] != "users/01950000-0000-7000-8000-000000000099" {
 			t.Fatalf("resource = (%v, %v)", exts[ExtResourceType], exts[ExtResourceName])
 		}
 		if strings.Contains(string(ev.Data()), rawCreatePwd) {
@@ -221,20 +220,20 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		mw := Server(rec, security.WithRulesFuncs(rulesFn))
 
 		const rawNewPwd = "test-reset-cred-val"
-		req := &userpb.SetUserPasswordRequest{
+		req := &identityv1.SetUserPasswordRequest{
 			Name:        "users/01950000-0000-7000-8000-000000000077",
 			NewPassword: rawNewPwd,
 		}
 		ctx := serverCtx(setPwdOp, security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
 		if _, err := mw(func(context.Context, any) (any, error) {
-			return &userpb.SetUserPasswordResponse{}, nil
+			return &identityv1.SetUserPasswordResponse{}, nil
 		})(ctx, req); err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
 
 		ev := rec.Events()[0]
 		exts := ev.Extensions()
-		if exts[ExtResourceType] != "iam.plateau.dev/User" || exts[ExtResourceName] != "users/01950000-0000-7000-8000-000000000077" {
+		if exts[ExtResourceType] != "identity.plateau.dev/User" || exts[ExtResourceName] != "users/01950000-0000-7000-8000-000000000077" {
 			t.Fatalf("resource_reference extraction = (%v, %v)", exts[ExtResourceType], exts[ExtResourceName])
 		}
 		if strings.Contains(string(ev.Data()), rawNewPwd) {
@@ -247,7 +246,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		mw := Server(rec, security.WithRulesFuncs(rulesFn))
 
 		const rawLoginPwd = "test-login-cred-val"
-		req := &iamauthnpb.SubmitPasswordRequest{
+		req := &identityv1.SubmitPasswordRequest{
 			FlowId:   "flow-1",
 			Email:    "alice@example.com",
 			Password: rawLoginPwd,
@@ -255,8 +254,8 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		ctx := serverCtx(loginOp, security.Actor{Type: security.ActorTypeAnonymous})
 		_, err := mw(func(hCtx context.Context, _ any) (any, error) {
 			SetActor(hCtx, security.Actor{Type: security.ActorTypeHuman, ID: "user-alice"})
-			SetResource(hCtx, "iam.plateau.dev/User", "users/user-alice")
-			return &iamauthnpb.SubmitPasswordResponse{}, nil
+			SetResource(hCtx, "identity.plateau.dev/User", "users/user-alice")
+			return &identityv1.SubmitPasswordResponse{}, nil
 		})(ctx, req)
 		if err != nil {
 			t.Fatalf("unexpected err: %v", err)
@@ -282,7 +281,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		rec := &recordingAuditor{}
 		mw := Server(rec, security.WithRulesFuncs(rulesFn))
 		ctx := serverCtx(disableOp, security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
-		req := &userpb.DisableUserRequest{Name: "users/u-404"}
+		req := &identityv1.DisableUserRequest{Name: "users/u-404"}
 
 		wantDomainErr := kerrors.NotFound("USER_ERROR_REASON_NOT_FOUND", "user not found")
 		_, gotErr := mw(func(context.Context, any) (any, error) {
@@ -333,8 +332,8 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		ctx := serverCtx(listOp, security.Actor{Type: security.ActorTypeHuman, ID: "viewer-1"})
 
 		if _, err := mw(func(context.Context, any) (any, error) {
-			return &userpb.ListUsersResponse{}, nil
-		})(ctx, &userpb.ListUsersRequest{}); err != nil {
+			return &identityv1.ListUsersResponse{}, nil
+		})(ctx, &identityv1.ListUsersRequest{}); err != nil {
 			t.Fatalf("unexpected err: %v", err)
 		}
 		if len(rec.Events()) != 0 {
@@ -344,7 +343,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		deniedErr := securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("permission denied")
 		_, gotErr := mw(func(context.Context, any) (any, error) {
 			return nil, deniedErr
-		})(ctx, &userpb.ListUsersRequest{})
+		})(ctx, &identityv1.ListUsersRequest{})
 		if !securityerrorspb.IsSecurityErrorReasonPermissionDenied(gotErr) {
 			t.Fatalf("gotErr = %v, want PERMISSION_DENIED", gotErr)
 		}
@@ -366,10 +365,10 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 		mw := Server(rec, security.WithRulesFuncs(rulesFn))
 		ctx := serverCtx(disableOp, security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
 
-		wantResp := &userpb.DisableUserResponse{User: &userpb.User{Name: "users/u-1"}}
+		wantResp := &identityv1.DisableUserResponse{User: &identityv1.User{Name: "users/u-1"}}
 		gotResp, gotErr := mw(func(context.Context, any) (any, error) {
 			return wantResp, nil
-		})(ctx, &userpb.DisableUserRequest{Name: "users/u-1"})
+		})(ctx, &identityv1.DisableUserRequest{Name: "users/u-1"})
 		if gotErr != nil {
 			t.Fatalf("business call failed due to audit error: %v", gotErr)
 		}
@@ -399,7 +398,7 @@ func TestNewAndStdlibBackendsNoopStdoutLogMulti(t *testing.T) {
 	failing := &recordingAuditor{err: errors.New("sink failed")}
 	fanout := Multi(NewStdout(&stdoutBuf), nil, logAud, failing)
 
-	ev := NewEvent(context.Background(), WithSubject("/plateau.iam.authn.v1.AuthnService/Login"), WithCategory(CategoryAuthn))
+	ev := NewEvent(context.Background(), WithSubject("/plateau.identity.v1.AuthnService/Login"), WithCategory(CategoryAuthn))
 	if emitErr := fanout.Emit(context.Background(), ev); !errors.Is(emitErr, failing.err) {
 		t.Fatalf("Multi Emit() error = %v, want %v", emitErr, failing.err)
 	}
@@ -442,7 +441,7 @@ func TestNewAndStdlibBackendsNoopStdoutLogMulti(t *testing.T) {
 }
 
 func serverCtx(operation string, actor security.Actor) context.Context {
-	app := kratos.New(kratos.Name("iam.service"))
+	app := kratos.New(kratos.Name("identity.service"))
 	ctx := kratos.NewContext(context.Background(), app)
 	ctx = security.WithActor(ctx, actor)
 	return transport.NewServerContext(ctx, &fakeGRPCTransport{

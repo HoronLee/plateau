@@ -3,48 +3,48 @@ package data
 import (
 	"context"
 
-	iamidpv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 )
 
-type iamIdentityProviderRepo struct {
-	client iamidpv1.IdentityProviderServiceClient
+type identityProviderRepo struct {
+	client identityv1.IdentityProviderServiceClient
 }
 
-// NewIAMIdentityProviderRepo dials iam.service via Servora's shared gRPC Dialer.
-func NewIAMIdentityProviderRepo(data *Data) (biz.IAMIdentityProviderRepo, error) {
-	conn, err := data.grpcDialer.Dial(context.Background(), iamServiceName)
+// NewIdentityProviderRepo dials identity.service via Servora's shared gRPC Dialer.
+func NewIdentityProviderRepo(data *Data) (biz.IdentityProviderRepo, error) {
+	conn, err := data.grpcDialer.Dial(context.Background(), identityServiceName)
 	if err != nil {
 		return nil, err
 	}
-	return &iamIdentityProviderRepo{client: iamidpv1.NewIdentityProviderServiceClient(conn)}, nil
+	return &identityProviderRepo{client: identityv1.NewIdentityProviderServiceClient(conn)}, nil
 }
 
-func (r *iamIdentityProviderRepo) CreateIdentityProvider(ctx context.Context, req *iamidpv1.CreateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (r *identityProviderRepo) CreateIdentityProvider(ctx context.Context, req *identityv1.CreateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	return r.client.CreateIdentityProvider(ctx, req)
 }
 
-func (r *iamIdentityProviderRepo) GetIdentityProvider(ctx context.Context, req *iamidpv1.GetIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (r *identityProviderRepo) GetIdentityProvider(ctx context.Context, req *identityv1.GetIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	return r.client.GetIdentityProvider(ctx, req)
 }
 
-func (r *iamIdentityProviderRepo) ListIdentityProviders(ctx context.Context, req *iamidpv1.ListIdentityProvidersRequest) (*iamidpv1.ListIdentityProvidersResponse, error) {
+func (r *identityProviderRepo) ListIdentityProviders(ctx context.Context, req *identityv1.ListIdentityProvidersRequest) (*identityv1.ListIdentityProvidersResponse, error) {
 	return r.client.ListIdentityProviders(ctx, req)
 }
 
-func (r *iamIdentityProviderRepo) UpdateIdentityProvider(ctx context.Context, req *iamidpv1.UpdateIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (r *identityProviderRepo) UpdateIdentityProvider(ctx context.Context, req *identityv1.UpdateIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	return r.client.UpdateIdentityProvider(ctx, req)
 }
 
-func (r *iamIdentityProviderRepo) DisableIdentityProvider(ctx context.Context, req *iamidpv1.DisableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (r *identityProviderRepo) DisableIdentityProvider(ctx context.Context, req *identityv1.DisableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	return r.client.DisableIdentityProvider(ctx, req)
 }
 
-func (r *iamIdentityProviderRepo) EnableIdentityProvider(ctx context.Context, req *iamidpv1.EnableIdentityProviderRequest) (*iamidpv1.IdentityProvider, error) {
+func (r *identityProviderRepo) EnableIdentityProvider(ctx context.Context, req *identityv1.EnableIdentityProviderRequest) (*identityv1.IdentityProvider, error) {
 	return r.client.EnableIdentityProvider(ctx, req)
 }
 
-func (r *iamIdentityProviderRepo) DeleteIdentityProvider(ctx context.Context, req *iamidpv1.DeleteIdentityProviderRequest) error {
+func (r *identityProviderRepo) DeleteIdentityProvider(ctx context.Context, req *identityv1.DeleteIdentityProviderRequest) error {
 	_, err := r.client.DeleteIdentityProvider(ctx, req)
 	return err
 }

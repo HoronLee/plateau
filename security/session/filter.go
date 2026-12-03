@@ -18,7 +18,7 @@ const (
 
 // FilterConfig 声明应用公开入口及三类浏览器会话路径范围：
 //
-//   - JSONPrefixes：浏览器 JSON RPC 路由前缀（须以 "/" 开头且以 "/" 结尾，如 "/v1/iam/"、"/v1/admin/"）。
+//   - JSONPrefixes：浏览器 JSON RPC 路由前缀（须以 "/" 开头且以 "/" 结尾，如 "/v1/identity/"、"/v1/admin/"）。
 //     非安全方法要求 Content-Type 为 application/json（否则 415），并拒绝跨站 Sec-Fetch-Site 或不匹配
 //     PublicOrigin 的 Origin 头（否则 403），校验通过后再执行 LoadAndSave。
 //   - SameOriginPaths：精确匹配的应用自有导航或回调路径（须以 "/" 开头，如 "/authorize/callback"）。

@@ -1,6 +1,6 @@
 <script lang="ts" setup>
 import type { CreateOAuthClientSecretResponse } from '@plateau/api/plateau/admin/client/v1';
-import type { OAuthClient } from '@plateau/api/plateau/iam/client/v1';
+import type { OAuthClient } from '@plateau/api/plateau/identity/v1';
 import type { Dayjs } from 'dayjs';
 
 import { ref } from 'vue';

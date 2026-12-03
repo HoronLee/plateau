@@ -6,16 +6,16 @@ import (
 	"strings"
 
 	blogauthv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/auth/v1"
-	blogconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/conf/v1"
 	blogprofilev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
 	blogsitev1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/site/v1"
-	userpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	blogconf "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 )
 
 // ProfileRepo manages local OIDC snapshots, blog persona overrides, and public author projections.
 type ProfileRepo interface {
-	UpsertOIDCSnapshot(ctx context.Context, user *userpb.User, defaultSlug, etag string) (*blogprofilev1.Profile, error)
+	UpsertOIDCSnapshot(ctx context.Context, user *identityv1.User, defaultSlug, etag string) (*blogprofilev1.Profile, error)
 	GetProfile(ctx context.Context, userID string) (*blogprofilev1.Profile, error)
 	UpdateProfile(ctx context.Context, userID string, prepared corecrud.PreparedUpdate[*blogprofilev1.Profile], slugOverride, newETag string) (*blogprofilev1.Profile, error)
 	ListAllSiteProfiles(ctx context.Context) ([]*blogsitev1.SiteUser, error)
@@ -31,7 +31,7 @@ type ProfileUsecase struct {
 }
 
 // NewProfileUsecase constructs ProfileUsecase.
-func NewProfileUsecase(cfg *blogconfpb.Blog, repo ProfileRepo, roles RoleRepo) (*ProfileUsecase, error) {
+func NewProfileUsecase(cfg *blogconf.Blog, repo ProfileRepo, roles RoleRepo) (*ProfileUsecase, error) {
 	if repo == nil || roles == nil {
 		return nil, fmt.Errorf("blog profile usecase: dependency is nil")
 	}
@@ -43,7 +43,7 @@ func NewProfileUsecase(cfg *blogconfpb.Blog, repo ProfileRepo, roles RoleRepo) (
 }
 
 // SyncOIDCUser refreshes the local OIDC profile snapshot upon login or lazy initialization.
-func (uc *ProfileUsecase) SyncOIDCUser(ctx context.Context, user *userpb.User) (*blogprofilev1.Profile, error) {
+func (uc *ProfileUsecase) SyncOIDCUser(ctx context.Context, user *identityv1.User) (*blogprofilev1.Profile, error) {
 	seed := user.GetProfile().GetPreferredUsername()
 	if strings.TrimSpace(seed) == "" {
 		seed = user.GetProfile().GetNickname()
@@ -60,7 +60,7 @@ func (uc *ProfileUsecase) SyncOIDCUser(ctx context.Context, user *userpb.User) (
 }
 
 // GetMyProfile returns the caller's persona record, initializing from session user if needed.
-func (uc *ProfileUsecase) GetMyProfile(ctx context.Context, user *userpb.User) (*blogprofilev1.Profile, error) {
+func (uc *ProfileUsecase) GetMyProfile(ctx context.Context, user *identityv1.User) (*blogprofilev1.Profile, error) {
 	profile, err := uc.repo.GetProfile(ctx, user.GetUserId())
 	if err != nil {
 		return uc.SyncOIDCUser(ctx, user)
@@ -69,7 +69,7 @@ func (uc *ProfileUsecase) GetMyProfile(ctx context.Context, user *userpb.User) (
 }
 
 // UpdateMyProfile updates the signed-in user's blog persona overrides.
-func (uc *ProfileUsecase) UpdateMyProfile(ctx context.Context, user *userpb.User, prepared corecrud.PreparedUpdate[*blogprofilev1.Profile]) (*blogprofilev1.Profile, error) {
+func (uc *ProfileUsecase) UpdateMyProfile(ctx context.Context, user *identityv1.User, prepared corecrud.PreparedUpdate[*blogprofilev1.Profile]) (*blogprofilev1.Profile, error) {
 	if _, err := uc.GetMyProfile(ctx, user); err != nil {
 		return nil, err
 	}

@@ -7,7 +7,7 @@ import type {
   User,
   UserProfile,
   UserStatus,
-} from '@plateau/api/plateau/iam/user/v1';
+} from '@plateau/api/plateau/identity/v1';
 import type { FilterExpression } from '@servora/plateau-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
@@ -17,7 +17,7 @@ import {
   UserFields,
   UserName,
   UserUpdateFields,
-} from '@plateau/api/plateau/iam/user/v1/user.crud';
+} from '@plateau/api/plateau/identity/v1/user_service.crud';
 import {
   applyCursorPage,
   buildFilter,
@@ -610,7 +610,8 @@ export function getCreateUserFormSchema(): VbenFormSchema[] {
       fieldName: 'requirePasswordChange',
       label: '首次登录策略',
       renderComponentContent: () => ({
-        default: () => '要求该用户首次登录 IAM 时修改初始密码',
+        default: () =>
+          '要求该用户首次登录 Plateau Account Center 时修改初始密码',
       }),
     },
   ];
