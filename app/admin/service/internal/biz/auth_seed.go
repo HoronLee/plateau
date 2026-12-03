@@ -14,12 +14,13 @@ import (
 	"golang.org/x/sync/singleflight"
 )
 
-// AdminSeedRepo writes the initial administrator relation tuple idempotently.
+// AdminSeedRepo checks existing platform super_admin tuples and writes the initial administrator tuple idempotently.
 type AdminSeedRepo interface {
+	HasSuperAdmin(ctx context.Context) (bool, error)
 	EnsureAdminTuple(ctx context.Context, userID string) error
 }
 
-// SeedInitializer reconciles bootstrap_admin_email to OpenFGA platform:default in Ensure-Seed mode.
+// SeedInitializer bootstraps an initial super_admin on platform:default when none exists in OpenFGA.
 type SeedInitializer struct {
 	displayEmail   string
 	canonicalEmail string
@@ -53,13 +54,14 @@ func NewSeedInitializer(cfg *adminconf.Admin, users IdentityUserRepo, seedRepo A
 	}, nil
 }
 
-// Seeded reports whether the bootstrap administrator tuple has been confirmed in this process.
+// Seeded reports whether bootstrap administrator initialization has completed (either skipped because a
+// super_admin already existed or seeded from bootstrap_admin_email) in this process.
 func (s *SeedInitializer) Seeded() bool {
 	return s.seeded.Load()
 }
 
-// Ensure locates the active/undeleted Identity user matching bootstrap_admin_email and ensures
-// user:<id> super_admin platform:default exists in OpenFGA without deleting any other tuples.
+// Ensure verifies Identity and OpenFGA reachability and, only when platform:default has no existing
+// super_admin in OpenFGA, grants user:<id> super_admin platform:default to bootstrap_admin_email.
 func (s *SeedInitializer) Ensure(ctx context.Context) error {
 	if s.seeded.Load() {
 		return nil
@@ -79,6 +81,16 @@ func (s *SeedInitializer) Ensure(ctx context.Context) error {
 		})
 		if err != nil {
 			return nil, fmt.Errorf("lookup bootstrap admin user in Identity: %w", err)
+		}
+
+		hasSuperAdmin, err := s.seedRepo.HasSuperAdmin(ctx)
+		if err != nil {
+			return nil, fmt.Errorf("check existing OpenFGA super_admin: %w", err)
+		}
+		if hasSuperAdmin {
+			s.log.InfoContext(ctx, "existing platform super_admin found in OpenFGA; skipping bootstrap seed")
+			s.seeded.Store(true)
+			return nil, nil
 		}
 
 		var matched []*identityv1.User

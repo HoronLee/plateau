@@ -1084,9 +1084,11 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatalf("GetSession permissions = %v, want %v", sessionPayload.GetPermissions(), wantPerms)
 	}
 
-	// AC-B1 / B2: Ensure-Seed must be non-destructive (existing other admin tuples remain untouched).
+	// AC-B1 / B2: Bootstrap seed must skip when any super_admin already exists (preserving existing admins
+	// and never re-granting a revoked bootstrap_admin_email on restart).
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{{User: "user:preserved-admin", Relation: "super_admin", Object: "platform:default"}},
+		Writes:  []fgaclient.ClientTupleKey{{User: "user:preserved-admin", Relation: "super_admin", Object: "platform:default"}},
+		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "user:" + adminUserID, Relation: "super_admin", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
@@ -1094,11 +1096,26 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if err := secondAdmin.seed.Ensure(t.Context()); err != nil {
 		t.Fatalf("re-run Ensure seed failed: %v", err)
 	}
+	if !secondAdmin.seed.Seeded() {
+		t.Fatal("expected secondAdmin.seed.Seeded() == true when another super_admin already exists")
+	}
 	preservedCheck, err := fgaSDK.Check(t.Context()).Body(fgaclient.ClientCheckRequest{
 		User: "user:preserved-admin", Relation: "super_admin", Object: "platform:default",
 	}).Execute()
 	if err != nil || !preservedCheck.GetAllowed() {
-		t.Fatalf("Ensure-Seed clobbered existing tuple: allowed=%v err=%v", preservedCheck.GetAllowed(), err)
+		t.Fatalf("bootstrap seed clobbered existing tuple: allowed=%v err=%v", preservedCheck.GetAllowed(), err)
+	}
+	revokedBootstrapCheck, err := fgaSDK.Check(t.Context()).Body(fgaclient.ClientCheckRequest{
+		User: "user:" + adminUserID, Relation: "super_admin", Object: "platform:default",
+	}).Execute()
+	if err != nil || revokedBootstrapCheck.GetAllowed() {
+		t.Fatalf("bootstrap seed unexpectedly re-granted revoked bootstrap admin: allowed=%v err=%v", revokedBootstrapCheck.GetAllowed(), err)
+	}
+	// Restore bootstrap admin tuple for the remaining end-to-end assertions.
+	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
+		Writes: []fgaclient.ClientTupleKey{{User: "user:" + adminUserID, Relation: "super_admin", Object: "platform:default"}},
+	}).Execute(); err != nil {
+		t.Fatal(err)
 	}
 
 	// AC-B2: Identity logout does NOT invalidate Admin's local session!

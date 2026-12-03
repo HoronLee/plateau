@@ -20,42 +20,45 @@ func NewAdminSeedRepo(data *Data) (biz.AdminSeedRepo, error) {
 	return &adminSeedRepo{fga: data.fga}, nil
 }
 
-func (r *adminSeedRepo) EnsureAdminTuple(ctx context.Context, userID string) error {
-	subject := "user:" + userID
+func (r *adminSeedRepo) HasSuperAdmin(ctx context.Context) (bool, error) {
+	relation := biz.RelationSuperAdmin
 	object := biz.PlatformResourceType + ":" + biz.PlatformResourceID
+	pageSize := int32(1)
 
-	checkResp, err := r.fga.Check(ctx).Body(fgaclient.ClientCheckRequest{
-		User:     subject,
-		Relation: biz.RelationSuperAdmin,
-		Object:   object,
-	}).Execute()
+	resp, err := r.fga.Read(ctx).
+		Body(fgaclient.ClientReadRequest{
+			Relation: &relation,
+			Object:   &object,
+		}).
+		Options(fgaclient.ClientReadOptions{
+			PageSize: &pageSize,
+		}).
+		Execute()
 	if err != nil {
-		return fmt.Errorf("check OpenFGA tuple: %w", err)
+		return false, fmt.Errorf("read OpenFGA super_admin tuples: %w", err)
 	}
-	if checkResp.GetAllowed() {
-		return nil
-	}
+	return len(resp.GetTuples()) > 0, nil
+}
 
-	_, writeErr := r.fga.Write(ctx).Body(fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{
-			{
-				User:     subject,
-				Relation: biz.RelationSuperAdmin,
-				Object:   object,
+func (r *adminSeedRepo) EnsureAdminTuple(ctx context.Context, userID string) error {
+	_, err := r.fga.Write(ctx).
+		Body(fgaclient.ClientWriteRequest{
+			Writes: []fgaclient.ClientTupleKey{
+				{
+					User:     "user:" + userID,
+					Relation: biz.RelationSuperAdmin,
+					Object:   biz.PlatformResourceType + ":" + biz.PlatformResourceID,
+				},
 			},
-		},
-	}).Execute()
-	if writeErr != nil {
-		// If a concurrent replica wrote the same tuple first, re-check before failing.
-		recheck, recheckErr := r.fga.Check(ctx).Body(fgaclient.ClientCheckRequest{
-			User:     subject,
-			Relation: biz.RelationSuperAdmin,
-			Object:   object,
-		}).Execute()
-		if recheckErr == nil && recheck.GetAllowed() {
-			return nil
-		}
-		return fmt.Errorf("write OpenFGA super_admin tuple: %w", writeErr)
+		}).
+		Options(fgaclient.ClientWriteOptions{
+			Conflict: fgaclient.ClientWriteConflictOptions{
+				OnDuplicateWrites: fgaclient.CLIENT_WRITE_REQUEST_ON_DUPLICATE_WRITES_IGNORE,
+			},
+		}).
+		Execute()
+	if err != nil {
+		return fmt.Errorf("write OpenFGA super_admin tuple: %w", err)
 	}
 	return nil
 }

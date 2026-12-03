@@ -88,11 +88,21 @@ func (f *fakeIdentityUserRepo) ExpungeUser(context.Context, *identityv1.ExpungeU
 }
 
 type fakeSeedRepo struct {
-	seededIDs []string
+	hasSuperAdmin    bool
+	hasSuperAdminErr error
+	seededIDs        []string
+}
+
+func (f *fakeSeedRepo) HasSuperAdmin(context.Context) (bool, error) {
+	if f.hasSuperAdminErr != nil {
+		return false, f.hasSuperAdminErr
+	}
+	return f.hasSuperAdmin, nil
 }
 
 func (f *fakeSeedRepo) EnsureAdminTuple(_ context.Context, userID string) error {
 	f.seededIDs = append(f.seededIDs, userID)
+	f.hasSuperAdmin = true
 	return nil
 }
 
@@ -295,5 +305,49 @@ func TestSeedInitializerEnsureModes(t *testing.T) {
 	}
 	if !slices.Equal(seedRepo.seededIDs, []string{"active-admin"}) {
 		t.Fatalf("seededIDs = %v, want [active-admin]", seedRepo.seededIDs)
+	}
+
+	// 4. Handover: existing super_admin already present in OpenFGA -> skips writing bootstrap_admin_email
+	//    even when bootstrap user is active (or deleted/missing) and marks Seeded() == true.
+	handoverRepo := &fakeSeedRepo{hasSuperAdmin: true}
+	handoverSeed, err := NewSeedInitializer(&adminconf.Admin{
+		BootstrapAdminEmail: proto.String("Admin@Plateau.Local"),
+	}, repo, handoverRepo, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := handoverSeed.Ensure(t.Context()); err != nil || !handoverSeed.Seeded() {
+		t.Fatalf("Ensure(existing super_admin) err=%v seeded=%v", err, handoverSeed.Seeded())
+	}
+	if len(handoverRepo.seededIDs) != 0 {
+		t.Fatalf("Ensure(existing super_admin) unexpectedly wrote tuples: %v", handoverRepo.seededIDs)
+	}
+
+	// 5. OpenFGA HasSuperAdmin failure -> fails fast without marking Seeded().
+	fgaErrRepo := &fakeSeedRepo{hasSuperAdminErr: errors.New("openfga unavailable")}
+	fgaErrSeed, err := NewSeedInitializer(&adminconf.Admin{
+		BootstrapAdminEmail: proto.String("Admin@Plateau.Local"),
+	}, repo, fgaErrRepo, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := fgaErrSeed.Ensure(t.Context()); err == nil || fgaErrSeed.Seeded() {
+		t.Fatalf("Ensure(openfga error) err=%v seeded=%v, want error & seeded=false", err, fgaErrSeed.Seeded())
+	}
+
+	// 6. Identity ListUsers failure still fails fast even when OpenFGA already has a super_admin.
+	badIdentityRepo := &fakeIdentityUserRepo{
+		listFn: func(context.Context, *identityv1.ListUsersRequest) (*identityv1.ListUsersResponse, error) {
+			return nil, errors.New("invalid client_secret")
+		},
+	}
+	badIdentitySeed, err := NewSeedInitializer(&adminconf.Admin{
+		BootstrapAdminEmail: proto.String("Admin@Plateau.Local"),
+	}, badIdentityRepo, &fakeSeedRepo{hasSuperAdmin: true}, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := badIdentitySeed.Ensure(t.Context()); err == nil || badIdentitySeed.Seeded() {
+		t.Fatalf("Ensure(identity error) err=%v seeded=%v, want error & seeded=false", err, badIdentitySeed.Seeded())
 	}
 }
