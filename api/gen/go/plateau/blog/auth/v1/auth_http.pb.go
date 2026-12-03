@@ -21,9 +21,9 @@ const OperationAuthServiceGetSession = "/plateau.blog.auth.v1.AuthService/GetSes
 const OperationAuthServiceLogout = "/plateau.blog.auth.v1.AuthService/Logout"
 
 type AuthServiceHTTPServer interface {
-	// GetSession GetSession returns the signed-in IAM user, active blog role, and merged persona.
+	// GetSession GetSession returns the signed-in identity user, active blog role, and merged persona.
 	GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error)
-	// Logout Logout destroys only the local blog SCS session without revoking upstream IAM sessions.
+	// Logout Logout destroys only the local blog SCS session without revoking upstream identity sessions.
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
 }
 
@@ -72,9 +72,9 @@ func _AuthService_Logout0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.
 }
 
 type AuthServiceHTTPClient interface {
-	// GetSession GetSession returns the signed-in IAM user, active blog role, and merged persona.
+	// GetSession GetSession returns the signed-in identity user, active blog role, and merged persona.
 	GetSession(ctx context.Context, req *GetSessionRequest, opts ...http.CallOption) (rsp *GetSessionResponse, err error)
-	// Logout Logout destroys only the local blog SCS session without revoking upstream IAM sessions.
+	// Logout Logout destroys only the local blog SCS session without revoking upstream identity sessions.
 	Logout(ctx context.Context, req *LogoutRequest, opts ...http.CallOption) (rsp *LogoutResponse, err error)
 }
 
@@ -86,7 +86,7 @@ func NewAuthServiceHTTPClient(client *http.Client) AuthServiceHTTPClient {
 	return &AuthServiceHTTPClientImpl{client}
 }
 
-// GetSession GetSession returns the signed-in IAM user, active blog role, and merged persona.
+// GetSession GetSession returns the signed-in identity user, active blog role, and merged persona.
 func (c *AuthServiceHTTPClientImpl) GetSession(ctx context.Context, in *GetSessionRequest, opts ...http.CallOption) (*GetSessionResponse, error) {
 	var out GetSessionResponse
 	pattern := "/v1/blog/auth/session"
@@ -103,7 +103,7 @@ func (c *AuthServiceHTTPClientImpl) GetSession(ctx context.Context, in *GetSessi
 	return &out, nil
 }
 
-// Logout Logout destroys only the local blog SCS session without revoking upstream IAM sessions.
+// Logout Logout destroys only the local blog SCS session without revoking upstream identity sessions.
 func (c *AuthServiceHTTPClientImpl) Logout(ctx context.Context, in *LogoutRequest, opts ...http.CallOption) (*LogoutResponse, error) {
 	var out LogoutResponse
 	pattern := "/v1/blog/auth/logout"

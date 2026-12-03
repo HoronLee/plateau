@@ -684,12 +684,12 @@ const file_plateau_audit_event_v1_event_proto_rawDesc = "" +
 	"\x1cEVENT_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x12.\n" +
 	"#EVENT_ERROR_REASON_INVALID_ARGUMENT\x10\x02\x1a\x05\xa8\xd4\x18\x90\x03\x120\n" +
 	"%EVENT_ERROR_REASON_INVALID_PAGE_TOKEN\x10\x03\x1a\x05\xa8\xd4\x18\x90\x03\x121\n" +
-	"&EVENT_ERROR_REASON_STORAGE_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\x86\x03\n" +
+	"&EVENT_ERROR_REASON_STORAGE_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\x91\x03\n" +
 	"\fEventService\x12[\n" +
 	"\bGetEvent\x12'.plateau.audit.event.v1.GetEventRequest\x1a\x1d.plateau.audit.event.v1.Event\"\a\xdaA\x04name\x12|\n" +
 	"\n" +
 	"ListEvents\x12).plateau.audit.event.v1.ListEventsRequest\x1a*.plateau.audit.event.v1.ListEventsResponse\"\x17\xdaA\x14page_size,page_token\x12k\n" +
-	"\fListServices\x12+.plateau.audit.event.v1.ListServicesRequest\x1a,.plateau.audit.event.v1.ListServicesResponse\"\x00\x1a.\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x1e\b\x02\x12\vread_events\x1a\x05audit\"\x06global\xea\xc7\x18\x02\b\x02BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1;auditeventv1b\x06proto3"
+	"\fListServices\x12+.plateau.audit.event.v1.ListServicesRequest\x1a,.plateau.audit.event.v1.ListServicesResponse\"\x00\x1a9\xaa\xbb\x18\x02\b\x01\xca\xc1\x18)\b\x02\x12\x12service_read_audit\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/audit/event/v1;auditeventv1b\x06proto3"
 
 var (
 	file_plateau_audit_event_v1_event_proto_rawDescOnce sync.Once

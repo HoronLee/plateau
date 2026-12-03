@@ -25,7 +25,7 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// OIDCClient 配置接入上游 OIDC/OAuth 2.1 提供方的客户端（段名 oidc_client，与 IAM OP 的 oidc 段明确区分）。
+// OIDCClient 配置接入上游 OIDC/OAuth 2.1 提供方的客户端（段名 oidc_client，与 Identity OP 的 oidc 段明确区分）。
 type OIDCClient struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
 	Issuer       *string                `protobuf:"bytes,1,opt,name=issuer,proto3,oneof" json:"issuer,omitempty"`

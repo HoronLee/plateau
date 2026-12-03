@@ -8,7 +8,7 @@ package adminuserv1
 
 import (
 	context "context"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -39,13 +39,13 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// UserService 面向平台管理员提供 IAM 全局用户的编排管理接口。
+// UserService 面向平台管理员提供 Identity 全局用户的编排管理接口。
 type UserServiceClient interface {
-	// ListUsers 分页查询 IAM 用户（支持回收站视图）。
+	// ListUsers 分页查询 Identity 用户（支持回收站视图）。
 	ListUsers(ctx context.Context, in *ListUsersRequest, opts ...grpc.CallOption) (*ListUsersResponse, error)
-	// GetUser 按规范资源名查询单个 IAM 用户。
+	// GetUser 按规范资源名查询单个 Identity 用户。
 	GetUser(ctx context.Context, in *GetUserRequest, opts ...grpc.CallOption) (*v1.User, error)
-	// CreateUser 创建待验证 IAM 用户并自动触发验证邮件投递。
+	// CreateUser 创建待验证 Identity 用户并自动触发验证邮件投递。
 	CreateUser(ctx context.Context, in *CreateUserRequest, opts ...grpc.CallOption) (*CreateUserResponse, error)
 	// SendUserVerificationEmail 为待验证用户补发验证邮件。
 	SendUserVerificationEmail(ctx context.Context, in *SendUserVerificationEmailRequest, opts ...grpc.CallOption) (*SendUserVerificationEmailResponse, error)
@@ -199,13 +199,13 @@ func (c *userServiceClient) ExpungeUser(ctx context.Context, in *ExpungeUserRequ
 // All implementations must embed UnimplementedUserServiceServer
 // for forward compatibility.
 //
-// UserService 面向平台管理员提供 IAM 全局用户的编排管理接口。
+// UserService 面向平台管理员提供 Identity 全局用户的编排管理接口。
 type UserServiceServer interface {
-	// ListUsers 分页查询 IAM 用户（支持回收站视图）。
+	// ListUsers 分页查询 Identity 用户（支持回收站视图）。
 	ListUsers(context.Context, *ListUsersRequest) (*ListUsersResponse, error)
-	// GetUser 按规范资源名查询单个 IAM 用户。
+	// GetUser 按规范资源名查询单个 Identity 用户。
 	GetUser(context.Context, *GetUserRequest) (*v1.User, error)
-	// CreateUser 创建待验证 IAM 用户并自动触发验证邮件投递。
+	// CreateUser 创建待验证 Identity 用户并自动触发验证邮件投递。
 	CreateUser(context.Context, *CreateUserRequest) (*CreateUserResponse, error)
 	// SendUserVerificationEmail 为待验证用户补发验证邮件。
 	SendUserVerificationEmail(context.Context, *SendUserVerificationEmailRequest) (*SendUserVerificationEmailResponse, error)

@@ -1,8 +1,20 @@
 version: v2
 
 modules:
-  - path: api/protos
+  - path: proto
     name: buf.build/servora/plateau
+    lint:
+      use:
+        - STANDARD
+      except:
+        # AIP standard CRUD methods return the resource directly, not XxxResponse.
+        - RPC_RESPONSE_STANDARD_NAME
+        # AIP standard methods reuse resource/request types by design.
+        - RPC_REQUEST_RESPONSE_UNIQUE
+  - path: app/admin/service/internal/conf
+  - path: app/audit/service/internal/conf
+  - path: app/blog/service/internal/conf
+  - path: app/identity/service/internal/conf
 
 deps:
   - buf.build/servora/servora
@@ -18,7 +30,5 @@ lint:
   use:
     - STANDARD
   except:
-    # AIP standard CRUD methods return the resource directly, not XxxResponse.
-    - RPC_RESPONSE_STANDARD_NAME
-    # AIP standard methods reuse resource/request types by design.
-    - RPC_REQUEST_RESPONSE_UNIQUE
+    - PACKAGE_DIRECTORY_MATCH
+    - PACKAGE_VERSION_SUFFIX

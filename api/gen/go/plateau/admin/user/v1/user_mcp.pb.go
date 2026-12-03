@@ -6,7 +6,7 @@ package adminuserv1
 import (
 	context "context"
 	json "encoding/json"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	v11 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
 	mcp "github.com/Servora-Kit/plateau/transport/server/mcp"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
@@ -32,21 +32,21 @@ type UserServiceMCPServer interface {
 func RegisterUserServiceMCPServer(s *mcp.Server, srv UserServiceMCPServer) {
 	mcp.RegisterProtoMethod(s, mcp.ProtoToolSpec{
 		Name:        "admin_list_users",
-		Description: "ListUsers 分页查询 IAM 用户（支持回收站视图）。",
+		Description: "ListUsers 分页查询 Identity 用户（支持回收站视图）。",
 		Operation:   "/plateau.admin.user.v1.UserService/ListUsers",
 		Safety:      v11.ToolSafety_TOOL_SAFETY_READ_ONLY,
 		InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"filter\":{\"description\":\"AIP-160 filter using snake_case paths: user_id, email, email_verified, status (unquoted UserStatus), create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale. String fields accept \\\"*\\\" edge wildcards with = or !=.\",\"type\":\"string\"},\"includeTotal\":{\"description\":\"Populate total_size count in response when true.\",\"type\":\"boolean\"},\"orderBy\":{\"description\":\"Comma-separated snake_case sort terms (e.g. \\\"create_time desc\\\"): user_id, status, create_time, update_time, delete_time, profile.name, profile.given_name, profile.family_name, profile.nickname, profile.preferred_username, profile.picture, profile.locale.\",\"type\":\"string\"},\"pageSize\":{\"type\":\"integer\"},\"pageToken\":{\"type\":\"string\"},\"showDeleted\":{\"description\":\"Include soft-deleted users in results when true.\",\"type\":\"boolean\"}},\"type\":\"object\"}"),
 	}, srv.ListUsers)
 	mcp.RegisterProtoMethod(s, mcp.ProtoToolSpec{
 		Name:        "admin_get_user",
-		Description: "GetUser 按规范资源名查询单个 IAM 用户。",
+		Description: "GetUser 按规范资源名查询单个 Identity 用户。",
 		Operation:   "/plateau.admin.user.v1.UserService/GetUser",
 		Safety:      v11.ToolSafety_TOOL_SAFETY_READ_ONLY,
 		InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"name\":{\"description\":\"Resource name matching \\\"users/{user}\\\"\",\"type\":\"string\"}},\"required\":[\"name\"],\"type\":\"object\"}"),
 	}, srv.GetUser)
 	mcp.RegisterProtoMethod(s, mcp.ProtoToolSpec{
 		Name:        "admin_create_user",
-		Description: "CreateUser 创建待验证 IAM 用户并自动触发验证邮件投递。",
+		Description: "CreateUser 创建待验证 Identity 用户并自动触发验证邮件投递。",
 		Operation:   "/plateau.admin.user.v1.UserService/CreateUser",
 		Safety:      v11.ToolSafety_TOOL_SAFETY_NON_DESTRUCTIVE,
 		InputSchema: json.RawMessage("{\"additionalProperties\":false,\"properties\":{\"password\":{\"maxLength\":128,\"minLength\":8,\"type\":\"string\"},\"requirePasswordChange\":{\"type\":\"boolean\"},\"user\":{\"additionalProperties\":false,\"properties\":{\"email\":{\"description\":\"Email Login Identifier; service applies trim, Unicode NFC and Unicode case folding for lookup.\",\"type\":\"string\"},\"profile\":{\"additionalProperties\":false,\"description\":\"OIDC standard profile fields only; no Tenant, Membership, role or metadata.\",\"properties\":{\"familyName\":{\"type\":\"string\"},\"givenName\":{\"type\":\"string\"},\"locale\":{\"type\":\"string\"},\"name\":{\"type\":\"string\"},\"nickname\":{\"type\":\"string\"},\"picture\":{\"type\":\"string\"},\"preferredUsername\":{\"type\":\"string\"}},\"type\":\"object\"}},\"required\":[\"email\"],\"type\":\"object\"},\"userId\":{\"description\":\"When non-empty, must match ^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$\",\"type\":\"string\"}},\"required\":[\"user\",\"password\"],\"type\":\"object\"}"),

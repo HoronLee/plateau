@@ -8,7 +8,7 @@ package adminuserv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -962,7 +962,7 @@ var File_plateau_admin_user_v1_user_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_user_v1_user_proto_rawDesc = "" +
 	"\n" +
-	" plateau/admin/user/v1/user.proto\x12\x15plateau.admin.user.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xed\x01\n" +
+	" plateau/admin/user/v1/user.proto\x12\x15plateau.admin.user.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a&plateau/identity/v1/user_service.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xed\x01\n" +
 	"\x10ListUsersRequest\x12!\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
@@ -972,58 +972,58 @@ const file_plateau_admin_user_v1_user_proto_rawDesc = "" +
 	"\fshow_deleted\x18\x05 \x01(\bB\x04\xe2A\x01\x01R\vshowDeleted\x12)\n" +
 	"\rinclude_total\x18\x06 \x01(\bB\x04\xe2A\x01\x01R\fincludeTotal\"\x9f\x01\n" +
 	"\x11ListUsersResponse\x12/\n" +
-	"\x05users\x18\x01 \x03(\v2\x19.plateau.iam.user.v1.UserR\x05users\x12&\n" +
+	"\x05users\x18\x01 \x03(\v2\x19.plateau.identity.v1.UserR\x05users\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\"\n" +
 	"\n" +
 	"total_size\x18\x03 \x01(\x03H\x00R\ttotalSize\x88\x01\x01B\r\n" +
-	"\v_total_size\"C\n" +
-	"\x0eGetUserRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name\"\xc7\x02\n" +
+	"\v_total_size\"H\n" +
+	"\x0eGetUserRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name\"\xc7\x02\n" +
 	"\x11CreateUserRequest\x12l\n" +
 	"\auser_id\x18\x01 \x01(\tBS\xe2A\x01\x01\xbaHL\xd8\x01\x01rG2E^[0-9a-f]{8}-[0-9a-f]{4}-7[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$R\x06userId\x123\n" +
-	"\x04user\x18\x02 \x01(\v2\x19.plateau.iam.user.v1.UserB\x04\xe2A\x01\x02R\x04user\x120\n" +
+	"\x04user\x18\x02 \x01(\v2\x19.plateau.identity.v1.UserB\x04\xe2A\x01\x02R\x04user\x120\n" +
 	"\bpassword\x18\x03 \x01(\tB\x14\xe2A\x01\x02\xbaH\ar\x05\x10\b\x18\x80\x01ڶ\x1a\x02z\x00R\bpassword\x12A\n" +
 	"\x17require_password_change\x18\x04 \x01(\bB\x04\xe2A\x01\x01H\x00R\x15requirePasswordChange\x88\x01\x01B\x1a\n" +
 	"\x18_require_password_change\"{\n" +
 	"\x12CreateUserResponse\x12-\n" +
-	"\x04user\x18\x01 \x01(\v2\x19.plateau.iam.user.v1.UserR\x04user\x126\n" +
-	"\x17verification_email_sent\x18\x02 \x01(\bR\x15verificationEmailSent\"U\n" +
-	" SendUserVerificationEmailRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name\"#\n" +
+	"\x04user\x18\x01 \x01(\v2\x19.plateau.identity.v1.UserR\x04user\x126\n" +
+	"\x17verification_email_sent\x18\x02 \x01(\bR\x15verificationEmailSent\"Z\n" +
+	" SendUserVerificationEmailRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name\"#\n" +
 	"!SendUserVerificationEmailResponse\"\x8b\x01\n" +
 	"\x11UpdateUserRequest\x123\n" +
-	"\x04user\x18\x01 \x01(\v2\x19.plateau.iam.user.v1.UserB\x04\xe2A\x01\x02R\x04user\x12A\n" +
+	"\x04user\x18\x01 \x01(\v2\x19.plateau.identity.v1.UserB\x04\xe2A\x01\x02R\x04user\x12A\n" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\x04\xe2A\x01\x02R\n" +
-	"updateMask\"\x84\x01\n" +
-	"\x16SetUserPasswordRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name\x127\n" +
+	"updateMask\"\x89\x01\n" +
+	"\x16SetUserPasswordRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name\x127\n" +
 	"\fnew_password\x18\x02 \x01(\tB\x14\xe2A\x01\x02\xbaH\ar\x05\x10\b\x18\x80\x01ڶ\x1a\x02z\x00R\vnewPassword\"\x19\n" +
-	"\x17SetUserPasswordResponse\"N\n" +
-	"\x19RevokeUserSessionsRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name\"\x1c\n" +
-	"\x1aRevokeUserSessionsResponse\"\x7f\n" +
-	"\x12DisableUserRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name\x12\x1c\n" +
+	"\x17SetUserPasswordResponse\"S\n" +
+	"\x19RevokeUserSessionsRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name\"\x1c\n" +
+	"\x1aRevokeUserSessionsResponse\"\x84\x01\n" +
+	"\x12DisableUserRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name\x12\x1c\n" +
 	"\x06reason\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x06reason\x12\x18\n" +
-	"\x04etag\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"`\n" +
-	"\x11EnableUserRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name\x12\x18\n" +
-	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"F\n" +
-	"\x11DeleteUserRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name\"H\n" +
-	"\x13UndeleteUserRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name\"G\n" +
-	"\x12ExpungeUserRequest\x121\n" +
-	"\x04name\x18\x01 \x01(\tB\x1d\xe2A\x01\x02\xfaA\x16\n" +
-	"\x14iam.plateau.dev/UserR\x04name*\xfc\x03\n" +
+	"\x04etag\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"e\n" +
+	"\x11EnableUserRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name\x12\x18\n" +
+	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"K\n" +
+	"\x11DeleteUserRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name\"M\n" +
+	"\x13UndeleteUserRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name\"L\n" +
+	"\x12ExpungeUserRequest\x126\n" +
+	"\x04name\x18\x01 \x01(\tB\"\xe2A\x01\x02\xfaA\x1b\n" +
+	"\x19identity.plateau.dev/UserR\x04name*\xfc\x03\n" +
 	"\x14AdminUserErrorReason\x12'\n" +
 	"#ADMIN_USER_ERROR_REASON_UNSPECIFIED\x10\x00\x128\n" +
 	"-ADMIN_USER_ERROR_REASON_SELF_ACTION_FORBIDDEN\x10\x01\x1a\x05\xa8\xd4\x18\x93\x03\x122\n" +
@@ -1033,24 +1033,24 @@ const file_plateau_admin_user_v1_user_proto_rawDesc = "" +
 	"%ADMIN_USER_ERROR_REASON_INVALID_STATE\x10\x05\x1a\x05\xa8\xd4\x18\x99\x03\x120\n" +
 	"%ADMIN_USER_ERROR_REASON_ETAG_MISMATCH\x10\x06\x1a\x05\xa8\xd4\x18\x99\x03\x12<\n" +
 	"1ADMIN_USER_ERROR_REASON_VERIFICATION_EMAIL_FAILED\x10\a\x1a\x05\xa8\xd4\x18\xf7\x03\x129\n" +
-	".ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\b\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xdd\x0f\n" +
+	".ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\b\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xe5\x0f\n" +
 	"\vUserService\x12\xa4\x01\n" +
 	"\tListUsers\x12'.plateau.admin.user.v1.ListUsersRequest\x1a(.plateau.admin.user.v1.ListUsersResponse\"D\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x11\x12\x0f/v1/admin/users\x12z\n" +
-	"\aGetUser\x12%.plateau.admin.user.v1.GetUserRequest\x1a\x19.plateau.iam.user.v1.User\"-\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/admin/{name=users/*}\x12\x95\x01\n" +
+	"\aGetUser\x12%.plateau.admin.user.v1.GetUserRequest\x1a\x19.plateau.identity.v1.User\"-\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/admin/{name=users/*}\x12\x95\x01\n" +
 	"\n" +
 	"CreateUser\x12(.plateau.admin.user.v1.CreateUserRequest\x1a).plateau.admin.user.v1.CreateUserResponse\"2\xdaA\x15user,user_id,password\x82\xd3\xe4\x93\x02\x14:\x01*\"\x0f/v1/admin/users\x12\xd0\x01\n" +
 	"\x19SendUserVerificationEmail\x127.plateau.admin.user.v1.SendUserVerificationEmailRequest\x1a8.plateau.admin.user.v1.SendUserVerificationEmailResponse\"@\xdaA\x04name\x82\xd3\xe4\x93\x023:\x01*\"./v1/admin/{name=users/*}:sendVerificationEmail\x12\x99\x01\n" +
 	"\n" +
-	"UpdateUser\x12(.plateau.admin.user.v1.UpdateUserRequest\x1a\x19.plateau.iam.user.v1.User\"F\xdaA\x10user,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02%:\x04user2\x1d/v1/admin/{user.name=users/*}\x12\xbd\x01\n" +
+	"UpdateUser\x12(.plateau.admin.user.v1.UpdateUserRequest\x1a\x19.plateau.identity.v1.User\"F\xdaA\x10user,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02%:\x04user2\x1d/v1/admin/{user.name=users/*}\x12\xbd\x01\n" +
 	"\x0fSetUserPassword\x12-.plateau.admin.user.v1.SetUserPasswordRequest\x1a..plateau.admin.user.v1.SetUserPasswordResponse\"K\xdaA\x11name,new_password\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02):\x01*\"$/v1/admin/{name=users/*}:setPassword\x12\xbc\x01\n" +
 	"\x12RevokeUserSessions\x120.plateau.admin.user.v1.RevokeUserSessionsRequest\x1a1.plateau.admin.user.v1.RevokeUserSessionsResponse\"A\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=users/*}:revokeSessions\x12\x8f\x01\n" +
-	"\vDisableUser\x12).plateau.admin.user.v1.DisableUserRequest\x1a\x19.plateau.iam.user.v1.User\":\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02%:\x01*\" /v1/admin/{name=users/*}:disable\x12\x8c\x01\n" +
+	"\vDisableUser\x12).plateau.admin.user.v1.DisableUserRequest\x1a\x19.plateau.identity.v1.User\":\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02%:\x01*\" /v1/admin/{name=users/*}:disable\x12\x8c\x01\n" +
 	"\n" +
-	"EnableUser\x12(.plateau.admin.user.v1.EnableUserRequest\x1a\x19.plateau.iam.user.v1.User\"9\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/admin/{name=users/*}:enable\x12\x82\x01\n" +
+	"EnableUser\x12(.plateau.admin.user.v1.EnableUserRequest\x1a\x19.plateau.identity.v1.User\"9\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02$:\x01*\"\x1f/v1/admin/{name=users/*}:enable\x12\x82\x01\n" +
 	"\n" +
-	"DeleteUser\x12(.plateau.admin.user.v1.DeleteUserRequest\x1a\x19.plateau.iam.user.v1.User\"/\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02\x1a*\x18/v1/admin/{name=users/*}\x12\x92\x01\n" +
-	"\fUndeleteUser\x12*.plateau.admin.user.v1.UndeleteUserRequest\x1a\x19.plateau.iam.user.v1.User\";\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02&:\x01*\"!/v1/admin/{name=users/*}:undelete\x12\xb0\x01\n" +
-	"\vExpungeUser\x12).plateau.admin.user.v1.ExpungeUserRequest\x1a\x16.google.protobuf.Empty\"^\xdaA\x04name\xc2\xc1\x18 \b\x02\x12\rexpunge_users\x1a\x05admin\"\x06global\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02%:\x01*\" /v1/admin/{name=users/*}:expunge\x1a7\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x1f\b\x02\x12\fmanage_users\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1;adminuserv1b\x06proto3"
+	"DeleteUser\x12(.plateau.admin.user.v1.DeleteUserRequest\x1a\x19.plateau.identity.v1.User\"/\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02\x1a*\x18/v1/admin/{name=users/*}\x12\x92\x01\n" +
+	"\fUndeleteUser\x12*.plateau.admin.user.v1.UndeleteUserRequest\x1a\x19.plateau.identity.v1.User\";\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02&:\x01*\"!/v1/admin/{name=users/*}:undelete\x12\xb4\x01\n" +
+	"\vExpungeUser\x12).plateau.admin.user.v1.ExpungeUserRequest\x1a\x16.google.protobuf.Empty\"b\xdaA\x04name\xc2\xc1\x18$\b\x02\x12\rexpunge_users\x1a\bplatform\"\adefault\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02%:\x01*\" /v1/admin/{name=users/*}:expunge\x1a;\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18#\b\x02\x12\fmanage_users\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/user/v1;adminuserv1b\x06proto3"
 
 var (
 	file_plateau_admin_user_v1_user_proto_rawDescOnce sync.Once
@@ -1085,15 +1085,15 @@ var file_plateau_admin_user_v1_user_proto_goTypes = []any{
 	(*DeleteUserRequest)(nil),                 // 15: plateau.admin.user.v1.DeleteUserRequest
 	(*UndeleteUserRequest)(nil),               // 16: plateau.admin.user.v1.UndeleteUserRequest
 	(*ExpungeUserRequest)(nil),                // 17: plateau.admin.user.v1.ExpungeUserRequest
-	(*v1.User)(nil),                           // 18: plateau.iam.user.v1.User
+	(*v1.User)(nil),                           // 18: plateau.identity.v1.User
 	(*fieldmaskpb.FieldMask)(nil),             // 19: google.protobuf.FieldMask
 	(*emptypb.Empty)(nil),                     // 20: google.protobuf.Empty
 }
 var file_plateau_admin_user_v1_user_proto_depIdxs = []int32{
-	18, // 0: plateau.admin.user.v1.ListUsersResponse.users:type_name -> plateau.iam.user.v1.User
-	18, // 1: plateau.admin.user.v1.CreateUserRequest.user:type_name -> plateau.iam.user.v1.User
-	18, // 2: plateau.admin.user.v1.CreateUserResponse.user:type_name -> plateau.iam.user.v1.User
-	18, // 3: plateau.admin.user.v1.UpdateUserRequest.user:type_name -> plateau.iam.user.v1.User
+	18, // 0: plateau.admin.user.v1.ListUsersResponse.users:type_name -> plateau.identity.v1.User
+	18, // 1: plateau.admin.user.v1.CreateUserRequest.user:type_name -> plateau.identity.v1.User
+	18, // 2: plateau.admin.user.v1.CreateUserResponse.user:type_name -> plateau.identity.v1.User
+	18, // 3: plateau.admin.user.v1.UpdateUserRequest.user:type_name -> plateau.identity.v1.User
 	19, // 4: plateau.admin.user.v1.UpdateUserRequest.update_mask:type_name -> google.protobuf.FieldMask
 	1,  // 5: plateau.admin.user.v1.UserService.ListUsers:input_type -> plateau.admin.user.v1.ListUsersRequest
 	3,  // 6: plateau.admin.user.v1.UserService.GetUser:input_type -> plateau.admin.user.v1.GetUserRequest
@@ -1108,16 +1108,16 @@ var file_plateau_admin_user_v1_user_proto_depIdxs = []int32{
 	16, // 15: plateau.admin.user.v1.UserService.UndeleteUser:input_type -> plateau.admin.user.v1.UndeleteUserRequest
 	17, // 16: plateau.admin.user.v1.UserService.ExpungeUser:input_type -> plateau.admin.user.v1.ExpungeUserRequest
 	2,  // 17: plateau.admin.user.v1.UserService.ListUsers:output_type -> plateau.admin.user.v1.ListUsersResponse
-	18, // 18: plateau.admin.user.v1.UserService.GetUser:output_type -> plateau.iam.user.v1.User
+	18, // 18: plateau.admin.user.v1.UserService.GetUser:output_type -> plateau.identity.v1.User
 	5,  // 19: plateau.admin.user.v1.UserService.CreateUser:output_type -> plateau.admin.user.v1.CreateUserResponse
 	7,  // 20: plateau.admin.user.v1.UserService.SendUserVerificationEmail:output_type -> plateau.admin.user.v1.SendUserVerificationEmailResponse
-	18, // 21: plateau.admin.user.v1.UserService.UpdateUser:output_type -> plateau.iam.user.v1.User
+	18, // 21: plateau.admin.user.v1.UserService.UpdateUser:output_type -> plateau.identity.v1.User
 	10, // 22: plateau.admin.user.v1.UserService.SetUserPassword:output_type -> plateau.admin.user.v1.SetUserPasswordResponse
 	12, // 23: plateau.admin.user.v1.UserService.RevokeUserSessions:output_type -> plateau.admin.user.v1.RevokeUserSessionsResponse
-	18, // 24: plateau.admin.user.v1.UserService.DisableUser:output_type -> plateau.iam.user.v1.User
-	18, // 25: plateau.admin.user.v1.UserService.EnableUser:output_type -> plateau.iam.user.v1.User
-	18, // 26: plateau.admin.user.v1.UserService.DeleteUser:output_type -> plateau.iam.user.v1.User
-	18, // 27: plateau.admin.user.v1.UserService.UndeleteUser:output_type -> plateau.iam.user.v1.User
+	18, // 24: plateau.admin.user.v1.UserService.DisableUser:output_type -> plateau.identity.v1.User
+	18, // 25: plateau.admin.user.v1.UserService.EnableUser:output_type -> plateau.identity.v1.User
+	18, // 26: plateau.admin.user.v1.UserService.DeleteUser:output_type -> plateau.identity.v1.User
+	18, // 27: plateau.admin.user.v1.UserService.UndeleteUser:output_type -> plateau.identity.v1.User
 	20, // 28: plateau.admin.user.v1.UserService.ExpungeUser:output_type -> google.protobuf.Empty
 	17, // [17:29] is the sub-list for method output_type
 	5,  // [5:17] is the sub-list for method input_type

@@ -1,0 +1,18 @@
+syntax = "proto3";
+
+package plateau.internal.admin.conf;
+
+import "buf/validate/validate.proto";
+import "servora/conf/v1/annotations.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen;conf";
+
+// Admin 配置平台管理服务的冷启动种子与业务参数。
+message Admin {
+  option (servora.conf.v1.section) = true;
+
+  optional string bootstrap_admin_email = 1 [
+    (servora.conf.v1.field) = {required: true},
+    (buf.validate.field).string.email = true
+  ];
+}

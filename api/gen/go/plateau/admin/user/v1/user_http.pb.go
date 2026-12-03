@@ -8,7 +8,7 @@ package adminuserv1
 
 import (
 	context "context"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	http "github.com/go-kratos/kratos/v3/transport/http"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
 )
@@ -33,7 +33,7 @@ const OperationUserServiceUndeleteUser = "/plateau.admin.user.v1.UserService/Und
 const OperationUserServiceUpdateUser = "/plateau.admin.user.v1.UserService/UpdateUser"
 
 type UserServiceHTTPServer interface {
-	// CreateUser CreateUser 创建待验证 IAM 用户并自动触发验证邮件投递。
+	// CreateUser CreateUser 创建待验证 Identity 用户并自动触发验证邮件投递。
 	CreateUser(context.Context, *CreateUserRequest) (*CreateUserResponse, error)
 	// DeleteUser DeleteUser 软删除指定用户。
 	DeleteUser(context.Context, *DeleteUserRequest) (*v1.User, error)
@@ -43,9 +43,9 @@ type UserServiceHTTPServer interface {
 	EnableUser(context.Context, *EnableUserRequest) (*v1.User, error)
 	// ExpungeUser ExpungeUser 显式永久删除已软删除的用户。
 	ExpungeUser(context.Context, *ExpungeUserRequest) (*emptypb.Empty, error)
-	// GetUser GetUser 按规范资源名查询单个 IAM 用户。
+	// GetUser GetUser 按规范资源名查询单个 Identity 用户。
 	GetUser(context.Context, *GetUserRequest) (*v1.User, error)
-	// ListUsers ListUsers 分页查询 IAM 用户（支持回收站视图）。
+	// ListUsers ListUsers 分页查询 Identity 用户（支持回收站视图）。
 	ListUsers(context.Context, *ListUsersRequest) (*ListUsersResponse, error)
 	// RevokeUserSessions RevokeUserSessions 强制撤销指定用户的全部活跃会话。
 	RevokeUserSessions(context.Context, *RevokeUserSessionsRequest) (*RevokeUserSessionsResponse, error)
@@ -337,7 +337,7 @@ func _UserService_ExpungeUser0_HTTP_Handler(srv UserServiceHTTPServer) func(ctx 
 }
 
 type UserServiceHTTPClient interface {
-	// CreateUser CreateUser 创建待验证 IAM 用户并自动触发验证邮件投递。
+	// CreateUser CreateUser 创建待验证 Identity 用户并自动触发验证邮件投递。
 	CreateUser(ctx context.Context, req *CreateUserRequest, opts ...http.CallOption) (rsp *CreateUserResponse, err error)
 	// DeleteUser DeleteUser 软删除指定用户。
 	DeleteUser(ctx context.Context, req *DeleteUserRequest, opts ...http.CallOption) (rsp *v1.User, err error)
@@ -347,9 +347,9 @@ type UserServiceHTTPClient interface {
 	EnableUser(ctx context.Context, req *EnableUserRequest, opts ...http.CallOption) (rsp *v1.User, err error)
 	// ExpungeUser ExpungeUser 显式永久删除已软删除的用户。
 	ExpungeUser(ctx context.Context, req *ExpungeUserRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
-	// GetUser GetUser 按规范资源名查询单个 IAM 用户。
+	// GetUser GetUser 按规范资源名查询单个 Identity 用户。
 	GetUser(ctx context.Context, req *GetUserRequest, opts ...http.CallOption) (rsp *v1.User, err error)
-	// ListUsers ListUsers 分页查询 IAM 用户（支持回收站视图）。
+	// ListUsers ListUsers 分页查询 Identity 用户（支持回收站视图）。
 	ListUsers(ctx context.Context, req *ListUsersRequest, opts ...http.CallOption) (rsp *ListUsersResponse, err error)
 	// RevokeUserSessions RevokeUserSessions 强制撤销指定用户的全部活跃会话。
 	RevokeUserSessions(ctx context.Context, req *RevokeUserSessionsRequest, opts ...http.CallOption) (rsp *RevokeUserSessionsResponse, err error)
@@ -371,7 +371,7 @@ func NewUserServiceHTTPClient(client *http.Client) UserServiceHTTPClient {
 	return &UserServiceHTTPClientImpl{client}
 }
 
-// CreateUser CreateUser 创建待验证 IAM 用户并自动触发验证邮件投递。
+// CreateUser CreateUser 创建待验证 Identity 用户并自动触发验证邮件投递。
 func (c *UserServiceHTTPClientImpl) CreateUser(ctx context.Context, in *CreateUserRequest, opts ...http.CallOption) (*CreateUserResponse, error) {
 	var out CreateUserResponse
 	pattern := "/v1/admin/users"
@@ -460,7 +460,7 @@ func (c *UserServiceHTTPClientImpl) ExpungeUser(ctx context.Context, in *Expunge
 	return &out, nil
 }
 
-// GetUser GetUser 按规范资源名查询单个 IAM 用户。
+// GetUser GetUser 按规范资源名查询单个 Identity 用户。
 func (c *UserServiceHTTPClientImpl) GetUser(ctx context.Context, in *GetUserRequest, opts ...http.CallOption) (*v1.User, error) {
 	var out v1.User
 	pattern := "/v1/admin/{name=users/*}"
@@ -477,7 +477,7 @@ func (c *UserServiceHTTPClientImpl) GetUser(ctx context.Context, in *GetUserRequ
 	return &out, nil
 }
 
-// ListUsers ListUsers 分页查询 IAM 用户（支持回收站视图）。
+// ListUsers ListUsers 分页查询 Identity 用户（支持回收站视图）。
 func (c *UserServiceHTTPClientImpl) ListUsers(ctx context.Context, in *ListUsersRequest, opts ...http.CallOption) (*ListUsersResponse, error) {
 	var out ListUsersResponse
 	pattern := "/v1/admin/users"

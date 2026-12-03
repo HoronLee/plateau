@@ -2,7 +2,8 @@ module blog
 
 type blog
   relations
-    define admin: [user, admin#admin]
+    define platform: [platform]
+    define admin: [user] or operator from platform
     define author: [user] or admin
 
 type blog_post

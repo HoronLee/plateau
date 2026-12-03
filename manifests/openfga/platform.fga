@@ -1,0 +1,23 @@
+module platform
+
+type user
+
+type service
+
+type platform
+  relations
+    define super_admin: [user]
+    define operator: [user] or super_admin
+
+    define access_admin: operator
+    define manage_users: operator
+    define expunge_users: super_admin
+    define manage_clients: super_admin
+    define manage_idps: super_admin
+    define read_audit: operator
+
+    define service_manage_users: [service]
+    define service_expunge_users: [service]
+    define service_manage_clients: [service]
+    define service_manage_idps: [service]
+    define service_read_audit: [service]

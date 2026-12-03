@@ -14,6 +14,8 @@ GOFLAGS := env("GOFLAGS", "")
 LDFLAGS := env("LDFLAGS", "-X main.Version=" + VERSION + " -X main.Name=" + SERVICE_NAME + ".service")
 JUST := just_executable()
 ENT_GENERATOR := join(COMPONENT_DIR, "internal/data/generate.go")
+CONF_PROTO_DIR := join(COMPONENT_DIR, "internal/conf")
+OPENAPI_PROTO_PATHS := ""
 CMD_DIR := join(COMPONENT_DIR, "cmd")
 SERVER_DIR := join(CMD_DIR, "server")
 
@@ -44,9 +46,25 @@ _root-api-go:
 
 api: _root-api-go
 
+[unix]
+[working-directory(ROOT_DIR)]
+gen-conf:
+    @if [ -d "{{ CONF_PROTO_DIR }}" ] && find "{{ CONF_PROTO_DIR }}" -maxdepth 1 -name '*.proto' | grep -q .; then buf generate "{{ SERVICE_MODULE }}/internal/conf" --template buf.conf.gen.yaml -o "{{ SERVICE_MODULE }}/internal/conf"; else echo "No internal/conf protos found for {{ SERVICE_NAME }}, skipping gen-conf"; fi
+
+[windows]
+[working-directory(ROOT_DIR)]
+gen-conf:
+    @if ((Test-Path -LiteralPath "{{ CONF_PROTO_DIR }}" -PathType Container) -and (Get-ChildItem -LiteralPath "{{ CONF_PROTO_DIR }}" -Filter *.proto -File)) { buf generate "{{ SERVICE_MODULE }}/internal/conf" --template buf.conf.gen.yaml -o "{{ SERVICE_MODULE }}/internal/conf" } else { Write-Output "No internal/conf protos found for {{ SERVICE_NAME }}, skipping gen-conf" }
+
+[unix]
 [working-directory(ROOT_DIR)]
 openapi:
-    @buf generate --template buf.openapi.gen.yaml --path "api/protos/plateau/{{ SERVICE_NAME }}" -o "{{ SERVICE_MODULE }}"
+    @if [ -n "{{ OPENAPI_PROTO_PATHS }}" ]; then set --; for p in {{ OPENAPI_PROTO_PATHS }}; do set -- "$@" --path "$p"; done; buf generate --template buf.openapi.gen.yaml "$@" -o "{{ SERVICE_MODULE }}"; else echo "No OPENAPI_PROTO_PATHS declared for {{ SERVICE_NAME }}, skipping openapi"; fi
+
+[windows]
+[working-directory(ROOT_DIR)]
+openapi:
+    @if (-not [string]::IsNullOrWhiteSpace("{{ OPENAPI_PROTO_PATHS }}")) { $args = @(); foreach ($p in ("{{ OPENAPI_PROTO_PATHS }}" -split '\s+')) { if ($p) { $args += @("--path", $p) } }; buf generate --template buf.openapi.gen.yaml @args -o "{{ SERVICE_MODULE }}" } else { Write-Output "No OPENAPI_PROTO_PATHS declared for {{ SERVICE_NAME }}, skipping openapi" }
 
 [working-directory(COMPONENT_DIR)]
 wire:
@@ -56,7 +74,7 @@ wire:
 gen-ent:
     @{{ if path_exists(ENT_GENERATOR) { "go generate ./internal/data" } else { "echo No Ent generator found for " + SERVICE_NAME + ", skipping" } }}
 
-_gen: openapi wire gen-ent
+_gen: gen-conf openapi wire gen-ent
 
 gen: api _gen
 

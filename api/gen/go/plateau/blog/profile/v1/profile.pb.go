@@ -8,7 +8,7 @@ package blogprofilev1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -630,7 +630,7 @@ var File_plateau_blog_profile_v1_profile_proto protoreflect.FileDescriptor
 
 const file_plateau_blog_profile_v1_profile_proto_rawDesc = "" +
 	"\n" +
-	"%plateau/blog/profile/v1/profile.proto\x12\x17plateau.blog.profile.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"P\n" +
+	"%plateau/blog/profile/v1/profile.proto\x12\x17plateau.blog.profile.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a&plateau/identity/v1/user_service.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"P\n" +
 	"\n" +
 	"SocialLink\x12\x1a\n" +
 	"\bplatform\x18\x01 \x01(\tR\bplatform\x12\x10\n" +
@@ -649,7 +649,7 @@ const file_plateau_blog_profile_v1_profile_proto_rawDesc = "" +
 	"\aProfile\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x1d\n" +
 	"\auser_id\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x06userId\x12I\n" +
-	"\foidc_profile\x18\x03 \x01(\v2 .plateau.iam.user.v1.UserProfileB\x04\xe2A\x01\x03R\voidcProfile\x12\x1d\n" +
+	"\foidc_profile\x18\x03 \x01(\v2 .plateau.identity.v1.UserProfileB\x04\xe2A\x01\x03R\voidcProfile\x12\x1d\n" +
 	"\x04slug\x18\x04 \x01(\tB\x04\xe2A\x01\x01H\x00R\x04slug\x88\x01\x01\x12=\n" +
 	"\x15display_name_override\x18\x05 \x01(\tB\x04\xe2A\x01\x01H\x01R\x13displayNameOverride\x88\x01\x01\x122\n" +
 	"\x0favatar_override\x18\x06 \x01(\tB\x04\xe2A\x01\x01H\x02R\x0eavatarOverride\x88\x01\x01\x12\x1b\n" +
@@ -715,13 +715,13 @@ var file_plateau_blog_profile_v1_profile_proto_goTypes = []any{
 	(*ListPublicAuthorsResponse)(nil), // 7: plateau.blog.profile.v1.ListPublicAuthorsResponse
 	(*GetPublicAuthorRequest)(nil),    // 8: plateau.blog.profile.v1.GetPublicAuthorRequest
 	(*GetPublicAuthorResponse)(nil),   // 9: plateau.blog.profile.v1.GetPublicAuthorResponse
-	(*v1.UserProfile)(nil),            // 10: plateau.iam.user.v1.UserProfile
+	(*v1.UserProfile)(nil),            // 10: plateau.identity.v1.UserProfile
 	(*timestamppb.Timestamp)(nil),     // 11: google.protobuf.Timestamp
 	(*fieldmaskpb.FieldMask)(nil),     // 12: google.protobuf.FieldMask
 }
 var file_plateau_blog_profile_v1_profile_proto_depIdxs = []int32{
 	1,  // 0: plateau.blog.profile.v1.Author.social_links:type_name -> plateau.blog.profile.v1.SocialLink
-	10, // 1: plateau.blog.profile.v1.Profile.oidc_profile:type_name -> plateau.iam.user.v1.UserProfile
+	10, // 1: plateau.blog.profile.v1.Profile.oidc_profile:type_name -> plateau.identity.v1.UserProfile
 	1,  // 2: plateau.blog.profile.v1.Profile.social_links:type_name -> plateau.blog.profile.v1.SocialLink
 	2,  // 3: plateau.blog.profile.v1.Profile.effective_author:type_name -> plateau.blog.profile.v1.Author
 	11, // 4: plateau.blog.profile.v1.Profile.create_time:type_name -> google.protobuf.Timestamp

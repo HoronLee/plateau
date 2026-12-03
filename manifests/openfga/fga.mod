@@ -1,6 +1,4 @@
 schema: '1.2'
 contents:
-  - iam.fga
-  - admin.fga
-  - audit.fga
+  - platform.fga
   - blog.fga

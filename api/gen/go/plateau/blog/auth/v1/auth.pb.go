@@ -8,7 +8,7 @@ package blogauthv1
 
 import (
 	v11 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -252,10 +252,10 @@ var File_plateau_blog_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_plateau_blog_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	"\x1fplateau/blog/auth/v1/auth.proto\x12\x14plateau.blog.auth.v1\x1a\x1cgoogle/api/annotations.proto\x1a%plateau/blog/profile/v1/profile.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\"\x13\n" +
+	"\x1fplateau/blog/auth/v1/auth.proto\x12\x14plateau.blog.auth.v1\x1a\x1cgoogle/api/annotations.proto\x1a%plateau/blog/profile/v1/profile.proto\x1a&plateau/identity/v1/user_service.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\"\x13\n" +
 	"\x11GetSessionRequest\"\xb3\x01\n" +
 	"\x12GetSessionResponse\x12-\n" +
-	"\x04user\x18\x01 \x01(\v2\x19.plateau.iam.user.v1.UserR\x04user\x122\n" +
+	"\x04user\x18\x01 \x01(\v2\x19.plateau.identity.v1.UserR\x04user\x122\n" +
 	"\x04role\x18\x02 \x01(\x0e2\x1e.plateau.blog.auth.v1.BlogRoleR\x04role\x12:\n" +
 	"\aprofile\x18\x03 \x01(\v2 .plateau.blog.profile.v1.ProfileR\aprofile\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
@@ -290,11 +290,11 @@ var file_plateau_blog_auth_v1_auth_proto_goTypes = []any{
 	(*GetSessionResponse)(nil), // 2: plateau.blog.auth.v1.GetSessionResponse
 	(*LogoutRequest)(nil),      // 3: plateau.blog.auth.v1.LogoutRequest
 	(*LogoutResponse)(nil),     // 4: plateau.blog.auth.v1.LogoutResponse
-	(*v1.User)(nil),            // 5: plateau.iam.user.v1.User
+	(*v1.User)(nil),            // 5: plateau.identity.v1.User
 	(*v11.Profile)(nil),        // 6: plateau.blog.profile.v1.Profile
 }
 var file_plateau_blog_auth_v1_auth_proto_depIdxs = []int32{
-	5, // 0: plateau.blog.auth.v1.GetSessionResponse.user:type_name -> plateau.iam.user.v1.User
+	5, // 0: plateau.blog.auth.v1.GetSessionResponse.user:type_name -> plateau.identity.v1.User
 	0, // 1: plateau.blog.auth.v1.GetSessionResponse.role:type_name -> plateau.blog.auth.v1.BlogRole
 	6, // 2: plateau.blog.auth.v1.GetSessionResponse.profile:type_name -> plateau.blog.profile.v1.Profile
 	1, // 3: plateau.blog.auth.v1.AuthService.GetSession:input_type -> plateau.blog.auth.v1.GetSessionRequest

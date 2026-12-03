@@ -1,0 +1,135 @@
+syntax = "proto3";
+
+package plateau.blog.profile.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/identity/v1/user_service.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/profile/v1;blogprofilev1";
+
+// ProfileErrorReason classifies domain failures returned by ProfileService.
+enum ProfileErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  PROFILE_ERROR_REASON_UNSPECIFIED = 0;
+  PROFILE_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  PROFILE_ERROR_REASON_SLUG_ALREADY_EXISTS = 2 [(servora.errors.v1.code) = 409];
+  PROFILE_ERROR_REASON_ETAG_MISMATCH = 3 [(servora.errors.v1.code) = 409];
+}
+
+// SocialLink represents one public external or feed link.
+message SocialLink {
+  string platform = 1;
+  string uri = 2;
+  string label = 3;
+}
+
+// Author is the privacy-safe public persona projected for readers.
+message Author {
+  string user_id = 1;
+  string slug = 2;
+  string display_name = 3;
+  string avatar_uri = 4;
+  string bio = 5;
+  repeated SocialLink social_links = 6;
+  int64 post_count = 7;
+}
+
+// Profile pairs OIDC upstream defaults with blog-scoped persona overrides for a user.
+message Profile {
+  option (google.api.resource) = {
+    type: "blog.plateau.dev/Profile"
+    pattern: "profiles/{profile}"
+    singular: "profile"
+    plural: "profiles"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string user_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  plateau.identity.v1.UserProfile oidc_profile = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string slug = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional string display_name_override = 5 [(google.api.field_behavior) = OPTIONAL];
+  optional string avatar_override = 6 [(google.api.field_behavior) = OPTIONAL];
+  optional string bio = 7 [(google.api.field_behavior) = OPTIONAL];
+  repeated SocialLink social_links = 8 [(google.api.field_behavior) = OPTIONAL];
+  Author effective_author = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 10;
+  google.protobuf.Timestamp create_time = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// ProfileService manages user-owned blog persona overrides and public author directories.
+service ProfileService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+
+  // GetMyProfile returns the signed-in user's OIDC defaults and blog persona overrides.
+  rpc GetMyProfile(GetMyProfileRequest) returns (Profile) {
+    option (google.api.http) = {get: "/v1/blog/auth/profile"};
+  }
+
+  // UpdateProfile updates the signed-in user's blog persona overrides.
+  rpc UpdateProfile(UpdateProfileRequest) returns (Profile) {
+    option (google.api.http) = {
+      patch: "/v1/blog/auth/{profile.name=profiles/*}"
+      body: "profile"
+      additional_bindings: {
+        patch: "/v1/blog/auth/profile"
+        body: "profile"
+      }
+    };
+    option (google.api.method_signature) = "profile,update_mask";
+    option (plateau.security.audit.v1.rule) = {
+      mode: AUDIT_MODE_ENABLED
+      category: AUDIT_CATEGORY_RESOURCE
+    };
+  }
+
+  // ListPublicAuthors returns active blog creators with published post counts.
+  rpc ListPublicAuthors(ListPublicAuthorsRequest) returns (ListPublicAuthorsResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/authors"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+
+  // GetPublicAuthor returns one creator persona by public slug.
+  rpc GetPublicAuthor(GetPublicAuthorRequest) returns (GetPublicAuthorResponse) {
+    option (google.api.http) = {get: "/v1/blog/public/authors/{slug}"};
+    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+  }
+}
+
+message GetMyProfileRequest {}
+
+message UpdateProfileRequest {
+  Profile profile = 1 [(google.api.field_behavior) = REQUIRED];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListPublicAuthorsRequest {}
+
+message ListPublicAuthorsResponse {
+  repeated Author authors = 1;
+}
+
+message GetPublicAuthorRequest {
+  string slug = 1 [(buf.validate.field).string.min_len = 1];
+}
+
+message GetPublicAuthorResponse {
+  Author author = 1;
+}

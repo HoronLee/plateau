@@ -52,7 +52,7 @@ jobs:
               - '!**/*.proto'
             proto:
               - '**/*.proto'
-              - 'api/protos/**'
+              - 'proto/**'
               - 'buf.yaml'
               - 'buf.lock'
               - 'buf.*.gen.yaml'

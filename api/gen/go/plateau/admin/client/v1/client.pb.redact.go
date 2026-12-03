@@ -5,7 +5,7 @@ package adminclientv1
 
 import (
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	iamclientv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	authzpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -25,7 +25,7 @@ var _ annotations.ResourceDescriptor
 var _ emptypb.Empty
 var _ fieldmaskpb.FieldMask
 var _ timestamppb.Timestamp
-var _ iamclientv1.OAuthClientSecret
+var _ identityv1.OAuthClientSecret
 var _ auditpb.AuditRule
 var _ authnpb.AuthnRule
 var _ authzpb.AuthzRule

@@ -29,6 +29,12 @@ jobs:
       - uses: bufbuild/buf-action@v1
         with:
           token: ${{ secrets.BUF_TOKEN }}
-          push_disable_create: true
+          push: false
           # 0.x 阶段关闭自动 breaking 拦截，待 v1.0.0 发布前恢复
           breaking: false
+
+      - name: Push named BSR modules
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          BUF_TOKEN: ${{ secrets.BUF_TOKEN }}
+        run: buf push --exclude-unnamed --git-metadata

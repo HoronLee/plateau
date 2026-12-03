@@ -51,7 +51,7 @@ export type Profile = {
   name?: string;
   //
   // Behaviors: OUTPUT_ONLY
-  oidcProfile?: plateauiamuserv1_UserProfile;
+  oidcProfile?: plateauidentityv1_UserProfile;
   //
   // Behaviors: OPTIONAL
   slug?: string;
@@ -66,8 +66,8 @@ export type Profile = {
   userId?: string;
 };
 
-// UserProfile contains the OIDC standard profile fields supported by IAM.
-export type plateauiamuserv1_UserProfile = {
+// UserProfile contains the OIDC standard profile fields supported by Identity.
+export type plateauidentityv1_UserProfile = {
   //
   // Behaviors: OPTIONAL
   familyName?: string;

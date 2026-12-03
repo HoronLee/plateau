@@ -5,7 +5,7 @@ package adminuserv1
 
 import (
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	iamuserv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	authzpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -23,7 +23,7 @@ var _ annotations.FieldBehavior
 var _ annotations.ResourceDescriptor
 var _ emptypb.Empty
 var _ fieldmaskpb.FieldMask
-var _ iamuserv1.UserProfile
+var _ identityv1.UserProfile
 var _ auditpb.AuditRule
 var _ authnpb.AuthnRule
 var _ authzpb.AuthzRule

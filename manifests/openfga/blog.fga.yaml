@@ -1,11 +1,14 @@
 name: Blog site and post authorization
 model_file: fga.mod
 tuples:
-  - user: user:platform_admin
-    relation: admin
-    object: admin:global
-  - user: admin:global#admin
-    relation: admin
+  - user: user:platform_super_admin
+    relation: super_admin
+    object: platform:default
+  - user: user:platform_operator
+    relation: operator
+    object: platform:default
+  - user: platform:default
+    relation: platform
     object: blog:default
   - user: user:blog_lead
     relation: admin
@@ -50,9 +53,14 @@ tuples:
     relation: owner
     object: blog_comment:cmt_page_reader
 tests:
-  - name: platform admin and dedicated blog admins both get blog admin and author capabilities without granting platform admin to blog leads
+  - name: platform operators and dedicated blog admins both get blog admin and author capabilities without granting platform access to blog leads
     check:
-      - user: user:platform_admin
+      - user: user:platform_super_admin
+        object: blog:default
+        assertions:
+          admin: true
+          author: true
+      - user: user:platform_operator
         object: blog:default
         assertions:
           admin: true
@@ -63,10 +71,11 @@ tests:
           admin: true
           author: true
       - user: user:blog_lead
-        object: admin:global
+        object: platform:default
         assertions:
-          admin: false
-          access: false
+          super_admin: false
+          operator: false
+          access_admin: false
       - user: user:writer_alice
         object: blog:default
         assertions:
@@ -77,9 +86,14 @@ tests:
         assertions:
           admin: false
           author: false
-  - name: external or separate blog instance without admin#admin tuple remains isolated from platform admin
+  - name: external or separate blog instance without platform tuple remains isolated from platform operators
     check:
-      - user: user:platform_admin
+      - user: user:platform_super_admin
+        object: blog:tenant_acme
+        assertions:
+          admin: false
+          author: false
+      - user: user:platform_operator
         object: blog:tenant_acme
         assertions:
           admin: false
@@ -94,7 +108,11 @@ tests:
         object: blog_post:post_1
         assertions:
           can_manage: true
-      - user: user:platform_admin
+      - user: user:platform_super_admin
+        object: blog_post:post_1
+        assertions:
+          can_manage: true
+      - user: user:platform_operator
         object: blog_post:post_1
         assertions:
           can_manage: true
@@ -116,7 +134,7 @@ tests:
         object: blog_attachment:att_1
         assertions:
           can_manage: true
-      - user: user:platform_admin
+      - user: user:platform_super_admin
         object: blog_attachment:att_1
         assertions:
           can_manage: true

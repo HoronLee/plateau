@@ -11,9 +11,9 @@ import (
 var _authzRules = map[string]*v1.AuthzRule{
 	"/plateau.admin.auth.v1.AuthService/GetSession": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "access",
-		ResourceType: "admin",
-		Target:       &v1.AuthzRule_ResourceId{ResourceId: "global"},
+		Action:       "access_admin",
+		ResourceType: "platform",
+		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},
 	"/plateau.admin.auth.v1.AuthService/Logout": {
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,

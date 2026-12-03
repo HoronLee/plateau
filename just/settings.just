@@ -4,6 +4,7 @@ set dotenv-override
 set export
 set unstable
 set lists
+set allow-duplicate-variables
 
 [windows]
 set shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]

@@ -12,20 +12,20 @@ var _authzRules = map[string]*v1.AuthzRule{
 	"/plateau.admin.audit.v1.AuditService/GetEvent": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "read_audit",
-		ResourceType: "admin",
-		Target:       &v1.AuthzRule_ResourceId{ResourceId: "global"},
+		ResourceType: "platform",
+		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},
 	"/plateau.admin.audit.v1.AuditService/ListEvents": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "read_audit",
-		ResourceType: "admin",
-		Target:       &v1.AuthzRule_ResourceId{ResourceId: "global"},
+		ResourceType: "platform",
+		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},
 	"/plateau.admin.audit.v1.AuditService/ListServices": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "read_audit",
-		ResourceType: "admin",
-		Target:       &v1.AuthzRule_ResourceId{ResourceId: "global"},
+		ResourceType: "platform",
+		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},
 }
 

@@ -8,7 +8,7 @@ package adminidpv1
 
 import (
 	context "context"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -34,7 +34,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// IdentityProviderService 面向平台管理员提供 IAM 外部身份提供商的编排管理接口。
+// IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
 type IdentityProviderServiceClient interface {
 	// ListIdentityProviders 分页查询外部身份提供商列表。
 	ListIdentityProviders(ctx context.Context, in *ListIdentityProvidersRequest, opts ...grpc.CallOption) (*ListIdentityProvidersResponse, error)
@@ -134,7 +134,7 @@ func (c *identityProviderServiceClient) DeleteIdentityProvider(ctx context.Conte
 // All implementations must embed UnimplementedIdentityProviderServiceServer
 // for forward compatibility.
 //
-// IdentityProviderService 面向平台管理员提供 IAM 外部身份提供商的编排管理接口。
+// IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
 type IdentityProviderServiceServer interface {
 	// ListIdentityProviders 分页查询外部身份提供商列表。
 	ListIdentityProviders(context.Context, *ListIdentityProvidersRequest) (*ListIdentityProvidersResponse, error)

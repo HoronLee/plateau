@@ -38,13 +38,13 @@ export type ListOAuthClientsRequest = {
 };
 
 export type ListOAuthClientsResponse = {
-  clients?: plateauiamclientv1_OAuthClient[];
+  clients?: plateauidentityv1_OAuthClient[];
   nextPageToken?: string;
   totalSize?: string;
 };
 
 // OAuthClient represents a registered OAuth 2.0 / OpenID Connect client application.
-export type plateauiamclientv1_OAuthClient = {
+export type plateauidentityv1_OAuthClient = {
   //
   // Behaviors: REQUIRED
   allowedGrantTypes?: string[];
@@ -56,7 +56,7 @@ export type plateauiamclientv1_OAuthClient = {
   allowedScopes?: string[];
   //
   // Behaviors: REQUIRED, IMMUTABLE
-  applicationType?: plateauiamclientv1_ApplicationType;
+  applicationType?: plateauidentityv1_ApplicationType;
   //
   // Behaviors: OPTIONAL
   audiences?: string[];
@@ -89,16 +89,16 @@ export type plateauiamclientv1_OAuthClient = {
   redirectUris?: string[];
   //
   // Behaviors: OUTPUT_ONLY
-  secrets?: plateauiamclientv1_OAuthClientSecret[];
+  secrets?: plateauidentityv1_OAuthClientSecret[];
   //
   // Behaviors: OUTPUT_ONLY
-  source?: plateauiamclientv1_ClientSource;
+  source?: plateauidentityv1_ClientSource;
   //
   // Behaviors: OUTPUT_ONLY
-  status?: plateauiamclientv1_ClientStatus;
+  status?: plateauidentityv1_ClientStatus;
   //
   // Behaviors: REQUIRED
-  tokenEndpointAuthMethod?: plateauiamclientv1_TokenEndpointAuthMethod;
+  tokenEndpointAuthMethod?: plateauidentityv1_TokenEndpointAuthMethod;
   //
   // Behaviors: OPTIONAL
   trusted?: boolean;
@@ -108,29 +108,29 @@ export type plateauiamclientv1_OAuthClient = {
 };
 
 // ClientSource distinguishes YAML-reconciled bootstrap clients from API-managed dynamic clients.
-export type plateauiamclientv1_ClientSource =
+export type plateauidentityv1_ClientSource =
   | 'CLIENT_SOURCE_DYNAMIC'
   | 'CLIENT_SOURCE_STATIC'
   | 'CLIENT_SOURCE_UNSPECIFIED';
 // ClientStatus describes the operational state of an OAuth client.
-export type plateauiamclientv1_ClientStatus =
+export type plateauidentityv1_ClientStatus =
   | 'CLIENT_STATUS_ACTIVE'
   | 'CLIENT_STATUS_DISABLED'
   | 'CLIENT_STATUS_UNSPECIFIED';
 // ApplicationType classifies the OAuth client runtime architecture.
-export type plateauiamclientv1_ApplicationType =
+export type plateauidentityv1_ApplicationType =
   | 'APPLICATION_TYPE_NATIVE'
   | 'APPLICATION_TYPE_UNSPECIFIED'
   | 'APPLICATION_TYPE_USER_AGENT'
   | 'APPLICATION_TYPE_WEB';
 // TokenEndpointAuthMethod defines how the client authenticates at token, introspection, and revocation endpoints.
-export type plateauiamclientv1_TokenEndpointAuthMethod =
+export type plateauidentityv1_TokenEndpointAuthMethod =
   | 'TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC'
   | 'TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST'
   | 'TOKEN_ENDPOINT_AUTH_METHOD_NONE'
   | 'TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED';
 // OAuthClientSecret exposes non-sensitive metadata for one client secret.
-export type plateauiamclientv1_OAuthClientSecret = {
+export type plateauidentityv1_OAuthClientSecret = {
   //
   // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
@@ -168,14 +168,14 @@ export type CreateOAuthClientRequest = {
   initialSecretName?: string;
   //
   // Behaviors: REQUIRED
-  oauthClient?: plateauiamclientv1_OAuthClient;
+  oauthClient?: plateauidentityv1_OAuthClient;
   //
   // Behaviors: OPTIONAL
   oauthClientId?: string;
 };
 
 export type CreateOAuthClientResponse = {
-  client?: plateauiamclientv1_OAuthClient;
+  client?: plateauidentityv1_OAuthClient;
   clientSecret?: string;
 };
 
@@ -183,7 +183,7 @@ export type UpdateOAuthClientRequest = {
   // Target dynamic OAuth client carrying name ("oauthClients/{oauth_client}"), current etag, and mutable fields.
   //
   // Behaviors: REQUIRED
-  oauthClient?: plateauiamclientv1_OAuthClient;
+  oauthClient?: plateauidentityv1_OAuthClient;
   // Optional explicit field mask in lowerCamelCase (e.g. "displayName,redirectUris"); omitted mask updates explicitly set mutable fields.
   //
   // Behaviors: OPTIONAL
@@ -258,7 +258,7 @@ export type CreateOAuthClientSecretRequest = {
 };
 
 export type CreateOAuthClientSecretResponse = {
-  secret?: plateauiamclientv1_OAuthClientSecret;
+  secret?: plateauidentityv1_OAuthClientSecret;
   secretValue?: string;
 };
 
@@ -271,7 +271,7 @@ export type DeleteOAuthClientSecretRequest = {
   secretId?: string;
 };
 
-// OAuthClientService 面向平台管理员提供 IAM OAuth 2.0 / OIDC 客户端的编排管理接口。
+// OAuthClientService 面向平台管理员提供 Identity OAuth 2.0 / OIDC 客户端的编排管理接口。
 export interface OAuthClientService {
   // ListOAuthClients 分页查询静态与动态 OAuth 客户端。
   ListOAuthClients(
@@ -280,7 +280,7 @@ export interface OAuthClientService {
   // GetOAuthClient 按规范资源名查询单个 OAuth 客户端详情及脱敏密钥列表。
   GetOAuthClient(
     request: GetOAuthClientRequest,
-  ): Promise<plateauiamclientv1_OAuthClient>;
+  ): Promise<plateauidentityv1_OAuthClient>;
   // CreateOAuthClient 创建动态 OAuth 客户端并在机密类型下一次性返回初始密钥明文。
   CreateOAuthClient(
     request: CreateOAuthClientRequest,
@@ -288,15 +288,15 @@ export interface OAuthClientService {
   // UpdateOAuthClient 更新动态 OAuth 客户端的可编辑字段。
   UpdateOAuthClient(
     request: UpdateOAuthClientRequest,
-  ): Promise<plateauiamclientv1_OAuthClient>;
+  ): Promise<plateauidentityv1_OAuthClient>;
   // DisableOAuthClient 禁用动态 OAuth 客户端并撤销其活跃令牌与在途流程。
   DisableOAuthClient(
     request: DisableOAuthClientRequest,
-  ): Promise<plateauiamclientv1_OAuthClient>;
+  ): Promise<plateauidentityv1_OAuthClient>;
   // EnableOAuthClient 重新启用已禁用的动态 OAuth 客户端。
   EnableOAuthClient(
     request: EnableOAuthClientRequest,
-  ): Promise<plateauiamclientv1_OAuthClient>;
+  ): Promise<plateauidentityv1_OAuthClient>;
   // DeleteOAuthClient 永久删除动态 OAuth 客户端并级联清理其密钥、授权记录与活跃会话。
   DeleteOAuthClient(
     request: DeleteOAuthClientRequest,
@@ -359,7 +359,7 @@ export function createOAuthClientServiceClient(
       }
       const path = `v1/admin/${encodeMultiSegmentPath(request.name)}`;
       const body = null;
-      return transport.unary<plateauiamclientv1_OAuthClient>(path, 'GET', body, {
+      return transport.unary<plateauidentityv1_OAuthClient>(path, 'GET', body, {
         service: 'OAuthClientService',
         method: 'GetOAuthClient',
       });
@@ -391,7 +391,7 @@ export function createOAuthClientServiceClient(
       if (queryParams.length > 0) {
         uri += `?${queryParams.join('&')}`;
       }
-      return transport.unary<plateauiamclientv1_OAuthClient>(uri, 'PATCH', body, {
+      return transport.unary<plateauidentityv1_OAuthClient>(uri, 'PATCH', body, {
         service: 'OAuthClientService',
         method: 'UpdateOAuthClient',
       });
@@ -402,7 +402,7 @@ export function createOAuthClientServiceClient(
       }
       const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:disable`;
       const body = JSON.stringify(request);
-      return transport.unary<plateauiamclientv1_OAuthClient>(path, 'POST', body, {
+      return transport.unary<plateauidentityv1_OAuthClient>(path, 'POST', body, {
         service: 'OAuthClientService',
         method: 'DisableOAuthClient',
       });
@@ -413,7 +413,7 @@ export function createOAuthClientServiceClient(
       }
       const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:enable`;
       const body = JSON.stringify(request);
-      return transport.unary<plateauiamclientv1_OAuthClient>(path, 'POST', body, {
+      return transport.unary<plateauidentityv1_OAuthClient>(path, 'POST', body, {
         service: 'OAuthClientService',
         method: 'EnableOAuthClient',
       });

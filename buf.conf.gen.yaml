@@ -1,0 +1,28 @@
+version: v2
+
+clean: true
+
+plugins:
+  # generate go struct code
+  - local: ["go", "tool", "protoc-gen-go"]
+    out: gen
+    opt: paths=source_relative
+
+  # generate message validator code
+  - local: ["go", "tool", "protoc-gen-validate"]
+    out: gen
+    opt:
+      - paths=source_relative
+      - lang=go
+
+  # generate redact code (field-level log redaction)
+  - local: ["go", "tool", "protoc-gen-redact"]
+    out: gen
+    opt:
+      - paths=source_relative
+      - lang=go
+
+  # generate Servora Apply configuration handler
+  - local: ["go", "tool", "protoc-gen-servora-conf"]
+    out: gen
+    opt: paths=source_relative

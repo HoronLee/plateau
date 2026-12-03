@@ -134,7 +134,7 @@ type ListEventsRequest struct {
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	Category  v1.AuditCategory       `protobuf:"varint,3,opt,name=category,proto3,enum=plateau.security.audit.v1.AuditCategory" json:"category,omitempty"`
-	// Exact producer service identifier (e.g. "//admin.service", "//iam.service").
+	// Exact producer service identifier (e.g. "//admin.service", "//identity.service").
 	Service string `protobuf:"bytes,4,opt,name=service,proto3" json:"service,omitempty"`
 	// Exact CloudEvents type (e.g. "plateau.audit.rpc.v1").
 	EventType string `protobuf:"bytes,5,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"`
@@ -144,7 +144,7 @@ type ListEventsRequest struct {
 	ActorType string `protobuf:"bytes,7,opt,name=actor_type,json=actorType,proto3" json:"actor_type,omitempty"`
 	// Exact actor identifier (e.g. user UUIDv7).
 	ActorId string `protobuf:"bytes,8,opt,name=actor_id,json=actorId,proto3" json:"actor_id,omitempty"`
-	// Exact AIP resource type (e.g. "iam.plateau.dev/User").
+	// Exact AIP resource type (e.g. "identity.plateau.dev/User").
 	ResourceType string `protobuf:"bytes,9,opt,name=resource_type,json=resourceType,proto3" json:"resource_type,omitempty"`
 	// Exact canonical resource name (e.g. "users/{user}").
 	ResourceName string `protobuf:"bytes,10,opt,name=resource_name,json=resourceName,proto3" json:"resource_name,omitempty"`
@@ -467,13 +467,13 @@ const file_plateau_admin_audit_v1_audit_proto_rawDesc = "" +
 	"(ADMIN_AUDIT_ERROR_REASON_EVENT_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x124\n" +
 	")ADMIN_AUDIT_ERROR_REASON_INVALID_ARGUMENT\x10\x02\x1a\x05\xa8\xd4\x18\x90\x03\x126\n" +
 	"+ADMIN_AUDIT_ERROR_REASON_INVALID_PAGE_TOKEN\x10\x03\x1a\x05\xa8\xd4\x18\x90\x03\x12:\n" +
-	"/ADMIN_AUDIT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xf3\x03\n" +
+	"/ADMIN_AUDIT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xf7\x03\n" +
 	"\fAuditService\x12\x9a\x01\n" +
 	"\n" +
 	"ListEvents\x12).plateau.admin.audit.v1.ListEventsRequest\x1a*.plateau.admin.audit.v1.ListEventsResponse\"5\xdaA\x14page_size,page_token\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/admin/audit/events\x12\x82\x01\n" +
 	"\bGetEvent\x12'.plateau.admin.audit.v1.GetEventRequest\x1a\x1d.plateau.audit.event.v1.Event\".\xdaA\x04name\x82\xd3\xe4\x93\x02!\x12\x1f/v1/admin/audit/{name=events/*}\x12\x8b\x01\n" +
-	"\fListServices\x12+.plateau.admin.audit.v1.ListServicesRequest\x1a,.plateau.admin.audit.v1.ListServicesResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/admin/audit/services\x1a3\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x1d\b\x02\x12\n" +
-	"read_audit\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1;adminauditv1b\x06proto3"
+	"\fListServices\x12+.plateau.admin.audit.v1.ListServicesRequest\x1a,.plateau.admin.audit.v1.ListServicesResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/admin/audit/services\x1a7\xaa\xbb\x18\x02\b\x01\xca\xc1\x18!\b\x02\x12\n" +
+	"read_audit\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/audit/v1;adminauditv1b\x06proto3"
 
 var (
 	file_plateau_admin_audit_v1_audit_proto_rawDescOnce sync.Once

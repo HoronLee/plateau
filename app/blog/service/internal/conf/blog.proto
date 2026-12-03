@@ -1,0 +1,15 @@
+syntax = "proto3";
+
+package plateau.internal.blog.conf;
+
+import "servora/conf/v1/annotations.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen;conf";
+
+// Blog configures service-owned runtime settings for app/blog.
+message Blog {
+  option (servora.conf.v1.section) = true;
+
+  optional string site_id = 1 [(servora.conf.v1.field) = {default: "default"}];
+  optional int64 max_upload_bytes = 2 [(servora.conf.v1.field) = {default: "209715200"}];
+}

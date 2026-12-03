@@ -11,21 +11,21 @@ import (
 var _authzRules = map[string]*v1.AuthzRule{
 	"/plateau.audit.event.v1.EventService/GetEvent": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "read_events",
-		ResourceType: "audit",
-		Target:       &v1.AuthzRule_ResourceId{ResourceId: "global"},
+		Action:       "service_read_audit",
+		ResourceType: "platform",
+		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},
 	"/plateau.audit.event.v1.EventService/ListEvents": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "read_events",
-		ResourceType: "audit",
-		Target:       &v1.AuthzRule_ResourceId{ResourceId: "global"},
+		Action:       "service_read_audit",
+		ResourceType: "platform",
+		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},
 	"/plateau.audit.event.v1.EventService/ListServices": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "read_events",
-		ResourceType: "audit",
-		Target:       &v1.AuthzRule_ResourceId{ResourceId: "global"},
+		Action:       "service_read_audit",
+		ResourceType: "platform",
+		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},
 }
 

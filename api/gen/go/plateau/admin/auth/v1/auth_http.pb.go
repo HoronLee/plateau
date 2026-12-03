@@ -23,7 +23,7 @@ const OperationAuthServiceLogout = "/plateau.admin.auth.v1.AuthService/Logout"
 type AuthServiceHTTPServer interface {
 	// GetSession GetSession 返回当前管理员的本地会话快照与实时权限码列表。
 	GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error)
-	// Logout Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 IAM 会话。
+	// Logout Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 Identity 会话。
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
 }
 
@@ -74,7 +74,7 @@ func _AuthService_Logout0_HTTP_Handler(srv AuthServiceHTTPServer) func(ctx http.
 type AuthServiceHTTPClient interface {
 	// GetSession GetSession 返回当前管理员的本地会话快照与实时权限码列表。
 	GetSession(ctx context.Context, req *GetSessionRequest, opts ...http.CallOption) (rsp *GetSessionResponse, err error)
-	// Logout Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 IAM 会话。
+	// Logout Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 Identity 会话。
 	Logout(ctx context.Context, req *LogoutRequest, opts ...http.CallOption) (rsp *LogoutResponse, err error)
 }
 
@@ -103,7 +103,7 @@ func (c *AuthServiceHTTPClientImpl) GetSession(ctx context.Context, in *GetSessi
 	return &out, nil
 }
 
-// Logout Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 IAM 会话。
+// Logout Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 Identity 会话。
 func (c *AuthServiceHTTPClientImpl) Logout(ctx context.Context, in *LogoutRequest, opts ...http.CallOption) (*LogoutResponse, error) {
 	var out LogoutResponse
 	pattern := "/v1/admin/auth/logout"

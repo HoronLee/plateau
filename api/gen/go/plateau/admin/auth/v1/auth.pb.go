@@ -7,7 +7,7 @@
 package adminauthv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/user/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -190,17 +190,17 @@ var File_plateau_admin_auth_v1_auth_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_auth_v1_auth_proto_rawDesc = "" +
 	"\n" +
-	" plateau/admin/auth/v1/auth.proto\x12\x15plateau.admin.auth.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1eplateau/iam/user/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\"\x13\n" +
+	" plateau/admin/auth/v1/auth.proto\x12\x15plateau.admin.auth.v1\x1a\x1cgoogle/api/annotations.proto\x1a&plateau/identity/v1/user_service.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\"\x13\n" +
 	"\x11GetSessionRequest\"e\n" +
 	"\x12GetSessionResponse\x12-\n" +
-	"\x04user\x18\x01 \x01(\v2\x19.plateau.iam.user.v1.UserR\x04user\x12 \n" +
+	"\x04user\x18\x01 \x01(\v2\x19.plateau.identity.v1.UserR\x04user\x12 \n" +
 	"\vpermissions\x18\x02 \x03(\tR\vpermissions\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
-	"\x0eLogoutResponse2\xc4\x02\n" +
+	"\x0eLogoutResponse2\xce\x02\n" +
 	"\vAuthService\x12\x81\x01\n" +
 	"\n" +
 	"GetSession\x12(.plateau.admin.auth.v1.GetSessionRequest\x1a).plateau.admin.auth.v1.GetSessionResponse\"\x1e\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/admin/auth/session\x12\x85\x01\n" +
-	"\x06Logout\x12$.plateau.admin.auth.v1.LogoutRequest\x1a%.plateau.admin.auth.v1.LogoutResponse\".\xa2\xbb\x18\x04\b\x02\x10\x01\xc2\xc1\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/v1/admin/auth/logout\x1a)\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x19\b\x02\x12\x06access\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02BMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1;adminauthv1b\x06proto3"
+	"\x06Logout\x12$.plateau.admin.auth.v1.LogoutRequest\x1a%.plateau.admin.auth.v1.LogoutResponse\".\xa2\xbb\x18\x04\b\x02\x10\x01\xc2\xc1\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1a:\x01*\"\x15/v1/admin/auth/logout\x1a3\xaa\xbb\x18\x02\b\x01\xca\xc1\x18#\b\x02\x12\faccess_admin\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/auth/v1;adminauthv1b\x06proto3"
 
 var (
 	file_plateau_admin_auth_v1_auth_proto_rawDescOnce sync.Once
@@ -220,10 +220,10 @@ var file_plateau_admin_auth_v1_auth_proto_goTypes = []any{
 	(*GetSessionResponse)(nil), // 1: plateau.admin.auth.v1.GetSessionResponse
 	(*LogoutRequest)(nil),      // 2: plateau.admin.auth.v1.LogoutRequest
 	(*LogoutResponse)(nil),     // 3: plateau.admin.auth.v1.LogoutResponse
-	(*v1.User)(nil),            // 4: plateau.iam.user.v1.User
+	(*v1.User)(nil),            // 4: plateau.identity.v1.User
 }
 var file_plateau_admin_auth_v1_auth_proto_depIdxs = []int32{
-	4, // 0: plateau.admin.auth.v1.GetSessionResponse.user:type_name -> plateau.iam.user.v1.User
+	4, // 0: plateau.admin.auth.v1.GetSessionResponse.user:type_name -> plateau.identity.v1.User
 	0, // 1: plateau.admin.auth.v1.AuthService.GetSession:input_type -> plateau.admin.auth.v1.GetSessionRequest
 	2, // 2: plateau.admin.auth.v1.AuthService.Logout:input_type -> plateau.admin.auth.v1.LogoutRequest
 	1, // 3: plateau.admin.auth.v1.AuthService.GetSession:output_type -> plateau.admin.auth.v1.GetSessionResponse

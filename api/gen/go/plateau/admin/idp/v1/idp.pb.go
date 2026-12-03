@@ -8,7 +8,7 @@ package adminidpv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -544,41 +544,41 @@ var File_plateau_admin_idp_v1_idp_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_idp_v1_idp_proto_rawDesc = "" +
 	"\n" +
-	"\x1eplateau/admin/idp/v1/idp.proto\x12\x14plateau.admin.idp.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1cplateau/iam/idp/v1/idp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xd0\x01\n" +
+	"\x1eplateau/admin/idp/v1/idp.proto\x12\x14plateau.admin.idp.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a%plateau/identity/v1/idp_service.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xd0\x01\n" +
 	"\x1cListIdentityProvidersRequest\x12!\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\tpageToken\x12\x1c\n" +
 	"\x06filter\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x06filter\x12\x1f\n" +
 	"\border_by\x18\x04 \x01(\tB\x04\xe2A\x01\x01R\aorderBy\x12)\n" +
-	"\rinclude_total\x18\x05 \x01(\bB\x04\xe2A\x01\x01R\fincludeTotal\"\xcf\x01\n" +
-	"\x1dListIdentityProvidersResponse\x12S\n" +
-	"\x12identity_providers\x18\x01 \x03(\v2$.plateau.iam.idp.v1.IdentityProviderR\x11identityProviders\x12&\n" +
+	"\rinclude_total\x18\x05 \x01(\bB\x04\xe2A\x01\x01R\fincludeTotal\"\xd0\x01\n" +
+	"\x1dListIdentityProvidersResponse\x12T\n" +
+	"\x12identity_providers\x18\x01 \x03(\v2%.plateau.identity.v1.IdentityProviderR\x11identityProviders\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\"\n" +
 	"\n" +
 	"total_size\x18\x03 \x01(\x03H\x00R\ttotalSize\x88\x01\x01B\r\n" +
-	"\v_total_size\"[\n" +
-	"\x1aGetIdentityProviderRequest\x12=\n" +
-	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
-	" iam.plateau.dev/IdentityProviderR\x04name\"\xde\x01\n" +
+	"\v_total_size\"`\n" +
+	"\x1aGetIdentityProviderRequest\x12B\n" +
+	"\x04name\x18\x01 \x01(\tB.\xe2A\x01\x02\xfaA'\n" +
+	"%identity.plateau.dev/IdentityProviderR\x04name\"\xdf\x01\n" +
 	"\x1dCreateIdentityProviderRequest\x12d\n" +
-	"\x14identity_provider_id\x18\x01 \x01(\tB2\xe2A\x01\x01\xbaH+\xd8\x01\x01r&2$^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$R\x12identityProviderId\x12W\n" +
-	"\x11identity_provider\x18\x02 \x01(\v2$.plateau.iam.idp.v1.IdentityProviderB\x04\xe2A\x01\x02R\x10identityProvider\"\xbb\x01\n" +
-	"\x1dUpdateIdentityProviderRequest\x12W\n" +
-	"\x11identity_provider\x18\x01 \x01(\v2$.plateau.iam.idp.v1.IdentityProviderB\x04\xe2A\x01\x02R\x10identityProvider\x12A\n" +
+	"\x14identity_provider_id\x18\x01 \x01(\tB2\xe2A\x01\x01\xbaH+\xd8\x01\x01r&2$^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$R\x12identityProviderId\x12X\n" +
+	"\x11identity_provider\x18\x02 \x01(\v2%.plateau.identity.v1.IdentityProviderB\x04\xe2A\x01\x02R\x10identityProvider\"\xbc\x01\n" +
+	"\x1dUpdateIdentityProviderRequest\x12X\n" +
+	"\x11identity_provider\x18\x01 \x01(\v2%.plateau.identity.v1.IdentityProviderB\x04\xe2A\x01\x02R\x10identityProvider\x12A\n" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\x04\xe2A\x01\x01R\n" +
-	"updateMask\"y\n" +
-	"\x1eDisableIdentityProviderRequest\x12=\n" +
-	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
-	" iam.plateau.dev/IdentityProviderR\x04name\x12\x18\n" +
-	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"x\n" +
-	"\x1dEnableIdentityProviderRequest\x12=\n" +
-	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
-	" iam.plateau.dev/IdentityProviderR\x04name\x12\x18\n" +
-	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"x\n" +
-	"\x1dDeleteIdentityProviderRequest\x12=\n" +
-	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
-	" iam.plateau.dev/IdentityProviderR\x04name\x12\x18\n" +
+	"updateMask\"~\n" +
+	"\x1eDisableIdentityProviderRequest\x12B\n" +
+	"\x04name\x18\x01 \x01(\tB.\xe2A\x01\x02\xfaA'\n" +
+	"%identity.plateau.dev/IdentityProviderR\x04name\x12\x18\n" +
+	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"}\n" +
+	"\x1dEnableIdentityProviderRequest\x12B\n" +
+	"\x04name\x18\x01 \x01(\tB.\xe2A\x01\x02\xfaA'\n" +
+	"%identity.plateau.dev/IdentityProviderR\x04name\x12\x18\n" +
+	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"}\n" +
+	"\x1dDeleteIdentityProviderRequest\x12B\n" +
+	"\x04name\x18\x01 \x01(\tB.\xe2A\x01\x02\xfaA'\n" +
+	"%identity.plateau.dev/IdentityProviderR\x04name\x12\x18\n" +
 	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag*\xe0\x03\n" +
 	" AdminIdentityProviderErrorReason\x124\n" +
 	"0ADMIN_IDENTITY_PROVIDER_ERROR_REASON_UNSPECIFIED\x10\x00\x129\n" +
@@ -587,15 +587,15 @@ const file_plateau_admin_idp_v1_idp_proto_rawDesc = "" +
 	"3ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG\x10\x03\x1a\x05\xa8\xd4\x18\x90\x03\x12=\n" +
 	"2ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE\x10\x04\x1a\x05\xa8\xd4\x18\x99\x03\x12=\n" +
 	"2ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH\x10\x05\x1a\x05\xa8\xd4\x18\x99\x03\x12F\n" +
-	";ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\x06\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xad\v\n" +
+	";ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\x06\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xb6\v\n" +
 	"\x17IdentityProviderService\x12\xd3\x01\n" +
-	"\x15ListIdentityProviders\x122.plateau.admin.idp.v1.ListIdentityProvidersRequest\x1a3.plateau.admin.idp.v1.ListIdentityProvidersResponse\"Q\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/admin/identity-providers\x12\xa8\x01\n" +
-	"\x13GetIdentityProvider\x120.plateau.admin.idp.v1.GetIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"9\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02&\x12$/v1/admin/{name=identityProviders/*}\x12\xc5\x01\n" +
-	"\x16CreateIdentityProvider\x123.plateau.admin.idp.v1.CreateIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"P\xdaA&identity_provider,identity_provider_id\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/admin/identity-providers\x12\xee\x01\n" +
-	"\x16UpdateIdentityProvider\x123.plateau.admin.idp.v1.UpdateIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"y\xdaA\x1didentity_provider,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02K:\x11identity_provider26/v1/admin/{identity_provider.name=identityProviders/*}\x12\xbd\x01\n" +
-	"\x17DisableIdentityProvider\x124.plateau.admin.idp.v1.DisableIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"F\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x021:\x01*\",/v1/admin/{name=identityProviders/*}:disable\x12\xba\x01\n" +
-	"\x16EnableIdentityProvider\x123.plateau.admin.idp.v1.EnableIdentityProviderRequest\x1a$.plateau.iam.idp.v1.IdentityProvider\"E\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x020:\x01*\"+/v1/admin/{name=identityProviders/*}:enable\x12\xa2\x01\n" +
-	"\x16DeleteIdentityProvider\x123.plateau.admin.idp.v1.DeleteIdentityProviderRequest\x1a\x16.google.protobuf.Empty\";\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02&*$/v1/admin/{name=identityProviders/*}\x1a6\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x1e\b\x02\x12\vmanage_idps\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1;adminidpv1b\x06proto3"
+	"\x15ListIdentityProviders\x122.plateau.admin.idp.v1.ListIdentityProvidersRequest\x1a3.plateau.admin.idp.v1.ListIdentityProvidersResponse\"Q\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/admin/identity-providers\x12\xa9\x01\n" +
+	"\x13GetIdentityProvider\x120.plateau.admin.idp.v1.GetIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"9\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02&\x12$/v1/admin/{name=identityProviders/*}\x12\xc6\x01\n" +
+	"\x16CreateIdentityProvider\x123.plateau.admin.idp.v1.CreateIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"P\xdaA&identity_provider,identity_provider_id\x82\xd3\xe4\x93\x02!:\x01*\"\x1c/v1/admin/identity-providers\x12\xef\x01\n" +
+	"\x16UpdateIdentityProvider\x123.plateau.admin.idp.v1.UpdateIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"y\xdaA\x1didentity_provider,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02K:\x11identity_provider26/v1/admin/{identity_provider.name=identityProviders/*}\x12\xbe\x01\n" +
+	"\x17DisableIdentityProvider\x124.plateau.admin.idp.v1.DisableIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"F\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x021:\x01*\",/v1/admin/{name=identityProviders/*}:disable\x12\xbb\x01\n" +
+	"\x16EnableIdentityProvider\x123.plateau.admin.idp.v1.EnableIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"E\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x020:\x01*\"+/v1/admin/{name=identityProviders/*}:enable\x12\xa2\x01\n" +
+	"\x16DeleteIdentityProvider\x123.plateau.admin.idp.v1.DeleteIdentityProviderRequest\x1a\x16.google.protobuf.Empty\";\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02&*$/v1/admin/{name=identityProviders/*}\x1a:\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\"\b\x02\x12\vmanage_idps\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/idp/v1;adminidpv1b\x06proto3"
 
 var (
 	file_plateau_admin_idp_v1_idp_proto_rawDescOnce sync.Once
@@ -621,14 +621,14 @@ var file_plateau_admin_idp_v1_idp_proto_goTypes = []any{
 	(*DisableIdentityProviderRequest)(nil), // 6: plateau.admin.idp.v1.DisableIdentityProviderRequest
 	(*EnableIdentityProviderRequest)(nil),  // 7: plateau.admin.idp.v1.EnableIdentityProviderRequest
 	(*DeleteIdentityProviderRequest)(nil),  // 8: plateau.admin.idp.v1.DeleteIdentityProviderRequest
-	(*v1.IdentityProvider)(nil),            // 9: plateau.iam.idp.v1.IdentityProvider
+	(*v1.IdentityProvider)(nil),            // 9: plateau.identity.v1.IdentityProvider
 	(*fieldmaskpb.FieldMask)(nil),          // 10: google.protobuf.FieldMask
 	(*emptypb.Empty)(nil),                  // 11: google.protobuf.Empty
 }
 var file_plateau_admin_idp_v1_idp_proto_depIdxs = []int32{
-	9,  // 0: plateau.admin.idp.v1.ListIdentityProvidersResponse.identity_providers:type_name -> plateau.iam.idp.v1.IdentityProvider
-	9,  // 1: plateau.admin.idp.v1.CreateIdentityProviderRequest.identity_provider:type_name -> plateau.iam.idp.v1.IdentityProvider
-	9,  // 2: plateau.admin.idp.v1.UpdateIdentityProviderRequest.identity_provider:type_name -> plateau.iam.idp.v1.IdentityProvider
+	9,  // 0: plateau.admin.idp.v1.ListIdentityProvidersResponse.identity_providers:type_name -> plateau.identity.v1.IdentityProvider
+	9,  // 1: plateau.admin.idp.v1.CreateIdentityProviderRequest.identity_provider:type_name -> plateau.identity.v1.IdentityProvider
+	9,  // 2: plateau.admin.idp.v1.UpdateIdentityProviderRequest.identity_provider:type_name -> plateau.identity.v1.IdentityProvider
 	10, // 3: plateau.admin.idp.v1.UpdateIdentityProviderRequest.update_mask:type_name -> google.protobuf.FieldMask
 	1,  // 4: plateau.admin.idp.v1.IdentityProviderService.ListIdentityProviders:input_type -> plateau.admin.idp.v1.ListIdentityProvidersRequest
 	3,  // 5: plateau.admin.idp.v1.IdentityProviderService.GetIdentityProvider:input_type -> plateau.admin.idp.v1.GetIdentityProviderRequest
@@ -638,11 +638,11 @@ var file_plateau_admin_idp_v1_idp_proto_depIdxs = []int32{
 	7,  // 9: plateau.admin.idp.v1.IdentityProviderService.EnableIdentityProvider:input_type -> plateau.admin.idp.v1.EnableIdentityProviderRequest
 	8,  // 10: plateau.admin.idp.v1.IdentityProviderService.DeleteIdentityProvider:input_type -> plateau.admin.idp.v1.DeleteIdentityProviderRequest
 	2,  // 11: plateau.admin.idp.v1.IdentityProviderService.ListIdentityProviders:output_type -> plateau.admin.idp.v1.ListIdentityProvidersResponse
-	9,  // 12: plateau.admin.idp.v1.IdentityProviderService.GetIdentityProvider:output_type -> plateau.iam.idp.v1.IdentityProvider
-	9,  // 13: plateau.admin.idp.v1.IdentityProviderService.CreateIdentityProvider:output_type -> plateau.iam.idp.v1.IdentityProvider
-	9,  // 14: plateau.admin.idp.v1.IdentityProviderService.UpdateIdentityProvider:output_type -> plateau.iam.idp.v1.IdentityProvider
-	9,  // 15: plateau.admin.idp.v1.IdentityProviderService.DisableIdentityProvider:output_type -> plateau.iam.idp.v1.IdentityProvider
-	9,  // 16: plateau.admin.idp.v1.IdentityProviderService.EnableIdentityProvider:output_type -> plateau.iam.idp.v1.IdentityProvider
+	9,  // 12: plateau.admin.idp.v1.IdentityProviderService.GetIdentityProvider:output_type -> plateau.identity.v1.IdentityProvider
+	9,  // 13: plateau.admin.idp.v1.IdentityProviderService.CreateIdentityProvider:output_type -> plateau.identity.v1.IdentityProvider
+	9,  // 14: plateau.admin.idp.v1.IdentityProviderService.UpdateIdentityProvider:output_type -> plateau.identity.v1.IdentityProvider
+	9,  // 15: plateau.admin.idp.v1.IdentityProviderService.DisableIdentityProvider:output_type -> plateau.identity.v1.IdentityProvider
+	9,  // 16: plateau.admin.idp.v1.IdentityProviderService.EnableIdentityProvider:output_type -> plateau.identity.v1.IdentityProvider
 	11, // 17: plateau.admin.idp.v1.IdentityProviderService.DeleteIdentityProvider:output_type -> google.protobuf.Empty
 	11, // [11:18] is the sub-list for method output_type
 	4,  // [4:11] is the sub-list for method input_type

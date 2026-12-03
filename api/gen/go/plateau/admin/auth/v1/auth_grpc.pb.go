@@ -31,7 +31,7 @@ const (
 type AuthServiceClient interface {
 	// GetSession 返回当前管理员的本地会话快照与实时权限码列表。
 	GetSession(ctx context.Context, in *GetSessionRequest, opts ...grpc.CallOption) (*GetSessionResponse, error)
-	// Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 IAM 会话。
+	// Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 Identity 会话。
 	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*LogoutResponse, error)
 }
 
@@ -71,7 +71,7 @@ func (c *authServiceClient) Logout(ctx context.Context, in *LogoutRequest, opts 
 type AuthServiceServer interface {
 	// GetSession 返回当前管理员的本地会话快照与实时权限码列表。
 	GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error)
-	// Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 IAM 会话。
+	// Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 Identity 会话。
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
 	mustEmbedUnimplementedAuthServiceServer()
 }

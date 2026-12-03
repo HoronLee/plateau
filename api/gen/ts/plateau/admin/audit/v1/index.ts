@@ -54,11 +54,11 @@ export type ListEventsRequest = {
   //
   // Behaviors: OPTIONAL
   resourceName?: string;
-  // Exact AIP resource type (e.g. "iam.plateau.dev/User").
+  // Exact AIP resource type (e.g. "identity.plateau.dev/User").
   //
   // Behaviors: OPTIONAL
   resourceType?: string;
-  // Exact producer service identifier (e.g. "//admin.service", "//iam.service").
+  // Exact producer service identifier (e.g. "//admin.service", "//identity.service").
   //
   // Behaviors: OPTIONAL
   service?: string;

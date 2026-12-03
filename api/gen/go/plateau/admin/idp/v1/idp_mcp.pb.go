@@ -6,7 +6,7 @@ package adminidpv1
 import (
 	context "context"
 	json "encoding/json"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/idp/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	v11 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
 	mcp "github.com/Servora-Kit/plateau/transport/server/mcp"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"

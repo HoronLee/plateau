@@ -1,0 +1,125 @@
+name: Platform human operator and internal service authorization
+model_file: fga.mod
+tuples:
+  - user: user:super_alice
+    relation: super_admin
+    object: platform:default
+  - user: user:ops_carol
+    relation: operator
+    object: platform:default
+  - user: service:admin
+    relation: service_manage_users
+    object: platform:default
+  - user: service:admin
+    relation: service_expunge_users
+    object: platform:default
+  - user: service:admin
+    relation: service_manage_clients
+    object: platform:default
+  - user: service:admin
+    relation: service_manage_idps
+    object: platform:default
+  - user: service:admin
+    relation: service_read_audit
+    object: platform:default
+  - user: service:users_only
+    relation: service_manage_users
+    object: platform:default
+  - user: service:audit_only
+    relation: service_read_audit
+    object: platform:default
+tests:
+  - name: super_admin inherits operator and receives all human platform capabilities
+    check:
+      - user: user:super_alice
+        object: platform:default
+        assertions:
+          super_admin: true
+          operator: true
+          access_admin: true
+          manage_users: true
+          expunge_users: true
+          manage_clients: true
+          manage_idps: true
+          read_audit: true
+          service_manage_users: false
+          service_expunge_users: false
+          service_manage_clients: false
+          service_manage_idps: false
+          service_read_audit: false
+      - user: user:super_alice
+        object: platform:other
+        assertions:
+          super_admin: false
+          operator: false
+          access_admin: false
+  - name: operator receives day-to-day capabilities without super_admin destructive or security-config powers
+    check:
+      - user: user:ops_carol
+        object: platform:default
+        assertions:
+          super_admin: false
+          operator: true
+          access_admin: true
+          manage_users: true
+          read_audit: true
+          expunge_users: false
+          manage_clients: false
+          manage_idps: false
+          service_manage_users: false
+          service_read_audit: false
+      - user: user:bob
+        object: platform:default
+        assertions:
+          super_admin: false
+          operator: false
+          access_admin: false
+          manage_users: false
+          expunge_users: false
+          manage_clients: false
+          manage_idps: false
+          read_audit: false
+  - name: internal services receive only explicitly granted S2S relations and never human admin capabilities
+    check:
+      - user: service:admin
+        object: platform:default
+        assertions:
+          super_admin: false
+          operator: false
+          access_admin: false
+          manage_users: false
+          expunge_users: false
+          manage_clients: false
+          manage_idps: false
+          read_audit: false
+          service_manage_users: true
+          service_expunge_users: true
+          service_manage_clients: true
+          service_manage_idps: true
+          service_read_audit: true
+      - user: service:users_only
+        object: platform:default
+        assertions:
+          service_manage_users: true
+          service_expunge_users: false
+          service_manage_clients: false
+          service_manage_idps: false
+          service_read_audit: false
+      - user: service:audit_only
+        object: platform:default
+        assertions:
+          service_manage_users: false
+          service_read_audit: true
+      - user: service:unregistered
+        object: platform:default
+        assertions:
+          service_manage_users: false
+          service_expunge_users: false
+          service_manage_clients: false
+          service_manage_idps: false
+          service_read_audit: false
+      - user: service:admin
+        object: platform:other
+        assertions:
+          service_manage_users: false
+          service_read_audit: false

@@ -57,17 +57,17 @@ api: api-go api-ts
 
 [working-directory(ROOT_DIR)]
 api-go:
-    @buf generate --template "{{ BUF_GO_GEN_TEMPLATE }}"
+    @buf generate proto --template "{{ BUF_GO_GEN_TEMPLATE }}"
 
 [unix]
 [working-directory(ROOT_DIR)]
 api-ts:
-    @buf generate --template "{{ BUF_TS_GEN_TEMPLATE }}"
+    @buf generate proto --template "{{ BUF_TS_GEN_TEMPLATE }}"
 
 [windows]
 [working-directory(ROOT_DIR)]
 api-ts:
-    @buf generate --template "{{ BUF_TS_GEN_TEMPLATE }}"
+    @buf generate proto --template "{{ BUF_TS_GEN_TEMPLATE }}"
 
 [unix]
 [working-directory(ROOT_DIR)]
@@ -79,6 +79,7 @@ api-ts-check:
 api-ts-check:
     @& "{{ PNPM }}" --filter {{ API_TS_PACKAGE }} typecheck
 
+conf: service::gen-conf
 ent: service::gen-ent
 openapi: service::openapi
 wire: service::wire
@@ -88,12 +89,12 @@ gen: api service::_gen
 [unix]
 [working-directory(ROOT_DIR)]
 _gen-go-pb:
-    @buf generate --template '{"version":"v2","plugins":[{"local":["go","tool","protoc-gen-go"],"out":"api/gen/go","opt":"paths=source_relative"}]}'
+    @buf generate proto --template '{"version":"v2","plugins":[{"local":["go","tool","protoc-gen-go"],"out":"api/gen/go","opt":"paths=source_relative"}]}'
 
 [windows]
 [working-directory(ROOT_DIR)]
 _gen-go-pb:
-    @buf generate --template '{\"version\":\"v2\",\"plugins\":[{\"local\":[\"go\",\"tool\",\"protoc-gen-go\"],\"out\":\"api/gen/go\",\"opt\":\"paths=source_relative\"}]}'
+    @buf generate proto --template '{\"version\":\"v2\",\"plugins\":[{\"local\":[\"go\",\"tool\",\"protoc-gen-go\"],\"out\":\"api/gen/go\",\"opt\":\"paths=source_relative\"}]}'
 
 gen-fresh: gen-clean _gen-go-pb gen
 
@@ -108,6 +109,7 @@ gen-check:
         'api/gen/ts'
         'web/packages/plateau-utils/src/gen'
         ':(glob)**/wire_gen.go'
+        ':(glob)app/*/service/internal/conf/gen'
         ':(glob)app/*/service/internal/data/ent'
         ':(glob)app/*/service/**/openapi.yaml'
     )
@@ -137,6 +139,7 @@ gen-check:
         "api/gen/ts",
         "web/packages/plateau-utils/src/gen",
         ":(glob)**/wire_gen.go",
+        ":(glob)app/*/service/internal/conf/gen",
         ":(glob)app/*/service/internal/data/ent",
         ":(glob)app/*/service/**/openapi.yaml"
     )
@@ -185,7 +188,7 @@ fmt-proto-check *args:
 
 [working-directory(ROOT_DIR)]
 breaking *args:
-    @buf breaking --exclude-imports --against "{{ BUF_BREAKING_AGAINST }}" {{ args }}
+    @buf breaking proto --exclude-imports --against "{{ BUF_BREAKING_AGAINST }}" {{ args }}
 
 clean: service::clean
 

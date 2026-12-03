@@ -8,7 +8,7 @@ package adminclientv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
@@ -777,58 +777,58 @@ var File_plateau_admin_client_v1_client_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_client_v1_client_proto_rawDesc = "" +
 	"\n" +
-	"$plateau/admin/client/v1/client.proto\x12\x17plateau.admin.client.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\"plateau/iam/client/v1/client.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xcb\x01\n" +
+	"$plateau/admin/client/v1/client.proto\x12\x17plateau.admin.client.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a.plateau/identity/v1/oauth_client_service.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xcb\x01\n" +
 	"\x17ListOAuthClientsRequest\x12!\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
 	"page_token\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\tpageToken\x12\x1c\n" +
 	"\x06filter\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x06filter\x12\x1f\n" +
 	"\border_by\x18\x04 \x01(\tB\x04\xe2A\x01\x01R\aorderBy\x12)\n" +
-	"\rinclude_total\x18\x05 \x01(\bB\x04\xe2A\x01\x01R\fincludeTotal\"\xb3\x01\n" +
-	"\x18ListOAuthClientsResponse\x12<\n" +
-	"\aclients\x18\x01 \x03(\v2\".plateau.iam.client.v1.OAuthClientR\aclients\x12&\n" +
+	"\rinclude_total\x18\x05 \x01(\bB\x04\xe2A\x01\x01R\fincludeTotal\"\xb1\x01\n" +
+	"\x18ListOAuthClientsResponse\x12:\n" +
+	"\aclients\x18\x01 \x03(\v2 .plateau.identity.v1.OAuthClientR\aclients\x12&\n" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\"\n" +
 	"\n" +
 	"total_size\x18\x03 \x01(\x03H\x00R\ttotalSize\x88\x01\x01B\r\n" +
-	"\v_total_size\"Q\n" +
-	"\x15GetOAuthClientRequest\x128\n" +
-	"\x04name\x18\x01 \x01(\tB$\xe2A\x01\x02\xfaA\x1d\n" +
-	"\x1biam.plateau.dev/OAuthClientR\x04name\"\xf9\x01\n" +
+	"\v_total_size\"V\n" +
+	"\x15GetOAuthClientRequest\x12=\n" +
+	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
+	" identity.plateau.dev/OAuthClientR\x04name\"\xf7\x01\n" +
 	"\x18CreateOAuthClientRequest\x12Z\n" +
-	"\x0foauth_client_id\x18\x01 \x01(\tB2\xe2A\x01\x01\xbaH+\xd8\x01\x01r&2$^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$R\roauthClientId\x12K\n" +
-	"\foauth_client\x18\x02 \x01(\v2\".plateau.iam.client.v1.OAuthClientB\x04\xe2A\x01\x02R\voauthClient\x124\n" +
-	"\x13initial_secret_name\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x11initialSecretName\"\x84\x01\n" +
-	"\x19CreateOAuthClientResponse\x12:\n" +
-	"\x06client\x18\x01 \x01(\v2\".plateau.iam.client.v1.OAuthClientR\x06client\x12+\n" +
-	"\rclient_secret\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00R\fclientSecret\"\xaa\x01\n" +
-	"\x18UpdateOAuthClientRequest\x12K\n" +
-	"\foauth_client\x18\x01 \x01(\v2\".plateau.iam.client.v1.OAuthClientB\x04\xe2A\x01\x02R\voauthClient\x12A\n" +
+	"\x0foauth_client_id\x18\x01 \x01(\tB2\xe2A\x01\x01\xbaH+\xd8\x01\x01r&2$^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$R\roauthClientId\x12I\n" +
+	"\foauth_client\x18\x02 \x01(\v2 .plateau.identity.v1.OAuthClientB\x04\xe2A\x01\x02R\voauthClient\x124\n" +
+	"\x13initial_secret_name\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x11initialSecretName\"\x82\x01\n" +
+	"\x19CreateOAuthClientResponse\x128\n" +
+	"\x06client\x18\x01 \x01(\v2 .plateau.identity.v1.OAuthClientR\x06client\x12+\n" +
+	"\rclient_secret\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00R\fclientSecret\"\xa8\x01\n" +
+	"\x18UpdateOAuthClientRequest\x12I\n" +
+	"\foauth_client\x18\x01 \x01(\v2 .plateau.identity.v1.OAuthClientB\x04\xe2A\x01\x02R\voauthClient\x12A\n" +
 	"\vupdate_mask\x18\x02 \x01(\v2\x1a.google.protobuf.FieldMaskB\x04\xe2A\x01\x01R\n" +
-	"updateMask\"o\n" +
-	"\x19DisableOAuthClientRequest\x128\n" +
-	"\x04name\x18\x01 \x01(\tB$\xe2A\x01\x02\xfaA\x1d\n" +
-	"\x1biam.plateau.dev/OAuthClientR\x04name\x12\x18\n" +
-	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"n\n" +
-	"\x18EnableOAuthClientRequest\x128\n" +
-	"\x04name\x18\x01 \x01(\tB$\xe2A\x01\x02\xfaA\x1d\n" +
-	"\x1biam.plateau.dev/OAuthClientR\x04name\x12\x18\n" +
-	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"n\n" +
-	"\x18DeleteOAuthClientRequest\x128\n" +
-	"\x04name\x18\x01 \x01(\tB$\xe2A\x01\x02\xfaA\x1d\n" +
-	"\x1biam.plateau.dev/OAuthClientR\x04name\x12\x18\n" +
-	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"\xc6\x01\n" +
-	"\x1eCreateOAuthClientSecretRequest\x128\n" +
-	"\x04name\x18\x01 \x01(\tB$\xe2A\x01\x02\xfaA\x1d\n" +
-	"\x1biam.plateau.dev/OAuthClientR\x04name\x12%\n" +
+	"updateMask\"t\n" +
+	"\x19DisableOAuthClientRequest\x12=\n" +
+	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
+	" identity.plateau.dev/OAuthClientR\x04name\x12\x18\n" +
+	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"s\n" +
+	"\x18EnableOAuthClientRequest\x12=\n" +
+	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
+	" identity.plateau.dev/OAuthClientR\x04name\x12\x18\n" +
+	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"s\n" +
+	"\x18DeleteOAuthClientRequest\x12=\n" +
+	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
+	" identity.plateau.dev/OAuthClientR\x04name\x12\x18\n" +
+	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\"\xcb\x01\n" +
+	"\x1eCreateOAuthClientSecretRequest\x12=\n" +
+	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
+	" identity.plateau.dev/OAuthClientR\x04name\x12%\n" +
 	"\vsecret_name\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\n" +
 	"secretName\x12C\n" +
-	"\fexpires_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\vexpiresTime\"\x8e\x01\n" +
-	"\x1fCreateOAuthClientSecretResponse\x12@\n" +
-	"\x06secret\x18\x01 \x01(\v2(.plateau.iam.client.v1.OAuthClientSecretR\x06secret\x12)\n" +
-	"\fsecret_value\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00R\vsecretValue\"\x84\x01\n" +
-	"\x1eDeleteOAuthClientSecretRequest\x128\n" +
-	"\x04name\x18\x01 \x01(\tB$\xe2A\x01\x02\xfaA\x1d\n" +
-	"\x1biam.plateau.dev/OAuthClientR\x04name\x12(\n" +
+	"\fexpires_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\vexpiresTime\"\x8c\x01\n" +
+	"\x1fCreateOAuthClientSecretResponse\x12>\n" +
+	"\x06secret\x18\x01 \x01(\v2&.plateau.identity.v1.OAuthClientSecretR\x06secret\x12)\n" +
+	"\fsecret_value\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00R\vsecretValue\"\x89\x01\n" +
+	"\x1eDeleteOAuthClientSecretRequest\x12=\n" +
+	"\x04name\x18\x01 \x01(\tB)\xe2A\x01\x02\xfaA\"\n" +
+	" identity.plateau.dev/OAuthClientR\x04name\x12(\n" +
 	"\tsecret_id\x18\x02 \x01(\tB\v\xe2A\x01\x02\xbaH\x04r\x02\x10\x01R\bsecretId*\xbc\x04\n" +
 	"\x16AdminClientErrorReason\x12)\n" +
 	"%ADMIN_CLIENT_ERROR_REASON_UNSPECIFIED\x10\x00\x12.\n" +
@@ -840,17 +840,17 @@ const file_plateau_admin_client_v1_client_proto_rawDesc = "" +
 	"'ADMIN_CLIENT_ERROR_REASON_ETAG_MISMATCH\x10\x06\x1a\x05\xa8\xd4\x18\x99\x03\x12:\n" +
 	"/ADMIN_CLIENT_ERROR_REASON_SECRET_LIMIT_EXCEEDED\x10\a\x1a\x05\xa8\xd4\x18\x99\x03\x127\n" +
 	",ADMIN_CLIENT_ERROR_REASON_LAST_ACTIVE_SECRET\x10\b\x1a\x05\xa8\xd4\x18\x99\x03\x12;\n" +
-	"0ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\t\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xdb\r\n" +
+	"0ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\t\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xd7\r\n" +
 	"\x12OAuthClientService\x12\xc5\x01\n" +
-	"\x10ListOAuthClients\x120.plateau.admin.client.v1.ListOAuthClientsRequest\x1a1.plateau.admin.client.v1.ListOAuthClientsResponse\"L\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/admin/oauth-clients\x12\x9a\x01\n" +
-	"\x0eGetOAuthClient\x12..plateau.admin.client.v1.GetOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"4\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02!\x12\x1f/v1/admin/{name=oauthClients/*}\x12\xbd\x01\n" +
-	"\x11CreateOAuthClient\x121.plateau.admin.client.v1.CreateOAuthClientRequest\x1a2.plateau.admin.client.v1.CreateOAuthClientResponse\"A\xdaA\x1coauth_client,oauth_client_id\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/admin/oauth-clients\x12\xd1\x01\n" +
-	"\x11UpdateOAuthClient\x121.plateau.admin.client.v1.UpdateOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"e\xdaA\x18oauth_client,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02<:\foauth_client2,/v1/admin/{oauth_client.name=oauthClients/*}\x12\xaf\x01\n" +
-	"\x12DisableOAuthClient\x122.plateau.admin.client.v1.DisableOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"A\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=oauthClients/*}:disable\x12\xac\x01\n" +
-	"\x11EnableOAuthClient\x121.plateau.admin.client.v1.EnableOAuthClientRequest\x1a\".plateau.iam.client.v1.OAuthClient\"@\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/admin/{name=oauthClients/*}:enable\x12\x96\x01\n" +
+	"\x10ListOAuthClients\x120.plateau.admin.client.v1.ListOAuthClientsRequest\x1a1.plateau.admin.client.v1.ListOAuthClientsResponse\"L\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/admin/oauth-clients\x12\x98\x01\n" +
+	"\x0eGetOAuthClient\x12..plateau.admin.client.v1.GetOAuthClientRequest\x1a .plateau.identity.v1.OAuthClient\"4\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02!\x12\x1f/v1/admin/{name=oauthClients/*}\x12\xbd\x01\n" +
+	"\x11CreateOAuthClient\x121.plateau.admin.client.v1.CreateOAuthClientRequest\x1a2.plateau.admin.client.v1.CreateOAuthClientResponse\"A\xdaA\x1coauth_client,oauth_client_id\x82\xd3\xe4\x93\x02\x1c:\x01*\"\x17/v1/admin/oauth-clients\x12\xcf\x01\n" +
+	"\x11UpdateOAuthClient\x121.plateau.admin.client.v1.UpdateOAuthClientRequest\x1a .plateau.identity.v1.OAuthClient\"e\xdaA\x18oauth_client,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02<:\foauth_client2,/v1/admin/{oauth_client.name=oauthClients/*}\x12\xad\x01\n" +
+	"\x12DisableOAuthClient\x122.plateau.admin.client.v1.DisableOAuthClientRequest\x1a .plateau.identity.v1.OAuthClient\"A\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=oauthClients/*}:disable\x12\xaa\x01\n" +
+	"\x11EnableOAuthClient\x121.plateau.admin.client.v1.EnableOAuthClientRequest\x1a .plateau.identity.v1.OAuthClient\"@\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/admin/{name=oauthClients/*}:enable\x12\x96\x01\n" +
 	"\x11DeleteOAuthClient\x121.plateau.admin.client.v1.DeleteOAuthClientRequest\x1a\x16.google.protobuf.Empty\"6\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02!*\x1f/v1/admin/{name=oauthClients/*}\x12\xd3\x01\n" +
 	"\x17CreateOAuthClientSecret\x127.plateau.admin.client.v1.CreateOAuthClientSecretRequest\x1a8.plateau.admin.client.v1.CreateOAuthClientSecretResponse\"E\xdaA\x10name,secret_name\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=oauthClients/*}/secrets\x12\xc0\x01\n" +
-	"\x17DeleteOAuthClientSecret\x127.plateau.admin.client.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"T\xdaA\x0ename,secret_id\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x025*3/v1/admin/{name=oauthClients/*}/secrets/{secret_id}\x1a9\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18!\b\x02\x12\x0emanage_clients\x1a\x05admin\"\x06global\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BQZOgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1;adminclientv1b\x06proto3"
+	"\x17DeleteOAuthClientSecret\x127.plateau.admin.client.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"T\xdaA\x0ename,secret_id\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x025*3/v1/admin/{name=oauthClients/*}/secrets/{secret_id}\x1a=\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18%\b\x02\x12\x0emanage_clients\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BQZOgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/client/v1;adminclientv1b\x06proto3"
 
 var (
 	file_plateau_admin_client_v1_client_proto_rawDescOnce sync.Once
@@ -880,20 +880,20 @@ var file_plateau_admin_client_v1_client_proto_goTypes = []any{
 	(*CreateOAuthClientSecretRequest)(nil),  // 10: plateau.admin.client.v1.CreateOAuthClientSecretRequest
 	(*CreateOAuthClientSecretResponse)(nil), // 11: plateau.admin.client.v1.CreateOAuthClientSecretResponse
 	(*DeleteOAuthClientSecretRequest)(nil),  // 12: plateau.admin.client.v1.DeleteOAuthClientSecretRequest
-	(*v1.OAuthClient)(nil),                  // 13: plateau.iam.client.v1.OAuthClient
+	(*v1.OAuthClient)(nil),                  // 13: plateau.identity.v1.OAuthClient
 	(*fieldmaskpb.FieldMask)(nil),           // 14: google.protobuf.FieldMask
 	(*timestamppb.Timestamp)(nil),           // 15: google.protobuf.Timestamp
-	(*v1.OAuthClientSecret)(nil),            // 16: plateau.iam.client.v1.OAuthClientSecret
+	(*v1.OAuthClientSecret)(nil),            // 16: plateau.identity.v1.OAuthClientSecret
 	(*emptypb.Empty)(nil),                   // 17: google.protobuf.Empty
 }
 var file_plateau_admin_client_v1_client_proto_depIdxs = []int32{
-	13, // 0: plateau.admin.client.v1.ListOAuthClientsResponse.clients:type_name -> plateau.iam.client.v1.OAuthClient
-	13, // 1: plateau.admin.client.v1.CreateOAuthClientRequest.oauth_client:type_name -> plateau.iam.client.v1.OAuthClient
-	13, // 2: plateau.admin.client.v1.CreateOAuthClientResponse.client:type_name -> plateau.iam.client.v1.OAuthClient
-	13, // 3: plateau.admin.client.v1.UpdateOAuthClientRequest.oauth_client:type_name -> plateau.iam.client.v1.OAuthClient
+	13, // 0: plateau.admin.client.v1.ListOAuthClientsResponse.clients:type_name -> plateau.identity.v1.OAuthClient
+	13, // 1: plateau.admin.client.v1.CreateOAuthClientRequest.oauth_client:type_name -> plateau.identity.v1.OAuthClient
+	13, // 2: plateau.admin.client.v1.CreateOAuthClientResponse.client:type_name -> plateau.identity.v1.OAuthClient
+	13, // 3: plateau.admin.client.v1.UpdateOAuthClientRequest.oauth_client:type_name -> plateau.identity.v1.OAuthClient
 	14, // 4: plateau.admin.client.v1.UpdateOAuthClientRequest.update_mask:type_name -> google.protobuf.FieldMask
 	15, // 5: plateau.admin.client.v1.CreateOAuthClientSecretRequest.expires_time:type_name -> google.protobuf.Timestamp
-	16, // 6: plateau.admin.client.v1.CreateOAuthClientSecretResponse.secret:type_name -> plateau.iam.client.v1.OAuthClientSecret
+	16, // 6: plateau.admin.client.v1.CreateOAuthClientSecretResponse.secret:type_name -> plateau.identity.v1.OAuthClientSecret
 	1,  // 7: plateau.admin.client.v1.OAuthClientService.ListOAuthClients:input_type -> plateau.admin.client.v1.ListOAuthClientsRequest
 	3,  // 8: plateau.admin.client.v1.OAuthClientService.GetOAuthClient:input_type -> plateau.admin.client.v1.GetOAuthClientRequest
 	4,  // 9: plateau.admin.client.v1.OAuthClientService.CreateOAuthClient:input_type -> plateau.admin.client.v1.CreateOAuthClientRequest
@@ -904,11 +904,11 @@ var file_plateau_admin_client_v1_client_proto_depIdxs = []int32{
 	10, // 14: plateau.admin.client.v1.OAuthClientService.CreateOAuthClientSecret:input_type -> plateau.admin.client.v1.CreateOAuthClientSecretRequest
 	12, // 15: plateau.admin.client.v1.OAuthClientService.DeleteOAuthClientSecret:input_type -> plateau.admin.client.v1.DeleteOAuthClientSecretRequest
 	2,  // 16: plateau.admin.client.v1.OAuthClientService.ListOAuthClients:output_type -> plateau.admin.client.v1.ListOAuthClientsResponse
-	13, // 17: plateau.admin.client.v1.OAuthClientService.GetOAuthClient:output_type -> plateau.iam.client.v1.OAuthClient
+	13, // 17: plateau.admin.client.v1.OAuthClientService.GetOAuthClient:output_type -> plateau.identity.v1.OAuthClient
 	5,  // 18: plateau.admin.client.v1.OAuthClientService.CreateOAuthClient:output_type -> plateau.admin.client.v1.CreateOAuthClientResponse
-	13, // 19: plateau.admin.client.v1.OAuthClientService.UpdateOAuthClient:output_type -> plateau.iam.client.v1.OAuthClient
-	13, // 20: plateau.admin.client.v1.OAuthClientService.DisableOAuthClient:output_type -> plateau.iam.client.v1.OAuthClient
-	13, // 21: plateau.admin.client.v1.OAuthClientService.EnableOAuthClient:output_type -> plateau.iam.client.v1.OAuthClient
+	13, // 19: plateau.admin.client.v1.OAuthClientService.UpdateOAuthClient:output_type -> plateau.identity.v1.OAuthClient
+	13, // 20: plateau.admin.client.v1.OAuthClientService.DisableOAuthClient:output_type -> plateau.identity.v1.OAuthClient
+	13, // 21: plateau.admin.client.v1.OAuthClientService.EnableOAuthClient:output_type -> plateau.identity.v1.OAuthClient
 	17, // 22: plateau.admin.client.v1.OAuthClientService.DeleteOAuthClient:output_type -> google.protobuf.Empty
 	11, // 23: plateau.admin.client.v1.OAuthClientService.CreateOAuthClientSecret:output_type -> plateau.admin.client.v1.CreateOAuthClientSecretResponse
 	17, // 24: plateau.admin.client.v1.OAuthClientService.DeleteOAuthClientSecret:output_type -> google.protobuf.Empty

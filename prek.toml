@@ -5,6 +5,7 @@ exclude = { glob = [
   "api/gen/**",
   "web/packages/plateau-utils/src/gen/**",
   "**/wire_gen.go",
+  "app/*/service/internal/conf/gen/**",
   "app/*/service/internal/data/ent/**",
   "**/openapi.yaml",
   "**/pnpm-lock.yaml",

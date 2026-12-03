@@ -29,9 +29,9 @@ const (
 //
 // AuthService manages local blog browser sessions.
 type AuthServiceClient interface {
-	// GetSession returns the signed-in IAM user, active blog role, and merged persona.
+	// GetSession returns the signed-in identity user, active blog role, and merged persona.
 	GetSession(ctx context.Context, in *GetSessionRequest, opts ...grpc.CallOption) (*GetSessionResponse, error)
-	// Logout destroys only the local blog SCS session without revoking upstream IAM sessions.
+	// Logout destroys only the local blog SCS session without revoking upstream identity sessions.
 	Logout(ctx context.Context, in *LogoutRequest, opts ...grpc.CallOption) (*LogoutResponse, error)
 }
 
@@ -69,9 +69,9 @@ func (c *authServiceClient) Logout(ctx context.Context, in *LogoutRequest, opts 
 //
 // AuthService manages local blog browser sessions.
 type AuthServiceServer interface {
-	// GetSession returns the signed-in IAM user, active blog role, and merged persona.
+	// GetSession returns the signed-in identity user, active blog role, and merged persona.
 	GetSession(context.Context, *GetSessionRequest) (*GetSessionResponse, error)
-	// Logout destroys only the local blog SCS session without revoking upstream IAM sessions.
+	// Logout destroys only the local blog SCS session without revoking upstream identity sessions.
 	Logout(context.Context, *LogoutRequest) (*LogoutResponse, error)
 	mustEmbedUnimplementedAuthServiceServer()
 }

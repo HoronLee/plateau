@@ -35,13 +35,13 @@ export type ListIdentityProvidersRequest = {
 };
 
 export type ListIdentityProvidersResponse = {
-  identityProviders?: plateauiamidpv1_IdentityProvider[];
+  identityProviders?: plateauidentityv1_IdentityProvider[];
   nextPageToken?: string;
   totalSize?: string;
 };
 
 // IdentityProvider represents one configured external OIDC or OAuth 2.0 identity provider.
-export type plateauiamidpv1_IdentityProvider = {
+export type plateauidentityv1_IdentityProvider = {
   //
   // Behaviors: OPTIONAL
   allowAutoSignup?: boolean;
@@ -69,7 +69,7 @@ export type plateauiamidpv1_IdentityProvider = {
   displayName?: string;
   //
   // Behaviors: OPTIONAL
-  emailLinkingPolicy?: plateauiamidpv1_EmailLinkingPolicy;
+  emailLinkingPolicy?: plateauidentityv1_EmailLinkingPolicy;
   //
   // Behaviors: OUTPUT_ONLY
   etag?: string;
@@ -96,28 +96,28 @@ export type plateauiamidpv1_IdentityProvider = {
   scopes?: string[];
   //
   // Behaviors: OUTPUT_ONLY
-  status?: plateauiamidpv1_IdentityProviderStatus;
+  status?: plateauidentityv1_IdentityProviderStatus;
   //
   // Behaviors: REQUIRED, IMMUTABLE
-  template?: plateauiamidpv1_IdentityProviderTemplate;
+  template?: plateauidentityv1_IdentityProviderTemplate;
   //
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
 };
 
 // IdentityProviderTemplate selects the protocol and preset adapter for an external identity provider.
-export type plateauiamidpv1_IdentityProviderTemplate =
+export type plateauidentityv1_IdentityProviderTemplate =
   | 'IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC'
   | 'IDENTITY_PROVIDER_TEMPLATE_GITHUB'
   | 'IDENTITY_PROVIDER_TEMPLATE_GOOGLE'
   | 'IDENTITY_PROVIDER_TEMPLATE_UNSPECIFIED';
 // IdentityProviderStatus describes the operational state of an external identity provider.
-export type plateauiamidpv1_IdentityProviderStatus =
+export type plateauidentityv1_IdentityProviderStatus =
   | 'IDENTITY_PROVIDER_STATUS_ACTIVE'
   | 'IDENTITY_PROVIDER_STATUS_DISABLED'
   | 'IDENTITY_PROVIDER_STATUS_UNSPECIFIED';
-// EmailLinkingPolicy controls how verified upstream emails matching an existing IAM user are handled.
-export type plateauiamidpv1_EmailLinkingPolicy =
+// EmailLinkingPolicy controls how verified upstream emails matching an existing user are handled.
+export type plateauidentityv1_EmailLinkingPolicy =
   | 'EMAIL_LINKING_POLICY_AUTO_LINK_VERIFIED_EMAIL'
   | 'EMAIL_LINKING_POLICY_PROMPT_PASSWORD'
   | 'EMAIL_LINKING_POLICY_UNSPECIFIED';
@@ -136,7 +136,7 @@ export type CreateIdentityProviderRequest = {
   // Identity provider configuration; template, displayName, clientId, and clientSecret are required on creation.
   //
   // Behaviors: REQUIRED
-  identityProvider?: plateauiamidpv1_IdentityProvider;
+  identityProvider?: plateauidentityv1_IdentityProvider;
   // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
   //
   // Behaviors: OPTIONAL
@@ -147,7 +147,7 @@ export type UpdateIdentityProviderRequest = {
   // Target identity provider carrying name ("identityProviders/{identity_provider}"), current etag, and mutable fields (set clientSecret only when rotating secret).
   //
   // Behaviors: REQUIRED
-  identityProvider?: plateauiamidpv1_IdentityProvider;
+  identityProvider?: plateauidentityv1_IdentityProvider;
   // Optional explicit field mask in lowerCamelCase (e.g. "displayName,allowAutoSignup,clientSecret"); omitted mask updates explicitly set mutable fields.
   //
   // Behaviors: OPTIONAL
@@ -209,7 +209,7 @@ export type DeleteIdentityProviderRequest = {
   name?: string;
 };
 
-// IdentityProviderService 面向平台管理员提供 IAM 外部身份提供商的编排管理接口。
+// IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
 export interface IdentityProviderService {
   // ListIdentityProviders 分页查询外部身份提供商列表。
   ListIdentityProviders(
@@ -218,23 +218,23 @@ export interface IdentityProviderService {
   // GetIdentityProvider 按规范资源名查询单个外部身份提供商详情。
   GetIdentityProvider(
     request: GetIdentityProviderRequest,
-  ): Promise<plateauiamidpv1_IdentityProvider>;
+  ): Promise<plateauidentityv1_IdentityProvider>;
   // CreateIdentityProvider 创建外部身份提供商并加密持久化客户端密钥。
   CreateIdentityProvider(
     request: CreateIdentityProviderRequest,
-  ): Promise<plateauiamidpv1_IdentityProvider>;
+  ): Promise<plateauidentityv1_IdentityProvider>;
   // UpdateIdentityProvider 更新外部身份提供商的可编辑配置与可选轮换密钥。
   UpdateIdentityProvider(
     request: UpdateIdentityProviderRequest,
-  ): Promise<plateauiamidpv1_IdentityProvider>;
+  ): Promise<plateauidentityv1_IdentityProvider>;
   // DisableIdentityProvider 停用外部身份提供商并保留既有用户绑定。
   DisableIdentityProvider(
     request: DisableIdentityProviderRequest,
-  ): Promise<plateauiamidpv1_IdentityProvider>;
+  ): Promise<plateauidentityv1_IdentityProvider>;
   // EnableIdentityProvider 重新启用已停用的外部身份提供商。
   EnableIdentityProvider(
     request: EnableIdentityProviderRequest,
-  ): Promise<plateauiamidpv1_IdentityProvider>;
+  ): Promise<plateauidentityv1_IdentityProvider>;
   // DeleteIdentityProvider 永久删除外部身份提供商并级联清理关联的用户绑定。
   DeleteIdentityProvider(
     request: DeleteIdentityProviderRequest,
@@ -289,7 +289,7 @@ export function createIdentityProviderServiceClient(
       }
       const path = `v1/admin/${encodeMultiSegmentPath(request.name)}`;
       const body = null;
-      return transport.unary<plateauiamidpv1_IdentityProvider>(path, 'GET', body, {
+      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'GET', body, {
         service: 'IdentityProviderService',
         method: 'GetIdentityProvider',
       });
@@ -300,7 +300,7 @@ export function createIdentityProviderServiceClient(
       }
       const path = `v1/admin/identity-providers`;
       const body = JSON.stringify(request);
-      return transport.unary<plateauiamidpv1_IdentityProvider>(path, 'POST', body, {
+      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
         service: 'IdentityProviderService',
         method: 'CreateIdentityProvider',
       });
@@ -321,7 +321,7 @@ export function createIdentityProviderServiceClient(
       if (queryParams.length > 0) {
         uri += `?${queryParams.join('&')}`;
       }
-      return transport.unary<plateauiamidpv1_IdentityProvider>(uri, 'PATCH', body, {
+      return transport.unary<plateauidentityv1_IdentityProvider>(uri, 'PATCH', body, {
         service: 'IdentityProviderService',
         method: 'UpdateIdentityProvider',
       });
@@ -332,7 +332,7 @@ export function createIdentityProviderServiceClient(
       }
       const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:disable`;
       const body = JSON.stringify(request);
-      return transport.unary<plateauiamidpv1_IdentityProvider>(path, 'POST', body, {
+      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
         service: 'IdentityProviderService',
         method: 'DisableIdentityProvider',
       });
@@ -343,7 +343,7 @@ export function createIdentityProviderServiceClient(
       }
       const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:enable`;
       const body = JSON.stringify(request);
-      return transport.unary<plateauiamidpv1_IdentityProvider>(path, 'POST', body, {
+      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
         service: 'IdentityProviderService',
         method: 'EnableIdentityProvider',
       });

@@ -8,7 +8,7 @@ package adminclientv1
 
 import (
 	context "context"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/iam/client/v1"
+	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	grpc "google.golang.org/grpc"
 	codes "google.golang.org/grpc/codes"
 	status "google.golang.org/grpc/status"
@@ -36,7 +36,7 @@ const (
 //
 // For semantics around ctx use and closing/ending streaming RPCs, please refer to https://pkg.go.dev/google.golang.org/grpc/?tab=doc#ClientConn.NewStream.
 //
-// OAuthClientService 面向平台管理员提供 IAM OAuth 2.0 / OIDC 客户端的编排管理接口。
+// OAuthClientService 面向平台管理员提供 Identity OAuth 2.0 / OIDC 客户端的编排管理接口。
 type OAuthClientServiceClient interface {
 	// ListOAuthClients 分页查询静态与动态 OAuth 客户端。
 	ListOAuthClients(ctx context.Context, in *ListOAuthClientsRequest, opts ...grpc.CallOption) (*ListOAuthClientsResponse, error)
@@ -160,7 +160,7 @@ func (c *oAuthClientServiceClient) DeleteOAuthClientSecret(ctx context.Context, 
 // All implementations must embed UnimplementedOAuthClientServiceServer
 // for forward compatibility.
 //
-// OAuthClientService 面向平台管理员提供 IAM OAuth 2.0 / OIDC 客户端的编排管理接口。
+// OAuthClientService 面向平台管理员提供 Identity OAuth 2.0 / OIDC 客户端的编排管理接口。
 type OAuthClientServiceServer interface {
 	// ListOAuthClients 分页查询静态与动态 OAuth 客户端。
 	ListOAuthClients(context.Context, *ListOAuthClientsRequest) (*ListOAuthClientsResponse, error)
