@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto/Go/TS/OpenFGA/Ent/部署编排全链路一致性检查"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "巡检并合并跨文件可复用私有辅助函数，清理过度防御判空"}
+{"file": ".trellis/spec/api/proto/generation.md", "reason": "核验单包合并后生成产物无漂移、私有 conf 不泄漏进公开模块"}
+{"file": ".trellis/spec/plateau/infra/openfga.md", "reason": "核验 platform + resourcemanager + blog 模型校验与隔离测试"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "核验 ResourcePlan/ClearHelper/枚举转换与软删除分页指纹一致"}
+{"file": ".trellis/spec/service/backend/testing.md", "reason": "核验单测、集成测试与全仓门禁覆盖"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "核验端口分配 10040-10049、GOWORK=off 与 CGO_ENABLED=0 构建门禁"}

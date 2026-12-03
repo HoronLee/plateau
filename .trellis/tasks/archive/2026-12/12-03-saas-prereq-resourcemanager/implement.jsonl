@@ -1,0 +1,17 @@
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "公开 Proto 契约、AIP-191 单包组织、资源名与错误处理规范"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "AuthN/AuthZ/Audit/MCP 注解声明与合并规则"}
+{"file": ".trellis/spec/api/proto/generation.md", "reason": "Buf 多模块配置、私有 internal/conf/gen 与 OpenAPI 生成链"}
+{"file": ".trellis/spec/plateau/infra/openfga.md", "reason": "OpenFGA 多模块模型组织、静态元组与动态元组分层规范"}
+{"file": ".trellis/spec/plateau/security/authN.md", "reason": "JWT HumanClaims 与 ServiceClaims 无状态认证装配契约"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "OpenFGA Authorizer、ListAllowed 与路由中间件 PEP 契约"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "ResourcePlan、crud/mapper 与 entcrud 运行时契约与易错点"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "微服务目录结构、四层平铺命名与私有配置规范"}
+{"file": ".trellis/spec/service/backend/server.md", "reason": "HTTP/gRPC transport、健康探针与内嵌 OpenAPI 装配规范"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "service/biz/data 层消费生成 CRUD 伴随代码的规范"}
+{"file": ".trellis/spec/service/backend/data.md", "reason": "Ent Schema、SoftDeleteMixin 与事务保护规范"}
+{"file": ".trellis/spec/service/backend/testing.md", "reason": "后端单元与集成测试约定"}
+{"file": ".trellis/spec/admin/index.md", "reason": "Admin Proto 单包合并的后端与前端适配规范"}
+{"file": ".trellis/spec/audit/index.md", "reason": "Audit Proto 单包合并与内部 gRPC 鉴权规范"}
+{"file": ".trellis/spec/blog/index.md", "reason": "Blog Proto 单包合并、OpenFGA 隔离与前端适配规范"}
+{"file": ".trellis/spec/identity/index.md", "reason": "Identity Proto 去 _service 后缀的前端伴随文件与零下游依赖约束"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "本地端口段（10040-10049）、Compose 与全仓校验入口"}

@@ -1,0 +1,29 @@
+{
+  "id": "saas-prereq-refactor",
+  "name": "saas-prereq-refactor",
+  "title": "SaaS 化前置重构工作",
+  "description": "梳理并落地 Plateau 面向多租户 SaaS 云平台的前置架构重构（领域与进程解耦、身份中心定位与命名、顶层资源树与 OpenFGA 授权模型）",
+  "status": "completed",
+  "dev_type": null,
+  "scope": null,
+  "package": "plateau",
+  "priority": "P2",
+  "creator": "HoronLee",
+  "assignee": "HoronLee",
+  "createdAt": "2026-12-03",
+  "completedAt": "2026-12-03",
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-03-saas-prereq-resourcemanager",
+    "12-03-saas-prereq-identity-platform-decouple"
+  ],
+  "parent": null,
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}
