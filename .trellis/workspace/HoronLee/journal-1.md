@@ -821,3 +821,30 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 28: 全仓 AIP-191 契约统一与 ResourceManager 顶层多租户底座落地
+<!-- trellis-session: v=2 fp=8b3f3fe5eee6766a -->
+
+**Date**: 2026-12-03
+**Task**: 全仓 AIP-191 契约统一与 ResourceManager 顶层多租户底座落地
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+将 admin/audit/blog/identity 统一为 AIP-191 单包与简洁文件名并清理 blog.site_id 冗余配置；新增 plateau.resourcemanager.v1 契约、OpenFGA 多租户授权模型、resourcemanager.service 后端与全链路测试；修复 crud/mapper 对 Protobuf state 字段的碰撞并在 infra/entgo 沉淀方言兼容 ForUpdate 辅助；补齐部署编排、规范文档与 TODO 规划，归档 SaaS 前置重构子任务及父任务。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `5a86fd8d` | refactor(proto)!: 统一全仓对外业务域为 AIP-191 单包与简洁文件名 |
+| `7b3930c2` | feat(resourcemanager): 定义多租户资源目录 Proto 契约与 OpenFGA 授权模型 |
+| `cb85779b` | fix(crud): 修复读投影 Protobuf state 字段碰撞并沉淀 Ent 行锁辅助 |
+| `7818dd90` | feat(resourcemanager): 实现 resourcemanager.service 后端与全链路测试 |
+| `1aba6d22` | chore(deploy): 集成 ResourceManager 部署编排、规范文档与 TODO 规划 |
+
+### Status
+
+[OK] **Completed**

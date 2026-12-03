@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 27
+- **Total Sessions**: 28
 - **Last Active**: 2026-12-03
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~823 | Active |
+| `journal-1.md` | ~850 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 28 | 2026-12-03 | 全仓 AIP-191 契约统一与 ResourceManager 顶层多租户底座落地 | `5a86fd8d`, `7b3930c2`, `cb85779b`, `7818dd90`, `1aba6d22` | `main` |
 | 27 | 2026-12-03 | SaaS 前置重构子任务 1：工程契约解耦、Identity 更名与 Platform 授权收敛 | `a1cfee30`, `c34ef92d`, `01229a0c` | `main` |
 | 26 | 2026-12-02 | 彻底精简与深化 CRUD 生态并对齐全仓消费 | `860cde58`, `3195cbf7`, `7bf35216`, `4dbe7908`, `59001017` | `main` |
 | 25 | 2026-12-01 | 本地开发编排优化与容器化部署体系 | `b4abebce`, `42446d6a`, `e46a92e9`, `5f1b5e60`, `2ddcf843`, `5898bf73` | `main` |
