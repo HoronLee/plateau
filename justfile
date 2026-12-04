@@ -195,22 +195,22 @@ clean: service::clean
 [unix]
 [working-directory(ROOT_DIR)]
 dev *args:
-    @if [ -z "{{ args }}" ] && process-compose project state -p 18090 >/dev/null 2>&1; then process-compose attach -p 18090; else process-compose -f process-compose.yaml -p 18090 {{ args }}; fi
+    @if [ -z "{{ args }}" ] && process-compose project state -p 18090 >/dev/null 2>&1; then process-compose attach -p 18090; else process-compose -f process-compose.yaml -p 18090 --recursive-metrics --slow-ref-rate 5s {{ args }}; fi
 
 [windows]
 [working-directory(ROOT_DIR)]
 dev *args:
-    @if ([string]::IsNullOrWhiteSpace("{{ args }}")) { process-compose project state -p 18090 *>$null; if ($LASTEXITCODE -eq 0) { process-compose attach -p 18090; exit $LASTEXITCODE } }; process-compose -f process-compose.yaml -p 18090 {{ args }}
+    @if ([string]::IsNullOrWhiteSpace("{{ args }}")) { process-compose project state -p 18090 *>$null; if ($LASTEXITCODE -eq 0) { process-compose attach -p 18090; exit $LASTEXITCODE } }; process-compose -f process-compose.yaml -p 18090 --recursive-metrics --slow-ref-rate 5s {{ args }}
 
 [unix]
 [working-directory(ROOT_DIR)]
 dev-up:
-    @if process-compose project state -p 18090 >/dev/null 2>&1; then echo "process-compose is already running on :18090 (run 'just dev' to attach)"; else process-compose -f process-compose.yaml -p 18090 -D; fi
+    @if process-compose project state -p 18090 >/dev/null 2>&1; then echo "process-compose is already running on :18090 (run 'just dev' to attach)"; else process-compose -f process-compose.yaml -p 18090 --recursive-metrics --slow-ref-rate 5s -D; fi
 
 [windows]
 [working-directory(ROOT_DIR)]
 dev-up:
-    @process-compose project state -p 18090 *>$null; if ($LASTEXITCODE -eq 0) { Write-Output "process-compose is already running on :18090 (run 'just dev' to attach)" } else { process-compose -f process-compose.yaml -p 18090 -D }
+    @process-compose project state -p 18090 *>$null; if ($LASTEXITCODE -eq 0) { Write-Output "process-compose is already running on :18090 (run 'just dev' to attach)" } else { process-compose -f process-compose.yaml -p 18090 --recursive-metrics --slow-ref-rate 5s -D }
 [working-directory(ROOT_DIR)]
 dev-down:
     @process-compose down -p 18090
