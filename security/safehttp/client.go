@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"github.com/Servora-Kit/plateau/security"
+	"github.com/Servora-Kit/plateau/security/internal/loopbackhttp"
 	"github.com/doyensec/safeurl"
 )
 
@@ -232,7 +233,7 @@ func newLoopbackTransport() *http.Transport {
 		},
 	}
 	return &http.Transport{
-		DialContext: dialer.DialContext,
+		DialContext: loopbackhttp.NewDialContext(dialer),
 	}
 }
 

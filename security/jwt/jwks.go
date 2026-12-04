@@ -3,13 +3,13 @@ package jwt
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"net/url"
 	"time"
 
 	"github.com/MicahParks/keyfunc/v3"
 	jwtpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
 	"github.com/Servora-Kit/plateau/security"
+	"github.com/Servora-Kit/plateau/security/internal/loopbackhttp"
 )
 
 // NewJWKS caches a trusted remote key set until cleanup or context cancellation.
@@ -28,7 +28,7 @@ func NewJWKS(ctx context.Context, config *jwtpb.JWKS) (*Verifier, func(), error)
 	lifecycle, cancel := context.WithCancel(ctx)
 	source, err := keyfunc.NewDefaultOverrideCtx(lifecycle, []string{uri.String()}, keyfunc.Override{
 		HTTPTimeout:               5 * time.Second,
-		Client:                    &http.Client{Timeout: 5 * time.Second},
+		Client:                    loopbackhttp.NewClient(5 * time.Second),
 		NoErrorReturnFirstHTTPReq: new(false),
 		RateLimitWaitMax:          time.Millisecond,
 	})

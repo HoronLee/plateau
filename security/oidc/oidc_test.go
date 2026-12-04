@@ -10,6 +10,7 @@ import (
 	"errors"
 	"fmt"
 	"io"
+	"net"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -694,5 +695,55 @@ func TestServiceTokenMiddlewareSingleflightCancelAndSecretRedaction(t *testing.T
 	}
 	if strings.Contains(err.Error(), testClientSecret) || strings.Contains(err.Error(), "invalid_client") {
 		t.Fatalf("token error leaked sensitive material: %v", err)
+	}
+}
+
+func TestNewRelyingPartyDiscoversSubdomainLocalhostWithoutCustomClient(t *testing.T) {
+	var issuer string
+	var gotHost string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		gotHost = r.Host
+		if r.URL.Path != "/.well-known/openid-configuration" {
+			http.NotFound(w, r)
+			return
+		}
+		w.Header().Set("Content-Type", "application/json")
+		_ = json.NewEncoder(w).Encode(map[string]any{
+			"issuer":                                issuer,
+			"authorization_endpoint":                issuer + "/authorize",
+			"token_endpoint":                        issuer + "/oauth/token",
+			"userinfo_endpoint":                     issuer + "/userinfo",
+			"jwks_uri":                              issuer + "/keys",
+			"response_types_supported":              []string{"code"},
+			"subject_types_supported":               []string{"public"},
+			"id_token_signing_alg_values_supported": []string{"RS256"},
+			"code_challenge_methods_supported":      []string{"S256"},
+			"token_endpoint_auth_methods_supported": []string{"client_secret_basic"},
+		})
+	}))
+	defer srv.Close()
+
+	_, port, err := net.SplitHostPort(srv.Listener.Addr().String())
+	if err != nil {
+		t.Fatalf("SplitHostPort: %v", err)
+	}
+	issuer = "http://id.plateau.localhost:" + port
+
+	rpClient, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
+		Issuer:       new(issuer),
+		ClientId:     new("admin"),
+		ClientSecret: new(testClientSecret),
+		RedirectUri:  "http://admin.plateau.localhost:" + port + "/v1/admin/auth/callback",
+		CookieSecret: testCookieSecret,
+		HttpTimeout:  durationpb.New(2 * time.Second),
+	})
+	if err != nil {
+		t.Fatalf("NewRelyingParty(%s): %v", issuer, err)
+	}
+	if rpClient == nil {
+		t.Fatal("expected non-nil RelyingParty")
+	}
+	if gotHost != "id.plateau.localhost:"+port {
+		t.Fatalf("discovery Host header = %q, want %q", gotHost, "id.plateau.localhost:"+port)
 	}
 }

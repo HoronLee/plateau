@@ -9,7 +9,7 @@ VERSION_ENV := env("VERSION", "")
 VERSION := if VERSION_ENV != "" { VERSION_ENV } else { `git describe --tags --always --dirty` }
 GOVERSION := `go version`
 CONF := env("CONF", "./configs/local/")
-CGO_ENABLED := env("CGO_ENABLED", "0")
+BUILD_CGO_ENABLED := env("CGO_ENABLED", "0")
 GOFLAGS := env("GOFLAGS", "")
 LDFLAGS := env("LDFLAGS", "-X main.Version=" + VERSION + " -X main.Name=" + SERVICE_NAME + ".service")
 JUST := just_executable()
@@ -81,12 +81,12 @@ gen: api _gen
 [unix]
 [working-directory(COMPONENT_DIR)]
 _build:
-    @if [ -d "{{ CMD_DIR }}" ]; then mkdir -p ./bin && CGO_ENABLED="{{ CGO_ENABLED }}" go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./bin/ ./...; else echo "No cmd directory found for {{ SERVICE_NAME }}, skipping build"; fi
+    @if [ -d "{{ CMD_DIR }}" ]; then mkdir -p ./bin && CGO_ENABLED="{{ BUILD_CGO_ENABLED }}" go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./bin/ ./...; else echo "No cmd directory found for {{ SERVICE_NAME }}, skipping build"; fi
 
 [windows]
 [working-directory(COMPONENT_DIR)]
 _build:
-    @if (Test-Path -LiteralPath "{{ CMD_DIR }}" -PathType Container) { New-Item -ItemType Directory -Force -Path ./bin | Out-Null; $env:CGO_ENABLED = "{{ CGO_ENABLED }}"; go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./bin/ ./... } else { Write-Output "No cmd directory found for {{ SERVICE_NAME }}, skipping build" }
+    @if (Test-Path -LiteralPath "{{ CMD_DIR }}" -PathType Container) { New-Item -ItemType Directory -Force -Path ./bin | Out-Null; $env:CGO_ENABLED = "{{ BUILD_CGO_ENABLED }}"; go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./bin/ ./... } else { Write-Output "No cmd directory found for {{ SERVICE_NAME }}, skipping build" }
 
 build: gen _build
 

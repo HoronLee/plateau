@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/http"
 	"strings"
 
 	oidcv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
@@ -42,7 +41,7 @@ func NewServiceTokenMiddleware(config *oidcv1.OIDCClient, opts ...Option) (middl
 		}
 	}
 	timeout := cfg.GetHttpTimeout().AsDuration()
-	httpClient := resolveHTTPClient(o.httpClient, http.Client{Timeout: timeout})
+	httpClient := resolveHTTPClient(o.httpClient, timeout)
 
 	appCtx, cancel := context.WithCancel(context.Background())
 	tokenCtx := context.WithValue(appCtx, oauth2.HTTPClient, httpClient)

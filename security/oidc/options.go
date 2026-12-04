@@ -1,6 +1,11 @@
 package oidc
 
-import "net/http"
+import (
+	"net/http"
+	"time"
+
+	"github.com/Servora-Kit/plateau/security/internal/loopbackhttp"
+)
 
 // Option customizes RelyingParty or ServiceTokenMiddleware construction.
 type Option func(*options)
@@ -17,13 +22,13 @@ func WithHTTPClient(client *http.Client) Option {
 	}
 }
 
-func resolveHTTPClient(custom *http.Client, timeout http.Client) *http.Client {
+func resolveHTTPClient(custom *http.Client, timeout time.Duration) *http.Client {
 	if custom == nil {
-		return &timeout
+		return loopbackhttp.NewClient(timeout)
 	}
 	cloned := *custom
 	if cloned.Timeout <= 0 {
-		cloned.Timeout = timeout.Timeout
+		cloned.Timeout = timeout
 	}
 	return &cloned
 }

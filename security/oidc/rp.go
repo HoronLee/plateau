@@ -124,7 +124,7 @@ func NewRelyingParty(ctx context.Context, config *oidcv1.OIDCClient, opts ...Opt
 		}
 	}
 	timeout := cfg.GetHttpTimeout().AsDuration()
-	httpClient := resolveHTTPClient(o.httpClient, http.Client{Timeout: timeout})
+	httpClient := resolveHTTPClient(o.httpClient, timeout)
 
 	issuer := strings.TrimRight(issuerURL.String(), "/")
 	discCtx, cancel := context.WithTimeout(ctx, timeout)
