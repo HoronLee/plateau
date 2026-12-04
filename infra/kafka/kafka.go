@@ -239,10 +239,7 @@ type slogAdapter struct {
 }
 
 func (a slogAdapter) Level() kgo.LogLevel {
-	if !a.log.Enabled(context.Background(), slog.LevelDebug) {
-		return kgo.LogLevelInfo
-	}
-	return kgo.LogLevelDebug
+	return kgo.LogLevelInfo
 }
 
 func (a slogAdapter) Log(level kgo.LogLevel, msg string, keyvals ...any) {

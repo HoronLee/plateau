@@ -291,6 +291,13 @@ func TestWithSlogLoggerExplicitOption(t *testing.T) {
 	}
 }
 
+func TestSlogAdapterLevelFixedToInfo(t *testing.T) {
+	debugLogger := slog.New(slog.NewTextHandler(io.Discard, &slog.HandlerOptions{Level: slog.LevelDebug}))
+	if got := (slogAdapter{log: debugLogger}).Level(); got != kgo.LogLevelInfo {
+		t.Fatalf("Level() = %v, want %v", got, kgo.LogLevelInfo)
+	}
+}
+
 func startStubKafkaPingServer(t *testing.T) string {
 	t.Helper()
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
