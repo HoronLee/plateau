@@ -848,3 +848,28 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 29: Admin 租户管理模块与审计文案调整
+<!-- trellis-session: v=2 fp=8f6e83fd357a64be -->
+
+**Date**: 2026-12-04
+**Task**: Admin 租户管理模块与审计文案调整
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+实现 app/admin 租户管理 Proto 契约、后端 gRPC 编排与 8 个 MCP 工具、部署配置及 Vben Admin 租户巡检与冻结/解冻界面，同步将 AUDIT_CATEGORY_AUTHZ 中文文案调整为授权与权限。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `00f978c` | feat(admin): 定义租户管理 Proto 契约并生成全仓产物 |
+| `f9adc4c` | feat(admin): 实现租户管理后端编排、MCP 工具与部署配置 |
+| `c5afbe4` | feat(admin-web): 实现租户管理前端视图并调整审计分类文案 |
+
+### Status
+
+[OK] **Completed**
