@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/admin/backend.md", "reason": "核验 Admin 双层授权、503 错误隔离、MCP 工具注册与审计留痕"}
+{"file": ".trellis/spec/admin/frontend.md", "reason": "核验 Vben 前端权限守卫、503 会话保持、Tailwind ! 前缀与游标分页规范"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "核验新增 tenant.proto 的 authn/authz/audit/mcp/errors 注解合规性"}
+{"file": ".trellis/spec/service/backend/coding.md", "reason": "核验 Go 代码风格、避免冗余私有函数与过度判空"}
+{"file": ".trellis/spec/service/backend/testing.md", "reason": "核验后端单元与集成测试覆盖及真实依赖验证标准"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核验 Proto -> Go -> OpenAPI -> TS -> Vben 跨层契约与错误原因一致性"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "核验跨层/跨文件复用与重复逻辑清理"}
