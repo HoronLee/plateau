@@ -14,4 +14,7 @@ var (
 
 	// ErrInvalidUpdateMask rejects empty or disallowed field paths in UpdateUser.
 	ErrInvalidUpdateMask = errors.New("admin: update_mask contains unsupported or immutable fields")
+
+	// ErrInvalidFreezeReason rejects organization freeze reasons exceeding the allowed character limit.
+	ErrInvalidFreezeReason = errors.New("admin: freeze reason must be at most 500 characters")
 )

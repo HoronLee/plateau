@@ -265,6 +265,33 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 		cleanup()
 		return nil, nil, err
 	}
+	tenantRepo, err := data.NewTenantRepo(dataData)
+	if err != nil {
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	tenantUsecase, err := biz.NewTenantUsecase(tenantRepo)
+	if err != nil {
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	tenantService, err := service.NewTenantService(tenantUsecase)
+	if err != nil {
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
 	authenticator, cleanup6, err := jwt.NewDefault(jwtAuthnConfig)
 	if err != nil {
 		cleanup5()
@@ -274,7 +301,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 		cleanup()
 		return nil, nil, err
 	}
-	mcpServer, err := server.NewMCPServer(observability, app, jwtAuthnConfig, metrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, auditService, logger)
+	mcpServer, err := server.NewMCPServer(observability, app, jwtAuthnConfig, metrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, auditService, tenantService, logger)
 	if err != nil {
 		cleanup6()
 		cleanup5()
@@ -284,7 +311,7 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, userService, oAuthClientService, identityProviderService, auditService, mcpServer, logger)
+	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, userService, oAuthClientService, identityProviderService, auditService, tenantService, mcpServer, logger)
 	if err != nil {
 		cleanup6()
 		cleanup5()

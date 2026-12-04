@@ -21,6 +21,7 @@ import (
 	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
 	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
@@ -56,6 +57,7 @@ func mustNewTestMCPServer(
 	oauthClientSvc *service.OAuthClientService,
 	idpSvc *service.IdentityProviderService,
 	auditSvc *service.AuditService,
+	tenantSvc *service.TenantService,
 	logger *slog.Logger,
 ) *platmcp.Server {
 	t.Helper()
@@ -82,6 +84,7 @@ func mustNewTestMCPServer(
 		oauthClientSvc,
 		idpSvc,
 		auditSvc,
+		tenantSvc,
 		logger,
 	)
 	if err != nil {
@@ -176,6 +179,36 @@ func (stubAuditRepo) ListEvents(_ context.Context, req *auditv1.ListEventsReques
 }
 
 type stubSeedRepo struct{ biz.AdminSeedRepo }
+
+type stubTenantRepo struct{ biz.TenantRepo }
+
+func (stubTenantRepo) ListOrganizations(_ context.Context, _ *resourcemanagerv1.ListOrganizationsRequest) (*resourcemanagerv1.ListOrganizationsResponse, error) {
+	return &resourcemanagerv1.ListOrganizationsResponse{
+		Organizations: []*resourcemanagerv1.Organization{{
+			Name:           "organizations/org-1",
+			OrganizationId: "org-1",
+			State:          resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE,
+			Etag:           "etag-1",
+		}},
+	}, nil
+}
+
+func (stubTenantRepo) FreezeOrganization(_ context.Context, req *resourcemanagerv1.FreezeOrganizationRequest) (*resourcemanagerv1.Organization, error) {
+	return &resourcemanagerv1.Organization{
+		Name:         req.GetName(),
+		State:        resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_FROZEN,
+		FreezeReason: req.GetReason(),
+		Etag:         "etag-2",
+	}, nil
+}
+
+func (stubTenantRepo) UnfreezeOrganization(_ context.Context, req *resourcemanagerv1.UnfreezeOrganizationRequest) (*resourcemanagerv1.Organization, error) {
+	return &resourcemanagerv1.Organization{
+		Name:  req.GetName(),
+		State: resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE,
+		Etag:  "etag-3",
+	}, nil
+}
 
 type bearerTransport struct {
 	base  http.RoundTripper
@@ -340,9 +373,10 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		})
 	})
 
-	// 3. Host an OpenFGA server modeling two roles:
+	// 3. Host an OpenFGA server modeling three roles:
 	//    - usr_full_admin: all platform:default relations
 	//    - usr_auditor: only read_audit on platform:default
+	//    - usr_tenant_viewer: only view_tenants on platform:default
 	fgaGrants := map[string]map[string]bool{
 		"user:usr_full_admin": {
 			"access_admin":   true,
@@ -351,10 +385,16 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 			"manage_clients": true,
 			"manage_idps":    true,
 			"read_audit":     true,
+			"view_tenants":   true,
+			"manage_tenants": true,
 		},
 		"user:usr_auditor": {
 			"access_admin": true,
 			"read_audit":   true,
+		},
+		"user:usr_tenant_viewer": {
+			"access_admin": true,
+			"view_tenants": true,
 		},
 	}
 	fgaMux := http.NewServeMux()
@@ -454,9 +494,11 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	idpSvc, _ := service.NewIdentityProviderService(idpUC)
 	auditUC, _ := biz.NewAuditUsecase(stubAuditRepo{})
 	auditSvc, _ := service.NewAuditService(auditUC)
+	tenantUC, _ := biz.NewTenantUsecase(stubTenantRepo{})
+	tenantSvc, _ := service.NewTenantService(tenantUC)
 
 	recAuditor := &recordingAuditor{}
-	mcpSrv := mustNewTestMCPServer(t, identitySrv.URL, adminOrigin, nil, recAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
+	mcpSrv := mustNewTestMCPServer(t, identitySrv.URL, adminOrigin, nil, recAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, tenantSvc, logger)
 
 	kratosHTTP, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(10 * time.Second)}}},
@@ -472,6 +514,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		oauthClientSvc,
 		idpSvc,
 		auditSvc,
+		tenantSvc,
 		mcpSrv,
 		logger,
 	)
@@ -573,6 +616,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 
 	adminToken := acquireMCPToken("usr_full_admin")
 	auditorToken := acquireMCPToken("usr_auditor")
+	tenantViewerToken := acquireMCPToken("usr_tenant_viewer")
 
 	connectMCP := func(token string) *mcp.ClientSession {
 		c := mcp.NewClient(&mcp.Implementation{Name: "claude-code", Version: "1.0.0"}, nil)
@@ -591,18 +635,19 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 
 	adminSess := connectMCP(adminToken)
 	auditorSess := connectMCP(auditorToken)
+	tenantViewerSess := connectMCP(tenantViewerToken)
 
-	if gotInstr := adminSess.InitializeResult().Instructions; !strings.Contains(gotInstr, "lowerCamelCase") || !strings.Contains(gotInstr, "snake_case") {
+	if gotInstr := adminSess.InitializeResult().Instructions; !strings.Contains(gotInstr, "lowerCamelCase") || !strings.Contains(gotInstr, "snake_case") || !strings.Contains(gotInstr, "organizations/{organization}") {
 		t.Fatalf("MCP InitializeResult.Instructions = %q, want Admin calling conventions", gotInstr)
 	}
 
-	// 6. Role-filtered tools/list comparison: 32 tools for full admin vs 4 tools for read-only auditor.
+	// 6. Role-filtered tools/list comparison: 40 tools for full admin, 4 for auditor, 7 for tenant viewer.
 	adminTools, err := adminSess.ListTools(context.Background(), nil)
 	if err != nil {
 		t.Fatalf("adminSess.ListTools: %v", err)
 	}
-	if len(adminTools.Tools) != 32 {
-		t.Fatalf("full admin tool count = %d, want 32 (whoami + 12 user + 9 client + 7 idp + 3 audit)", len(adminTools.Tools))
+	if len(adminTools.Tools) != 40 {
+		t.Fatalf("full admin tool count = %d, want 40 (whoami + 12 user + 9 client + 7 idp + 3 audit + 8 tenant)", len(adminTools.Tools))
 	}
 
 	auditorTools, err := auditorSess.ListTools(context.Background(), nil)
@@ -617,6 +662,28 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	wantAuditorTools := []string{"admin_get_event", "admin_list_events", "admin_list_services", "whoami"}
 	if !slices.Equal(auditorToolNames, wantAuditorTools) {
 		t.Fatalf("auditor tools = %v, want %v", auditorToolNames, wantAuditorTools)
+	}
+
+	tenantViewerTools, err := tenantViewerSess.ListTools(context.Background(), nil)
+	if err != nil {
+		t.Fatalf("tenantViewerSess.ListTools: %v", err)
+	}
+	tenantViewerToolNames := make([]string, 0, len(tenantViewerTools.Tools))
+	for _, tl := range tenantViewerTools.Tools {
+		tenantViewerToolNames = append(tenantViewerToolNames, tl.Name)
+	}
+	slices.Sort(tenantViewerToolNames)
+	wantTenantViewerTools := []string{
+		"admin_get_organization",
+		"admin_get_project",
+		"admin_list_organization_members",
+		"admin_list_organizations",
+		"admin_list_project_members",
+		"admin_list_projects",
+		"whoami",
+	}
+	if !slices.Equal(tenantViewerToolNames, wantTenantViewerTools) {
+		t.Fatalf("tenant viewer tools = %v, want %v", tenantViewerToolNames, wantTenantViewerTools)
 	}
 
 	// 7. Read & write tools/call (including secret redaction in audit and one-time secret return).
@@ -682,6 +749,29 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		t.Fatalf("CallTool(admin_list_events) = %+v, %v", listAuditRes, err)
 	}
 
+	// Tenant read & freeze/unfreeze tools (empty reason is allowed).
+	listOrgsRes, err := tenantViewerSess.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "admin_list_organizations",
+		Arguments: map[string]any{},
+	})
+	if err != nil || listOrgsRes.IsError {
+		t.Fatalf("CallTool(admin_list_organizations) = %+v, %v", listOrgsRes, err)
+	}
+	freezeRes, err := adminSess.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "admin_freeze_organization",
+		Arguments: map[string]any{"name": "organizations/org-1", "etag": "etag-1"},
+	})
+	if err != nil || freezeRes.IsError {
+		t.Fatalf("CallTool(admin_freeze_organization empty reason) = %+v, %v", freezeRes, err)
+	}
+	unfreezeRes, err := adminSess.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "admin_unfreeze_organization",
+		Arguments: map[string]any{"name": "organizations/org-1", "etag": "etag-2"},
+	})
+	if err != nil || unfreezeRes.IsError {
+		t.Fatalf("CallTool(admin_unfreeze_organization) = %+v, %v", unfreezeRes, err)
+	}
+
 	// 8. Direct call to unauthorized tool returns IsError=true PERMISSION_DENIED and emits denied audit event.
 	deniedRes, err := auditorSess.CallTool(ctx, &mcp.CallToolParams{
 		Name:      "admin_delete_user",
@@ -694,9 +784,17 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		t.Fatalf("expected PERMISSION_DENIED tool error, got %+v", deniedRes)
 	}
 
-	// 9. Assert CloudEvents carry ExtClientID = cimdClientID and redact sensitive password fields.
+	deniedFreezeRes, err := tenantViewerSess.CallTool(ctx, &mcp.CallToolParams{
+		Name:      "admin_freeze_organization",
+		Arguments: map[string]any{"name": "organizations/org-1"},
+	})
+	if err != nil || !deniedFreezeRes.IsError || !strings.Contains(deniedFreezeRes.Content[0].(*mcp.TextContent).Text, "PERMISSION_DENIED") {
+		t.Fatalf("expected PERMISSION_DENIED for viewer freezing org, got %+v, %v", deniedFreezeRes, err)
+	}
+
+	// 9. Assert CloudEvents carry ExtClientID = cimdClientID, canonical resource metadata, and redact sensitive fields.
 	events := recAuditor.snapshot()
-	var sawCreateUser, sawDeniedDelete bool
+	var sawCreateUser, sawDeniedDelete, sawFreezeOrg, sawDeniedFreeze bool
 	for _, ev := range events {
 		ext := ev.Extensions()
 		switch ev.Subject() {
@@ -713,10 +811,22 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 			if ev.Type() != audit.AuthzDeniedEventType || ext[audit.ExtClientID] != cimdClientID || ext[audit.ExtActorID] != "usr_auditor" {
 				t.Fatalf("DeleteUser denied audit = type:%q ext:%+v", ev.Type(), ext)
 			}
+		case "/plateau.admin.v1.TenantService/FreezeOrganization":
+			if ev.Type() == audit.AuthzDeniedEventType {
+				sawDeniedFreeze = true
+				if ext[audit.ExtActorID] != "usr_tenant_viewer" {
+					t.Fatalf("FreezeOrganization denied audit actor = %v, want usr_tenant_viewer", ext[audit.ExtActorID])
+				}
+			} else {
+				sawFreezeOrg = true
+				if ext[audit.ExtClientID] != cimdClientID || ext[audit.ExtResourceType] != resourcemanagerv1.OrganizationResourceType || ext[audit.ExtResourceName] != "organizations/org-1" {
+					t.Fatalf("FreezeOrganization audit extensions = %+v", ext)
+				}
+			}
 		}
 	}
-	if !sawCreateUser || !sawDeniedDelete {
-		t.Fatalf("missing expected audit events: sawCreateUser=%v sawDeniedDelete=%v total=%d", sawCreateUser, sawDeniedDelete, len(events))
+	if !sawCreateUser || !sawDeniedDelete || !sawFreezeOrg || !sawDeniedFreeze {
+		t.Fatalf("missing expected audit events: sawCreateUser=%v sawDeniedDelete=%v sawFreezeOrg=%v sawDeniedFreeze=%v total=%d", sawCreateUser, sawDeniedDelete, sawFreezeOrg, sawDeniedFreeze, len(events))
 	}
 
 	// 10. Strict credential isolation:

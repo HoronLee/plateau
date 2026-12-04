@@ -22,6 +22,11 @@ data:
           - protocol: grpc
             endpoint: "${AUDIT_GRPC_ENDPOINT:127.0.0.1:10021}"
             timeout: 5s
+      - name: resourcemanager.service
+        endpoints:
+          - protocol: grpc
+            endpoint: "${RESOURCEMANAGER_GRPC_ENDPOINT:127.0.0.1:10041}"
+            timeout: 5s
 
 app:
   name: admin.service

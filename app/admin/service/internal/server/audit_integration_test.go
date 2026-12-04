@@ -471,6 +471,12 @@ func buildAuditEnabledAdminInstance(
 					{Protocol: "grpc", Endpoint: auditGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
 				},
 			},
+			{
+				Name: "resourcemanager.service",
+				Endpoints: []*corepb.Data_Client_Endpoint{
+					{Protocol: "grpc", Endpoint: "127.0.0.1:1", Timeout: durationpb.New(5 * time.Second)},
+				},
+			},
 		},
 	}
 
@@ -545,6 +551,10 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
+	tenantRepo, err := data.NewTenantRepo(d)
+	if err != nil {
+		t.Fatal(err)
+	}
 
 	seedRepo, err := data.NewAdminSeedRepo(d)
 	if err != nil {
@@ -594,6 +604,10 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
+	tenantUC, err := biz.NewTenantUsecase(tenantRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
 	seedInit, err := biz.NewSeedInitializer(&adminconf.Admin{
 		BootstrapAdminEmail: proto.String(adminBootstrapEml),
 	}, identityRepo, seedRepo, logger)
@@ -628,7 +642,11 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	mcpSrv := mustNewTestMCPServer(t, iamOrigin, adminOrigin, obsCfg, realAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
+	tenantSvc, err := service.NewTenantService(tenantUC)
+	if err != nil {
+		t.Fatal(err)
+	}
+	mcpSrv := mustNewTestMCPServer(t, iamOrigin, adminOrigin, obsCfg, realAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, tenantSvc, logger)
 
 	httpServer, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
@@ -644,6 +662,7 @@ func buildAuditEnabledAdminInstance(
 		oauthClientSvc,
 		idpSvc,
 		auditSvc,
+		tenantSvc,
 		mcpSrv,
 		logger,
 	)

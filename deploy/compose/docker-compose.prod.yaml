@@ -143,6 +143,8 @@ services:
         condition: service_healthy
       audit-service:
         condition: service_healthy
+      resourcemanager-service:
+        condition: service_healthy
       openfga-setup:
         condition: service_completed_successfully
     environment:
@@ -159,6 +161,7 @@ services:
       ADMIN_DATABASE_SOURCE: "${ADMIN_DATABASE_SOURCE:?ADMIN_DATABASE_SOURCE is required}"
       IDENTITY_GRPC_ENDPOINT: "${IDENTITY_GRPC_ENDPOINT:-discovery:///identity.service}"
       AUDIT_GRPC_ENDPOINT: "${AUDIT_GRPC_ENDPOINT:-discovery:///audit.service}"
+      RESOURCEMANAGER_GRPC_ENDPOINT: "${RESOURCEMANAGER_GRPC_ENDPOINT:-discovery:///resourcemanager.service}"
     healthcheck:
       test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10010/readyz >/dev/null 2>&1 || exit 1"]
       interval: 10s

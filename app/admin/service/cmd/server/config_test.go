@@ -97,8 +97,8 @@ func TestDevelopmentConfigScan(t *testing.T) {
 				t.Fatalf("JwtAuthnConfig did not load: %+v", jwtAuthnCfg)
 			}
 			services := bc.GetData().GetClient().GetServices()
-			if len(services) < 2 || services[0].GetName() != "identity.service" || services[1].GetName() != "audit.service" {
-				t.Fatalf("expected identity.service and audit.service in data.client.services, got %+v", services)
+			if len(services) < 3 || services[0].GetName() != "identity.service" || services[1].GetName() != "audit.service" || services[2].GetName() != "resourcemanager.service" {
+				t.Fatalf("expected identity.service, audit.service, and resourcemanager.service in data.client.services, got %+v", services)
 			}
 		})
 	}

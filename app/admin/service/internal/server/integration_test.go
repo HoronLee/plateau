@@ -537,6 +537,16 @@ func buildAdminInstance(
 					},
 				},
 			},
+			{
+				Name: "resourcemanager.service",
+				Endpoints: []*corepb.Data_Client_Endpoint{
+					{
+						Protocol: "grpc",
+						Endpoint: "127.0.0.1:1",
+						Timeout:  durationpb.New(5 * time.Second),
+					},
+				},
+			},
 		},
 	}
 
@@ -611,6 +621,10 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
+	tenantRepo, err := data.NewTenantRepo(d)
+	if err != nil {
+		t.Fatal(err)
+	}
 	seedRepo, err := data.NewAdminSeedRepo(d)
 	if err != nil {
 		t.Fatal(err)
@@ -636,6 +650,10 @@ func buildAdminInstance(
 		t.Fatal(err)
 	}
 	auditUC, err := biz.NewAuditUsecase(auditRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+	tenantUC, err := biz.NewTenantUsecase(tenantRepo)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -673,8 +691,12 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
+	tenantSvc, err := service.NewTenantService(tenantUC)
+	if err != nil {
+		t.Fatal(err)
+	}
 	auditor := audit.Noop()
-	mcpSrv := mustNewTestMCPServer(t, identityOrigin, adminOrigin, nil, auditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
+	mcpSrv := mustNewTestMCPServer(t, identityOrigin, adminOrigin, nil, auditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, tenantSvc, logger)
 
 	httpServer, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
@@ -690,6 +712,7 @@ func buildAdminInstance(
 		oauthClientSvc,
 		idpSvc,
 		auditSvc,
+		tenantSvc,
 		mcpSrv,
 		logger,
 	)
@@ -1079,7 +1102,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if adminUserID == "" || sessionPayload.GetUser().GetName() != "users/"+adminUserID || sessionPayload.GetUser().GetEmail() != adminBootstrapEml || !sessionPayload.GetUser().GetEmailVerified() {
 		t.Fatalf("unexpected GetSession user: %+v", sessionPayload.GetUser())
 	}
-	wantPerms := []string{"access_admin", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit"}
+	wantPerms := []string{"access_admin", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit", "view_tenants", "manage_tenants"}
 	if !slices.Equal(sessionPayload.GetPermissions(), wantPerms) {
 		t.Fatalf("GetSession permissions = %v, want %v", sessionPayload.GetPermissions(), wantPerms)
 	}

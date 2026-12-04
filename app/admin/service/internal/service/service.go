@@ -4,4 +4,4 @@ package service
 import "github.com/google/wire"
 
 // ProviderSet provides Admin transport-facing service adapters.
-var ProviderSet = wire.NewSet(NewAuthService, NewUserService, NewOAuthClientService, NewIdentityProviderService, NewAuditService)
+var ProviderSet = wire.NewSet(NewAuthService, NewUserService, NewOAuthClientService, NewIdentityProviderService, NewAuditService, NewTenantService)

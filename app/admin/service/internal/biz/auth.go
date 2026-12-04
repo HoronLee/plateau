@@ -21,6 +21,8 @@ const (
 	PermManageClients = "manage_clients"
 	PermManageIdps    = "manage_idps"
 	PermReadAudit     = "read_audit"
+	PermViewTenants   = "view_tenants"
+	PermManageTenants = "manage_tenants"
 )
 
 var adminPermissionOrder = []string{
@@ -30,6 +32,8 @@ var adminPermissionOrder = []string{
 	PermManageClients,
 	PermManageIdps,
 	PermReadAudit,
+	PermViewTenants,
+	PermManageTenants,
 }
 
 // AuthUsecase evaluates real-time OpenFGA permissions for Admin BFF sessions.

@@ -36,6 +36,7 @@ func NewHTTPServer(
 	oauthClientSvc *service.OAuthClientService,
 	idpSvc *service.IdentityProviderService,
 	auditSvc *service.AuditService,
+	tenantSvc *service.TenantService,
 	mcpSrv *platmcp.Server,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
@@ -65,6 +66,7 @@ func NewHTTPServer(
 			adminv1.RegisterOAuthClientServiceHTTPServer(s, oauthClientSvc)
 			adminv1.RegisterIdentityProviderServiceHTTPServer(s, idpSvc)
 			adminv1.RegisterAuditServiceHTTPServer(s, auditSvc)
+			adminv1.RegisterTenantServiceHTTPServer(s, tenantSvc)
 			platmcp.RegisterHTTPServer(s, mcpSrv)
 		}),
 	)

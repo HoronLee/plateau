@@ -112,6 +112,8 @@ processes:
         condition: process_healthy
       audit-service:
         condition: process_healthy
+      resourcemanager-service:
+        condition: process_healthy
     shutdown:
       signal: 15
       timeout_seconds: 10
