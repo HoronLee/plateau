@@ -93,13 +93,19 @@ build: gen _build
 [unix]
 [working-directory(COMPONENT_DIR)]
 run:
-    @mkdir -p ./tmp && go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./tmp/server ./cmd/server && exec ./tmp/server -conf "{{ CONF }}"
+    @mkdir -p ./tmp && go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./tmp/server ./cmd/server && { CA_BUNDLE="{{ join(ROOT_DIR, "manifests/traefik/certs/ca-bundle.crt") }}"; if [ -z "${SSL_CERT_FILE:-}" ] && [ -s "$CA_BUNDLE" ]; then export SSL_CERT_FILE="$CA_BUNDLE"; fi; exec ./tmp/server -conf "{{ CONF }}"; }
 
 [windows]
 [working-directory(COMPONENT_DIR)]
 run:
     @New-Item -ItemType Directory -Force -Path ./tmp | Out-Null; go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./tmp/server.exe ./cmd/server; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & ./tmp/server.exe -conf "{{ CONF }}"
 
+[unix]
+[working-directory(COMPONENT_DIR)]
+dev:
+    @CA_BUNDLE="{{ join(ROOT_DIR, "manifests/traefik/certs/ca-bundle.crt") }}"; if [ -z "${SSL_CERT_FILE:-}" ] && [ -s "$CA_BUNDLE" ]; then export SSL_CERT_FILE="$CA_BUNDLE"; fi; exec air
+
+[windows]
 [working-directory(COMPONENT_DIR)]
 dev:
     @air

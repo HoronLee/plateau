@@ -51,6 +51,49 @@ ca_crt="${cert_dir}/root_ca.crt"
 ca_key="${cert_dir}/root_ca.key"
 leaf_crt="${cert_dir}/local-dev.crt"
 leaf_key="${cert_dir}/local-dev.key"
+ca_bundle="${cert_dir}/ca-bundle.crt"
+
+find_system_ca_bundle() {
+  local candidate
+  for candidate in \
+    /etc/ssl/certs/ca-certificates.crt \
+    /etc/pki/tls/certs/ca-bundle.crt \
+    /etc/ssl/ca-bundle.pem \
+    /etc/ssl/cert.pem; do
+    if [[ -r "$candidate" && -s "$candidate" ]]; then
+      printf '%s\n' "$candidate"
+      return 0
+    fi
+  done
+  return 1
+}
+
+sync_ca_bundle() {
+  if [[ "$(uname -s)" != "Linux" ]]; then
+    rm -f -- "$ca_bundle"
+    return 0
+  fi
+
+  local sys_bundle
+  if ! sys_bundle="$(find_system_ca_bundle)"; then
+    rm -f -- "$ca_bundle"
+    return 0
+  fi
+
+  if step certificate verify "$leaf_crt" --roots "$sys_bundle" --host "id.plateau.localhost" >/dev/null 2>&1; then
+    rm -f -- "$ca_bundle"
+    return 0
+  fi
+
+  local tmp_bundle="${ca_bundle}.tmp.$$"
+  {
+    cat "$sys_bundle"
+    printf '\n'
+    cat "$ca_crt"
+  } > "$tmp_bundle"
+  chmod 0644 "$tmp_bundle"
+  mv -f -- "$tmp_bundle" "$ca_bundle"
+}
 
 generate_certs() {
   mkdir -p "$cert_dir"
@@ -94,6 +137,8 @@ generate_certs() {
     chmod 0644 "$leaf_crt"
     chmod 0600 "$leaf_key"
   fi
+
+  sync_ca_bundle
 }
 
 install_ca() {
@@ -106,17 +151,19 @@ install_ca() {
       fi
       ;;
     Linux)
-      if command -v openssl >/dev/null 2>&1 && openssl verify "$leaf_crt" >/dev/null 2>&1; then
+      local sys_bundle=""
+      if sys_bundle="$(find_system_ca_bundle)" && step certificate verify "$leaf_crt" --roots "$sys_bundle" --host "id.plateau.localhost" >/dev/null 2>&1; then
         echo "Plateau Local Dev Root CA is already trusted by system CA bundle."
         return 0
       fi
       if [[ -d /nix/store && ! -w /etc/ssl/certs ]]; then
-        echo "NixOS detected (read-only /etc/ssl/certs): add ${ca_crt} to security.pki.certificateFiles or export SSL_CERT_FILE=${ca_crt}." >&2
+        echo "NixOS detected (read-only /etc/ssl/certs): generated merged CA bundle at ${ca_bundle} for local service runs." >&2
         return 0
       fi
       ;;
   esac
   step certificate install "$ca_crt"
+  sync_ca_bundle
 }
 
 remove_ca() {
@@ -129,7 +176,7 @@ remove_ca() {
   else
     echo "No local Root CA found at ${ca_crt}; skipping OS trust store uninstall."
   fi
-  rm -f -- "$ca_crt" "$ca_key" "$leaf_crt" "$leaf_key"
+  rm -f -- "$ca_crt" "$ca_key" "$leaf_crt" "$leaf_key" "$ca_bundle"
 }
 
 case "$command_name" in
