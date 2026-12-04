@@ -69,7 +69,7 @@ func (h headerMap) Keys() []string {
 func (h headerMap) Values(key string) []string { return h[http.CanonicalHeaderKey(key)] }
 
 func (t *fakeClientTransport) Kind() transport.Kind            { return transport.KindGRPC }
-func (t *fakeClientTransport) Endpoint() string                { return "127.0.0.1:10001" }
+func (t *fakeClientTransport) Endpoint() string                { return "127.0.0.1:20001" }
 func (t *fakeClientTransport) Operation() string               { return "/plateau.identity.v1.UserService/ListUsers" }
 func (t *fakeClientTransport) RequestHeader() transport.Header { return t.header }
 func (t *fakeClientTransport) ReplyHeader() transport.Header   { return t.header }
@@ -279,7 +279,7 @@ func TestRelyingPartyHandshakePKCENonceAndOpenRedirect(t *testing.T) {
 		Issuer:       new(op.server.URL),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
-		RedirectUri:  "http://localhost:10012/v1/admin/auth/callback",
+		RedirectUri:  "http://localhost:20022/v1/admin/auth/callback",
 		CookieSecret: testCookieSecret,
 		HandshakeTtl: durationpb.New(45 * time.Minute),
 	})
@@ -449,7 +449,7 @@ func TestCompleteLoginUserAndProfileExtraction(t *testing.T) {
 		Issuer:       new(op.server.URL),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
-		RedirectUri:  "http://localhost:10012/v1/admin/auth/callback",
+		RedirectUri:  "http://localhost:20022/v1/admin/auth/callback",
 		CookieSecret: testCookieSecret,
 		Scopes:       []string{oidc.ScopeOpenID},
 	})
@@ -483,7 +483,7 @@ func TestCompleteLoginUserAndProfileExtraction(t *testing.T) {
 		Issuer:       new(op.server.URL),
 		ClientId:     new("admin"),
 		ClientSecret: new(testClientSecret),
-		RedirectUri:  "http://localhost:10012/v1/admin/auth/callback",
+		RedirectUri:  "http://localhost:20022/v1/admin/auth/callback",
 		CookieSecret: testCookieSecret,
 	})
 	if err != nil {

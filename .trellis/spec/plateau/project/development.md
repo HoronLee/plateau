@@ -6,7 +6,7 @@
 
 每个应用保留 10 个端口：+0 HTTP、+1 gRPC、+2 Web，其余预留。新增应用使用已登记的空闲段，不重排已有编号；具体分配以[项目约定](../../../../AGENTS.md)为准，不在规范重复业务端口表。
 
-原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地默认通过 Traefik（`:8443` HTTPS，`:8080` 跳转）暴露 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443`、`https://blog.plateau.localhost:8443` 与 `https://rm.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口保持 `10000–10049` 不变；公开入口变更须同步 origin、Web 端口和网关/后端代理地址。
+原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地默认通过 Traefik（`:8443` HTTPS，`:8080` 跳转）暴露 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443`、`https://blog.plateau.localhost:8443` 与 `https://rm.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关/后端代理地址。
 
 ## 跨仓联调
 

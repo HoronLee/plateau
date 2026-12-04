@@ -29,10 +29,10 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
-              containerPort: 10002
+              containerPort: 20002
           env:
             - name: PORT
-              value: "10002"
+              value: "20002"
             - name: HOSTNAME
               value: "0.0.0.0"
           volumeMounts:
@@ -83,5 +83,5 @@ spec:
     app.kubernetes.io/name: identity-web
   ports:
     - name: http
-      port: 10002
+      port: 20002
       targetPort: http

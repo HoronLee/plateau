@@ -30,9 +30,9 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
-              containerPort: 10000
+              containerPort: 20000
             - name: grpc
-              containerPort: 10001
+              containerPort: 20001
           envFrom:
             - configMapRef:
                 name: plateau-env
@@ -92,8 +92,8 @@ spec:
     app.kubernetes.io/name: identity-service
   ports:
     - name: http
-      port: 10000
+      port: 20000
       targetPort: http
     - name: grpc
-      port: 10001
+      port: 20001
       targetPort: grpc

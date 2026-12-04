@@ -3,11 +3,11 @@ server:
     api_docs:
       enable: "${API_DOCS_ENABLE:true}"
     listen:
-      addr: "0.0.0.0:10000"
+      addr: "0.0.0.0:20000"
       timeout: 30s
   grpc:
     listen:
-      addr: "0.0.0.0:10001"
+      addr: "0.0.0.0:20001"
       timeout: 30s
 
 data:
@@ -53,4 +53,4 @@ registry:
       - "traefik.http.routers.identity-api.rule=Host(`${IDENTITY_TRAEFIK_HOST:id.plateau.local}`) && (PathPrefix(`/v1/`) || PathPrefix(`/cap/`) || PathPrefix(`/.well-known/`) || Path(`/keys`) || Path(`/authorize`) || PathPrefix(`/authorize/`) || PathPrefix(`/oauth/`) || Path(`/userinfo`) || Path(`/revoke`) || Path(`/end_session`) || Path(`/docs`) || PathPrefix(`/docs/`))"
       - "traefik.http.routers.identity-api.service=identity-api"
       - "traefik.http.services.identity-api.loadbalancer.passhostheader=true"
-      - "traefik.http.services.identity-api.loadbalancer.server.port=10000"
+      - "traefik.http.services.identity-api.loadbalancer.server.port=20000"

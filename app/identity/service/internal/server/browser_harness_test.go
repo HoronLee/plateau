@@ -15,7 +15,7 @@ func TestBrowserHarness(t *testing.T) {
 		t.Skip("manual browser harness")
 	}
 	f := newServerFixture(t)
-	listener, err := net.Listen("tcp", "127.0.0.1:10000")
+	listener, err := net.Listen("tcp", "127.0.0.1:20000")
 	check(t, err)
 	done := make(chan struct{}, 1)
 	mux := http.NewServeMux()
@@ -30,7 +30,7 @@ func TestBrowserHarness(t *testing.T) {
 	host := &http.Server{Handler: mux, ReadHeaderTimeout: 5 * time.Second}
 	t.Cleanup(func() { _ = host.Close() })
 	go func() { _ = host.Serve(listener) }()
-	t.Log("Identity browser harness ready at http://127.0.0.1:10000; fixture login alice@example.com")
+	t.Log("Identity browser harness ready at http://127.0.0.1:20000; fixture login alice@example.com")
 	select {
 	case <-done:
 	case <-time.After(10 * time.Minute):

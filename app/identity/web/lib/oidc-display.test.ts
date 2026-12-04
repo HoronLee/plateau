@@ -16,8 +16,8 @@ test("normalizeHttpImageUrl accepts http/https URLs and rejects unsafe schemes",
     "https://cdn.example.com/logo.png"
   )
   assert.equal(
-    normalizeHttpImageUrl("http://localhost:10012/icon.svg"),
-    "http://localhost:10012/icon.svg"
+    normalizeHttpImageUrl("http://localhost:20022/icon.svg"),
+    "http://localhost:20022/icon.svg"
   )
   assert.equal(normalizeHttpImageUrl(""), null)
   assert.equal(normalizeHttpImageUrl("   "), null)

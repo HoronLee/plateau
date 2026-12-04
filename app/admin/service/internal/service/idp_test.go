@@ -301,7 +301,7 @@ func TestIdentityProviderServiceHTTPMiddlewareAuditAndSecretRedaction(t *testing
 	const (
 		createPlaintextSecret = "{{SECRET_0021idpcreatesecret}}"
 		updatePlaintextSecret = "{{SECRET_0022idprotatesecret}}"
-		adminOrigin           = "http://localhost:10012"
+		adminOrigin           = "http://localhost:20022"
 	)
 
 	// Verify audit.RedactClone clears nested IdentityProvider.client_secret to "" without mutating originals.

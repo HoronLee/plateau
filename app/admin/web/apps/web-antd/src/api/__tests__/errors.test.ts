@@ -107,7 +107,7 @@ describe('resolveAdminApiError', () => {
       httpError(
         503,
         AdminUserErrorReason.ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE,
-        'client_credentials secret=xyz failed against identity:10001',
+        'client_credentials secret=xyz failed against identity:20001',
       ),
     );
     expect(downstream).toMatchObject({

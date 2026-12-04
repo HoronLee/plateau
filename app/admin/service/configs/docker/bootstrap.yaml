@@ -3,7 +3,7 @@ server:
     api_docs:
       enable: "${API_DOCS_ENABLE:true}"
     listen:
-      addr: "0.0.0.0:10010"
+      addr: "0.0.0.0:20020"
       timeout: 30s
 
 data:
@@ -66,4 +66,4 @@ registry:
       - "traefik.http.routers.admin-api.rule=Host(`${ADMIN_TRAEFIK_HOST:admin.plateau.local}`) && (PathPrefix(`/v1/`) || Path(`/mcp`) || PathPrefix(`/.well-known/`) || Path(`/docs`) || PathPrefix(`/docs/`))"
       - "traefik.http.routers.admin-api.service=admin-api"
       - "traefik.http.services.admin-api.loadbalancer.passhostheader=true"
-      - "traefik.http.services.admin-api.loadbalancer.server.port=10010"
+      - "traefik.http.services.admin-api.loadbalancer.server.port=20020"

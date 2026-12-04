@@ -24,77 +24,77 @@ spec:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /cap/
             pathType: Prefix
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /.well-known/
             pathType: Prefix
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /keys
             pathType: Exact
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /authorize
             pathType: Prefix
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /oauth/
             pathType: Prefix
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /userinfo
             pathType: Exact
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /revoke
             pathType: Exact
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /end_session
             pathType: Exact
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /docs
             pathType: Prefix
             backend:
               service:
                 name: identity-service
                 port:
-                  number: 10000
+                  number: 20000
           - path: /
             pathType: Prefix
             backend:
               service:
                 name: identity-web
                 port:
-                  number: 10002
+                  number: 20002
     - host: admin.example.com
       http:
         paths:
@@ -104,28 +104,28 @@ spec:
               service:
                 name: admin-service
                 port:
-                  number: 10010
+                  number: 20020
           - path: /mcp
             pathType: Exact
             backend:
               service:
                 name: admin-service
                 port:
-                  number: 10010
+                  number: 20020
           - path: /.well-known/
             pathType: Prefix
             backend:
               service:
                 name: admin-service
                 port:
-                  number: 10010
+                  number: 20020
           - path: /docs
             pathType: Prefix
             backend:
               service:
                 name: admin-service
                 port:
-                  number: 10010
+                  number: 20020
           - path: /
             pathType: Prefix
             backend:
@@ -142,21 +142,21 @@ spec:
               service:
                 name: blog-service
                 port:
-                  number: 10030
+                  number: 20990
           - path: /docs
             pathType: Prefix
             backend:
               service:
                 name: blog-service
                 port:
-                  number: 10030
+                  number: 20990
           - path: /
             pathType: Prefix
             backend:
               service:
                 name: blog-web
                 port:
-                  number: 10032
+                  number: 20992
     - host: rm.example.com
       http:
         paths:
@@ -166,14 +166,14 @@ spec:
               service:
                 name: resourcemanager-service
                 port:
-                  number: 10040
+                  number: 20030
           - path: /docs
             pathType: Prefix
             backend:
               service:
                 name: resourcemanager-service
                 port:
-                  number: 10040
+                  number: 20030
   # tls:
   #   - hosts:
   #       - id.example.com

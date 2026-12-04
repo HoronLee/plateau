@@ -17,7 +17,7 @@ import (
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )
 
-// NewHTTPServer constructs the ResourceManager HTTP server (:10040) protected by Human Bearer JWT AuthN.
+// NewHTTPServer constructs the ResourceManager HTTP server (:20030) protected by Human Bearer JWT AuthN.
 func NewHTTPServer(
 	c *corepb.Server,
 	obs *corepb.Observability,

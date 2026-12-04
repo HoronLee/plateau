@@ -47,7 +47,7 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: '{{ env "IDENTITY_WEB_UPSTREAM" | default "http://identity-web:10002" }}'
+          - url: '{{ env "IDENTITY_WEB_UPSTREAM" | default "http://identity-web:20002" }}'
 
     admin-web:
       loadBalancer:
@@ -59,7 +59,7 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: '{{ env "BLOG_WEB_UPSTREAM" | default "http://blog-web:10032" }}'
+          - url: '{{ env "BLOG_WEB_UPSTREAM" | default "http://blog-web:20992" }}'
 
     s3:
       loadBalancer:

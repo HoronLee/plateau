@@ -3,7 +3,7 @@ import type { NextConfig } from "next"
 
 const workspaceRoot = path.join(__dirname, "../../../..")
 const identityBackendOrigin = (
-  process.env.IDENTITY_BACKEND_ORIGIN ?? "http://127.0.0.1:10000"
+  process.env.IDENTITY_BACKEND_ORIGIN ?? "http://127.0.0.1:20000"
 ).replace(/\/+$/u, "")
 const development = process.env.NODE_ENV !== "production"
 const contentSecurityPolicy = [

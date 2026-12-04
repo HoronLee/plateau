@@ -46,7 +46,7 @@ processes:
       http_get:
         host: 127.0.0.1
         scheme: http
-        port: 10000
+        port: 20000
         path: /readyz
       initial_delay_seconds: 2
       period_seconds: 2
@@ -71,7 +71,7 @@ processes:
       http_get:
         host: 127.0.0.1
         scheme: http
-        port: 10020
+        port: 20010
         path: /readyz
       initial_delay_seconds: 2
       period_seconds: 2
@@ -96,7 +96,7 @@ processes:
       http_get:
         host: 127.0.0.1
         scheme: http
-        port: 10002
+        port: 20002
         path: /api/healthz
       initial_delay_seconds: 2
       period_seconds: 2
@@ -125,7 +125,7 @@ processes:
       http_get:
         host: 127.0.0.1
         scheme: http
-        port: 10010
+        port: 20020
         path: /readyz
       initial_delay_seconds: 2
       period_seconds: 2
@@ -150,7 +150,7 @@ processes:
       http_get:
         host: 127.0.0.1
         scheme: http
-        port: 10012
+        port: 20022
         path: /
       initial_delay_seconds: 2
       period_seconds: 2
@@ -177,7 +177,7 @@ processes:
       http_get:
         host: 127.0.0.1
         scheme: http
-        port: 10030
+        port: 20990
         path: /readyz
       initial_delay_seconds: 2
       period_seconds: 2
@@ -202,7 +202,7 @@ processes:
       http_get:
         host: 127.0.0.1
         scheme: http
-        port: 10032
+        port: 20992
         path: /api/healthz
       initial_delay_seconds: 2
       period_seconds: 2
@@ -229,7 +229,7 @@ processes:
       http_get:
         host: 127.0.0.1
         scheme: http
-        port: 10040
+        port: 20030
         path: /readyz
       initial_delay_seconds: 2
       period_seconds: 2

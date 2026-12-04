@@ -506,7 +506,7 @@ type fakeGRPCTransport struct {
 }
 
 func (f *fakeGRPCTransport) Kind() transport.Kind            { return transport.KindGRPC }
-func (f *fakeGRPCTransport) Endpoint() string                { return "grpc://127.0.0.1:10001" }
+func (f *fakeGRPCTransport) Endpoint() string                { return "grpc://127.0.0.1:20001" }
 func (f *fakeGRPCTransport) Operation() string               { return f.operation }
 func (f *fakeGRPCTransport) RequestHeader() transport.Header { return f.headers }
 func (f *fakeGRPCTransport) ReplyHeader() transport.Header   { return mapHeader{} }
@@ -519,7 +519,7 @@ type fakeHTTPTransport struct {
 var _ khttp.Transporter = (*fakeHTTPTransport)(nil)
 
 func (f *fakeHTTPTransport) Kind() transport.Kind            { return transport.KindHTTP }
-func (f *fakeHTTPTransport) Endpoint() string                { return "http://127.0.0.1:10010" }
+func (f *fakeHTTPTransport) Endpoint() string                { return "http://127.0.0.1:20020" }
 func (f *fakeHTTPTransport) Operation() string               { return f.operation }
 func (f *fakeHTTPTransport) RequestHeader() transport.Header { return httpHeaderWrap{f.req.Header} }
 func (f *fakeHTTPTransport) ReplyHeader() transport.Header   { return mapHeader{} }

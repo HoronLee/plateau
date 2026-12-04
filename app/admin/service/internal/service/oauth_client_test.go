@@ -333,7 +333,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	const (
 		initialPlaintextSecret = "{{SECRET_0011initialclientsecret}}"
 		rotatedPlaintextSecret = "{{SECRET_0012rotatedclientsecret}}"
-		adminOrigin            = "http://localhost:10012"
+		adminOrigin            = "http://localhost:20022"
 	)
 
 	// Verify protoc-gen-redact / audit.RedactClone clears both one-time secret fields without mutating originals.

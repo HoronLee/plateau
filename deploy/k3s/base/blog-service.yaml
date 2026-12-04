@@ -29,9 +29,9 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
-              containerPort: 10030
+              containerPort: 20990
             - name: grpc
-              containerPort: 10031
+              containerPort: 20991
           envFrom:
             - configMapRef:
                 name: plateau-env
@@ -84,8 +84,8 @@ spec:
     app.kubernetes.io/name: blog-service
   ports:
     - name: http
-      port: 10030
+      port: 20990
       targetPort: http
     - name: grpc
-      port: 10031
+      port: 20991
       targetPort: grpc

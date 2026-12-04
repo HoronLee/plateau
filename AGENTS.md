@@ -4,17 +4,17 @@
 
 ## 本地端口
 
-- 从 `10000` 起，每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留；Identity、Admin、Audit、Blog、ResourceManager 依次使用前五个段。新增服务从 `10050` 起按 10 端口段顺序登记，不重排已有编号。
+- 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager，新增平台核心服务从 `20040` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
 - 此约定用于本地监听和 Docker 宿主机映射；容器内部端口、共享中间件端口和生产公开端口不受影响。同一应用的原生运行与容器映射不可同时占用相同端口。
-- 本地全栈开发默认经 Docker Traefik（`:8443` HTTPS，`:8080` 自动跳转，由 `smallstep/cli` 签发本地证书）使用 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443`、`https://blog.plateau.localhost:8443` 与 `https://rm.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `10000–10049` 不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
+- 本地全栈开发默认经 Docker Traefik（`:8443` HTTPS，`:8080` 自动跳转，由 `smallstep/cli` 签发本地证书）使用 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443`、`https://blog.plateau.localhost:8443` 与 `https://rm.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
 
 | 应用 | 端口段 | HTTP | gRPC | Web |
 | --- | --- | --- | --- | --- |
-| Identity（Plateau Account Center） | 10000–10009 | 10000 | 10001 | 10002 |
-| Admin | 10010–10019 | 10010 | 10011（预留） | 10012 |
-| Audit | 10020–10029 | 10020（内部运维） | 10021 | 10022（预留） |
-| Blog | 10030–10039 | 10030 | 10031 | 10032 |
-| ResourceManager | 10040–10049 | 10040 | 10041 | 10042（预留） |
+| Identity（Plateau Account Center） | 20000–20009 | 20000 | 20001 | 20002 |
+| Audit | 20010–20019 | 20010（内部运维） | 20011 | 20012（预留） |
+| Admin | 20020–20029 | 20020 | 20021（预留） | 20022 |
+| ResourceManager | 20030–20039 | 20030 | 20031 | 20032（预留） |
+| Blog（倒排） | 20990–20999 | 20990 | 20991 | 20992 |
 
 ## 目录结构
 

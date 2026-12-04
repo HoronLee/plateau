@@ -46,19 +46,19 @@ http:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: '{{ env "IDENTITY_WEB_UPSTREAM" | default "http://host.docker.internal:10002" }}'
+          - url: '{{ env "IDENTITY_WEB_UPSTREAM" | default "http://host.docker.internal:20002" }}'
 
     admin-web:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: '{{ env "ADMIN_WEB_UPSTREAM" | default "http://host.docker.internal:10012" }}'
+          - url: '{{ env "ADMIN_WEB_UPSTREAM" | default "http://host.docker.internal:20022" }}'
 
     blog-web:
       loadBalancer:
         passHostHeader: true
         servers:
-          - url: '{{ env "BLOG_WEB_UPSTREAM" | default "http://host.docker.internal:10032" }}'
+          - url: '{{ env "BLOG_WEB_UPSTREAM" | default "http://host.docker.internal:20992" }}'
 
     s3:
       loadBalancer:

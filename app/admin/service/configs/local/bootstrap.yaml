@@ -3,7 +3,7 @@ server:
     api_docs:
       enable: true
     listen:
-      addr: "0.0.0.0:10010"
+      addr: "0.0.0.0:20020"
       timeout: 30s
 
 data:
@@ -15,17 +15,17 @@ data:
       - name: identity.service
         endpoints:
           - protocol: grpc
-            endpoint: "${IDENTITY_GRPC_ENDPOINT:127.0.0.1:10001}"
+            endpoint: "${IDENTITY_GRPC_ENDPOINT:127.0.0.1:20001}"
             timeout: 5s
       - name: audit.service
         endpoints:
           - protocol: grpc
-            endpoint: "${AUDIT_GRPC_ENDPOINT:127.0.0.1:10021}"
+            endpoint: "${AUDIT_GRPC_ENDPOINT:127.0.0.1:20011}"
             timeout: 5s
       - name: resourcemanager.service
         endpoints:
           - protocol: grpc
-            endpoint: "${RESOURCEMANAGER_GRPC_ENDPOINT:127.0.0.1:10041}"
+            endpoint: "${RESOURCEMANAGER_GRPC_ENDPOINT:127.0.0.1:20031}"
             timeout: 5s
 
 app:
@@ -66,4 +66,4 @@ registry:
       - "traefik.http.routers.admin-api.rule=Host(`admin.plateau.localhost`) && (PathPrefix(`/v1/`) || Path(`/mcp`) || PathPrefix(`/.well-known/`) || Path(`/docs`) || PathPrefix(`/docs/`))"
       - "traefik.http.routers.admin-api.service=admin-api"
       - "traefik.http.services.admin-api.loadbalancer.passhostheader=true"
-      - "traefik.http.services.admin-api.loadbalancer.server.port=10010"
+      - "traefik.http.services.admin-api.loadbalancer.server.port=20020"

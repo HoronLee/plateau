@@ -20,10 +20,10 @@ data:
   BLOG_OIDC_REDIRECT_URI: "https://blog.example.com/v1/blog/auth/callback"
 
   # k3s 集群内原生 Service DNS 直连（不部署 Consul）
-  IDENTITY_GRPC_ENDPOINT: "identity-service:10001"
-  AUDIT_GRPC_ENDPOINT: "audit-service:10021"
-  RESOURCEMANAGER_GRPC_ENDPOINT: "resourcemanager-service:10041"
-  IDENTITY_JWKS_URI: "http://identity-service:10000/keys"
+  IDENTITY_GRPC_ENDPOINT: "identity-service:20001"
+  AUDIT_GRPC_ENDPOINT: "audit-service:20011"
+  RESOURCEMANAGER_GRPC_ENDPOINT: "resourcemanager-service:20031"
+  IDENTITY_JWKS_URI: "http://identity-service:20000/keys"
 
   # 初始管理员与 SMTP 非敏感配置
   IDENTITY_BOOTSTRAP_USER_EMAIL: "admin@example.com"

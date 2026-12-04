@@ -20,7 +20,7 @@ import (
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )
 
-// NewHTTPServer constructs the Blog HTTP server (:10030).
+// NewHTTPServer constructs the Blog HTTP server (:20990).
 func NewHTTPServer(
 	c *corepb.Server,
 	obs *corepb.Observability,

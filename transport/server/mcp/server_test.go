@@ -52,7 +52,7 @@ func TestServerProtectedResourceMetadataAndHostGuard(t *testing.T) {
 		platmcp.WithResourceMetadata(&oauthex.ProtectedResourceMetadata{
 			Resource:             resourceURL,
 			ResourceName:         "Plateau Test MCP",
-			AuthorizationServers: []string{"http://127.0.0.1:10000"},
+			AuthorizationServers: []string{"http://127.0.0.1:20000"},
 		}),
 		platmcp.WithBearerVerifier(func(_ context.Context, token string, _ *http.Request) (platmcp.BearerAuth, error) {
 			if token != "valid-token" {
@@ -93,7 +93,7 @@ func TestServerProtectedResourceMetadataAndHostGuard(t *testing.T) {
 	if err != nil {
 		t.Fatalf("GetProtectedResourceMetadata() error = %v", err)
 	}
-	if !slices.Equal(meta.AuthorizationServers, []string{"http://127.0.0.1:10000"}) {
+	if !slices.Equal(meta.AuthorizationServers, []string{"http://127.0.0.1:20000"}) {
 		t.Fatalf("AuthorizationServers = %v", meta.AuthorizationServers)
 	}
 
@@ -149,7 +149,7 @@ func TestServerWithAppAndJWTAuthnOptions(t *testing.T) {
 	httpSrv := httptest.NewServer(mux)
 	t.Cleanup(httpSrv.Close)
 
-	const issuer = "http://127.0.0.1:10000"
+	const issuer = "http://127.0.0.1:20000"
 	jwtCfg := &jwtconfpb.JwtAuthnConfig{
 		Issuer:   issuer,
 		Audience: httpSrv.URL + "/mcp",
@@ -284,7 +284,7 @@ func TestServerToolsListFilteringAndProtoToolExecution(t *testing.T) {
 		platmcp.WithoutRateLimit(),
 		platmcp.WithResourceMetadata(&oauthex.ProtectedResourceMetadata{
 			Resource:             httpSrv.URL + "/mcp",
-			AuthorizationServers: []string{"http://127.0.0.1:10000"},
+			AuthorizationServers: []string{"http://127.0.0.1:20000"},
 		}),
 		platmcp.WithBearerVerifier(func(_ context.Context, token string, _ *http.Request) (platmcp.BearerAuth, error) {
 			if token != "good-token" {

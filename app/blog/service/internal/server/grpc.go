@@ -15,7 +15,7 @@ import (
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
 )
 
-// NewGRPCServer constructs the Blog gRPC server (:10031).
+// NewGRPCServer constructs the Blog gRPC server (:20991).
 func NewGRPCServer(
 	c *corepb.Server,
 	obs *corepb.Observability,

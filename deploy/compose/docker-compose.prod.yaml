@@ -94,7 +94,7 @@ services:
     volumes:
       - identity-secrets:/run/secrets:ro
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10000/readyz >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:20000/readyz >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -117,13 +117,13 @@ services:
     environment:
       <<: *common-env
       IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
-      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:10000/keys}"
+      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:20000/keys}"
       CLICKHOUSE_ADDR: "${CLICKHOUSE_ADDR:-clickhouse:9000}"
       CLICKHOUSE_DB: "${CLICKHOUSE_DB:-audit}"
       CLICKHOUSE_USER: "${CLICKHOUSE_USER:-clickhouse}"
       CLICKHOUSE_PASSWORD: "${CLICKHOUSE_PASSWORD:?CLICKHOUSE_PASSWORD is required}"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10020/readyz >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:20010/readyz >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -152,7 +152,7 @@ services:
       ADMIN_TRAEFIK_HOST: "${ADMIN_TRAEFIK_HOST:-admin.plateau.local}"
       ADMIN_PUBLIC_ORIGIN: "${ADMIN_PUBLIC_ORIGIN:-https://admin.plateau.local}"
       IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
-      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:10000/keys}"
+      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:20000/keys}"
       ADMIN_MCP_RESOURCE_URI: "${ADMIN_MCP_RESOURCE_URI:-https://admin.plateau.local/mcp}"
       ADMIN_OIDC_REDIRECT_URI: "${ADMIN_OIDC_REDIRECT_URI:-https://admin.plateau.local/v1/admin/auth/callback}"
       IDENTITY_BOOTSTRAP_USER_EMAIL: "${IDENTITY_BOOTSTRAP_USER_EMAIL:-admin@plateau.local}"
@@ -163,7 +163,7 @@ services:
       AUDIT_GRPC_ENDPOINT: "${AUDIT_GRPC_ENDPOINT:-discovery:///audit.service}"
       RESOURCEMANAGER_GRPC_ENDPOINT: "${RESOURCEMANAGER_GRPC_ENDPOINT:-discovery:///resourcemanager.service}"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10010/readyz >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:20020/readyz >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -205,7 +205,7 @@ services:
       RUSTFS_ACCESS_KEY: "${RUSTFS_ACCESS_KEY:?RUSTFS_ACCESS_KEY is required}"
       RUSTFS_SECRET_KEY: "${RUSTFS_SECRET_KEY:?RUSTFS_SECRET_KEY is required}"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10030/readyz >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:20990/readyz >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -233,10 +233,10 @@ services:
       RESOURCEMANAGER_PUBLIC_ORIGIN: "${RESOURCEMANAGER_PUBLIC_ORIGIN:-https://rm.plateau.local}"
       RESOURCEMANAGER_AUDIENCE: "${RESOURCEMANAGER_AUDIENCE:-https://rm.plateau.local}"
       IDENTITY_PUBLIC_ORIGIN: "${IDENTITY_PUBLIC_ORIGIN:-https://id.plateau.local}"
-      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:10000/keys}"
+      IDENTITY_JWKS_URI: "${IDENTITY_JWKS_URI:-http://identity-service:20000/keys}"
       RESOURCEMANAGER_DATABASE_SOURCE: "${RESOURCEMANAGER_DATABASE_SOURCE:?RESOURCEMANAGER_DATABASE_SOURCE is required}"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10040/readyz >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:20030/readyz >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -250,18 +250,18 @@ services:
       args:
         APP: identity
         PACKAGE: "@plateau/identity-web"
-        PORT: "10002"
-        IDENTITY_BACKEND_ORIGIN: "http://identity-service:10000"
+        PORT: "20002"
+        IDENTITY_BACKEND_ORIGIN: "http://identity-service:20000"
         VERSION: "${IMAGE_TAG:-dev}"
     restart: unless-stopped
     depends_on:
       identity-service:
         condition: service_healthy
     environment:
-      PORT: "10002"
+      PORT: "20002"
       HOSTNAME: "0.0.0.0"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10002/api/healthz >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:20002/api/healthz >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -296,7 +296,7 @@ services:
       args:
         APP: blog
         PACKAGE: "@plateau/blog-web"
-        PORT: "10032"
+        PORT: "20992"
         VERSION: "${IMAGE_TAG:-dev}"
     restart: unless-stopped
     depends_on:
@@ -304,11 +304,11 @@ services:
         condition: service_healthy
     environment:
       NITRO_HOST: "0.0.0.0"
-      NITRO_PORT: "10032"
-      NUXT_INTERNAL_API_BASE: "http://blog-service:10030"
+      NITRO_PORT: "20992"
+      NUXT_INTERNAL_API_BASE: "http://blog-service:20990"
       NUXT_PUBLIC_SITE_ORIGIN: "${BLOG_PUBLIC_ORIGIN:-https://blog.plateau.local}"
     healthcheck:
-      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:10032/api/healthz >/dev/null 2>&1 || exit 1"]
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:20992/api/healthz >/dev/null 2>&1 || exit 1"]
       interval: 10s
       timeout: 3s
       retries: 10
@@ -324,9 +324,9 @@ services:
       ADMIN_TRAEFIK_HOST: "${ADMIN_TRAEFIK_HOST:-admin.plateau.local}"
       BLOG_TRAEFIK_HOST: "${BLOG_TRAEFIK_HOST:-blog.plateau.local}"
       S3_TRAEFIK_HOST: "${S3_TRAEFIK_HOST:-s3.plateau.local}"
-      IDENTITY_WEB_UPSTREAM: "${IDENTITY_WEB_UPSTREAM:-http://identity-web:10002}"
+      IDENTITY_WEB_UPSTREAM: "${IDENTITY_WEB_UPSTREAM:-http://identity-web:20002}"
       ADMIN_WEB_UPSTREAM: "${ADMIN_WEB_UPSTREAM:-http://admin-web:8080}"
-      BLOG_WEB_UPSTREAM: "${BLOG_WEB_UPSTREAM:-http://blog-web:10032}"
+      BLOG_WEB_UPSTREAM: "${BLOG_WEB_UPSTREAM:-http://blog-web:20992}"
       S3_UPSTREAM: "${S3_UPSTREAM:-http://rustfs:9000}"
     ports:
       - "${TRAEFIK_HTTP_PORT:-80}:80"

@@ -805,10 +805,10 @@ func sameStrings(left, right []string) bool {
 
 func TestLoopbackHostIssuerAndRedirectURI(t *testing.T) {
 	allowedIssuers := []string{
-		"http://localhost:10002",
+		"http://localhost:20002",
 		"http://LOCALHOST:8080",
-		"http://127.0.0.1:10000",
-		"http://[::1]:10000",
+		"http://127.0.0.1:20000",
+		"http://[::1]:20000",
 		"http://id.plateau.localhost:8080",
 		"http://ID.Plateau.LocalHost:8080/",
 		"https://id.example.com",
@@ -835,7 +835,7 @@ func TestLoopbackHostIssuerAndRedirectURI(t *testing.T) {
 	}
 
 	allowedRedirects := []string{
-		"http://localhost:10012/v1/admin/auth/callback",
+		"http://localhost:20022/v1/admin/auth/callback",
 		"http://admin.plateau.localhost:8080/v1/admin/auth/callback",
 		"https://admin.example.com/v1/admin/auth/callback",
 	}

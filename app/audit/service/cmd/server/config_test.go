@@ -26,11 +26,11 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = loaded.Close() })
 
-			if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:10020" {
-				t.Fatalf("http listen addr = %q, want 0.0.0.0:10020", got)
+			if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20010" {
+				t.Fatalf("http listen addr = %q, want 0.0.0.0:20010", got)
 			}
-			if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:10021" {
-				t.Fatalf("grpc listen addr = %q, want 0.0.0.0:10021", got)
+			if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20011" {
+				t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20011", got)
 			}
 			for _, tag := range bc.GetRegistry().GetConsul().GetTags() {
 				if strings.Contains(strings.ToLower(tag), "traefik") {

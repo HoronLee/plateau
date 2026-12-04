@@ -2,7 +2,7 @@
 
 分层遵循 [共享微服务规范](../service/backend/index.md)，领域归属见 [架构](architecture.md)。
 
-- **双传输无状态认证**：纯 OAuth Resource Server，不维护浏览器 Cookie 会话。HTTP（`:10040`）挂载 `jwt.ServerFor[jwt.HumanClaims]` + `audit.Server` + `openfga.Server`，同时提供 `/healthz`、`/readyz` 与内嵌 OpenAPI `/docs`；gRPC（`:10041`）挂载 `jwt.ServerFor[jwt.ServiceClaims]` + `audit.Server` + `openfga.Server`（面向 `admin` 及下游云业务服务）。
+- **双传输无状态认证**：纯 OAuth Resource Server，不维护浏览器 Cookie 会话。HTTP（`:20030`）挂载 `jwt.ServerFor[jwt.HumanClaims]` + `audit.Server` + `openfga.Server`，同时提供 `/healthz`、`/readyz` 与内嵌 OpenAPI `/docs`；gRPC（`:20031`）挂载 `jwt.ServerFor[jwt.ServiceClaims]` + `audit.Server` + `openfga.Server`（面向 `admin` 及下游云业务服务）。
 - **资源级与双主体鉴权**：路由中间件拦截未注解 RPC；实例级授权在 `biz` 统一经 `authorizeActor` 执行——人类主体检查 `organization` / `project` 关系（`can_inspect`、`can_manage`、`can_manage_members`、`can_delete`、`can_create_project`、`can_freeze`、`can_admin`），服务主体检查常量平台根 `platform:default` 上的 `service_read_resourcemanager` 或 `service_manage_tenants`；列表接口对人类主体先用 `authorizer.ListAllowed(..., "can_inspect", ...)` 收敛可见 ID 集合再交仓储分页过滤。
 - **持久化与 CRUD 契约**：`organizations` 与 `projects` 嵌入 `infra/entgo/mixin.SoftDeleteMixin{}` 并通过 `crud.ResourcePlan`、`crud/mapper.ResourceMapper` 与 `entcrud.ClearHelper` 实现 AIP-158 分页、AIP-160 确定性筛选/排序、FieldMask 局部更新与弱 `etag` 乐观锁；`slug` 仅在活跃资源范围内唯一，`Undelete` 前须校验目标 `slug` 未被新活跃资源占用。
 - **核心业务不变量**：

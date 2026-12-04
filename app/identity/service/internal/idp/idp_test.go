@@ -357,7 +357,7 @@ func TestHandshakeManagerSecureAndUnsecureOneTimeLifecycle(t *testing.T) {
 	}
 
 	// HTTP loopback uses unprefixed cookie name without Secure flag.
-	httpMgr, err := NewHandshakeManager(&identityconf.Identity{}, oidcCfg, &corepb.App{ExternalUrl: "http://127.0.0.1:10000"})
+	httpMgr, err := NewHandshakeManager(&identityconf.Identity{}, oidcCfg, &corepb.App{ExternalUrl: "http://127.0.0.1:20000"})
 	if err != nil || httpMgr.CookieName() != "identity_idp_hs" {
 		t.Fatalf("NewHandshakeManager(http) = (%v, %v)", httpMgr, err)
 	}
@@ -505,7 +505,7 @@ func TestOIDCGoogleGitHubAdaptersAndRegistryCacheEviction(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := newIdpTestMemRepo()
-	app := &corepb.App{ExternalUrl: "http://127.0.0.1:10000"}
+	app := &corepb.App{ExternalUrl: "http://127.0.0.1:20000"}
 	idpUC, err := biz.NewIdentityProviderUsecase(repo, aead, app)
 	if err != nil {
 		t.Fatal(err)
@@ -914,10 +914,10 @@ func TestHTTPHandlerSecurityBindingsCancellationAndAudit(t *testing.T) {
 	keyPath := newCryptoKeyFile(t)
 	identityCfg := &identityconf.Identity{}
 	oidcCfg := &identityconf.OIDC{
-		Issuer:        proto.String("http://127.0.0.1:10000"),
+		Issuer:        proto.String("http://127.0.0.1:20000"),
 		CryptoKeyPath: &keyPath,
 	}
-	app := &corepb.App{ExternalUrl: "http://127.0.0.1:10000"}
+	app := &corepb.App{ExternalUrl: "http://127.0.0.1:20000"}
 	aead, err := biz.NewSecretAEAD(oidcCfg)
 	if err != nil {
 		t.Fatal(err)
@@ -995,7 +995,7 @@ func TestHTTPHandlerSecurityBindingsCancellationAndAudit(t *testing.T) {
 	scsCookie = seedRec.Result().Cookies()[0]
 
 	doStart := func(query string, ck *http.Cookie) (*httptest.ResponseRecorder, *http.Cookie) {
-		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:10000/v1/identity/authn/idp/github/start?"+query, nil)
+		req := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:20000/v1/identity/authn/idp/github/start?"+query, nil)
 		if ck != nil {
 			req.AddCookie(ck)
 		}
@@ -1018,7 +1018,7 @@ func TestHTTPHandlerSecurityBindingsCancellationAndAudit(t *testing.T) {
 	upCancelURL, _ := url.Parse(startCancelRec.Header().Get("Location"))
 	cancelState := upCancelURL.Query().Get("state")
 
-	cbCancelReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:10000/v1/identity/authn/idp/github/callback?error=access_denied&state="+url.QueryEscape(cancelState), nil)
+	cbCancelReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:20000/v1/identity/authn/idp/github/callback?error=access_denied&state="+url.QueryEscape(cancelState), nil)
 	cbCancelReq.AddCookie(scsCookie)
 	cbCancelReq.AddCookie(hsCancelCk)
 	cbCancelRec := httptest.NewRecorder()
@@ -1030,7 +1030,7 @@ func TestHTTPHandlerSecurityBindingsCancellationAndAudit(t *testing.T) {
 	// 2. Cross-browser theft (valid handshake cookie without matching SCS AuthFlowOwnerKey) -> rejected!
 	startTheftRec, hsTheftCk := doStart("flow="+flowID, scsCookie)
 	upTheftURL, _ := url.Parse(startTheftRec.Header().Get("Location"))
-	cbTheftReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:10000/v1/identity/authn/idp/github/callback?code=code-1&state="+url.QueryEscape(upTheftURL.Query().Get("state")), nil)
+	cbTheftReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:20000/v1/identity/authn/idp/github/callback?code=code-1&state="+url.QueryEscape(upTheftURL.Query().Get("state")), nil)
 	cbTheftReq.AddCookie(hsTheftCk) // attacker lacks Browser A's scsCookie
 	cbTheftRec := httptest.NewRecorder()
 	srv.ServeHTTP(cbTheftRec, cbTheftReq)
@@ -1045,7 +1045,7 @@ func TestHTTPHandlerSecurityBindingsCancellationAndAudit(t *testing.T) {
 	mockGH.expectedChall = upOKURL.Query().Get("code_challenge")
 	mockGH.mu.Unlock()
 
-	cbOKReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:10000/v1/identity/authn/idp/github/callback?code=valid-gh-code&state="+url.QueryEscape(upOKURL.Query().Get("state")), nil)
+	cbOKReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:20000/v1/identity/authn/idp/github/callback?code=valid-gh-code&state="+url.QueryEscape(upOKURL.Query().Get("state")), nil)
 	cbOKReq.AddCookie(scsCookie)
 	cbOKReq.AddCookie(hsOKCk)
 	cbOKRec := httptest.NewRecorder()
@@ -1073,7 +1073,7 @@ func TestHTTPHandlerSecurityBindingsCancellationAndAudit(t *testing.T) {
 	mockGH.expectedChall = upLinkURL.Query().Get("code_challenge")
 	mockGH.mu.Unlock()
 
-	cbLinkReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:10000/v1/identity/authn/idp/github/callback?code=valid-link-code&state="+url.QueryEscape(upLinkURL.Query().Get("state")), nil)
+	cbLinkReq := httptest.NewRequest(http.MethodGet, "http://127.0.0.1:20000/v1/identity/authn/idp/github/callback?code=valid-link-code&state="+url.QueryEscape(upLinkURL.Query().Get("state")), nil)
 	cbLinkReq.AddCookie(loggedInCookie)
 	cbLinkReq.AddCookie(hsLinkCk)
 	cbLinkRec := httptest.NewRecorder()

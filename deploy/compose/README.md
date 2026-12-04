@@ -45,7 +45,7 @@ docker compose \
 
 ### 4.1 升级应用代码 / 增量数据库 Schema 变更
 
-`identity`、`admin`、`blog`、`resourcemanager`（`resourcemanager-service`，端口段 `10040–10049`）启动自带幂等 Ent `Schema.Create`，`audit` 启动自带 ClickHouse `EnsureEventsTable`。新增表、列或索引时直接重建并更新容器即可：
+`identity`、`admin`、`blog`、`resourcemanager`（`resourcemanager-service`，端口段 `20030–20039`）启动自带幂等 Ent `Schema.Create`，`audit` 启动自带 ClickHouse `EnsureEventsTable`。新增表、列或索引时直接重建并更新容器即可：
 
 ```bash
 docker compose \

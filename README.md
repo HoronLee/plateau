@@ -28,17 +28,17 @@ flowchart TB
   end
 
   subgraph Web["前端应用"]
-    identityWeb["Identity Web (Next.js 16 · :10002)"]
-    adminWeb["Admin Web (Vue Vben · :10012)"]
-    blogWeb["Blog Web (Nuxt · :10032)"]
+    identityWeb["Identity Web (Next.js 16 · :20002)"]
+    adminWeb["Admin Web (Vue Vben · :20022)"]
+    blogWeb["Blog Web (Nuxt · :20992)"]
   end
 
   subgraph Services["核心微服务"]
-    identity["identity.service (HTTP :10000 / gRPC :10001)"]
-    admin["admin.service (HTTP :10010)"]
-    audit["audit.service (Ops :10020 / gRPC :10021)"]
-    blog["blog.service (HTTP :10030 / gRPC :10031)"]
-    rm["resourcemanager.service (HTTP :10040 / gRPC :10041)"]
+    identity["identity.service (HTTP :20000 / gRPC :20001)"]
+    audit["audit.service (Ops :20010 / gRPC :20011)"]
+    admin["admin.service (HTTP :20020)"]
+    rm["resourcemanager.service (HTTP :20030 / gRPC :20031)"]
+    blog["blog.service (HTTP :20990 / gRPC :20991)"]
   end
 
   subgraph Infra["数据与事件基础设施"]
@@ -87,15 +87,15 @@ flowchart TB
 
 ### 服务与端口规划
 
-本地端口从 `10000` 起按每个应用固定 10 端口段顺序分配（`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留）：
+本地端口统一落在 `20000–20999` 区间，按每个应用固定 10 端口段分配（`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留）；核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排：
 
 | 应用 | 核心职责 | HTTP | gRPC | Web | 文档 |
 | --- | --- | --- | --- | --- | --- |
-| **Identity（Plateau Account Center）** | 邮箱登录、外部 IdP 联邦、SCS 会话、邮件验证、CAP PoW、OIDC / OAuth 2.1 Provider、全局用户主数据 | `10000` | `10001` | `10002` | [`docs/identity.md`](./docs/identity.md) · [`app/identity/web/README.md`](./app/identity/web/README.md) |
-| **Admin** | 平台管理控制面与 BFF，编排用户/客户端/外部 IdP 管理、只读审计查询与 `/mcp` 端点 | `10010` | `10011`（预留） | `10012` | `docs/admin.md`（规划中） |
-| **Audit** | 全平台问责审计消费入库（ClickHouse）与只读查询服务 | `10020`（内部运维） | `10021` | `10022`（预留） | `docs/audit.md`（规划中） |
-| **Blog** | 平台站点博客服务与 Nuxt 前台/后台 | `10030` | `10031` | `10032` | `docs/blog.md`（规划中） |
-| **ResourceManager** | 顶层多租户资源目录（`Organization -> Project` 层级、成员与生命周期管理，无状态 JWT Resource Server） | `10040` | `10041` | `10042`（预留） | `docs/resourcemanager.md`（规划中） |
+| **Identity（Plateau Account Center）** | 邮箱登录、外部 IdP 联邦、SCS 会话、邮件验证、CAP PoW、OIDC / OAuth 2.1 Provider、全局用户主数据 | `20000` | `20001` | `20002` | [`docs/identity.md`](./docs/identity.md) · [`app/identity/web/README.md`](./app/identity/web/README.md) |
+| **Audit** | 全平台问责审计消费入库（ClickHouse）与只读查询服务 | `20010`（内部运维） | `20011` | `20012`（预留） | `docs/audit.md`（规划中） |
+| **Admin** | 平台管理控制面与 BFF，编排用户/客户端/外部 IdP 管理、只读审计查询与 `/mcp` 端点 | `20020` | `20021`（预留） | `20022` | `docs/admin.md`（规划中） |
+| **ResourceManager** | 顶层多租户资源目录（`Organization -> Project` 层级、成员与生命周期管理，无状态 JWT Resource Server） | `20030` | `20031` | `20032`（预留） | `docs/resourcemanager.md`（规划中） |
+| **Blog** | 平台站点博客服务与 Nuxt 前台/后台（倒排段） | `20990` | `20991` | `20992` | `docs/blog.md`（规划中） |
 
 ## 核心特性
 
@@ -217,11 +217,11 @@ just web::blog::dev
 
 | 服务 / 工具 | 默认地址 | 说明 |
 | --- | --- | --- |
-| **Plateau Account Center（Identity）** | `https://id.plateau.localhost:8443` | 登录、账户管理与 OIDC Provider 统一同源入口（前端直连端口 `:10002`） |
-| **Admin 管理后台** | `https://admin.plateau.localhost:8443` | 平台管理后台（含 `/mcp` 端点，前端直连端口 `:10012`） |
-| **Blog 博客** | `https://blog.plateau.localhost:8443` | 平台博客应用（前端直连端口 `:10032`） |
-| **ResourceManager API** | `https://rm.plateau.localhost:8443` | 顶层多租户资源目录 API（HTTP 校验 Human Bearer JWT，直连端口 `:10040`） |
-| **OpenAPI 文档** | `https://id.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` · `https://blog.plateau.localhost:8443/docs/` · `https://rm.plateau.localhost:8443/docs/` | Identity / Admin / Blog / ResourceManager Scalar 接口文档（直连 `:10000/docs/` · `:10010/docs/` · `:10030/docs/` · `:10040/docs/`） |
+| **Plateau Account Center（Identity）** | `https://id.plateau.localhost:8443` | 登录、账户管理与 OIDC Provider 统一同源入口（前端直连端口 `:20002`） |
+| **Admin 管理后台** | `https://admin.plateau.localhost:8443` | 平台管理后台（含 `/mcp` 端点，前端直连端口 `:20022`） |
+| **Blog 博客** | `https://blog.plateau.localhost:8443` | 平台博客应用（前端直连端口 `:20992`） |
+| **ResourceManager API** | `https://rm.plateau.localhost:8443` | 顶层多租户资源目录 API（HTTP 校验 Human Bearer JWT，直连端口 `:20030`） |
+| **OpenAPI 文档** | `https://id.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` · `https://blog.plateau.localhost:8443/docs/` · `https://rm.plateau.localhost:8443/docs/` | Identity / Admin / Blog / ResourceManager Scalar 接口文档（直连 `:20000/docs/` · `:20020/docs/` · `:20990/docs/` · `:20030/docs/`） |
 | **process-compose** | `http://127.0.0.1:18090` · `http://127.0.0.1:18091/sse` | 本地进程编排 REST API 与内置 SSE MCP Server |
 | **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件 |
 | **OpenFGA Playground** | `https://play.fga.dev/sandbox/?fga_api_host=127.0.0.1:18080&fga_api_scheme=http` | 授权模型与关系元组调试（直连本地 OpenFGA HTTP 端口 `18080`） |

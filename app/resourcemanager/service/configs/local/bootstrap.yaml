@@ -3,11 +3,11 @@ server:
     api_docs:
       enable: true
     listen:
-      addr: "0.0.0.0:10040"
+      addr: "0.0.0.0:20030"
       timeout: 30s
   grpc:
     listen:
-      addr: "0.0.0.0:10041"
+      addr: "0.0.0.0:20031"
       timeout: 30s
 
 data:
@@ -53,4 +53,4 @@ registry:
       - "traefik.http.routers.resourcemanager-api.rule=Host(`rm.plateau.localhost`) && (PathPrefix(`/v1/`) || Path(`/docs`) || PathPrefix(`/docs/`))"
       - "traefik.http.routers.resourcemanager-api.service=resourcemanager-api"
       - "traefik.http.services.resourcemanager-api.loadbalancer.passhostheader=true"
-      - "traefik.http.services.resourcemanager-api.loadbalancer.server.port=10040"
+      - "traefik.http.services.resourcemanager-api.loadbalancer.server.port=20030"

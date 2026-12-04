@@ -4,11 +4,11 @@ server:
     api_docs:
       enable: "${API_DOCS_ENABLE:true}"
     listen:
-      addr: "0.0.0.0:10000"
+      addr: "0.0.0.0:20000"
       timeout: 30s
   grpc:
     listen:
-      addr: "0.0.0.0:10001"
+      addr: "0.0.0.0:20001"
       timeout: 30s
 
 data:

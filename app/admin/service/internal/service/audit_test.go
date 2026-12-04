@@ -186,7 +186,7 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 		Issuer:       proto.String(opURL),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String("{{SECRET_0006testsecret}}"),
-		RedirectUri:  "http://localhost:10012/v1/admin/auth/callback",
+		RedirectUri:  "http://localhost:20022/v1/admin/auth/callback",
 		CookieSecret: "0123456789abcdef0123456789abcdef",
 		Scopes:       []string{"openid", "profile", "email"},
 	}
@@ -205,7 +205,7 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 	}
 	recAuditor := &authCaptureAuditor{}
 	browserFilter, err := httpsession.NewFilter(mgr, httpsession.FilterConfig{
-		PublicOrigin: "http://localhost:10012",
+		PublicOrigin: "http://localhost:20022",
 		JSONPrefixes: []string{"/v1/admin/"},
 	})
 	if err != nil {
@@ -223,7 +223,7 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 
 	// 1. Callback without handshake cookie -> redirects ?error=login_failed and emits OIDC_LOGIN_FAILED without leaking code.
 	const leakedCallbackCode = "{{SECRET_0007cbcode}}"
-	req := httptest.NewRequest(http.MethodGet, "http://localhost:10012/v1/admin/auth/callback?code="+leakedCallbackCode+"&state=bad-state", nil)
+	req := httptest.NewRequest(http.MethodGet, "http://localhost:20022/v1/admin/auth/callback?code="+leakedCallbackCode+"&state=bad-state", nil)
 	w := httptest.NewRecorder()
 	srv.ServeHTTP(w, req)
 	if w.Code != http.StatusFound {
@@ -257,7 +257,7 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 			t.Errorf("SaveUser: %v", saveErr)
 		}
 		w.WriteHeader(http.StatusNoContent)
-	})).ServeHTTP(seedW, httptest.NewRequest(http.MethodGet, "http://localhost:10012/", nil))
+	})).ServeHTTP(seedW, httptest.NewRequest(http.MethodGet, "http://localhost:20022/", nil))
 	var adminCookie *http.Cookie
 	for _, ck := range seedW.Result().Cookies() {
 		if ck.Name == mgr.Cookie.Name {
@@ -268,9 +268,9 @@ func TestAuthServiceCallbackAndLogoutAuditEnrichment(t *testing.T) {
 		t.Fatal("failed to issue test session cookie")
 	}
 
-	logoutReq := httptest.NewRequest(http.MethodPost, "http://localhost:10012/v1/admin/auth/logout", strings.NewReader(`{}`))
+	logoutReq := httptest.NewRequest(http.MethodPost, "http://localhost:20022/v1/admin/auth/logout", strings.NewReader(`{}`))
 	logoutReq.Header.Set("Content-Type", "application/json")
-	logoutReq.Header.Set("Origin", "http://localhost:10012")
+	logoutReq.Header.Set("Origin", "http://localhost:20022")
 	logoutReq.AddCookie(adminCookie)
 	logoutW := httptest.NewRecorder()
 	srv.ServeHTTP(logoutW, logoutReq)
@@ -299,7 +299,7 @@ func TestAuthServiceCallbackCancelledVsForgedError(t *testing.T) {
 		Issuer:       proto.String(opURL),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String("admin-client-secret-for-callback-test"),
-		RedirectUri:  "http://localhost:10012/v1/admin/auth/callback",
+		RedirectUri:  "http://localhost:20022/v1/admin/auth/callback",
 		CookieSecret: "0123456789abcdef0123456789abcdef",
 		Scopes:       []string{"openid", "profile", "email"},
 	})
@@ -309,7 +309,7 @@ func TestAuthServiceCallbackCancelledVsForgedError(t *testing.T) {
 	authSvc := &AuthService{oidcRP: rp, manager: mgr}
 	recAuditor := &authCaptureAuditor{}
 	browserFilter, err := httpsession.NewFilter(mgr, httpsession.FilterConfig{
-		PublicOrigin: "http://localhost:10012",
+		PublicOrigin: "http://localhost:20022",
 		JSONPrefixes: []string{"/v1/admin/"},
 	})
 	if err != nil {
@@ -320,7 +320,7 @@ func TestAuthServiceCallbackCancelledVsForgedError(t *testing.T) {
 
 	// 1. Forged ?error=access_denied WITHOUT handshake cookie must NOT map to login_cancelled.
 	forgedW := httptest.NewRecorder()
-	srv.ServeHTTP(forgedW, httptest.NewRequest(http.MethodGet, "http://localhost:10012/v1/admin/auth/callback?error=access_denied&state=fake&iss="+url.QueryEscape(opURL), nil))
+	srv.ServeHTTP(forgedW, httptest.NewRequest(http.MethodGet, "http://localhost:20022/v1/admin/auth/callback?error=access_denied&state=fake&iss="+url.QueryEscape(opURL), nil))
 	if forgedW.Code != http.StatusFound || forgedW.Header().Get("Location") != "/auth/login?error=login_failed" || forgedW.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("forged cancel = (%d, %q, cc=%q), want 302 /auth/login?error=login_failed", forgedW.Code, forgedW.Header().Get("Location"), forgedW.Header().Get("Cache-Control"))
 	}
@@ -331,7 +331,7 @@ func TestAuthServiceCallbackCancelledVsForgedError(t *testing.T) {
 	// 2. Legitimate OIDC cancel with valid handshake cookie + matching state + iss -> login_cancelled + OIDC_LOGIN_CANCELLED.
 	recAuditor.events = nil
 	beginW := httptest.NewRecorder()
-	srv.ServeHTTP(beginW, httptest.NewRequest(http.MethodGet, "http://localhost:10012/v1/admin/auth/login", nil))
+	srv.ServeHTTP(beginW, httptest.NewRequest(http.MethodGet, "http://localhost:20022/v1/admin/auth/login", nil))
 	if beginW.Code != http.StatusFound || beginW.Header().Get("Cache-Control") != "no-store" {
 		t.Fatalf("BeginLogin = (%d, cc=%q)", beginW.Code, beginW.Header().Get("Cache-Control"))
 	}
@@ -347,7 +347,7 @@ func TestAuthServiceCallbackCancelledVsForgedError(t *testing.T) {
 	}
 	stateParam := authLoc.Query().Get("state")
 
-	cancelReq := httptest.NewRequest(http.MethodGet, "http://localhost:10012/v1/admin/auth/callback?error=access_denied&state="+url.QueryEscape(stateParam)+"&iss="+url.QueryEscape(opURL), nil)
+	cancelReq := httptest.NewRequest(http.MethodGet, "http://localhost:20022/v1/admin/auth/callback?error=access_denied&state="+url.QueryEscape(stateParam)+"&iss="+url.QueryEscape(opURL), nil)
 	cancelReq.AddCookie(handshake)
 	cancelW := httptest.NewRecorder()
 	srv.ServeHTTP(cancelW, cancelReq)

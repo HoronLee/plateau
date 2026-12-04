@@ -29,7 +29,7 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
-              containerPort: 10010
+              containerPort: 20020
           envFrom:
             - configMapRef:
                 name: plateau-env
@@ -82,5 +82,5 @@ spec:
     app.kubernetes.io/name: admin-service
   ports:
     - name: http
-      port: 10010
+      port: 20020
       targetPort: http

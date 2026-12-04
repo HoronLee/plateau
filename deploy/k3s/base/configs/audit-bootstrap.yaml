@@ -2,11 +2,11 @@
 server:
   http:
     listen:
-      addr: "0.0.0.0:10020"
+      addr: "0.0.0.0:20010"
       timeout: 30s
   grpc:
     listen:
-      addr: "0.0.0.0:10021"
+      addr: "0.0.0.0:20011"
       timeout: 30s
 
 app:

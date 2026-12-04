@@ -46,7 +46,7 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			env:          "local",
 			wantIssuer:   "https://id.plateau.localhost:8443",
 			wantAudience: "https://rm.plateau.localhost:8443",
-			wantJWKS:     "http://127.0.0.1:10000/keys",
+			wantJWKS:     "http://127.0.0.1:20000/keys",
 			wantFGAURL:   "http://localhost:18080",
 			wantBroker:   "127.0.0.1:29092",
 			wantExtURL:   "https://rm.plateau.localhost:8443",
@@ -74,11 +74,11 @@ func TestDevelopmentConfigScan(t *testing.T) {
 			}
 			t.Cleanup(func() { _ = loaded.Close() })
 
-			if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:10040" {
-				t.Fatalf("http listen addr = %q, want 0.0.0.0:10040", got)
+			if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20030" {
+				t.Fatalf("http listen addr = %q, want 0.0.0.0:20030", got)
 			}
-			if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:10041" {
-				t.Fatalf("grpc listen addr = %q, want 0.0.0.0:10041", got)
+			if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20031" {
+				t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20031", got)
 			}
 			if got := bc.GetApp().GetName(); got != "resourcemanager.service" {
 				t.Fatalf("app.name = %q, want resourcemanager.service", got)

@@ -4,7 +4,7 @@
 
 ## 架构特点
 
-- **免部署 Consul**：通过 `base/configs/*-bootstrap.yaml` 覆盖镜像内 `bootstrap.yaml`（省略 `registry` 段），服务间 gRPC 直接走 k3s 内置 CoreDNS Service（`identity-service:10001`、`audit-service:10021`、`resourcemanager-service:10041`），公网入口直接走 k3s 内置 Traefik `Ingress`，显著降低单机内存占用。
+- **免部署 Consul**：通过 `base/configs/*-bootstrap.yaml` 覆盖镜像内 `bootstrap.yaml`（省略 `registry` 段），服务间 gRPC 直接走 k3s 内置 CoreDNS Service（`identity-service:20001`、`audit-service:20011`、`resourcemanager-service:20031`），公网入口直接走 k3s 内置 Traefik `Ingress`，显著降低单机内存占用。
 - **零 root 与只读根文件系统**：所有工作负载默认开启 `runAsNonRoot: true`、`readOnlyRootFilesystem: true`、`capabilities.drop: [ALL]`，并配置 `/healthz` 与 `/readyz` 探针。
 - **与未来 `deploy/k8s/` Helm Chart 正交**：本骨架聚焦轻量单机快速验证，后续如需在 `deploy/k8s/` 引入 Helm Chart，可直接沿用同一套镜像、环境变量与配置目录约定。
 

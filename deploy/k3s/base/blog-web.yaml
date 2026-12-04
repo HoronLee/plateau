@@ -29,14 +29,14 @@ spec:
           imagePullPolicy: IfNotPresent
           ports:
             - name: http
-              containerPort: 10032
+              containerPort: 20992
           env:
             - name: NITRO_HOST
               value: "0.0.0.0"
             - name: NITRO_PORT
-              value: "10032"
+              value: "20992"
             - name: NUXT_INTERNAL_API_BASE
-              value: "http://blog-service:10030"
+              value: "http://blog-service:20990"
             - name: NUXT_PUBLIC_SITE_ORIGIN
               valueFrom:
                 configMapKeyRef:
@@ -86,5 +86,5 @@ spec:
     app.kubernetes.io/name: blog-web
   ports:
     - name: http
-      port: 10032
+      port: 20992
       targetPort: http

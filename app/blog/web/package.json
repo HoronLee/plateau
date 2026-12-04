@@ -3,10 +3,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "dev": "nuxt dev --host 0.0.0.0 --port 10032",
+    "dev": "nuxt dev --host 0.0.0.0 --port 20992",
     "build": "nuxt build",
     "generate": "nuxt generate",
-    "preview": "nuxt preview --host 0.0.0.0 --port 10032",
+    "preview": "nuxt preview --host 0.0.0.0 --port 20992",
     "postinstall": "nuxt prepare",
     "lint": "nuxt typecheck",
     "typecheck": "nuxt typecheck",

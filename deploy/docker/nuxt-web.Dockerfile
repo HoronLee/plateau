@@ -58,7 +58,7 @@ RUN pnpm --filter "${PACKAGE}..." --if-present run build
 FROM node:${NODE_VERSION} AS runner
 
 ARG APP=blog
-ARG PORT=10032
+ARG PORT=20992
 ARG VERSION=dev
 ARG REVISION=unknown
 

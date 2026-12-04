@@ -47,7 +47,7 @@ FROM deps AS builder
 
 ARG APP=identity
 ARG PACKAGE=@plateau/identity-web
-ARG IDENTITY_BACKEND_ORIGIN=http://identity-service:10000
+ARG IDENTITY_BACKEND_ORIGIN=http://identity-service:20000
 
 ENV IDENTITY_BACKEND_ORIGIN="${IDENTITY_BACKEND_ORIGIN}"
 
@@ -66,7 +66,7 @@ RUN pnpm --filter "${PACKAGE}..." --if-present run build \
 FROM node:${NODE_VERSION} AS runner
 
 ARG APP=identity
-ARG PORT=10002
+ARG PORT=20002
 ARG VERSION=dev
 ARG REVISION=unknown
 

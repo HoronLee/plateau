@@ -436,9 +436,9 @@ export function resolveIdentityPublicOrigin(
     }
     if (
       isLoopbackHost(lowerHost) &&
-      (parsed.port === '10012' || parsed.port === '10010')
+      (parsed.port === '20022' || parsed.port === '20020')
     ) {
-      parsed.port = '10000';
+      parsed.port = '20000';
       return parsed.origin;
     }
     return parsed.origin;

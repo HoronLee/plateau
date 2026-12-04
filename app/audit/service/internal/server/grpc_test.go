@@ -55,7 +55,7 @@ func (m *memoryRepo) ListServices(context.Context) ([]string, error) {
 
 func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 	const (
-		issuer  = "http://localhost:10002"
+		issuer  = "http://localhost:20002"
 		keyID   = "test-kid-1"
 		storeID = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
 		modelID = "01ARZ3NDEKTSV4RRFFQ69G5FAW"

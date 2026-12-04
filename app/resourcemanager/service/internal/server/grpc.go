@@ -15,7 +15,7 @@ import (
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
 )
 
-// NewGRPCServer constructs the ResourceManager internal gRPC server (:10041) protected by Service Bearer JWT AuthN.
+// NewGRPCServer constructs the ResourceManager internal gRPC server (:20031) protected by Service Bearer JWT AuthN.
 func NewGRPCServer(
 	c *corepb.Server,
 	obs *corepb.Observability,

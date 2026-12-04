@@ -112,10 +112,10 @@ func TestJWKSLoopbackHostValidation(t *testing.T) {
 	cancel()
 
 	allowedHTTP := []string{
-		"http://localhost:10000/keys",
-		"http://LOCALHOST:10000/keys",
-		"http://127.0.0.1:10000/keys",
-		"http://[::1]:10000/keys",
+		"http://localhost:20000/keys",
+		"http://LOCALHOST:20000/keys",
+		"http://127.0.0.1:20000/keys",
+		"http://[::1]:20000/keys",
 		"http://id.plateau.localhost:8080/keys",
 		"http://ID.Plateau.LocalHost:8080/keys",
 	}

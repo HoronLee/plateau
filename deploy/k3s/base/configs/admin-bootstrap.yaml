@@ -4,7 +4,7 @@ server:
     api_docs:
       enable: "${API_DOCS_ENABLE:true}"
     listen:
-      addr: "0.0.0.0:10010"
+      addr: "0.0.0.0:20020"
       timeout: 30s
 
 data:
@@ -16,17 +16,17 @@ data:
       - name: identity.service
         endpoints:
           - protocol: grpc
-            endpoint: "${IDENTITY_GRPC_ENDPOINT:identity-service:10001}"
+            endpoint: "${IDENTITY_GRPC_ENDPOINT:identity-service:20001}"
             timeout: 5s
       - name: audit.service
         endpoints:
           - protocol: grpc
-            endpoint: "${AUDIT_GRPC_ENDPOINT:audit-service:10021}"
+            endpoint: "${AUDIT_GRPC_ENDPOINT:audit-service:20011}"
             timeout: 5s
       - name: resourcemanager.service
         endpoints:
           - protocol: grpc
-            endpoint: "${RESOURCEMANAGER_GRPC_ENDPOINT:resourcemanager-service:10041}"
+            endpoint: "${RESOURCEMANAGER_GRPC_ENDPOINT:resourcemanager-service:20031}"
             timeout: 5s
 
 app:

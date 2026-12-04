@@ -10,7 +10,7 @@ import (
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )
 
-// NewHTTPServer constructs the internal operations HTTP server (/healthz, /readyz, /metrics) on port 10020.
+// NewHTTPServer constructs the internal operations HTTP server (/healthz, /readyz, /metrics) on port 20010.
 func NewHTTPServer(c *corepb.Server, obs *corepb.Observability, m *metrics.Metrics, l *slog.Logger) (*khttp.Server, error) {
 	return svrhttp.NewServer(
 		svrhttp.WithConfig(c.GetHttp()),

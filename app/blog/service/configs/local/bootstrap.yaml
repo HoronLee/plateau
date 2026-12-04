@@ -3,11 +3,11 @@ server:
     api_docs:
       enable: true
     listen:
-      addr: "0.0.0.0:10030"
+      addr: "0.0.0.0:20990"
       timeout: 30s
   grpc:
     listen:
-      addr: "0.0.0.0:10031"
+      addr: "0.0.0.0:20991"
       timeout: 30s
 
 data:
@@ -53,4 +53,4 @@ registry:
       - "traefik.http.routers.blog-api.rule=Host(`blog.plateau.localhost`) && (PathPrefix(`/v1/`) || Path(`/docs`) || PathPrefix(`/docs/`))"
       - "traefik.http.routers.blog-api.service=blog-api"
       - "traefik.http.services.blog-api.loadbalancer.passhostheader=true"
-      - "traefik.http.services.blog-api.loadbalancer.server.port=10030"
+      - "traefik.http.services.blog-api.loadbalancer.server.port=20990"

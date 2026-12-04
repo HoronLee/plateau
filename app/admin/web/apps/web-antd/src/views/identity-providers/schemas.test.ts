@@ -94,8 +94,8 @@ describe('preset scenarios and callback URL preview', () => {
     expect(
       resolveIdentityPublicOrigin('http://admin.plateau.localhost:8080'),
     ).toBe('http://id.plateau.localhost:8080');
-    expect(resolveIdentityPublicOrigin('http://127.0.0.1:10012')).toBe(
-      'http://127.0.0.1:10000',
+    expect(resolveIdentityPublicOrigin('http://127.0.0.1:20022')).toBe(
+      'http://127.0.0.1:20000',
     );
     expect(
       resolveIdentityPublicOrigin(
