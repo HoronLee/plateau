@@ -72,6 +72,30 @@ var _authnRules = map[string]*v1.AuthnRule{
 	"/plateau.admin.v1.OAuthClientService/UpdateOAuthClient": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
+	"/plateau.admin.v1.TenantService/FreezeOrganization": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.admin.v1.TenantService/GetOrganization": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.admin.v1.TenantService/GetProject": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.admin.v1.TenantService/ListOrganizationMembers": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.admin.v1.TenantService/ListOrganizations": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.admin.v1.TenantService/ListProjectMembers": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.admin.v1.TenantService/ListProjects": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.admin.v1.TenantService/UnfreezeOrganization": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
 	"/plateau.admin.v1.UserService/CreateUser": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},

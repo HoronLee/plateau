@@ -1214,6 +1214,582 @@ export function createIdentityProviderServiceClient(
     },
   };
 }
+// AdminTenantErrorReason 定义 Admin 租户管理编排的公开业务错误原因。
+export type AdminTenantErrorReason =
+  | 'ADMIN_TENANT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE'
+  | 'ADMIN_TENANT_ERROR_REASON_ETAG_MISMATCH'
+  | 'ADMIN_TENANT_ERROR_REASON_INVALID_STATE'
+  | 'ADMIN_TENANT_ERROR_REASON_ORGANIZATION_NOT_FOUND'
+  | 'ADMIN_TENANT_ERROR_REASON_PROJECT_NOT_FOUND'
+  | 'ADMIN_TENANT_ERROR_REASON_UNSPECIFIED';
+export type ListOrganizationsRequest = {
+  // AIP-160 filter using snake_case paths: organization_id, slug, display_name, kind (unquoted OrganizationKind), state (unquoted ORGANIZATION_STATE_ACTIVE or ORGANIZATION_STATE_FROZEN), create_time, update_time, delete_time. String fields accept "*" edge wildcards with = or !=. Query soft-deleted rows via show_deleted=true and delete_time != null.
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  // Populate total_size count in response when true.
+  //
+  // Behaviors: OPTIONAL
+  includeTotal?: boolean;
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): organization_id, slug, display_name, kind, state, create_time, update_time, delete_time.
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  // Include soft-deleted organizations when true.
+  //
+  // Behaviors: OPTIONAL
+  showDeleted?: boolean;
+};
+
+export type ListOrganizationsResponse = {
+  nextPageToken?: string;
+  organizations?: plateauresourcemanagerv1_Organization[];
+  totalSize?: string;
+};
+
+// Organization is the top-level multi-tenant container for projects and memberships.
+export type plateauresourcemanagerv1_Organization = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  deleteTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OPTIONAL
+  description?: string;
+  //
+  // Behaviors: REQUIRED
+  displayName?: string;
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  freezeReason?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  kind?: plateauresourcemanagerv1_OrganizationKind;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  organizationId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  ownerUserId?: string;
+  //
+  // Behaviors: OPTIONAL
+  slug?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  state?: plateauresourcemanagerv1_OrganizationState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  updateTime?: wellKnownTimestamp;
+};
+
+// OrganizationKind distinguishes a user's single personal space from collaborative team organizations.
+export type plateauresourcemanagerv1_OrganizationKind =
+  | 'ORGANIZATION_KIND_PERSONAL'
+  | 'ORGANIZATION_KIND_TEAM'
+  | 'ORGANIZATION_KIND_UNSPECIFIED';
+// OrganizationState describes the lifecycle state of an organization.
+export type plateauresourcemanagerv1_OrganizationState =
+  | 'ORGANIZATION_STATE_ACTIVE'
+  | 'ORGANIZATION_STATE_DELETED'
+  | 'ORGANIZATION_STATE_FROZEN'
+  | 'ORGANIZATION_STATE_UNSPECIFIED';
+export type GetOrganizationRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type FreezeOrganizationRequest = {
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+  // Optional reason persisted on Organization.freeze_reason (may be visible to organization members); leave empty to omit a user-facing reason.
+  //
+  // Behaviors: OPTIONAL
+  reason?: string;
+};
+
+export type UnfreezeOrganizationRequest = {
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type ListProjectsRequest = {
+  // AIP-160 filter using snake_case paths: project_id, slug, display_name, create_time, update_time, delete_time. String fields accept "*" edge wildcards with = or !=.
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  // Populate total_size count in response when true.
+  //
+  // Behaviors: OPTIONAL
+  includeTotal?: boolean;
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): project_id, slug, display_name, create_time, update_time, delete_time.
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+  // Include soft-deleted projects (and allow listing projects under a soft-deleted parent organization) when true.
+  //
+  // Behaviors: OPTIONAL
+  showDeleted?: boolean;
+};
+
+export type ListProjectsResponse = {
+  nextPageToken?: string;
+  projects?: plateauresourcemanagerv1_Project[];
+  totalSize?: string;
+};
+
+// Project is the tenant resource container scoped to one parent organization.
+export type plateauresourcemanagerv1_Project = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  deleteTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OPTIONAL
+  description?: string;
+  //
+  // Behaviors: REQUIRED
+  displayName?: string;
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  parent?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  projectId?: string;
+  //
+  // Behaviors: OPTIONAL
+  slug?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  state?: plateauresourcemanagerv1_ProjectState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  updateTime?: wellKnownTimestamp;
+};
+
+// ProjectState describes the lifecycle state of a project.
+export type plateauresourcemanagerv1_ProjectState =
+  | 'PROJECT_STATE_ACTIVE'
+  | 'PROJECT_STATE_DELETED'
+  | 'PROJECT_STATE_UNSPECIFIED';
+export type GetProjectRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type ListOrganizationMembersRequest = {
+  // AIP-160 filter using snake_case paths: user_id, role (unquoted OrganizationRole), create_time, update_time.
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  // Populate total_size count in response when true.
+  //
+  // Behaviors: OPTIONAL
+  includeTotal?: boolean;
+  // Comma-separated snake_case sort terms (e.g. "create_time asc"): user_id, role, create_time, update_time.
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+};
+
+export type ListOrganizationMembersResponse = {
+  nextPageToken?: string;
+  organizationMembers?: plateauresourcemanagerv1_OrganizationMember[];
+  totalSize?: string;
+};
+
+// OrganizationMember represents a user's direct role within an organization.
+export type plateauresourcemanagerv1_OrganizationMember = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  organization?: string;
+  //
+  // Behaviors: REQUIRED
+  role?: plateauresourcemanagerv1_OrganizationRole;
+  //
+  // Behaviors: OUTPUT_ONLY
+  updateTime?: wellKnownTimestamp;
+  //
+  // Behaviors: REQUIRED, IMMUTABLE
+  userId?: string;
+};
+
+// OrganizationRole defines predefined organization-level roles.
+export type plateauresourcemanagerv1_OrganizationRole =
+  | 'ORGANIZATION_ROLE_ADMIN'
+  | 'ORGANIZATION_ROLE_MEMBER'
+  | 'ORGANIZATION_ROLE_OWNER'
+  | 'ORGANIZATION_ROLE_UNSPECIFIED';
+export type ListProjectMembersRequest = {
+  // AIP-160 filter using snake_case paths: user_id, role (unquoted ProjectRole), create_time, update_time.
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  // Populate total_size count in response when true.
+  //
+  // Behaviors: OPTIONAL
+  includeTotal?: boolean;
+  // Comma-separated snake_case sort terms (e.g. "create_time asc"): user_id, role, create_time, update_time.
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+};
+
+export type ListProjectMembersResponse = {
+  nextPageToken?: string;
+  projectMembers?: plateauresourcemanagerv1_ProjectMember[];
+  totalSize?: string;
+};
+
+// ProjectMember represents a user's direct role within a project.
+export type plateauresourcemanagerv1_ProjectMember = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  project?: string;
+  //
+  // Behaviors: REQUIRED
+  role?: plateauresourcemanagerv1_ProjectRole;
+  //
+  // Behaviors: OUTPUT_ONLY
+  updateTime?: wellKnownTimestamp;
+  //
+  // Behaviors: REQUIRED, IMMUTABLE
+  userId?: string;
+};
+
+// ProjectRole defines predefined project-level roles.
+export type plateauresourcemanagerv1_ProjectRole =
+  | 'PROJECT_ROLE_ADMIN'
+  | 'PROJECT_ROLE_EDITOR'
+  | 'PROJECT_ROLE_UNSPECIFIED'
+  | 'PROJECT_ROLE_VIEWER';
+// TenantService 面向平台运营提供多租户组织、项目与成员的只读巡检及组织冻结解冻治理接口。
+export interface TenantService {
+  // ListOrganizations 分页查询全平台租户组织（支持通过 show_deleted 查看已软删除组织）。
+  ListOrganizations(
+    request: ListOrganizationsRequest,
+  ): Promise<ListOrganizationsResponse>;
+  // GetOrganization 按规范资源名查询单个租户组织详情（含已软删除组织）。
+  GetOrganization(
+    request: GetOrganizationRequest,
+  ): Promise<plateauresourcemanagerv1_Organization>;
+  // FreezeOrganization 冻结活跃状态的租户组织；冻结原因可选，留空表示不向组织成员展示具体原因。
+  FreezeOrganization(
+    request: FreezeOrganizationRequest,
+  ): Promise<plateauresourcemanagerv1_Organization>;
+  // UnfreezeOrganization 解冻已冻结的租户组织并恢复其活跃状态。
+  UnfreezeOrganization(
+    request: UnfreezeOrganizationRequest,
+  ): Promise<plateauresourcemanagerv1_Organization>;
+  // ListProjects 分页查询指定组织下的租户项目（查看已软删除组织的项目需传 show_deleted=true）。
+  ListProjects(
+    request: ListProjectsRequest,
+  ): Promise<ListProjectsResponse>;
+  // GetProject 按规范资源名查询单个租户项目详情（含已软删除项目）。
+  GetProject(
+    request: GetProjectRequest,
+  ): Promise<plateauresourcemanagerv1_Project>;
+  // ListOrganizationMembers 分页查询指定组织的直属成员角色绑定。
+  ListOrganizationMembers(
+    request: ListOrganizationMembersRequest,
+  ): Promise<ListOrganizationMembersResponse>;
+  // ListProjectMembers 分页查询指定项目的直属成员角色绑定。
+  ListProjectMembers(
+    request: ListProjectMembersRequest,
+  ): Promise<ListProjectMembersResponse>;
+}
+
+export function createTenantServiceClient(
+  transport: ClientTransport,
+): TenantService {
+  return {
+    ListOrganizations(request) {
+      const path = `v1/admin/organizations`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      if (request.showDeleted !== undefined && request.showDeleted !== null) {
+        queryParams.push(
+          `showDeleted=${encodeURIComponent(request.showDeleted.toString())}`,
+        );
+      }
+      if (request.includeTotal !== undefined && request.includeTotal !== null) {
+        queryParams.push(
+          `includeTotal=${encodeURIComponent(request.includeTotal.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListOrganizationsResponse>(uri, 'GET', body, {
+        service: 'TenantService',
+        method: 'ListOrganizations',
+      });
+    },
+    GetOrganization(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<plateauresourcemanagerv1_Organization>(path, 'GET', body, {
+        service: 'TenantService',
+        method: 'GetOrganization',
+      });
+    },
+    FreezeOrganization(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:freeze`;
+      const body = JSON.stringify(request);
+      return transport.unary<plateauresourcemanagerv1_Organization>(path, 'POST', body, {
+        service: 'TenantService',
+        method: 'FreezeOrganization',
+      });
+    },
+    UnfreezeOrganization(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:unfreeze`;
+      const body = JSON.stringify(request);
+      return transport.unary<plateauresourcemanagerv1_Organization>(path, 'POST', body, {
+        service: 'TenantService',
+        method: 'UnfreezeOrganization',
+      });
+    },
+    ListProjects(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.parent)}/projects`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      if (request.showDeleted !== undefined && request.showDeleted !== null) {
+        queryParams.push(
+          `showDeleted=${encodeURIComponent(request.showDeleted.toString())}`,
+        );
+      }
+      if (request.includeTotal !== undefined && request.includeTotal !== null) {
+        queryParams.push(
+          `includeTotal=${encodeURIComponent(request.includeTotal.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListProjectsResponse>(uri, 'GET', body, {
+        service: 'TenantService',
+        method: 'ListProjects',
+      });
+    },
+    GetProject(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<plateauresourcemanagerv1_Project>(path, 'GET', body, {
+        service: 'TenantService',
+        method: 'GetProject',
+      });
+    },
+    ListOrganizationMembers(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.parent)}/members`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      if (request.includeTotal !== undefined && request.includeTotal !== null) {
+        queryParams.push(
+          `includeTotal=${encodeURIComponent(request.includeTotal.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListOrganizationMembersResponse>(uri, 'GET', body, {
+        service: 'TenantService',
+        method: 'ListOrganizationMembers',
+      });
+    },
+    ListProjectMembers(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.parent)}/members`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      if (request.includeTotal !== undefined && request.includeTotal !== null) {
+        queryParams.push(
+          `includeTotal=${encodeURIComponent(request.includeTotal.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListProjectMembersResponse>(uri, 'GET', body, {
+        service: 'TenantService',
+        method: 'ListProjectMembers',
+      });
+    },
+  };
+}
 // AdminUserErrorReason 定义 Admin 用户管理编排的公开业务错误原因。
 export type AdminUserErrorReason =
   | 'ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE'
@@ -1608,6 +2184,7 @@ export class ApiClient {
   private _authService?: AuthService;
   private _identityProviderService?: IdentityProviderService;
   private _oAuthClientService?: OAuthClientService;
+  private _tenantService?: TenantService;
   private readonly _transport: ClientTransport;
   private _userService?: UserService;
 
@@ -1629,6 +2206,10 @@ export class ApiClient {
 
   get oAuthClientService(): OAuthClientService {
     return this._oAuthClientService ??= createOAuthClientServiceClient(this._transport);
+  }
+
+  get tenantService(): TenantService {
+    return this._tenantService ??= createTenantServiceClient(this._transport);
   }
 
   get userService(): UserService {

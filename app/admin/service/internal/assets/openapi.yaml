@@ -574,6 +574,278 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/OAuthClient'
+    /v1/admin/organizations:
+        get:
+            tags:
+                - TenantService
+            description: ListOrganizations 分页查询全平台租户组织（支持通过 show_deleted 查看已软删除组织）。
+            operationId: TenantService_ListOrganizations
+            parameters:
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  description: 'AIP-160 filter using snake_case paths: organization_id, slug, display_name, kind (unquoted OrganizationKind), state (unquoted ORGANIZATION_STATE_ACTIVE or ORGANIZATION_STATE_FROZEN), create_time, update_time, delete_time. String fields accept "*" edge wildcards with = or !=. Query soft-deleted rows via show_deleted=true and delete_time != null.'
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  description: 'Comma-separated snake_case sort terms (e.g. "create_time desc"): organization_id, slug, display_name, kind, state, create_time, update_time, delete_time.'
+                  schema:
+                    type: string
+                - name: showDeleted
+                  in: query
+                  description: Include soft-deleted organizations when true.
+                  schema:
+                    type: boolean
+                - name: includeTotal
+                  in: query
+                  description: Populate total_size count in response when true.
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListOrganizationsResponse'
+    /v1/admin/organizations/{organization}:
+        get:
+            tags:
+                - TenantService
+            description: GetOrganization 按规范资源名查询单个租户组织详情（含已软删除组织）。
+            operationId: TenantService_GetOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/admin/organizations/{organization}/members:
+        get:
+            tags:
+                - TenantService
+            description: ListOrganizationMembers 分页查询指定组织的直属成员角色绑定。
+            operationId: TenantService_ListOrganizationMembers
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  description: 'AIP-160 filter using snake_case paths: user_id, role (unquoted OrganizationRole), create_time, update_time.'
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  description: 'Comma-separated snake_case sort terms (e.g. "create_time asc"): user_id, role, create_time, update_time.'
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  description: Populate total_size count in response when true.
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListOrganizationMembersResponse'
+    /v1/admin/organizations/{organization}/projects:
+        get:
+            tags:
+                - TenantService
+            description: ListProjects 分页查询指定组织下的租户项目（查看已软删除组织的项目需传 show_deleted=true）。
+            operationId: TenantService_ListProjects
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  description: 'AIP-160 filter using snake_case paths: project_id, slug, display_name, create_time, update_time, delete_time. String fields accept "*" edge wildcards with = or !=.'
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  description: 'Comma-separated snake_case sort terms (e.g. "create_time desc"): project_id, slug, display_name, create_time, update_time, delete_time.'
+                  schema:
+                    type: string
+                - name: showDeleted
+                  in: query
+                  description: Include soft-deleted projects (and allow listing projects under a soft-deleted parent organization) when true.
+                  schema:
+                    type: boolean
+                - name: includeTotal
+                  in: query
+                  description: Populate total_size count in response when true.
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListProjectsResponse'
+    /v1/admin/organizations/{organization}:freeze:
+        post:
+            tags:
+                - TenantService
+            description: FreezeOrganization 冻结活跃状态的租户组织；冻结原因可选，留空表示不向组织成员展示具体原因。
+            operationId: TenantService_FreezeOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/FreezeOrganizationRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/admin/organizations/{organization}:unfreeze:
+        post:
+            tags:
+                - TenantService
+            description: UnfreezeOrganization 解冻已冻结的租户组织并恢复其活跃状态。
+            operationId: TenantService_UnfreezeOrganization
+            parameters:
+                - name: organization
+                  in: path
+                  description: The organization id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/UnfreezeOrganizationRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Organization'
+    /v1/admin/projects/{project}:
+        get:
+            tags:
+                - TenantService
+            description: GetProject 按规范资源名查询单个租户项目详情（含已软删除项目）。
+            operationId: TenantService_GetProject
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Project'
+    /v1/admin/projects/{project}/members:
+        get:
+            tags:
+                - TenantService
+            description: ListProjectMembers 分页查询指定项目的直属成员角色绑定。
+            operationId: TenantService_ListProjectMembers
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  description: 'AIP-160 filter using snake_case paths: user_id, role (unquoted ProjectRole), create_time, update_time.'
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  description: 'Comma-separated snake_case sort terms (e.g. "create_time asc"): user_id, role, create_time, update_time.'
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  description: Populate total_size count in response when true.
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListProjectMembersResponse'
     /v1/admin/users:
         get:
             tags:
@@ -1090,6 +1362,18 @@ components:
             properties:
                 name:
                     type: string
+        FreezeOrganizationRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                reason:
+                    type: string
+                etag:
+                    type: string
+            description: FreezeOrganizationRequest freezes an active organization.
         GetSessionResponse:
             type: object
             properties:
@@ -1209,6 +1493,54 @@ components:
                     type: string
                 totalSize:
                     type: string
+        ListOrganizationMembersResponse:
+            type: object
+            properties:
+                organizationMembers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/OrganizationMember'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListOrganizationMembersResponse returns direct members of an organization.
+        ListOrganizationsResponse:
+            type: object
+            properties:
+                organizations:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Organization'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListOrganizationsResponse returns a page of organizations.
+        ListProjectMembersResponse:
+            type: object
+            properties:
+                projectMembers:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ProjectMember'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListProjectMembersResponse returns direct members of a project.
+        ListProjectsResponse:
+            type: object
+            properties:
+                projects:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Project'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListProjectsResponse returns a page of projects.
         ListServicesResponse:
             type: object
             properties:
@@ -1353,6 +1685,162 @@ components:
                     type: string
                     format: date-time
             description: OAuthClientSecret exposes non-sensitive metadata for one client secret.
+        Organization:
+            required:
+                - displayName
+            type: object
+            properties:
+                name:
+                    type: string
+                organizationId:
+                    readOnly: true
+                    type: string
+                slug:
+                    type: string
+                displayName:
+                    type: string
+                description:
+                    type: string
+                kind:
+                    readOnly: true
+                    enum:
+                        - ORGANIZATION_KIND_UNSPECIFIED
+                        - ORGANIZATION_KIND_PERSONAL
+                        - ORGANIZATION_KIND_TEAM
+                    type: string
+                    format: enum
+                state:
+                    readOnly: true
+                    enum:
+                        - ORGANIZATION_STATE_UNSPECIFIED
+                        - ORGANIZATION_STATE_ACTIVE
+                        - ORGANIZATION_STATE_FROZEN
+                        - ORGANIZATION_STATE_DELETED
+                    type: string
+                    format: enum
+                ownerUserId:
+                    readOnly: true
+                    type: string
+                freezeReason:
+                    readOnly: true
+                    type: string
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                deleteTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Organization is the top-level multi-tenant container for projects and memberships.
+        OrganizationMember:
+            required:
+                - userId
+                - role
+            type: object
+            properties:
+                name:
+                    type: string
+                organization:
+                    readOnly: true
+                    type: string
+                userId:
+                    type: string
+                role:
+                    enum:
+                        - ORGANIZATION_ROLE_UNSPECIFIED
+                        - ORGANIZATION_ROLE_OWNER
+                        - ORGANIZATION_ROLE_ADMIN
+                        - ORGANIZATION_ROLE_MEMBER
+                    type: string
+                    format: enum
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: OrganizationMember represents a user's direct role within an organization.
+        Project:
+            required:
+                - displayName
+            type: object
+            properties:
+                name:
+                    type: string
+                projectId:
+                    readOnly: true
+                    type: string
+                parent:
+                    readOnly: true
+                    type: string
+                slug:
+                    type: string
+                displayName:
+                    type: string
+                description:
+                    type: string
+                state:
+                    readOnly: true
+                    enum:
+                        - PROJECT_STATE_UNSPECIFIED
+                        - PROJECT_STATE_ACTIVE
+                        - PROJECT_STATE_DELETED
+                    type: string
+                    format: enum
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                deleteTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Project is the tenant resource container scoped to one parent organization.
+        ProjectMember:
+            required:
+                - userId
+                - role
+            type: object
+            properties:
+                name:
+                    type: string
+                project:
+                    readOnly: true
+                    type: string
+                userId:
+                    type: string
+                role:
+                    enum:
+                        - PROJECT_ROLE_UNSPECIFIED
+                        - PROJECT_ROLE_ADMIN
+                        - PROJECT_ROLE_EDITOR
+                        - PROJECT_ROLE_VIEWER
+                    type: string
+                    format: enum
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: ProjectMember represents a user's direct role within a project.
         RevokeUserSessionsRequest:
             required:
                 - name
@@ -1393,6 +1881,16 @@ components:
             properties:
                 name:
                     type: string
+        UnfreezeOrganizationRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
+            description: UnfreezeOrganizationRequest restores a frozen organization to active state.
         User:
             required:
                 - email
@@ -1484,5 +1982,7 @@ tags:
       description: IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
     - name: OAuthClientService
       description: OAuthClientService 面向平台管理员提供 Identity OAuth 2.0 / OIDC 客户端的编排管理接口。
+    - name: TenantService
+      description: TenantService 面向平台运营提供多租户组织、项目与成员的只读巡检及组织冻结解冻治理接口。
     - name: UserService
       description: UserService 面向平台管理员提供 Identity 全局用户的编排管理接口。
