@@ -43,6 +43,7 @@ describe('useAuthStore', () => {
       },
       identityProviders: {} as AdminApi['identityProviders'],
       oauthClients: {} as AdminApi['oauthClients'],
+      tenants: {} as AdminApi['tenants'],
       users: {} as AdminApi['users'],
     });
   });
@@ -64,6 +65,8 @@ describe('useAuthStore', () => {
         'manage_users',
         'expunge_users',
         'manage_idps',
+        'view_tenants',
+        'manage_tenants',
       ],
       user: {
         email: 'admin@plateau.local',
@@ -83,12 +86,16 @@ describe('useAuthStore', () => {
     expect(authStore.hasPermission('manage_users')).toBe(true);
     expect(authStore.hasPermission('expunge_users')).toBe(true);
     expect(authStore.hasPermission('manage_idps')).toBe(true);
+    expect(authStore.hasPermission('view_tenants')).toBe(true);
+    expect(authStore.hasPermission('manage_tenants')).toBe(true);
     expect(userStore.userInfo?.realName).toBe('Platform Admin');
     expect(accessStore.accessCodes).toEqual([
       'access_admin',
       'manage_users',
       'expunge_users',
       'manage_idps',
+      'view_tenants',
+      'manage_tenants',
     ]);
   });
 

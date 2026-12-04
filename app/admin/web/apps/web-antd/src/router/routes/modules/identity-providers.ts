@@ -10,7 +10,7 @@ const routes: RouteRecordRaw[] = [
       authority: ['manage_idps'],
       fullPathKey: false,
       icon: 'lucide:globe-lock',
-      order: 4,
+      order: 5,
       title: $t('page.identityProviders.title'),
     },
     name: 'IdentityProviders',

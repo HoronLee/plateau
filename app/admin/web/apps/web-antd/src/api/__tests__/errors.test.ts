@@ -1,6 +1,7 @@
 import { AdminAuditErrorReason } from '@plateau/api/plateau/admin/v1/audit.errors';
 import { AdminClientErrorReason } from '@plateau/api/plateau/admin/v1/client.errors';
 import { AdminIdentityProviderErrorReason } from '@plateau/api/plateau/admin/v1/idp.errors';
+import { AdminTenantErrorReason } from '@plateau/api/plateau/admin/v1/tenant.errors';
 import { AdminUserErrorReason } from '@plateau/api/plateau/admin/v1/user.errors';
 import { CrudErrorReason } from '@servora/plateau-utils/error-reasons/plateau/crud/v1/errors';
 import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
@@ -478,6 +479,77 @@ describe('resolveAdminApiError', () => {
       preserveSession: true,
     });
     expect(idpDownstream.message).not.toContain('upstream_secret_value');
+  });
+
+  it('maps all AdminTenantErrorReason codes while preserving session and redacting internals', () => {
+    const api = createAdminApi();
+    expect(typeof api.tenants.ListOrganizations).toBe('function');
+    expect(typeof api.tenants.FreezeOrganization).toBe('function');
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          404,
+          AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_ORGANIZATION_NOT_FOUND,
+        ),
+      ),
+    ).toMatchObject({
+      category: 'not_found',
+      preserveSession: true,
+      shouldRefreshRecord: true,
+    });
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          404,
+          AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_PROJECT_NOT_FOUND,
+        ),
+      ),
+    ).toMatchObject({
+      category: 'not_found',
+      preserveSession: true,
+      shouldRefreshRecord: true,
+    });
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          409,
+          AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_INVALID_STATE,
+        ),
+      ),
+    ).toMatchObject({
+      category: 'invalid_state',
+      preserveSession: true,
+      shouldRefreshRecord: true,
+    });
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          409,
+          AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_ETAG_MISMATCH,
+        ),
+      ),
+    ).toMatchObject({
+      category: 'etag_mismatch',
+      preserveSession: true,
+      shouldRefreshRecord: true,
+    });
+
+    const tenantDownstream = resolveAdminApiError(
+      httpError(
+        503,
+        AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE,
+        'resourcemanager grpc dial failed secret=rm_internal_key',
+      ),
+    );
+    expect(tenantDownstream).toMatchObject({
+      category: 'unavailable',
+      preserveSession: true,
+    });
+    expect(tenantDownstream.message).not.toContain('rm_internal_key');
   });
 
   it('redacts unknown exceptions without echoing raw message or stack', () => {

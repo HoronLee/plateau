@@ -9,7 +9,6 @@
 
 ## 平台管理（Admin）
 
-- [ ] 在 `app/admin` 新增「租户管理」模块，对接 `resourcemanager.service` gRPC（OpenFGA `service:admin` 已具备 `service_read_resourcemanager` 与 `service_manage_tenants`，`oidc.yaml` 已配置三受众）。
-  - 后端：新增 `proto/plateau/admin/v1/tenant.proto`（或 `organization.proto`），面向平台运营（`platform:default#view_tenants` / `manage_tenants`）编排组织全局列表（支持 `show_deleted`）、组织详情、下属项目列表、组织/项目成员只读巡检，以及 `FreezeOrganization` / `UnfreezeOrganization`（带冻结理由、ETag 与审计），并同步暴露 MCP 工具。
-  - 前端：在 `app/admin/web` 新增租户管理页面（组织列表 + 详情抽屉含项目与成员只读 Tab + 冻结/解冻操作弹窗）。
-  - 极端合规/应急操作演进策略：平台管理员日常不常态持有客户业务数据写权限（不在 OpenFGA 中将 `super_admin` 映射为客户组织 `owner` 或 `project#admin`）；后续如出现唯一 Owner 失联恢复、涉违规 Slug 强制重置或合规强制下架等极端需求，优先在 `resourcemanager` + `admin` 增加显式、限 `super_admin`、强制填写理由并全量落审计的专用应急接口，或按需引入带时效与工单号的 Break-Glass 临时授权机制。
+- [ ] 后续按业务合规需要，评估在 `resourcemanager` + `admin` 引入限 `super_admin` 的极端合规/应急操作能力。
+  - 平台管理员日常保持不常态持有客户业务数据写权限（不在 OpenFGA 中将 `super_admin` 映射为客户组织 `owner` 或 `project#admin`）。
+  - 未来如出现唯一 Owner 失联恢复、涉违规 Slug 强制重置或合规强制下架等极端需求，优先增加显式、强制填写理由并全量落审计的专用应急接口，或按需引入带时效与工单号的 Break-Glass 临时授权机制。

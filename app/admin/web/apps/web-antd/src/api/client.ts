@@ -3,6 +3,7 @@ import type {
   AuthService,
   IdentityProviderService,
   OAuthClientService,
+  TenantService,
   UserService,
 } from '@plateau/api/plateau/admin/v1';
 
@@ -11,6 +12,7 @@ import {
   createAuthServiceClient,
   createIdentityProviderServiceClient,
   createOAuthClientServiceClient,
+  createTenantServiceClient,
   createUserServiceClient,
 } from '@plateau/api/plateau/admin/v1';
 import {
@@ -25,6 +27,7 @@ export interface AdminApi {
   auth: AuthService;
   identityProviders: IdentityProviderService;
   oauthClients: OAuthClientService;
+  tenants: TenantService;
   users: UserService;
 }
 
@@ -43,6 +46,7 @@ export function createAdminApi(signal?: AbortSignal): AdminApi {
     auth: createAuthServiceClient(transport),
     identityProviders: createIdentityProviderServiceClient(transport),
     oauthClients: createOAuthClientServiceClient(transport),
+    tenants: createTenantServiceClient(transport),
     users: createUserServiceClient(transport),
   };
 }

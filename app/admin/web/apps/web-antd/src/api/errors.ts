@@ -12,6 +12,10 @@ import {
   isAdminIdentityProviderErrorReason,
 } from '@plateau/api/plateau/admin/v1/idp.errors';
 import {
+  AdminTenantErrorReason,
+  isAdminTenantErrorReason,
+} from '@plateau/api/plateau/admin/v1/tenant.errors';
+import {
   AdminUserErrorReason,
   isAdminUserErrorReason,
 } from '@plateau/api/plateau/admin/v1/user.errors';
@@ -280,6 +284,42 @@ function resolveKnownReason(
     }
   }
 
+  if (isAdminTenantErrorReason(reason)) {
+    switch (reason) {
+      case AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE: {
+        return baseResult(
+          'unavailable',
+          '下游资源管理服务暂时不可用，当前管理会话仍有效，请稍后重试',
+        );
+      }
+      case AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_ETAG_MISMATCH: {
+        return baseResult(
+          'etag_mismatch',
+          '组织状态已被更新，已刷新最新状态，请确认后重试',
+          { shouldRefreshRecord: true },
+        );
+      }
+      case AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_INVALID_STATE: {
+        return baseResult('invalid_state', '当前组织状态不支持该操作', {
+          shouldRefreshRecord: true,
+        });
+      }
+      case AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_ORGANIZATION_NOT_FOUND: {
+        return baseResult('not_found', '目标组织不存在或已被删除', {
+          shouldRefreshRecord: true,
+        });
+      }
+      case AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_PROJECT_NOT_FOUND: {
+        return baseResult('not_found', '目标项目不存在或已被删除', {
+          shouldRefreshRecord: true,
+        });
+      }
+      default: {
+        break;
+      }
+    }
+  }
+
   return null;
 }
 
@@ -370,8 +410,8 @@ export function resolveAdminApiError(
           return baseResult(
             'not_found',
             action === 'delete'
-              ? '目标用户不存在或已被删除'
-              : '目标用户不存在或状态已变更',
+              ? '目标资源不存在或已被删除'
+              : '目标资源不存在或状态已变更',
             { shouldRefreshRecord: true },
           );
         }

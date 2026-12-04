@@ -9,7 +9,7 @@ const routes: RouteRecordRaw[] = [
       authority: ['manage_clients'],
       fullPathKey: false,
       icon: 'lucide:key-round',
-      order: 3,
+      order: 4,
       title: $t('page.oauthClients.title'),
     },
     name: 'OAuthClients',

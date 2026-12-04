@@ -23,6 +23,8 @@ export const ADMIN_PERMISSION_CODES = [
   'manage_clients',
   'manage_idps',
   'read_audit',
+  'view_tenants',
+  'manage_tenants',
 ] as const;
 
 export type AdminPermissionCode = (typeof ADMIN_PERMISSION_CODES)[number];

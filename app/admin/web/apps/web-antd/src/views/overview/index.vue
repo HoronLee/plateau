@@ -36,6 +36,7 @@ const canManageClients = computed(() =>
 );
 const canManageIdps = computed(() => authStore.hasPermission('manage_idps'));
 const canReadAudit = computed(() => authStore.hasPermission('read_audit'));
+const canViewTenants = computed(() => authStore.hasPermission('view_tenants'));
 
 const PERMISSION_CATALOG = [
   {
@@ -61,6 +62,14 @@ const PERMISSION_CATALOG = [
   {
     code: 'read_audit',
     label: '审计日志查阅（read_audit）',
+  },
+  {
+    code: 'view_tenants',
+    label: '租户只读巡检（view_tenants）',
+  },
+  {
+    code: 'manage_tenants',
+    label: '租户冻结治理（manage_tenants）',
   },
 ] as const;
 
@@ -110,6 +119,10 @@ function goToIdentityProviders() {
 
 function goToAuditLogs() {
   router.push('/audit');
+}
+
+function goToTenants() {
+  router.push('/tenants');
 }
 </script>
 
@@ -250,9 +263,25 @@ function goToAuditLogs() {
             </Tooltip>
           </Card>
 
+          <Card size="small" title="租户管理">
+            <p class="text-muted-foreground mb-4 text-sm">
+              全平台只读巡检 SaaS
+              组织、下属项目与成员角色绑定，支持对活跃组织执行冻结与解冻治理并留痕审计。
+            </p>
+            <Tooltip
+              :title="
+                canViewTenants ? undefined : '当前账号缺少 view_tenants 权限'
+              "
+            >
+              <Button :disabled="!canViewTenants" @click="goToTenants">
+                进入租户管理
+              </Button>
+            </Tooltip>
+          </Card>
+
           <Card size="small" title="全平台审计日志">
             <p class="text-muted-foreground mb-4 text-sm">
-              跨服务检索身份认证、资源变更与授权拒绝问责记录，查看脱敏载荷并按同一
+              跨服务检索身份认证、资源变更及授权与权限问责记录，查看脱敏载荷并按同一
               TraceID 串联多服务调用链。
             </p>
             <Tooltip

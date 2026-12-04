@@ -487,7 +487,7 @@ export function getCategoryBadge(category?: AuditCategory | null | string): {
       return { color: 'processing', text: '身份认证' };
     }
     case 'AUDIT_CATEGORY_AUTHZ': {
-      return { color: 'error', text: '授权拒绝' };
+      return { color: 'orange', text: '授权与权限' };
     }
     case 'AUDIT_CATEGORY_RESOURCE': {
       return { color: 'purple', text: '资源变更' };

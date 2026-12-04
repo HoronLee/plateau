@@ -666,7 +666,7 @@ onMounted(() => {
                   { label: '全部', value: 'all' },
                   { label: '身份认证', value: 'AUDIT_CATEGORY_AUTHN' },
                   { label: '资源变更', value: 'AUDIT_CATEGORY_RESOURCE' },
-                  { label: '授权拒绝', value: 'AUDIT_CATEGORY_AUTHZ' },
+                  { label: '授权与权限', value: 'AUDIT_CATEGORY_AUTHZ' },
                 ]"
                 :value="categoryTab"
                 @change="handleSwitchCategory"
