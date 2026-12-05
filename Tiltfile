@@ -153,12 +153,12 @@ gateway_objects = [
     'id-route:httproute',
     'admin-mcp-route:httproute',
     'admin-app-route:httproute',
-    'rm-api-route:httproute',
-    'rm-docs-route:httproute',
+    'cloud-api-route:httproute',
+    'cloud-api-docs-route:httproute',
     'blog-route:httproute',
     's3-route:httproute',
     'admin-oidc-policy:securitypolicy',
-    'rm-jwt-policy:securitypolicy',
+    'cloud-api-jwt-policy:securitypolicy',
     'plateau-wildcard-tls:certificate',
 ]
 if overlay == 'local':
@@ -250,7 +250,7 @@ rm_deps = ['resourcemanager-compile', 'openfga-setup', 'identity-service'] + (['
 k8s_resource(
     'resourcemanager-service',
     resource_deps=rm_deps,
-    links=['https://rm.plateau.localhost/docs/'],
+    links=['https://api.plateau.localhost/docs/resourcemanager/'],
     labels=['backend'],
 )
 

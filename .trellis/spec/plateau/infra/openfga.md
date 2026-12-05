@@ -13,11 +13,11 @@
 ## 模型、关系与部署
 
 模型集中在 `manifests/openfga/fga.mod` 下，由 `platform.fga`、`blog.fga` 与 `resourcemanager.fga` 三个模块组成：
-- **`platform.fga`（单实例 `platform:default`）**：收敛平台人类运营角色（`super_admin`、`operator` 派生 `access_admin`、`manage_users`、`expunge_users`、`manage_clients`、`manage_idps`、`read_audit`、`view_tenants`、`manage_tenants`）与平台核心内部 S2S 通道白名单（`[service]` 专属的 `service_manage_users`、`service_expunge_users`、`service_manage_clients`、`service_manage_idps`、`service_read_audit`、`service_read_resourcemanager`、`service_manage_tenants`）；人类与服务主体互不冒充。
+- **`platform.fga`（单实例 `platform:default`，声明顶层类型 `user`、`service_account`、`service`）**：收敛平台人类运营角色（`super_admin`、`operator` 派生 `access_admin`、`manage_users`、`expunge_users`、`manage_clients`、`manage_idps`、`read_audit`、`view_tenants`、`manage_tenants`）与平台核心内部 S2S 通道白名单（`[service]` 专属的 `service_manage_users`、`service_expunge_users`、`service_manage_clients`、`service_manage_idps`、`service_read_audit`、`service_read_resourcemanager`、`service_manage_tenants`）；人类、租户机器账号与内部服务主体互不冒充。
 - **`blog.fga`**：站点顶层 `blog` 通过 `platform: [platform]` 显式挂接 `platform:default`，由 `operator from platform` 派生站点管理权限，与 `resourcemanager` 租户树横向完全隔离。
 - **`resourcemanager.fga`（`organization -> project` 两层多租户树）**：
-  - `organization` 挂接 `platform: [platform]`，声明租户角色 `owner` -> `admin` -> `member` 与受控操作关系：`can_view`（仅 `member`）、`can_inspect`（`member or platform_viewer`，其中 `platform_viewer: view_tenants from platform`）、`can_manage` / `can_manage_members` / `can_create_project`（`admin`）、`can_delete`（`owner`）及 `can_freeze`（仅 `manage_tenants from platform`，租户 `owner` 无法自行解冻）；
-  - `project` 挂接 `organization: [organization]`，声明 `admin: [user] or admin from organization` -> `editor` -> `viewer`，并区分租户业务权限 `can_view` / `can_edit` / `can_admin` / `can_manage_members` / `can_delete` 与元数据查看 `can_inspect: viewer or platform_viewer from organization`；
+  - `organization` 挂接 `platform: [platform]`，声明纯人类租户角色 `owner` -> `admin` -> `member`（仅 `[user]`，`service_account` 禁止进入组织级人类角色）与受控操作关系：`can_view`（仅 `member`）、`can_inspect`（`member or platform_viewer`，其中 `platform_viewer: view_tenants from platform`）、`can_manage` / `can_manage_members` / `can_create_project`（`admin`）、`can_delete`（`owner`）及 `can_freeze`（仅 `manage_tenants from platform`，租户 `owner` 无法自行解冻）；
+  - `project` 挂接 `organization: [organization]`，声明 `admin: [user, service_account] or admin from organization` -> `editor` -> `viewer`，并区分租户业务权限 `can_view` / `can_edit` / `can_admin` / `can_manage_members` / `can_delete` 与元数据查看 `can_inspect: viewer or platform_viewer from organization`；
   - 关键安全约束：仅 Org `owner`/`admin` 自动继承下属全部项目的 `admin`，普通 Org `member` 对未显式授权的 `project` 无 `can_view` / `can_inspect`；平台 `operator` / `super_admin` 仅能通过 `can_inspect` 查看元数据及通过 `can_freeze` 冻结/解冻，绝不隐式获得客户项目的 `can_view` / `can_edit` / `can_admin` 业务数据权限。
 - 关系主体与受保护对象必须匹配，不能把人类身份与服务身份混用。
 

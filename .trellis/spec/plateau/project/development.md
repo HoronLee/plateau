@@ -6,7 +6,7 @@
 
 每个应用保留 10 个端口：+0 HTTP、+1 gRPC、+2 Web，其余预留。新增应用使用已登记的空闲段，不重排已有编号；具体分配以[项目约定](../../../../AGENTS.md)为准，不在规范重复业务端口表。
 
-原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地集群开发默认通过 Envoy Gateway（`:443` HTTPS，`:80` 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://blog.plateau.localhost`、`https://rm.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关路由配置。
+原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地集群开发默认通过 Envoy Gateway（`:443` HTTPS，`:80` 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关路由配置。
 
 ## 跨仓联调
 

@@ -6,7 +6,7 @@
 
 - 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager，新增平台核心服务从 `20040` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
 - 此约定用于本地监听和容器服务端口规划；共享中间件端口和生产公开网关端口不受影响。同一应用的宿主机单跑与本地端口转发不可同时占用相同端口。
-- 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://blog.plateau.localhost`、`https://rm.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
+- 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
 
 | 应用 | 端口段 | HTTP | gRPC | Web |
 | --- | --- | --- | --- | --- |
@@ -30,7 +30,7 @@
 - `internal/codegen/` 共享代码生成实现（`optionmerge`、`ruleplan`、`plugintest`、`protoreach`）
 - `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `proto/plateau/security/errors/v1/`
 - `infra/` 共享基础设施：`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
-- `transport/` 平台传输扩展：`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
+- `transport/` 平台传输扩展：`client/grpc/` 服务间 OIDC `client_credentials` 出站 gRPC 拨号器与客户端构造辅助，`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
 - `web/packages/plateau-utils/` 平台统一前端工具包 `@servora/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
 - `just/` 平台共享 Just settings、registry、`k8s` 与 service/web 实现
 - `manifests/` 平台授权模型与通用脚本（`openfga/`、`scripts/{openfga,ci}/`；K8s 中间件初始化脚本与 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`）

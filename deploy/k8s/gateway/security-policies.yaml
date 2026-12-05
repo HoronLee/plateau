@@ -44,7 +44,7 @@ spec:
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
-  name: rm-jwt-policy
+  name: cloud-api-jwt-policy
   namespace: plateau
   labels:
     app.kubernetes.io/part-of: plateau
@@ -52,13 +52,13 @@ spec:
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
-      name: rm-api-route
+      name: cloud-api-route
   jwt:
     providers:
       - name: plateau-identity
         issuer: "https://id.plateau.localhost"
         audiences:
-          - "https://rm.plateau.localhost"
+          - "https://api.plateau.localhost"
         remoteJWKS:
           uri: "http://identity-service.plateau.svc.cluster.local:20000/keys"
           backendRefs:

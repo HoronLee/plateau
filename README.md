@@ -56,12 +56,13 @@ flowchart TB
   envoy -->|"admin.plateau.localhost /mcp 独立直连"| admin
   envoy -->|"blog.plateau.localhost /v1"| blog
   envoy -->|"blog.plateau.localhost 页面"| blogWeb
-  envoy -->|"rm.plateau.localhost JWT 验签"| rm
+  envoy -->|"api.plateau.localhost JWT 验签"| rm
   identityWeb -->|"HTTP / OIDC"| identity
   blogWeb -->|"HTTP"| blog
   admin -->|"gRPC · Service JWT"| identity
   admin -->|"gRPC · Service JWT"| audit
   admin -->|"gRPC · Service JWT"| rm
+  rm -->|"gRPC · Service JWT"| identity
 
   identity --> pg
   identity --> redis
@@ -204,8 +205,8 @@ just k8s::trust-ca
 | **Plateau Account Center（Identity）** | `https://id.plateau.localhost` | 登录、账户管理与 OIDC Provider 统一同源入口 |
 | **Admin 管理后台** | `https://admin.plateau.localhost` | 平台管理后台（Envoy Gateway 托管 OIDC 登录卸载，`/mcp` 独立路由） |
 | **Blog 博客** | `https://blog.plateau.localhost` | 平台博客应用 |
-| **ResourceManager API** | `https://rm.plateau.localhost` | 顶层多租户资源目录 API（Envoy Gateway 边缘 JWT 验签） |
-| **OpenAPI 文档** | `https://id.plateau.localhost/docs/` · `https://admin.plateau.localhost/docs/` · `https://blog.plateau.localhost/docs/` · `https://rm.plateau.localhost/docs/` | Identity / Admin / Blog / ResourceManager Scalar 接口文档 |
+| **PCP Cloud API（ResourceManager）** | `https://api.plateau.localhost` | 统一公开云控制面 API（Envoy Gateway `cloud-api-jwt-policy` 边缘验签，支持 `human` 与 `service_account`） |
+| **OpenAPI 文档** | `https://id.plateau.localhost/docs/` · `https://admin.plateau.localhost/docs/` · `https://blog.plateau.localhost/docs/` · `https://api.plateau.localhost/docs/resourcemanager/` | Identity / Admin / Blog / ResourceManager Scalar 接口文档 |
 | **Tilt Web UI** | `http://localhost:10350` | 全栈资源拓扑、实时构建耗时与容器日志面板 |
 | **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件（Tilt 自动端口转发） |
 | **OpenObserve** | `http://localhost:5080` | Traces / Logs / Metrics 统一查询与看板（默认 `root@plateau.local` / `Plateau@2026`） |

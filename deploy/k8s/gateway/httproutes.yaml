@@ -117,10 +117,11 @@ spec:
         - name: admin-web
           port: 20022
 ---
+# PCP 统一公开云控制面 API 路由（挂载单条 cloud-api-jwt-policy，按 /v1/<service> 正交前缀分发至各云产品服务）
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: rm-api-route
+  name: cloud-api-route
   namespace: plateau
   labels:
     app.kubernetes.io/part-of: plateau
@@ -129,20 +130,21 @@ spec:
     - name: plateau-gateway
       sectionName: https
   hostnames:
-    - rm.plateau.localhost
+    - api.plateau.localhost
   rules:
     - matches:
         - path:
             type: PathPrefix
-            value: /v1
+            value: /v1/resourcemanager
       backendRefs:
         - name: resourcemanager-service
           port: 20030
 ---
+# 公开云控制面免认证 OpenAPI 文档路由（按 /docs/<service> 子路径隔离）
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
 metadata:
-  name: rm-docs-route
+  name: cloud-api-docs-route
   namespace: plateau
   labels:
     app.kubernetes.io/part-of: plateau
@@ -151,12 +153,12 @@ spec:
     - name: plateau-gateway
       sectionName: https
   hostnames:
-    - rm.plateau.localhost
+    - api.plateau.localhost
   rules:
     - matches:
         - path:
             type: PathPrefix
-            value: /docs
+            value: /docs/resourcemanager
       backendRefs:
         - name: resourcemanager-service
           port: 20030

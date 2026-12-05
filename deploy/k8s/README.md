@@ -21,7 +21,7 @@ deploy/k8s/
 2. **Envoy Gateway 边缘认证与受众隔离**：
    - `admin-app-route` 在同一 `HTTPRoute` 上聚合 `/v1/admin`、`/docs`（`admin-service:20020`）与 `/`（`admin-web:20022`），挂载 `admin-oidc-policy` 完成 OIDC 登录卸载（回调 `/oauth2/callback`、登出 `/oauth2/logout`）、自动续期并向后端转发 Bearer Access Token（`aud="admin"`，由 `AccessService.GetAccess` / `GET /v1/admin/access` 完成实时授权校验）；
    - `admin-mcp-route` 独立暴露 `/mcp` 与 `/.well-known/oauth-protected-resource`，不挂载浏览器 OIDC 策略，供 AI Agent 携带 RFC 8707 受众限定令牌直连；
-   - `rm-api-route` 挂载 `rm-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签。
+   - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发。
 3. **控制器离线安装**：`vendor/` 内置固定版本的 `cert-manager.yaml` 与 `envoy-gateway.yaml`，新集群执行 `just k8s::bootstrap` 无需访问 GitHub 即可完成控制器与 Gateway API CRD 安装。
 
 ## 本地集群快速启动（`overlays/local`）
@@ -43,7 +43,7 @@ just k8s::trust-ca
 - Identity（Plateau Account Center）：`https://id.plateau.localhost`
 - Admin 管理后台：`https://admin.plateau.localhost`
 - Blog 博客：`https://blog.plateau.localhost`
-- ResourceManager 文档：`https://rm.plateau.localhost/docs/`
+- PCP 云控制面文档（ResourceManager）：`https://api.plateau.localhost/docs/resourcemanager/`
 
 ## 生产集群部署（`overlays/prod`）
 
