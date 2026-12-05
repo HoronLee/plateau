@@ -21,9 +21,9 @@ func NewJWKS(ctx context.Context, config *jwtpb.JWKS) (*Verifier, func(), error)
 	if err != nil || uri.Host == "" || uri.User != nil || uri.Fragment != "" {
 		return nil, nil, fmt.Errorf("jwt: invalid JWKS URI")
 	}
-	loopback := security.IsLoopbackHost(uri.Hostname())
-	if uri.Scheme != "https" && (uri.Scheme != "http" || !loopback) {
-		return nil, nil, fmt.Errorf("jwt: JWKS requires HTTPS except on loopback")
+	allowedHTTP := security.IsLoopbackHost(uri.Hostname()) || security.IsInternalServiceHost(uri.Hostname())
+	if uri.Scheme != "https" && (uri.Scheme != "http" || !allowedHTTP) {
+		return nil, nil, fmt.Errorf("jwt: JWKS requires HTTPS except on loopback or cluster-internal service")
 	}
 	lifecycle, cancel := context.WithCancel(ctx)
 	source, err := keyfunc.NewDefaultOverrideCtx(lifecycle, []string{uri.String()}, keyfunc.Override{

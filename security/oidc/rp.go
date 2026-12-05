@@ -74,6 +74,10 @@ func NewRelyingParty(ctx context.Context, config *oidcv1.OIDCClient, opts ...Opt
 	if err != nil {
 		return nil, fmt.Errorf("oidc: invalid issuer: %w", err)
 	}
+	internalURL, err := parseOptionalEndpointURL(cfg.GetInternalUrl())
+	if err != nil {
+		return nil, fmt.Errorf("oidc: %w", err)
+	}
 	redirectURL, err := parseEndpointURL(cfg.GetRedirectUri())
 	if err != nil {
 		return nil, fmt.Errorf("oidc: invalid redirect_uri: %w", err)
@@ -124,7 +128,7 @@ func NewRelyingParty(ctx context.Context, config *oidcv1.OIDCClient, opts ...Opt
 		}
 	}
 	timeout := cfg.GetHttpTimeout().AsDuration()
-	httpClient := resolveHTTPClient(o.httpClient, timeout)
+	httpClient := resolveHTTPClient(o.httpClient, timeout, issuerURL, internalURL)
 
 	issuer := strings.TrimRight(issuerURL.String(), "/")
 	discCtx, cancel := context.WithTimeout(ctx, timeout)

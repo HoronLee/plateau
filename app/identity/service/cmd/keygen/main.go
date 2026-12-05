@@ -41,7 +41,7 @@ func execute(args []string, stdout, stderr io.Writer) error {
 		cryptoKeyPath  string
 		force          bool
 	)
-	fs.StringVar(&confPath, "conf", "./configs/local/", "config path, eg: -conf ./configs/local/")
+	fs.StringVar(&confPath, "conf", "./configs/", "config path, eg: -conf ./configs/")
 	fs.StringVar(&signingKeyPath, "signing-key", "", "explicit OIDC RSA signing key PEM path (overrides -conf)")
 	fs.StringVar(&cryptoKeyPath, "crypto-key", "", "explicit OIDC 32-byte crypto key path (overrides -conf)")
 	fs.BoolVar(&force, "force", false, "force rotation/overwrite of existing OIDC key files")

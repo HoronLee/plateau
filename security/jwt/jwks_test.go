@@ -118,6 +118,9 @@ func TestJWKSLoopbackHostValidation(t *testing.T) {
 		"http://[::1]:20000/keys",
 		"http://id.plateau.localhost:8080/keys",
 		"http://ID.Plateau.LocalHost:8080/keys",
+		"http://identity-service:20000/keys",
+		"http://identity-service.plateau.svc:20000/keys",
+		"http://identity-service.plateau.svc.cluster.local:20000/keys",
 	}
 	for _, uri := range allowedHTTP {
 		_, cleanup, err := NewJWKS(canceledCtx, &jwtpb.JWKS{Uri: uri})

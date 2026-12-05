@@ -396,11 +396,15 @@ func TestValidateAuthorizationRequest(t *testing.T) {
 	if err := validateAuthorizationRequest(pureOAuth); err != nil {
 		t.Fatalf("pure OAuth 2.1 request without openid/nonce rejected: %v", err)
 	}
+	oidcWithoutNonce := valid()
+	oidcWithoutNonce.Nonce = ""
+	if err := validateAuthorizationRequest(oidcWithoutNonce); err != nil {
+		t.Fatalf("OIDC authorization code + PKCE S256 request without optional nonce rejected: %v", err)
+	}
 	cases := map[string]func(*oidcprotocol.AuthRequest){
-		"implicit response":         func(request *oidcprotocol.AuthRequest) { request.ResponseType = oidcprotocol.ResponseTypeIDToken },
-		"fragment response":         func(request *oidcprotocol.AuthRequest) { request.ResponseMode = oidcprotocol.ResponseModeFragment },
-		"missing state":             func(request *oidcprotocol.AuthRequest) { request.State = "" },
-		"missing nonce with openid": func(request *oidcprotocol.AuthRequest) { request.Nonce = "" },
+		"implicit response": func(request *oidcprotocol.AuthRequest) { request.ResponseType = oidcprotocol.ResponseTypeIDToken },
+		"fragment response": func(request *oidcprotocol.AuthRequest) { request.ResponseMode = oidcprotocol.ResponseModeFragment },
+		"missing state":     func(request *oidcprotocol.AuthRequest) { request.State = "" },
 		"plain PKCE": func(request *oidcprotocol.AuthRequest) {
 			request.CodeChallengeMethod = oidcprotocol.CodeChallengeMethodPlain
 		},

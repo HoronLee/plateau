@@ -215,7 +215,7 @@ func TestKeygenRejectsUnexpectedArgsAndPrintsHelp(t *testing.T) {
 	if !errors.Is(err, flag.ErrHelp) {
 		t.Fatalf("execute(-h) error = %v; want flag.ErrHelp", err)
 	}
-	if !strings.Contains(errOut.String(), "-force") {
-		t.Fatalf("expected usage output on stderr, got: %q", errOut.String())
+	if !strings.Contains(errOut.String(), "-force") || !strings.Contains(errOut.String(), `(default "./configs/")`) {
+		t.Fatalf("expected usage output with ./configs/ default on stderr, got: %q", errOut.String())
 	}
 }

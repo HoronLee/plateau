@@ -261,9 +261,6 @@ func validateAuthorizationRequest(request *oidc.AuthRequest) error {
 	if request.State == "" {
 		return oidc.ErrInvalidRequest().WithDescription("state is required")
 	}
-	if slices.Contains(request.Scopes, oidc.ScopeOpenID) && request.Nonce == "" {
-		return oidc.ErrInvalidRequest().WithDescription("nonce is required when openid scope is requested")
-	}
 	if request.CodeChallenge == "" || request.CodeChallengeMethod != oidc.CodeChallengeMethodS256 {
 		return oidc.ErrInvalidRequest().WithDescription("PKCE S256 is required")
 	}

@@ -33,4 +33,7 @@ message OIDCClient {
   repeated string scopes = 6;
   google.protobuf.Duration http_timeout = 7 [(servora.conf.v1.field) = {default: "5s"}];
   google.protobuf.Duration handshake_ttl = 8 [(servora.conf.v1.field) = {default: "30m"}];
+  // 可选集群内部后端通信基址（如 http://identity-service:20000）：配置后将 OIDC 发现、换票、JWKS 与 UserInfo 请求
+  // 直发集群内服务端点，同时保持面向浏览器的跳转地址与令牌 iss 校验仍使用公开 issuer。
+  string internal_url = 9;
 }

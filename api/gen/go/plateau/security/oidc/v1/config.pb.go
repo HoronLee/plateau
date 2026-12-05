@@ -34,10 +34,13 @@ type OIDCClient struct {
 	// 浏览器 OIDC 登录必填；纯机器客户端可留空。
 	RedirectUri string `protobuf:"bytes,4,opt,name=redirect_uri,json=redirectUri,proto3" json:"redirect_uri,omitempty"`
 	// 用于派生短期握手加密 Cookie 的 HMAC 与 AES-256 密钥（浏览器登录时必填，至少 32 字节）。
-	CookieSecret  string               `protobuf:"bytes,5,opt,name=cookie_secret,json=cookieSecret,proto3" json:"cookie_secret,omitempty"`
-	Scopes        []string             `protobuf:"bytes,6,rep,name=scopes,proto3" json:"scopes,omitempty"`
-	HttpTimeout   *durationpb.Duration `protobuf:"bytes,7,opt,name=http_timeout,json=httpTimeout,proto3" json:"http_timeout,omitempty"`
-	HandshakeTtl  *durationpb.Duration `protobuf:"bytes,8,opt,name=handshake_ttl,json=handshakeTtl,proto3" json:"handshake_ttl,omitempty"`
+	CookieSecret string               `protobuf:"bytes,5,opt,name=cookie_secret,json=cookieSecret,proto3" json:"cookie_secret,omitempty"`
+	Scopes       []string             `protobuf:"bytes,6,rep,name=scopes,proto3" json:"scopes,omitempty"`
+	HttpTimeout  *durationpb.Duration `protobuf:"bytes,7,opt,name=http_timeout,json=httpTimeout,proto3" json:"http_timeout,omitempty"`
+	HandshakeTtl *durationpb.Duration `protobuf:"bytes,8,opt,name=handshake_ttl,json=handshakeTtl,proto3" json:"handshake_ttl,omitempty"`
+	// 可选集群内部后端通信基址（如 http://identity-service:20000）：配置后将 OIDC 发现、换票、JWKS 与 UserInfo 请求
+	// 直发集群内服务端点，同时保持面向浏览器的跳转地址与令牌 iss 校验仍使用公开 issuer。
+	InternalUrl   string `protobuf:"bytes,9,opt,name=internal_url,json=internalUrl,proto3" json:"internal_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -128,11 +131,18 @@ func (x *OIDCClient) GetHandshakeTtl() *durationpb.Duration {
 	return nil
 }
 
+func (x *OIDCClient) GetInternalUrl() string {
+	if x != nil {
+		return x.InternalUrl
+	}
+	return ""
+}
+
 var File_plateau_security_oidc_v1_config_proto protoreflect.FileDescriptor
 
 const file_plateau_security_oidc_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"%plateau/security/oidc/v1/config.proto\x12\x18plateau.security.oidc.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a!servora/conf/v1/annotations.proto\x1a\x1eservora/redact/v3/redact.proto\"\xd4\x03\n" +
+	"%plateau/security/oidc/v1/config.proto\x12\x18plateau.security.oidc.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a!servora/conf/v1/annotations.proto\x1a\x1eservora/redact/v3/redact.proto\"\xf7\x03\n" +
 	"\n" +
 	"OIDCClient\x12*\n" +
 	"\x06issuer\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\x06issuer\x88\x01\x01\x12/\n" +
@@ -144,7 +154,8 @@ const file_plateau_security_oidc_v1_config_proto_rawDesc = "" +
 	"\fhttp_timeout\x18\a \x01(\v2\x19.google.protobuf.DurationB\b\x8a\xce\x18\x04\n" +
 	"\x025sR\vhttpTimeout\x12I\n" +
 	"\rhandshake_ttl\x18\b \x01(\v2\x19.google.protobuf.DurationB\t\x8a\xce\x18\x05\n" +
-	"\x0330mR\fhandshakeTtl:\x04\x80\xce\x18\x01B\t\n" +
+	"\x0330mR\fhandshakeTtl\x12!\n" +
+	"\finternal_url\x18\t \x01(\tR\vinternalUrl:\x04\x80\xce\x18\x01B\t\n" +
 	"\a_issuerB\f\n" +
 	"\n" +
 	"_client_idB\x10\n" +

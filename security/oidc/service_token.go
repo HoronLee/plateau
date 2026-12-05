@@ -30,6 +30,10 @@ func NewServiceTokenMiddleware(config *oidcv1.OIDCClient, opts ...Option) (middl
 	if err != nil {
 		return nil, nil, fmt.Errorf("oidc: invalid issuer: %w", err)
 	}
+	internalURL, err := parseOptionalEndpointURL(cfg.GetInternalUrl())
+	if err != nil {
+		return nil, nil, fmt.Errorf("oidc: %w", err)
+	}
 	if err := cfg.GetHttpTimeout().CheckValid(); err != nil || cfg.GetHttpTimeout().AsDuration() <= 0 {
 		return nil, nil, fmt.Errorf("oidc: http_timeout must be a positive duration")
 	}
@@ -41,7 +45,7 @@ func NewServiceTokenMiddleware(config *oidcv1.OIDCClient, opts ...Option) (middl
 		}
 	}
 	timeout := cfg.GetHttpTimeout().AsDuration()
-	httpClient := resolveHTTPClient(o.httpClient, timeout)
+	httpClient := resolveHTTPClient(o.httpClient, timeout, issuerURL, internalURL)
 
 	appCtx, cancel := context.WithCancel(context.Background())
 	tokenCtx := context.WithValue(appCtx, oauth2.HTTPClient, httpClient)

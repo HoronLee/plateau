@@ -119,6 +119,8 @@ func (m *OIDCClient) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for InternalUrl
+
 	if m.Issuer != nil {
 		// no validation rules for Issuer
 	}

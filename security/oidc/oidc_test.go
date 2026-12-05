@@ -747,3 +747,82 @@ func TestNewRelyingPartyDiscoversSubdomainLocalhostWithoutCustomClient(t *testin
 		t.Fatalf("discovery Host header = %q, want %q", gotHost, "id.plateau.localhost:"+port)
 	}
 }
+
+func TestInternalURLRoutesBackchannelWhilePreservingPublicIssuer(t *testing.T) {
+	const publicIssuer = "https://id.plateau.localhost"
+
+	var tokenHits atomic.Int32
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/.well-known/openid-configuration":
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"issuer":                                publicIssuer,
+				"authorization_endpoint":                publicIssuer + "/authorize",
+				"token_endpoint":                        publicIssuer + "/oauth/token",
+				"userinfo_endpoint":                     publicIssuer + "/userinfo",
+				"jwks_uri":                              publicIssuer + "/keys",
+				"response_types_supported":              []string{"code"},
+				"subject_types_supported":               []string{"public"},
+				"id_token_signing_alg_values_supported": []string{"RS256"},
+				"code_challenge_methods_supported":      []string{"S256"},
+				"token_endpoint_auth_methods_supported": []string{"client_secret_basic"},
+			})
+		case "/oauth/token":
+			tokenHits.Add(1)
+			w.Header().Set("Content-Type", "application/json")
+			_ = json.NewEncoder(w).Encode(map[string]any{
+				"access_token": "internal-m2m-token",
+				"token_type":   "Bearer",
+				"expires_in":   300,
+			})
+		default:
+			http.NotFound(w, r)
+		}
+	}))
+	defer srv.Close()
+
+	rpClient, err := NewRelyingParty(t.Context(), &oidcv1.OIDCClient{
+		Issuer:       new(publicIssuer),
+		InternalUrl:  srv.URL,
+		ClientId:     new("blog"),
+		ClientSecret: new(testClientSecret),
+		RedirectUri:  "https://blog.plateau.localhost/v1/blog/auth/callback",
+		CookieSecret: testCookieSecret,
+		HttpTimeout:  durationpb.New(2 * time.Second),
+	})
+	if err != nil {
+		t.Fatalf("NewRelyingParty with internal_url: %v", err)
+	}
+	rec := httptest.NewRecorder()
+	req := httptest.NewRequest(http.MethodGet, "https://blog.plateau.localhost/v1/blog/auth/login", nil)
+	if err := rpClient.BeginLogin(rec, req, "/studio"); err != nil {
+		t.Fatalf("BeginLogin: %v", err)
+	}
+	loc := rec.Header().Get("Location")
+	if !strings.HasPrefix(loc, publicIssuer+"/authorize?") {
+		t.Fatalf("browser redirect Location = %q, want prefix %q", loc, publicIssuer+"/authorize?")
+	}
+
+	mw, cleanup, err := NewServiceTokenMiddleware(&oidcv1.OIDCClient{
+		Issuer:       new(publicIssuer),
+		InternalUrl:  srv.URL,
+		ClientId:     new("admin"),
+		ClientSecret: new(testClientSecret),
+		HttpTimeout:  durationpb.New(2 * time.Second),
+	})
+	if err != nil {
+		t.Fatalf("NewServiceTokenMiddleware with internal_url: %v", err)
+	}
+	defer cleanup()
+
+	tr := &fakeClientTransport{header: make(headerMap)}
+	ctx := transport.NewClientContext(t.Context(), tr)
+	_, err = mw(func(ctx context.Context, req any) (any, error) { return "ok", nil })(ctx, nil)
+	if err != nil {
+		t.Fatalf("service token middleware call: %v", err)
+	}
+	if got := tr.header.Get("Authorization"); got != "Bearer internal-m2m-token" || tokenHits.Load() != 1 {
+		t.Fatalf("Authorization = %q, tokenHits = %d", got, tokenHits.Load())
+	}
+}
