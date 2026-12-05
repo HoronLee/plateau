@@ -1,0 +1,22 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../infra
+  - ../../apps
+  - ../../gateway
+  - mailpit.yaml
+  - tls.yaml
+  - secrets.yaml
+
+# 本地开发模式下放开 5 个 Go 服务的根文件系统写权限，配合 Tilt live_update 原地同步二进制与配置。
+patches:
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: (identity|audit|admin|blog|resourcemanager)-service
+    patch: |-
+      - op: replace
+        path: /spec/template/spec/containers/0/securityContext/readOnlyRootFilesystem
+        value: false

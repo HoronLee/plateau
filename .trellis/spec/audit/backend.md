@@ -19,7 +19,7 @@
 ## 3. 关键契约
 
 - **单向终点与强依赖启动**：
-  - `app/audit/service` 不配置 `audit_emitter`、不挂载 `audit.Server`，也不声明 `OPENAPI_PROTO_PATHS`（跳过 OpenAPI 生成）；仅暴露 `20010` 内部运维 HTTP（`/healthz`、`/readyz`、`/metrics`，无业务路由与公开 Traefik 标签）与 `20011` 内部 gRPC（强制 `jwt.ServerFor[jwt.ServiceClaims]` + `openfga.Server` 校验 `platform:default#service_read_audit`）。
+  - `app/audit/service` 不配置 `audit_emitter`、不挂载 `audit.Server`，也不声明 `OPENAPI_PROTO_PATHS`（跳过 OpenAPI 生成）；仅暴露 `20010` 内部运维 HTTP（`/healthz`、`/readyz`、`/metrics`，无业务路由与公开网关 `HTTPRoute`）与 `20011` 内部 gRPC（强制 `jwt.ServerFor[jwt.ServiceClaims]` + `openfga.Server` 校验 `platform:default#service_read_audit`）。
   - ClickHouse 与 Kafka 在 `audit.service` 启动期均为必填强依赖，配置缺失、返回 `nil` 或网络不可达时必须终止启动，禁止降级为空跑。
 - **CloudEvents 入库三项归一化**：
   1. 从 W3C `traceparent` 提取中间 32 位小写非全零 hex `trace_id`（缺失时回退读 `traceid`），确保跨服务不同 `span_id` 精确串联；
@@ -31,7 +31,7 @@
   - `ListEvents` 使用 `FINAL SETTINGS do_not_merge_across_partitions_select_final = 1` 且不隐式截断未传时间范围；`GetEvent` 使用 `WHERE event_id = ? ORDER BY ingested_at DESC LIMIT 1`（不加 `FINAL`）直接命中 `idx_event_id` 跳数索引。
   - `ListServices` 使用无 `FINAL` 的 `SELECT DISTINCT service FROM events WHERE service != '' ORDER BY service ASC` 直接扫描 `LowCardinality(String)` 分区词典元数据（重复 `event_id` 不改变服务集合），毫秒级返回已观测生产服务标识。
 - **环境配置键**：
-  - `jwt_authn_config` 在 `local`（`http://127.0.0.1:20000/keys`）与 `docker`（`https://id.plateau.local/keys`）统一使用 `jwks.uri`（支持 `IDENTITY_JWKS_URI` 覆盖），不维护静态公钥与手工 `kid`。
+  - `jwt_authn_config` 在单一 `configs/jwt_authn.yaml` 中默认指向集群内 `http://identity-service:20000/keys`（支持 `IDENTITY_JWKS_URI` 覆盖），不维护静态公钥与手工 `kid`。
 
 ## 4. 校验与错误矩阵
 
@@ -53,7 +53,7 @@
 
 ## 6. 必测断言点
 
-- `cmd/server/config_test.go`：`local`/`docker` 配置装载、`20010`/`20011` 端口、无公开 Traefik 标签、JWKS URI 协议约束。
+- `cmd/server/config_test.go`：单一 `configs/` 配置装载、`registry.kubernetes.enable`、`20010`/`20011` 端口、JWKS URI 与集群内默认地址约束。
 - `internal/biz/event_test.go`：`traceparent` 提取、`detail_json` 对象保证、坏事件隔离、修改任一过滤项使旧 `page_token` 失效。
 - `internal/data/event_test.go`：未配置/不可达启动报错、`MODIFY TTL` 按需生效、重复 `event_id` `FINAL` 与 `LIMIT 1` 去重一致。
 - `internal/server/{grpc_test,kafka_test}.go`：JWT/OpenFGA 五类准入断言、`/v1/audit/events` HTTP 404、双模式解码与写失败重试。

@@ -1,0 +1,5 @@
+meilisearch:
+  host: "${MEILI_HOST:http://meilisearch:7700}"
+  api_key: "${MEILI_MASTER_KEY:dev-meili-master-key-plateau}"
+  index_prefix: "${BLOG_MEILI_INDEX_PREFIX:blog_}"
+  timeout: 5s

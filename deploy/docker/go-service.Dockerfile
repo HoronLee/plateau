@@ -31,7 +31,7 @@ RUN --mount=type=cache,target=/go/pkg/mod \
       -o /out/bin/ "./app/${SERVICE}/service/cmd/..."
 
 # ------------------------------------------------------------------------------
-# Stage 2: 最小化非 root 运行镜像（兼顾 Compose healthcheck 与 k3s 探针）
+# Stage 2: 最小化非 root 运行镜像（支持 Kubernetes HTTP/gRPC 健康探针）
 # ------------------------------------------------------------------------------
 FROM alpine:${ALPINE_VERSION} AS runtime
 
@@ -53,7 +53,7 @@ RUN apk add --no-cache ca-certificates tzdata \
 WORKDIR /app
 
 COPY --from=builder --chmod=0555 /out/bin/ /app/bin/
-COPY --from=builder --chown=10001:10001 /src/app/${SERVICE}/service/configs/docker/ /app/configs/
+COPY --from=builder --chown=10001:10001 /src/app/${SERVICE}/service/configs/ /app/configs/
 
 USER 10001:10001
 

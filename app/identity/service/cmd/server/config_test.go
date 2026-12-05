@@ -1,14 +1,17 @@
 package main
 
 import (
-	"strings"
+	"os"
+	"slices"
 	"testing"
 	"time"
 
 	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
 	mailpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/mail/v1"
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
+	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
+	capv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/cap/v1"
 	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security/session"
@@ -17,85 +20,160 @@ import (
 	"github.com/alexedwards/scs/v2/memstore"
 )
 
-func TestDevelopmentConfigScan(t *testing.T) {
-	for _, environment := range []string{"local", "docker"} {
-		t.Run(environment, func(t *testing.T) {
-			t.Setenv("IDENTITY_ADMIN_CLIENT_SECRET", "admin-secret-at-least-32-bytes")
-			t.Setenv("IDENTITY_CAP_SIGNING_SECRET", "cap-signing-secret-at-least-32-bytes")
-			t.Setenv("IDENTITY_BOOTSTRAP_USER_EMAIL", "seed@example.com")
-			t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
-			t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
-			bc, loaded, err := config.LoadBootstrap("../../configs/"+environment, "identity.service", false)
-			if err != nil {
-				t.Fatal(err)
-			}
-			t.Cleanup(func() { _ = loaded.Close() })
-			identityCfg, oidcCfg, httpSession, openFGA := new(identityconf.Identity), new(identityconf.OIDC), new(sessionpb.Session), new(openfgapb.OpenFGA)
-			kafkaCfg, auditCfg, mailCfg := new(kafkapb.Kafka), new(auditpb.AuditEmitter), new(mailpb.Mail)
-			if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, identityCfg, oidcCfg, httpSession, openFGA, kafkaCfg, auditCfg, mailCfg); err != nil {
-				t.Fatal(err)
-			}
-			if mailCfg.GetSmtp().GetPort() <= 0 {
-				t.Fatalf("Mail SMTP 配置段未加载: %+v", mailCfg)
-			}
-			if environment == "docker" {
-				if mailCfg.GetSmtp().GetPort() != 587 || !mailCfg.GetSmtp().GetTls() {
-					t.Fatalf("docker mail.yaml 默认端口/TLS 未展开: port=%d tls=%v", mailCfg.GetSmtp().GetPort(), mailCfg.GetSmtp().GetTls())
-				}
-				for _, tag := range bc.GetRegistry().GetConsul().GetTags() {
-					if strings.Contains(tag, "${") {
-						t.Fatalf("docker bootstrap.yaml consul tag 未展开占位符: %q", tag)
-					}
-				}
-			}
-			store := memstore.NewWithCleanupInterval(0)
-			manager, err := session.New(httpSession, store)
-			if err != nil {
-				t.Fatal(err)
-			}
-			if manager.Lifetime != 30*24*time.Hour || manager.IdleTimeout != 7*24*time.Hour || !manager.Cookie.Secure || !manager.Cookie.HttpOnly {
-				t.Fatal("session configuration/defaults did not load")
-			}
-			if oidcCfg.GetServiceAccessTokenTtl().AsDuration() != 5*time.Minute || identityCfg.GetBootstrapUserEmail() != "seed@example.com" || oidcCfg.GetIssuer() != bc.GetApp().GetExternalUrl() {
-				t.Fatal("identity configuration/defaults disagree")
-			}
-			if openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetStoreName() != "plateau" || openFGA.GetApiUrl() == "" {
-				t.Fatal("OpenFGA 配置段未加载")
-			}
-			if len(kafkaCfg.GetBrokers()) == 0 || kafkaCfg.GetClientId() != "identity.service" {
-				t.Fatalf("Kafka 配置段未加载: %+v", kafkaCfg)
-			}
-			if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
-				t.Fatalf("AuditEmitter 配置段未加载: %+v", auditCfg)
-			}
-			if len(oidcCfg.GetClients()) == 0 || len(oidcCfg.GetClients()[0].GetAudiences()) != 3 {
-				t.Fatalf("OIDC admin 客户端三受众未加载: %+v", oidcCfg.GetClients())
-			}
-			if len(oidcCfg.GetAllowedResources()) < 2 || !strings.HasSuffix(oidcCfg.GetAllowedResources()[0], "/mcp") || !oidcCfg.GetCimdEnabled() {
-				t.Fatalf("OIDC allowed_resources / cimd_enabled 未加载: %+v", oidcCfg)
-			}
-		})
+func TestConfigScan(t *testing.T) {
+	for _, key := range []string{
+		"API_DOCS_ENABLE",
+		"IDENTITY_DATABASE_SOURCE",
+		"APP_VERSION",
+		"APP_ENV",
+		"IDENTITY_PUBLIC_ORIGIN",
+		"OTEL_EXPORTER_OTLP_ENDPOINT",
+		"LOG_LEVEL",
+		"IDENTITY_BOOTSTRAP_USER_EMAIL",
+		"KAFKA_BROKER_ADDR",
+		"AUDIT_KAFKA_TOPIC",
+		"IDENTITY_SMTP_HOST",
+		"IDENTITY_SMTP_PORT",
+		"IDENTITY_SMTP_USERNAME",
+		"IDENTITY_SMTP_PASSWORD",
+		"IDENTITY_SMTP_TLS",
+		"IDENTITY_SMTP_SKIP_VERIFY_SSL",
+		"IDENTITY_MAIL_FROM_ADDRESS",
+		"IDENTITY_MAIL_FROM_NAME",
+		"IDENTITY_OIDC_SIGNING_KEY_PATH",
+		"IDENTITY_OIDC_CRYPTO_KEY_PATH",
+		"ADMIN_MCP_RESOURCE_URI",
+		"RESOURCEMANAGER_PUBLIC_ORIGIN",
+		"IDENTITY_ADMIN_CLIENT_SECRET",
+		"ADMIN_OIDC_REDIRECT_URI",
+		"ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI",
+		"ADMIN_PUBLIC_ORIGIN",
+		"IDENTITY_BLOG_CLIENT_SECRET",
+		"BLOG_OIDC_REDIRECT_URI",
+		"FGA_API_URL",
+		"FGA_STORE_ID",
+		"FGA_STORE_NAME",
+		"FGA_MODEL_ID",
+		"FGA_API_TOKEN",
+		"IDENTITY_REDIS_ADDR",
+		"IDENTITY_REDIS_PASSWORD",
+	} {
+		t.Setenv(key, "")
+		if err := os.Unsetenv(key); err != nil {
+			t.Fatalf("unset %s: %v", key, err)
+		}
 	}
-}
-
-func TestDockerConfigAllowsStoreNameDiscoveryWithoutStoreID(t *testing.T) {
-	t.Setenv("IDENTITY_ADMIN_CLIENT_SECRET", "admin-secret-at-least-32-bytes")
 	t.Setenv("IDENTITY_CAP_SIGNING_SECRET", "cap-signing-secret-at-least-32-bytes")
-	t.Setenv("IDENTITY_BOOTSTRAP_USER_EMAIL", "seed@example.com")
-	t.Setenv("FGA_STORE_ID", "")
-	t.Setenv("FGA_MODEL_ID", "")
 
-	bc, loaded, err := config.LoadBootstrap("../../configs/docker", "identity.service", false)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(func() { _ = loaded.Close() })
+	t.Run("defaults", func(t *testing.T) {
+		t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
+		t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
 
-	openFGA := new(openfgapb.OpenFGA)
-	if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, openFGA); err != nil {
-		t.Fatal(err)
-	}
-	if openFGA.GetStoreId() != "" || openFGA.GetModelId() != "" || openFGA.GetStoreName() != "plateau" {
-		t.Fatalf("expected empty store/model IDs with store_name=plateau, got %+v", openFGA)
-	}
+		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = loaded.Close() })
+
+		if !bc.GetRegistry().GetKubernetes().GetEnable() || bc.GetRegistry().GetConsul() != nil {
+			t.Fatalf("unexpected registry config: %+v", bc.GetRegistry())
+		}
+		if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20000" {
+			t.Fatalf("http listen addr = %q, want 0.0.0.0:20000", got)
+		}
+		if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20001" {
+			t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20001", got)
+		}
+		if got := bc.GetData().GetDatabase().GetSource(); got != "postgres://postgres:postgres@postgres:5432/identity?sslmode=disable" {
+			t.Fatalf("database.source = %q", got)
+		}
+		if got := bc.GetApp().GetExternalUrl(); got != "https://id.plateau.localhost" {
+			t.Fatalf("app.external_url = %q, want https://id.plateau.localhost", got)
+		}
+		if got := bc.GetObs().GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
+			t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
+		}
+
+		identityCfg := new(identityconf.Identity)
+		oidcCfg := new(identityconf.OIDC)
+		capCfg := new(capv1.CAP)
+		redisCfg := new(redispb.Redis)
+		mailCfg := new(mailpb.Mail)
+		openFGA := new(openfgapb.OpenFGA)
+		httpSession := new(sessionpb.Session)
+		kafkaCfg := new(kafkapb.Kafka)
+		auditCfg := new(auditpb.AuditEmitter)
+		if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGA, httpSession, kafkaCfg, auditCfg); err != nil {
+			t.Fatal(err)
+		}
+
+		if mailCfg.GetSmtp().GetHost() != "mailpit" || mailCfg.GetSmtp().GetPort() != 1025 || mailCfg.GetSmtp().GetTls() {
+			t.Fatalf("unexpected mail smtp defaults: %+v", mailCfg.GetSmtp())
+		}
+		if redisCfg.GetAddr() != "redis:6379" {
+			t.Fatalf("redis.addr = %q, want redis:6379", redisCfg.GetAddr())
+		}
+		store := memstore.NewWithCleanupInterval(0)
+		manager, err := session.New(httpSession, store)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if manager.Lifetime != 30*24*time.Hour || manager.IdleTimeout != 7*24*time.Hour || !manager.Cookie.Secure || !manager.Cookie.HttpOnly {
+			t.Fatal("session configuration/defaults did not load")
+		}
+		if oidcCfg.GetServiceAccessTokenTtl().AsDuration() != 5*time.Minute ||
+			identityCfg.GetBootstrapUserEmail() != "admin@plateau.local" ||
+			oidcCfg.GetIssuer() != "https://id.plateau.localhost" ||
+			oidcCfg.GetSigningKeyPath() != "./configs/secrets/oidc-signing.pem" ||
+			oidcCfg.GetCryptoKeyPath() != "./configs/secrets/oidc-crypto.key" {
+			t.Fatalf("identity/oidc defaults mismatch: identity=%+v oidc=%+v", identityCfg, oidcCfg)
+		}
+		if openFGA.GetApiUrl() != "http://openfga:8080" || openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetStoreName() != "plateau" {
+			t.Fatalf("unexpected OpenFGA config: %+v", openFGA)
+		}
+		if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) || kafkaCfg.GetClientId() != "identity.service" {
+			t.Fatalf("unexpected Kafka config: %+v", kafkaCfg)
+		}
+		if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
+			t.Fatalf("unexpected AuditEmitter config: %+v", auditCfg)
+		}
+		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://rm.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {
+			t.Fatalf("unexpected OIDC allowed_resources / cimd_enabled: %+v", oidcCfg)
+		}
+		if len(oidcCfg.GetClients()) != 2 {
+			t.Fatalf("expected 2 static OIDC clients, got %d", len(oidcCfg.GetClients()))
+		}
+		adminClient := oidcCfg.GetClients()[0]
+		if adminClient.GetClientId() != "admin" ||
+			!adminClient.GetTrusted() ||
+			!slices.Equal(adminClient.GetRedirectUris(), []string{"https://admin.plateau.localhost/oauth2/callback"}) ||
+			!slices.Equal(adminClient.GetPostLogoutRedirectUris(), []string{"https://admin.plateau.localhost/", "https://admin.plateau.localhost"}) ||
+			!slices.Equal(adminClient.GetAllowedScopes(), []string{"openid", "profile", "email", "offline_access"}) ||
+			!slices.Equal(adminClient.GetAllowedGrantTypes(), []string{"authorization_code", "refresh_token", "client_credentials"}) ||
+			!slices.Equal(adminClient.GetAudiences(), []string{"identity", "audit", "https://rm.plateau.localhost"}) {
+			t.Fatalf("unexpected admin OIDC client config: %+v", adminClient)
+		}
+		blogClient := oidcCfg.GetClients()[1]
+		if blogClient.GetClientId() != "blog" ||
+			!blogClient.GetTrusted() ||
+			!slices.Equal(blogClient.GetRedirectUris(), []string{"https://blog.plateau.localhost/v1/blog/auth/callback"}) {
+			t.Fatalf("unexpected blog OIDC client config: %+v", blogClient)
+		}
+	})
+
+	t.Run("store_name_discovery_without_store_id", func(t *testing.T) {
+		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { _ = loaded.Close() })
+
+		openFGA := new(openfgapb.OpenFGA)
+		if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, openFGA); err != nil {
+			t.Fatal(err)
+		}
+		if openFGA.GetStoreId() != "" || openFGA.GetModelId() != "" || openFGA.GetStoreName() != "plateau" {
+			t.Fatalf("expected empty store/model IDs with store_name=plateau, got %+v", openFGA)
+		}
+	})
 }

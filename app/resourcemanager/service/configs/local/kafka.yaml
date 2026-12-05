@@ -1,5 +1,0 @@
-kafka:
-  brokers:
-    - "${KAFKA_BROKER_ADDR:127.0.0.1:29092}"
-  client_id: resourcemanager.service
-  required_acks: -1

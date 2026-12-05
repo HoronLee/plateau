@@ -1,0 +1,12 @@
+oidc_client:
+  issuer: "${IDENTITY_PUBLIC_ORIGIN:https://id.plateau.localhost}"
+  internal_url: "${IDENTITY_INTERNAL_ORIGIN:http://identity-service:20000}"
+  client_id: blog
+  client_secret: "${IDENTITY_BLOG_CLIENT_SECRET:dev-blog-oidc-client-secret-32bytes}"
+  redirect_uri: "${BLOG_OIDC_REDIRECT_URI:https://blog.plateau.localhost/v1/blog/auth/callback}"
+  cookie_secret: "${BLOG_OIDC_COOKIE_SECRET:dev-blog-oidc-cookie-secret-32bytes}"
+  scopes:
+    - openid
+    - profile
+    - email
+  http_timeout: 5s

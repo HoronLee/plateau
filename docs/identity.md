@@ -4,7 +4,7 @@ Identity HTTP 提供登录、注销、账户与 OIDC 协议入口；`UserService
 
 ## 运行配置
 
-本机读取 `app/identity/service/configs/local/`（默认通过本地 Traefik 暴露 RFC 6761 回环域名 `https://id.plateau.localhost:8443`，免改 `/etc/hosts`），容器读取 `configs/docker/`。两者使用相同配置结构，数据库、Redis、邮件和 OpenFGA 地址分别指向本机端口或 Compose 服务名。非回环生产环境要求公开 HTTPS 入口可从调用方访问，并挂载 OIDC 签名密钥与提供方加密密钥。
+服务统一读取单一参数化配置目录 `app/identity/service/configs/`（启用 Servora 内置 Kubernetes 服务发现 `registry.kubernetes.enable: true`；本地 K8s 默认通过 Envoy Gateway 暴露标准 HTTPS RFC 6761 回环域名 `https://id.plateau.localhost`，免改 `/etc/hosts`），数据库、Redis、邮件（Mailpit）、Kafka 与 OpenFGA 默认指向集群内服务地址并支持环境变量覆盖。非回环生产环境要求公开 HTTPS 入口可从调用方访问，并挂载 OIDC 签名密钥与提供方加密密钥。
 
 ```yaml
 identity:
@@ -21,7 +21,11 @@ oidc:
   clients:
     - client_id: admin
       client_secret: ${IDENTITY_ADMIN_CLIENT_SECRET}
-      allowed_grant_types: [client_credentials]
+      redirect_uris: ["https://admin.example.com/oauth2/callback"]
+      post_logout_redirect_uris: ["https://admin.example.com/"]
+      allowed_scopes: [openid, profile, email, offline_access]
+      trusted: true
+      allowed_grant_types: [authorization_code, refresh_token, client_credentials]
       audiences: [identity, audit, "https://rm.example.com"]
 ```
 
@@ -51,7 +55,7 @@ Cookie 默认 Secure、HttpOnly、host-only、Path=/、SameSite=Lax。Identity �
 
 `app/identity/service/cmd/keygen` 复用 `internal/oidc` 的密钥解析规则，用于生成与校验 RSA-2048 PKCS#8 PEM 签名私钥和 32 字节加密密钥（目录权限 `0700`、文件权限 `0600`，临时文件回读校验后原子替换）：
 
-- **本地初始化**：执行 `just service::identity::keygen`（默认读取 `./configs/local/` 中的 `oidc.yaml`）。目标密钥文件已存在且合法时幂等跳过，保护当前登录态与未过期令牌；若文件损坏且未传 `-force` 则直接报错退出，拒绝静默覆盖；需要轮换密钥时传入 `just service::identity::keygen -force`。
+- **本地初始化**：执行 `just service::identity::keygen`（默认读取 `./configs/` 中的 `oidc.yaml`）。目标密钥文件已存在且合法时幂等跳过，保护当前登录态与未过期令牌；若文件损坏且未传 `-force` 则直接报错退出，拒绝静默覆盖；需要轮换密钥时传入 `just service::identity::keygen -force`。
 - **容器与多副本生产环境**：`just service::identity::build` 会在 `./bin/` 下同时编译产出 `server` 与 `keygen`。多副本部署严禁让每个 `identity.service` 副本各自在容器临时盘执行生成（否则各副本持有不同私钥与加密密钥会导致跨实例验签失败）；应由 CI/CD 或一次性初始化 Job 执行 `./bin/keygen -signing-key <path> -crypto-key <path>` 将密钥写入外部共享 Secret 后再挂载给各只读副本。
 
 ## 显式授权
@@ -129,6 +133,6 @@ jwt_authn_config:
 
 ## 验证
 
-复用 Plateau Compose 的 PostgreSQL、Redis 与 OpenFGA。测试通过 `IDENTITY_TEST_POSTGRES_DSN`、`IDENTITY_TEST_FGA_URL`、`IDENTITY_TEST_FGA_STORE_ID`、`IDENTITY_TEST_FGA_MODEL_ID` 指向测试环境；每个数据库测试创建并清理自身 schema，服务授权测试在指定测试 store 内准备和移除关系。未配置这些变量时，集成测试明确跳过。
+集成测试依赖运行中的 PostgreSQL、Redis 与 OpenFGA 实例。测试通过 `IDENTITY_TEST_POSTGRES_DSN`、`IDENTITY_TEST_FGA_URL`、`IDENTITY_TEST_FGA_STORE_ID`、`IDENTITY_TEST_FGA_MODEL_ID` 指向测试环境；每个数据库测试创建并清理自身 schema，服务授权测试在指定测试 store 内准备和移除关系。未配置这些变量时，集成测试明确跳过。
 
 入口与调用示例位于 `app/identity/service/internal/server/*_test.go`，协议测试位于 `internal/oidc/`，原子回滚和撤销并发测试位于 `internal/data/`。

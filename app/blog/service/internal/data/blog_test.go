@@ -559,7 +559,7 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 
 	maxBytes := int64(1024)
 	cfg := &blogconf.Blog{MaxUploadBytes: &maxBytes}
-	appCfg := &corepb.App{ExternalUrl: "https://blog.plateau.localhost:8443"}
+	appCfg := &corepb.App{ExternalUrl: "https://blog.plateau.localhost"}
 
 	profileUC, _ := biz.NewProfileUsecase(profileRepo, roleRepo)
 	authUC, _ := biz.NewAuthUsecase(profileUC, authorizer)
@@ -764,7 +764,7 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 	}
 
 	pubLinks, err := linkSvc.ListPublicLinks(ctx, &blogv1.ListPublicLinksRequest{})
-	if err != nil || len(pubLinks.GetGroups()) != 1 || len(pubLinks.GetGroups()[0].GetEntries()) != 1 || pubLinks.GetMyFeed().GetSiteUri() != "https://blog.plateau.localhost:8443" {
+	if err != nil || len(pubLinks.GetGroups()) != 1 || len(pubLinks.GetGroups()[0].GetEntries()) != 1 || pubLinks.GetMyFeed().GetSiteUri() != "https://blog.plateau.localhost" {
 		t.Fatalf("ListPublicLinks got (%v, %v)", pubLinks, err)
 	}
 

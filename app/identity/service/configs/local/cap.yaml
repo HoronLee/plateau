@@ -1,2 +1,0 @@
-cap:
-  signing_secret: "${IDENTITY_CAP_SIGNING_SECRET}"

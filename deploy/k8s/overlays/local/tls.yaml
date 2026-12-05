@@ -1,0 +1,60 @@
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: plateau-selfsigned-issuer
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  selfSigned: {}
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: plateau-local-root-ca
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  isCA: true
+  commonName: "Plateau Local Development Root CA"
+  secretName: plateau-local-root-ca
+  duration: 87600h
+  renewBefore: 720h
+  privateKey:
+    algorithm: ECDSA
+    size: 256
+  issuerRef:
+    name: plateau-selfsigned-issuer
+    kind: Issuer
+    group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Issuer
+metadata:
+  name: plateau-local-ca-issuer
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  ca:
+    secretName: plateau-local-root-ca
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: plateau-wildcard-tls
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  secretName: plateau-wildcard-tls
+  duration: 2160h
+  renewBefore: 360h
+  dnsNames:
+    - plateau.localhost
+    - "*.plateau.localhost"
+  issuerRef:
+    name: plateau-local-ca-issuer
+    kind: Issuer
+    group: cert-manager.io

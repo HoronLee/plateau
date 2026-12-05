@@ -34,7 +34,7 @@ export default defineNuxtConfig({
   runtimeConfig: {
     internalApiBase: process.env.BLOG_INTERNAL_API_BASE || 'http://127.0.0.1:20990',
     public: {
-      siteOrigin: process.env.BLOG_PUBLIC_ORIGIN || 'https://blog.plateau.localhost:8443',
+      siteOrigin: process.env.BLOG_PUBLIC_ORIGIN || 'https://blog.plateau.localhost',
     },
   },
 

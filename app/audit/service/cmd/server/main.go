@@ -29,7 +29,7 @@ var (
 )
 
 func init() {
-	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs/local")
+	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs")
 }
 
 func newApp(

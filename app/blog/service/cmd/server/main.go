@@ -32,7 +32,7 @@ var (
 )
 
 func init() {
-	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs/local")
+	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs")
 }
 
 func newApp(rt *bootstrap.Runtime, reg registry.Registrar, hs *http.Server, gs *grpc.Server, _ *data.Data) *kratos.App {

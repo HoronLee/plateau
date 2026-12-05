@@ -448,7 +448,7 @@ async function reloadRemotePost() {
             <div class="field-group">
               <label class="field-label">封面图链接</label>
               <div style="display: flex; gap: 0.45rem;">
-                <input v-model="coverUri" type="url" class="field-input" style="flex: 1;" placeholder="https://s3.plateau.localhost:8443/blog/...">
+                <input v-model="coverUri" type="url" class="field-input" style="flex: 1;" placeholder="https://s3.plateau.localhost/blog/...">
                 <button type="button" class="btn btn-sm" @click="attachmentPickerOpen = true">选择附件</button>
               </div>
             </div>

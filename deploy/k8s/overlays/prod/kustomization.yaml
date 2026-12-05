@@ -1,0 +1,116 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+# 生产环境仅聚合应用层与 Envoy Gateway，不包含本地单节点 infra、Mailpit、自签 CA 与明文开发 Secret。
+resources:
+  - ../../apps
+  - ../../gateway
+  - certificate.yaml
+
+# 请在实际生产部署时将 example.com 替换为真实根域名，并按需指定镜像仓库与固定版本标签。
+patches:
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: plateau-env
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: plateau-env
+        namespace: plateau
+      data:
+        APP_ENV: "prod"
+        IDENTITY_PUBLIC_ORIGIN: "https://id.example.com"
+        ADMIN_PUBLIC_ORIGIN: "https://admin.example.com"
+        BLOG_PUBLIC_ORIGIN: "https://blog.example.com"
+        RESOURCEMANAGER_PUBLIC_ORIGIN: "https://rm.example.com"
+        RESOURCEMANAGER_AUDIENCE: "https://rm.example.com"
+        ADMIN_MCP_RESOURCE_URI: "https://admin.example.com/mcp"
+        ADMIN_OIDC_REDIRECT_URI: "https://admin.example.com/oauth2/callback"
+        ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI: "https://admin.example.com/"
+        BLOG_OIDC_REDIRECT_URI: "https://blog.example.com/v1/blog/auth/callback"
+        BLOG_S3_PUBLIC_ENDPOINT: "https://s3.example.com"
+        IDENTITY_BOOTSTRAP_USER_EMAIL: "admin@example.com"
+        IDENTITY_SMTP_HOST: "smtp.example.com"
+        IDENTITY_SMTP_PORT: "587"
+        IDENTITY_SMTP_TLS: "true"
+        IDENTITY_MAIL_FROM_ADDRESS: "no-reply@example.com"
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: id-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: id.example.com
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: admin-(mcp|app)-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: admin.example.com
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: rm-(api|docs)-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: rm.example.com
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: blog-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: blog.example.com
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: s3-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: s3.example.com
+  - target:
+      group: gateway.envoyproxy.io
+      version: v1alpha1
+      kind: SecurityPolicy
+      name: admin-oidc-policy
+    patch: |-
+      - op: replace
+        path: /spec/oidc/provider/issuer
+        value: https://id.example.com
+      - op: replace
+        path: /spec/oidc/provider/authorizationEndpoint
+        value: https://id.example.com/authorize
+      - op: replace
+        path: /spec/oidc/provider/endSessionEndpoint
+        value: https://id.example.com/end_session
+      - op: replace
+        path: /spec/oidc/redirectURL
+        value: https://admin.example.com/oauth2/callback
+      - op: replace
+        path: /spec/oidc/postLogoutRedirect/uri
+        value: https://admin.example.com/
+  - target:
+      group: gateway.envoyproxy.io
+      version: v1alpha1
+      kind: SecurityPolicy
+      name: rm-jwt-policy
+    patch: |-
+      - op: replace
+        path: /spec/jwt/providers/0/issuer
+        value: https://id.example.com
+      - op: replace
+        path: /spec/jwt/providers/0/audiences/0
+        value: https://rm.example.com

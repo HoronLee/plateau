@@ -148,7 +148,7 @@ export const EDITOR_MDC_SNIPPETS = [
   {
     label: '链接卡片',
     icon: 'tabler:link',
-    code: '\n::link-card{title="Plateau 架构文档" link="https://blog.plateau.localhost:8443" description="平台技术专栏"}\n::\n',
+    code: '\n::link-card{title="Plateau 架构文档" link="https://blog.plateau.localhost" description="平台技术专栏"}\n::\n',
   },
   {
     label: '嵌入视频',

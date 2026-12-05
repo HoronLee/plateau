@@ -1,0 +1,55 @@
+server:
+  http:
+    api_docs:
+      enable: "${API_DOCS_ENABLE:true}"
+    listen:
+      addr: "0.0.0.0:20020"
+      timeout: 30s
+
+data:
+  client:
+    services:
+      - name: identity.service
+        endpoints:
+          - protocol: grpc
+            endpoint: "${IDENTITY_GRPC_ENDPOINT:discovery:///identity.service}"
+            timeout: 5s
+      - name: audit.service
+        endpoints:
+          - protocol: grpc
+            endpoint: "${AUDIT_GRPC_ENDPOINT:discovery:///audit.service}"
+            timeout: 5s
+      - name: resourcemanager.service
+        endpoints:
+          - protocol: grpc
+            endpoint: "${RESOURCEMANAGER_GRPC_ENDPOINT:discovery:///resourcemanager.service}"
+            timeout: 5s
+
+app:
+  name: admin.service
+  version: "${APP_VERSION:dev}"
+  env: "${APP_ENV:dev}"
+  external_url: "${ADMIN_PUBLIC_ORIGIN:https://admin.plateau.localhost}"
+
+obs:
+  otlp:
+    endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:otel-collector:4317}"
+    insecure: true
+  log:
+    level: "${LOG_LEVEL:LOG_LEVEL_INFO}"
+    backends:
+      - stdout: {}
+      - otel: {}
+  trace:
+    enable: true
+    sampling_ratio: 1.0
+  metrics:
+    prometheus:
+      enable: true
+    otlp:
+      enable: true
+      export_interval: 15s
+
+registry:
+  kubernetes:
+    enable: true

@@ -1,8 +1,0 @@
-redis:
-  network: tcp
-  addr: "${IDENTITY_REDIS_ADDR:localhost:6379}"
-  password: "${IDENTITY_REDIS_PASSWORD:redis}"
-  db: 0
-  dial_timeout: 5s
-  read_timeout: 3s
-  write_timeout: 3s

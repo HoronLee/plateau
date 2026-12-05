@@ -1,0 +1,279 @@
+load('ext://restart_process', 'docker_build_with_restart')
+
+cfg = read_json('tilt_config.json', default={})
+if cfg.get('allowed_context'):
+    allow_k8s_contexts(cfg['allowed_context'])
+
+overlay = cfg.get('overlay', 'local')
+
+detected_arch = str(local(
+    "kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.architecture}' 2>/dev/null || uname -m",
+    quiet=True,
+)).strip()
+default_arch = 'arm64' if detected_arch in ('arm64', 'aarch64') else 'amd64'
+target_arch = cfg.get('goarch', default_arch)
+
+k8s_yaml(kustomize('deploy/k8s/overlays/' + overlay))
+
+# ------------------------------------------------------------------------------
+# Go 微服务：宿主机增量交叉编译 + 容器内原地同步二进制并秒级重启进程
+# ------------------------------------------------------------------------------
+GO_SERVICES = ['identity', 'audit', 'admin', 'blog', 'resourcemanager']
+
+for svc in GO_SERVICES:
+    local_resource(
+        svc + '-compile',
+        'CGO_ENABLED=0 GOOS=linux GOARCH=' + target_arch + ' go build -o .tiltbuild/' + svc + '/server ./app/' + svc + '/service/cmd/server',
+        deps=[
+            './app/' + svc + '/service',
+            './api/gen/go',
+            './security',
+            './crud',
+            './infra',
+            './transport',
+        ],
+        ignore=[
+            './app/' + svc + '/service/**/*_test.go',
+            './app/' + svc + '/service/configs/secrets',
+            './app/' + svc + '/service/bin',
+            './app/' + svc + '/service/tmp',
+        ],
+        labels=['compile'],
+    )
+
+    docker_build_with_restart(
+        'plateau/' + svc + '-service',
+        '.',
+        dockerfile_contents='\n'.join([
+            'FROM --platform=linux/' + target_arch + ' alpine:3.24',
+            'RUN apk add --no-cache ca-certificates tzdata && mkdir -p /app && chown -R 10001:10001 /app',
+            'WORKDIR /app',
+            'COPY --chown=10001:10001 .tiltbuild/' + svc + '/server /app/server',
+            'COPY --chown=10001:10001 app/' + svc + '/service/configs/ /app/configs/',
+            '',
+        ]),
+        entrypoint=['/app/server', '-conf', '/app/configs'],
+        restart_file='/app/.restart-proc',
+        only=['.tiltbuild/' + svc, 'app/' + svc + '/service/configs'],
+        ignore=['app/' + svc + '/service/configs/secrets'],
+        live_update=[
+            sync('.tiltbuild/' + svc + '/server', '/app/server'),
+            sync('app/' + svc + '/service/configs', '/app/configs'),
+        ],
+    )
+
+# ------------------------------------------------------------------------------
+# OpenFGA 初始化镜像与 3 个前端生产镜像
+# ------------------------------------------------------------------------------
+docker_build(
+    'plateau/openfga-setup',
+    '.',
+    dockerfile='deploy/docker/openfga-setup.Dockerfile',
+    only=[
+        'manifests/openfga',
+        'manifests/scripts/openfga/openfga.sh',
+        'deploy/docker/openfga-setup-entrypoint.sh',
+    ],
+)
+
+docker_build(
+    'plateau/identity-web',
+    '.',
+    dockerfile='deploy/docker/nextjs-web.Dockerfile',
+    build_args={
+        'APP': 'identity',
+        'PACKAGE': '@plateau/identity-web',
+        'PORT': '20002',
+        'IDENTITY_BACKEND_ORIGIN': 'http://identity-service:20000',
+    },
+    only=[
+        'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+        'api/gen',
+        'web/packages',
+        'app/identity/web',
+    ],
+)
+
+docker_build(
+    'plateau/admin-web',
+    '.',
+    dockerfile='deploy/docker/vben-web.Dockerfile',
+    build_args={
+        'APP': 'admin',
+        'VBEN_APP_DIR': 'apps/web-antd',
+        'VBEN_BUILD_SCRIPT': 'build',
+    },
+    only=[
+        'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+        'api/gen',
+        'web/packages/plateau-utils',
+        'app/admin/web',
+        'deploy/docker/spa.nginx.conf',
+    ],
+)
+
+docker_build(
+    'plateau/blog-web',
+    '.',
+    dockerfile='deploy/docker/nuxt-web.Dockerfile',
+    build_args={
+        'APP': 'blog',
+        'PACKAGE': '@plateau/blog-web',
+        'PORT': '20992',
+    },
+    only=[
+        'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+        'api/gen',
+        'web/packages',
+        'app/blog/web',
+    ],
+)
+
+# ------------------------------------------------------------------------------
+# 资源分组、依赖拓扑与本地运维端口转发
+# ------------------------------------------------------------------------------
+gateway_objects = [
+    'plateau-envoy:gatewayclass',
+    'plateau-gateway:gateway',
+    'http-to-https-redirect:httproute',
+    'id-route:httproute',
+    'admin-mcp-route:httproute',
+    'admin-app-route:httproute',
+    'rm-api-route:httproute',
+    'rm-docs-route:httproute',
+    'blog-route:httproute',
+    's3-route:httproute',
+    'admin-oidc-policy:securitypolicy',
+    'rm-jwt-policy:securitypolicy',
+    'plateau-wildcard-tls:certificate',
+]
+if overlay == 'local':
+    gateway_objects += [
+        'plateau-selfsigned-issuer:issuer',
+        'plateau-local-root-ca:certificate',
+        'plateau-local-ca-issuer:issuer',
+    ]
+
+k8s_resource(
+    new_name='envoy-gateway-routes',
+    objects=gateway_objects,
+    labels=['gateway'],
+)
+
+if overlay == 'local':
+    for infra_svc in ['postgres', 'redis', 'kafka', 'clickhouse', 'meilisearch']:
+        k8s_resource(infra_svc, labels=['infra'])
+
+    k8s_resource(
+        'rustfs',
+        port_forwards=['9001:9001'],
+        links=['http://localhost:9001'],
+        labels=['infra'],
+    )
+    k8s_resource(
+        'openobserve',
+        port_forwards=['5080:5080'],
+        links=['http://localhost:5080'],
+        labels=['infra'],
+    )
+    k8s_resource(
+        'otel-collector',
+        resource_deps=['openobserve'],
+        labels=['infra'],
+    )
+    k8s_resource(
+        'mailpit',
+        port_forwards=['8025:8025'],
+        links=['http://localhost:8025'],
+        labels=['infra'],
+    )
+
+    k8s_resource(
+        'postgres-provision',
+        resource_deps=['postgres'],
+        labels=['init'],
+    )
+    k8s_resource(
+        'openfga-migrate',
+        resource_deps=['postgres-provision'],
+        labels=['init'],
+    )
+    k8s_resource(
+        'openfga',
+        resource_deps=['openfga-migrate'],
+        port_forwards=['18080:8080'],
+        labels=['infra'],
+    )
+    k8s_resource(
+        'kafka-provision',
+        resource_deps=['kafka'],
+        labels=['init'],
+    )
+
+openfga_deps = ['openfga'] if overlay == 'local' else []
+k8s_resource(
+    'openfga-setup',
+    resource_deps=openfga_deps,
+    labels=['init'],
+)
+
+identity_deps = ['identity-compile', 'openfga-setup'] + (['postgres-provision', 'redis', 'kafka-provision', 'mailpit'] if overlay == 'local' else [])
+k8s_resource(
+    'identity-service',
+    resource_deps=identity_deps,
+    links=['https://id.plateau.localhost/docs/'],
+    labels=['backend'],
+)
+
+audit_deps = ['audit-compile', 'openfga-setup', 'identity-service'] + (['clickhouse', 'kafka-provision'] if overlay == 'local' else [])
+k8s_resource(
+    'audit-service',
+    resource_deps=audit_deps,
+    labels=['backend'],
+)
+
+rm_deps = ['resourcemanager-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'kafka-provision'] if overlay == 'local' else [])
+k8s_resource(
+    'resourcemanager-service',
+    resource_deps=rm_deps,
+    links=['https://rm.plateau.localhost/docs/'],
+    labels=['backend'],
+)
+
+admin_deps = ['admin-compile', 'openfga-setup', 'identity-service', 'audit-service', 'resourcemanager-service'] + (['kafka-provision'] if overlay == 'local' else [])
+k8s_resource(
+    'admin-service',
+    resource_deps=admin_deps,
+    links=['https://admin.plateau.localhost/docs/'],
+    labels=['backend'],
+)
+
+blog_deps = ['blog-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'redis', 'meilisearch', 'rustfs', 'kafka-provision'] if overlay == 'local' else [])
+k8s_resource(
+    'blog-service',
+    resource_deps=blog_deps,
+    links=['https://blog.plateau.localhost/docs/'],
+    labels=['backend'],
+)
+
+k8s_resource(
+    'identity-web',
+    resource_deps=['identity-service'],
+    links=['https://id.plateau.localhost'],
+    labels=['web'],
+)
+k8s_resource(
+    'admin-web',
+    resource_deps=['admin-service'],
+    links=['https://admin.plateau.localhost'],
+    labels=['web'],
+)
+k8s_resource(
+    'blog-web',
+    resource_deps=['blog-service'],
+    links=['https://blog.plateau.localhost'],
+    labels=['web'],
+)

@@ -1,5 +1,0 @@
-audit:
-  topic: "${AUDIT_KAFKA_TOPIC:plateau.audit.events}"
-  batch_size: 200
-  flush_interval: 1s
-  retention_days: 180

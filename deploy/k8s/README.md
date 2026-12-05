@@ -1,0 +1,72 @@
+# Plateau Kubernetes 部署清单（Kustomize + Envoy Gateway）
+
+本目录维护 Plateau 全栈 Kubernetes 原生编排清单，统一覆盖本地开发集群（OrbStack / 本地 k3s）与标准生产 Kubernetes 集群。
+
+## 目录结构
+
+```text
+deploy/k8s/
+├── vendor/                   # 离线固化的上游控制器清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0）
+├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / Kafka / CH / Meili / RustFS / OO / OTel）
+├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 5 Go + 3 Web 工作负载
+├── gateway/                  # GatewayClass、Gateway(:80/:443)、HTTPRoute 与 Envoy Gateway SecurityPolicy
+└── overlays/
+    ├── local/                # 本地开发开箱即用层（含 infra + apps + gateway + Mailpit + 自签根 CA + 开发测试凭据）
+    └── prod/                 # 标准生产集群补丁层（仅含 apps + gateway + ACME Certificate，外接生产数据库与机密管理）
+```
+
+## 核心设计要点
+
+1. **Servora 内置 Kubernetes 服务发现**：所有 Go 微服务启用 `registry.kubernetes.enable: true` 并挂载最小权限 `ServiceAccount/plateau-service`（仅当前 Namespace `pods` 的 `get/list/watch/patch/update`），服务间 gRPC 通过 `discovery:///<service>` 解析。
+2. **Envoy Gateway 边缘认证与受众隔离**：
+   - `admin-app-route` 在同一 `HTTPRoute` 上聚合 `/v1/admin`、`/docs`（`admin-service:20020`）与 `/`（`admin-web:20022`），挂载 `admin-oidc-policy` 完成 OIDC 登录卸载（回调 `/oauth2/callback`、登出 `/oauth2/logout`）、自动续期并向后端转发 Bearer Access Token（`aud="admin"`，由 `AccessService.GetAccess` / `GET /v1/admin/access` 完成实时授权校验）；
+   - `admin-mcp-route` 独立暴露 `/mcp` 与 `/.well-known/oauth-protected-resource`，不挂载浏览器 OIDC 策略，供 AI Agent 携带 RFC 8707 受众限定令牌直连；
+   - `rm-api-route` 挂载 `rm-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签。
+3. **控制器离线安装**：`vendor/` 内置固定版本的 `cert-manager.yaml` 与 `envoy-gateway.yaml`，新集群执行 `just k8s::bootstrap` 无需访问 GitHub 即可完成控制器与 Gateway API CRD 安装。
+
+## 本地集群快速启动（`overlays/local`）
+
+> 如使用 `k3s` 作为集群，请在安装时关闭内置 Traefik（`--disable=traefik`），以便 Envoy Gateway 正常监听 `:80` 与 `:443`。
+
+```bash
+# 1. 在当前 kubectl context 幂等安装 cert-manager 与 Envoy Gateway
+just k8s::bootstrap
+
+# 2. 启动 Tilt 全栈开发环境（宿主机增量交叉编译 + 容器内秒级热更新）
+just dev
+
+# 3. 首次启动待 cert-manager 签发本地根 CA 后，将其导入宿主机信任库以消除浏览器证书警告
+just k8s::trust-ca
+```
+
+浏览器直接访问（标准 `:443` 端口，RFC 6761 `*.plateau.localhost` 自动解析至本机）：
+- Identity（Plateau Account Center）：`https://id.plateau.localhost`
+- Admin 管理后台：`https://admin.plateau.localhost`
+- Blog 博客：`https://blog.plateau.localhost`
+- ResourceManager 文档：`https://rm.plateau.localhost/docs/`
+
+## 生产集群部署（`overlays/prod`）
+
+1. **安装控制器**：
+   ```bash
+   just k8s::bootstrap
+   ```
+2. **配置证书签发器**：参考 `overlays/prod/cluster-issuer.example.yaml` 创建 `ClusterIssuer/letsencrypt-dns01`（或将 `overlays/prod/certificate.yaml` 指向集群现有签发器）。
+3. **注入生产密钥**（切勿提交至 Git）：
+   - 创建 Namespace：`kubectl apply -f deploy/k8s/apps/namespace.yaml`
+   - 参考 `overlays/prod/secret-env.example.yaml` 创建 `Secret/plateau-secrets` 与 `Secret/admin-oidc-client-secret`（确保 `client-secret` 与 `IDENTITY_ADMIN_CLIENT_SECRET` 一致）；
+   - 使用 `identity-service` 镜像中的 `/app/bin/keygen` 生成 OIDC 密钥并创建 `Secret/identity-oidc-keys`：
+     ```bash
+     mkdir -p /tmp/plateau-oidc-keys
+     docker run --rm -u "$(id -u):$(id -g)" -v /tmp/plateau-oidc-keys:/keys plateau/identity-service:dev \
+       /app/bin/keygen -signing-key /keys/oidc-signing.pem -crypto-key /keys/oidc-crypto.key
+     kubectl -n plateau create secret generic identity-oidc-keys \
+       --from-file=oidc-signing.pem=/tmp/plateau-oidc-keys/oidc-signing.pem \
+       --from-file=oidc-crypto.key=/tmp/plateau-oidc-keys/oidc-crypto.key
+     rm -rf /tmp/plateau-oidc-keys
+     ```
+4. **替换生产域名并应用**：在部署仓库或派生 Overlay 中将 `overlays/prod/` 内的 `example.com` 替换为实际域名与镜像标签，随后执行：
+   ```bash
+   just k8s::validate
+   just k8s::apply prod
+   ```

@@ -1,14 +1,14 @@
 # AGENTS.md - app/
 
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-03-15 | Updated: 2026-12-03 -->
+<!-- Generated: 2026-03-15 | Updated: 2026-12-05 -->
 
 ## 目录概览
 
 `app/` 存放可运行服务，所有 Go 后端都属于仓库根 module；服务目录仍分别承载独立二进制与部署单元。当前包含：
 
 - `app/identity/service/` + `app/identity/web/`：身份认证与账号中心（品牌 **Plateau Account Center**，覆盖账号/会话/OIDC/外部 IdP/AuthZ）
-- `app/admin/service/` + `app/admin/web/`：平台管理应用（OIDC 本地会话 BFF 与 Vben 管理前端）
+- `app/admin/service/` + `app/admin/web/`：平台管理应用（纯无状态 JWT 控制面，由 Envoy Gateway 托管 OIDC 登录卸载与 `/oauth2/logout`，`AccessService.GetAccess` 执行实时权限校验，独立暴露 `/mcp` 端点，搭配 Vben 管理前端）
 - `app/audit/service/`：平台控制面审计服务（Kafka CloudEvents 入站消费、ClickHouse `audit.events` 去重存储与受 Service JWT + OpenFGA 保护的只读 gRPC 查询）
 - `app/blog/service/` + `app/blog/web/`：平台博客示例应用（Go service + Nuxt Web）
 - `app/resourcemanager/service/`：顶层多租户资源目录服务（维护 `Organization -> Project` 层级与成员关系，HTTP 校验 `HumanClaims` JWT、gRPC 校验 `ServiceClaims` JWT，并同步 OpenFGA 关系元组）
@@ -27,16 +27,14 @@
 
 ```text
 {ServiceName}/service/         后端（根 Go module 内的独立服务）
-├── cmd/                       启动入口，一般只包含 server/
-├── configs/                   运行时配置
-│   ├── local/                 本地开发环境（数据库、消息队列指向 127.0.0.1）
-│   └── docker/                容器化环境（指向 Docker Compose network 中的服务名）
+├── cmd/                       启动入口，一般包含 server/（identity 额外包含 keygen/）
+├── configs/                   单一运行时配置目录（启用 registry.kubernetes.enable: true 与环境变量占位符）
 ├── internal/                  业务逻辑（可额外按领域增加子包，如 identity 的 oidc/、authn/、authz/、mail/）
 │   ├── assets/                包含根级 buf.openapi.gen.yaml 按 OPENAPI_PROTO_PATHS 生成的 openapi.yaml（纯内部服务跳过）
 │   ├── conf/                  服务私有运行时配置 Proto（<service>.proto），生成代码位于 conf/gen/（buf.conf.gen.yaml）
 │   ├── server/                http/grpc 等服务层
 │   │   ├── server.go          除了 ProviderSet，一般不能有别的方法
-│   │   └── http.go|grpc.go    服务具体实现，后续若有 WebSocket、Asynq 的服务端也可以放这里
+│   │   └── http.go|grpc.go    服务具体实现，后续若有 WebSocket、MCP、Kafka 的服务端也放这里
 │   ├── service/               接口实现层，无任何业务逻辑，不能被 biz 层 import
 │   │   ├── service.go         除了 ProviderSet，一般不能有别的方法
 │   │   └── xxx.go             某业务的接口适配
@@ -47,7 +45,7 @@
 │   │   └── xxx.go             某业务的具体处理逻辑
 │   │                          定义 XxxUsecase 结构体表示本领域的具体业务；
 │   │                          定义 XxxRepo 接口表示本业务所需要的 data 层方法
-│   └── data/                  数据访问层，包含数据库访问逻辑，可以 import biz 层
+│   └── data/                  数据访问层，包含数据库或下游客户端访问逻辑，可以 import biz 层
 │       ├── data.go            除了 ProviderSet，有且仅有 NewData 相关初始化逻辑
 │       ├── xxx.go             实现 biz 层定义的 XxxRepo 接口，实现具体的数据访问逻辑
 │       ├── schema/ + ent/     如用了 Ent ORM：schema 定义表结构，ent 为生成代码
@@ -69,22 +67,22 @@
 ## 常用命令
 
 ```bash
-just service::identity::run         # Identity 服务
-just service::admin::run            # Admin 服务
-just service::resourcemanager::run  # ResourceManager 服务
-just web::identity::dev       # Identity 前端开发服务
-just web::admin::dev          # Admin 前端开发服务
-just conf                     # 生成各服务私有 internal/conf 配置代码
-just gen                      # 生成平台 API/Conf/OpenAPI/Wire/Ent
-just lint                     # 全项目只读质量检查
+just dev                            # Tilt 全栈集群开发（宿主机增量交叉编译 + 容器原地热更新）
+just service::identity::run         # 宿主机单独编译运行 Identity 服务
+just service::admin::run            # 宿主机单独编译运行 Admin 服务
+just service::resourcemanager::run  # 宿主机单独编译运行 ResourceManager 服务
+just web::identity::dev             # Identity 前端开发服务
+just web::admin::dev                # Admin 前端开发服务
+just conf                           # 生成各服务私有 internal/conf 配置代码
+just gen                            # 生成平台 API/Conf/OpenAPI/Wire/Ent
+just lint                           # 全项目只读质量检查
 ```
 
 ## 配置约定
 
-每个服务的 `configs/` 目录下默认区分两种配置环境：
+每个服务维护单一 `configs/` 目录（不再拆分 `local/` 与 `docker/`）：
 
-- `configs/local/`：**本地开发环境**。数据库、消息队列地址指向 `127.0.0.1`。
-  - 使用 `just service::<name>::dev` 或 `just service::<name>::run` 启动时，服务读取此目录。
-- `configs/docker/`：**容器化环境**。数据库、缓存、消息队列地址指向容器网络中的服务名（如 `postgres:5432`、`redis:6379`、`kafka:9092`）。
+- 默认启用 Servora 内置 Kubernetes 服务发现（`registry.kubernetes.enable: true`），服务间 gRPC 通过 `discovery:///<service>` 调用；
+- 默认值对齐集群内服务 DNS（`postgres:5432`、`redis:6379`、`http://openfga:8080`、`kafka:9092`、`http://identity-service:20000/keys`）与标准 `:443` 域名 `https://*.plateau.localhost`，各环境差异统一通过环境变量（K8s `ConfigMap` / `Secret`）覆盖。
 
 在 `configs/` 中定义的 `.yaml` 在代码中通过配置结构体映射：服务私有运行配置 Proto 统一定义在各自 `app/{ServiceName}/service/internal/conf/` 下（package `plateau.internal.<service>.conf`），平台共享基础设施与安全组件配置定义在根 `proto/plateau/{infra,security}/` 下。

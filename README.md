@@ -17,14 +17,14 @@
 
 > 本项目是 [Servora](https://github.com/Servora-Kit/servora) 框架的最佳实践。
 
-**Plateau** 是一套面向生产场景构建的 Go 微服务平台底座与参考实现，开箱内置身份认证中心（Identity / **Plateau Account Center** / OIDC）、顶层多租户资源目录（ResourceManager）、细粒度关系授权（OpenFGA ReBAC）、全平台异步审计（Kafka + ClickHouse）、声明式 MCP 服务端工具包、管理后台（Vue Vben Admin）、博客示例应用以及完整的可观测基础设施。
+**Plateau** 是一套面向生产场景构建的 Kubernetes-Native Go 微服务平台底座与参考实现，开箱内置身份认证中心（Identity / **Plateau Account Center** / OIDC）、边缘安全网关（Envoy Gateway + Gateway API）、顶层多租户资源目录（ResourceManager）、细粒度关系授权（OpenFGA ReBAC）、全平台异步审计（Kafka + ClickHouse）、声明式 MCP 服务端工具包、纯无状态管理后台（Vue Vben Admin）、博客示例应用以及完整的可观测基础设施。
 
 ## 系统架构
 
 ```mermaid
 flowchart TB
-  subgraph Edge["边缘网关"]
-    traefik["Traefik v3.8 (:8443 HTTPS · *.localhost)"]
+  subgraph Edge["边缘网关 (Gateway API)"]
+    envoy["Envoy Gateway v1.10 (:443 HTTPS · OIDC & JWT SecurityPolicy)"]
   end
 
   subgraph Web["前端应用"]
@@ -33,41 +33,41 @@ flowchart TB
     blogWeb["Blog Web (Nuxt · :20992)"]
   end
 
-  subgraph Services["核心微服务"]
+  subgraph Services["核心微服务 (Servora K8s 服务发现)"]
     identity["identity.service (HTTP :20000 / gRPC :20001)"]
     audit["audit.service (Ops :20010 / gRPC :20011)"]
-    admin["admin.service (HTTP :20020)"]
+    admin["admin.service (HTTP :20020 · Stateless JWT)"]
     rm["resourcemanager.service (HTTP :20030 / gRPC :20031)"]
     blog["blog.service (HTTP :20990 / gRPC :20991)"]
   end
 
   subgraph Infra["数据与事件基础设施"]
     pg[("PostgreSQL 18")]
-    redis[("Redis 8.6")]
+    redis[("Redis 8.12")]
     fga["OpenFGA (ReBAC)"]
     kafka["Kafka (CloudEvents)"]
     ch[("ClickHouse")]
   end
 
-  traefik -->|"id.plateau.localhost API / OIDC"| identity
-  traefik -->|"id.plateau.localhost 页面"| identityWeb
-  traefik -->|"admin.plateau.localhost /v1 · /mcp"| admin
-  traefik -->|"admin.plateau.localhost 页面"| adminWeb
-  traefik -->|"blog.plateau.localhost /v1"| blog
-  traefik -->|"blog.plateau.localhost 页面"| blogWeb
-  traefik -->|"rm.plateau.localhost /v1 · /docs"| rm
+  envoy -->|"id.plateau.localhost API / OIDC"| identity
+  envoy -->|"id.plateau.localhost 页面"| identityWeb
+  envoy -->|"admin.plateau.localhost OIDC 卸载 + Bearer JWT"| admin
+  envoy -->|"admin.plateau.localhost OIDC 卸载页面"| adminWeb
+  envoy -->|"admin.plateau.localhost /mcp 独立直连"| admin
+  envoy -->|"blog.plateau.localhost /v1"| blog
+  envoy -->|"blog.plateau.localhost 页面"| blogWeb
+  envoy -->|"rm.plateau.localhost JWT 验签"| rm
   identityWeb -->|"HTTP / OIDC"| identity
-  adminWeb -->|"HTTP"| admin
   blogWeb -->|"HTTP"| blog
   admin -->|"gRPC · Service JWT"| identity
   admin -->|"gRPC · Service JWT"| audit
+  admin -->|"gRPC · Service JWT"| rm
 
   identity --> pg
   identity --> redis
   identity --> fga
   identity -->|"审计事件"| kafka
 
-  admin --> pg
   admin --> fga
   admin -->|"审计事件"| kafka
 
@@ -93,7 +93,7 @@ flowchart TB
 | --- | --- | --- | --- | --- | --- |
 | **Identity（Plateau Account Center）** | 邮箱登录、外部 IdP 联邦、SCS 会话、邮件验证、CAP PoW、OIDC / OAuth 2.1 Provider、全局用户主数据 | `20000` | `20001` | `20002` | [`docs/identity.md`](./docs/identity.md) · [`app/identity/web/README.md`](./app/identity/web/README.md) |
 | **Audit** | 全平台问责审计消费入库（ClickHouse）与只读查询服务 | `20010`（内部运维） | `20011` | `20012`（预留） | `docs/audit.md`（规划中） |
-| **Admin** | 平台管理控制面与 BFF，编排用户/客户端/外部 IdP 管理、只读审计查询与 `/mcp` 端点 | `20020` | `20021`（预留） | `20022` | `docs/admin.md`（规划中） |
+| **Admin** | 纯无状态平台管理控制面（Envoy Gateway 托管 OIDC 登录卸载，编排用户/客户端/外部 IdP/租户管理、审计查询与 `/mcp` 端点） | `20020` | `20021`（预留） | `20022` | `docs/admin.md`（规划中） |
 | **ResourceManager** | 顶层多租户资源目录（`Organization -> Project` 层级、成员与生命周期管理，无状态 JWT Resource Server） | `20030` | `20031` | `20032`（预留） | `docs/resourcemanager.md`（规划中） |
 | **Blog** | 平台站点博客服务与 Nuxt 前台/后台（倒排段） | `20990` | `20991` | `20992` | `docs/blog.md`（规划中） |
 
@@ -139,9 +139,9 @@ service UserService {
 - **无状态 Streamable HTTP 与凭据隔离**：[`transport/server/mcp/`](./transport/server/mcp) 基于官方 `github.com/modelcontextprotocol/go-sdk` 暴露 `/mcp` 与 RFC 9728 受保护资源元数据（`/.well-known/oauth-protected-resource`），联动 Identity（Plateau Account Center）的 OAuth 2.1、RFC 8707 `resource` 受众限定与 CIMD（Client ID Metadata Documents，经 [`security/safehttp/`](./security/safehttp) 防护 SSRF）。
 - **双阶段 OpenFGA 鉴权与全链路审计**：`tools/list` 通过 `openfga.NewOperationFilter` 批量按权限裁剪工具列表；`tools/call` 穿过独立 Kratos 中间件链完成参数校验、OpenFGA 鉴权、敏感字段脱敏与携带 `clientid` 扩展属性的 CloudEvents 审计。详见 [`docs/mcp.md`](./docs/mcp.md)。
 
-### 身份中心与 ReBAC 授权（Identity + OpenFGA）
+### 身份中心、Envoy Gateway 边缘卸载与 ReBAC 授权
 
-- **多通道认证与联邦登录**：浏览器侧基于 `SCS` Cookie 会话、Argon2id 密码哈希、CAP PoW 验证码、邮箱验证流与外部 IdP 联邦登录（Generic OIDC / Google / GitHub）；内部服务调用基于 OIDC `client_credentials` + JWKS（RS256）校验服务令牌；外部智能体可通过 OAuth 2.1 + RFC 8707 + CIMD 获取受众受限的委托人类访问令牌。
+- **多通道认证与网关卸载**：Account Center（Identity）基于 `SCS` Cookie 会话、Argon2id 密码哈希、CAP PoW 验证码、邮箱验证流与外部 IdP 联邦登录；`admin` 由 Envoy Gateway `SecurityPolicy.oidc` 托管浏览器登录、令牌自动续期与 `/oauth2/logout` 退出，后端零数据库运行并校验 `aud="admin"` Bearer JWT，同时将 `/mcp` 置于独立 `HTTPRoute` 校验 `aud=<origin>/mcp` 严格隔离；内部服务调用基于 OIDC `client_credentials` + JWKS（RS256）校验服务令牌。
 - **统一授权模型**：全平台 OpenFGA 关系模型集中维护在 [`manifests/openfga/`](./manifests/openfga)（`platform.fga` + `blog.fga` + `resourcemanager.fga`），支持本地声明式单元测试（`just openfga-model-test`）。细节见 [`docs/identity.md`](./docs/identity.md)。
 
 ### 全平台异步审计（Kafka + ClickHouse）
@@ -153,80 +153,64 @@ service UserService {
 
 - 通过 [`buf.go.gen.yaml`](./buf.go.gen.yaml) 与 [`buf.typescript.gen.yaml`](./buf.typescript.gen.yaml) 从公开 `proto/` 同步生成 Go 代码、TypeScript 客户端包（`@plateau/api`）及公共错误枚举，配合统一前端工具包 `@servora/plateau-utils`，同时驱动 Next.js 16（Identity Web）、Vue Vben Admin（Admin Web）与 Nuxt（Blog Web）。
 
-### 开箱即用的本地基础设施与可观测栈
+### Kubernetes-Native 开发与可观测栈（Tilt + Kustomize + Envoy Gateway）
 
-- [`docker-compose.yaml`](./docker-compose.yaml) 一键编排 PostgreSQL 18、Redis 8.6、OpenFGA、Kafka（KRaft）、ClickHouse、Mailpit、Consul、Traefik v3.7 以及 OpenTelemetry（OTel Collector + OpenObserve）；[`process-compose.yaml`](./process-compose.yaml) 按依赖拓扑与健康探针统一编排全栈进程，并暴露内置 SSE MCP Server（`127.0.0.1:18091/sse`）供终端与 AI Agent 协同控制。
+- [`deploy/k8s/`](./deploy/k8s) 维护标准 Kustomize 分层（`vendor/` 离线固化 `cert-manager v1.21.3` 与 `Envoy Gateway v1.10.0`，`infra/` 单节点中间件与 OpenTelemetry + OpenObserve，`apps/` 启用 Servora 内置 K8s 服务发现，`gateway/` 声明 Gateway API 与安全策略，`overlays/{local,prod}/` 区分本地与生产环境）。
+- 根 [`Tiltfile`](./Tiltfile) 采用宿主机 `local_resource` 增量交叉编译 + `docker_build_with_restart` 容器内原地二进制同步与进程重启，改动 Go 代码约 1.5 秒生效，同时提供终端交互式 TUI 与本地 `:10350` Web 控制台。
 
 ## 快速开始
 
 ### 前置环境
 
 - **Go 1.27.3+**（以 [`go.mod`](./go.mod) 为准）
-- **Docker**（含 Compose 插件）
-- **[mise](https://mise.jdx.dev/)**（建议启用 [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise)；自动安装 [`mise.toml`](./mise.toml) 锁定的 `just`、`process-compose`、`buf`、`fga`、`step`、`node`、`pnpm`、`air`、`golangci-lint`、`prek`）
+- **Docker 与本地 Kubernetes 集群**（推荐 macOS **OrbStack** Kubernetes，或关闭内置 Traefik 的本地 **k3s** `--disable=traefik`）
+- **[mise](https://mise.jdx.dev/)**（建议启用 [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise)；自动安装 [`mise.toml`](./mise.toml) 锁定的 `just`、`kubectl`、`tilt`、`buf`、`fga`、`node`、`pnpm`、`golangci-lint`、`prek`）
 
 ### 1. 初始化工具链与依赖
 
 ```bash
 git clone https://github.com/Servora-Kit/plateau.git
 cd plateau
-cp .env.example .env
 
-# 首次克隆先由 mise 拉取 just 等锁定版本工具链（未启用 mise activate 时后续改用 mise x -- just init）
+# 首次克隆先由 mise 拉取 just、kubectl、tilt 等锁定版本工具链
 mise install
 just init
 ```
 
-### 2. 一键启动全栈开发环境
+### 2. 安装集群控制器并一键启动全栈开发环境
 
 ```bash
-# 打开交互式 TUI：自动拉起 Docker 中间件、生成本地 OIDC 密钥、同步 OpenFGA 模型与服务元组，并按探针顺序启动全部后端（直接构建运行，单服务热重载用 just service::<name>::dev）与前端
+# 1. 新集群首次执行：直接读取本地 deploy/k8s/vendor/ 离线幂等安装 cert-manager 与 Envoy Gateway
+just k8s::bootstrap
+
+# 2. 启动 Tilt 全栈开发环境（同时提供终端交互式 TUI 与 http://localhost:10350 Web 面板）
 just dev
 ```
 
-> 无 TUI 终端或 AI Agent 协同场景可使用后台守护模式：`just dev-up` 启动、`just dev-down` 停止本地应用进程（保留 Docker 中间件容器运行）。首次启动可在 `identity-service` 日志中查看初始管理员 `admin@plateau.local` 的随机密码。
-
-<details>
-<summary>分步手动执行（独立调试单个组件时使用）</summary>
+首次启动待集群内 `cert-manager` 签发完本地开发根 CA 后，在另一终端执行以下命令将其导入系统信任库以消除浏览器 HTTPS 证书警告：
 
 ```bash
-# 1. 启动基础设施容器
-just compose-up
-
-# 2. 幂等生成/校验本地 OIDC RSA 签名私钥与 32B 加密密钥（0600 权限，无需宿主机安装 openssl）
-just service::identity::keygen
-
-# 3. 初始化 OpenFGA Store / Model 并将 manifests/openfga/tuples/platform-services.yaml 写入 Store
-just openfga-setup
-
-# 4. 按需单独运行各服务与前端
-just service::identity::run
-just service::audit::run
-just service::admin::run
-just service::blog::run
-just service::resourcemanager::run
-just web::identity::dev
-just web::admin::dev
-just web::blog::dev
+just k8s::trust-ca
 ```
-</details>
+
+> 首次启动可在 Tilt 的 `identity-service` 日志中查看初始管理员 `admin@plateau.local` 的随机密码。停止并清理集群内开发环境可执行 `just dev-down`。若需连接远端开发集群（如 Apple Silicon Mac 连接 x86_64 Linux K8s 集群），可在仓库根目录创建未跟踪的 `tilt_config.json`（如 `{"allowed_context": "my-dev-cluster"}`），`Tiltfile` 会自动检测目标节点架构完成交叉编译。
 
 ### 本地访问入口
 
-默认通过本地 Traefik 网关（`:8443` HTTPS，`:8080` 自动跳转，由 `just init` 调用 `smallstep/cli` 生成并安装本地根证书）使用 RFC 6761 `*.plateau.localhost` 回环域名（主流操作系统与浏览器原生解析至 `127.0.0.1`/`::1`，免改 `/etc/hosts`；若开启系统全局代理，请将 `*.localhost` 加入 `NO_PROXY`）：
+默认通过集群内 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转）暴露 RFC 6761 `*.plateau.localhost` 回环域名（主流操作系统与浏览器原生解析至 `127.0.0.1`/`::1`，免改 `/etc/hosts`；若开启系统全局代理，请将 `*.localhost` 加入 `NO_PROXY`）：
 
 | 服务 / 工具 | 默认地址 | 说明 |
 | --- | --- | --- |
-| **Plateau Account Center（Identity）** | `https://id.plateau.localhost:8443` | 登录、账户管理与 OIDC Provider 统一同源入口（前端直连端口 `:20002`） |
-| **Admin 管理后台** | `https://admin.plateau.localhost:8443` | 平台管理后台（含 `/mcp` 端点，前端直连端口 `:20022`） |
-| **Blog 博客** | `https://blog.plateau.localhost:8443` | 平台博客应用（前端直连端口 `:20992`） |
-| **ResourceManager API** | `https://rm.plateau.localhost:8443` | 顶层多租户资源目录 API（HTTP 校验 Human Bearer JWT，直连端口 `:20030`） |
-| **OpenAPI 文档** | `https://id.plateau.localhost:8443/docs/` · `https://admin.plateau.localhost:8443/docs/` · `https://blog.plateau.localhost:8443/docs/` · `https://rm.plateau.localhost:8443/docs/` | Identity / Admin / Blog / ResourceManager Scalar 接口文档（直连 `:20000/docs/` · `:20020/docs/` · `:20990/docs/` · `:20030/docs/`） |
-| **process-compose** | `http://127.0.0.1:18090` · `http://127.0.0.1:18091/sse` | 本地进程编排 REST API 与内置 SSE MCP Server |
-| **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件 |
-| **OpenFGA Playground** | `https://play.fga.dev/sandbox/?fga_api_host=127.0.0.1:18080&fga_api_scheme=http` | 授权模型与关系元组调试（直连本地 OpenFGA HTTP 端口 `18080`） |
-| **OpenObserve** | `http://localhost:5080` | Traces / Logs / Metrics 统一查询与内置看板（默认 `root@plateau.local` / `Plateau@2026`） |
-| **Consul / Traefik** | `http://localhost:8500` · `http://localhost:8081` | 服务发现与 Traefik 路由调试面板 |
+| **Plateau Account Center（Identity）** | `https://id.plateau.localhost` | 登录、账户管理与 OIDC Provider 统一同源入口 |
+| **Admin 管理后台** | `https://admin.plateau.localhost` | 平台管理后台（Envoy Gateway 托管 OIDC 登录卸载，`/mcp` 独立路由） |
+| **Blog 博客** | `https://blog.plateau.localhost` | 平台博客应用 |
+| **ResourceManager API** | `https://rm.plateau.localhost` | 顶层多租户资源目录 API（Envoy Gateway 边缘 JWT 验签） |
+| **OpenAPI 文档** | `https://id.plateau.localhost/docs/` · `https://admin.plateau.localhost/docs/` · `https://blog.plateau.localhost/docs/` · `https://rm.plateau.localhost/docs/` | Identity / Admin / Blog / ResourceManager Scalar 接口文档 |
+| **Tilt Web UI** | `http://localhost:10350` | 全栈资源拓扑、实时构建耗时与容器日志面板 |
+| **Mailpit** | `http://localhost:8025` | 查收本地用户验证邮件（Tilt 自动端口转发） |
+| **OpenObserve** | `http://localhost:5080` | Traces / Logs / Metrics 统一查询与看板（默认 `root@plateau.local` / `Plateau@2026`） |
+| **RustFS Console** | `http://localhost:9001` | S3 兼容对象存储管理台（公开访问域名 `https://s3.plateau.localhost`） |
+| **OpenFGA Playground** | `https://play.fga.dev/sandbox/?fga_api_host=127.0.0.1:18080&fga_api_scheme=http` | 授权模型与关系元组调试（Tilt 转发集群 OpenFGA 至 `127.0.0.1:18080`） |
 
 ## 对外发布与下游接入
 
@@ -246,7 +230,7 @@ plateau/
 ├── api/                     # 共享 Go / TS 生成产物（api/gen/{go,ts}）
 ├── app/
 │   ├── identity/            # 身份与账号中心（Plateau Account Center：Go service + Next.js web）
-│   ├── admin/               # 平台管理控制面（Go service + Vue Vben web）
+│   ├── admin/               # 纯无状态平台管理控制面（Go service + Vue Vben web）
 │   ├── audit/               # 平台问责审计服务（Go service）
 │   ├── blog/                # 平台博客应用（Go service + Nuxt web）
 │   └── resourcemanager/     # 顶层多租户资源目录服务（Go service）
@@ -257,11 +241,10 @@ plateau/
 ├── infra/                   # 共享基础设施封装（openfga、clickhouse、kafka、redis、cache、entgo、gorm）
 ├── transport/               # 平台传输扩展（Kafka 批消费 Server、Streamable HTTP MCP Server、跨服务错误映射）
 ├── web/packages/plateau-utils/ # 统一前端工具包（@servora/plateau-utils：client / crud / error-reasons）
-├── manifests/               # OpenFGA 模型、初始化脚本与本地网关/可观测配置
-├── deploy/                  # 框架级 Dockerfile、自托管生产 Compose 与 k3s Kustomize 基础骨架
-├── just/                    # 共享 Just 任务与服务注册表
-├── docker-compose.yaml      # 共享基础设施与可观测编排（开发端口与 Mailpit 位于 docker-compose.override.yaml）
-├── process-compose.yaml     # 本地全栈进程编排与内置 SSE MCP Server 配置
+├── manifests/               # OpenFGA 模型、初始化脚本与 OTel Collector 配置
+├── deploy/                  # 多阶段生产 Dockerfile（docker/）与 Kustomize + Envoy Gateway 清单（k8s/）
+├── just/                    # 共享 Just 任务（含 k8s.just）与服务注册表
+├── Tiltfile                 # Kubernetes 全栈开发编排与 Go 秒级热更新配置
 └── docs/                    # 平台能力与服务专题文档
 ```
 
@@ -269,22 +252,23 @@ plateau/
 
 | 命令 | 说明 |
 | --- | --- |
-| `just init` | 安装 mise 工具、Git hooks、前端依赖并生成安装本地开发根证书 |
-| `just tls-gen` / `just tls-install` / `just tls-remove` | 生成本地开发证书、安装或卸载系统根证书信任 |
-| `just dev` / `just dev-up` / `just dev-down` | 启动交互式全栈开发 TUI / 后台守护启动 / 停止本地应用进程 |
+| `just init` | 安装 mise 工具、Git hooks 与全部前端依赖 |
+| `just k8s::bootstrap` / `just k8s::vendor` | 离线安装 `cert-manager` 与 `Envoy Gateway` 控制器 / 更新上游清单 |
+| `just k8s::trust-ca` / `just k8s::validate` | 导入本地集群开发根 CA 至系统信任库 / 渲染校验 `local` 与 `prod` Kustomize 清单 |
+| `just dev` / `just dev-down` | 启动交互式 Tilt 全栈开发环境（TUI + `:10350` Web UI）/ 停止并清理集群开发资源 |
+| `just web::<name>::dev` | 单独热重载开发某个前端页面（`identity` / `admin` / `blog`） |
 | `just service::identity::keygen` | 幂等校验或生成 Identity OIDC 签名私钥与加密密钥（`-force` 强制轮换） |
-| `just --list --list-submodules` | 查看根级及各服务/前端子模块全部任务 |
+| `just --list --list-submodules` | 查看根级及 `k8s` / `service` / `web` 子模块全部任务 |
 | `just gen` / `just conf` / `just gen-check` | 生成公开 Proto / 服务私有配置 / Ent / Wire / OpenAPI 产物并校验无漂移 |
 | `just test` | 运行全仓 Go 测试（`-race -count=1`） |
 | `just lint` | 执行 TS 类型检查、Proto lint 与 Go lint |
 | `just fmt-proto-check` / `just breaking` | 校验 Proto 格式与手动检查向后兼容性（`0.x` 阶段关闭自动 breaking 拦截，`v1.0.0` 恢复） |
-| `just openfga-setup` / `just openfga-tuple-sync` | 初始化 OpenFGA Store+Model 并幂等同步平台静态服务元组 |
 | `just openfga-model-test` / `just openfga-model-apply` | 测试并推送 OpenFGA 授权模型（不自动写元组，保持测试隔离） |
 | `just web::build` / `just web::lint` / `just web::test` | 构建、检查与测试 Identity / Admin / Blog 前端应用 |
-| `just compose-down` / `just compose-reset` | 停止基础设施 / 停止并清理持久化卷 |
 
 ## 文档导航
 
+- Kubernetes 与 Envoy Gateway 部署指南：[`deploy/k8s/README.md`](./deploy/k8s/README.md)
 - MCP 平台工具包与 `protoc-gen-plateau-mcp`：[`docs/mcp.md`](./docs/mcp.md)
 - AIP CRUD 生态与 `protoc-gen-plateau-crud`：[`docs/crud.md`](./docs/crud.md)
 - Identity（Plateau Account Center）认证、授权、外部 IdP 与服务调用：[`docs/identity.md`](./docs/identity.md)
@@ -294,7 +278,7 @@ plateau/
 ## 鸣谢
 
 - 感谢 [Servora](https://github.com/Servora-Kit/servora) 与 [go-kratos](https://github.com/go-kratos/kratos) 提供核心框架与传输能力支撑。
-- 感谢 [OpenFGA](https://openfga.dev/)、[Model Context Protocol Go SDK](https://github.com/modelcontextprotocol/go-sdk)、[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Next.js](https://nextjs.org/)、[ClickHouse](https://clickhouse.com/) 与开源社区的支持。
+- 感谢 [Envoy Gateway](https://gateway.envoyproxy.io/)、[cert-manager](https://cert-manager.io/)、[OpenFGA](https://openfga.dev/)、[Model Context Protocol Go SDK](https://github.com/modelcontextprotocol/go-sdk)、[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Next.js](https://nextjs.org/)、[ClickHouse](https://clickhouse.com/) 与开源社区的支持。
 
 ## 许可证
 

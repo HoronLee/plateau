@@ -6,7 +6,7 @@
 
 每个应用保留 10 个端口：+0 HTTP、+1 gRPC、+2 Web，其余预留。新增应用使用已登记的空闲段，不重排已有编号；具体分配以[项目约定](../../../../AGENTS.md)为准，不在规范重复业务端口表。
 
-原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地默认通过 Traefik（`:8443` HTTPS，`:8080` 跳转）暴露 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443`、`https://blog.plateau.localhost:8443` 与 `https://rm.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关/后端代理地址。
+原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地集群开发默认通过 Envoy Gateway（`:443` HTTPS，`:80` 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://blog.plateau.localhost`、`https://rm.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关路由配置。
 
 ## 跨仓联调
 
@@ -19,7 +19,8 @@
 | 入口 | 用途 |
 | --- | --- |
 | `just init` | 依次执行 `mise install`、`prek install`、根 `pnpm install --frozen-lockfile` 与 `just web::install`（`app/admin/web`），完成工具链、Git 钩子及全部前端依赖准备 |
-| `just dev`／`dev-up`／`dev-down` | 通过 `process-compose`（REST `:18090`、SSE MCP `127.0.0.1:18091`）编排 `compose-up --wait`、`identity-keygen`、`openfga-setup` 与全部 8 个前后端进程（Go 后端调用 `just service::<name>::run` 直接构建并 `exec` 运行，单服务 `just service::<name>::dev` 保留 `air`）；`dev-down` 仅停止本地应用进程并保留 Docker 容器 |
+| `just k8s::bootstrap`／`vendor`／`validate`／`trust-ca` | 从 `deploy/k8s/vendor/` 离线幂等安装 `cert-manager` 与 `Envoy Gateway`、拉取更新上游控制器清单、渲染校验 `overlays/{local,prod}`、导出本地根 CA 至系统信任库 |
+| `just dev`／`dev-down` | 通过 `Tiltfile`（`tilt up` / `tilt down`，同时提供终端 TUI 与 `:10350` Web UI）编排 `deploy/k8s/overlays/local`，Go 后端走宿主机 `local_resource` 增量交叉编译 + `docker_build_with_restart` 容器内原地热重启 |
 | `just gen` | 公开 API 生成后执行各服务 `gen-conf`、OpenAPI、Wire、Ent；修改 Proto 后使用（沿用当前 Go 环境，支持父级 `go.work` 联调） |
 | `just conf` | 仅针对各服务 `internal/conf/*.proto` 执行 `buf.conf.gen.yaml` 配置代码生成 |
 | `just gen-check` | 在 `GOWORK=off` 下运行 `just gen`，并对生成路径（含 `app/*/service/internal/conf/gen`）校验 `git diff --exit-code` 与未跟踪文件 |
@@ -38,12 +39,12 @@
 ## 工具版本与单一来源
 
 - Go 版本由根 `go.mod` 管理：`go` 指令表示最低支持版本，不为补丁版本抬高，避免强制依赖方和本地 `go.work` 跟着升级；需要标准库安全补丁时用 `toolchain` 指令固定补丁版本，CI 通过 `actions/setup-go` 读取 `go.mod`。
-- `buf`、`golangci-lint`、`just`、`fga`（`aqua:openfga/cli`）、`process-compose`（`aqua:F1bonacc1/process-compose`）、`prek`、`node`、`pnpm`、`air` 由根 `mise.toml` 固定版本；本地通过 `mise install`、CI 通过 `jdx/mise-action` 使用同一份版本。
+- `buf`、`golangci-lint`、`just`、`fga`（`aqua:openfga/cli`）、`kubectl`、`tilt`、`prek`、`node`、`pnpm` 由根 `mise.toml` 固定版本；本地通过 `mise install`、CI 通过 `jdx/mise-action` 使用同一份版本。
 - 所有 protoc 插件（含 Plateau AuthN/AuthZ/Audit/CRUD 与 Servora 插件）及 Wire/Ent 均在根 `go.mod` 的 `tool` 块声明并通过 `go tool` 执行；不再使用 `just plugin`/`just cli` 安装，Servora 插件版本随 `go.mod` 中的 `github.com/Servora-Kit/servora` 同步。生成路径与入口详见 [generation](../../api/proto/generation.md)。
 - 依赖与工具版本由 Renovate 跟踪更新。
 - 根 justfile 启用了 `set export` 与 `set dotenv-override`：所有 Just 变量都会导出给 recipe 及其子进程，读取外部环境变量的 Just 变量不能与服务配置、测试使用的环境变量同名，否则空默认值会覆盖配置里的 `${VAR:默认值}`；支持自定义 `ENV_FILE` 的 recipe 在嵌套调用 `just` 时须显式透传 `--dotenv-path "{{ ENV_FILE }}"`，防止子 `just` 重新加载默认 `.env` 覆盖目标文件变量。
-- Kratos `WithResolveActualTypes(true)` 在展开字符串中的 `${VAR:default}` 时，若结果可解析为 bool/int 会替换整个标量类型；因此 YAML 字符串数组（如 `registry.consul.tags`）不得使用默认值为 bool/int 的子串占位符。
-- Compose 分层：`docker-compose.yaml` 仅保留共享基础设施与可观测性（锁定明确版本、不含 `mailpit`、不暴露宿主机开发端口）；开发端口、`mailpit`、OpenFGA Playground 与开发态 Traefik 位于 `docker-compose.override.yaml`（不传 `-f` 时自动合并，保障 CI 与 `just compose-up` 零破坏兼容；显式 `-f docker-compose.yaml -f deploy/compose/docker-compose.prod.yaml` 不加载 `override`）。`scratch` 镜像（如 `openobserve`）不配 `CMD-SHELL` `healthcheck`；无下游 `service_completed_successfully` 依赖的一次性初始化容器（如 `kafka-provision`）在 `--wait` 后通过 `docker compose run --rm --no-deps` 执行。
+- Kratos `WithResolveActualTypes(true)` 在展开字符串中的 `${VAR:default}` 时，若结果可解析为 bool/int 会替换整个标量类型；因此 YAML 字符串数组不得使用默认值为 bool/int 的子串占位符。
+- Kustomize 分层：`deploy/k8s/{infra,apps,gateway}` 按职责拆分，仅维护两个不含任何个人机器名的通用环境层：`overlays/local`（聚合 `infra + apps + gateway + mailpit`、自签本地根 CA 与开发测试凭据）与 `overlays/prod`（仅含 `apps + gateway` 与外部 `ClusterIssuer` 证书声明）。控制器清单离线固化在 `deploy/k8s/vendor/`，并在 `prek.toml` 与 `.gitattributes` 登记豁免。
 
 ## 本地钩子分层（prek）
 
@@ -62,4 +63,4 @@
 - CI 门禁在 `GOWORK=off` 下按路径分流运行各领域检查，并由聚合检查 `ci-ok` 作为唯一必过检查（`0.x` 阶段 `ci.yml` `proto` 任务关闭自动 breaking 检查，待 `v1.0.0` 恢复）。对外发布由三条工作流分工承载：`buf-ci.yml` 处理 PR 校验（`0.x` 阶段显式关闭 breaking 拦截，待 `v1.0.0` 恢复）与 `main` 分支仅向 BSR 推送具名公开模块 `buf.build/servora/plateau`（排除无名私有 `internal/conf` 模块）；`release.yml` 监听 `v*` 标签，在校验标签提交位于 `origin/main` 且 `ci.yml == success` 后，串行推送 BSR `v*` 版本标签并创建 GitHub Release；`publish-plateau-utils.yml` 监听 `plateau-utils/v*` 标签并通过 NPM OIDC `--provenance` 发布 `@servora/plateau-utils`。工作流与门禁配置不硬编码服务名或 Web 包名。
 - 开发或审查时先选择受影响模块和检查命令；基础设施 provider 的业务日志由 data/bootstrap 边界决定，不在构造函数中重复记录成功或失败。验证记录留在任务或变更说明，不写入规范。
 
-入口：[根命令](../../../../justfile)、[进程编排](../../../../process-compose.yaml)、[工具版本](../../../../mise.toml)、[本地钩子](../../../../prek.toml)、[服务注册](../../../../just/services.just)、[服务命令](../../../../just/service.just)。
+入口：[根命令](../../../../justfile)、[开发编排](../../../../Tiltfile)、[K8s 任务](../../../../just/k8s.just)、[工具版本](../../../../mise.toml)、[本地钩子](../../../../prek.toml)、[服务注册](../../../../just/services.just)、[服务命令](../../../../just/service.just)。

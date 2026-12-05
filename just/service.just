@@ -8,7 +8,7 @@ SERVICE_MODULE := "app/" + file_name(parent_directory(COMPONENT_DIR)) + "/servic
 VERSION_ENV := env("VERSION", "")
 VERSION := if VERSION_ENV != "" { VERSION_ENV } else { `git describe --tags --always --dirty` }
 GOVERSION := `go version`
-CONF := env("CONF", "./configs/local/")
+CONF := env("CONF", "./configs/")
 BUILD_CGO_ENABLED := env("CGO_ENABLED", "0")
 GOFLAGS := env("GOFLAGS", "")
 LDFLAGS := env("LDFLAGS", "-X main.Version=" + VERSION + " -X main.Name=" + SERVICE_NAME + ".service")
@@ -93,22 +93,12 @@ build: gen _build
 [unix]
 [working-directory(COMPONENT_DIR)]
 run:
-    @mkdir -p ./tmp && go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./tmp/server ./cmd/server && { CA_BUNDLE="{{ join(ROOT_DIR, "manifests/traefik/certs/ca-bundle.crt") }}"; if [ -z "${SSL_CERT_FILE:-}" ] && [ -s "$CA_BUNDLE" ]; then export SSL_CERT_FILE="$CA_BUNDLE"; fi; exec ./tmp/server -conf "{{ CONF }}"; }
+    @mkdir -p ./tmp && go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./tmp/server ./cmd/server && exec ./tmp/server -conf "{{ CONF }}"
 
 [windows]
 [working-directory(COMPONENT_DIR)]
 run:
     @New-Item -ItemType Directory -Force -Path ./tmp | Out-Null; go build {{ GOFLAGS }} -ldflags "{{ LDFLAGS }}" -o ./tmp/server.exe ./cmd/server; if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }; & ./tmp/server.exe -conf "{{ CONF }}"
-
-[unix]
-[working-directory(COMPONENT_DIR)]
-dev:
-    @CA_BUNDLE="{{ join(ROOT_DIR, "manifests/traefik/certs/ca-bundle.crt") }}"; if [ -z "${SSL_CERT_FILE:-}" ] && [ -s "$CA_BUNDLE" ]; then export SSL_CERT_FILE="$CA_BUNDLE"; fi; exec air
-
-[windows]
-[working-directory(COMPONENT_DIR)]
-dev:
-    @air
 
 app: build
 

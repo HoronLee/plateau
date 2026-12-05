@@ -1,0 +1,40 @@
+oidc:
+  issuer: "${IDENTITY_PUBLIC_ORIGIN:https://id.plateau.localhost}"
+  signing_key_path: "${IDENTITY_OIDC_SIGNING_KEY_PATH:./configs/secrets/oidc-signing.pem}"
+  crypto_key_path: "${IDENTITY_OIDC_CRYPTO_KEY_PATH:./configs/secrets/oidc-crypto.key}"
+  allowed_resources:
+    - "${ADMIN_MCP_RESOURCE_URI:https://admin.plateau.localhost/mcp}"
+    - "${RESOURCEMANAGER_PUBLIC_ORIGIN:https://rm.plateau.localhost}"
+  clients:
+    - client_id: admin
+      client_secret: "${IDENTITY_ADMIN_CLIENT_SECRET:dev-admin-oidc-client-secret-32bytes}"
+      redirect_uris:
+        - "${ADMIN_OIDC_REDIRECT_URI:https://admin.plateau.localhost/oauth2/callback}"
+      post_logout_redirect_uris:
+        - "${ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI:https://admin.plateau.localhost/}"
+        - "${ADMIN_PUBLIC_ORIGIN:https://admin.plateau.localhost}"
+      allowed_scopes:
+        - openid
+        - profile
+        - email
+        - offline_access
+      trusted: true
+      allowed_grant_types:
+        - authorization_code
+        - refresh_token
+        - client_credentials
+      audiences:
+        - identity
+        - audit
+        - "${RESOURCEMANAGER_PUBLIC_ORIGIN:https://rm.plateau.localhost}"
+    - client_id: blog
+      client_secret: "${IDENTITY_BLOG_CLIENT_SECRET:dev-blog-oidc-client-secret-32bytes}"
+      redirect_uris:
+        - "${BLOG_OIDC_REDIRECT_URI:https://blog.plateau.localhost/v1/blog/auth/callback}"
+      allowed_scopes:
+        - openid
+        - profile
+        - email
+      trusted: true
+      allowed_grant_types:
+        - authorization_code

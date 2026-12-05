@@ -17,15 +17,14 @@
 - `infra/`：共享基础设施（`openfga/`、`clickhouse/`、`kafka/`、`redis/`、`cache/`、`entgo/` 通用 driver/tracing/crud/mixin、`gorm/`）。
 - `transport/errors/`、`transport/server/kafka/`、`transport/server/mcp/`：分别为跨服务下游错误映射与 503 故障隔离辅助包、非泛型 Kafka 入站批消费 `transport.Server` 与无状态 Streamable HTTP MCP 服务端适配（仅依赖 `go-sdk`、Kratos、Protobuf 与基础 `security`）。
 - `web/packages/plateau-utils/`：单一公开前端工具包 `@servora/plateau-utils`（`client`、`crud`、`error-reasons/*`），规则见 [plateau-utils](../../web/plateau-utils/index.md)。
-- `just/`：共享 Just settings、应用注册和 service/web 命令实现；根 `justfile` 是项目入口。
-- `manifests/`：scripts（含 `openfga.{sh,ps1}`、postgres 与 kafka 初始化）、openfga（模型与 `tuples/platform-services.yaml` 平台服务元组）、traefik（`traefik.yaml` 启用 Consul Catalog + File，Traces/Metrics/AccessLog 经 OTLP 推送至 OTel Collector，`routes.yaml` 仅作纯前端兜底，Go 后端路由归各自 `bootstrap.yaml` 的 `registry.consul.tags`）、otel（OpenTelemetry Collector，三信号转发至 OpenObserve）等部署资源。
+- `just/`：共享 Just settings、应用注册、service/web 与 `k8s` 模块命令实现；根 `justfile` 是项目入口。
+- `manifests/`：OpenFGA 授权模型与 `tuples/platform-services.yaml` 平台服务元组（`openfga/`），以及 OpenFGA 管理脚本与 CI 辅助脚本（`scripts/{openfga,ci}/`）；K8s 中间件初始化脚本与 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`。
 - `docs/adr/`：架构决策；任务研究、迁移差异留在 `.trellis/tasks/`。
-- `pnpm-workspace.yaml`、`pnpm-lock.yaml`：根依赖 workspace 和共享锁文件；独立第三方 workspace 保留自己的依赖边界。
+- `pnpm-workspace.yaml`、`pnpm-lock.yaml`：根依赖 workspace 和共享锁文件；独立第三方 workspace 保留自己的依赖隔离。
 - `buf.yaml`：Buf v2 多模块 Workspace（具名公开模块 `proto` -> `buf.build/servora/plateau` 与各服务无名私有配置模块 `app/*/service/internal/conf`）、依赖、lint 和 breaking 配置；`buf.go.gen.yaml`、`buf.conf.gen.yaml`、`buf.typescript.gen.yaml`、`buf.openapi.gen.yaml`：仓库根级统一生成模板（公开 Go、服务私有配置、公开 TS 与按 `OPENAPI_PROTO_PATHS` 筛选的各服务 OpenAPI）。`buf.es.gen.yaml` 当前停用，只作参考。
 - `go.mod`、`go.sum`：统一管理共享代码与所有服务后端；父级 `go.work` 仅用于本机跨仓联调，仓库不跟踪它。
-- `docker-compose.yaml`、`docker-compose.override.yaml`：共享基础设施/可观测编排与本地开发叠加层（开发端口、`mailpit` 与开发态 Traefik 仅留在 `override`）。
-- `deploy/`：容器化构建与自托管部署资源（`docker/` 按框架参数化的多阶段 Dockerfile、`compose/` 自托管生产叠层与网关配置、`k3s/` 原生 Kustomize 基础骨架）。
-- `process-compose.yaml`：本地全栈开发进程拓扑（按 `namespace` 分组、Go 走 `run`、`shutdown` 优雅停机）、健康探针与内置 SSE MCP Server 配置；项目级 MCP 客户端配置位于 `.mcp.json`。
+- `deploy/`：容器化构建与 Kubernetes 部署资源（`docker/` 按框架参数化的多阶段 Dockerfile；`k8s/` 原生 Kustomize 清单，含离线固化的 `vendor/` 控制器清单、单节点开发 `infra/`、`apps/`、Envoy Gateway `gateway/` 以及通用 `overlays/{local,prod}/`）。
+- `Tiltfile`：Kubernetes 全栈开发编排入口（宿主机 `local_resource` 增量交叉编译 + `docker_build_with_restart` 容器内秒级进程热重启，可选读取本地未跟踪的 `tilt_config.json`）；项目级 MCP 客户端配置位于 `.mcp.json`。
 - `.trellis/`：规范、任务和工作记录；应用 spec 按 `spec/<应用>/{index,architecture,frontend,backend}.md` 及实际专题组织，文件按需建立，规则见 [规范索引](../../index.md)。一个应用 package 可以同时包含 Go 与前端源码，不要求等同单个 Go/Node 包。
 
 ## 新增目录时检查

@@ -5,8 +5,8 @@
 ## 本地端口
 
 - 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager，新增平台核心服务从 `20040` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
-- 此约定用于本地监听和 Docker 宿主机映射；容器内部端口、共享中间件端口和生产公开端口不受影响。同一应用的原生运行与容器映射不可同时占用相同端口。
-- 本地全栈开发默认经 Docker Traefik（`:8443` HTTPS，`:8080` 自动跳转，由 `smallstep/cli` 签发本地证书）使用 RFC 6761 回环域名 `https://id.plateau.localhost:8443`、`https://admin.plateau.localhost:8443`、`https://blog.plateau.localhost:8443` 与 `https://rm.plateau.localhost:8443`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关/后端代理地址。
+- 此约定用于本地监听和容器服务端口规划；共享中间件端口和生产公开网关端口不受影响。同一应用的宿主机单跑与本地端口转发不可同时占用相同端口。
+- 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://blog.plateau.localhost`、`https://rm.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
 
 | 应用 | 端口段 | HTTP | gRPC | Web |
 | --- | --- | --- | --- | --- |
@@ -32,12 +32,13 @@
 - `infra/` 共享基础设施：`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
 - `transport/` 平台传输扩展：`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
 - `web/packages/plateau-utils/` 平台统一前端工具包 `@servora/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
-- `just/` 平台共享 Just settings、registry 与 service 实现
-- `manifests/` 部署与初始化资源文件（`scripts/`、`openfga/`、`otel/`、`traefik/`）
-- `deploy/` 容器化构建与部署编排（`docker/` 框架级多阶段 Dockerfile、`compose/` 自托管生产 Compose、`k3s/` 原生 Kustomize 基础骨架）
+- `just/` 平台共享 Just settings、registry、`k8s` 与 service/web 实现
+- `manifests/` 平台授权模型与通用脚本（`openfga/`、`scripts/{openfga,ci}/`；K8s 中间件初始化脚本与 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`）
+- `deploy/` 容器化构建与 Kubernetes 部署编排（`docker/` 框架级多阶段 Dockerfile、`k8s/` 原生 Kustomize 分层含 `vendor/`、`infra/`、`apps/`、`gateway/` 与 `overlays/{local,prod}/`）
 - `docs/adr/` 架构决策记录
 - `justfile` 项目级 Just 命令入口
-- `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、step、process-compose、prek、node、pnpm、air）；Go 版本以 `go.mod` 为准
+- `Tiltfile` 本地与远程开发集群全栈编排入口（宿主机增量交叉编译 + 容器内秒级热更新，可选读取未跟踪的 `tilt_config.json`）
+- `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、kubectl、tilt、prek、node、pnpm）；Go 版本以 `go.mod` 为准
 - `prek.toml` 根 Git 钩子配置（`pre-commit` / `pre-push` / `commit-msg`）；`app/admin/web/prek.toml` 为 Vben 子项目钩子配置
 - `pnpm-workspace.yaml` 统一纳管 `api/gen`、平台原生 Web 与 `web/packages/*`；`app/admin/web` 保留 Vben 独立 workspace 和 lockfile，并通过 `link:` 引用 `@plateau/api`、`@servora/plateau-utils`
 - `pnpm-lock.yaml` Platform workspace 共享依赖锁文件
@@ -50,21 +51,20 @@
 - `go.mod`、`go.sum` 统一管理平台根代码、`api/gen/go` 与各服务 Go 后端的依赖
 - 生产构建统一执行 `CGO_ENABLED=0` 门禁（三处一致：`just/service.just` `_build` 默认值、`prek.toml` `pre-push` `go-build-nocgo`、`.github/workflows/ci.yml` `go` 任务）；`just test` 保持默认 CGO 环境以支持 `-race` 与测试专用 `mattn/go-sqlite3`
 - 跨仓源码联调（如与 Servora）可在本地共同父目录自建 `go.work` / `pnpm-workspace.yaml`，不提交到仓库；父级 pnpm workspace 需排除 `plateau/app/admin/web`。仓库门禁以 `GOWORK=off` 的独立检查为准，联调通过不代表门禁通过
-- `docker-compose.yaml` 共享基础设施与可观测编排（不含 `mailpit` 与开发宿主机端口）
-- `docker-compose.override.yaml` 本地开发叠加层（宿主机 `127.0.0.1` 端口、`mailpit` 与开发态 Traefik；显式 `-f` 生产组合不会加载）
-- `process-compose.yaml` 本地全栈开发进程编排（Go 后端经 `just service::<name>::run` 直接构建运行，REST `:18090`，内置 SSE MCP `:18091`）
-- `.mcp.json` 项目级 MCP 服务声明（含 `process-compose` SSE 接入）
+- `.mcp.json` 项目级 MCP 服务声明
 
 ## 命令
 
 ```bash
-just init              # mise install + prek install + 依赖安装 + 本地开发根证书生成与安装
-just tls-gen           # 幂等生成本地根证书与 *.plateau.localhost 证书（compose-up 自动调用）
-just tls-install       # 将本地开发根证书安装至系统信任库
-just tls-remove        # 从系统信任库卸载本地开发根证书并清理证书文件
-just dev               # process-compose TUI 全栈启动（含 compose-up、keygen、openfga-setup 与全部 8 个前后端应用；Go 走 run 直接运行）
-just dev-up            # 后台守护模式启动全栈开发环境
-just dev-down          # 停止本地应用进程（保留 Docker 中间件容器）
+just init              # mise install + prek install + 前后端依赖安装
+just k8s::bootstrap    # 从 deploy/k8s/vendor/ 本地离线幂等安装 cert-manager 与 Envoy Gateway
+just k8s::vendor       # 拉取上游控制器清单更新 deploy/k8s/vendor/
+just k8s::validate     # 渲染校验 deploy/k8s/overlays/{local,prod} Kustomize 清单
+just k8s::trust-ca     # 将集群签发的本地开发根 CA 导入系统信任库
+just k8s::apply        # 应用指定 Kustomize overlay（默认 local，生产传 prod）
+just k8s::delete       # 卸载指定 Kustomize overlay
+just dev               # tilt up 启动全栈开发环境（终端 TUI + :10350 Web UI，Go 秒级增量热更新）
+just dev-down          # tilt down 停止并清理开发环境资源
 just gen
 just conf              # 生成各服务 internal/conf 私有配置代码
 just gen-check         # GOWORK=off 下校验生成产物无漂移

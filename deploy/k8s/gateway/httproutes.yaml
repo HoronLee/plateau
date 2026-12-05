@@ -1,0 +1,216 @@
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: id-route
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  parentRefs:
+    - name: plateau-gateway
+      sectionName: https
+  hostnames:
+    - id.plateau.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1
+        - path:
+            type: PathPrefix
+            value: /cap
+        - path:
+            type: PathPrefix
+            value: /docs
+      backendRefs:
+        - name: identity-service
+          port: 20000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /.well-known
+        - path:
+            type: Exact
+            value: /keys
+        - path:
+            type: PathPrefix
+            value: /authorize
+        - path:
+            type: PathPrefix
+            value: /oauth
+        - path:
+            type: Exact
+            value: /userinfo
+        - path:
+            type: Exact
+            value: /revoke
+        - path:
+            type: Exact
+            value: /end_session
+      backendRefs:
+        - name: identity-service
+          port: 20000
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: identity-web
+          port: 20002
+---
+# MCP 与 RFC 9728 受保护资源元数据独立路由（不挂载浏览器 OIDC 策略，供 AI Agent 携带受众限定 Bearer Token 直连）
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: admin-mcp-route
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  parentRefs:
+    - name: plateau-gateway
+      sectionName: https
+  hostnames:
+    - admin.plateau.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /mcp
+        - path:
+            type: PathPrefix
+            value: /.well-known/oauth-protected-resource
+      backendRefs:
+        - name: admin-service
+          port: 20020
+---
+# Admin 前后端统一挂载于同一 HTTPRoute，确保页面、/oauth2/callback、/oauth2/logout 与 /v1/admin/* 共享同一加密 OIDC Cookie
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: admin-app-route
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  parentRefs:
+    - name: plateau-gateway
+      sectionName: https
+  hostnames:
+    - admin.plateau.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/admin
+        - path:
+            type: PathPrefix
+            value: /docs
+      backendRefs:
+        - name: admin-service
+          port: 20020
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: admin-web
+          port: 20022
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rm-api-route
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  parentRefs:
+    - name: plateau-gateway
+      sectionName: https
+  hostnames:
+    - rm.plateau.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1
+      backendRefs:
+        - name: resourcemanager-service
+          port: 20030
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: rm-docs-route
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  parentRefs:
+    - name: plateau-gateway
+      sectionName: https
+  hostnames:
+    - rm.plateau.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /docs
+      backendRefs:
+        - name: resourcemanager-service
+          port: 20030
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: blog-route
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  parentRefs:
+    - name: plateau-gateway
+      sectionName: https
+  hostnames:
+    - blog.plateau.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1
+        - path:
+            type: PathPrefix
+            value: /docs
+      backendRefs:
+        - name: blog-service
+          port: 20990
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: blog-web
+          port: 20992
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: HTTPRoute
+metadata:
+  name: s3-route
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  parentRefs:
+    - name: plateau-gateway
+      sectionName: https
+  hostnames:
+    - s3.plateau.localhost
+  rules:
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /
+      backendRefs:
+        - name: rustfs
+          port: 9000

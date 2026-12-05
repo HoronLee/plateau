@@ -15,8 +15,7 @@ ENV PNPM_HOME="/pnpm" \
     NEXT_TELEMETRY_DISABLED=1
 
 RUN apk add --no-cache libc6-compat \
- && corepack enable \
- && corepack prepare "pnpm@${PNPM_VERSION}" --activate
+ && npm install -g "pnpm@${PNPM_VERSION}"
 
 # ------------------------------------------------------------------------------
 # Stage 2: 仅按锁文件预取依赖，源码变更不破坏网络缓存

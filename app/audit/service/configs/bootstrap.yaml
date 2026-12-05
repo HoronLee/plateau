@@ -1,0 +1,37 @@
+server:
+  http:
+    listen:
+      addr: "0.0.0.0:20010"
+      timeout: 30s
+  grpc:
+    listen:
+      addr: "0.0.0.0:20011"
+      timeout: 30s
+
+app:
+  name: audit.service
+  version: "${APP_VERSION:dev}"
+  env: "${APP_ENV:dev}"
+
+obs:
+  otlp:
+    endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:otel-collector:4317}"
+    insecure: true
+  log:
+    level: "${LOG_LEVEL:LOG_LEVEL_INFO}"
+    backends:
+      - stdout: {}
+      - otel: {}
+  trace:
+    enable: true
+    sampling_ratio: 1.0
+  metrics:
+    prometheus:
+      enable: true
+    otlp:
+      enable: true
+      export_interval: 15s
+
+registry:
+  kubernetes:
+    enable: true

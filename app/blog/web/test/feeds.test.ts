@@ -27,27 +27,27 @@ describe('XML feeds and search highlight sanitizer', () => {
       },
     ]
 
-    const rss = buildRssXml(site, posts, 'https://blog.plateau.localhost:8443/')
+    const rss = buildRssXml(site, posts, 'https://blog.plateau.localhost/')
     assert.match(rss, /^<\?xml version="1\.0" encoding="UTF-8"\?>/)
     assert.match(rss, /<title>Plateau &amp; Co<\/title>/)
-    assert.match(rss, /https:\/\/blog\.plateau\.localhost:8443\/posts\/aip-resource-design/)
+    assert.match(rss, /https:\/\/blog\.plateau\.localhost\/posts\/aip-resource-design/)
     assert.match(rss, /AIP Resource &amp; FieldMask &lt;Design&gt;/)
 
-    const atom = buildAtomXml(site, posts, 'https://blog.plateau.localhost:8443')
+    const atom = buildAtomXml(site, posts, 'https://blog.plateau.localhost')
     assert.match(atom, /<feed xmlns="http:\/\/www\.w3\.org\/2005\/Atom">/)
     assert.match(atom, /<name>Alice &lt;Eng&gt;<\/name>/)
 
     const sitemap = buildSitemapXml({
-      origin: 'https://blog.plateau.localhost:8443',
+      origin: 'https://blog.plateau.localhost',
       posts,
       categories: [{ slug: 'backend' }],
       tags: [{ slug: 'golang' }],
       authors: [{ slug: 'alice' }],
     })
-    assert.match(sitemap, /<loc>https:\/\/blog\.plateau\.localhost:8443\/posts\/aip-resource-design<\/loc>/)
-    assert.match(sitemap, /<loc>https:\/\/blog\.plateau\.localhost:8443\/categories\/backend<\/loc>/)
-    assert.match(sitemap, /<loc>https:\/\/blog\.plateau\.localhost:8443\/tags\/golang<\/loc>/)
-    assert.match(sitemap, /<loc>https:\/\/blog\.plateau\.localhost:8443\/authors\/alice<\/loc>/)
+    assert.match(sitemap, /<loc>https:\/\/blog\.plateau\.localhost\/posts\/aip-resource-design<\/loc>/)
+    assert.match(sitemap, /<loc>https:\/\/blog\.plateau\.localhost\/categories\/backend<\/loc>/)
+    assert.match(sitemap, /<loc>https:\/\/blog\.plateau\.localhost\/tags\/golang<\/loc>/)
+    assert.match(sitemap, /<loc>https:\/\/blog\.plateau\.localhost\/authors\/alice<\/loc>/)
   })
 
   it('preserves only <mark> tags while escaping untrusted HTML in search snippets', () => {

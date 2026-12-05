@@ -1,0 +1,29 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+namespace: plateau
+
+resources:
+  - postgres.yaml
+  - openfga.yaml
+  - redis.yaml
+  - kafka.yaml
+  - clickhouse.yaml
+  - meilisearch.yaml
+  - rustfs.yaml
+  - observability.yaml
+
+configMapGenerator:
+  - name: postgres-provision-script
+    options:
+      disableNameSuffixHash: true
+    files:
+      - configs/create-databases.sh
+  - name: kafka-provision-script
+    options:
+      disableNameSuffixHash: true
+    files:
+      - configs/create-topics.sh
+  - name: otel-collector-config
+    files:
+      - configs/otel-collector.yaml

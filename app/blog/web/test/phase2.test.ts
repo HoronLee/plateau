@@ -46,33 +46,33 @@ describe('Phase 2 error guards, attachment snippets, media tags, and sitemap', (
       filename: 'architecture-diagram.png',
       mimeType: 'image/png',
       kind: 'ATTACHMENT_KIND_IMAGE',
-      url: 'https://s3.plateau.localhost:8443/blog/attachments/2026/12/a.png',
+      url: 'https://s3.plateau.localhost/blog/attachments/2026/12/a.png',
     })
     assert.equal(
       imgSnippet.trim(),
-      ':pic{src="https://s3.plateau.localhost:8443/blog/attachments/2026/12/a.png" caption="architecture-diagram"}',
+      ':pic{src="https://s3.plateau.localhost/blog/attachments/2026/12/a.png" caption="architecture-diagram"}',
     )
 
     const videoSnippet = formatAttachmentSnippet({
       filename: 'demo.mp4',
       mimeType: 'video/mp4',
       kind: 'ATTACHMENT_KIND_MEDIA',
-      url: 'https://s3.plateau.localhost:8443/blog/attachments/2026/12/demo.mp4',
+      url: 'https://s3.plateau.localhost/blog/attachments/2026/12/demo.mp4',
     })
     assert.equal(
       videoSnippet.trim(),
-      ':video-embed{type="raw" id="https://s3.plateau.localhost:8443/blog/attachments/2026/12/demo.mp4"}',
+      ':video-embed{type="raw" id="https://s3.plateau.localhost/blog/attachments/2026/12/demo.mp4"}',
     )
 
     const audioSnippet = formatAttachmentSnippet({
       filename: 'podcast.mp3',
       mimeType: 'audio/mpeg',
       kind: 'ATTACHMENT_KIND_MEDIA',
-      url: 'https://s3.plateau.localhost:8443/blog/attachments/2026/12/podcast.mp3',
+      url: 'https://s3.plateau.localhost/blog/attachments/2026/12/podcast.mp3',
     })
     assert.equal(
       audioSnippet.trim(),
-      '<audio controls src="https://s3.plateau.localhost:8443/blog/attachments/2026/12/podcast.mp3"></audio>',
+      '<audio controls src="https://s3.plateau.localhost/blog/attachments/2026/12/podcast.mp3"></audio>',
     )
 
     const fileSnippet = formatAttachmentSnippet({
@@ -80,11 +80,11 @@ describe('Phase 2 error guards, attachment snippets, media tags, and sitemap', (
       mimeType: 'application/pdf',
       kind: 'ATTACHMENT_KIND_FILE',
       sizeBytes: '1048576',
-      url: 'https://s3.plateau.localhost:8443/blog/attachments/2026/12/whitepaper.pdf',
+      url: 'https://s3.plateau.localhost/blog/attachments/2026/12/whitepaper.pdf',
     })
     assert.equal(
       fileSnippet.trim(),
-      ':link-card{title="whitepaper.pdf" description="1 MB" link="https://s3.plateau.localhost:8443/blog/attachments/2026/12/whitepaper.pdf"}',
+      ':link-card{title="whitepaper.pdf" description="1 MB" link="https://s3.plateau.localhost/blog/attachments/2026/12/whitepaper.pdf"}',
     )
   })
 
@@ -99,16 +99,16 @@ describe('Phase 2 error guards, attachment snippets, media tags, and sitemap', (
 
   it('includes /links and standalone pages in sitemap without duplicating slug="links"', () => {
     const xml = buildSitemapXml({
-      origin: 'https://blog.plateau.localhost:8443',
+      origin: 'https://blog.plateau.localhost',
       posts: [],
       pages: [
         { slug: 'about', title: '关于' },
         { slug: 'links', title: '申请友链' },
       ],
     })
-    assert.match(xml, /<loc>https:\/\/blog\.plateau\.localhost:8443\/links<\/loc>/)
-    assert.match(xml, /<loc>https:\/\/blog\.plateau\.localhost:8443\/about<\/loc>/)
-    const linksMatches = xml.match(/https:\/\/blog\.plateau\.localhost:8443\/links<\/loc>/g)
+    assert.match(xml, /<loc>https:\/\/blog\.plateau\.localhost\/links<\/loc>/)
+    assert.match(xml, /<loc>https:\/\/blog\.plateau\.localhost\/about<\/loc>/)
+    const linksMatches = xml.match(/https:\/\/blog\.plateau\.localhost\/links<\/loc>/g)
     assert.equal(linksMatches?.length, 1)
   })
 })

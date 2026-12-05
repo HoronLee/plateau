@@ -1,7 +1,7 @@
 import path from "node:path"
 import type { NextConfig } from "next"
 
-const workspaceRoot = path.join(__dirname, "../../../..")
+const workspaceRoot = path.join(__dirname, "../../..")
 const identityBackendOrigin = (
   process.env.IDENTITY_BACKEND_ORIGIN ?? "http://127.0.0.1:20000"
 ).replace(/\/+$/u, "")

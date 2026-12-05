@@ -13,8 +13,7 @@ ARG PNPM_VERSION
 ENV PNPM_HOME="/pnpm" \
     PATH="/pnpm:$PATH"
 
-RUN corepack enable \
- && corepack prepare "pnpm@${PNPM_VERSION}" --activate
+RUN npm install -g "pnpm@${PNPM_VERSION}"
 
 # ------------------------------------------------------------------------------
 # Stage 2: 仅按锁文件预取并离线安装目标应用及其共享依赖
