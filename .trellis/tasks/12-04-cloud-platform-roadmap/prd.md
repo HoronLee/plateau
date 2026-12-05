@@ -56,11 +56,54 @@
    - **Plateau Cloud Console**（`console.plateau.*`）：面向云计算租户用户的统一工作台（组织/项目切换、成员与 Service Account 管理、各 PCP 云产品控制台），部署于 Envoy Gateway OIDC 保护之后；具体功能需求在独立任务细化。
    - **Admin 租户治理演进**：基础租户巡检与冻结/解冻已在 `app/admin` 落地，后续按合规需要评估限 `super_admin` 的受控应急恢复接口（见 `TODO.md`）。
 
-## Iterative Phases（演进阶段顺序，非父子任务绑定）
+## Dynamic Roadmap & Task Tracker（阶段 → 推荐任务 → 具体交付项）
 
-1. **阶段一：基础设施 K8s-Native 化与 Envoy Gateway 迁移**（已完成，归档于 `12-04-k8s-native-envoy-gateway`）
-2. **阶段二：PCP 控制面公共支撑与控制台启动**（项目级 `ServiceAccount` 与单一控制面网关、共享 LRO 库、`locations` 多集群配置抽象、`Plateau Cloud Console` 初版搭建）
-3. **阶段三：PCR — Plateau Cloud Run**（无服务器容器服务与批处理任务）
-4. **阶段四：PCS — Plateau Cloud SQL**（托管关系型数据库）
-5. **阶段五：PCE — Plateau Compute Engine**（虚拟机、块存储与租户网络）
-6. **阶段六：PCN 与 PKE**（边缘缓存加速与托管 K8s 集群）
+> 随独立任务创建、归档动态更新勾选状态。
+
+### 阶段一：基础设施 K8s-Native 化与 Envoy Gateway 迁移（已完成）
+- **任务 1.1：全栈 K8s-Native、Envoy Gateway 与 Tilt 迁移**（已归档：`12-04-k8s-native-envoy-gateway`）
+  - [x] 下线 `docker-compose`、Traefik、Consul 与 `process-compose`，切入 Servora `kuberegistry` 与 Kustomize 清单
+  - [x] 落地 Envoy Gateway + `cert-manager` 自签开发根 CA + `admin` 无状态 OIDC 网关保护
+  - [x] `identity` 初始管理员密码切换为 K8s `Secret` 声明式注入并消除明文日志
+
+### 阶段二：PCP 控制面公共支撑与控制台启动（进行中）
+- **任务 2.1：项目级机器身份与单一控制面网关对齐**（已完成待归档：`12-05-service-account-and-cloud-api-gateway`）
+  - [x] 共享认证层新增 `ActorTypeServiceAccount` 与 `TenantClaims`（接纳 `human` + `service_account`，拒绝内部 `service`）
+  - [x] `identity` 扩展机器账号凭据管理与 `actor_type="service_account"` 短期 JWT 签发/吊销
+  - [x] `resourcemanager` 落地项目下属 `ServiceAccount` 生命周期、多密钥轮换与同组织内跨项目角色授权（OpenFGA `service_account`）
+  - [x] 网关下线 `rm.plateau.*`，一步到位切换至 `api.<domain>`、单条 `cloud-api-jwt-policy` 与按服务子路径隔离的 `/docs/*`
+- **任务 2.2：`Plateau Cloud Console` 初版搭建**
+  - [ ] 初始化 `app/console/web` 前端工程与网关 `console-oidc-policy`（同源转发 `/v1/*` 消除跨域预检）
+  - [ ] 实现顶栏 `Organization / Project` 上下文切换器、个人/团队组织初始化与项目管理视图
+  - [ ] 实现项目 IAM 成员授权面板与 `ServiceAccount` 创建、启停及一次性密钥轮换界面
+- **任务 2.3：平台共享异步长任务库（AIP-151 `lro/`）**
+  - [ ] 封装根级共享包 `lro/`（PostgreSQL `operations` Ent Mixin + `google.protobuf.Any` 元数据/结果编解码）
+  - [ ] 集成 `riverqueue/river` 本地事务原子入队与标准 `Operations` 查询/取消/等待处理器
+- **任务 2.4：`locations` 多集群配置抽象与连接池**
+  - [ ] 定义 Region / Zone 声明式配置结构（K8s `ConfigMap` 元数据 + `Secret` 集群凭据）
+  - [ ] 实现公共多集群 `*rest.Config` 路由池（单集群默认直连 `InClusterConfig`）与 AIP `locations/{location}` 路径校验
+
+### 阶段三：PCR — Plateau Cloud Run（`cloudrun`）
+- **任务 3.1：Knative Serving 底座接入与 `Service` 核心控制面**
+  - [ ] 在 `deploy/k8s/vendor/` 集成 `Knative Serving + net-gateway-api` 对接现有 Envoy Gateway
+  - [ ] 交付 `app/cloudrun` 微服务：基于 LRO 编排容器部署、不可变 `Revision`、百分比灰度切流、`Tag` 预览域名与缩容到 0
+- **任务 3.2：PCR 批处理 `Job`、自定义域名与控制台视图**
+  - [ ] 基于 K8s `batch/v1 Job` 实现批处理任务执行与历史记录
+  - [ ] 联动 `cert-manager` 实现自定义域名绑定、容器实时日志流查看及 `Plateau Cloud Console` PCR 管理页
+
+### 阶段四：PCS — Plateau Cloud SQL（`cloudsql`）
+- **任务 4.1：CNPG 底座集成与托管 PostgreSQL 实例生命周期**
+  - [ ] 集成 `CloudNativePG` Operator，实现实例创建/升降配/高可用主从切换（LRO 驱动）及数据库/账号管理
+- **任务 4.2：自动备份、PITR 时间点恢复与控制台视图**
+  - [ ] 对接平台内部 RustFS 实现物理备份与 WAL 归档恢复，补齐监控指标与 Console PCS 管理页
+
+### 阶段五：PCE — Plateau Compute Engine（`compute`）
+- **任务 5.1：虚拟化底座定型、租户 VPC 网络与云主机/云盘生命周期**
+  - [ ] 完成 KubeVirt / PVE 底座定型，实现租户子网/安全组、持久化云盘快照、VM 启停重装及 Web VNC/SSH 控制台
+
+### 阶段六：PCN 与 PKE（`edge` & `pke`）
+- **任务 6.1：PCN 边缘负载均衡与 CDN 缓存治理**
+  - [ ] 实现北向公网自定义域名接入、ACME 自动证书、边缘缓存规则与按路径/标签主动失效（Purge）
+- **任务 6.2：PKE 托管 Kubernetes 集群与上线前全局安全加固**
+  - [ ] 基于 `Cluster API + Kamaji/vCluster` 交付托管控制面与租户工作节点池
+  - [ ] 补齐全局网关 `BackendTrafficPolicy`（限流 + 本地 `401`/`429` JSON 覆写）及生产 Cilium `NetworkPolicy`（控制面防护 + 租户 Egress 私网封禁）

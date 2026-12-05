@@ -1,0 +1,6 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层数据流与代码质量审查指南"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "Proto 契约与生成产物无漂移审查规范"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "三主体认证隔离、默认拒绝与安全测试要求"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务目录命名、分层边界与测试门禁规范"}
+{"file": ".trellis/spec/identity/index.md", "reason": "Identity OIDC 令牌签发、吊销与密钥安全不变量"}
+{"file": ".trellis/spec/resourcemanager/index.md", "reason": "ResourceManager 冻结拦截、成员约束与 OpenFGA 一致性不变量"}

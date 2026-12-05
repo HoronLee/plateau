@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨包通用思考与变更检查指南"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "公开 Proto AIP 契约、字段行为与错误枚举规范"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "平台共享 Actor、JWT AuthN、OpenFGA AuthZ 与审计规范"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "AIP 分页、筛选、FieldMask 与 etag 乐观锁约定"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Go 微服务四层目录结构、命名与错误处理规范"}
+{"file": ".trellis/spec/identity/index.md", "reason": "Identity OIDC Provider、OAuthClient 密钥与服务令牌签发规范"}
+{"file": ".trellis/spec/resourcemanager/index.md", "reason": "ResourceManager 多租户层级、双传输鉴权与 OpenFGA 补偿同步规范"}
