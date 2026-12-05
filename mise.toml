@@ -1,14 +1,10 @@
 [tools]
-air = "1.67.4"
-"aqua:F1bonacc1/process-compose" = "1.124.0"
 "aqua:openfga/cli" = "0.9.0"
-"aqua:smallstep/cli" = "0.31.0"
 buf = "1.75.0"
 golangci-lint = "2.15.0"
 just = "1.59.0"
+kubectl = "1.37.3"
 node = "26.14.0"
 pnpm = "12.25.1"
 prek = "0.6.0"
-
-[env]
-NODE_EXTRA_CA_CERTS = "{{config_root}}/manifests/traefik/certs/root_ca.crt"
+tilt = "0.37.9"

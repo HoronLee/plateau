@@ -7,6 +7,7 @@ exclude = { glob = [
   "**/wire_gen.go",
   "app/*/service/internal/conf/gen/**",
   "app/*/service/internal/data/ent/**",
+  "deploy/k8s/vendor/**",
   "**/openapi.yaml",
   "**/pnpm-lock.yaml",
   "**/node_modules/**",

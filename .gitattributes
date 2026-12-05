@@ -7,3 +7,4 @@
 # picking either side (task state lives in task.json, not index.md). See
 # .trellis/workflow.md for the local session-recording workflow.
 .trellis/workspace/*/journal-*.md merge=union
+deploy/k8s/vendor/** linguist-vendored

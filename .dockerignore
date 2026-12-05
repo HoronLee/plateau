@@ -27,15 +27,14 @@ coverage.out
 !/.env.example
 **/.env.local
 **/.env.*.local
-deploy/compose/.env
-deploy/compose/.env.*
-!deploy/compose/.env.prod.example
+tilt_config.json
+deploy/k8s/
 *.key
 *.pem
 *.crt
 *.cert
 configs/keys/
-manifests/traefik/certs/
+app/*/service/configs/secrets/
 
 # Go 本地工作区与编译产物
 go.work

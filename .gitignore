@@ -7,7 +7,9 @@
 *.crt
 *.cert
 /configs/keys/
-/manifests/traefik/certs/
+/app/*/service/configs/secrets/
+/tilt_config.json
+/.tiltbuild/
 
 # Go 工作区与服务产物
 /go.work
