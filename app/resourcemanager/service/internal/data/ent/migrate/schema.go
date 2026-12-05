@@ -143,8 +143,9 @@ var (
 		{Name: "id", Type: field.TypeString},
 		{Name: "organization_id", Type: field.TypeString},
 		{Name: "project_id", Type: field.TypeString},
-		{Name: "user_id", Type: field.TypeString},
-		{Name: "role", Type: field.TypeString},
+		{Name: "actor_type", Type: field.TypeString},
+		{Name: "actor_id", Type: field.TypeString},
+		{Name: "roles", Type: field.TypeJSON, SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "create_time", Type: field.TypeTime},
 		{Name: "update_time", Type: field.TypeTime},
 	}
@@ -155,19 +156,61 @@ var (
 		PrimaryKey: []*schema.Column{ProjectMembersColumns[0]},
 		Indexes: []*schema.Index{
 			{
-				Name:    "projectmember_project_id_user_id",
+				Name:    "projectmember_project_id_actor_type_actor_id",
 				Unique:  true,
-				Columns: []*schema.Column{ProjectMembersColumns[2], ProjectMembersColumns[3]},
+				Columns: []*schema.Column{ProjectMembersColumns[2], ProjectMembersColumns[3], ProjectMembersColumns[4]},
 			},
 			{
-				Name:    "projectmember_organization_id_user_id",
+				Name:    "projectmember_organization_id_actor_type_actor_id",
 				Unique:  false,
-				Columns: []*schema.Column{ProjectMembersColumns[1], ProjectMembersColumns[3]},
+				Columns: []*schema.Column{ProjectMembersColumns[1], ProjectMembersColumns[3], ProjectMembersColumns[4]},
 			},
 			{
-				Name:    "projectmember_user_id",
+				Name:    "projectmember_project_id_create_time",
 				Unique:  false,
-				Columns: []*schema.Column{ProjectMembersColumns[3]},
+				Columns: []*schema.Column{ProjectMembersColumns[2], ProjectMembersColumns[6]},
+			},
+		},
+	}
+	// ServiceAccountsColumns holds the columns for the "service_accounts" table.
+	ServiceAccountsColumns = []*schema.Column{
+		{Name: "id", Type: field.TypeString},
+		{Name: "organization_id", Type: field.TypeString},
+		{Name: "project_id", Type: field.TypeString},
+		{Name: "account_id", Type: field.TypeString},
+		{Name: "oauth2_client_id", Type: field.TypeString},
+		{Name: "display_name", Type: field.TypeString, Nullable: true, Size: 100},
+		{Name: "description", Type: field.TypeString, Nullable: true, Size: 256},
+		{Name: "state", Type: field.TypeString, Default: "active"},
+		{Name: "etag", Type: field.TypeString},
+		{Name: "create_time", Type: field.TypeTime},
+		{Name: "update_time", Type: field.TypeTime},
+	}
+	// ServiceAccountsTable holds the schema information for the "service_accounts" table.
+	ServiceAccountsTable = &schema.Table{
+		Name:       "service_accounts",
+		Columns:    ServiceAccountsColumns,
+		PrimaryKey: []*schema.Column{ServiceAccountsColumns[0]},
+		Indexes: []*schema.Index{
+			{
+				Name:    "serviceaccount_project_id_account_id",
+				Unique:  true,
+				Columns: []*schema.Column{ServiceAccountsColumns[2], ServiceAccountsColumns[3]},
+			},
+			{
+				Name:    "serviceaccount_oauth2_client_id",
+				Unique:  true,
+				Columns: []*schema.Column{ServiceAccountsColumns[4]},
+			},
+			{
+				Name:    "serviceaccount_project_id_create_time",
+				Unique:  false,
+				Columns: []*schema.Column{ServiceAccountsColumns[2], ServiceAccountsColumns[9]},
+			},
+			{
+				Name:    "serviceaccount_organization_id",
+				Unique:  false,
+				Columns: []*schema.Column{ServiceAccountsColumns[1]},
 			},
 		},
 	}
@@ -177,6 +220,7 @@ var (
 		OrganizationMembersTable,
 		ProjectsTable,
 		ProjectMembersTable,
+		ServiceAccountsTable,
 	}
 )
 
@@ -192,5 +236,8 @@ func init() {
 	}
 	ProjectMembersTable.Annotation = &entsql.Annotation{
 		Table: "project_members",
+	}
+	ServiceAccountsTable.Annotation = &entsql.Annotation{
+		Table: "service_accounts",
 	}
 }

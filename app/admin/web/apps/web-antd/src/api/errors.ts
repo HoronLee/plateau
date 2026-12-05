@@ -4,13 +4,13 @@ import {
   isAdminAuditErrorReason,
 } from '@plateau/api/plateau/admin/v1/audit.errors';
 import {
-  AdminClientErrorReason,
-  isAdminClientErrorReason,
-} from '@plateau/api/plateau/admin/v1/client.errors';
-import {
   AdminIdentityProviderErrorReason,
   isAdminIdentityProviderErrorReason,
 } from '@plateau/api/plateau/admin/v1/idp.errors';
+import {
+  AdminClientErrorReason,
+  isAdminClientErrorReason,
+} from '@plateau/api/plateau/admin/v1/oauth_client.errors';
 import {
   AdminTenantErrorReason,
   isAdminTenantErrorReason,

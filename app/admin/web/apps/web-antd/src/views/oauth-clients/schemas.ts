@@ -5,6 +5,7 @@ import type {
 } from '@plateau/api/plateau/admin/v1';
 import type {
   ApplicationType,
+  ClientActorType,
   ClientSource,
   ClientStatus,
   OAuthClient,
@@ -788,7 +789,13 @@ export function buildOAuthClientsListRequest(
 ): ListOAuthClientsRequest {
   type OAuthClientFieldName =
     (typeof OAuthClientFields)[keyof typeof OAuthClientFields];
-  const clauses: Array<FilterExpression<OAuthClientFieldName>> = [];
+  const clauses: Array<FilterExpression<OAuthClientFieldName>> = [
+    {
+      field: OAuthClientFields.actorType,
+      operator: '=',
+      value: enumFilterValue<ClientActorType>('CLIENT_ACTOR_TYPE_SERVICE'),
+    },
+  ];
 
   const trimmedKeyword = formValues.keyword?.trim();
   if (trimmedKeyword) {
@@ -1042,7 +1049,10 @@ export function countActiveSecrets(
 }
 
 export function resolveSecretDeletionState(
-  client: null | Pick<OAuthClient, 'secrets' | 'source'> | undefined,
+  client:
+    | null
+    | Pick<OAuthClient, 'actorType' | 'secrets' | 'source'>
+    | undefined,
   targetSecret: OAuthClientSecret,
   canManageClients: boolean,
   nowMs = Date.now(),
@@ -1059,6 +1069,9 @@ export function resolveSecretDeletionState(
       reason:
         '该客户端由 Identity 静态配置文件（oidc.yaml）托管，不支持在线删除密钥',
     };
+  }
+  if (client?.actorType === 'CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT') {
+    return { deletable: true };
   }
 
   const allSecrets = client?.secrets ?? [];

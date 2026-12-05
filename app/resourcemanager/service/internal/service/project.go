@@ -55,7 +55,7 @@ func (s *ProjectService) CreateProject(ctx context.Context, req *resourcemanager
 	}
 	created, err := s.uc.CreateProject(ctx, actor, orgName, projName, prepared)
 	if err != nil {
-		return nil, projectError(err)
+		return nil, projectError(ctx, err)
 	}
 	return s.plan.ToResponse(created)
 }
@@ -71,7 +71,7 @@ func (s *ProjectService) GetProject(ctx context.Context, req *resourcemanagerv1.
 	}
 	proj, err := s.uc.GetProject(ctx, actor, name)
 	if err != nil {
-		return nil, projectError(err)
+		return nil, projectError(ctx, err)
 	}
 	return s.plan.ToResponse(proj)
 }
@@ -98,7 +98,7 @@ func (s *ProjectService) ListProjects(ctx context.Context, req *resourcemanagerv
 	}
 	result, err := s.uc.ListProjects(ctx, actor, orgName, query, req.GetShowDeleted())
 	if err != nil {
-		return nil, projectError(err)
+		return nil, projectError(ctx, err)
 	}
 	items, err := s.plan.ToResponses(result.Items())
 	if err != nil {
@@ -129,7 +129,7 @@ func (s *ProjectService) UpdateProject(ctx context.Context, req *resourcemanager
 	}
 	updated, err := s.uc.UpdateProject(ctx, actor, name, prepared)
 	if err != nil {
-		return nil, projectError(err)
+		return nil, projectError(ctx, err)
 	}
 	return s.plan.ToResponse(updated)
 }
@@ -145,7 +145,7 @@ func (s *ProjectService) DeleteProject(ctx context.Context, req *resourcemanager
 	}
 	deleted, err := s.uc.DeleteProject(ctx, actor, name, req.GetEtag())
 	if err != nil {
-		return nil, projectError(err)
+		return nil, projectError(ctx, err)
 	}
 	return s.plan.ToResponse(deleted)
 }
@@ -161,33 +161,32 @@ func (s *ProjectService) UndeleteProject(ctx context.Context, req *resourcemanag
 	}
 	restored, err := s.uc.UndeleteProject(ctx, actor, name, req.GetEtag())
 	if err != nil {
-		return nil, projectError(err)
+		return nil, projectError(ctx, err)
 	}
 	return s.plan.ToResponse(restored)
 }
 
-func projectError(err error) error {
-	if mapped := passThroughError(err); mapped != nil {
-		return mapped
-	}
-	switch {
-	case errors.Is(err, biz.ErrNotFound), errors.Is(err, biz.ErrProjectNotFound):
-		return resourcemanagerv1.ErrorProjectErrorReasonNotFound("project not found")
-	case errors.Is(err, biz.ErrOrganizationNotFound):
-		return resourcemanagerv1.ErrorProjectErrorReasonOrganizationNotFound("parent organization not found")
-	case errors.Is(err, biz.ErrAlreadyExists):
-		return resourcemanagerv1.ErrorProjectErrorReasonAlreadyExists("project already exists")
-	case errors.Is(err, biz.ErrSlugAlreadyExists):
-		return resourcemanagerv1.ErrorProjectErrorReasonSlugAlreadyExists("project slug already exists in organization")
-	case errors.Is(err, biz.ErrEtagMismatch):
-		return resourcemanagerv1.ErrorProjectErrorReasonEtagMismatch("project etag mismatch")
-	case errors.Is(err, biz.ErrInvalidState):
-		return resourcemanagerv1.ErrorProjectErrorReasonInvalidState("invalid project state transition")
-	case errors.Is(err, biz.ErrOrganizationFrozen):
-		return resourcemanagerv1.ErrorProjectErrorReasonOrganizationFrozen("parent organization is frozen")
-	case errors.Is(err, biz.ErrDownstreamUnavailable):
-		return resourcemanagerv1.ErrorProjectErrorReasonDownstreamUnavailable("authorization service temporarily unavailable")
-	default:
-		return kerrors.InternalServer("INTERNAL", "internal server error").WithCause(err)
-	}
+func projectError(ctx context.Context, err error) error {
+	return mapDomainError(ctx, err, func(err error) *kerrors.Error {
+		switch {
+		case errors.Is(err, biz.ErrNotFound), errors.Is(err, biz.ErrProjectNotFound):
+			return resourcemanagerv1.ErrorProjectErrorReasonNotFound("project not found")
+		case errors.Is(err, biz.ErrOrganizationNotFound):
+			return resourcemanagerv1.ErrorProjectErrorReasonOrganizationNotFound("parent organization not found")
+		case errors.Is(err, biz.ErrAlreadyExists):
+			return resourcemanagerv1.ErrorProjectErrorReasonAlreadyExists("project already exists")
+		case errors.Is(err, biz.ErrSlugAlreadyExists):
+			return resourcemanagerv1.ErrorProjectErrorReasonSlugAlreadyExists("project slug already exists in organization")
+		case errors.Is(err, biz.ErrEtagMismatch):
+			return resourcemanagerv1.ErrorProjectErrorReasonEtagMismatch("project etag mismatch")
+		case errors.Is(err, biz.ErrInvalidState):
+			return resourcemanagerv1.ErrorProjectErrorReasonInvalidState("invalid project state transition")
+		case errors.Is(err, biz.ErrOrganizationFrozen):
+			return resourcemanagerv1.ErrorProjectErrorReasonOrganizationFrozen("parent organization is frozen")
+		case errors.Is(err, biz.ErrDownstreamUnavailable):
+			return resourcemanagerv1.ErrorProjectErrorReasonDownstreamUnavailable("downstream dependency temporarily unavailable")
+		default:
+			return nil
+		}
+	})
 }

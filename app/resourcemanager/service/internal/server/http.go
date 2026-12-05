@@ -17,7 +17,7 @@ import (
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )
 
-// NewHTTPServer constructs the ResourceManager HTTP server (:20030) protected by Human Bearer JWT AuthN.
+// NewHTTPServer constructs the ResourceManager HTTP server (:20030) protected by Tenant Bearer JWT AuthN (human + service_account).
 func NewHTTPServer(
 	c *corepb.Server,
 	obs *corepb.Observability,
@@ -28,6 +28,7 @@ func NewHTTPServer(
 	orgSvc *service.OrganizationService,
 	projSvc *service.ProjectService,
 	memberSvc *service.MembershipService,
+	saSvc *service.ServiceAccountService,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
 	return svrhttp.NewServer(
@@ -36,7 +37,7 @@ func NewHTTPServer(
 		svrhttp.WithHealthCheck(health.NewHandler()),
 		svrhttp.WithAPIDocsData(assets.OpenAPI),
 		svrhttp.WithMiddleware(
-			jwt.ServerFor[jwt.HumanClaims](jwtAuthn, security.WithRulesFuncs(resourcemanagerv1.AuthnRules)),
+			jwt.ServerFor[jwt.TenantClaims](jwtAuthn, security.WithRulesFuncs(resourcemanagerv1.AuthnRules)),
 			audit.Server(auditor, security.WithRulesFuncs(resourcemanagerv1.AuditRules)),
 			openfga.Server(authorizer, security.WithRulesFuncs(resourcemanagerv1.AuthzRules)),
 		),
@@ -44,6 +45,7 @@ func NewHTTPServer(
 			resourcemanagerv1.RegisterOrganizationServiceHTTPServer(s, orgSvc)
 			resourcemanagerv1.RegisterProjectServiceHTTPServer(s, projSvc)
 			resourcemanagerv1.RegisterMembershipServiceHTTPServer(s, memberSvc)
+			resourcemanagerv1.RegisterServiceAccountServiceHTTPServer(s, saSvc)
 		}),
 	)
 }

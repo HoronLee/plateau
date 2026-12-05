@@ -9,6 +9,7 @@ import {
   getOrganizationKindBadge,
   getOrganizationRoleBadge,
   getOrganizationStateBadge,
+  getProjectMemberActorBadge,
   getProjectRoleBadge,
   getProjectStateBadge,
   MAX_FREEZE_REASON_LENGTH,
@@ -99,7 +100,7 @@ describe('tenants schemas', () => {
         '',
       ),
     ).toEqual({
-      filter: 'role = PROJECT_ROLE_EDITOR',
+      filter: 'roles : PROJECT_ROLE_EDITOR',
       includeTotal: true,
       orderBy: 'create_time',
       pageSize: 10,
@@ -163,5 +164,15 @@ describe('tenants schemas', () => {
       'Owner',
     );
     expect(getProjectRoleBadge('PROJECT_ROLE_ADMIN').text).toContain('Admin');
+    expect(getProjectMemberActorBadge('MEMBER_ACTOR_TYPE_HUMAN')).toEqual({
+      color: 'blue',
+      text: '人类用户',
+    });
+    expect(
+      getProjectMemberActorBadge('MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT'),
+    ).toEqual({
+      color: 'purple',
+      text: '机器账号',
+    });
   });
 });

@@ -500,7 +500,7 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	identityClientRepo, err := data.NewIdentityOAuthClientRepo(d)
+	identityClientRepo, err := data.NewIdentityOAuthClient(d)
 	if err != nil {
 		t.Fatal(err)
 	}

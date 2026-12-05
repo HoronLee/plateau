@@ -36,7 +36,7 @@ func (s *OrganizationService) EnsurePersonalOrganization(ctx context.Context, re
 	}
 	org, err := s.uc.EnsurePersonalOrganization(ctx, actor, req.GetDisplayName())
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	return s.plan.ToResponse(org)
 }
@@ -63,7 +63,7 @@ func (s *OrganizationService) CreateOrganization(ctx context.Context, req *resou
 	}
 	created, err := s.uc.CreateOrganization(ctx, actor, name, prepared)
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	return s.plan.ToResponse(created)
 }
@@ -79,7 +79,7 @@ func (s *OrganizationService) GetOrganization(ctx context.Context, req *resource
 	}
 	org, err := s.uc.GetOrganization(ctx, actor, name)
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	return s.plan.ToResponse(org)
 }
@@ -102,7 +102,7 @@ func (s *OrganizationService) ListOrganizations(ctx context.Context, req *resour
 	}
 	result, err := s.uc.ListOrganizations(ctx, actor, query, req.GetShowDeleted())
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	items, err := s.plan.ToResponses(result.Items())
 	if err != nil {
@@ -133,7 +133,7 @@ func (s *OrganizationService) UpdateOrganization(ctx context.Context, req *resou
 	}
 	updated, err := s.uc.UpdateOrganization(ctx, actor, name, prepared)
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	return s.plan.ToResponse(updated)
 }
@@ -149,7 +149,7 @@ func (s *OrganizationService) DeleteOrganization(ctx context.Context, req *resou
 	}
 	deleted, err := s.uc.DeleteOrganization(ctx, actor, name, req.GetEtag())
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	return s.plan.ToResponse(deleted)
 }
@@ -165,7 +165,7 @@ func (s *OrganizationService) UndeleteOrganization(ctx context.Context, req *res
 	}
 	restored, err := s.uc.UndeleteOrganization(ctx, actor, name, req.GetEtag())
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	return s.plan.ToResponse(restored)
 }
@@ -181,7 +181,7 @@ func (s *OrganizationService) FreezeOrganization(ctx context.Context, req *resou
 	}
 	frozen, err := s.uc.FreezeOrganization(ctx, actor, name, req.GetReason(), req.GetEtag())
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	return s.plan.ToResponse(frozen)
 }
@@ -197,35 +197,34 @@ func (s *OrganizationService) UnfreezeOrganization(ctx context.Context, req *res
 	}
 	active, err := s.uc.UnfreezeOrganization(ctx, actor, name, req.GetEtag())
 	if err != nil {
-		return nil, organizationError(err)
+		return nil, organizationError(ctx, err)
 	}
 	return s.plan.ToResponse(active)
 }
 
-func organizationError(err error) error {
-	if mapped := passThroughError(err); mapped != nil {
-		return mapped
-	}
-	switch {
-	case errors.Is(err, biz.ErrNotFound), errors.Is(err, biz.ErrOrganizationNotFound):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonNotFound("organization not found")
-	case errors.Is(err, biz.ErrAlreadyExists):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonAlreadyExists("organization already exists")
-	case errors.Is(err, biz.ErrSlugAlreadyExists):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonSlugAlreadyExists("organization slug already exists")
-	case errors.Is(err, biz.ErrEtagMismatch):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonEtagMismatch("organization etag mismatch")
-	case errors.Is(err, biz.ErrInvalidState):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonInvalidState("invalid organization state transition")
-	case errors.Is(err, biz.ErrOrganizationFrozen):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonFrozen("organization is frozen")
-	case errors.Is(err, biz.ErrPersonalImmutable):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonPersonalImmutable("personal organization cannot be deleted or modified this way")
-	case errors.Is(err, biz.ErrHasActiveProjects):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonHasActiveProjects("organization still has active projects")
-	case errors.Is(err, biz.ErrDownstreamUnavailable):
-		return resourcemanagerv1.ErrorOrganizationErrorReasonDownstreamUnavailable("authorization service temporarily unavailable")
-	default:
-		return kerrors.InternalServer("INTERNAL", "internal server error").WithCause(err)
-	}
+func organizationError(ctx context.Context, err error) error {
+	return mapDomainError(ctx, err, func(err error) *kerrors.Error {
+		switch {
+		case errors.Is(err, biz.ErrNotFound), errors.Is(err, biz.ErrOrganizationNotFound):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonNotFound("organization not found")
+		case errors.Is(err, biz.ErrAlreadyExists):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonAlreadyExists("organization already exists")
+		case errors.Is(err, biz.ErrSlugAlreadyExists):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonSlugAlreadyExists("organization slug already exists")
+		case errors.Is(err, biz.ErrEtagMismatch):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonEtagMismatch("organization etag mismatch")
+		case errors.Is(err, biz.ErrInvalidState):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonInvalidState("invalid organization state transition")
+		case errors.Is(err, biz.ErrOrganizationFrozen):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonFrozen("organization is frozen")
+		case errors.Is(err, biz.ErrPersonalImmutable):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonPersonalImmutable("personal organization cannot be deleted or modified this way")
+		case errors.Is(err, biz.ErrHasActiveProjects):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonHasActiveProjects("organization still has active projects")
+		case errors.Is(err, biz.ErrDownstreamUnavailable):
+			return resourcemanagerv1.ErrorOrganizationErrorReasonDownstreamUnavailable("authorization service temporarily unavailable")
+		default:
+			return nil
+		}
+	})
 }

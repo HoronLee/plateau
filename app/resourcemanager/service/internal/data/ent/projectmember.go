@@ -3,6 +3,7 @@
 package ent
 
 import (
+	"encoding/json"
 	"fmt"
 	"strings"
 	"time"
@@ -21,10 +22,12 @@ type ProjectMember struct {
 	OrganizationID string `json:"organization_id,omitempty"`
 	// ProjectID holds the value of the "project_id" field.
 	ProjectID string `json:"project_id,omitempty"`
-	// UserID holds the value of the "user_id" field.
-	UserID string `json:"user_id,omitempty"`
-	// Role holds the value of the "role" field.
-	Role string `json:"role,omitempty"`
+	// ActorType holds the value of the "actor_type" field.
+	ActorType string `json:"actor_type,omitempty"`
+	// ActorID holds the value of the "actor_id" field.
+	ActorID string `json:"actor_id,omitempty"`
+	// Roles holds the value of the "roles" field.
+	Roles []string `json:"roles,omitempty"`
 	// CreateTime holds the value of the "create_time" field.
 	CreateTime time.Time `json:"create_time,omitempty"`
 	// UpdateTime holds the value of the "update_time" field.
@@ -37,7 +40,9 @@ func (*ProjectMember) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case projectmember.FieldID, projectmember.FieldOrganizationID, projectmember.FieldProjectID, projectmember.FieldUserID, projectmember.FieldRole:
+		case projectmember.FieldRoles:
+			values[i] = new([]byte)
+		case projectmember.FieldID, projectmember.FieldOrganizationID, projectmember.FieldProjectID, projectmember.FieldActorType, projectmember.FieldActorID:
 			values[i] = new(sql.NullString)
 		case projectmember.FieldCreateTime, projectmember.FieldUpdateTime:
 			values[i] = new(sql.NullTime)
@@ -74,17 +79,25 @@ func (_m *ProjectMember) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.ProjectID = value.String
 			}
-		case projectmember.FieldUserID:
+		case projectmember.FieldActorType:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field user_id", values[i])
+				return fmt.Errorf("unexpected type %T for field actor_type", values[i])
 			} else if value.Valid {
-				_m.UserID = value.String
+				_m.ActorType = value.String
 			}
-		case projectmember.FieldRole:
+		case projectmember.FieldActorID:
 			if value, ok := values[i].(*sql.NullString); !ok {
-				return fmt.Errorf("unexpected type %T for field role", values[i])
+				return fmt.Errorf("unexpected type %T for field actor_id", values[i])
 			} else if value.Valid {
-				_m.Role = value.String
+				_m.ActorID = value.String
+			}
+		case projectmember.FieldRoles:
+			if value, ok := values[i].(*[]byte); !ok {
+				return fmt.Errorf("unexpected type %T for field roles", values[i])
+			} else if value != nil && len(*value) > 0 {
+				if err := json.Unmarshal(*value, &_m.Roles); err != nil {
+					return fmt.Errorf("unmarshal field roles: %w", err)
+				}
 			}
 		case projectmember.FieldCreateTime:
 			if value, ok := values[i].(*sql.NullTime); !ok {
@@ -140,11 +153,14 @@ func (_m *ProjectMember) String() string {
 	builder.WriteString("project_id=")
 	builder.WriteString(_m.ProjectID)
 	builder.WriteString(", ")
-	builder.WriteString("user_id=")
-	builder.WriteString(_m.UserID)
+	builder.WriteString("actor_type=")
+	builder.WriteString(_m.ActorType)
 	builder.WriteString(", ")
-	builder.WriteString("role=")
-	builder.WriteString(_m.Role)
+	builder.WriteString("actor_id=")
+	builder.WriteString(_m.ActorID)
+	builder.WriteString(", ")
+	builder.WriteString("roles=")
+	builder.WriteString(fmt.Sprintf("%v", _m.Roles))
 	builder.WriteString(", ")
 	builder.WriteString("create_time=")
 	builder.WriteString(_m.CreateTime.Format(time.ANSIC))

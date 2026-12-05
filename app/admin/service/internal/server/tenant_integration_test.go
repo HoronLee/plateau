@@ -227,7 +227,7 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 	const keyID = "tenant-e2e-kid"
-	const rmAudience = "https://rm.plateau.test"
+	const rmAudience = "https://api.plateau.test"
 
 	// 1. Minimal Identity OAuth2 server issuing multi-audience service tokens & JWKS.
 	var identitySrv *httptest.Server
@@ -437,13 +437,24 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 			}},
 		},
 		projMem: map[string][]*resourcemanagerv1.ProjectMember{
-			"projects/proj-1": {{
-				Name:       "projects/proj-1/members/usr_alice",
-				Project:    "projects/proj-1",
-				UserId:     proto.String("usr_alice"),
-				Role:       resourcemanagerv1.ProjectRole_PROJECT_ROLE_ADMIN.Enum(),
-				CreateTime: now,
-			}},
+			"projects/proj-1": {
+				{
+					Name:       "projects/proj-1/members/human-usr_alice",
+					Project:    "projects/proj-1",
+					ActorType:  resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN.Enum(),
+					ActorId:    proto.String("usr_alice"),
+					Roles:      []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_ADMIN, resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR},
+					CreateTime: now,
+				},
+				{
+					Name:       "projects/proj-1/members/service_account-sa_01",
+					Project:    "projects/proj-1",
+					ActorType:  resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+					ActorId:    proto.String("sa_01"),
+					Roles:      []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER},
+					CreateTime: now,
+				},
+			},
 		},
 	}
 
@@ -689,8 +700,18 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 		t.Fatalf("ListOrganizationMembers status=%d body=%s", orgMemRes.StatusCode, string(orgMemRaw))
 	}
 	projMemRes, projMemRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/projects/proj-1/members", viewerToken, "")
-	if projMemRes.StatusCode != http.StatusOK || !strings.Contains(string(projMemRaw), "usr_alice") {
+	if projMemRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListProjectMembers status=%d body=%s", projMemRes.StatusCode, string(projMemRaw))
+	}
+	projMemPayload := new(adminv1.ListProjectMembersResponse)
+	if err := protojson.Unmarshal(projMemRaw, projMemPayload); err != nil {
+		t.Fatal(err)
+	}
+	if len(projMemPayload.GetProjectMembers()) != 2 ||
+		projMemPayload.GetProjectMembers()[0].GetActorId() != "usr_alice" ||
+		projMemPayload.GetProjectMembers()[1].GetActorType() != resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT ||
+		projMemPayload.GetProjectMembers()[1].GetActorId() != "sa_01" {
+		t.Fatalf("unexpected ListProjectMembers payload = %+v", projMemPayload.GetProjectMembers())
 	}
 
 	// Viewer lacks manage_tenants -> 403.

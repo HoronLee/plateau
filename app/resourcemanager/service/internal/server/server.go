@@ -1,4 +1,4 @@
-// Package server wires ResourceManager HTTP (Human JWT) and gRPC (Service JWT) transports, audit, and OpenFGA.
+// Package server wires ResourceManager HTTP (Tenant JWT) and gRPC (Service JWT) transports, audit, and OpenFGA.
 package server
 
 import (
@@ -12,6 +12,7 @@ import (
 // ProviderSet wires ResourceManager transport servers and security middleware providers.
 var ProviderSet = wire.NewSet(
 	registry.NewRegistrar,
+	registry.NewDiscovery,
 	jwt.NewDefault,
 	auditkafka.NewDefault,
 	openfga.NewDefault,

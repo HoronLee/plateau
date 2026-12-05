@@ -74,14 +74,14 @@ func ProjectID(v string) predicate.ProjectMember {
 	return predicate.ProjectMember(sql.FieldEQ(FieldProjectID, v))
 }
 
-// UserID applies equality check predicate on the "user_id" field. It's identical to UserIDEQ.
-func UserID(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldEQ(FieldUserID, v))
+// ActorType applies equality check predicate on the "actor_type" field. It's identical to ActorTypeEQ.
+func ActorType(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEQ(FieldActorType, v))
 }
 
-// Role applies equality check predicate on the "role" field. It's identical to RoleEQ.
-func Role(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldEQ(FieldRole, v))
+// ActorID applies equality check predicate on the "actor_id" field. It's identical to ActorIDEQ.
+func ActorID(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEQ(FieldActorID, v))
 }
 
 // CreateTime applies equality check predicate on the "create_time" field. It's identical to CreateTimeEQ.
@@ -224,134 +224,134 @@ func ProjectIDContainsFold(v string) predicate.ProjectMember {
 	return predicate.ProjectMember(sql.FieldContainsFold(FieldProjectID, v))
 }
 
-// UserIDEQ applies the EQ predicate on the "user_id" field.
-func UserIDEQ(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldEQ(FieldUserID, v))
+// ActorTypeEQ applies the EQ predicate on the "actor_type" field.
+func ActorTypeEQ(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEQ(FieldActorType, v))
 }
 
-// UserIDNEQ applies the NEQ predicate on the "user_id" field.
-func UserIDNEQ(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldNEQ(FieldUserID, v))
+// ActorTypeNEQ applies the NEQ predicate on the "actor_type" field.
+func ActorTypeNEQ(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldNEQ(FieldActorType, v))
 }
 
-// UserIDIn applies the In predicate on the "user_id" field.
-func UserIDIn(vs ...string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldIn(FieldUserID, vs...))
+// ActorTypeIn applies the In predicate on the "actor_type" field.
+func ActorTypeIn(vs ...string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldIn(FieldActorType, vs...))
 }
 
-// UserIDNotIn applies the NotIn predicate on the "user_id" field.
-func UserIDNotIn(vs ...string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldNotIn(FieldUserID, vs...))
+// ActorTypeNotIn applies the NotIn predicate on the "actor_type" field.
+func ActorTypeNotIn(vs ...string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldNotIn(FieldActorType, vs...))
 }
 
-// UserIDGT applies the GT predicate on the "user_id" field.
-func UserIDGT(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldGT(FieldUserID, v))
+// ActorTypeGT applies the GT predicate on the "actor_type" field.
+func ActorTypeGT(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldGT(FieldActorType, v))
 }
 
-// UserIDGTE applies the GTE predicate on the "user_id" field.
-func UserIDGTE(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldGTE(FieldUserID, v))
+// ActorTypeGTE applies the GTE predicate on the "actor_type" field.
+func ActorTypeGTE(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldGTE(FieldActorType, v))
 }
 
-// UserIDLT applies the LT predicate on the "user_id" field.
-func UserIDLT(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldLT(FieldUserID, v))
+// ActorTypeLT applies the LT predicate on the "actor_type" field.
+func ActorTypeLT(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldLT(FieldActorType, v))
 }
 
-// UserIDLTE applies the LTE predicate on the "user_id" field.
-func UserIDLTE(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldLTE(FieldUserID, v))
+// ActorTypeLTE applies the LTE predicate on the "actor_type" field.
+func ActorTypeLTE(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldLTE(FieldActorType, v))
 }
 
-// UserIDContains applies the Contains predicate on the "user_id" field.
-func UserIDContains(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldContains(FieldUserID, v))
+// ActorTypeContains applies the Contains predicate on the "actor_type" field.
+func ActorTypeContains(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldContains(FieldActorType, v))
 }
 
-// UserIDHasPrefix applies the HasPrefix predicate on the "user_id" field.
-func UserIDHasPrefix(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldHasPrefix(FieldUserID, v))
+// ActorTypeHasPrefix applies the HasPrefix predicate on the "actor_type" field.
+func ActorTypeHasPrefix(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldHasPrefix(FieldActorType, v))
 }
 
-// UserIDHasSuffix applies the HasSuffix predicate on the "user_id" field.
-func UserIDHasSuffix(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldHasSuffix(FieldUserID, v))
+// ActorTypeHasSuffix applies the HasSuffix predicate on the "actor_type" field.
+func ActorTypeHasSuffix(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldHasSuffix(FieldActorType, v))
 }
 
-// UserIDEqualFold applies the EqualFold predicate on the "user_id" field.
-func UserIDEqualFold(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldEqualFold(FieldUserID, v))
+// ActorTypeEqualFold applies the EqualFold predicate on the "actor_type" field.
+func ActorTypeEqualFold(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEqualFold(FieldActorType, v))
 }
 
-// UserIDContainsFold applies the ContainsFold predicate on the "user_id" field.
-func UserIDContainsFold(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldContainsFold(FieldUserID, v))
+// ActorTypeContainsFold applies the ContainsFold predicate on the "actor_type" field.
+func ActorTypeContainsFold(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldContainsFold(FieldActorType, v))
 }
 
-// RoleEQ applies the EQ predicate on the "role" field.
-func RoleEQ(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldEQ(FieldRole, v))
+// ActorIDEQ applies the EQ predicate on the "actor_id" field.
+func ActorIDEQ(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEQ(FieldActorID, v))
 }
 
-// RoleNEQ applies the NEQ predicate on the "role" field.
-func RoleNEQ(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldNEQ(FieldRole, v))
+// ActorIDNEQ applies the NEQ predicate on the "actor_id" field.
+func ActorIDNEQ(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldNEQ(FieldActorID, v))
 }
 
-// RoleIn applies the In predicate on the "role" field.
-func RoleIn(vs ...string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldIn(FieldRole, vs...))
+// ActorIDIn applies the In predicate on the "actor_id" field.
+func ActorIDIn(vs ...string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldIn(FieldActorID, vs...))
 }
 
-// RoleNotIn applies the NotIn predicate on the "role" field.
-func RoleNotIn(vs ...string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldNotIn(FieldRole, vs...))
+// ActorIDNotIn applies the NotIn predicate on the "actor_id" field.
+func ActorIDNotIn(vs ...string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldNotIn(FieldActorID, vs...))
 }
 
-// RoleGT applies the GT predicate on the "role" field.
-func RoleGT(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldGT(FieldRole, v))
+// ActorIDGT applies the GT predicate on the "actor_id" field.
+func ActorIDGT(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldGT(FieldActorID, v))
 }
 
-// RoleGTE applies the GTE predicate on the "role" field.
-func RoleGTE(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldGTE(FieldRole, v))
+// ActorIDGTE applies the GTE predicate on the "actor_id" field.
+func ActorIDGTE(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldGTE(FieldActorID, v))
 }
 
-// RoleLT applies the LT predicate on the "role" field.
-func RoleLT(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldLT(FieldRole, v))
+// ActorIDLT applies the LT predicate on the "actor_id" field.
+func ActorIDLT(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldLT(FieldActorID, v))
 }
 
-// RoleLTE applies the LTE predicate on the "role" field.
-func RoleLTE(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldLTE(FieldRole, v))
+// ActorIDLTE applies the LTE predicate on the "actor_id" field.
+func ActorIDLTE(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldLTE(FieldActorID, v))
 }
 
-// RoleContains applies the Contains predicate on the "role" field.
-func RoleContains(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldContains(FieldRole, v))
+// ActorIDContains applies the Contains predicate on the "actor_id" field.
+func ActorIDContains(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldContains(FieldActorID, v))
 }
 
-// RoleHasPrefix applies the HasPrefix predicate on the "role" field.
-func RoleHasPrefix(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldHasPrefix(FieldRole, v))
+// ActorIDHasPrefix applies the HasPrefix predicate on the "actor_id" field.
+func ActorIDHasPrefix(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldHasPrefix(FieldActorID, v))
 }
 
-// RoleHasSuffix applies the HasSuffix predicate on the "role" field.
-func RoleHasSuffix(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldHasSuffix(FieldRole, v))
+// ActorIDHasSuffix applies the HasSuffix predicate on the "actor_id" field.
+func ActorIDHasSuffix(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldHasSuffix(FieldActorID, v))
 }
 
-// RoleEqualFold applies the EqualFold predicate on the "role" field.
-func RoleEqualFold(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldEqualFold(FieldRole, v))
+// ActorIDEqualFold applies the EqualFold predicate on the "actor_id" field.
+func ActorIDEqualFold(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldEqualFold(FieldActorID, v))
 }
 
-// RoleContainsFold applies the ContainsFold predicate on the "role" field.
-func RoleContainsFold(v string) predicate.ProjectMember {
-	return predicate.ProjectMember(sql.FieldContainsFold(FieldRole, v))
+// ActorIDContainsFold applies the ContainsFold predicate on the "actor_id" field.
+func ActorIDContainsFold(v string) predicate.ProjectMember {
+	return predicate.ProjectMember(sql.FieldContainsFold(FieldActorID, v))
 }
 
 // CreateTimeEQ applies the EQ predicate on the "create_time" field.

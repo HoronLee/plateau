@@ -12,12 +12,15 @@ import (
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
+	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type stubIdentityOAuthClientRepo struct {
+	identityv1.OAuthClientServiceClient
 	calls         int
 	lastRegister  *identityv1.RegisterOAuthClientRequest
 	lastGet       *identityv1.GetOAuthClientRequest
@@ -38,7 +41,7 @@ type stubIdentityOAuthClientRepo struct {
 	downstreamErr error
 }
 
-func (s *stubIdentityOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error) {
+func (s *stubIdentityOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.RegisterOAuthClientResponse, error) {
 	s.calls++
 	s.lastRegister = req
 	if s.downstreamErr != nil {
@@ -47,7 +50,7 @@ func (s *stubIdentityOAuthClientRepo) RegisterOAuthClient(_ context.Context, req
 	return s.registerResp, nil
 }
 
-func (s *stubIdentityOAuthClientRepo) GetOAuthClient(_ context.Context, req *identityv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (s *stubIdentityOAuthClientRepo) GetOAuthClient(_ context.Context, req *identityv1.GetOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
 	s.calls++
 	s.lastGet = req
 	if s.downstreamErr != nil {
@@ -56,7 +59,7 @@ func (s *stubIdentityOAuthClientRepo) GetOAuthClient(_ context.Context, req *ide
 	return s.getResp, nil
 }
 
-func (s *stubIdentityOAuthClientRepo) ListOAuthClients(_ context.Context, req *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
+func (s *stubIdentityOAuthClientRepo) ListOAuthClients(_ context.Context, req *identityv1.ListOAuthClientsRequest, _ ...grpc.CallOption) (*identityv1.ListOAuthClientsResponse, error) {
 	s.calls++
 	s.lastList = req
 	if s.downstreamErr != nil {
@@ -65,7 +68,7 @@ func (s *stubIdentityOAuthClientRepo) ListOAuthClients(_ context.Context, req *i
 	return s.listResp, nil
 }
 
-func (s *stubIdentityOAuthClientRepo) UpdateOAuthClient(_ context.Context, req *identityv1.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (s *stubIdentityOAuthClientRepo) UpdateOAuthClient(_ context.Context, req *identityv1.UpdateOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
 	s.calls++
 	s.lastUpdate = req
 	if s.downstreamErr != nil {
@@ -74,7 +77,7 @@ func (s *stubIdentityOAuthClientRepo) UpdateOAuthClient(_ context.Context, req *
 	return s.updateResp, nil
 }
 
-func (s *stubIdentityOAuthClientRepo) DisableOAuthClient(_ context.Context, req *identityv1.DisableOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (s *stubIdentityOAuthClientRepo) DisableOAuthClient(_ context.Context, req *identityv1.DisableOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
 	s.calls++
 	s.lastDisable = req
 	if s.downstreamErr != nil {
@@ -83,7 +86,7 @@ func (s *stubIdentityOAuthClientRepo) DisableOAuthClient(_ context.Context, req 
 	return s.disableResp, nil
 }
 
-func (s *stubIdentityOAuthClientRepo) EnableOAuthClient(_ context.Context, req *identityv1.EnableOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (s *stubIdentityOAuthClientRepo) EnableOAuthClient(_ context.Context, req *identityv1.EnableOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
 	s.calls++
 	s.lastEnable = req
 	if s.downstreamErr != nil {
@@ -92,13 +95,13 @@ func (s *stubIdentityOAuthClientRepo) EnableOAuthClient(_ context.Context, req *
 	return s.enableResp, nil
 }
 
-func (s *stubIdentityOAuthClientRepo) DeleteOAuthClient(_ context.Context, req *identityv1.DeleteOAuthClientRequest) error {
+func (s *stubIdentityOAuthClientRepo) DeleteOAuthClient(_ context.Context, req *identityv1.DeleteOAuthClientRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
 	s.calls++
 	s.lastDelete = req
-	return s.downstreamErr
+	return &emptypb.Empty{}, s.downstreamErr
 }
 
-func (s *stubIdentityOAuthClientRepo) CreateOAuthClientSecret(_ context.Context, req *identityv1.CreateOAuthClientSecretRequest) (*identityv1.CreateOAuthClientSecretResponse, error) {
+func (s *stubIdentityOAuthClientRepo) CreateOAuthClientSecret(_ context.Context, req *identityv1.CreateOAuthClientSecretRequest, _ ...grpc.CallOption) (*identityv1.CreateOAuthClientSecretResponse, error) {
 	s.calls++
 	s.lastCreateSec = req
 	if s.downstreamErr != nil {
@@ -107,10 +110,10 @@ func (s *stubIdentityOAuthClientRepo) CreateOAuthClientSecret(_ context.Context,
 	return s.createSecResp, nil
 }
 
-func (s *stubIdentityOAuthClientRepo) DeleteOAuthClientSecret(_ context.Context, req *identityv1.DeleteOAuthClientSecretRequest) error {
+func (s *stubIdentityOAuthClientRepo) DeleteOAuthClientSecret(_ context.Context, req *identityv1.DeleteOAuthClientSecretRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
 	s.calls++
 	s.lastDeleteSec = req
-	return s.downstreamErr
+	return &emptypb.Empty{}, s.downstreamErr
 }
 
 func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {

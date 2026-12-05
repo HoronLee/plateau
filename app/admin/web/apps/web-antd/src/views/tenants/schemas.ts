@@ -5,6 +5,7 @@ import type {
   ListProjectsRequest,
 } from '@plateau/api/plateau/admin/v1';
 import type {
+  MemberActorType,
   Organization,
   OrganizationKind,
   OrganizationRole,
@@ -296,8 +297,8 @@ export function buildProjectMembersListRequest(
   const filter =
     role && VALID_PROJECT_ROLES[role]
       ? buildFilter(ProjectMemberFields, {
-          field: ProjectMemberFields.role,
-          operator: '=',
+          field: ProjectMemberFields.roles,
+          operator: ':',
           value: enumFilterValue<ProjectRole>(role),
         })
       : undefined;
@@ -415,6 +416,23 @@ export function getOrganizationRoleBadge(role?: OrganizationRole): {
     }
     default: {
       return { color: 'default', text: '未知角色' };
+    }
+  }
+}
+
+export function getProjectMemberActorBadge(actorType?: MemberActorType): {
+  color: string;
+  text: string;
+} {
+  switch (actorType) {
+    case 'MEMBER_ACTOR_TYPE_HUMAN': {
+      return { color: 'blue', text: '人类用户' };
+    }
+    case 'MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT': {
+      return { color: 'purple', text: '机器账号' };
+    }
+    default: {
+      return { color: 'default', text: '未知主体' };
     }
   }
 }

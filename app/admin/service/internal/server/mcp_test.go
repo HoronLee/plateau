@@ -40,6 +40,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	fgaclient "github.com/openfga/go-sdk/client"
+	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 )
@@ -169,9 +170,11 @@ func (stubUserRepo) UpdateUser(_ context.Context, req *identityv1.UpdateUserRequ
 	}, nil
 }
 
-type stubOAuthClientRepo struct{ biz.IdentityOAuthClientRepo }
+type stubOAuthClientRepo struct {
+	identityv1.OAuthClientServiceClient
+}
 
-func (stubOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error) {
+func (stubOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.RegisterOAuthClientResponse, error) {
 	cid := req.GetOauthClientId()
 	if cid == "" {
 		cid = "dyn-mcp-client"

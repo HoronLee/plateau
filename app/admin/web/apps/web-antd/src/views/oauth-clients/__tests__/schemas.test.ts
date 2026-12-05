@@ -46,7 +46,7 @@ describe('buildOAuthClientsListRequest', () => {
 
     expect(req).toEqual({
       filter:
-        '((display_name = "*blog*" OR client_id = "*blog*") AND source = CLIENT_SOURCE_DYNAMIC AND status = CLIENT_STATUS_ACTIVE AND application_type = APPLICATION_TYPE_WEB)',
+        '(actor_type = CLIENT_ACTOR_TYPE_SERVICE AND (display_name = "*blog*" OR client_id = "*blog*") AND source = CLIENT_SOURCE_DYNAMIC AND status = CLIENT_STATUS_ACTIVE AND application_type = APPLICATION_TYPE_WEB)',
       includeTotal: true,
       orderBy: 'update_time desc',
       pageSize: 20,
@@ -54,9 +54,9 @@ describe('buildOAuthClientsListRequest', () => {
     });
   });
 
-  it('defaults to create_time desc and omits filter when search form is empty', () => {
+  it('defaults to create_time desc and filters platform SERVICE clients when search form is empty', () => {
     expect(buildOAuthClientsListRequest({}, 10, '')).toEqual({
-      filter: undefined,
+      filter: 'actor_type = CLIENT_ACTOR_TYPE_SERVICE',
       includeTotal: true,
       orderBy: 'create_time desc',
       pageSize: 10,
@@ -413,6 +413,20 @@ describe('multi-secret rotation rules, badges, and delete confirmation', () => {
     );
     expect(blockLastActive.deletable).toBe(false);
     expect(blockLastActive.reason).toContain('至少需保留一把有效密钥');
+
+    // ServiceAccount dynamic client: allows deleting the last active secret down to 0 keys
+    expect(
+      resolveSecretDeletionState(
+        {
+          actorType: 'CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT',
+          secrets: [activeSecret],
+          source: 'CLIENT_SOURCE_DYNAMIC',
+        },
+        activeSecret,
+        true,
+        nowMs,
+      ),
+    ).toEqual({ deletable: true });
 
     expect(
       resolveSecretDeletionState(oneActiveClient, expiredSecret, true, nowMs),

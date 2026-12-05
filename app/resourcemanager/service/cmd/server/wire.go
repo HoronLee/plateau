@@ -8,6 +8,7 @@ import (
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/server"
@@ -20,6 +21,7 @@ import (
 func wireApp(
 	*bootstrap.Runtime,
 	*jwtconfpb.JwtAuthnConfig,
+	*oidcpb.OIDCClient,
 	*openfgapb.OpenFGA,
 	*kafkapb.Kafka,
 	*auditpb.AuditEmitter,

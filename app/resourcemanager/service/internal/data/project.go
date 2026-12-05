@@ -107,6 +107,23 @@ func (r *projectRepo) HardDelete(ctx context.Context, projectID string) error {
 	return translateEntError(r.ent.Project.DeleteOneID(projectID).Exec(skipCtx))
 }
 
+func (r *projectRepo) HasAnyInOrganization(ctx context.Context, orgID string, projectIDs []string, includeDeleted bool) (bool, error) {
+	if len(projectIDs) == 0 {
+		return false, nil
+	}
+	queryCtx := ctx
+	if includeDeleted {
+		queryCtx = entgomixin.SkipSoftDelete(ctx)
+	}
+	exists, err := r.ent.Project.Query().
+		Where(project.OrganizationIDEQ(orgID), project.IDIn(projectIDs...)).
+		Exist(queryCtx)
+	if err != nil {
+		return false, translateEntError(err)
+	}
+	return exists, nil
+}
+
 func (r *projectRepo) Get(ctx context.Context, projectID string, includeDeleted bool) (*resourcemanagerv1.Project, error) {
 	queryCtx := ctx
 	if includeDeleted {

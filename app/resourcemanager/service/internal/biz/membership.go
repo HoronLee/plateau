@@ -4,19 +4,22 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
 	"strings"
+	"unicode"
 
+	crudv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
 	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 )
 
-// RemovedProjectBinding records a direct project membership deleted when removing an organization member,
+// RemovedProjectBinding records a direct human project membership deleted when removing an organization member,
 // enabling compensation rollback if downstream OpenFGA synchronization fails.
 type RemovedProjectBinding struct {
 	ProjectID string
-	Role      resourcemanagerv1.ProjectRole
+	Roles     []resourcemanagerv1.ProjectRole
 }
 
 // MembershipRepo defines persistence operations for organization and project memberships.
@@ -29,9 +32,9 @@ type MembershipRepo interface {
 	RestoreOrganizationMember(ctx context.Context, orgID, userID string, role resourcemanagerv1.OrganizationRole, projects []RemovedProjectBinding) error
 
 	ListProjectMembers(ctx context.Context, projectID string, query corecrud.ListQuery) (corecrud.ListResult[*resourcemanagerv1.ProjectMember], error)
-	AddProjectMember(ctx context.Context, orgID, projectID, userID string, role resourcemanagerv1.ProjectRole) (*resourcemanagerv1.ProjectMember, error)
-	UpdateProjectMemberRole(ctx context.Context, projectID, userID string, role resourcemanagerv1.ProjectRole) (updated *resourcemanagerv1.ProjectMember, previousRole resourcemanagerv1.ProjectRole, err error)
-	RemoveProjectMember(ctx context.Context, projectID, userID string) (previousRole resourcemanagerv1.ProjectRole, err error)
+	AddProjectMember(ctx context.Context, orgID, projectID string, actorType resourcemanagerv1.MemberActorType, actorID string, roles []resourcemanagerv1.ProjectRole) (*resourcemanagerv1.ProjectMember, error)
+	UpdateProjectMemberRoles(ctx context.Context, projectID string, actorType resourcemanagerv1.MemberActorType, actorID string, roles []resourcemanagerv1.ProjectRole) (updated *resourcemanagerv1.ProjectMember, previousRoles []resourcemanagerv1.ProjectRole, err error)
+	RemoveProjectMember(ctx context.Context, projectID string, actorType resourcemanagerv1.MemberActorType, actorID string) (previousRoles []resourcemanagerv1.ProjectRole, err error)
 }
 
 // MembershipUsecase enforces organization/project membership invariants and OpenFGA tuple synchronization.
@@ -102,7 +105,7 @@ func (uc *MembershipUsecase) AddOrganizationMember(
 		return nil, err
 	}
 	userID = strings.TrimSpace(userID)
-	if userID == "" || strings.Contains(userID, "/") {
+	if !validActorIdentifier(userID) {
 		return nil, fmt.Errorf("%w: user_id is invalid", ErrInvalidArgument)
 	}
 	if _, err := OrgRoleToStorage(role); err != nil {
@@ -121,7 +124,7 @@ func (uc *MembershipUsecase) AddOrganizationMember(
 		return nil, err
 	}
 	if syncErr := uc.authz.SetOrganizationRole(ctx, orgName.Organization, userID, role); syncErr != nil {
-		_, _, _ = uc.members.RemoveOrganizationMember(ctx, orgName.Organization, userID)
+		_, _, _ = uc.members.RemoveOrganizationMember(context.WithoutCancel(ctx), orgName.Organization, userID)
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
 	return member, nil
@@ -162,7 +165,7 @@ func (uc *MembershipUsecase) UpdateOrganizationMember(
 		return nil, err
 	}
 	if syncErr := uc.authz.SetOrganizationRole(ctx, name.Organization, name.User, role); syncErr != nil {
-		_, _, _ = uc.members.UpdateOrganizationMemberRole(ctx, name.Organization, name.User, prevRole)
+		_, _, _ = uc.members.UpdateOrganizationMemberRole(context.WithoutCancel(ctx), name.Organization, name.User, prevRole)
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
 	return updated, nil
@@ -208,7 +211,7 @@ func (uc *MembershipUsecase) RemoveOrganizationMember(
 		projectIDs[i] = binding.ProjectID
 	}
 	if syncErr := uc.authz.RemoveOrganizationRoles(ctx, name.Organization, name.User, projectIDs); syncErr != nil {
-		_ = uc.members.RestoreOrganizationMember(ctx, name.Organization, name.User, prevRole, removedProjects)
+		_ = uc.members.RestoreOrganizationMember(context.WithoutCancel(ctx), name.Organization, name.User, prevRole, removedProjects)
 		return fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
 	return nil
@@ -228,22 +231,20 @@ func (uc *MembershipUsecase) ListProjectMembers(
 	); err != nil {
 		return corecrud.ListResult[*resourcemanagerv1.ProjectMember]{}, err
 	}
-	if _, err := uc.projects.Get(ctx, projName.Project, true); err != nil {
-		if errors.Is(err, ErrNotFound) {
-			return corecrud.ListResult[*resourcemanagerv1.ProjectMember]{}, ErrProjectNotFound
-		}
+	if err := ensureVisibleProject(ctx, uc.projects, uc.authorizer, actor, projName.Project); err != nil {
 		return corecrud.ListResult[*resourcemanagerv1.ProjectMember]{}, err
 	}
 	return uc.members.ListProjectMembers(ctx, projName.Project, query)
 }
 
-// AddProjectMember adds an existing organization member to a project.
+// AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
 func (uc *MembershipUsecase) AddProjectMember(
 	ctx context.Context,
 	actor security.Actor,
 	projName resourcemanagerv1.ProjectName,
-	userID string,
-	role resourcemanagerv1.ProjectRole,
+	actorType resourcemanagerv1.MemberActorType,
+	actorID string,
+	roles []resourcemanagerv1.ProjectRole,
 ) (*resourcemanagerv1.ProjectMember, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
@@ -252,34 +253,37 @@ func (uc *MembershipUsecase) AddProjectMember(
 	); err != nil {
 		return nil, err
 	}
-	userID = strings.TrimSpace(userID)
-	if userID == "" || strings.Contains(userID, "/") {
-		return nil, fmt.Errorf("%w: user_id is invalid", ErrInvalidArgument)
-	}
-	if _, err := ProjectRoleToStorage(role); err != nil {
+	actorID = strings.TrimSpace(actorID)
+	if _, err := FormatProjectMemberID(actorType, actorID); err != nil {
 		return nil, err
 	}
-	orgID, err := uc.requireMutableProjectOrg(ctx, projName.Project)
+	normalizedRoles, err := NormalizeProjectRoles(roles)
 	if err != nil {
 		return nil, err
 	}
-	member, err := uc.members.AddProjectMember(ctx, orgID, projName.Project, userID, role)
+	orgID, err := uc.requireActiveUnfrozenProjectOrg(ctx, projName.Project)
 	if err != nil {
 		return nil, err
 	}
-	if syncErr := uc.authz.SetProjectRole(ctx, projName.Project, userID, role); syncErr != nil {
-		_, _ = uc.members.RemoveProjectMember(ctx, projName.Project, userID)
+	member, err := uc.members.AddProjectMember(ctx, orgID, projName.Project, actorType, actorID, normalizedRoles)
+	if err != nil {
+		return nil, err
+	}
+	if syncErr := uc.authz.SetProjectRoles(ctx, projName.Project, actorType, actorID, normalizedRoles); syncErr != nil {
+		_, _ = uc.members.RemoveProjectMember(context.WithoutCancel(ctx), projName.Project, actorType, actorID)
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
 	return member, nil
 }
 
-// UpdateProjectMember updates an existing project member's role.
+// UpdateProjectMember replaces an existing project member's assigned roles.
 func (uc *MembershipUsecase) UpdateProjectMember(
 	ctx context.Context,
 	actor security.Actor,
 	name resourcemanagerv1.ProjectMemberName,
-	role resourcemanagerv1.ProjectRole,
+	actorType resourcemanagerv1.MemberActorType,
+	actorID string,
+	roles []resourcemanagerv1.ProjectRole,
 ) (*resourcemanagerv1.ProjectMember, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
@@ -288,18 +292,19 @@ func (uc *MembershipUsecase) UpdateProjectMember(
 	); err != nil {
 		return nil, err
 	}
-	if _, err := ProjectRoleToStorage(role); err != nil {
-		return nil, err
-	}
-	if _, err := uc.requireMutableProjectOrg(ctx, name.Project); err != nil {
-		return nil, err
-	}
-	updated, prevRole, err := uc.members.UpdateProjectMemberRole(ctx, name.Project, name.User, role)
+	normalizedRoles, err := NormalizeProjectRoles(roles)
 	if err != nil {
 		return nil, err
 	}
-	if syncErr := uc.authz.SetProjectRole(ctx, name.Project, name.User, role); syncErr != nil {
-		_, _, _ = uc.members.UpdateProjectMemberRole(ctx, name.Project, name.User, prevRole)
+	if _, err := uc.requireActiveUnfrozenProjectOrg(ctx, name.Project); err != nil {
+		return nil, err
+	}
+	updated, prevRoles, err := uc.members.UpdateProjectMemberRoles(ctx, name.Project, actorType, actorID, normalizedRoles)
+	if err != nil {
+		return nil, err
+	}
+	if syncErr := uc.authz.SetProjectRoles(ctx, name.Project, actorType, actorID, normalizedRoles); syncErr != nil {
+		_, _, _ = uc.members.UpdateProjectMemberRoles(context.WithoutCancel(ctx), name.Project, actorType, actorID, prevRoles)
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
 	return updated, nil
@@ -310,11 +315,13 @@ func (uc *MembershipUsecase) RemoveProjectMember(
 	ctx context.Context,
 	actor security.Actor,
 	name resourcemanagerv1.ProjectMemberName,
+	actorType resourcemanagerv1.MemberActorType,
+	actorID string,
 ) error {
-	if err := requireHumanActor(actor); err != nil {
-		return err
-	}
-	if actor.ID != name.User {
+	selfLeave := actor.Type == security.ActorTypeHuman &&
+		actorType == resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN &&
+		actor.ID == actorID
+	if !selfLeave {
 		if err := authorizeActor(
 			ctx, uc.authorizer, actor,
 			RelationCanManageMembers, ProjectResourceType, name.Project,
@@ -323,16 +330,16 @@ func (uc *MembershipUsecase) RemoveProjectMember(
 			return err
 		}
 	}
-	orgID, err := uc.requireMutableProjectOrg(ctx, name.Project)
+	orgID, err := uc.requireActiveUnfrozenProjectOrg(ctx, name.Project)
 	if err != nil {
 		return err
 	}
-	prevRole, err := uc.members.RemoveProjectMember(ctx, name.Project, name.User)
+	prevRoles, err := uc.members.RemoveProjectMember(ctx, name.Project, actorType, actorID)
 	if err != nil {
 		return err
 	}
-	if syncErr := uc.authz.RemoveProjectRoles(ctx, name.Project, name.User); syncErr != nil {
-		_, _ = uc.members.AddProjectMember(ctx, orgID, name.Project, name.User, prevRole)
+	if syncErr := uc.authz.RemoveProjectRoles(ctx, actorType, actorID, name.Project); syncErr != nil {
+		_, _ = uc.members.AddProjectMember(context.WithoutCancel(ctx), orgID, name.Project, actorType, actorID, prevRoles)
 		return fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
 	return nil
@@ -349,7 +356,7 @@ func (uc *MembershipUsecase) requireMutableTeamOrg(ctx context.Context, orgID st
 	return nil
 }
 
-func (uc *MembershipUsecase) requireMutableProjectOrg(ctx context.Context, projectID string) (string, error) {
+func (uc *MembershipUsecase) requireActiveUnfrozenProjectOrg(ctx context.Context, projectID string) (string, error) {
 	proj, err := uc.projects.Get(ctx, projectID, false)
 	if err != nil {
 		if errors.Is(err, ErrNotFound) {
@@ -361,7 +368,7 @@ func (uc *MembershipUsecase) requireMutableProjectOrg(ctx context.Context, proje
 	if err != nil {
 		return "", err
 	}
-	if err := uc.requireMutableTeamOrg(ctx, parentName.Organization); err != nil {
+	if _, err := loadActiveUnfrozenOrg(ctx, uc.orgs, parentName.Organization); err != nil {
 		return "", err
 	}
 	return parentName.Organization, nil
@@ -376,6 +383,141 @@ func (uc *MembershipUsecase) requireOrganizationOwner(ctx context.Context, actor
 		return ErrOwnerRoleRestricted
 	}
 	return nil
+}
+
+func validActorIdentifier(id string) bool {
+	if id == "" || id == "*" || strings.ContainsAny(id, "/#:") {
+		return false
+	}
+	return strings.IndexFunc(id, func(r rune) bool {
+		return unicode.IsSpace(r) || unicode.IsControl(r)
+	}) == -1
+}
+
+// MemberActorTypeToStorage converts MemberActorType to the canonical security.ActorType storage string.
+func MemberActorTypeToStorage(actorType resourcemanagerv1.MemberActorType) (string, error) {
+	switch actorType {
+	case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN:
+		return string(security.ActorTypeHuman), nil
+	case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT:
+		return string(security.ActorTypeServiceAccount), nil
+	default:
+		return "", fmt.Errorf("%w: unsupported member actor_type %v", ErrInvalidArgument, actorType)
+	}
+}
+
+// MemberActorTypeFromStorage converts a stored actor_type string to MemberActorType.
+func MemberActorTypeFromStorage(raw string) (resourcemanagerv1.MemberActorType, error) {
+	switch security.ActorType(raw) {
+	case security.ActorTypeHuman:
+		return resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN, nil
+	case security.ActorTypeServiceAccount:
+		return resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT, nil
+	default:
+		return resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_UNSPECIFIED, fmt.Errorf("unknown stored member actor_type %q", raw)
+	}
+}
+
+// MemberOpenFGASubject maps a project member's actor_type and actor_id to its canonical OpenFGA subject.
+func MemberOpenFGASubject(actorType resourcemanagerv1.MemberActorType, actorID string) (string, error) {
+	storedType, err := MemberActorTypeToStorage(actorType)
+	if err != nil {
+		return "", err
+	}
+	if !validActorIdentifier(actorID) {
+		return "", fmt.Errorf("%w: actor_id is invalid", ErrInvalidArgument)
+	}
+	return openfga.DefaultSubject(security.Actor{
+		Type: security.ActorType(storedType),
+		ID:   actorID,
+	})
+}
+
+// FormatProjectMemberID builds the colon-free composite `{member}` segment (`human-<id>` or `service_account-<id>`).
+func FormatProjectMemberID(actorType resourcemanagerv1.MemberActorType, actorID string) (string, error) {
+	prefix, err := MemberActorTypeToStorage(actorType)
+	if err != nil {
+		return "", err
+	}
+	if !validActorIdentifier(actorID) {
+		return "", fmt.Errorf("%w: actor_id is invalid", ErrInvalidArgument)
+	}
+	return prefix + "-" + actorID, nil
+}
+
+// ParseProjectMemberID parses a composite `{member}` segment (`human-<id>` or `service_account-<id>`).
+func ParseProjectMemberID(member string) (resourcemanagerv1.MemberActorType, string, error) {
+	humanPrefix := string(security.ActorTypeHuman) + "-"
+	saPrefix := string(security.ActorTypeServiceAccount) + "-"
+
+	var (
+		actorType resourcemanagerv1.MemberActorType
+		actorID   string
+	)
+	switch {
+	case strings.HasPrefix(member, humanPrefix):
+		actorType = resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN
+		actorID = strings.TrimPrefix(member, humanPrefix)
+	case strings.HasPrefix(member, saPrefix):
+		actorType = resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT
+		actorID = strings.TrimPrefix(member, saPrefix)
+	default:
+		return resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_UNSPECIFIED, "",
+			crudv1.ErrorCrudErrorReasonInvalidResourceName("invalid ProjectMember member segment %q", member)
+	}
+	if !validActorIdentifier(actorID) {
+		return resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_UNSPECIFIED, "",
+			crudv1.ErrorCrudErrorReasonInvalidResourceName("invalid ProjectMember member segment %q", member)
+	}
+	return actorType, actorID, nil
+}
+
+// NormalizeProjectRoles validates, deduplicates, and stably sorts ProjectRole values in enum order.
+func NormalizeProjectRoles(roles []resourcemanagerv1.ProjectRole) ([]resourcemanagerv1.ProjectRole, error) {
+	if len(roles) == 0 {
+		return nil, fmt.Errorf("%w: at least one project role is required", ErrInvalidArgument)
+	}
+	normalized := slices.Clone(roles)
+	for _, r := range normalized {
+		if _, err := ProjectRoleToStorage(r); err != nil {
+			return nil, err
+		}
+	}
+	slices.Sort(normalized)
+	return slices.Compact(normalized), nil
+}
+
+// ProjectRolesToStorage validates, deduplicates, sorts, and converts ProjectRole values to stored relation strings.
+func ProjectRolesToStorage(roles []resourcemanagerv1.ProjectRole) ([]string, error) {
+	normalized, err := NormalizeProjectRoles(roles)
+	if err != nil {
+		return nil, err
+	}
+	out := make([]string, len(normalized))
+	for i, r := range normalized {
+		s, convErr := ProjectRoleToStorage(r)
+		if convErr != nil {
+			return nil, convErr
+		}
+		out[i] = s
+	}
+	return out, nil
+}
+
+// ProjectRolesFromStorage converts stored relation strings back into stably ordered ProjectRole values.
+func ProjectRolesFromStorage(raw []string) ([]resourcemanagerv1.ProjectRole, error) {
+	if len(raw) == 0 {
+		return nil, fmt.Errorf("stored project member roles are empty")
+	}
+	out := make([]resourcemanagerv1.ProjectRole, len(raw))
+	for i, item := range raw {
+		role, err := ProjectRoleFromStorage(item)
+		if err != nil {
+			return nil, err
+		}
+		out[i] = role
+	}
+	return NormalizeProjectRoles(out)
 }
 
 // OrgRoleToStorage converts OrganizationRole to its storage and OpenFGA relation name.

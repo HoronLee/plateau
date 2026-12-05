@@ -16,6 +16,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/project"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/serviceaccount"
 )
 
 // ent aliases to avoid import conflicts in user's code.
@@ -80,6 +81,7 @@ func checkColumn(t, c string) error {
 			organizationmember.Table: organizationmember.ValidColumn,
 			project.Table:            project.ValidColumn,
 			projectmember.Table:      projectmember.ValidColumn,
+			serviceaccount.Table:     serviceaccount.ValidColumn,
 		})
 	})
 	return columnCheck(t, c)

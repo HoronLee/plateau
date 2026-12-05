@@ -9,6 +9,7 @@ import (
 	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/bootstrap/config"
 )
@@ -17,14 +18,17 @@ func TestConfigScan(t *testing.T) {
 	for _, key := range []string{
 		"API_DOCS_ENABLE",
 		"RESOURCEMANAGER_DATABASE_SOURCE",
+		"IDENTITY_GRPC_ENDPOINT",
 		"APP_VERSION",
 		"APP_ENV",
-		"RESOURCEMANAGER_PUBLIC_ORIGIN",
-		"RESOURCEMANAGER_AUDIENCE",
+		"CLOUD_API_PUBLIC_ORIGIN",
+		"CLOUD_API_AUDIENCE",
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
 		"LOG_LEVEL",
 		"IDENTITY_PUBLIC_ORIGIN",
+		"IDENTITY_INTERNAL_ORIGIN",
 		"IDENTITY_JWKS_URI",
+		"IDENTITY_RESOURCEMANAGER_CLIENT_SECRET",
 		"FGA_API_URL",
 		"FGA_STORE_ID",
 		"FGA_STORE_NAME",
@@ -52,20 +56,29 @@ func TestConfigScan(t *testing.T) {
 		if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20030" {
 			t.Fatalf("http listen addr = %q, want 0.0.0.0:20030", got)
 		}
+		if got := bc.GetServer().GetHttp().GetApiDocs().GetBasePath(); got != "/docs/resourcemanager" {
+			t.Fatalf("http api_docs.base_path = %q, want /docs/resourcemanager", got)
+		}
 		if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20031" {
 			t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20031", got)
 		}
 		if got := bc.GetApp().GetName(); got != "resourcemanager.service" {
 			t.Fatalf("app.name = %q, want resourcemanager.service", got)
 		}
-		if got := bc.GetApp().GetExternalUrl(); got != "https://rm.plateau.localhost" {
-			t.Fatalf("app.external_url = %q, want https://rm.plateau.localhost", got)
+		if got := bc.GetApp().GetExternalUrl(); got != "https://api.plateau.localhost" {
+			t.Fatalf("app.external_url = %q, want https://api.plateau.localhost", got)
 		}
 		if got := bc.GetData().GetDatabase().GetDriver(); got != "postgresql" {
 			t.Fatalf("database.driver = %q, want postgresql", got)
 		}
 		if got := bc.GetData().GetDatabase().GetSource(); got != "postgres://postgres:postgres@postgres:5432/resourcemanager?sslmode=disable" {
 			t.Fatalf("database.source = %q", got)
+		}
+		services := bc.GetData().GetClient().GetServices()
+		if len(services) != 1 || services[0].GetName() != "identity.service" ||
+			len(services[0].GetEndpoints()) != 1 ||
+			services[0].GetEndpoints()[0].GetEndpoint() != "discovery:///identity.service" {
+			t.Fatalf("unexpected data.client.services: %+v", services)
 		}
 		if got := bc.GetObs().GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
 			t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
@@ -75,17 +88,24 @@ func TestConfigScan(t *testing.T) {
 		}
 
 		jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
+		oidcClientCfg := new(oidcpb.OIDCClient)
 		openFGACfg := new(openfgapb.OpenFGA)
 		kafkaCfg := new(kafkapb.Kafka)
 		auditCfg := new(auditpb.AuditEmitter)
-		if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
+		if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, jwtAuthnCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
 			t.Fatalf("bootstrap.Scan error = %v", err)
 		}
 
 		if jwtAuthnCfg.GetIssuer() != "https://id.plateau.localhost" ||
-			jwtAuthnCfg.GetAudience() != "https://rm.plateau.localhost" ||
+			jwtAuthnCfg.GetAudience() != "https://api.plateau.localhost" ||
 			jwtAuthnCfg.GetJwks().GetUri() != "http://identity-service:20000/keys" {
 			t.Fatalf("unexpected jwt_authn_config: %+v", jwtAuthnCfg)
+		}
+		if oidcClientCfg.GetIssuer() != "https://id.plateau.localhost" ||
+			oidcClientCfg.GetInternalUrl() != "http://identity-service:20000" ||
+			oidcClientCfg.GetClientId() != "resourcemanager" ||
+			oidcClientCfg.GetClientSecret() != "dev-rm-oidc-client-secret-32bytes" {
+			t.Fatalf("unexpected oidc_client: %+v", oidcClientCfg)
 		}
 		if openFGACfg.GetApiUrl() != "http://openfga:8080" ||
 			openFGACfg.GetStoreName() != "plateau" ||

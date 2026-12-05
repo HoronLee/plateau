@@ -9,6 +9,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/project"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/serviceaccount"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/schema"
 )
 
@@ -120,24 +121,70 @@ func init() {
 	projectmemberDescProjectID := projectmemberFields[2].Descriptor()
 	// projectmember.ProjectIDValidator is a validator for the "project_id" field. It is called by the builders before save.
 	projectmember.ProjectIDValidator = projectmemberDescProjectID.Validators[0].(func(string) error)
-	// projectmemberDescUserID is the schema descriptor for user_id field.
-	projectmemberDescUserID := projectmemberFields[3].Descriptor()
-	// projectmember.UserIDValidator is a validator for the "user_id" field. It is called by the builders before save.
-	projectmember.UserIDValidator = projectmemberDescUserID.Validators[0].(func(string) error)
-	// projectmemberDescRole is the schema descriptor for role field.
-	projectmemberDescRole := projectmemberFields[4].Descriptor()
-	// projectmember.RoleValidator is a validator for the "role" field. It is called by the builders before save.
-	projectmember.RoleValidator = projectmemberDescRole.Validators[0].(func(string) error)
+	// projectmemberDescActorType is the schema descriptor for actor_type field.
+	projectmemberDescActorType := projectmemberFields[3].Descriptor()
+	// projectmember.ActorTypeValidator is a validator for the "actor_type" field. It is called by the builders before save.
+	projectmember.ActorTypeValidator = projectmemberDescActorType.Validators[0].(func(string) error)
+	// projectmemberDescActorID is the schema descriptor for actor_id field.
+	projectmemberDescActorID := projectmemberFields[4].Descriptor()
+	// projectmember.ActorIDValidator is a validator for the "actor_id" field. It is called by the builders before save.
+	projectmember.ActorIDValidator = projectmemberDescActorID.Validators[0].(func(string) error)
 	// projectmemberDescCreateTime is the schema descriptor for create_time field.
-	projectmemberDescCreateTime := projectmemberFields[5].Descriptor()
+	projectmemberDescCreateTime := projectmemberFields[6].Descriptor()
 	// projectmember.DefaultCreateTime holds the default value on creation for the create_time field.
 	projectmember.DefaultCreateTime = projectmemberDescCreateTime.Default.(func() time.Time)
 	// projectmemberDescUpdateTime is the schema descriptor for update_time field.
-	projectmemberDescUpdateTime := projectmemberFields[6].Descriptor()
+	projectmemberDescUpdateTime := projectmemberFields[7].Descriptor()
 	// projectmember.DefaultUpdateTime holds the default value on creation for the update_time field.
 	projectmember.DefaultUpdateTime = projectmemberDescUpdateTime.Default.(func() time.Time)
 	// projectmember.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
 	projectmember.UpdateDefaultUpdateTime = projectmemberDescUpdateTime.UpdateDefault.(func() time.Time)
+	serviceaccountFields := schema.ServiceAccount{}.Fields()
+	_ = serviceaccountFields
+	// serviceaccountDescOrganizationID is the schema descriptor for organization_id field.
+	serviceaccountDescOrganizationID := serviceaccountFields[1].Descriptor()
+	// serviceaccount.OrganizationIDValidator is a validator for the "organization_id" field. It is called by the builders before save.
+	serviceaccount.OrganizationIDValidator = serviceaccountDescOrganizationID.Validators[0].(func(string) error)
+	// serviceaccountDescProjectID is the schema descriptor for project_id field.
+	serviceaccountDescProjectID := serviceaccountFields[2].Descriptor()
+	// serviceaccount.ProjectIDValidator is a validator for the "project_id" field. It is called by the builders before save.
+	serviceaccount.ProjectIDValidator = serviceaccountDescProjectID.Validators[0].(func(string) error)
+	// serviceaccountDescAccountID is the schema descriptor for account_id field.
+	serviceaccountDescAccountID := serviceaccountFields[3].Descriptor()
+	// serviceaccount.AccountIDValidator is a validator for the "account_id" field. It is called by the builders before save.
+	serviceaccount.AccountIDValidator = serviceaccountDescAccountID.Validators[0].(func(string) error)
+	// serviceaccountDescOauth2ClientID is the schema descriptor for oauth2_client_id field.
+	serviceaccountDescOauth2ClientID := serviceaccountFields[4].Descriptor()
+	// serviceaccount.Oauth2ClientIDValidator is a validator for the "oauth2_client_id" field. It is called by the builders before save.
+	serviceaccount.Oauth2ClientIDValidator = serviceaccountDescOauth2ClientID.Validators[0].(func(string) error)
+	// serviceaccountDescDisplayName is the schema descriptor for display_name field.
+	serviceaccountDescDisplayName := serviceaccountFields[5].Descriptor()
+	// serviceaccount.DisplayNameValidator is a validator for the "display_name" field. It is called by the builders before save.
+	serviceaccount.DisplayNameValidator = serviceaccountDescDisplayName.Validators[0].(func(string) error)
+	// serviceaccountDescDescription is the schema descriptor for description field.
+	serviceaccountDescDescription := serviceaccountFields[6].Descriptor()
+	// serviceaccount.DescriptionValidator is a validator for the "description" field. It is called by the builders before save.
+	serviceaccount.DescriptionValidator = serviceaccountDescDescription.Validators[0].(func(string) error)
+	// serviceaccountDescState is the schema descriptor for state field.
+	serviceaccountDescState := serviceaccountFields[7].Descriptor()
+	// serviceaccount.DefaultState holds the default value on creation for the state field.
+	serviceaccount.DefaultState = serviceaccountDescState.Default.(string)
+	// serviceaccount.StateValidator is a validator for the "state" field. It is called by the builders before save.
+	serviceaccount.StateValidator = serviceaccountDescState.Validators[0].(func(string) error)
+	// serviceaccountDescEtag is the schema descriptor for etag field.
+	serviceaccountDescEtag := serviceaccountFields[8].Descriptor()
+	// serviceaccount.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
+	serviceaccount.EtagValidator = serviceaccountDescEtag.Validators[0].(func(string) error)
+	// serviceaccountDescCreateTime is the schema descriptor for create_time field.
+	serviceaccountDescCreateTime := serviceaccountFields[9].Descriptor()
+	// serviceaccount.DefaultCreateTime holds the default value on creation for the create_time field.
+	serviceaccount.DefaultCreateTime = serviceaccountDescCreateTime.Default.(func() time.Time)
+	// serviceaccountDescUpdateTime is the schema descriptor for update_time field.
+	serviceaccountDescUpdateTime := serviceaccountFields[10].Descriptor()
+	// serviceaccount.DefaultUpdateTime holds the default value on creation for the update_time field.
+	serviceaccount.DefaultUpdateTime = serviceaccountDescUpdateTime.Default.(func() time.Time)
+	// serviceaccount.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
+	serviceaccount.UpdateDefaultUpdateTime = serviceaccountDescUpdateTime.UpdateDefault.(func() time.Time)
 }
 
 const (

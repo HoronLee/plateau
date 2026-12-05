@@ -24,7 +24,12 @@ export type AuditCategoryTab =
   | 'AUDIT_CATEGORY_AUTHZ'
   | 'AUDIT_CATEGORY_RESOURCE';
 
-export type AuditActorTypeOption = '' | 'anonymous' | 'human' | 'service';
+export type AuditActorTypeOption =
+  | ''
+  | 'anonymous'
+  | 'human'
+  | 'service'
+  | 'service_account';
 
 export type AuditOutcomeOption = '' | 'failure' | 'success';
 
@@ -123,6 +128,7 @@ export function extractAuditInitialQuery(
 
   const actorType: AuditActorTypeOption =
     actorTypeRaw === 'human' ||
+    actorTypeRaw === 'service_account' ||
     actorTypeRaw === 'service' ||
     actorTypeRaw === 'anonymous'
       ? actorTypeRaw
@@ -512,6 +518,9 @@ export function getActorBadge(actorType?: null | string): {
     case 'service': {
       return { color: 'cyan', text: '服务' };
     }
+    case 'service_account': {
+      return { color: 'purple', text: '机器账号' };
+    }
     default: {
       return { color: 'default', text: actorType?.trim() || '未知' };
     }
@@ -596,6 +605,7 @@ export function getAuditSearchFormSchema(options: {
         options: [
           { label: '全部主体', value: '' },
           { label: '人类（human）', value: 'human' },
+          { label: '机器账号（service_account）', value: 'service_account' },
           { label: '服务（service）', value: 'service' },
           { label: '匿名（anonymous）', value: 'anonymous' },
         ],

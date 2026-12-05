@@ -24,7 +24,7 @@ import {
   resolveIdentityPublicOrigin,
   validateIdentityProviderForm,
   validateOidcIssuer,
-} from './schemas';
+} from '../schemas';
 
 describe('buildIdentityProvidersListRequest', () => {
   it('builds AIP-160 filter and orderBy using generated IdentityProviderFields', () => {

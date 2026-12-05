@@ -48,6 +48,7 @@ import {
   getOrganizationKindBadge,
   getOrganizationRoleBadge,
   getOrganizationStateBadge,
+  getProjectMemberActorBadge,
   getProjectRoleBadge,
   getProjectStateBadge,
   nextCursorPage,
@@ -172,6 +173,12 @@ const PROJECT_TABLE_COLUMNS = [
 const MEMBER_TABLE_COLUMNS = [
   { dataIndex: 'userId', key: 'user', title: '成员用户' },
   { dataIndex: 'role', key: 'role', title: '角色', width: 155 },
+  { dataIndex: 'createTime', key: 'createTime', title: '加入时间', width: 165 },
+];
+
+const PROJECT_MEMBER_TABLE_COLUMNS = [
+  { dataIndex: 'actorId', key: 'actor', title: '直属成员主体' },
+  { dataIndex: 'roles', key: 'roles', title: '项目角色', width: 220 },
   { dataIndex: 'createTime', key: 'createTime', title: '加入时间', width: 165 },
 ];
 
@@ -414,7 +421,11 @@ async function fetchProjectMembers() {
       return;
     }
     projectMembers.value = items;
-    void enrichUsers(items.map((item) => item.userId));
+    void enrichUsers(
+      items
+        .filter((item) => item.actorType === 'MEMBER_ACTOR_TYPE_HUMAN')
+        .map((item) => item.actorId),
+    );
   } catch (error) {
     const resolved = resolveAdminApiError(error);
     if (resolved.silent) {
@@ -985,7 +996,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                 />
 
                 <Table
-                  :columns="MEMBER_TABLE_COLUMNS"
+                  :columns="PROJECT_MEMBER_TABLE_COLUMNS"
                   :data-source="projectMembers"
                   :loading="projectMembersLoading"
                   :pagination="false"
@@ -998,8 +1009,43 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                     />
                   </template>
                   <template #bodyCell="{ column, record }">
-                    <template v-if="column.key === 'user'">
-                      <div class="flex items-center justify-between gap-2">
+                    <template v-if="column.key === 'actor'">
+                      <div
+                        v-if="
+                          record.actorType ===
+                          'MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT'
+                        "
+                        class="flex items-center justify-between gap-2"
+                      >
+                        <div class="flex min-w-0 items-center gap-1.5">
+                          <Tag
+                            class="!m-0"
+                            :color="
+                              getProjectMemberActorBadge(record.actorType).color
+                            "
+                          >
+                            {{
+                              getProjectMemberActorBadge(record.actorType).text
+                            }}
+                          </Tag>
+                          <span class="truncate font-mono text-xs">
+                            {{ record.actorId || '—' }}
+                          </span>
+                        </div>
+                        <Tooltip title="复制机器账号 ID">
+                          <Button
+                            size="small"
+                            type="link"
+                            @click="copyText(record.actorId, '机器账号 ID')"
+                          >
+                            复制
+                          </Button>
+                        </Tooltip>
+                      </div>
+                      <div
+                        v-else
+                        class="flex items-center justify-between gap-2"
+                      >
                         <div class="min-w-0">
                           <div class="flex items-center gap-1.5">
                             <Button
@@ -1007,22 +1053,22 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                               class="!h-auto !p-0"
                               size="small"
                               type="link"
-                              @click="jumpToUserDetail(record.userId)"
+                              @click="jumpToUserDetail(record.actorId)"
                             >
                               {{
-                                formatUserSummary(record.userId, userCache)
+                                formatUserSummary(record.actorId, userCache)
                                   .primary
                               }}
                             </Button>
                             <span v-else class="font-mono text-xs">
                               {{
-                                formatUserSummary(record.userId, userCache)
+                                formatUserSummary(record.actorId, userCache)
                                   .primary
                               }}
                             </span>
                             <Tag
                               v-if="
-                                formatUserSummary(record.userId, userCache)
+                                formatUserSummary(record.actorId, userCache)
                                   .isDeleted
                               "
                               class="!m-0"
@@ -1033,13 +1079,13 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                           </div>
                           <div
                             v-if="
-                              formatUserSummary(record.userId, userCache)
+                              formatUserSummary(record.actorId, userCache)
                                 .secondary
                             "
                             class="text-muted-foreground font-mono text-xs"
                           >
                             {{
-                              formatUserSummary(record.userId, userCache)
+                              formatUserSummary(record.actorId, userCache)
                                 .secondary
                             }}
                           </div>
@@ -1048,20 +1094,30 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                           <Button
                             size="small"
                             type="link"
-                            @click="copyText(record.userId, '用户 ID')"
+                            @click="copyText(record.actorId, '用户 ID')"
                           >
                             复制
                           </Button>
                         </Tooltip>
                       </div>
                     </template>
-                    <template v-else-if="column.key === 'role'">
-                      <Tag
-                        class="!m-0"
-                        :color="getProjectRoleBadge(record.role).color"
+                    <template v-else-if="column.key === 'roles'">
+                      <div
+                        v-if="record.roles?.length"
+                        class="flex flex-wrap gap-1"
                       >
-                        {{ getProjectRoleBadge(record.role).text }}
-                      </Tag>
+                        <Tag
+                          v-for="roleItem in record.roles"
+                          :key="roleItem"
+                          class="!m-0"
+                          :color="getProjectRoleBadge(roleItem).color"
+                        >
+                          {{ getProjectRoleBadge(roleItem).text }}
+                        </Tag>
+                      </div>
+                      <span v-else class="text-muted-foreground text-xs">
+                        —
+                      </span>
                     </template>
                     <template v-else-if="column.key === 'createTime'">
                       <span class="text-xs">

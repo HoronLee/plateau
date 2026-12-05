@@ -133,14 +133,14 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 		cleanup()
 		return nil, nil, err
 	}
-	identityOAuthClientRepo, err := data.NewIdentityOAuthClientRepo(dataData)
+	oAuthClientServiceClient, err := data.NewIdentityOAuthClient(dataData)
 	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(identityOAuthClientRepo)
+	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(oAuthClientServiceClient)
 	if err != nil {
 		cleanup3()
 		cleanup2()

@@ -554,7 +554,7 @@ paths:
         post:
             tags:
                 - MembershipService
-            description: AddProjectMember binds an existing organization member to a project with a predefined role.
+            description: AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
             operationId: MembershipService_AddProjectMember
             parameters:
                 - name: project
@@ -602,7 +602,7 @@ paths:
         patch:
             tags:
                 - MembershipService
-            description: UpdateProjectMember changes an existing project member's role.
+            description: UpdateProjectMember replaces an existing project member's assigned roles.
             operationId: MembershipService_UpdateProjectMember
             parameters:
                 - name: project
@@ -635,6 +635,355 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ProjectMember'
+    /v1/resourcemanager/projects/{project}/serviceAccounts:
+        get:
+            tags:
+                - ServiceAccountService
+            description: ListServiceAccounts paginates service accounts owned by a project.
+            operationId: ServiceAccountService_ListServiceAccounts
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListServiceAccountsResponse'
+        post:
+            tags:
+                - ServiceAccountService
+            description: CreateServiceAccount provisions a zero-privilege machine identity under an active project.
+            operationId: ServiceAccountService_CreateServiceAccount
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccountId
+                  in: query
+                  description: Project-unique readable identifier (2-63 chars, starting with a lowercase ASCII letter).
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ServiceAccount'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceAccount'
+    /v1/resourcemanager/projects/{project}/serviceAccounts/{serviceAccount}:
+        get:
+            tags:
+                - ServiceAccountService
+            description: GetServiceAccount retrieves one service account by canonical resource name.
+            operationId: ServiceAccountService_GetServiceAccount
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceAccount'
+        delete:
+            tags:
+                - ServiceAccountService
+            description: DeleteServiceAccount permanently deletes a service account, its credentials, and all project role bindings.
+            operationId: ServiceAccountService_DeleteServiceAccount
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - ServiceAccountService
+            description: UpdateServiceAccount updates mutable display metadata on a service account.
+            operationId: ServiceAccountService_UpdateServiceAccount
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/ServiceAccount'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceAccount'
+    /v1/resourcemanager/projects/{project}/serviceAccounts/{serviceAccount}/keys:
+        get:
+            tags:
+                - ServiceAccountService
+            description: ListServiceAccountKeys returns keys associated with a service account.
+            operationId: ServiceAccountService_ListServiceAccountKeys
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListServiceAccountKeysResponse'
+        post:
+            tags:
+                - ServiceAccountService
+            description: IssueServiceAccountKey generates a new CSPRNG client secret for a service account and returns the plaintext once.
+            operationId: ServiceAccountService_IssueServiceAccountKey
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/IssueServiceAccountKeyRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/IssueServiceAccountKeyResponse'
+    /v1/resourcemanager/projects/{project}/serviceAccounts/{serviceAccount}/keys/{key}:
+        get:
+            tags:
+                - ServiceAccountService
+            description: GetServiceAccountKey retrieves non-sensitive metadata for one service account key.
+            operationId: ServiceAccountService_GetServiceAccountKey
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+                - name: key
+                  in: path
+                  description: The key id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceAccountKey'
+        delete:
+            tags:
+                - ServiceAccountService
+            description: DeleteServiceAccountKey removes one key from a service account.
+            operationId: ServiceAccountService_DeleteServiceAccountKey
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+                - name: key
+                  in: path
+                  description: The key id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+    /v1/resourcemanager/projects/{project}/serviceAccounts/{serviceAccount}:disable:
+        post:
+            tags:
+                - ServiceAccountService
+            description: DisableServiceAccount immediately blocks token issuance for the service account.
+            operationId: ServiceAccountService_DisableServiceAccount
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DisableServiceAccountRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceAccount'
+    /v1/resourcemanager/projects/{project}/serviceAccounts/{serviceAccount}:enable:
+        post:
+            tags:
+                - ServiceAccountService
+            description: EnableServiceAccount restores token issuance for a previously disabled service account.
+            operationId: ServiceAccountService_EnableServiceAccount
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceAccount
+                  in: path
+                  description: The serviceAccount id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/EnableServiceAccountRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ServiceAccount'
     /v1/resourcemanager/projects/{project}:undelete:
         post:
             tags:
@@ -663,6 +1012,24 @@ paths:
                                 $ref: '#/components/schemas/Project'
 components:
     schemas:
+        DisableServiceAccountRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
+        EnableServiceAccountRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+                etag:
+                    type: string
         EnsurePersonalOrganizationRequest:
             type: object
             properties:
@@ -681,6 +1048,26 @@ components:
                 etag:
                     type: string
             description: FreezeOrganizationRequest freezes an active organization.
+        IssueServiceAccountKeyRequest:
+            required:
+                - parent
+            type: object
+            properties:
+                parent:
+                    type: string
+                displayName:
+                    type: string
+                expiresTime:
+                    type: string
+                    format: date-time
+        IssueServiceAccountKeyResponse:
+            type: object
+            properties:
+                key:
+                    $ref: '#/components/schemas/ServiceAccountKey'
+                clientSecret:
+                    type: string
+                    description: Returned only once at creation time; never persisted in plaintext.
         ListOrganizationMembersResponse:
             type: object
             properties:
@@ -729,6 +1116,26 @@ components:
                 totalSize:
                     type: string
             description: ListProjectsResponse returns a page of projects.
+        ListServiceAccountKeysResponse:
+            type: object
+            properties:
+                keys:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServiceAccountKey'
+                nextPageToken:
+                    type: string
+        ListServiceAccountsResponse:
+            type: object
+            properties:
+                serviceAccounts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServiceAccount'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
         Organization:
             required:
                 - displayName
@@ -857,8 +1264,9 @@ components:
             description: Project is the tenant resource container scoped to one parent organization.
         ProjectMember:
             required:
-                - userId
-                - role
+                - actorType
+                - actorId
+                - roles
             type: object
             properties:
                 name:
@@ -866,16 +1274,25 @@ components:
                 project:
                     readOnly: true
                     type: string
-                userId:
-                    type: string
-                role:
+                actorType:
                     enum:
-                        - PROJECT_ROLE_UNSPECIFIED
-                        - PROJECT_ROLE_ADMIN
-                        - PROJECT_ROLE_EDITOR
-                        - PROJECT_ROLE_VIEWER
+                        - MEMBER_ACTOR_TYPE_UNSPECIFIED
+                        - MEMBER_ACTOR_TYPE_HUMAN
+                        - MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT
                     type: string
                     format: enum
+                actorId:
+                    type: string
+                roles:
+                    type: array
+                    items:
+                        enum:
+                            - PROJECT_ROLE_UNSPECIFIED
+                            - PROJECT_ROLE_ADMIN
+                            - PROJECT_ROLE_EDITOR
+                            - PROJECT_ROLE_VIEWER
+                        type: string
+                        format: enum
                 createTime:
                     readOnly: true
                     type: string
@@ -884,7 +1301,74 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
-            description: ProjectMember represents a user's direct role within a project.
+            description: ProjectMember represents an actor's direct role bindings within a project.
+        ServiceAccount:
+            type: object
+            properties:
+                name:
+                    type: string
+                serviceAccountId:
+                    readOnly: true
+                    type: string
+                parent:
+                    readOnly: true
+                    type: string
+                accountId:
+                    readOnly: true
+                    type: string
+                oauth2ClientId:
+                    readOnly: true
+                    type: string
+                displayName:
+                    type: string
+                description:
+                    type: string
+                state:
+                    readOnly: true
+                    enum:
+                        - SERVICE_ACCOUNT_STATE_UNSPECIFIED
+                        - SERVICE_ACCOUNT_STATE_ACTIVE
+                        - SERVICE_ACCOUNT_STATE_DISABLED
+                    type: string
+                    format: enum
+                etag:
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: ServiceAccount represents a project-owned non-human execution identity.
+        ServiceAccountKey:
+            type: object
+            properties:
+                name:
+                    type: string
+                keyId:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                secretPrefix:
+                    readOnly: true
+                    type: string
+                expiresTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                lastUsedTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: ServiceAccountKey exposes non-sensitive metadata for one OAuth2 client secret belonging to a service account.
         UndeleteOrganizationRequest:
             required:
                 - name
@@ -924,3 +1408,5 @@ tags:
          soft deletion, and platform-operator freeze controls.
     - name: ProjectService
       description: ProjectService manages tenant projects belonging to organizations.
+    - name: ServiceAccountService
+      description: ServiceAccountService manages project-scoped machine identities and their OAuth2 client_credentials keys.

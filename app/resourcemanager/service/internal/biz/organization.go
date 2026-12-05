@@ -178,7 +178,7 @@ func (uc *OrganizationUsecase) GetOrganization(
 	if err != nil {
 		return nil, err
 	}
-	if org.GetDeleteTime() != nil && actor.Type == security.ActorTypeHuman {
+	if org.GetDeleteTime() != nil && actor.Type != security.ActorTypeService {
 		canSeeDeleted, err := uc.canSeeDeletedOrganization(ctx, actor, name.Organization)
 		if err != nil {
 			return nil, err
@@ -207,7 +207,7 @@ func (uc *OrganizationUsecase) ListOrganizations(
 		}
 		return uc.repo.List(ctx, query, nil, nil, showDeleted)
 	}
-	if err := requireHumanActor(actor); err != nil {
+	if err := requireTenantActor(actor); err != nil {
 		return corecrud.ListResult[*resourcemanagerv1.Organization]{}, err
 	}
 	allowedIDs, err := listAllowedIDs(ctx, uc.authorizer, actor, RelationCanInspect, OrganizationResourceType)

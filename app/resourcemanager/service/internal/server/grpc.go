@@ -26,6 +26,7 @@ func NewGRPCServer(
 	orgSvc *service.OrganizationService,
 	projSvc *service.ProjectService,
 	memberSvc *service.MembershipService,
+	saSvc *service.ServiceAccountService,
 	l *slog.Logger,
 ) (*kgrpc.Server, error) {
 	return svrgrpc.NewServer(
@@ -40,6 +41,7 @@ func NewGRPCServer(
 			resourcemanagerv1.RegisterOrganizationServiceServer(s, orgSvc)
 			resourcemanagerv1.RegisterProjectServiceServer(s, projSvc)
 			resourcemanagerv1.RegisterMembershipServiceServer(s, memberSvc)
+			resourcemanagerv1.RegisterServiceAccountServiceServer(s, saSvc)
 		}),
 	)
 }

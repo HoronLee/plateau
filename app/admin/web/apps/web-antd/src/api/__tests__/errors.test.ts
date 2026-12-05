@@ -1,6 +1,6 @@
 import { AdminAuditErrorReason } from '@plateau/api/plateau/admin/v1/audit.errors';
-import { AdminClientErrorReason } from '@plateau/api/plateau/admin/v1/client.errors';
 import { AdminIdentityProviderErrorReason } from '@plateau/api/plateau/admin/v1/idp.errors';
+import { AdminClientErrorReason } from '@plateau/api/plateau/admin/v1/oauth_client.errors';
 import { AdminTenantErrorReason } from '@plateau/api/plateau/admin/v1/tenant.errors';
 import { AdminUserErrorReason } from '@plateau/api/plateau/admin/v1/user.errors';
 import { CrudErrorReason } from '@servora/plateau-utils/error-reasons/plateau/crud/v1/errors';
