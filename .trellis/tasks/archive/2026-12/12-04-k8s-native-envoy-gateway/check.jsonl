@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "校验目录重构、K8s 编排与工具链规范一致性"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "校验 Admin 双受众 JWT 隔离与网关安全策略合规性"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "校验 Go 服务无状态改造、Wire 装配与测试质量"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "校验 Proto 生成产物零漂移"}
+{"file": ".trellis/spec/guides/index.md", "reason": "跨包与前后端契约一致性复核"}

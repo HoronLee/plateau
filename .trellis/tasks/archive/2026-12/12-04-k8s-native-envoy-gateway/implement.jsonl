@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "项目整体目录结构、构建与本地开发约定"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "JWT AuthN、OpenFGA AuthZ 与 OIDC 安全边界规范"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Go 微服务分层、biz/data/server 装配与配置规范"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "Admin auth.proto 调整与代码生成规范"}
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层一致性与思考指南"}
