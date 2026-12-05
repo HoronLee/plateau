@@ -1,2 +1,3 @@
 identity:
   bootstrap_user_email: "${IDENTITY_BOOTSTRAP_USER_EMAIL:admin@plateau.local}"
+  bootstrap_user_password: "${IDENTITY_BOOTSTRAP_USER_PASSWORD:}"

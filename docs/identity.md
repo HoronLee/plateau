@@ -9,6 +9,7 @@ Identity HTTP 提供登录、注销、账户与 OIDC 协议入口；`UserService
 ```yaml
 identity:
   bootstrap_user_email: initial@example.com
+  bootstrap_user_password: ${IDENTITY_BOOTSTRAP_USER_PASSWORD}
 session:
   lifetime: 2592000s # 30 天
   idle_timeout: 604800s # 7 天
@@ -49,7 +50,7 @@ Identity 支持纯数据库动态托管的外部 OIDC 与 OAuth 2.0 身份源联
 
 Cookie 默认 Secure、HttpOnly、host-only、Path=/、SameSite=Lax。Identity 保留登录引用、真实认证时间和撤销状态；SCS 管理令牌、Cookie、闲置期限和绝对期限。数据库及官方 PostgreSQL Store 共用应用拥有的连接池，表由 Ent Schema 创建。
 
-初始用户仅在不存在时创建，状态为 active 且邮箱已验证，初始密码只在首次创建时输出。初始化不写任何平台或 Admin 授权关系。
+初始用户仅在不存在时创建，状态为 active 且邮箱已验证，首次创建须通过 `bootstrap_user_password`（K8s `Secret` / 环境变量 `IDENTITY_BOOTSTRAP_USER_PASSWORD`）注入密码并标记首次登录强制改密，全程不向日志输出明文密码；初始用户创建完成后，后续重启可从 Secret 中移除该字段。初始化不写任何平台或 Admin 授权关系。
 
 ### OIDC 密钥生成与轮换（`cmd/keygen`）
 

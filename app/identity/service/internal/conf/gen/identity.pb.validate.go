@@ -90,6 +90,10 @@ func (m *Identity) validate(all bool) error {
 		// no validation rules for BootstrapUserEmail
 	}
 
+	if m.BootstrapUserPassword != nil {
+		// no validation rules for BootstrapUserPassword
+	}
+
 	if len(errors) > 0 {
 		return IdentityMultiError(errors)
 	}

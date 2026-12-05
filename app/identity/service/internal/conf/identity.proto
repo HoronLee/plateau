@@ -5,6 +5,7 @@ package plateau.internal.identity.conf;
 import "buf/validate/validate.proto";
 import "google/protobuf/duration.proto";
 import "servora/conf/v1/annotations.proto";
+import "servora/redact/v3/redact.proto";
 
 option go_package = "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen;conf";
 
@@ -19,6 +20,9 @@ message Identity {
   ];
   // AuthFlow configures interactive browser authentication flow lifetimes.
   AuthFlow auth_flow = 2;
+  // Initial password supplied via Secret/env when creating the bootstrap user for the first time.
+  // Optional once the bootstrap user already exists so Day-2 deployments can remove it from Secrets.
+  optional string bootstrap_user_password = 3 [(servora.redact.v3.value).string = ""];
 }
 
 // AuthFlow configures authentication flow expiration windows.

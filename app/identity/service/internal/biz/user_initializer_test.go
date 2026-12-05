@@ -3,7 +3,7 @@ package biz
 import (
 	"bytes"
 	"context"
-	"encoding/json"
+	"errors"
 	"log/slog"
 	"strings"
 	"testing"
@@ -32,13 +32,17 @@ func (creator *fakeBootstrapCreator) CreateInitialUser(_ context.Context, userID
 	return nil
 }
 
-func TestUserBootstrapCreatesOnceAndReusesIdentity(t *testing.T) {
+func TestUserBootstrapCreatesOnceWithoutLoggingPlaintext(t *testing.T) {
+	const initialPassword = "Plateau@2026"
 	users := new(fakeAccountUsers)
 	creator := &fakeBootstrapCreator{users: users}
 	var output bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&output, nil))
 	bootstrap, err := NewUserInitializer(
-		&identityconf.Identity{BootstrapUserEmail: proto.String(" Admin@Example.com ")},
+		&identityconf.Identity{
+			BootstrapUserEmail:    proto.String(" Admin@Example.com "),
+			BootstrapUserPassword: proto.String(initialPassword),
+		},
 		users, creator, logger,
 	)
 	if err != nil {
@@ -52,14 +56,12 @@ func TestUserBootstrapCreatesOnceAndReusesIdentity(t *testing.T) {
 	if creator.calls != 1 {
 		t.Fatalf("creator calls=%d", creator.calls)
 	}
-	var entry map[string]any
-	if err := json.Unmarshal(output.Bytes(), &entry); err != nil {
-		t.Fatalf("decode startup credential log: %v", err)
-	}
-	initialPassword, _ := entry["initial_password"].(string)
 	match, _, err := password.Compare(initialPassword, creator.passwordHash)
 	if err != nil || !match || initialPassword == creator.passwordHash {
-		t.Fatalf("initial password handoff match=%t error=%v", match, err)
+		t.Fatalf("initial password hash match=%t error=%v", match, err)
+	}
+	if strings.Contains(output.String(), initialPassword) || strings.Contains(output.String(), "initial_password") {
+		t.Fatalf("bootstrap log leaked plaintext password: %s", output.String())
 	}
 
 	if err := bootstrap.Initialize(t.Context()); err != nil {
@@ -68,8 +70,64 @@ func TestUserBootstrapCreatesOnceAndReusesIdentity(t *testing.T) {
 	if creator.calls != 1 {
 		t.Fatalf("repeated creator calls=%d", creator.calls)
 	}
-	if strings.Count(output.String(), "initial_password") != 1 {
-		t.Fatalf("initial password emitted more than once: %s", output.String())
+}
+
+func TestUserBootstrapRequiresPasswordOnFirstCreation(t *testing.T) {
+	users := new(fakeAccountUsers)
+	creator := &fakeBootstrapCreator{users: users}
+	bootstrap, err := NewUserInitializer(
+		&identityconf.Identity{BootstrapUserEmail: proto.String("admin@example.com")},
+		users, creator, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+	)
+	if err != nil {
+		t.Fatalf("NewUserInitializer() error = %v", err)
+	}
+	if err := bootstrap.Initialize(t.Context()); err == nil {
+		t.Fatal("expected Initialize() error when bootstrap user does not exist and password is empty")
+	}
+	if creator.calls != 0 {
+		t.Fatalf("creator calls=%d, want 0", creator.calls)
+	}
+}
+
+func TestUserBootstrapAllowsEmptyPasswordWhenUserExists(t *testing.T) {
+	email := "admin@example.com"
+	users := &fakeAccountUsers{
+		anyEmailUser: &identityv1.User{
+			UserId:        "user-1",
+			Email:         &email,
+			Status:        identityv1.UserStatus_USER_STATUS_ACTIVE,
+			EmailVerified: true,
+		},
+	}
+	creator := &fakeBootstrapCreator{users: users}
+	bootstrap, err := NewUserInitializer(
+		&identityconf.Identity{BootstrapUserEmail: proto.String(email)},
+		users, creator, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+	)
+	if err != nil {
+		t.Fatalf("NewUserInitializer() error = %v", err)
+	}
+	if err := bootstrap.Initialize(t.Context()); err != nil {
+		t.Fatalf("Initialize() error = %v, want nil for existing bootstrap user without Secret password", err)
+	}
+	if creator.calls != 0 {
+		t.Fatalf("creator calls=%d, want 0", creator.calls)
+	}
+}
+
+func TestUserBootstrapRejectsInvalidConfiguredPassword(t *testing.T) {
+	users := new(fakeAccountUsers)
+	creator := &fakeBootstrapCreator{users: users}
+	_, err := NewUserInitializer(
+		&identityconf.Identity{
+			BootstrapUserEmail:    proto.String("admin@example.com"),
+			BootstrapUserPassword: proto.String("short"),
+		},
+		users, creator, slog.New(slog.NewJSONHandler(&bytes.Buffer{}, nil)),
+	)
+	if !errors.Is(err, ErrInvalidPassword) {
+		t.Fatalf("NewUserInitializer() error = %v, want wrapping ErrInvalidPassword", err)
 	}
 }
 

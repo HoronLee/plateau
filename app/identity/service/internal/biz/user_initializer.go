@@ -21,12 +21,13 @@ type InitialUserCreator interface {
 
 // UserInitializer creates the configured initial active user.
 type UserInitializer struct {
-	displayEmail   string
-	canonicalEmail string
-	users          UserRepo
-	creator        InitialUserCreator
-	log            *slog.Logger
-	now            func() time.Time
+	displayEmail    string
+	canonicalEmail  string
+	initialPassword string
+	users           UserRepo
+	creator         InitialUserCreator
+	log             *slog.Logger
+	now             func() time.Time
 }
 
 // NewUserInitializer validates immutable initialization dependencies.
@@ -42,20 +43,27 @@ func NewUserInitializer(config *identityconf.Identity, users UserRepo, creator I
 	if canonicalEmail == "" {
 		return nil, fmt.Errorf("user initializer: email is empty")
 	}
+	initialPassword := config.GetBootstrapUserPassword()
+	if initialPassword != "" {
+		if err := ValidatePassword(initialPassword); err != nil {
+			return nil, fmt.Errorf("user initializer password: %w", err)
+		}
+	}
 	if logger == nil {
 		logger = slog.Default()
 	}
 	return &UserInitializer{
-		displayEmail:   displayEmail,
-		canonicalEmail: canonicalEmail,
-		users:          users,
-		creator:        creator,
-		log:            logger.With("scope", "identity/startup"),
-		now:            time.Now,
+		displayEmail:    displayEmail,
+		canonicalEmail:  canonicalEmail,
+		initialPassword: initialPassword,
+		users:           users,
+		creator:         creator,
+		log:             logger.With("scope", "identity/startup"),
+		now:             time.Now,
 	}, nil
 }
 
-// Initialize creates the initial user and emits its password only on first creation.
+// Initialize creates the initial user idempotently using the configured Secret password on first creation.
 func (initializer *UserInitializer) Initialize(ctx context.Context) error {
 	user, err := initializer.users.FindByEmailIncludingDeleted(ctx, initializer.canonicalEmail)
 	switch {
@@ -85,15 +93,14 @@ func (initializer *UserInitializer) Initialize(ctx context.Context) error {
 	return nil
 }
 func (initializer *UserInitializer) create(ctx context.Context) (*identityv1.User, error) {
+	if initializer.initialPassword == "" {
+		return nil, fmt.Errorf("bootstrap user %q does not exist and bootstrap_user_password is not configured", initializer.displayEmail)
+	}
 	userID, err := NewUserID()
 	if err != nil {
 		return nil, err
 	}
-	plaintext, _, err := NewOpaqueSecret()
-	if err != nil {
-		return nil, fmt.Errorf("generate bootstrap user password: %w", err)
-	}
-	passwordHash, err := password.Hash(plaintext)
+	passwordHash, err := password.Hash(initializer.initialPassword)
 	if err != nil {
 		return nil, fmt.Errorf("hash bootstrap user password: %w", err)
 	}
@@ -101,8 +108,7 @@ func (initializer *UserInitializer) create(ctx context.Context) (*identityv1.Use
 		return nil, fmt.Errorf("create bootstrap user: %w", err)
 	}
 
-	// This is intentionally a startup-only credential handoff. Request logging remains redacted.
-	initializer.log.WarnContext(ctx, "bootstrap user created; initial password is emitted once", "email", initializer.displayEmail, "initial_password", plaintext)
+	initializer.log.InfoContext(ctx, "bootstrap user created", "email", initializer.displayEmail, "user_id", userID)
 	email := initializer.displayEmail
 	return &identityv1.User{
 		Name: identityv1.NewUserName(userID).MustFormat(), UserId: userID, Email: &email,

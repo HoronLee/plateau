@@ -30,6 +30,7 @@ func TestConfigScan(t *testing.T) {
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
 		"LOG_LEVEL",
 		"IDENTITY_BOOTSTRAP_USER_EMAIL",
+		"IDENTITY_BOOTSTRAP_USER_PASSWORD",
 		"KAFKA_BROKER_ADDR",
 		"AUDIT_KAFKA_TOPIC",
 		"IDENTITY_SMTP_HOST",
@@ -123,6 +124,7 @@ func TestConfigScan(t *testing.T) {
 		}
 		if oidcCfg.GetServiceAccessTokenTtl().AsDuration() != 5*time.Minute ||
 			identityCfg.GetBootstrapUserEmail() != "admin@plateau.local" ||
+			identityCfg.GetBootstrapUserPassword() != "" ||
 			oidcCfg.GetIssuer() != "https://id.plateau.localhost" ||
 			oidcCfg.GetSigningKeyPath() != "./configs/secrets/oidc-signing.pem" ||
 			oidcCfg.GetCryptoKeyPath() != "./configs/secrets/oidc-crypto.key" {

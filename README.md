@@ -193,7 +193,7 @@ just dev
 just k8s::trust-ca
 ```
 
-> 首次启动可在 Tilt 的 `identity-service` 日志中查看初始管理员 `admin@plateau.local` 的随机密码。停止并清理集群内开发环境可执行 `just dev-down`。若需连接远端开发集群（如 Apple Silicon Mac 连接 x86_64 Linux K8s 集群），可在仓库根目录创建未跟踪的 `tilt_config.json`（如 `{"allowed_context": "my-dev-cluster"}`），`Tiltfile` 会自动检测目标节点架构完成交叉编译。
+> 本地默认初始管理员由 `deploy/k8s/overlays/local/secrets.yaml` 声明式注入（账号 `admin@plateau.local`，初始密码 `Plateau@2026`，首次登录须按提示修改密码，不在日志输出明文密码）。停止并清理集群内开发环境可执行 `just dev-down`。若需连接自定义远端集群，可在仓库根目录创建未跟踪的 `tilt_config.json`（如 `{"allowed_context": "my-dev-cluster"}`），`Tiltfile` 会自动检测目标节点架构完成交叉编译。
 
 ### 本地访问入口
 

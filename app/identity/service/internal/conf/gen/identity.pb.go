@@ -9,6 +9,7 @@ package conf
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/conf/v1"
+	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
@@ -30,9 +31,12 @@ type Identity struct {
 	// Bootstrap creates this single platform administrator idempotently.
 	BootstrapUserEmail *string `protobuf:"bytes,1,opt,name=bootstrap_user_email,json=bootstrapUserEmail,proto3,oneof" json:"bootstrap_user_email,omitempty"`
 	// AuthFlow configures interactive browser authentication flow lifetimes.
-	AuthFlow      *AuthFlow `protobuf:"bytes,2,opt,name=auth_flow,json=authFlow,proto3" json:"auth_flow,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	AuthFlow *AuthFlow `protobuf:"bytes,2,opt,name=auth_flow,json=authFlow,proto3" json:"auth_flow,omitempty"`
+	// Initial password supplied via Secret/env when creating the bootstrap user for the first time.
+	// Optional once the bootstrap user already exists so Day-2 deployments can remove it from Secrets.
+	BootstrapUserPassword *string `protobuf:"bytes,3,opt,name=bootstrap_user_password,json=bootstrapUserPassword,proto3,oneof" json:"bootstrap_user_password,omitempty"`
+	unknownFields         protoimpl.UnknownFields
+	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Identity) Reset() {
@@ -77,6 +81,13 @@ func (x *Identity) GetAuthFlow() *AuthFlow {
 		return x.AuthFlow
 	}
 	return nil
+}
+
+func (x *Identity) GetBootstrapUserPassword() string {
+	if x != nil && x.BootstrapUserPassword != nil {
+		return *x.BootstrapUserPassword
+	}
+	return ""
 }
 
 // AuthFlow configures authentication flow expiration windows.
@@ -136,11 +147,13 @@ var File_identity_proto protoreflect.FileDescriptor
 
 const file_identity_proto_rawDesc = "" +
 	"\n" +
-	"\x0eidentity.proto\x12\x1eplateau.internal.identity.conf\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a!servora/conf/v1/annotations.proto\"\xb6\x01\n" +
+	"\x0eidentity.proto\x12\x1eplateau.internal.identity.conf\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a!servora/conf/v1/annotations.proto\x1a\x1eservora/redact/v3/redact.proto\"\x97\x02\n" +
 	"\bIdentity\x12D\n" +
 	"\x14bootstrap_user_email\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\x12bootstrapUserEmail\x88\x01\x01\x12E\n" +
-	"\tauth_flow\x18\x02 \x01(\v2(.plateau.internal.identity.conf.AuthFlowR\bauthFlow:\x04\x80\xce\x18\x01B\x17\n" +
-	"\x15_bootstrap_user_email\"\x83\x01\n" +
+	"\tauth_flow\x18\x02 \x01(\v2(.plateau.internal.identity.conf.AuthFlowR\bauthFlow\x12C\n" +
+	"\x17bootstrap_user_password\x18\x03 \x01(\tB\x06ڶ\x1a\x02z\x00H\x01R\x15bootstrapUserPassword\x88\x01\x01:\x04\x80\xce\x18\x01B\x17\n" +
+	"\x15_bootstrap_user_emailB\x1a\n" +
+	"\x18_bootstrap_user_password\"\x83\x01\n" +
 	"\bAuthFlow\x126\n" +
 	"\x03ttl\x18\x01 \x01(\v2\x19.google.protobuf.DurationB\t\x8a\xce\x18\x05\n" +
 	"\x0330mR\x03ttl\x12?\n" +
