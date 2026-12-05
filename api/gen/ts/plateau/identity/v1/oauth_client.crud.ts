@@ -60,6 +60,8 @@ export const OAuthClientFields = {
   createTime: "create_time",
   updateTime: "update_time",
   etag: "etag",
+  actorType: "actor_type",
+  subjectId: "subject_id",
 } as const;
 
 export const OAuthClientUpdateFields = {

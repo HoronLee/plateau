@@ -2,7 +2,7 @@
 // versions:
 // 	protoc-gen-go v1.36.12
 // 	protoc        (unknown)
-// source: plateau/admin/v1/client.proto
+// source: plateau/admin/v1/oauth_client.proto
 
 package adminv1
 
@@ -88,11 +88,11 @@ func (x AdminClientErrorReason) String() string {
 }
 
 func (AdminClientErrorReason) Descriptor() protoreflect.EnumDescriptor {
-	return file_plateau_admin_v1_client_proto_enumTypes[0].Descriptor()
+	return file_plateau_admin_v1_oauth_client_proto_enumTypes[0].Descriptor()
 }
 
 func (AdminClientErrorReason) Type() protoreflect.EnumType {
-	return &file_plateau_admin_v1_client_proto_enumTypes[0]
+	return &file_plateau_admin_v1_oauth_client_proto_enumTypes[0]
 }
 
 func (x AdminClientErrorReason) Number() protoreflect.EnumNumber {
@@ -101,7 +101,7 @@ func (x AdminClientErrorReason) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use AdminClientErrorReason.Descriptor instead.
 func (AdminClientErrorReason) EnumDescriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{0}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{0}
 }
 
 type ListOAuthClientsRequest struct {
@@ -120,7 +120,7 @@ type ListOAuthClientsRequest struct {
 
 func (x *ListOAuthClientsRequest) Reset() {
 	*x = ListOAuthClientsRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[0]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[0]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -132,7 +132,7 @@ func (x *ListOAuthClientsRequest) String() string {
 func (*ListOAuthClientsRequest) ProtoMessage() {}
 
 func (x *ListOAuthClientsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[0]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[0]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -145,7 +145,7 @@ func (x *ListOAuthClientsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOAuthClientsRequest.ProtoReflect.Descriptor instead.
 func (*ListOAuthClientsRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{0}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{0}
 }
 
 func (x *ListOAuthClientsRequest) GetPageSize() int32 {
@@ -194,7 +194,7 @@ type ListOAuthClientsResponse struct {
 
 func (x *ListOAuthClientsResponse) Reset() {
 	*x = ListOAuthClientsResponse{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[1]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -206,7 +206,7 @@ func (x *ListOAuthClientsResponse) String() string {
 func (*ListOAuthClientsResponse) ProtoMessage() {}
 
 func (x *ListOAuthClientsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[1]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -219,7 +219,7 @@ func (x *ListOAuthClientsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListOAuthClientsResponse.ProtoReflect.Descriptor instead.
 func (*ListOAuthClientsResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{1}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *ListOAuthClientsResponse) GetClients() []*v1.OAuthClient {
@@ -252,7 +252,7 @@ type GetOAuthClientRequest struct {
 
 func (x *GetOAuthClientRequest) Reset() {
 	*x = GetOAuthClientRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[2]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -264,7 +264,7 @@ func (x *GetOAuthClientRequest) String() string {
 func (*GetOAuthClientRequest) ProtoMessage() {}
 
 func (x *GetOAuthClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[2]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -277,7 +277,7 @@ func (x *GetOAuthClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetOAuthClientRequest.ProtoReflect.Descriptor instead.
 func (*GetOAuthClientRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{2}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *GetOAuthClientRequest) GetName() string {
@@ -298,7 +298,7 @@ type CreateOAuthClientRequest struct {
 
 func (x *CreateOAuthClientRequest) Reset() {
 	*x = CreateOAuthClientRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[3]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -310,7 +310,7 @@ func (x *CreateOAuthClientRequest) String() string {
 func (*CreateOAuthClientRequest) ProtoMessage() {}
 
 func (x *CreateOAuthClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[3]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -323,7 +323,7 @@ func (x *CreateOAuthClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOAuthClientRequest.ProtoReflect.Descriptor instead.
 func (*CreateOAuthClientRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{3}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *CreateOAuthClientRequest) GetOauthClientId() string {
@@ -357,7 +357,7 @@ type CreateOAuthClientResponse struct {
 
 func (x *CreateOAuthClientResponse) Reset() {
 	*x = CreateOAuthClientResponse{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[4]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -369,7 +369,7 @@ func (x *CreateOAuthClientResponse) String() string {
 func (*CreateOAuthClientResponse) ProtoMessage() {}
 
 func (x *CreateOAuthClientResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[4]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -382,7 +382,7 @@ func (x *CreateOAuthClientResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOAuthClientResponse.ProtoReflect.Descriptor instead.
 func (*CreateOAuthClientResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{4}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *CreateOAuthClientResponse) GetClient() *v1.OAuthClient {
@@ -411,7 +411,7 @@ type UpdateOAuthClientRequest struct {
 
 func (x *UpdateOAuthClientRequest) Reset() {
 	*x = UpdateOAuthClientRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[5]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -423,7 +423,7 @@ func (x *UpdateOAuthClientRequest) String() string {
 func (*UpdateOAuthClientRequest) ProtoMessage() {}
 
 func (x *UpdateOAuthClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[5]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -436,7 +436,7 @@ func (x *UpdateOAuthClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateOAuthClientRequest.ProtoReflect.Descriptor instead.
 func (*UpdateOAuthClientRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{5}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *UpdateOAuthClientRequest) GetOauthClient() *v1.OAuthClient {
@@ -463,7 +463,7 @@ type DisableOAuthClientRequest struct {
 
 func (x *DisableOAuthClientRequest) Reset() {
 	*x = DisableOAuthClientRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[6]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -475,7 +475,7 @@ func (x *DisableOAuthClientRequest) String() string {
 func (*DisableOAuthClientRequest) ProtoMessage() {}
 
 func (x *DisableOAuthClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[6]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -488,7 +488,7 @@ func (x *DisableOAuthClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DisableOAuthClientRequest.ProtoReflect.Descriptor instead.
 func (*DisableOAuthClientRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{6}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *DisableOAuthClientRequest) GetName() string {
@@ -515,7 +515,7 @@ type EnableOAuthClientRequest struct {
 
 func (x *EnableOAuthClientRequest) Reset() {
 	*x = EnableOAuthClientRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[7]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -527,7 +527,7 @@ func (x *EnableOAuthClientRequest) String() string {
 func (*EnableOAuthClientRequest) ProtoMessage() {}
 
 func (x *EnableOAuthClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[7]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -540,7 +540,7 @@ func (x *EnableOAuthClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnableOAuthClientRequest.ProtoReflect.Descriptor instead.
 func (*EnableOAuthClientRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{7}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *EnableOAuthClientRequest) GetName() string {
@@ -567,7 +567,7 @@ type DeleteOAuthClientRequest struct {
 
 func (x *DeleteOAuthClientRequest) Reset() {
 	*x = DeleteOAuthClientRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[8]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -579,7 +579,7 @@ func (x *DeleteOAuthClientRequest) String() string {
 func (*DeleteOAuthClientRequest) ProtoMessage() {}
 
 func (x *DeleteOAuthClientRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[8]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -592,7 +592,7 @@ func (x *DeleteOAuthClientRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteOAuthClientRequest.ProtoReflect.Descriptor instead.
 func (*DeleteOAuthClientRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{8}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *DeleteOAuthClientRequest) GetName() string {
@@ -620,7 +620,7 @@ type CreateOAuthClientSecretRequest struct {
 
 func (x *CreateOAuthClientSecretRequest) Reset() {
 	*x = CreateOAuthClientSecretRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[9]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -632,7 +632,7 @@ func (x *CreateOAuthClientSecretRequest) String() string {
 func (*CreateOAuthClientSecretRequest) ProtoMessage() {}
 
 func (x *CreateOAuthClientSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[9]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -645,7 +645,7 @@ func (x *CreateOAuthClientSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOAuthClientSecretRequest.ProtoReflect.Descriptor instead.
 func (*CreateOAuthClientSecretRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{9}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *CreateOAuthClientSecretRequest) GetName() string {
@@ -679,7 +679,7 @@ type CreateOAuthClientSecretResponse struct {
 
 func (x *CreateOAuthClientSecretResponse) Reset() {
 	*x = CreateOAuthClientSecretResponse{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[10]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -691,7 +691,7 @@ func (x *CreateOAuthClientSecretResponse) String() string {
 func (*CreateOAuthClientSecretResponse) ProtoMessage() {}
 
 func (x *CreateOAuthClientSecretResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[10]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -704,7 +704,7 @@ func (x *CreateOAuthClientSecretResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateOAuthClientSecretResponse.ProtoReflect.Descriptor instead.
 func (*CreateOAuthClientSecretResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{10}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *CreateOAuthClientSecretResponse) GetSecret() *v1.OAuthClientSecret {
@@ -731,7 +731,7 @@ type DeleteOAuthClientSecretRequest struct {
 
 func (x *DeleteOAuthClientSecretRequest) Reset() {
 	*x = DeleteOAuthClientSecretRequest{}
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[11]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -743,7 +743,7 @@ func (x *DeleteOAuthClientSecretRequest) String() string {
 func (*DeleteOAuthClientSecretRequest) ProtoMessage() {}
 
 func (x *DeleteOAuthClientSecretRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_admin_v1_client_proto_msgTypes[11]
+	mi := &file_plateau_admin_v1_oauth_client_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -756,7 +756,7 @@ func (x *DeleteOAuthClientSecretRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteOAuthClientSecretRequest.ProtoReflect.Descriptor instead.
 func (*DeleteOAuthClientSecretRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_admin_v1_client_proto_rawDescGZIP(), []int{11}
+	return file_plateau_admin_v1_oauth_client_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *DeleteOAuthClientSecretRequest) GetName() string {
@@ -773,11 +773,11 @@ func (x *DeleteOAuthClientSecretRequest) GetSecretId() string {
 	return ""
 }
 
-var File_plateau_admin_v1_client_proto protoreflect.FileDescriptor
+var File_plateau_admin_v1_oauth_client_proto protoreflect.FileDescriptor
 
-const file_plateau_admin_v1_client_proto_rawDesc = "" +
+const file_plateau_admin_v1_oauth_client_proto_rawDesc = "" +
 	"\n" +
-	"\x1dplateau/admin/v1/client.proto\x12\x10plateau.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a&plateau/identity/v1/oauth_client.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xcb\x01\n" +
+	"#plateau/admin/v1/oauth_client.proto\x12\x10plateau.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a&plateau/identity/v1/oauth_client.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\xcb\x01\n" +
 	"\x17ListOAuthClientsRequest\x12!\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x04\xe2A\x01\x01R\bpageSize\x12#\n" +
 	"\n" +
@@ -853,20 +853,20 @@ const file_plateau_admin_v1_client_proto_rawDesc = "" +
 	"\x17DeleteOAuthClientSecret\x120.plateau.admin.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"T\xdaA\x0ename,secret_id\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x025*3/v1/admin/{name=oauthClients/*}/secrets/{secret_id}\x1a=\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18%\b\x02\x12\x0emanage_clients\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BDZBgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
 
 var (
-	file_plateau_admin_v1_client_proto_rawDescOnce sync.Once
-	file_plateau_admin_v1_client_proto_rawDescData []byte
+	file_plateau_admin_v1_oauth_client_proto_rawDescOnce sync.Once
+	file_plateau_admin_v1_oauth_client_proto_rawDescData []byte
 )
 
-func file_plateau_admin_v1_client_proto_rawDescGZIP() []byte {
-	file_plateau_admin_v1_client_proto_rawDescOnce.Do(func() {
-		file_plateau_admin_v1_client_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_plateau_admin_v1_client_proto_rawDesc), len(file_plateau_admin_v1_client_proto_rawDesc)))
+func file_plateau_admin_v1_oauth_client_proto_rawDescGZIP() []byte {
+	file_plateau_admin_v1_oauth_client_proto_rawDescOnce.Do(func() {
+		file_plateau_admin_v1_oauth_client_proto_rawDescData = protoimpl.X.CompressGZIP(unsafe.Slice(unsafe.StringData(file_plateau_admin_v1_oauth_client_proto_rawDesc), len(file_plateau_admin_v1_oauth_client_proto_rawDesc)))
 	})
-	return file_plateau_admin_v1_client_proto_rawDescData
+	return file_plateau_admin_v1_oauth_client_proto_rawDescData
 }
 
-var file_plateau_admin_v1_client_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_plateau_admin_v1_client_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
-var file_plateau_admin_v1_client_proto_goTypes = []any{
+var file_plateau_admin_v1_oauth_client_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_plateau_admin_v1_oauth_client_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
+var file_plateau_admin_v1_oauth_client_proto_goTypes = []any{
 	(AdminClientErrorReason)(0),             // 0: plateau.admin.v1.AdminClientErrorReason
 	(*ListOAuthClientsRequest)(nil),         // 1: plateau.admin.v1.ListOAuthClientsRequest
 	(*ListOAuthClientsResponse)(nil),        // 2: plateau.admin.v1.ListOAuthClientsResponse
@@ -886,7 +886,7 @@ var file_plateau_admin_v1_client_proto_goTypes = []any{
 	(*v1.OAuthClientSecret)(nil),            // 16: plateau.identity.v1.OAuthClientSecret
 	(*emptypb.Empty)(nil),                   // 17: google.protobuf.Empty
 }
-var file_plateau_admin_v1_client_proto_depIdxs = []int32{
+var file_plateau_admin_v1_oauth_client_proto_depIdxs = []int32{
 	13, // 0: plateau.admin.v1.ListOAuthClientsResponse.clients:type_name -> plateau.identity.v1.OAuthClient
 	13, // 1: plateau.admin.v1.CreateOAuthClientRequest.oauth_client:type_name -> plateau.identity.v1.OAuthClient
 	13, // 2: plateau.admin.v1.CreateOAuthClientResponse.client:type_name -> plateau.identity.v1.OAuthClient
@@ -919,28 +919,28 @@ var file_plateau_admin_v1_client_proto_depIdxs = []int32{
 	0,  // [0:7] is the sub-list for field type_name
 }
 
-func init() { file_plateau_admin_v1_client_proto_init() }
-func file_plateau_admin_v1_client_proto_init() {
-	if File_plateau_admin_v1_client_proto != nil {
+func init() { file_plateau_admin_v1_oauth_client_proto_init() }
+func file_plateau_admin_v1_oauth_client_proto_init() {
+	if File_plateau_admin_v1_oauth_client_proto != nil {
 		return
 	}
-	file_plateau_admin_v1_client_proto_msgTypes[1].OneofWrappers = []any{}
+	file_plateau_admin_v1_oauth_client_proto_msgTypes[1].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
-			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_admin_v1_client_proto_rawDesc), len(file_plateau_admin_v1_client_proto_rawDesc)),
+			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_admin_v1_oauth_client_proto_rawDesc), len(file_plateau_admin_v1_oauth_client_proto_rawDesc)),
 			NumEnums:      1,
 			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
-		GoTypes:           file_plateau_admin_v1_client_proto_goTypes,
-		DependencyIndexes: file_plateau_admin_v1_client_proto_depIdxs,
-		EnumInfos:         file_plateau_admin_v1_client_proto_enumTypes,
-		MessageInfos:      file_plateau_admin_v1_client_proto_msgTypes,
+		GoTypes:           file_plateau_admin_v1_oauth_client_proto_goTypes,
+		DependencyIndexes: file_plateau_admin_v1_oauth_client_proto_depIdxs,
+		EnumInfos:         file_plateau_admin_v1_oauth_client_proto_enumTypes,
+		MessageInfos:      file_plateau_admin_v1_oauth_client_proto_msgTypes,
 	}.Build()
-	File_plateau_admin_v1_client_proto = out.File
-	file_plateau_admin_v1_client_proto_goTypes = nil
-	file_plateau_admin_v1_client_proto_depIdxs = nil
+	File_plateau_admin_v1_oauth_client_proto = out.File
+	file_plateau_admin_v1_oauth_client_proto_goTypes = nil
+	file_plateau_admin_v1_oauth_client_proto_depIdxs = nil
 }

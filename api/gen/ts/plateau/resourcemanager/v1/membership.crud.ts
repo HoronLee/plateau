@@ -61,23 +61,23 @@ export const ProjectMemberResourceType = "resourcemanager.plateau.dev/ProjectMem
 export type ProjectMemberNameParts =
   {
     readonly project: string;
-    readonly user: string;
+    readonly member: string;
   };
 
 export const ProjectMemberName = {
   format(parts: ProjectMemberNameParts): string {
     assertResourceSegment("ProjectMember", "project", parts.project);
-    assertResourceSegment("ProjectMember", "user", parts.user);
-    return ["projects", parts.project, "members", parts.user].join("/");
+    assertResourceSegment("ProjectMember", "member", parts.member);
+    return ["projects", parts.project, "members", parts.member].join("/");
   },
   parse(value: string): ProjectMemberNameParts {
     const segments = value.split("/");
     if (segments.length === 4 && segments[0] === "projects" && segments[2] === "members") {
       assertResourceSegment("ProjectMember", "project", segments[1]!);
-      assertResourceSegment("ProjectMember", "user", segments[3]!);
+      assertResourceSegment("ProjectMember", "member", segments[3]!);
       return {
         project: segments[1]!,
-        user: segments[3]!,
+        member: segments[3]!,
       };
     }
     throw new ResourceNameError(`invalid ProjectMember resource name ${value}`);
@@ -94,12 +94,13 @@ export const ProjectMemberName = {
 export const ProjectMemberFields = {
   name: "name",
   project: "project",
-  userId: "user_id",
-  role: "role",
+  actorType: "actor_type",
+  actorId: "actor_id",
+  roles: "roles",
   createTime: "create_time",
   updateTime: "update_time",
 } as const;
 
 export const ProjectMemberUpdateFields = {
-  role: "role",
+  roles: "roles",
 } as const;

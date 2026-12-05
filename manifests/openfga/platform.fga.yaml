@@ -37,6 +37,9 @@ tuples:
   - user: service:rm_reader
     relation: service_read_resourcemanager
     object: platform:default
+  - user: service:resourcemanager
+    relation: service_manage_clients
+    object: platform:default
 tests:
   - name: super_admin inherits operator and receives all human platform capabilities
     check:
@@ -144,6 +147,16 @@ tests:
           service_read_resourcemanager: true
           service_manage_tenants: false
           service_manage_users: false
+      - user: service:resourcemanager
+        object: platform:default
+        assertions:
+          service_manage_clients: true
+          service_manage_users: false
+          service_expunge_users: false
+          service_manage_idps: false
+          service_read_audit: false
+          service_manage_tenants: false
+          manage_clients: false
       - user: service:unregistered
         object: platform:default
         assertions:

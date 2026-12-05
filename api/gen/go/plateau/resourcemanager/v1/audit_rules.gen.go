@@ -95,6 +95,46 @@ var _auditRules = map[string]*v1.AuditRule{
 		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
 		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
 	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/CreateServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DeleteServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DeleteServiceAccountKey": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DisableServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/EnableServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/GetServiceAccount": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/GetServiceAccountKey": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/IssueServiceAccountKey": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/ListServiceAccountKeys": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/ListServiceAccounts": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/UpdateServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
 }
 
 // AuditRules returns the audit rules declared via Plateau Audit annotations.

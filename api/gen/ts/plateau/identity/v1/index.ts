@@ -1366,6 +1366,11 @@ export type TokenEndpointAuthMethod =
   | 'TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST'
   | 'TOKEN_ENDPOINT_AUTH_METHOD_NONE'
   | 'TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED';
+// ClientActorType classifies the execution actor minted by client_credentials token exchanges.
+export type ClientActorType =
+  | 'CLIENT_ACTOR_TYPE_SERVICE'
+  | 'CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT'
+  | 'CLIENT_ACTOR_TYPE_UNSPECIFIED';
 // OAuthClientSecret exposes non-sensitive metadata for one client secret.
 export type OAuthClientSecret = {
   //
@@ -1390,6 +1395,9 @@ export type OAuthClientSecret = {
 
 // OAuthClient represents a registered OAuth 2.0 / OpenID Connect client application.
 export type OAuthClient = {
+  //
+  // Behaviors: OPTIONAL, IMMUTABLE
+  actorType?: ClientActorType;
   //
   // Behaviors: REQUIRED
   allowedGrantTypes?: string[];
@@ -1442,6 +1450,9 @@ export type OAuthClient = {
   // Behaviors: OUTPUT_ONLY
   status?: ClientStatus;
   //
+  // Behaviors: OPTIONAL, IMMUTABLE
+  subjectId?: string;
+  //
   // Behaviors: REQUIRED
   tokenEndpointAuthMethod?: TokenEndpointAuthMethod;
   //
@@ -1460,10 +1471,14 @@ export type RegisterOAuthClientRequest = {
   //
   // Behaviors: REQUIRED
   oauthClient?: OAuthClient;
-  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
+  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars, or `sa_<id>` for service accounts); auto-generated when omitted.
   //
   // Behaviors: OPTIONAL
   oauthClientId?: string;
+  // When true, skips generating an initial client secret so callers (e.g. ServiceAccount provisioning) can issue keys explicitly.
+  //
+  // Behaviors: OPTIONAL
+  skipInitialSecret?: boolean;
 };
 
 export type RegisterOAuthClientResponse = {

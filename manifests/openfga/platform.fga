@@ -2,6 +2,8 @@ module platform
 
 type user
 
+type service_account
+
 type service
 
 type platform

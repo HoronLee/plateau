@@ -66,6 +66,25 @@ func validHumanAccessClaims(userID, clientID string) *HumanClaims {
 	}
 }
 
+func validServiceAccountAccessClaims(saID, clientID string) *TenantClaims {
+	now := time.Now()
+	return &TenantClaims{
+		AccessClaims: AccessClaims{
+			RegisteredClaims: jwtlib.RegisteredClaims{
+				Issuer:    "issuer-a",
+				Audience:  jwtlib.ClaimStrings{"audience-a"},
+				Subject:   saID,
+				IssuedAt:  jwtlib.NewNumericDate(now),
+				ExpiresAt: jwtlib.NewNumericDate(now.Add(5 * time.Minute)),
+				ID:        "jti-sa-1",
+			},
+			ClientID:  clientID,
+			TokenUse:  "access",
+			ActorType: security.ActorTypeServiceAccount,
+		},
+	}
+}
+
 func signAnyClaims(t *testing.T, claims jwtlib.Claims, signer interface {
 	Sign(jwtlib.Claims) (string, error)
 }) string {
@@ -142,6 +161,29 @@ func TestAuthenticateForServiceAndHumanClaimsAndCrossRejection(t *testing.T) {
 	emptySubHum := validHumanAccessClaims("", "web-app")
 	if _, err := AuthenticateFor[HumanClaims](ctx, authenticator, "Bearer "+signAnyClaims(t, emptySubHum, signer)); !errors.Is(err, ErrInvalidToken) {
 		t.Fatalf("empty human sub err = %v, want ErrInvalidToken", err)
+	}
+
+	// TenantClaims accepts both human and service_account tokens, while strictly rejecting internal service tokens and ID tokens.
+	saToken := signAnyClaims(t, validServiceAccountAccessClaims("sa-01", "sa_sa-01"), signer)
+	gotTenantHum, err := AuthenticateFor[TenantClaims](ctx, authenticator, "Bearer "+humToken)
+	if err != nil || gotTenantHum != (security.Actor{Type: security.ActorTypeHuman, ID: "user-42"}) {
+		t.Fatalf("AuthenticateFor[TenantClaims] human = %+v, err = %v", gotTenantHum, err)
+	}
+	gotTenantSA, err := AuthenticateFor[TenantClaims](ctx, authenticator, "Bearer "+saToken)
+	if err != nil || gotTenantSA != (security.Actor{Type: security.ActorTypeServiceAccount, ID: "sa-01"}) {
+		t.Fatalf("AuthenticateFor[TenantClaims] service_account = %+v, err = %v", gotTenantSA, err)
+	}
+	if _, err := AuthenticateFor[TenantClaims](ctx, authenticator, "Bearer "+svcToken); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("expected internal service token to be rejected by TenantClaims, got %v", err)
+	}
+	if _, err := AuthenticateFor[TenantClaims](ctx, authenticator, "Bearer "+idToken); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("expected ID token to be rejected by TenantClaims, got %v", err)
+	}
+	if _, err := AuthenticateFor[HumanClaims](ctx, authenticator, "Bearer "+saToken); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("expected service_account token to be rejected by HumanClaims, got %v", err)
+	}
+	if _, err := AuthenticateFor[ServiceClaims](ctx, authenticator, "Bearer "+saToken); !errors.Is(err, ErrInvalidToken) {
+		t.Fatalf("expected service_account token to be rejected by ServiceClaims, got %v", err)
 	}
 }
 

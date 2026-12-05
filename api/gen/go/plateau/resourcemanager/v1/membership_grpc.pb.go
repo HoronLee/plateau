@@ -46,9 +46,9 @@ type MembershipServiceClient interface {
 	RemoveOrganizationMember(ctx context.Context, in *RemoveOrganizationMemberRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
 	// ListProjectMembers returns direct members of a project.
 	ListProjectMembers(ctx context.Context, in *ListProjectMembersRequest, opts ...grpc.CallOption) (*ListProjectMembersResponse, error)
-	// AddProjectMember binds an existing organization member to a project with a predefined role.
+	// AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
 	AddProjectMember(ctx context.Context, in *AddProjectMemberRequest, opts ...grpc.CallOption) (*ProjectMember, error)
-	// UpdateProjectMember changes an existing project member's role.
+	// UpdateProjectMember replaces an existing project member's assigned roles.
 	UpdateProjectMember(ctx context.Context, in *UpdateProjectMemberRequest, opts ...grpc.CallOption) (*ProjectMember, error)
 	// RemoveProjectMember removes a direct member binding from a project.
 	RemoveProjectMember(ctx context.Context, in *RemoveProjectMemberRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
@@ -158,9 +158,9 @@ type MembershipServiceServer interface {
 	RemoveOrganizationMember(context.Context, *RemoveOrganizationMemberRequest) (*emptypb.Empty, error)
 	// ListProjectMembers returns direct members of a project.
 	ListProjectMembers(context.Context, *ListProjectMembersRequest) (*ListProjectMembersResponse, error)
-	// AddProjectMember binds an existing organization member to a project with a predefined role.
+	// AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
 	AddProjectMember(context.Context, *AddProjectMemberRequest) (*ProjectMember, error)
-	// UpdateProjectMember changes an existing project member's role.
+	// UpdateProjectMember replaces an existing project member's assigned roles.
 	UpdateProjectMember(context.Context, *UpdateProjectMemberRequest) (*ProjectMember, error)
 	// RemoveProjectMember removes a direct member binding from a project.
 	RemoveProjectMember(context.Context, *RemoveProjectMemberRequest) (*emptypb.Empty, error)

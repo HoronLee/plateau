@@ -78,6 +78,39 @@ var _authzRules = map[string]*v1.AuthzRule{
 	"/plateau.resourcemanager.v1.ProjectService/UpdateProject": {
 		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/CreateServiceAccount": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DeleteServiceAccount": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DeleteServiceAccountKey": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DisableServiceAccount": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/EnableServiceAccount": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/GetServiceAccount": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/GetServiceAccountKey": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/IssueServiceAccountKey": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/ListServiceAccountKeys": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/ListServiceAccounts": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/UpdateServiceAccount": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
 }
 
 // AuthzRules returns a copy of the authorization rules for this package.

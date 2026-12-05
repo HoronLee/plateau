@@ -30,7 +30,7 @@ const OperationMembershipServiceUpdateProjectMember = "/plateau.resourcemanager.
 type MembershipServiceHTTPServer interface {
 	// AddOrganizationMember AddOrganizationMember binds a user to a team organization with a predefined role.
 	AddOrganizationMember(context.Context, *AddOrganizationMemberRequest) (*OrganizationMember, error)
-	// AddProjectMember AddProjectMember binds an existing organization member to a project with a predefined role.
+	// AddProjectMember AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
 	AddProjectMember(context.Context, *AddProjectMemberRequest) (*ProjectMember, error)
 	// ListOrganizationMembers ListOrganizationMembers returns direct members of an organization.
 	ListOrganizationMembers(context.Context, *ListOrganizationMembersRequest) (*ListOrganizationMembersResponse, error)
@@ -42,7 +42,7 @@ type MembershipServiceHTTPServer interface {
 	RemoveProjectMember(context.Context, *RemoveProjectMemberRequest) (*emptypb.Empty, error)
 	// UpdateOrganizationMember UpdateOrganizationMember changes an existing organization member's role while protecting the last owner.
 	UpdateOrganizationMember(context.Context, *UpdateOrganizationMemberRequest) (*OrganizationMember, error)
-	// UpdateProjectMember UpdateProjectMember changes an existing project member's role.
+	// UpdateProjectMember UpdateProjectMember replaces an existing project member's assigned roles.
 	UpdateProjectMember(context.Context, *UpdateProjectMemberRequest) (*ProjectMember, error)
 }
 
@@ -249,7 +249,7 @@ func _MembershipService_RemoveProjectMember0_HTTP_Handler(srv MembershipServiceH
 type MembershipServiceHTTPClient interface {
 	// AddOrganizationMember AddOrganizationMember binds a user to a team organization with a predefined role.
 	AddOrganizationMember(ctx context.Context, req *AddOrganizationMemberRequest, opts ...http.CallOption) (rsp *OrganizationMember, err error)
-	// AddProjectMember AddProjectMember binds an existing organization member to a project with a predefined role.
+	// AddProjectMember AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
 	AddProjectMember(ctx context.Context, req *AddProjectMemberRequest, opts ...http.CallOption) (rsp *ProjectMember, err error)
 	// ListOrganizationMembers ListOrganizationMembers returns direct members of an organization.
 	ListOrganizationMembers(ctx context.Context, req *ListOrganizationMembersRequest, opts ...http.CallOption) (rsp *ListOrganizationMembersResponse, err error)
@@ -261,7 +261,7 @@ type MembershipServiceHTTPClient interface {
 	RemoveProjectMember(ctx context.Context, req *RemoveProjectMemberRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	// UpdateOrganizationMember UpdateOrganizationMember changes an existing organization member's role while protecting the last owner.
 	UpdateOrganizationMember(ctx context.Context, req *UpdateOrganizationMemberRequest, opts ...http.CallOption) (rsp *OrganizationMember, err error)
-	// UpdateProjectMember UpdateProjectMember changes an existing project member's role.
+	// UpdateProjectMember UpdateProjectMember replaces an existing project member's assigned roles.
 	UpdateProjectMember(ctx context.Context, req *UpdateProjectMemberRequest, opts ...http.CallOption) (rsp *ProjectMember, err error)
 }
 
@@ -291,7 +291,7 @@ func (c *MembershipServiceHTTPClientImpl) AddOrganizationMember(ctx context.Cont
 	return &out, nil
 }
 
-// AddProjectMember AddProjectMember binds an existing organization member to a project with a predefined role.
+// AddProjectMember AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
 func (c *MembershipServiceHTTPClientImpl) AddProjectMember(ctx context.Context, in *AddProjectMemberRequest, opts ...http.CallOption) (*ProjectMember, error) {
 	var out ProjectMember
 	pattern := "/v1/resourcemanager/{parent=projects/*}/members"
@@ -395,7 +395,7 @@ func (c *MembershipServiceHTTPClientImpl) UpdateOrganizationMember(ctx context.C
 	return &out, nil
 }
 
-// UpdateProjectMember UpdateProjectMember changes an existing project member's role.
+// UpdateProjectMember UpdateProjectMember replaces an existing project member's assigned roles.
 func (c *MembershipServiceHTTPClientImpl) UpdateProjectMember(ctx context.Context, in *UpdateProjectMemberRequest, opts ...http.CallOption) (*ProjectMember, error) {
 	var out ProjectMember
 	pattern := "/v1/resourcemanager/{project_member.name=projects/*/members/*}"

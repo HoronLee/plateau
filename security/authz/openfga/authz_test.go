@@ -329,6 +329,10 @@ func TestDefaultSubjectAndNewDefault(t *testing.T) {
 	if err != nil || got != "user:user-1" {
 		t.Fatalf("DefaultSubject(human) = %q, %v", got, err)
 	}
+	got, err = DefaultSubject(security.Actor{Type: security.ActorTypeServiceAccount, ID: "sa-1"})
+	if err != nil || got != "service_account:sa-1" {
+		t.Fatalf("DefaultSubject(service_account) = %q, %v", got, err)
+	}
 	got, err = DefaultSubject(security.Actor{Type: security.ActorTypeService, ID: "admin"})
 	if err != nil || got != "service:admin" {
 		t.Fatalf("DefaultSubject(service) = %q, %v", got, err)
@@ -337,6 +341,7 @@ func TestDefaultSubjectAndNewDefault(t *testing.T) {
 		{},
 		{Type: security.ActorTypeAnonymous},
 		{Type: security.ActorTypeHuman},
+		{Type: security.ActorTypeServiceAccount},
 		{Type: security.ActorTypeService},
 	} {
 		if got, err := DefaultSubject(actor); err == nil || got != "" {

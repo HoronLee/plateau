@@ -291,12 +291,12 @@ func (m *ProjectMember) validate(all bool) error {
 		}
 	}
 
-	if m.UserId != nil {
-		// no validation rules for UserId
+	if m.ActorType != nil {
+		// no validation rules for ActorType
 	}
 
-	if m.Role != nil {
-		// no validation rules for Role
+	if m.ActorId != nil {
+		// no validation rules for ActorId
 	}
 
 	if len(errors) > 0 {

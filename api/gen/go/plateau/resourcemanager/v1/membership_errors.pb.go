@@ -142,3 +142,27 @@ func IsMembershipErrorReasonDownstreamUnavailable(err error) bool {
 func ErrorMembershipErrorReasonDownstreamUnavailable(format string, args ...any) *errors.Error {
 	return errors.New(503, MembershipErrorReason_MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE.String(), fmt.Sprintf(format, args...))
 }
+
+func IsMembershipErrorReasonServiceAccountNotFound(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == MembershipErrorReason_MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND.String() && e.Code == 404
+}
+
+func ErrorMembershipErrorReasonServiceAccountNotFound(format string, args ...any) *errors.Error {
+	return errors.New(404, MembershipErrorReason_MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND.String(), fmt.Sprintf(format, args...))
+}
+
+func IsMembershipErrorReasonCrossOrganizationServiceAccount(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == MembershipErrorReason_MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT.String() && e.Code == 409
+}
+
+func ErrorMembershipErrorReasonCrossOrganizationServiceAccount(format string, args ...any) *errors.Error {
+	return errors.New(409, MembershipErrorReason_MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT.String(), fmt.Sprintf(format, args...))
+}

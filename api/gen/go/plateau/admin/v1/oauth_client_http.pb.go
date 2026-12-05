@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-http v3.0.0
 // - protoc             (unknown)
-// source: plateau/admin/v1/client.proto
+// source: plateau/admin/v1/oauth_client.proto
 
 package adminv1
 

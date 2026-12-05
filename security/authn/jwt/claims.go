@@ -90,3 +90,37 @@ func (c *HumanClaims) Actor() (security.Actor, error) {
 	}
 	return security.Actor{Type: security.ActorTypeHuman, ID: c.Subject}, nil
 }
+
+// TenantClaims represents an access token presented to public cloud control-plane APIs,
+// accepting either a human user (`actor_type=human`) or a project-scoped service account
+// (`actor_type=service_account`) while rejecting internal platform `service` tokens.
+type TenantClaims struct {
+	AccessClaims
+}
+
+// Validate enforces tenant access token invariants on top of AccessClaims.
+func (c *TenantClaims) Validate() error {
+	if c == nil {
+		return fmt.Errorf("jwt authn: tenant claims are nil")
+	}
+	if err := c.AccessClaims.Validate(); err != nil {
+		return err
+	}
+	if c.Subject == "" {
+		return fmt.Errorf("jwt authn: tenant access token requires non-empty sub")
+	}
+	switch c.ActorType {
+	case security.ActorTypeHuman, security.ActorTypeServiceAccount:
+		return nil
+	default:
+		return fmt.Errorf("jwt authn: tenant access token requires actor_type=human or service_account, got %q", c.ActorType)
+	}
+}
+
+// Actor maps verified TenantClaims to a human or service_account Actor.
+func (c *TenantClaims) Actor() (security.Actor, error) {
+	if err := c.Validate(); err != nil {
+		return security.Actor{}, err
+	}
+	return security.Actor{Type: c.ActorType, ID: c.Subject}, nil
+}

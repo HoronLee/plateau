@@ -34,17 +34,19 @@ const (
 type MembershipErrorReason int32
 
 const (
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_UNSPECIFIED                     MembershipErrorReason = 0
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_NOT_FOUND                       MembershipErrorReason = 1
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_ORGANIZATION_NOT_FOUND          MembershipErrorReason = 2
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_PROJECT_NOT_FOUND               MembershipErrorReason = 3
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_ALREADY_EXISTS                  MembershipErrorReason = 4
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_ORGANIZATION_FROZEN             MembershipErrorReason = 5
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_PERSONAL_ORGANIZATION_IMMUTABLE MembershipErrorReason = 6
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_LAST_OWNER_PROTECTED            MembershipErrorReason = 7
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER         MembershipErrorReason = 8
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED           MembershipErrorReason = 9
-	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE          MembershipErrorReason = 10
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_UNSPECIFIED                        MembershipErrorReason = 0
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_NOT_FOUND                          MembershipErrorReason = 1
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_ORGANIZATION_NOT_FOUND             MembershipErrorReason = 2
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_PROJECT_NOT_FOUND                  MembershipErrorReason = 3
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_ALREADY_EXISTS                     MembershipErrorReason = 4
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_ORGANIZATION_FROZEN                MembershipErrorReason = 5
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_PERSONAL_ORGANIZATION_IMMUTABLE    MembershipErrorReason = 6
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_LAST_OWNER_PROTECTED               MembershipErrorReason = 7
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER            MembershipErrorReason = 8
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED              MembershipErrorReason = 9
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE             MembershipErrorReason = 10
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND          MembershipErrorReason = 11
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT MembershipErrorReason = 12
 )
 
 // Enum value maps for MembershipErrorReason.
@@ -61,19 +63,23 @@ var (
 		8:  "MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER",
 		9:  "MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED",
 		10: "MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE",
+		11: "MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND",
+		12: "MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT",
 	}
 	MembershipErrorReason_value = map[string]int32{
-		"MEMBERSHIP_ERROR_REASON_UNSPECIFIED":                     0,
-		"MEMBERSHIP_ERROR_REASON_NOT_FOUND":                       1,
-		"MEMBERSHIP_ERROR_REASON_ORGANIZATION_NOT_FOUND":          2,
-		"MEMBERSHIP_ERROR_REASON_PROJECT_NOT_FOUND":               3,
-		"MEMBERSHIP_ERROR_REASON_ALREADY_EXISTS":                  4,
-		"MEMBERSHIP_ERROR_REASON_ORGANIZATION_FROZEN":             5,
-		"MEMBERSHIP_ERROR_REASON_PERSONAL_ORGANIZATION_IMMUTABLE": 6,
-		"MEMBERSHIP_ERROR_REASON_LAST_OWNER_PROTECTED":            7,
-		"MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER":         8,
-		"MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED":           9,
-		"MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE":          10,
+		"MEMBERSHIP_ERROR_REASON_UNSPECIFIED":                        0,
+		"MEMBERSHIP_ERROR_REASON_NOT_FOUND":                          1,
+		"MEMBERSHIP_ERROR_REASON_ORGANIZATION_NOT_FOUND":             2,
+		"MEMBERSHIP_ERROR_REASON_PROJECT_NOT_FOUND":                  3,
+		"MEMBERSHIP_ERROR_REASON_ALREADY_EXISTS":                     4,
+		"MEMBERSHIP_ERROR_REASON_ORGANIZATION_FROZEN":                5,
+		"MEMBERSHIP_ERROR_REASON_PERSONAL_ORGANIZATION_IMMUTABLE":    6,
+		"MEMBERSHIP_ERROR_REASON_LAST_OWNER_PROTECTED":               7,
+		"MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER":            8,
+		"MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED":              9,
+		"MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE":             10,
+		"MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND":          11,
+		"MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT": 12,
 	}
 )
 
@@ -102,6 +108,56 @@ func (x MembershipErrorReason) Number() protoreflect.EnumNumber {
 // Deprecated: Use MembershipErrorReason.Descriptor instead.
 func (MembershipErrorReason) EnumDescriptor() ([]byte, []int) {
 	return file_plateau_resourcemanager_v1_membership_proto_rawDescGZIP(), []int{0}
+}
+
+// MemberActorType classifies the execution actor bound to a project membership.
+type MemberActorType int32
+
+const (
+	MemberActorType_MEMBER_ACTOR_TYPE_UNSPECIFIED     MemberActorType = 0
+	MemberActorType_MEMBER_ACTOR_TYPE_HUMAN           MemberActorType = 1
+	MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT MemberActorType = 2
+)
+
+// Enum value maps for MemberActorType.
+var (
+	MemberActorType_name = map[int32]string{
+		0: "MEMBER_ACTOR_TYPE_UNSPECIFIED",
+		1: "MEMBER_ACTOR_TYPE_HUMAN",
+		2: "MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT",
+	}
+	MemberActorType_value = map[string]int32{
+		"MEMBER_ACTOR_TYPE_UNSPECIFIED":     0,
+		"MEMBER_ACTOR_TYPE_HUMAN":           1,
+		"MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT": 2,
+	}
+)
+
+func (x MemberActorType) Enum() *MemberActorType {
+	p := new(MemberActorType)
+	*p = x
+	return p
+}
+
+func (x MemberActorType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (MemberActorType) Descriptor() protoreflect.EnumDescriptor {
+	return file_plateau_resourcemanager_v1_membership_proto_enumTypes[1].Descriptor()
+}
+
+func (MemberActorType) Type() protoreflect.EnumType {
+	return &file_plateau_resourcemanager_v1_membership_proto_enumTypes[1]
+}
+
+func (x MemberActorType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use MemberActorType.Descriptor instead.
+func (MemberActorType) EnumDescriptor() ([]byte, []int) {
+	return file_plateau_resourcemanager_v1_membership_proto_rawDescGZIP(), []int{1}
 }
 
 // OrganizationRole defines predefined organization-level roles.
@@ -141,11 +197,11 @@ func (x OrganizationRole) String() string {
 }
 
 func (OrganizationRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_plateau_resourcemanager_v1_membership_proto_enumTypes[1].Descriptor()
+	return file_plateau_resourcemanager_v1_membership_proto_enumTypes[2].Descriptor()
 }
 
 func (OrganizationRole) Type() protoreflect.EnumType {
-	return &file_plateau_resourcemanager_v1_membership_proto_enumTypes[1]
+	return &file_plateau_resourcemanager_v1_membership_proto_enumTypes[2]
 }
 
 func (x OrganizationRole) Number() protoreflect.EnumNumber {
@@ -154,7 +210,7 @@ func (x OrganizationRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use OrganizationRole.Descriptor instead.
 func (OrganizationRole) EnumDescriptor() ([]byte, []int) {
-	return file_plateau_resourcemanager_v1_membership_proto_rawDescGZIP(), []int{1}
+	return file_plateau_resourcemanager_v1_membership_proto_rawDescGZIP(), []int{2}
 }
 
 // ProjectRole defines predefined project-level roles.
@@ -194,11 +250,11 @@ func (x ProjectRole) String() string {
 }
 
 func (ProjectRole) Descriptor() protoreflect.EnumDescriptor {
-	return file_plateau_resourcemanager_v1_membership_proto_enumTypes[2].Descriptor()
+	return file_plateau_resourcemanager_v1_membership_proto_enumTypes[3].Descriptor()
 }
 
 func (ProjectRole) Type() protoreflect.EnumType {
-	return &file_plateau_resourcemanager_v1_membership_proto_enumTypes[2]
+	return &file_plateau_resourcemanager_v1_membership_proto_enumTypes[3]
 }
 
 func (x ProjectRole) Number() protoreflect.EnumNumber {
@@ -207,7 +263,7 @@ func (x ProjectRole) Number() protoreflect.EnumNumber {
 
 // Deprecated: Use ProjectRole.Descriptor instead.
 func (ProjectRole) EnumDescriptor() ([]byte, []int) {
-	return file_plateau_resourcemanager_v1_membership_proto_rawDescGZIP(), []int{2}
+	return file_plateau_resourcemanager_v1_membership_proto_rawDescGZIP(), []int{3}
 }
 
 // OrganizationMember represents a user's direct role within an organization.
@@ -295,15 +351,16 @@ func (x *OrganizationMember) GetUpdateTime() *timestamppb.Timestamp {
 	return nil
 }
 
-// ProjectMember represents a user's direct role within a project.
+// ProjectMember represents an actor's direct role bindings within a project.
 type ProjectMember struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	Project       string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
-	UserId        *string                `protobuf:"bytes,3,opt,name=user_id,json=userId,proto3,oneof" json:"user_id,omitempty"`
-	Role          *ProjectRole           `protobuf:"varint,4,opt,name=role,proto3,enum=plateau.resourcemanager.v1.ProjectRole,oneof" json:"role,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	ActorType     *MemberActorType       `protobuf:"varint,3,opt,name=actor_type,json=actorType,proto3,enum=plateau.resourcemanager.v1.MemberActorType,oneof" json:"actor_type,omitempty"`
+	ActorId       *string                `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3,oneof" json:"actor_id,omitempty"`
+	Roles         []ProjectRole          `protobuf:"varint,5,rep,packed,name=roles,proto3,enum=plateau.resourcemanager.v1.ProjectRole" json:"roles,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -352,18 +409,25 @@ func (x *ProjectMember) GetProject() string {
 	return ""
 }
 
-func (x *ProjectMember) GetUserId() string {
-	if x != nil && x.UserId != nil {
-		return *x.UserId
+func (x *ProjectMember) GetActorType() MemberActorType {
+	if x != nil && x.ActorType != nil {
+		return *x.ActorType
+	}
+	return MemberActorType_MEMBER_ACTOR_TYPE_UNSPECIFIED
+}
+
+func (x *ProjectMember) GetActorId() string {
+	if x != nil && x.ActorId != nil {
+		return *x.ActorId
 	}
 	return ""
 }
 
-func (x *ProjectMember) GetRole() ProjectRole {
-	if x != nil && x.Role != nil {
-		return *x.Role
+func (x *ProjectMember) GetRoles() []ProjectRole {
+	if x != nil {
+		return x.Roles
 	}
-	return ProjectRole_PROJECT_ROLE_UNSPECIFIED
+	return nil
 }
 
 func (x *ProjectMember) GetCreateTime() *timestamppb.Timestamp {
@@ -992,21 +1056,22 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	".resourcemanager.plateau.dev/OrganizationMember\x12+organizations/{organization}/members/{user}*\x13organizationMembers2\x12organizationMemberB\n" +
 	"\n" +
 	"\b_user_idB\a\n" +
-	"\x05_role\"\xf5\x03\n" +
+	"\x05_role\"\xef\x04\n" +
 	"\rProjectMember\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12F\n" +
 	"\aproject\x18\x02 \x01(\tB,\xe2A\x01\x03\xfaA%\n" +
-	"#resourcemanager.plateau.dev/ProjectR\aproject\x12#\n" +
-	"\auser_id\x18\x03 \x01(\tB\x05\xe2A\x02\x02\x05H\x00R\x06userId\x88\x01\x01\x12P\n" +
-	"\x04role\x18\x04 \x01(\x0e2'.plateau.resourcemanager.v1.ProjectRoleB\x0e\xe2A\x01\x02\xbaH\a\x82\x01\x04\x10\x01 \x00H\x01R\x04role\x88\x01\x01\x12A\n" +
-	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"createTime\x12A\n" +
-	"\vupdate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"updateTime:p\xeaAm\n" +
-	")resourcemanager.plateau.dev/ProjectMember\x12!projects/{project}/members/{user}*\x0eprojectMembers2\rprojectMemberB\n" +
+	"#resourcemanager.plateau.dev/ProjectR\aproject\x12`\n" +
 	"\n" +
-	"\b_user_idB\a\n" +
-	"\x05_role\"\xae\x02\n" +
+	"actor_type\x18\x03 \x01(\x0e2+.plateau.resourcemanager.v1.MemberActorTypeB\x0f\xe2A\x02\x02\x05\xbaH\a\x82\x01\x04\x10\x01 \x00H\x00R\tactorType\x88\x01\x01\x12,\n" +
+	"\bactor_id\x18\x04 \x01(\tB\f\xe2A\x02\x02\x05\xbaH\x04r\x02\x10\x01H\x01R\aactorId\x88\x01\x01\x12V\n" +
+	"\x05roles\x18\x05 \x03(\x0e2'.plateau.resourcemanager.v1.ProjectRoleB\x17\xe2A\x01\x02\xbaH\x10\x92\x01\r\b\x01\x18\x01\"\a\x82\x01\x04\x10\x01 \x00R\x05roles\x12A\n" +
+	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
+	"createTime\x12A\n" +
+	"\vupdate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
+	"updateTime:r\xeaAo\n" +
+	")resourcemanager.plateau.dev/ProjectMember\x12#projects/{project}/members/{member}*\x0eprojectMembers2\rprojectMemberB\r\n" +
+	"\v_actor_typeB\v\n" +
+	"\t_actor_id\"\xae\x02\n" +
 	"\x1eListOrganizationMembersRequest\x12P\n" +
 	"\x06parent\x18\x01 \x01(\tB8\xe2A\x01\x02\xfaA*\n" +
 	"(resourcemanager.plateau.dev/Organization\xbaH\x04r\x02\x10\x01R\x06parent\x12+\n" +
@@ -1062,7 +1127,7 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	"updateMask\"k\n" +
 	"\x1aRemoveProjectMemberRequest\x12M\n" +
 	"\x04name\x18\x01 \x01(\tB9\xe2A\x01\x02\xfaA+\n" +
-	")resourcemanager.plateau.dev/ProjectMember\xbaH\x04r\x02\x10\x01R\x04name*\xff\x04\n" +
+	")resourcemanager.plateau.dev/ProjectMember\xbaH\x04r\x02\x10\x01R\x04name*\x84\x06\n" +
 	"\x15MembershipErrorReason\x12'\n" +
 	"#MEMBERSHIP_ERROR_REASON_UNSPECIFIED\x10\x00\x12,\n" +
 	"!MEMBERSHIP_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x129\n" +
@@ -1075,7 +1140,13 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	"/MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER\x10\b\x1a\x05\xa8\xd4\x18\x99\x03\x128\n" +
 	"-MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED\x10\t\x1a\x05\xa8\xd4\x18\x93\x03\x129\n" +
 	".MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\n" +
-	"\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x03*\x8d\x01\n" +
+	"\x1a\x05\xa8\xd4\x18\xf7\x03\x12<\n" +
+	"1MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND\x10\v\x1a\x05\xa8\xd4\x18\x94\x03\x12E\n" +
+	":MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT\x10\f\x1a\x05\xa8\xd4\x18\x99\x03\x1a\x05\xa0\xd4\x18\xf4\x03*x\n" +
+	"\x0fMemberActorType\x12!\n" +
+	"\x1dMEMBER_ACTOR_TYPE_UNSPECIFIED\x10\x00\x12\x1b\n" +
+	"\x17MEMBER_ACTOR_TYPE_HUMAN\x10\x01\x12%\n" +
+	"!MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT\x10\x02*\x8d\x01\n" +
 	"\x10OrganizationRole\x12!\n" +
 	"\x1dORGANIZATION_ROLE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17ORGANIZATION_ROLE_OWNER\x10\x01\x12\x1b\n" +
@@ -1108,64 +1179,66 @@ func file_plateau_resourcemanager_v1_membership_proto_rawDescGZIP() []byte {
 	return file_plateau_resourcemanager_v1_membership_proto_rawDescData
 }
 
-var file_plateau_resourcemanager_v1_membership_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
+var file_plateau_resourcemanager_v1_membership_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
 var file_plateau_resourcemanager_v1_membership_proto_msgTypes = make([]protoimpl.MessageInfo, 12)
 var file_plateau_resourcemanager_v1_membership_proto_goTypes = []any{
 	(MembershipErrorReason)(0),              // 0: plateau.resourcemanager.v1.MembershipErrorReason
-	(OrganizationRole)(0),                   // 1: plateau.resourcemanager.v1.OrganizationRole
-	(ProjectRole)(0),                        // 2: plateau.resourcemanager.v1.ProjectRole
-	(*OrganizationMember)(nil),              // 3: plateau.resourcemanager.v1.OrganizationMember
-	(*ProjectMember)(nil),                   // 4: plateau.resourcemanager.v1.ProjectMember
-	(*ListOrganizationMembersRequest)(nil),  // 5: plateau.resourcemanager.v1.ListOrganizationMembersRequest
-	(*ListOrganizationMembersResponse)(nil), // 6: plateau.resourcemanager.v1.ListOrganizationMembersResponse
-	(*AddOrganizationMemberRequest)(nil),    // 7: plateau.resourcemanager.v1.AddOrganizationMemberRequest
-	(*UpdateOrganizationMemberRequest)(nil), // 8: plateau.resourcemanager.v1.UpdateOrganizationMemberRequest
-	(*RemoveOrganizationMemberRequest)(nil), // 9: plateau.resourcemanager.v1.RemoveOrganizationMemberRequest
-	(*ListProjectMembersRequest)(nil),       // 10: plateau.resourcemanager.v1.ListProjectMembersRequest
-	(*ListProjectMembersResponse)(nil),      // 11: plateau.resourcemanager.v1.ListProjectMembersResponse
-	(*AddProjectMemberRequest)(nil),         // 12: plateau.resourcemanager.v1.AddProjectMemberRequest
-	(*UpdateProjectMemberRequest)(nil),      // 13: plateau.resourcemanager.v1.UpdateProjectMemberRequest
-	(*RemoveProjectMemberRequest)(nil),      // 14: plateau.resourcemanager.v1.RemoveProjectMemberRequest
-	(*timestamppb.Timestamp)(nil),           // 15: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),           // 16: google.protobuf.FieldMask
-	(*emptypb.Empty)(nil),                   // 17: google.protobuf.Empty
+	(MemberActorType)(0),                    // 1: plateau.resourcemanager.v1.MemberActorType
+	(OrganizationRole)(0),                   // 2: plateau.resourcemanager.v1.OrganizationRole
+	(ProjectRole)(0),                        // 3: plateau.resourcemanager.v1.ProjectRole
+	(*OrganizationMember)(nil),              // 4: plateau.resourcemanager.v1.OrganizationMember
+	(*ProjectMember)(nil),                   // 5: plateau.resourcemanager.v1.ProjectMember
+	(*ListOrganizationMembersRequest)(nil),  // 6: plateau.resourcemanager.v1.ListOrganizationMembersRequest
+	(*ListOrganizationMembersResponse)(nil), // 7: plateau.resourcemanager.v1.ListOrganizationMembersResponse
+	(*AddOrganizationMemberRequest)(nil),    // 8: plateau.resourcemanager.v1.AddOrganizationMemberRequest
+	(*UpdateOrganizationMemberRequest)(nil), // 9: plateau.resourcemanager.v1.UpdateOrganizationMemberRequest
+	(*RemoveOrganizationMemberRequest)(nil), // 10: plateau.resourcemanager.v1.RemoveOrganizationMemberRequest
+	(*ListProjectMembersRequest)(nil),       // 11: plateau.resourcemanager.v1.ListProjectMembersRequest
+	(*ListProjectMembersResponse)(nil),      // 12: plateau.resourcemanager.v1.ListProjectMembersResponse
+	(*AddProjectMemberRequest)(nil),         // 13: plateau.resourcemanager.v1.AddProjectMemberRequest
+	(*UpdateProjectMemberRequest)(nil),      // 14: plateau.resourcemanager.v1.UpdateProjectMemberRequest
+	(*RemoveProjectMemberRequest)(nil),      // 15: plateau.resourcemanager.v1.RemoveProjectMemberRequest
+	(*timestamppb.Timestamp)(nil),           // 16: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),           // 17: google.protobuf.FieldMask
+	(*emptypb.Empty)(nil),                   // 18: google.protobuf.Empty
 }
 var file_plateau_resourcemanager_v1_membership_proto_depIdxs = []int32{
-	1,  // 0: plateau.resourcemanager.v1.OrganizationMember.role:type_name -> plateau.resourcemanager.v1.OrganizationRole
-	15, // 1: plateau.resourcemanager.v1.OrganizationMember.create_time:type_name -> google.protobuf.Timestamp
-	15, // 2: plateau.resourcemanager.v1.OrganizationMember.update_time:type_name -> google.protobuf.Timestamp
-	2,  // 3: plateau.resourcemanager.v1.ProjectMember.role:type_name -> plateau.resourcemanager.v1.ProjectRole
-	15, // 4: plateau.resourcemanager.v1.ProjectMember.create_time:type_name -> google.protobuf.Timestamp
-	15, // 5: plateau.resourcemanager.v1.ProjectMember.update_time:type_name -> google.protobuf.Timestamp
-	3,  // 6: plateau.resourcemanager.v1.ListOrganizationMembersResponse.organization_members:type_name -> plateau.resourcemanager.v1.OrganizationMember
-	3,  // 7: plateau.resourcemanager.v1.AddOrganizationMemberRequest.organization_member:type_name -> plateau.resourcemanager.v1.OrganizationMember
-	3,  // 8: plateau.resourcemanager.v1.UpdateOrganizationMemberRequest.organization_member:type_name -> plateau.resourcemanager.v1.OrganizationMember
-	16, // 9: plateau.resourcemanager.v1.UpdateOrganizationMemberRequest.update_mask:type_name -> google.protobuf.FieldMask
-	4,  // 10: plateau.resourcemanager.v1.ListProjectMembersResponse.project_members:type_name -> plateau.resourcemanager.v1.ProjectMember
-	4,  // 11: plateau.resourcemanager.v1.AddProjectMemberRequest.project_member:type_name -> plateau.resourcemanager.v1.ProjectMember
-	4,  // 12: plateau.resourcemanager.v1.UpdateProjectMemberRequest.project_member:type_name -> plateau.resourcemanager.v1.ProjectMember
-	16, // 13: plateau.resourcemanager.v1.UpdateProjectMemberRequest.update_mask:type_name -> google.protobuf.FieldMask
-	5,  // 14: plateau.resourcemanager.v1.MembershipService.ListOrganizationMembers:input_type -> plateau.resourcemanager.v1.ListOrganizationMembersRequest
-	7,  // 15: plateau.resourcemanager.v1.MembershipService.AddOrganizationMember:input_type -> plateau.resourcemanager.v1.AddOrganizationMemberRequest
-	8,  // 16: plateau.resourcemanager.v1.MembershipService.UpdateOrganizationMember:input_type -> plateau.resourcemanager.v1.UpdateOrganizationMemberRequest
-	9,  // 17: plateau.resourcemanager.v1.MembershipService.RemoveOrganizationMember:input_type -> plateau.resourcemanager.v1.RemoveOrganizationMemberRequest
-	10, // 18: plateau.resourcemanager.v1.MembershipService.ListProjectMembers:input_type -> plateau.resourcemanager.v1.ListProjectMembersRequest
-	12, // 19: plateau.resourcemanager.v1.MembershipService.AddProjectMember:input_type -> plateau.resourcemanager.v1.AddProjectMemberRequest
-	13, // 20: plateau.resourcemanager.v1.MembershipService.UpdateProjectMember:input_type -> plateau.resourcemanager.v1.UpdateProjectMemberRequest
-	14, // 21: plateau.resourcemanager.v1.MembershipService.RemoveProjectMember:input_type -> plateau.resourcemanager.v1.RemoveProjectMemberRequest
-	6,  // 22: plateau.resourcemanager.v1.MembershipService.ListOrganizationMembers:output_type -> plateau.resourcemanager.v1.ListOrganizationMembersResponse
-	3,  // 23: plateau.resourcemanager.v1.MembershipService.AddOrganizationMember:output_type -> plateau.resourcemanager.v1.OrganizationMember
-	3,  // 24: plateau.resourcemanager.v1.MembershipService.UpdateOrganizationMember:output_type -> plateau.resourcemanager.v1.OrganizationMember
-	17, // 25: plateau.resourcemanager.v1.MembershipService.RemoveOrganizationMember:output_type -> google.protobuf.Empty
-	11, // 26: plateau.resourcemanager.v1.MembershipService.ListProjectMembers:output_type -> plateau.resourcemanager.v1.ListProjectMembersResponse
-	4,  // 27: plateau.resourcemanager.v1.MembershipService.AddProjectMember:output_type -> plateau.resourcemanager.v1.ProjectMember
-	4,  // 28: plateau.resourcemanager.v1.MembershipService.UpdateProjectMember:output_type -> plateau.resourcemanager.v1.ProjectMember
-	17, // 29: plateau.resourcemanager.v1.MembershipService.RemoveProjectMember:output_type -> google.protobuf.Empty
-	22, // [22:30] is the sub-list for method output_type
-	14, // [14:22] is the sub-list for method input_type
-	14, // [14:14] is the sub-list for extension type_name
-	14, // [14:14] is the sub-list for extension extendee
-	0,  // [0:14] is the sub-list for field type_name
+	2,  // 0: plateau.resourcemanager.v1.OrganizationMember.role:type_name -> plateau.resourcemanager.v1.OrganizationRole
+	16, // 1: plateau.resourcemanager.v1.OrganizationMember.create_time:type_name -> google.protobuf.Timestamp
+	16, // 2: plateau.resourcemanager.v1.OrganizationMember.update_time:type_name -> google.protobuf.Timestamp
+	1,  // 3: plateau.resourcemanager.v1.ProjectMember.actor_type:type_name -> plateau.resourcemanager.v1.MemberActorType
+	3,  // 4: plateau.resourcemanager.v1.ProjectMember.roles:type_name -> plateau.resourcemanager.v1.ProjectRole
+	16, // 5: plateau.resourcemanager.v1.ProjectMember.create_time:type_name -> google.protobuf.Timestamp
+	16, // 6: plateau.resourcemanager.v1.ProjectMember.update_time:type_name -> google.protobuf.Timestamp
+	4,  // 7: plateau.resourcemanager.v1.ListOrganizationMembersResponse.organization_members:type_name -> plateau.resourcemanager.v1.OrganizationMember
+	4,  // 8: plateau.resourcemanager.v1.AddOrganizationMemberRequest.organization_member:type_name -> plateau.resourcemanager.v1.OrganizationMember
+	4,  // 9: plateau.resourcemanager.v1.UpdateOrganizationMemberRequest.organization_member:type_name -> plateau.resourcemanager.v1.OrganizationMember
+	17, // 10: plateau.resourcemanager.v1.UpdateOrganizationMemberRequest.update_mask:type_name -> google.protobuf.FieldMask
+	5,  // 11: plateau.resourcemanager.v1.ListProjectMembersResponse.project_members:type_name -> plateau.resourcemanager.v1.ProjectMember
+	5,  // 12: plateau.resourcemanager.v1.AddProjectMemberRequest.project_member:type_name -> plateau.resourcemanager.v1.ProjectMember
+	5,  // 13: plateau.resourcemanager.v1.UpdateProjectMemberRequest.project_member:type_name -> plateau.resourcemanager.v1.ProjectMember
+	17, // 14: plateau.resourcemanager.v1.UpdateProjectMemberRequest.update_mask:type_name -> google.protobuf.FieldMask
+	6,  // 15: plateau.resourcemanager.v1.MembershipService.ListOrganizationMembers:input_type -> plateau.resourcemanager.v1.ListOrganizationMembersRequest
+	8,  // 16: plateau.resourcemanager.v1.MembershipService.AddOrganizationMember:input_type -> plateau.resourcemanager.v1.AddOrganizationMemberRequest
+	9,  // 17: plateau.resourcemanager.v1.MembershipService.UpdateOrganizationMember:input_type -> plateau.resourcemanager.v1.UpdateOrganizationMemberRequest
+	10, // 18: plateau.resourcemanager.v1.MembershipService.RemoveOrganizationMember:input_type -> plateau.resourcemanager.v1.RemoveOrganizationMemberRequest
+	11, // 19: plateau.resourcemanager.v1.MembershipService.ListProjectMembers:input_type -> plateau.resourcemanager.v1.ListProjectMembersRequest
+	13, // 20: plateau.resourcemanager.v1.MembershipService.AddProjectMember:input_type -> plateau.resourcemanager.v1.AddProjectMemberRequest
+	14, // 21: plateau.resourcemanager.v1.MembershipService.UpdateProjectMember:input_type -> plateau.resourcemanager.v1.UpdateProjectMemberRequest
+	15, // 22: plateau.resourcemanager.v1.MembershipService.RemoveProjectMember:input_type -> plateau.resourcemanager.v1.RemoveProjectMemberRequest
+	7,  // 23: plateau.resourcemanager.v1.MembershipService.ListOrganizationMembers:output_type -> plateau.resourcemanager.v1.ListOrganizationMembersResponse
+	4,  // 24: plateau.resourcemanager.v1.MembershipService.AddOrganizationMember:output_type -> plateau.resourcemanager.v1.OrganizationMember
+	4,  // 25: plateau.resourcemanager.v1.MembershipService.UpdateOrganizationMember:output_type -> plateau.resourcemanager.v1.OrganizationMember
+	18, // 26: plateau.resourcemanager.v1.MembershipService.RemoveOrganizationMember:output_type -> google.protobuf.Empty
+	12, // 27: plateau.resourcemanager.v1.MembershipService.ListProjectMembers:output_type -> plateau.resourcemanager.v1.ListProjectMembersResponse
+	5,  // 28: plateau.resourcemanager.v1.MembershipService.AddProjectMember:output_type -> plateau.resourcemanager.v1.ProjectMember
+	5,  // 29: plateau.resourcemanager.v1.MembershipService.UpdateProjectMember:output_type -> plateau.resourcemanager.v1.ProjectMember
+	18, // 30: plateau.resourcemanager.v1.MembershipService.RemoveProjectMember:output_type -> google.protobuf.Empty
+	23, // [23:31] is the sub-list for method output_type
+	15, // [15:23] is the sub-list for method input_type
+	15, // [15:15] is the sub-list for extension type_name
+	15, // [15:15] is the sub-list for extension extendee
+	0,  // [0:15] is the sub-list for field type_name
 }
 
 func init() { file_plateau_resourcemanager_v1_membership_proto_init() }
@@ -1182,7 +1255,7 @@ func file_plateau_resourcemanager_v1_membership_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_resourcemanager_v1_membership_proto_rawDesc), len(file_plateau_resourcemanager_v1_membership_proto_rawDesc)),
-			NumEnums:      3,
+			NumEnums:      4,
 			NumMessages:   12,
 			NumExtensions: 0,
 			NumServices:   1,

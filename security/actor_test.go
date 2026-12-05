@@ -12,9 +12,11 @@ func TestActorValid(t *testing.T) {
 		valid bool
 	}{
 		{name: "human", actor: Actor{Type: ActorTypeHuman, ID: "user-1"}, valid: true},
+		{name: "service account", actor: Actor{Type: ActorTypeServiceAccount, ID: "sa-1"}, valid: true},
 		{name: "service", actor: Actor{Type: ActorTypeService, ID: "worker-1"}, valid: true},
 		{name: "anonymous", actor: Actor{Type: ActorTypeAnonymous}, valid: true},
 		{name: "human empty id", actor: Actor{Type: ActorTypeHuman}, valid: false},
+		{name: "service account empty id", actor: Actor{Type: ActorTypeServiceAccount}, valid: false},
 		{name: "service empty id", actor: Actor{Type: ActorTypeService}, valid: false},
 		{name: "anonymous id", actor: Actor{Type: ActorTypeAnonymous, ID: "unexpected"}, valid: false},
 		{name: "unknown", actor: Actor{Type: ActorType("system"), ID: "system-1"}, valid: false},

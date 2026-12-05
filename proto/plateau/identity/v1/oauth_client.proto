@@ -124,6 +124,13 @@ enum TokenEndpointAuthMethod {
   TOKEN_ENDPOINT_AUTH_METHOD_NONE = 3;
 }
 
+// ClientActorType classifies the execution actor minted by client_credentials token exchanges.
+enum ClientActorType {
+  CLIENT_ACTOR_TYPE_UNSPECIFIED = 0;
+  CLIENT_ACTOR_TYPE_SERVICE = 1;
+  CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT = 2;
+}
+
 // OAuthClientSecret exposes non-sensitive metadata for one client secret.
 message OAuthClientSecret {
   string secret_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -166,18 +173,28 @@ message OAuthClient {
   google.protobuf.Timestamp create_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
   string etag = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional ClientActorType actor_type = 21 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = IMMUTABLE
+  ];
+  optional string subject_id = 22 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = IMMUTABLE
+  ];
 }
 
 message RegisterOAuthClientRequest {
   OAuthClient oauth_client = 1 [(google.api.field_behavior) = REQUIRED];
-  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
+  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars, or `sa_<id>` for service accounts); auto-generated when omitted.
   string oauth_client_id = 2 [
     (google.api.field_behavior) = OPTIONAL,
-    (buf.validate.field).string.pattern = "^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$",
+    (buf.validate.field).string.pattern = "^(sa_[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)$",
     (buf.validate.field).ignore = IGNORE_IF_ZERO_VALUE
   ];
   // Optional display label for the initial secret when creating a confidential client.
   string initial_secret_name = 3 [(google.api.field_behavior) = OPTIONAL];
+  // When true, skips generating an initial client secret so callers (e.g. ServiceAccount provisioning) can issue keys explicitly.
+  bool skip_initial_secret = 4 [(google.api.field_behavior) = OPTIONAL];
 }
 
 message RegisterOAuthClientResponse {

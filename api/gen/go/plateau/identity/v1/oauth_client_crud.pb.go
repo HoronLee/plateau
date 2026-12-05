@@ -69,6 +69,8 @@ var OAuthClientFields = struct {
 	CreateTime              OAuthClientFieldPath
 	UpdateTime              OAuthClientFieldPath
 	Etag                    OAuthClientFieldPath
+	ActorType               OAuthClientFieldPath
+	SubjectId               OAuthClientFieldPath
 }{
 	Name:                    OAuthClientFieldPath{path: "name"},
 	ClientId:                OAuthClientFieldPath{path: "client_id"},
@@ -90,6 +92,8 @@ var OAuthClientFields = struct {
 	CreateTime:              OAuthClientFieldPath{path: "create_time"},
 	UpdateTime:              OAuthClientFieldPath{path: "update_time"},
 	Etag:                    OAuthClientFieldPath{path: "etag"},
+	ActorType:               OAuthClientFieldPath{path: "actor_type"},
+	SubjectId:               OAuthClientFieldPath{path: "subject_id"},
 }
 
 // OAuthClientUpdateFields contains every mutable client-writable resource field path.

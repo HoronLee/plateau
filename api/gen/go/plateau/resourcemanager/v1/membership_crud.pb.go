@@ -172,37 +172,39 @@ func resolveProjectMemberFieldPath(path string) protoreflect.FieldDescriptor {
 var ProjectMemberFields = struct {
 	Name       ProjectMemberFieldPath
 	Project    ProjectMemberFieldPath
-	UserId     ProjectMemberFieldPath
-	Role       ProjectMemberFieldPath
+	ActorType  ProjectMemberFieldPath
+	ActorId    ProjectMemberFieldPath
+	Roles      ProjectMemberFieldPath
 	CreateTime ProjectMemberFieldPath
 	UpdateTime ProjectMemberFieldPath
 }{
 	Name:       ProjectMemberFieldPath{path: "name"},
 	Project:    ProjectMemberFieldPath{path: "project"},
-	UserId:     ProjectMemberFieldPath{path: "user_id"},
-	Role:       ProjectMemberFieldPath{path: "role"},
+	ActorType:  ProjectMemberFieldPath{path: "actor_type"},
+	ActorId:    ProjectMemberFieldPath{path: "actor_id"},
+	Roles:      ProjectMemberFieldPath{path: "roles"},
 	CreateTime: ProjectMemberFieldPath{path: "create_time"},
 	UpdateTime: ProjectMemberFieldPath{path: "update_time"},
 }
 
 // ProjectMemberUpdateFields contains every mutable client-writable resource field path.
 var ProjectMemberUpdateFields = struct {
-	Role ProjectMemberFieldPath
+	Roles ProjectMemberFieldPath
 }{
-	Role: ProjectMemberFieldPath{path: "role"},
+	Roles: ProjectMemberFieldPath{path: "roles"},
 }
 
 // ProjectMemberName is the typed parts value for a canonical ProjectMember resource name.
 type ProjectMemberName struct {
 	Project string
-	User    string
+	Member  string
 }
 
-// NewProjectMemberName constructs the parts for pattern "projects/{project}/members/{user}".
-func NewProjectMemberName(project string, user string) ProjectMemberName {
+// NewProjectMemberName constructs the parts for pattern "projects/{project}/members/{member}".
+func NewProjectMemberName(project string, member string) ProjectMemberName {
 	return ProjectMemberName{
 		Project: project,
-		User:    user,
+		Member:  member,
 	}
 }
 
@@ -213,7 +215,7 @@ func ParseProjectMemberName(value string) (ProjectMemberName, error) {
 		if parts[0] == "projects" && parts[2] == "members" {
 			candidate := ProjectMemberName{
 				Project: parts[1],
-				User:    parts[3],
+				Member:  parts[3],
 			}
 			if err := candidate.Validate(); err == nil {
 				return candidate, nil
@@ -228,8 +230,8 @@ func (name ProjectMemberName) Validate() error {
 	if name.Project == "" || strings.Contains(name.Project, "/") {
 		return v1.ErrorCrudErrorReasonInvalidResourceName("ProjectMember resource name variable project must be non-empty and contain no slash")
 	}
-	if name.User == "" || strings.Contains(name.User, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("ProjectMember resource name variable user must be non-empty and contain no slash")
+	if name.Member == "" || strings.Contains(name.Member, "/") {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("ProjectMember resource name variable member must be non-empty and contain no slash")
 	}
 	return nil
 }
@@ -239,7 +241,7 @@ func (name ProjectMemberName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"projects", name.Project, "members", name.User}, "/"), nil
+	return strings.Join([]string{"projects", name.Project, "members", name.Member}, "/"), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.

@@ -2,7 +2,7 @@
 // versions:
 // - protoc-gen-go-grpc v1.6.2
 // - protoc             (unknown)
-// source: plateau/admin/v1/client.proto
+// source: plateau/admin/v1/oauth_client.proto
 
 package adminv1
 
@@ -445,5 +445,5 @@ var OAuthClientService_ServiceDesc = grpc.ServiceDesc{
 		},
 	},
 	Streams:  []grpc.StreamDesc{},
-	Metadata: "plateau/admin/v1/client.proto",
+	Metadata: "plateau/admin/v1/oauth_client.proto",
 }

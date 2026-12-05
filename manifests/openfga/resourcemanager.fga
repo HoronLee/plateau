@@ -19,9 +19,9 @@ type organization
 type project
   relations
     define organization: [organization]
-    define admin: [user] or admin from organization
-    define editor: [user] or admin
-    define viewer: [user] or editor
+    define admin: [user, service_account] or admin from organization
+    define editor: [user, service_account] or admin
+    define viewer: [user, service_account] or editor
 
     define can_view: viewer
     define can_inspect: viewer or platform_viewer from organization

@@ -305,6 +305,56 @@ func (TokenEndpointAuthMethod) EnumDescriptor() ([]byte, []int) {
 	return file_plateau_identity_v1_oauth_client_proto_rawDescGZIP(), []int{4}
 }
 
+// ClientActorType classifies the execution actor minted by client_credentials token exchanges.
+type ClientActorType int32
+
+const (
+	ClientActorType_CLIENT_ACTOR_TYPE_UNSPECIFIED     ClientActorType = 0
+	ClientActorType_CLIENT_ACTOR_TYPE_SERVICE         ClientActorType = 1
+	ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT ClientActorType = 2
+)
+
+// Enum value maps for ClientActorType.
+var (
+	ClientActorType_name = map[int32]string{
+		0: "CLIENT_ACTOR_TYPE_UNSPECIFIED",
+		1: "CLIENT_ACTOR_TYPE_SERVICE",
+		2: "CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT",
+	}
+	ClientActorType_value = map[string]int32{
+		"CLIENT_ACTOR_TYPE_UNSPECIFIED":     0,
+		"CLIENT_ACTOR_TYPE_SERVICE":         1,
+		"CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT": 2,
+	}
+)
+
+func (x ClientActorType) Enum() *ClientActorType {
+	p := new(ClientActorType)
+	*p = x
+	return p
+}
+
+func (x ClientActorType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ClientActorType) Descriptor() protoreflect.EnumDescriptor {
+	return file_plateau_identity_v1_oauth_client_proto_enumTypes[5].Descriptor()
+}
+
+func (ClientActorType) Type() protoreflect.EnumType {
+	return &file_plateau_identity_v1_oauth_client_proto_enumTypes[5]
+}
+
+func (x ClientActorType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ClientActorType.Descriptor instead.
+func (ClientActorType) EnumDescriptor() ([]byte, []int) {
+	return file_plateau_identity_v1_oauth_client_proto_rawDescGZIP(), []int{5}
+}
+
 // OAuthClientSecret exposes non-sensitive metadata for one client secret.
 type OAuthClientSecret struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -413,6 +463,8 @@ type OAuthClient struct {
 	CreateTime              *timestamppb.Timestamp   `protobuf:"bytes,18,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	UpdateTime              *timestamppb.Timestamp   `protobuf:"bytes,19,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	Etag                    string                   `protobuf:"bytes,20,opt,name=etag,proto3" json:"etag,omitempty"`
+	ActorType               *ClientActorType         `protobuf:"varint,21,opt,name=actor_type,json=actorType,proto3,enum=plateau.identity.v1.ClientActorType,oneof" json:"actor_type,omitempty"`
+	SubjectId               *string                  `protobuf:"bytes,22,opt,name=subject_id,json=subjectId,proto3,oneof" json:"subject_id,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -587,13 +639,29 @@ func (x *OAuthClient) GetEtag() string {
 	return ""
 }
 
+func (x *OAuthClient) GetActorType() ClientActorType {
+	if x != nil && x.ActorType != nil {
+		return *x.ActorType
+	}
+	return ClientActorType_CLIENT_ACTOR_TYPE_UNSPECIFIED
+}
+
+func (x *OAuthClient) GetSubjectId() string {
+	if x != nil && x.SubjectId != nil {
+		return *x.SubjectId
+	}
+	return ""
+}
+
 type RegisterOAuthClientRequest struct {
 	state       protoimpl.MessageState `protogen:"open.v1"`
 	OauthClient *OAuthClient           `protobuf:"bytes,1,opt,name=oauth_client,json=oauthClient,proto3" json:"oauth_client,omitempty"`
-	// Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
+	// Optional readable slug (1-63 lowercase alphanumeric or hyphen chars, or `sa_<id>` for service accounts); auto-generated when omitted.
 	OauthClientId string `protobuf:"bytes,2,opt,name=oauth_client_id,json=oauthClientId,proto3" json:"oauth_client_id,omitempty"`
 	// Optional display label for the initial secret when creating a confidential client.
 	InitialSecretName string `protobuf:"bytes,3,opt,name=initial_secret_name,json=initialSecretName,proto3" json:"initial_secret_name,omitempty"`
+	// When true, skips generating an initial client secret so callers (e.g. ServiceAccount provisioning) can issue keys explicitly.
+	SkipInitialSecret bool `protobuf:"varint,4,opt,name=skip_initial_secret,json=skipInitialSecret,proto3" json:"skip_initial_secret,omitempty"`
 	unknownFields     protoimpl.UnknownFields
 	sizeCache         protoimpl.SizeCache
 }
@@ -647,6 +715,13 @@ func (x *RegisterOAuthClientRequest) GetInitialSecretName() string {
 		return x.InitialSecretName
 	}
 	return ""
+}
+
+func (x *RegisterOAuthClientRequest) GetSkipInitialSecret() bool {
+	if x != nil {
+		return x.SkipInitialSecret
+	}
+	return false
 }
 
 type RegisterOAuthClientResponse struct {
@@ -1267,8 +1342,7 @@ const file_plateau_identity_v1_oauth_client_proto_rawDesc = "" +
 	"\fexpires_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\vexpiresTime\x12F\n" +
 	"\x0elast_used_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\flastUsedTime\x12A\n" +
 	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"createTime\"\xaa\n" +
-	"\n" +
+	"createTime\"\xc4\v\n" +
 	"\vOAuthClient\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12!\n" +
 	"\tclient_id\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\bclientId\x12?\n" +
@@ -1292,7 +1366,11 @@ const file_plateau_identity_v1_oauth_client_proto_rawDesc = "" +
 	"createTime\x12A\n" +
 	"\vupdate_time\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
 	"updateTime\x12\x18\n" +
-	"\x04etag\x18\x14 \x01(\tB\x04\xe2A\x01\x03R\x04etag:^\xeaA[\n" +
+	"\x04etag\x18\x14 \x01(\tB\x04\xe2A\x01\x03R\x04etag\x12O\n" +
+	"\n" +
+	"actor_type\x18\x15 \x01(\x0e2$.plateau.identity.v1.ClientActorTypeB\x05\xe2A\x02\x01\x05H\x06R\tactorType\x88\x01\x01\x12)\n" +
+	"\n" +
+	"subject_id\x18\x16 \x01(\tB\x05\xe2A\x02\x01\x05H\aR\tsubjectId\x88\x01\x01:^\xeaA[\n" +
 	" identity.plateau.dev/OAuthClient\x12\x1boauthClients/{oauth_client}*\fOAuthClients2\foauth_clientB\x0f\n" +
 	"\r_display_nameB\x0e\n" +
 	"\f_descriptionB\v\n" +
@@ -1300,11 +1378,14 @@ const file_plateau_identity_v1_oauth_client_proto_rawDesc = "" +
 	"\x11_application_typeB\x1d\n" +
 	"\x1b_token_endpoint_auth_methodB\n" +
 	"\n" +
-	"\b_trusted\"\xf9\x01\n" +
+	"\b_trustedB\r\n" +
+	"\v_actor_typeB\r\n" +
+	"\v_subject_id\"\xd3\x02\n" +
 	"\x1aRegisterOAuthClientRequest\x12I\n" +
-	"\foauth_client\x18\x01 \x01(\v2 .plateau.identity.v1.OAuthClientB\x04\xe2A\x01\x02R\voauthClient\x12Z\n" +
-	"\x0foauth_client_id\x18\x02 \x01(\tB2\xe2A\x01\x01\xbaH+\xd8\x01\x01r&2$^[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?$R\roauthClientId\x124\n" +
-	"\x13initial_secret_name\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x11initialSecretName\"\x84\x01\n" +
+	"\foauth_client\x18\x01 \x01(\v2 .plateau.identity.v1.OAuthClientB\x04\xe2A\x01\x02R\voauthClient\x12~\n" +
+	"\x0foauth_client_id\x18\x02 \x01(\tBV\xe2A\x01\x01\xbaHO\xd8\x01\x01rJ2H^(sa_[a-zA-Z0-9][a-zA-Z0-9_-]{0,59}|[a-z0-9]([a-z0-9-]{0,61}[a-z0-9])?)$R\roauthClientId\x124\n" +
+	"\x13initial_secret_name\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x11initialSecretName\x124\n" +
+	"\x13skip_initial_secret\x18\x04 \x01(\bB\x04\xe2A\x01\x01R\x11skipInitialSecret\"\x84\x01\n" +
 	"\x1bRegisterOAuthClientResponse\x128\n" +
 	"\x06client\x18\x01 \x01(\v2 .plateau.identity.v1.OAuthClientR\x06client\x12+\n" +
 	"\rclient_secret\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00R\fclientSecret\"V\n" +
@@ -1380,7 +1461,11 @@ const file_plateau_identity_v1_oauth_client_proto_rawDesc = "" +
 	"&TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED\x10\x00\x122\n" +
 	".TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC\x10\x01\x121\n" +
 	"-TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST\x10\x02\x12#\n" +
-	"\x1fTOKEN_ENDPOINT_AUTH_METHOD_NONE\x10\x032\xe1\t\n" +
+	"\x1fTOKEN_ENDPOINT_AUTH_METHOD_NONE\x10\x03*z\n" +
+	"\x0fClientActorType\x12!\n" +
+	"\x1dCLIENT_ACTOR_TYPE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19CLIENT_ACTOR_TYPE_SERVICE\x10\x01\x12%\n" +
+	"!CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT\x10\x022\xe1\t\n" +
 	"\x12OAuthClientService\x12\x99\x01\n" +
 	"\x13RegisterOAuthClient\x12/.plateau.identity.v1.RegisterOAuthClientRequest\x1a0.plateau.identity.v1.RegisterOAuthClientResponse\"\x1f\xdaA\x1coauth_client,oauth_client_id\x12m\n" +
 	"\x0eGetOAuthClient\x12*.plateau.identity.v1.GetOAuthClientRequest\x1a .plateau.identity.v1.OAuthClient\"\r\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x12\x9e\x01\n" +
@@ -1404,7 +1489,7 @@ func file_plateau_identity_v1_oauth_client_proto_rawDescGZIP() []byte {
 	return file_plateau_identity_v1_oauth_client_proto_rawDescData
 }
 
-var file_plateau_identity_v1_oauth_client_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_plateau_identity_v1_oauth_client_proto_enumTypes = make([]protoimpl.EnumInfo, 6)
 var file_plateau_identity_v1_oauth_client_proto_msgTypes = make([]protoimpl.MessageInfo, 14)
 var file_plateau_identity_v1_oauth_client_proto_goTypes = []any{
 	(ClientErrorReason)(0),                  // 0: plateau.identity.v1.ClientErrorReason
@@ -1412,65 +1497,67 @@ var file_plateau_identity_v1_oauth_client_proto_goTypes = []any{
 	(ClientStatus)(0),                       // 2: plateau.identity.v1.ClientStatus
 	(ApplicationType)(0),                    // 3: plateau.identity.v1.ApplicationType
 	(TokenEndpointAuthMethod)(0),            // 4: plateau.identity.v1.TokenEndpointAuthMethod
-	(*OAuthClientSecret)(nil),               // 5: plateau.identity.v1.OAuthClientSecret
-	(*OAuthClient)(nil),                     // 6: plateau.identity.v1.OAuthClient
-	(*RegisterOAuthClientRequest)(nil),      // 7: plateau.identity.v1.RegisterOAuthClientRequest
-	(*RegisterOAuthClientResponse)(nil),     // 8: plateau.identity.v1.RegisterOAuthClientResponse
-	(*GetOAuthClientRequest)(nil),           // 9: plateau.identity.v1.GetOAuthClientRequest
-	(*ListOAuthClientsRequest)(nil),         // 10: plateau.identity.v1.ListOAuthClientsRequest
-	(*ListOAuthClientsResponse)(nil),        // 11: plateau.identity.v1.ListOAuthClientsResponse
-	(*UpdateOAuthClientRequest)(nil),        // 12: plateau.identity.v1.UpdateOAuthClientRequest
-	(*DisableOAuthClientRequest)(nil),       // 13: plateau.identity.v1.DisableOAuthClientRequest
-	(*EnableOAuthClientRequest)(nil),        // 14: plateau.identity.v1.EnableOAuthClientRequest
-	(*DeleteOAuthClientRequest)(nil),        // 15: plateau.identity.v1.DeleteOAuthClientRequest
-	(*CreateOAuthClientSecretRequest)(nil),  // 16: plateau.identity.v1.CreateOAuthClientSecretRequest
-	(*CreateOAuthClientSecretResponse)(nil), // 17: plateau.identity.v1.CreateOAuthClientSecretResponse
-	(*DeleteOAuthClientSecretRequest)(nil),  // 18: plateau.identity.v1.DeleteOAuthClientSecretRequest
-	(*timestamppb.Timestamp)(nil),           // 19: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),           // 20: google.protobuf.FieldMask
-	(*emptypb.Empty)(nil),                   // 21: google.protobuf.Empty
+	(ClientActorType)(0),                    // 5: plateau.identity.v1.ClientActorType
+	(*OAuthClientSecret)(nil),               // 6: plateau.identity.v1.OAuthClientSecret
+	(*OAuthClient)(nil),                     // 7: plateau.identity.v1.OAuthClient
+	(*RegisterOAuthClientRequest)(nil),      // 8: plateau.identity.v1.RegisterOAuthClientRequest
+	(*RegisterOAuthClientResponse)(nil),     // 9: plateau.identity.v1.RegisterOAuthClientResponse
+	(*GetOAuthClientRequest)(nil),           // 10: plateau.identity.v1.GetOAuthClientRequest
+	(*ListOAuthClientsRequest)(nil),         // 11: plateau.identity.v1.ListOAuthClientsRequest
+	(*ListOAuthClientsResponse)(nil),        // 12: plateau.identity.v1.ListOAuthClientsResponse
+	(*UpdateOAuthClientRequest)(nil),        // 13: plateau.identity.v1.UpdateOAuthClientRequest
+	(*DisableOAuthClientRequest)(nil),       // 14: plateau.identity.v1.DisableOAuthClientRequest
+	(*EnableOAuthClientRequest)(nil),        // 15: plateau.identity.v1.EnableOAuthClientRequest
+	(*DeleteOAuthClientRequest)(nil),        // 16: plateau.identity.v1.DeleteOAuthClientRequest
+	(*CreateOAuthClientSecretRequest)(nil),  // 17: plateau.identity.v1.CreateOAuthClientSecretRequest
+	(*CreateOAuthClientSecretResponse)(nil), // 18: plateau.identity.v1.CreateOAuthClientSecretResponse
+	(*DeleteOAuthClientSecretRequest)(nil),  // 19: plateau.identity.v1.DeleteOAuthClientSecretRequest
+	(*timestamppb.Timestamp)(nil),           // 20: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),           // 21: google.protobuf.FieldMask
+	(*emptypb.Empty)(nil),                   // 22: google.protobuf.Empty
 }
 var file_plateau_identity_v1_oauth_client_proto_depIdxs = []int32{
-	19, // 0: plateau.identity.v1.OAuthClientSecret.expires_time:type_name -> google.protobuf.Timestamp
-	19, // 1: plateau.identity.v1.OAuthClientSecret.last_used_time:type_name -> google.protobuf.Timestamp
-	19, // 2: plateau.identity.v1.OAuthClientSecret.create_time:type_name -> google.protobuf.Timestamp
+	20, // 0: plateau.identity.v1.OAuthClientSecret.expires_time:type_name -> google.protobuf.Timestamp
+	20, // 1: plateau.identity.v1.OAuthClientSecret.last_used_time:type_name -> google.protobuf.Timestamp
+	20, // 2: plateau.identity.v1.OAuthClientSecret.create_time:type_name -> google.protobuf.Timestamp
 	1,  // 3: plateau.identity.v1.OAuthClient.source:type_name -> plateau.identity.v1.ClientSource
 	2,  // 4: plateau.identity.v1.OAuthClient.status:type_name -> plateau.identity.v1.ClientStatus
 	3,  // 5: plateau.identity.v1.OAuthClient.application_type:type_name -> plateau.identity.v1.ApplicationType
 	4,  // 6: plateau.identity.v1.OAuthClient.token_endpoint_auth_method:type_name -> plateau.identity.v1.TokenEndpointAuthMethod
-	5,  // 7: plateau.identity.v1.OAuthClient.secrets:type_name -> plateau.identity.v1.OAuthClientSecret
-	19, // 8: plateau.identity.v1.OAuthClient.create_time:type_name -> google.protobuf.Timestamp
-	19, // 9: plateau.identity.v1.OAuthClient.update_time:type_name -> google.protobuf.Timestamp
-	6,  // 10: plateau.identity.v1.RegisterOAuthClientRequest.oauth_client:type_name -> plateau.identity.v1.OAuthClient
-	6,  // 11: plateau.identity.v1.RegisterOAuthClientResponse.client:type_name -> plateau.identity.v1.OAuthClient
-	6,  // 12: plateau.identity.v1.ListOAuthClientsResponse.clients:type_name -> plateau.identity.v1.OAuthClient
-	6,  // 13: plateau.identity.v1.UpdateOAuthClientRequest.oauth_client:type_name -> plateau.identity.v1.OAuthClient
-	20, // 14: plateau.identity.v1.UpdateOAuthClientRequest.update_mask:type_name -> google.protobuf.FieldMask
-	19, // 15: plateau.identity.v1.CreateOAuthClientSecretRequest.expires_time:type_name -> google.protobuf.Timestamp
-	5,  // 16: plateau.identity.v1.CreateOAuthClientSecretResponse.secret:type_name -> plateau.identity.v1.OAuthClientSecret
-	7,  // 17: plateau.identity.v1.OAuthClientService.RegisterOAuthClient:input_type -> plateau.identity.v1.RegisterOAuthClientRequest
-	9,  // 18: plateau.identity.v1.OAuthClientService.GetOAuthClient:input_type -> plateau.identity.v1.GetOAuthClientRequest
-	10, // 19: plateau.identity.v1.OAuthClientService.ListOAuthClients:input_type -> plateau.identity.v1.ListOAuthClientsRequest
-	12, // 20: plateau.identity.v1.OAuthClientService.UpdateOAuthClient:input_type -> plateau.identity.v1.UpdateOAuthClientRequest
-	13, // 21: plateau.identity.v1.OAuthClientService.DisableOAuthClient:input_type -> plateau.identity.v1.DisableOAuthClientRequest
-	14, // 22: plateau.identity.v1.OAuthClientService.EnableOAuthClient:input_type -> plateau.identity.v1.EnableOAuthClientRequest
-	15, // 23: plateau.identity.v1.OAuthClientService.DeleteOAuthClient:input_type -> plateau.identity.v1.DeleteOAuthClientRequest
-	16, // 24: plateau.identity.v1.OAuthClientService.CreateOAuthClientSecret:input_type -> plateau.identity.v1.CreateOAuthClientSecretRequest
-	18, // 25: plateau.identity.v1.OAuthClientService.DeleteOAuthClientSecret:input_type -> plateau.identity.v1.DeleteOAuthClientSecretRequest
-	8,  // 26: plateau.identity.v1.OAuthClientService.RegisterOAuthClient:output_type -> plateau.identity.v1.RegisterOAuthClientResponse
-	6,  // 27: plateau.identity.v1.OAuthClientService.GetOAuthClient:output_type -> plateau.identity.v1.OAuthClient
-	11, // 28: plateau.identity.v1.OAuthClientService.ListOAuthClients:output_type -> plateau.identity.v1.ListOAuthClientsResponse
-	6,  // 29: plateau.identity.v1.OAuthClientService.UpdateOAuthClient:output_type -> plateau.identity.v1.OAuthClient
-	6,  // 30: plateau.identity.v1.OAuthClientService.DisableOAuthClient:output_type -> plateau.identity.v1.OAuthClient
-	6,  // 31: plateau.identity.v1.OAuthClientService.EnableOAuthClient:output_type -> plateau.identity.v1.OAuthClient
-	21, // 32: plateau.identity.v1.OAuthClientService.DeleteOAuthClient:output_type -> google.protobuf.Empty
-	17, // 33: plateau.identity.v1.OAuthClientService.CreateOAuthClientSecret:output_type -> plateau.identity.v1.CreateOAuthClientSecretResponse
-	21, // 34: plateau.identity.v1.OAuthClientService.DeleteOAuthClientSecret:output_type -> google.protobuf.Empty
-	26, // [26:35] is the sub-list for method output_type
-	17, // [17:26] is the sub-list for method input_type
-	17, // [17:17] is the sub-list for extension type_name
-	17, // [17:17] is the sub-list for extension extendee
-	0,  // [0:17] is the sub-list for field type_name
+	6,  // 7: plateau.identity.v1.OAuthClient.secrets:type_name -> plateau.identity.v1.OAuthClientSecret
+	20, // 8: plateau.identity.v1.OAuthClient.create_time:type_name -> google.protobuf.Timestamp
+	20, // 9: plateau.identity.v1.OAuthClient.update_time:type_name -> google.protobuf.Timestamp
+	5,  // 10: plateau.identity.v1.OAuthClient.actor_type:type_name -> plateau.identity.v1.ClientActorType
+	7,  // 11: plateau.identity.v1.RegisterOAuthClientRequest.oauth_client:type_name -> plateau.identity.v1.OAuthClient
+	7,  // 12: plateau.identity.v1.RegisterOAuthClientResponse.client:type_name -> plateau.identity.v1.OAuthClient
+	7,  // 13: plateau.identity.v1.ListOAuthClientsResponse.clients:type_name -> plateau.identity.v1.OAuthClient
+	7,  // 14: plateau.identity.v1.UpdateOAuthClientRequest.oauth_client:type_name -> plateau.identity.v1.OAuthClient
+	21, // 15: plateau.identity.v1.UpdateOAuthClientRequest.update_mask:type_name -> google.protobuf.FieldMask
+	20, // 16: plateau.identity.v1.CreateOAuthClientSecretRequest.expires_time:type_name -> google.protobuf.Timestamp
+	6,  // 17: plateau.identity.v1.CreateOAuthClientSecretResponse.secret:type_name -> plateau.identity.v1.OAuthClientSecret
+	8,  // 18: plateau.identity.v1.OAuthClientService.RegisterOAuthClient:input_type -> plateau.identity.v1.RegisterOAuthClientRequest
+	10, // 19: plateau.identity.v1.OAuthClientService.GetOAuthClient:input_type -> plateau.identity.v1.GetOAuthClientRequest
+	11, // 20: plateau.identity.v1.OAuthClientService.ListOAuthClients:input_type -> plateau.identity.v1.ListOAuthClientsRequest
+	13, // 21: plateau.identity.v1.OAuthClientService.UpdateOAuthClient:input_type -> plateau.identity.v1.UpdateOAuthClientRequest
+	14, // 22: plateau.identity.v1.OAuthClientService.DisableOAuthClient:input_type -> plateau.identity.v1.DisableOAuthClientRequest
+	15, // 23: plateau.identity.v1.OAuthClientService.EnableOAuthClient:input_type -> plateau.identity.v1.EnableOAuthClientRequest
+	16, // 24: plateau.identity.v1.OAuthClientService.DeleteOAuthClient:input_type -> plateau.identity.v1.DeleteOAuthClientRequest
+	17, // 25: plateau.identity.v1.OAuthClientService.CreateOAuthClientSecret:input_type -> plateau.identity.v1.CreateOAuthClientSecretRequest
+	19, // 26: plateau.identity.v1.OAuthClientService.DeleteOAuthClientSecret:input_type -> plateau.identity.v1.DeleteOAuthClientSecretRequest
+	9,  // 27: plateau.identity.v1.OAuthClientService.RegisterOAuthClient:output_type -> plateau.identity.v1.RegisterOAuthClientResponse
+	7,  // 28: plateau.identity.v1.OAuthClientService.GetOAuthClient:output_type -> plateau.identity.v1.OAuthClient
+	12, // 29: plateau.identity.v1.OAuthClientService.ListOAuthClients:output_type -> plateau.identity.v1.ListOAuthClientsResponse
+	7,  // 30: plateau.identity.v1.OAuthClientService.UpdateOAuthClient:output_type -> plateau.identity.v1.OAuthClient
+	7,  // 31: plateau.identity.v1.OAuthClientService.DisableOAuthClient:output_type -> plateau.identity.v1.OAuthClient
+	7,  // 32: plateau.identity.v1.OAuthClientService.EnableOAuthClient:output_type -> plateau.identity.v1.OAuthClient
+	22, // 33: plateau.identity.v1.OAuthClientService.DeleteOAuthClient:output_type -> google.protobuf.Empty
+	18, // 34: plateau.identity.v1.OAuthClientService.CreateOAuthClientSecret:output_type -> plateau.identity.v1.CreateOAuthClientSecretResponse
+	22, // 35: plateau.identity.v1.OAuthClientService.DeleteOAuthClientSecret:output_type -> google.protobuf.Empty
+	27, // [27:36] is the sub-list for method output_type
+	18, // [18:27] is the sub-list for method input_type
+	18, // [18:18] is the sub-list for extension type_name
+	18, // [18:18] is the sub-list for extension extendee
+	0,  // [0:18] is the sub-list for field type_name
 }
 
 func init() { file_plateau_identity_v1_oauth_client_proto_init() }
@@ -1485,7 +1572,7 @@ func file_plateau_identity_v1_oauth_client_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_identity_v1_oauth_client_proto_rawDesc), len(file_plateau_identity_v1_oauth_client_proto_rawDesc)),
-			NumEnums:      5,
+			NumEnums:      6,
 			NumMessages:   14,
 			NumExtensions: 0,
 			NumServices:   1,

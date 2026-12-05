@@ -10,9 +10,10 @@ import (
 type ActorType string
 
 const (
-	ActorTypeHuman     ActorType = "human"
-	ActorTypeService   ActorType = "service"
-	ActorTypeAnonymous ActorType = "anonymous"
+	ActorTypeHuman          ActorType = "human"
+	ActorTypeServiceAccount ActorType = "service_account"
+	ActorTypeService        ActorType = "service"
+	ActorTypeAnonymous      ActorType = "anonymous"
 )
 
 // Actor identifies the stable execution identity for a request or business action.
@@ -24,7 +25,7 @@ type Actor struct {
 // Valid reports whether the Actor satisfies Plateau's identity invariant.
 func (actor Actor) Valid() bool {
 	switch actor.Type {
-	case ActorTypeHuman, ActorTypeService:
+	case ActorTypeHuman, ActorTypeServiceAccount, ActorTypeService:
 		return actor.ID != ""
 	case ActorTypeAnonymous:
 		return actor.ID == ""

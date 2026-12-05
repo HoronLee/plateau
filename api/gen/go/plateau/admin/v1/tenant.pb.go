@@ -745,9 +745,9 @@ type ListProjectMembersRequest struct {
 	Parent    string                 `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
 	PageSize  int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// AIP-160 filter using snake_case paths: user_id, role (unquoted ProjectRole), create_time, update_time.
+	// AIP-160 filter using snake_case paths: actor_type (unquoted MemberActorType), actor_id, roles (containment `roles:PROJECT_ROLE_*`), create_time, update_time.
 	Filter string `protobuf:"bytes,4,opt,name=filter,proto3" json:"filter,omitempty"`
-	// Comma-separated snake_case sort terms (e.g. "create_time asc"): user_id, role, create_time, update_time.
+	// Comma-separated snake_case sort terms (e.g. "create_time asc"): actor_type, actor_id, create_time, update_time.
 	OrderBy string `protobuf:"bytes,5,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
 	// Populate total_size count in response when true.
 	IncludeTotal  bool `protobuf:"varint,6,opt,name=include_total,json=includeTotal,proto3" json:"include_total,omitempty"`
