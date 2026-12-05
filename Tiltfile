@@ -1,5 +1,16 @@
 load('ext://restart_process', 'docker_build_with_restart')
 
+allow_k8s_contexts([
+    'default',
+    'k3s',
+    'minikube',
+    'kind-kind',
+    'orbstack',
+    'docker-desktop',
+    'rancher-desktop',
+    'colima',
+])
+
 cfg = read_json('tilt_config.json', default={})
 if cfg.get('allowed_context'):
     allow_k8s_contexts(cfg['allowed_context'])
