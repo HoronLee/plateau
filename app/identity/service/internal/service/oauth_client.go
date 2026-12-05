@@ -43,7 +43,13 @@ func (s *OAuthClientService) RegisterOAuthClient(
 	if err != nil {
 		return nil, err
 	}
-	created, rawSecret, err := s.usecase.RegisterOAuthClient(ctx, request.GetOauthClientId(), prepared, request.GetInitialSecretName())
+	created, rawSecret, err := s.usecase.RegisterOAuthClient(
+		ctx,
+		request.GetOauthClientId(),
+		prepared,
+		request.GetInitialSecretName(),
+		request.GetSkipInitialSecret(),
+	)
 	if err != nil {
 		return nil, oauthClientError(err)
 	}

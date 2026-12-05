@@ -364,6 +364,9 @@ func (_u *OAuthClientUpdate) sqlSave(ctx context.Context) (_node int, err error)
 	if value, ok := _u.mutation.Trusted(); ok {
 		_spec.SetField(oauthclient.FieldTrusted, field.TypeBool, value)
 	}
+	if _u.mutation.SubjectIDCleared() {
+		_spec.ClearField(oauthclient.FieldSubjectID, field.TypeString)
+	}
 	if value, ok := _u.mutation.Etag(); ok {
 		_spec.SetField(oauthclient.FieldEtag, field.TypeString, value)
 	}
@@ -755,6 +758,9 @@ func (_u *OAuthClientUpdateOne) sqlSave(ctx context.Context) (_node *OAuthClient
 	}
 	if value, ok := _u.mutation.Trusted(); ok {
 		_spec.SetField(oauthclient.FieldTrusted, field.TypeBool, value)
+	}
+	if _u.mutation.SubjectIDCleared() {
+		_spec.ClearField(oauthclient.FieldSubjectID, field.TypeString)
 	}
 	if value, ok := _u.mutation.Etag(); ok {
 		_spec.SetField(oauthclient.FieldEtag, field.TypeString, value)

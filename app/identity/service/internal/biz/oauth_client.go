@@ -12,9 +12,11 @@ import (
 	"slices"
 	"strings"
 	"time"
+	"unicode"
 
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
+	"github.com/Servora-Kit/plateau/security"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -50,20 +52,30 @@ func NewOAuthClientUsecase(clients OAuthClientRepo) (*OAuthClientUsecase, error)
 	return &OAuthClientUsecase{clients: clients}, nil
 }
 
-// RegisterOAuthClient validates and persists a dynamic OAuth client, generating a one-time secret when confidential.
+// RegisterOAuthClient validates and persists a dynamic OAuth client, generating a one-time secret when confidential unless skipInitialSecret is set.
 func (uc *OAuthClientUsecase) RegisterOAuthClient(
 	ctx context.Context,
 	customClientID string,
 	prepared corecrud.PreparedCreate[*identityv1.OAuthClient],
 	initialSecretName string,
+	skipInitialSecret bool,
 ) (*identityv1.OAuthClient, string, error) {
 	now := time.Now().UTC()
+	input := prepared.Resource()
+	isServiceAccount := input.GetActorType() == identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT
 
 	clientID := customClientID
 	if clientID != "" {
-		if !ValidateClientIDSlug(clientID) {
+		validSAID := isServiceAccount && strings.HasPrefix(clientID, "sa_") && isValidSubjectID(strings.TrimPrefix(clientID, "sa_"))
+		if !ValidateClientIDSlug(clientID) && !validSAID {
 			return nil, "", fmt.Errorf("%w: client_id %q must be 1-63 lowercase alphanumeric or hyphen characters", ErrInvalidClientConfig, clientID)
 		}
+	} else if isServiceAccount {
+		subj := strings.TrimSpace(input.GetSubjectId())
+		if !isValidSubjectID(subj) {
+			return nil, "", fmt.Errorf("%w: service_account client requires a valid non-empty subject_id", ErrInvalidClientConfig)
+		}
+		clientID = "sa_" + subj
 	} else {
 		generated, err := NewGeneratedClientID()
 		if err != nil {
@@ -74,7 +86,7 @@ func (uc *OAuthClientUsecase) RegisterOAuthClient(
 
 	toCreate, err := ValidateAndNormalizeOAuthClient(
 		clientID,
-		prepared.Resource(),
+		input,
 		identityv1.ClientSource_CLIENT_SOURCE_DYNAMIC,
 		identityv1.ClientStatus_CLIENT_STATUS_ACTIVE,
 	)
@@ -87,7 +99,7 @@ func (uc *OAuthClientUsecase) RegisterOAuthClient(
 		secretHash    string
 		rawSecret     string
 	)
-	if toCreate.GetTokenEndpointAuthMethod() != identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE {
+	if toCreate.GetTokenEndpointAuthMethod() != identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE && !skipInitialSecret {
 		initialSecret, rawSecret, secretHash, err = newClientSecretRecord(initialSecretName, nil, now)
 		if err != nil {
 			return nil, "", err
@@ -145,7 +157,8 @@ func (uc *OAuthClientUsecase) UpdateOAuthClient(
 		return nil, err
 	}
 
-	if normalizedProto.GetTokenEndpointAuthMethod() != identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE &&
+	if normalizedProto.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT &&
+		normalizedProto.GetTokenEndpointAuthMethod() != identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE &&
 		countActiveSecrets(current.GetSecrets(), now) == 0 {
 		return nil, fmt.Errorf("%w: confidential client requires at least one active secret", ErrInvalidClientConfig)
 	}
@@ -391,6 +404,29 @@ func ValidateAndNormalizeOAuthClient(
 		return nil, fmt.Errorf("%w: user_agent client must use token_endpoint_auth_method=none", ErrInvalidClientConfig)
 	}
 
+	actorType := input.GetActorType()
+	if actorType == identityv1.ClientActorType_CLIENT_ACTOR_TYPE_UNSPECIFIED {
+		actorType = identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE
+	}
+	actorTypeStorage, err := ClientActorTypeToStorage(actorType)
+	if err != nil {
+		return nil, err
+	}
+
+	var subjectID *string
+	if actorTypeStorage == string(security.ActorTypeServiceAccount) {
+		subj := strings.TrimSpace(input.GetSubjectId())
+		if !isValidSubjectID(subj) {
+			return nil, fmt.Errorf("%w: service_account client requires a valid non-empty subject_id", ErrInvalidClientConfig)
+		}
+		if authMethodStorage == AuthMethodNone {
+			return nil, fmt.Errorf("%w: service_account client must be confidential", ErrInvalidClientConfig)
+		}
+		subjectID = &subj
+	} else if input.GetSubjectId() != "" {
+		return nil, fmt.Errorf("%w: service client must not specify subject_id", ErrInvalidClientConfig)
+	}
+
 	grants := deduplicateStrings(input.GetAllowedGrantTypes())
 	if len(grants) == 0 {
 		return nil, fmt.Errorf("%w: allowed_grant_types must not be empty", ErrInvalidClientConfig)
@@ -401,6 +437,9 @@ func ValidateAndNormalizeOAuthClient(
 		default:
 			return nil, fmt.Errorf("%w: unsupported grant type %q", ErrInvalidClientConfig, grant)
 		}
+	}
+	if actorTypeStorage == string(security.ActorTypeServiceAccount) && !slices.Equal(grants, []string{GrantTypeClientCredentials}) {
+		return nil, fmt.Errorf("%w: service_account client must allow only client_credentials grant", ErrInvalidClientConfig)
 	}
 
 	userFlow := slices.Contains(grants, GrantTypeAuthorizationCode)
@@ -444,6 +483,9 @@ func ValidateAndNormalizeOAuthClient(
 			return nil, err
 		}
 	}
+	if actorTypeStorage == string(security.ActorTypeServiceAccount) && (len(redirectURIs) > 0 || len(postLogoutURIs) > 0) {
+		return nil, fmt.Errorf("%w: service_account client must not configure redirect_uris or post_logout_redirect_uris", ErrInvalidClientConfig)
+	}
 
 	for _, scope := range input.GetAllowedScopes() {
 		if scope == "" || strings.TrimSpace(scope) != scope {
@@ -484,6 +526,8 @@ func ValidateAndNormalizeOAuthClient(
 		AllowedScopes:           scopes,
 		Audiences:               audiences,
 		Trusted:                 new(input.GetTrusted()),
+		ActorType:               &actorType,
+		SubjectId:               subjectID,
 	}, nil
 }
 
@@ -673,6 +717,42 @@ func AuthMethodFromStorage(value string) (identityv1.TokenEndpointAuthMethod, er
 	default:
 		return identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED, fmt.Errorf("%w: unknown token_endpoint_auth_method %q", ErrInvalidClientConfig, value)
 	}
+}
+
+// ClientActorTypeToStorage maps Proto ClientActorType to canonical storage string.
+func ClientActorTypeToStorage(value identityv1.ClientActorType) (string, error) {
+	switch value {
+	case identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE:
+		return string(security.ActorTypeService), nil
+	case identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT:
+		return string(security.ActorTypeServiceAccount), nil
+	default:
+		return "", fmt.Errorf("%w: unsupported actor_type %v", ErrInvalidClientConfig, value)
+	}
+}
+
+// ClientActorTypeFromStorage maps canonical storage string to Proto ClientActorType.
+func ClientActorTypeFromStorage(value string) (identityv1.ClientActorType, error) {
+	switch security.ActorType(value) {
+	case security.ActorTypeService:
+		return identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE, nil
+	case security.ActorTypeServiceAccount:
+		return identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT, nil
+	default:
+		return identityv1.ClientActorType_CLIENT_ACTOR_TYPE_UNSPECIFIED, fmt.Errorf("%w: unknown actor_type %q", ErrInvalidClientConfig, value)
+	}
+}
+
+func isValidSubjectID(id string) bool {
+	if id == "" || len(id) > 128 {
+		return false
+	}
+	for _, r := range id {
+		if r <= 0x20 || r == 0x7f || unicode.IsSpace(r) || r == ':' || r == '#' || r == '/' {
+			return false
+		}
+	}
+	return true
 }
 
 func mergeOAuthClientUpdate(

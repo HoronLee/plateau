@@ -132,7 +132,7 @@ func (r *stubOAuthClientRepo) DeleteSecret(_ context.Context, id, secID string, 
 	if !ok {
 		return biz.ErrNotFound
 	}
-	if len(c.Secrets) <= 1 {
+	if c.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT && len(c.Secrets) <= 1 {
 		return biz.ErrLastActiveSecret
 	}
 	for i, s := range c.Secrets {
@@ -278,6 +278,43 @@ func TestOAuthClientServiceAllRPCsAndErrorMappings(t *testing.T) {
 	}
 	if _, err := svc.GetOAuthClient(ctx, &identityv1.GetOAuthClientRequest{Name: "oauthClients/partner-app"}); !identityv1.IsClientErrorReasonNotFound(err) {
 		t.Fatalf("Get(deleted) = %v, want NOT_FOUND", err)
+	}
+
+	// ServiceAccount client: skip_initial_secret=true, 0-secret update, and deleting final secret to 0.
+	const saID = "01912345-6789-7abc-8def-0123456789ab"
+	saReg, err := svc.RegisterOAuthClient(ctx, &identityv1.RegisterOAuthClientRequest{
+		OauthClientId:     "sa_" + saID,
+		SkipInitialSecret: true,
+		OauthClient: &identityv1.OAuthClient{
+			DisplayName:             new("SA Bot"),
+			ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+			TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+			AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
+			Audiences:               []string{"https://api.plateau.localhost"},
+			ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+			SubjectId:               new(saID),
+		},
+	})
+	if err != nil || saReg.GetClientSecret() != "" || len(saReg.GetClient().GetSecrets()) != 0 {
+		t.Fatalf("RegisterOAuthClient(SA) = (%+v, %v)", saReg, err)
+	}
+	saUpd, err := svc.UpdateOAuthClient(ctx, &identityv1.UpdateOAuthClientRequest{
+		OauthClient: &identityv1.OAuthClient{Name: saReg.GetClient().GetName(), DisplayName: new("SA Bot v2"), Etag: saReg.GetClient().GetEtag()},
+		UpdateMask:  &fieldmaskpb.FieldMask{Paths: []string{"display_name"}},
+	})
+	if err != nil || saUpd.GetDisplayName() != "SA Bot v2" {
+		t.Fatalf("UpdateOAuthClient(SA 0 secrets) = (%+v, %v)", saUpd, err)
+	}
+	saSec, err := svc.CreateOAuthClientSecret(ctx, &identityv1.CreateOAuthClientSecretRequest{
+		Name: saUpd.GetName(), SecretName: "CI Key",
+	})
+	if err != nil || !strings.HasPrefix(saSec.GetSecretValue(), "pcs_") {
+		t.Fatalf("CreateOAuthClientSecret(SA) = (%+v, %v)", saSec, err)
+	}
+	if _, err := svc.DeleteOAuthClientSecret(ctx, &identityv1.DeleteOAuthClientSecretRequest{
+		Name: saUpd.GetName(), SecretId: saSec.GetSecret().GetSecretId(),
+	}); err != nil {
+		t.Fatalf("DeleteOAuthClientSecret(SA down to 0) = %v", err)
 	}
 }
 

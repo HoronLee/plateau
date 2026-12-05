@@ -216,7 +216,7 @@ func TestOIDCInitializerZeroStaticDynamicCoexistenceAndConflict(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := fx.clientUC.RegisterOAuthClient(ctx, "dyn-spa", prepDyn, ""); err != nil {
+	if _, _, err := fx.clientUC.RegisterOAuthClient(ctx, "dyn-spa", prepDyn, "", false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -275,7 +275,7 @@ func TestFourClientArchetypesAuthMethodAntiDowngradeAndSecretRotation(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	webPostClient, webPostSecret1, err := fx.clientUC.RegisterOAuthClient(ctx, "web-post", prepWebPost, "Key 1")
+	webPostClient, webPostSecret1, err := fx.clientUC.RegisterOAuthClient(ctx, "web-post", prepWebPost, "Key 1", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -291,7 +291,7 @@ func TestFourClientArchetypesAuthMethodAntiDowngradeAndSecretRotation(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, m2mBasicSecret, err := fx.clientUC.RegisterOAuthClient(ctx, "m2m-basic", prepM2MBasic, "")
+	_, m2mBasicSecret, err := fx.clientUC.RegisterOAuthClient(ctx, "m2m-basic", prepM2MBasic, "", false)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -309,7 +309,7 @@ func TestFourClientArchetypesAuthMethodAntiDowngradeAndSecretRotation(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := fx.clientUC.RegisterOAuthClient(ctx, "spa-none", prepSPA, ""); err != nil {
+	if _, _, err := fx.clientUC.RegisterOAuthClient(ctx, "spa-none", prepSPA, "", false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -326,7 +326,7 @@ func TestFourClientArchetypesAuthMethodAntiDowngradeAndSecretRotation(t *testing
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := fx.clientUC.RegisterOAuthClient(ctx, "native-none", prepNative, ""); err != nil {
+	if _, _, err := fx.clientUC.RegisterOAuthClient(ctx, "native-none", prepNative, "", false); err != nil {
 		t.Fatal(err)
 	}
 
@@ -544,7 +544,7 @@ func TestThirdPartyConsentSkipExpandAndPromptConsentNoLoop(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, _, err := fx.clientUC.RegisterOAuthClient(ctx, "third-party", prepUntrusted, ""); err != nil {
+	if _, _, err := fx.clientUC.RegisterOAuthClient(ctx, "third-party", prepUntrusted, "", false); err != nil {
 		t.Fatal(err)
 	}
 

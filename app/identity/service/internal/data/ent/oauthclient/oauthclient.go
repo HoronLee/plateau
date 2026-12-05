@@ -41,6 +41,10 @@ const (
 	FieldAudiences = "audiences"
 	// FieldTrusted holds the string denoting the trusted field in the database.
 	FieldTrusted = "trusted"
+	// FieldActorType holds the string denoting the actor_type field in the database.
+	FieldActorType = "actor_type"
+	// FieldSubjectID holds the string denoting the subject_id field in the database.
+	FieldSubjectID = "subject_id"
 	// FieldEtag holds the string denoting the etag field in the database.
 	FieldEtag = "etag"
 	// FieldCreateTime holds the string denoting the create_time field in the database.
@@ -68,6 +72,8 @@ var Columns = []string{
 	FieldAllowedScopes,
 	FieldAudiences,
 	FieldTrusted,
+	FieldActorType,
+	FieldSubjectID,
 	FieldEtag,
 	FieldCreateTime,
 	FieldUpdateTime,
@@ -108,6 +114,8 @@ var (
 	DefaultAudiences []string
 	// DefaultTrusted holds the default value on creation for the "trusted" field.
 	DefaultTrusted bool
+	// DefaultActorType holds the default value on creation for the "actor_type" field.
+	DefaultActorType string
 	// EtagValidator is a validator for the "etag" field. It is called by the builders before save.
 	EtagValidator func(string) error
 	// DefaultCreateTime holds the default value on creation for the "create_time" field.
@@ -164,6 +172,16 @@ func ByTokenEndpointAuthMethod(opts ...sql.OrderTermOption) OrderOption {
 // ByTrusted orders the results by the trusted field.
 func ByTrusted(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldTrusted, opts...).ToFunc()
+}
+
+// ByActorType orders the results by the actor_type field.
+func ByActorType(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldActorType, opts...).ToFunc()
+}
+
+// BySubjectID orders the results by the subject_id field.
+func BySubjectID(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldSubjectID, opts...).ToFunc()
 }
 
 // ByEtag orders the results by the etag field.

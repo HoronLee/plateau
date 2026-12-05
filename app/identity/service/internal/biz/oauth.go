@@ -18,6 +18,7 @@ var ErrOAuthGrantInvalid = errors.New("OAuth grant is inactive or inconsistent")
 type OAuthGrant struct {
 	CodeID, RefreshTokenID, TokenSessionID string
 	Subject, ClientID, LoginID             string
+	ActorType                              security.ActorType
 	Scopes, Resources, Audiences, AMR      []string
 	AuthTime                               time.Time
 	Service                                bool

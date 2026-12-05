@@ -286,7 +286,7 @@ var (
 	OauthAccessTokensColumns = []*schema.Column{
 		{Name: "id", Type: field.TypeString},
 		{Name: "token_session_id", Type: field.TypeString, Nullable: true},
-		{Name: "actor_type", Type: field.TypeEnum, Enums: []string{"human", "service"}, Default: "human"},
+		{Name: "actor_type", Type: field.TypeEnum, Enums: []string{"human", "service", "service_account"}, Default: "human"},
 		{Name: "audiences", Type: field.TypeJSON, Nullable: true},
 		{Name: "subject", Type: field.TypeString},
 		{Name: "client_id", Type: field.TypeString},
@@ -374,6 +374,8 @@ var (
 		{Name: "allowed_scopes", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "audiences", Type: field.TypeJSON, Default: "[]", SchemaType: map[string]string{"postgres": "jsonb"}},
 		{Name: "trusted", Type: field.TypeBool, Default: false},
+		{Name: "actor_type", Type: field.TypeString, Default: "service"},
+		{Name: "subject_id", Type: field.TypeString, Nullable: true},
 		{Name: "etag", Type: field.TypeString},
 		{Name: "create_time", Type: field.TypeTime},
 		{Name: "update_time", Type: field.TypeTime},
@@ -395,9 +397,14 @@ var (
 				Columns: []*schema.Column{OauthClientsColumns[2]},
 			},
 			{
+				Name:    "oauthclient_actor_type",
+				Unique:  false,
+				Columns: []*schema.Column{OauthClientsColumns[15]},
+			},
+			{
 				Name:    "oauthclient_create_time",
 				Unique:  false,
-				Columns: []*schema.Column{OauthClientsColumns[16]},
+				Columns: []*schema.Column{OauthClientsColumns[18]},
 			},
 		},
 	}

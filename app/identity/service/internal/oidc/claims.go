@@ -46,7 +46,7 @@ func (storage *OIDCStorage) activeAccessToken(
 			return nil, storageNotFoundError{cause: fmt.Errorf("OAuth client is inactive")}
 		}
 	}
-	if token.ActorType == oauthaccesstoken.ActorTypeService {
+	if token.ActorType == oauthaccesstoken.ActorTypeService || token.ActorType == oauthaccesstoken.ActorTypeServiceAccount {
 		return token, nil
 	}
 	sessionActive, err := storage.client.OAuthTokenSession.Query().

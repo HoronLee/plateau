@@ -16,6 +16,7 @@ import (
 	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthtokensession"
 	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
 	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc/cimd"
+	"github.com/Servora-Kit/plateau/security"
 )
 
 type oauthRepository struct {
@@ -388,11 +389,33 @@ func issueServiceToken(ctx context.Context, tx *entmodel.Tx, grant biz.OAuthGran
 	if err != nil {
 		return err
 	}
-	if client.Status != biz.ClientStatusActive || grant.Subject != client.ID || issue.RefreshID != "" || !slices.Contains(client.AllowedGrantTypes, "client_credentials") || len(client.Audiences) == 0 || !slices.Equal(client.Audiences, grant.Audiences) {
+	expectedSubject := client.ID
+	expectedActorType := security.ActorTypeService
+	tokenActorType := oauthaccesstoken.ActorTypeService
+	if security.ActorType(client.ActorType) == security.ActorTypeServiceAccount {
+		if client.SubjectID == nil || *client.SubjectID == "" {
+			return biz.ErrOAuthGrantInvalid
+		}
+		expectedSubject = *client.SubjectID
+		expectedActorType = security.ActorTypeServiceAccount
+		tokenActorType = oauthaccesstoken.ActorTypeServiceAccount
+	}
+	if client.Status != biz.ClientStatusActive ||
+		(grant.ActorType != "" && grant.ActorType != expectedActorType) ||
+		grant.Subject != expectedSubject ||
+		issue.RefreshID != "" ||
+		!slices.Contains(client.AllowedGrantTypes, biz.GrantTypeClientCredentials) ||
+		len(client.Audiences) == 0 ||
+		len(grant.Audiences) == 0 {
 		return biz.ErrOAuthGrantInvalid
 	}
-	_, err = tx.OAuthAccessToken.Create().SetID(issue.AccessID).SetActorType(oauthaccesstoken.ActorTypeService).
-		SetSubject(client.ID).SetClientID(client.ID).SetScopes(grant.Scopes).SetAudiences(client.Audiences).
+	for _, aud := range grant.Audiences {
+		if !slices.Contains(client.Audiences, aud) {
+			return biz.ErrOAuthGrantInvalid
+		}
+	}
+	_, err = tx.OAuthAccessToken.Create().SetID(issue.AccessID).SetActorType(tokenActorType).
+		SetSubject(expectedSubject).SetClientID(client.ID).SetScopes(grant.Scopes).SetAudiences(slices.Clone(grant.Audiences)).
 		SetIssuedTime(issue.IssuedAt).SetExpiresTime(issue.AccessExpiresAt).Save(ctx)
 	return err
 }
@@ -448,7 +471,7 @@ func (repo *oauthRepository) RevokeClient(ctx context.Context, userID, clientID 
 func (repo *oauthRepository) RevokeToken(ctx context.Context, tokenID, subject, clientID string, now time.Time) error {
 	access, err := repo.ent.OAuthAccessToken.Query().Where(oauthaccesstoken.IDEQ(tokenID), oauthaccesstoken.SubjectEQ(subject), oauthaccesstoken.ClientIDEQ(clientID)).Only(ctx)
 	if err == nil {
-		if access.ActorType == oauthaccesstoken.ActorTypeService {
+		if access.ActorType == oauthaccesstoken.ActorTypeService || access.ActorType == oauthaccesstoken.ActorTypeServiceAccount {
 			_, err := repo.ent.OAuthAccessToken.UpdateOneID(access.ID).SetRevokedTime(now).Save(ctx)
 			return err
 		}

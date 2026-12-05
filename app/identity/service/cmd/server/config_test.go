@@ -44,8 +44,9 @@ func TestConfigScan(t *testing.T) {
 		"IDENTITY_OIDC_SIGNING_KEY_PATH",
 		"IDENTITY_OIDC_CRYPTO_KEY_PATH",
 		"ADMIN_MCP_RESOURCE_URI",
-		"RESOURCEMANAGER_PUBLIC_ORIGIN",
+		"CLOUD_API_PUBLIC_ORIGIN",
 		"IDENTITY_ADMIN_CLIENT_SECRET",
+		"IDENTITY_RESOURCEMANAGER_CLIENT_SECRET",
 		"ADMIN_OIDC_REDIRECT_URI",
 		"ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI",
 		"ADMIN_PUBLIC_ORIGIN",
@@ -139,11 +140,11 @@ func TestConfigScan(t *testing.T) {
 		if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
 			t.Fatalf("unexpected AuditEmitter config: %+v", auditCfg)
 		}
-		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://rm.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {
+		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://api.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {
 			t.Fatalf("unexpected OIDC allowed_resources / cimd_enabled: %+v", oidcCfg)
 		}
-		if len(oidcCfg.GetClients()) != 2 {
-			t.Fatalf("expected 2 static OIDC clients, got %d", len(oidcCfg.GetClients()))
+		if len(oidcCfg.GetClients()) != 3 {
+			t.Fatalf("expected 3 static OIDC clients, got %d", len(oidcCfg.GetClients()))
 		}
 		adminClient := oidcCfg.GetClients()[0]
 		if adminClient.GetClientId() != "admin" ||
@@ -152,10 +153,17 @@ func TestConfigScan(t *testing.T) {
 			!slices.Equal(adminClient.GetPostLogoutRedirectUris(), []string{"https://admin.plateau.localhost/", "https://admin.plateau.localhost"}) ||
 			!slices.Equal(adminClient.GetAllowedScopes(), []string{"openid", "profile", "email", "offline_access"}) ||
 			!slices.Equal(adminClient.GetAllowedGrantTypes(), []string{"authorization_code", "refresh_token", "client_credentials"}) ||
-			!slices.Equal(adminClient.GetAudiences(), []string{"identity", "audit", "https://rm.plateau.localhost"}) {
+			!slices.Equal(adminClient.GetAudiences(), []string{"identity", "audit", "https://api.plateau.localhost"}) {
 			t.Fatalf("unexpected admin OIDC client config: %+v", adminClient)
 		}
-		blogClient := oidcCfg.GetClients()[1]
+		rmClient := oidcCfg.GetClients()[1]
+		if rmClient.GetClientId() != "resourcemanager" ||
+			!rmClient.GetTrusted() ||
+			!slices.Equal(rmClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
+			!slices.Equal(rmClient.GetAudiences(), []string{"identity"}) {
+			t.Fatalf("unexpected resourcemanager OIDC client config: %+v", rmClient)
+		}
+		blogClient := oidcCfg.GetClients()[2]
 		if blogClient.GetClientId() != "blog" ||
 			!blogClient.GetTrusted() ||
 			!slices.Equal(blogClient.GetRedirectUris(), []string{"https://blog.plateau.localhost/v1/blog/auth/callback"}) {

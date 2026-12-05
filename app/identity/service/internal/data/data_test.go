@@ -14,6 +14,7 @@ import (
 	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/user"
 	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc/cimd"
+	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security/password"
 	_ "github.com/mattn/go-sqlite3"
 	"google.golang.org/protobuf/proto"
@@ -360,5 +361,89 @@ func TestPasswordResetTokenConsumptionReplacesPasswordOnce(t *testing.T) {
 	}
 	if _, err := resetTokens.ConsumeAndReplacePassword(t.Context(), *proof, oldHash, time.Now()); !errors.Is(err, biz.ErrInvalidToken) && !errors.Is(err, biz.ErrMutationMiss) {
 		t.Fatalf("replay error = %v, want invalid token or conditional mutation miss", err)
+	}
+}
+
+func TestOAuthClientRepositoryServiceAccountZeroSecretsAndActorTypeFilter(t *testing.T) {
+	client := newTestEntClient(t)
+	ctx := t.Context()
+	d := newTestData(t, client)
+	repo, err := NewOAuthClientRepository(d)
+	if err != nil {
+		t.Fatal(err)
+	}
+	now := time.Date(2026, 12, 5, 10, 0, 0, 0, time.UTC)
+
+	_, prefSvc, hashSvc, err := biz.NewClientSecret()
+	if err != nil {
+		t.Fatal(err)
+	}
+	svcClient, err := repo.Create(ctx, &identityv1.OAuthClient{
+		ClientId:                "internal-worker",
+		DisplayName:             new("Internal Worker"),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
+		Audiences:               []string{"identity"},
+		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE.Enum(),
+	}, &identityv1.OAuthClientSecret{
+		SecretId: "sec-svc-1", Name: "Default", SecretPrefix: prefSvc,
+	}, hashSvc, now)
+	if err != nil {
+		t.Fatalf("Create(service): %v", err)
+	}
+	if svcClient.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE || svcClient.SubjectId != nil {
+		t.Fatalf("svcClient = %+v", svcClient)
+	}
+
+	const saSubject = "01912345-6789-7abc-8def-0123456789ee"
+	saClient, err := repo.Create(ctx, &identityv1.OAuthClient{
+		ClientId:                "sa_" + saSubject,
+		DisplayName:             new("Deployer SA"),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
+		Audiences:               []string{"https://api.plateau.localhost"},
+		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+		SubjectId:               new(saSubject),
+	}, nil, "", now.Add(time.Minute))
+	if err != nil {
+		t.Fatalf("Create(service_account, 0 secrets): %v", err)
+	}
+	if saClient.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT ||
+		saClient.GetSubjectId() != saSubject ||
+		len(saClient.GetSecrets()) != 0 {
+		t.Fatalf("saClient = %+v", saClient)
+	}
+
+	// Filter by actor_type = CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT and CLIENT_ACTOR_TYPE_SERVICE.
+	plan := corecrud.MustBuildResourcePlan[*identityv1.OAuthClient](identityv1.OAuthClientCRUDDescriptor())
+	qSA, err := plan.PrepareList(corecrud.ListInput{
+		Collection: "oauthClients",
+		Filter:     "actor_type = CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resSA, err := repo.List(ctx, qSA)
+	if err != nil || len(resSA.Items()) != 1 || resSA.Items()[0].GetClientId() != "sa_"+saSubject {
+		t.Fatalf("List(SERVICE_ACCOUNT) = (%+v, %v)", resSA.Items(), err)
+	}
+
+	qSvc, err := plan.PrepareList(corecrud.ListInput{
+		Collection: "oauthClients",
+		Filter:     "actor_type = CLIENT_ACTOR_TYPE_SERVICE",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resSvc, err := repo.List(ctx, qSvc)
+	if err != nil || len(resSvc.Items()) != 1 || resSvc.Items()[0].GetClientId() != "internal-worker" {
+		t.Fatalf("List(SERVICE) = (%+v, %v)", resSvc.Items(), err)
+	}
+
+	gotSA, err := repo.Get(ctx, "sa_"+saSubject)
+	if err != nil || gotSA.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT || gotSA.GetSubjectId() != saSubject || len(gotSA.GetSecrets()) != 0 {
+		t.Fatalf("Get(SA) = (%+v, %v)", gotSA, err)
 	}
 }

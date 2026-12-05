@@ -142,7 +142,7 @@ func (storage *OIDCStorage) SetIntrospectionFromToken(
 	if clientID == "" || token.ClientID != clientID {
 		return storageNotFoundError{cause: fmt.Errorf("OAuth access token does not belong to introspecting client")}
 	}
-	if token.ActorType == oauthaccesstoken.ActorTypeService {
+	if token.ActorType == oauthaccesstoken.ActorTypeService || token.ActorType == oauthaccesstoken.ActorTypeServiceAccount {
 		introspection.Active = true
 		introspection.Subject = token.Subject
 		introspection.ClientID = token.ClientID

@@ -42,7 +42,14 @@ func tokenGrantFromRequest(ctx context.Context, request op.TokenRequest) (biz.OA
 			ClientID: typed.clientID, Scopes: typed.GetScopes(), Resources: slices.Clone(typed.resources),
 			Audiences: typed.GetAudience(), AuthTime: typed.authTime, AMR: typed.GetAMR()}, nil
 	case *serviceTokenRequest:
-		return biz.OAuthGrant{Service: true, Subject: typed.clientID, ClientID: typed.clientID, Scopes: typed.GetScopes(), Audiences: typed.GetAudience()}, nil
+		return biz.OAuthGrant{
+			Service:   true,
+			ActorType: typed.actorType,
+			Subject:   typed.subject,
+			ClientID:  typed.clientID,
+			Scopes:    typed.GetScopes(),
+			Audiences: typed.GetAudience(),
+		}, nil
 	default:
 		return biz.OAuthGrant{}, fmt.Errorf("unsupported token request type %T", request)
 	}

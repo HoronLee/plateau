@@ -311,16 +311,20 @@ func init() {
 	oauthclientDescTrusted := oauthclientFields[14].Descriptor()
 	// oauthclient.DefaultTrusted holds the default value on creation for the trusted field.
 	oauthclient.DefaultTrusted = oauthclientDescTrusted.Default.(bool)
+	// oauthclientDescActorType is the schema descriptor for actor_type field.
+	oauthclientDescActorType := oauthclientFields[15].Descriptor()
+	// oauthclient.DefaultActorType holds the default value on creation for the actor_type field.
+	oauthclient.DefaultActorType = oauthclientDescActorType.Default.(string)
 	// oauthclientDescEtag is the schema descriptor for etag field.
-	oauthclientDescEtag := oauthclientFields[15].Descriptor()
+	oauthclientDescEtag := oauthclientFields[17].Descriptor()
 	// oauthclient.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
 	oauthclient.EtagValidator = oauthclientDescEtag.Validators[0].(func(string) error)
 	// oauthclientDescCreateTime is the schema descriptor for create_time field.
-	oauthclientDescCreateTime := oauthclientFields[16].Descriptor()
+	oauthclientDescCreateTime := oauthclientFields[18].Descriptor()
 	// oauthclient.DefaultCreateTime holds the default value on creation for the create_time field.
 	oauthclient.DefaultCreateTime = oauthclientDescCreateTime.Default.(func() time.Time)
 	// oauthclientDescUpdateTime is the schema descriptor for update_time field.
-	oauthclientDescUpdateTime := oauthclientFields[17].Descriptor()
+	oauthclientDescUpdateTime := oauthclientFields[19].Descriptor()
 	// oauthclient.DefaultUpdateTime holds the default value on creation for the update_time field.
 	oauthclient.DefaultUpdateTime = oauthclientDescUpdateTime.Default.(func() time.Time)
 	// oauthclient.UpdateDefaultUpdateTime holds the default value on update for the update_time field.
