@@ -135,12 +135,11 @@ func (c *Client) ObjectURL(key string) string {
 	if c.usePathStyle {
 		return c.publicEndpoint + "/" + url.PathEscape(c.bucket) + "/" + escapedKey
 	}
-	parsed, err := url.Parse(c.publicEndpoint)
+	parsed, err := url.Parse(c.publicEndpoint + "/" + escapedKey)
 	if err != nil {
 		return c.publicEndpoint + "/" + escapedKey
 	}
 	parsed.Host = c.bucket + "." + parsed.Host
-	parsed.Path = strings.TrimRight(parsed.Path, "/") + "/" + escapedKey
 	return parsed.String()
 }
 

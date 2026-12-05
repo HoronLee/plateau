@@ -3,6 +3,7 @@ package cache
 import (
 	"context"
 	"crypto/sha256"
+	"encoding/binary"
 	"encoding/hex"
 	"encoding/json/v2"
 	"fmt"
@@ -49,11 +50,18 @@ func (k *Keyspace) Key(parts ...any) string {
 }
 
 func StableKey(parts ...any) string {
-	encoded := make([]string, 0, len(parts))
+	encoded := []byte("plateau.cache.key.v2\x00")
 	for _, part := range parts {
-		encoded = append(encoded, stableEncode(part))
+		value := stableEncode(part)
+		if _, isString := part.(string); isString {
+			encoded = append(encoded, 's')
+		} else {
+			encoded = append(encoded, 'j')
+		}
+		encoded = binary.AppendUvarint(encoded, uint64(len(value)))
+		encoded = append(encoded, value...)
 	}
-	sum := sha256.Sum256([]byte(strings.Join(encoded, "|")))
+	sum := sha256.Sum256(encoded)
 	return hex.EncodeToString(sum[:])
 }
 

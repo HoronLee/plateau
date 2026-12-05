@@ -58,6 +58,12 @@ func TestStableKeyDeterministicAcrossMapOrderAndNilValues(t *testing.T) {
 	}
 }
 
+func TestStableKeyPreservesArgumentBoundaries(t *testing.T) {
+	require.NotEqual(t, StableKey("a|b", "c"), StableKey("a", "b|c"))
+	require.NotEqual(t, StableKey(), StableKey(""))
+	require.NotEqual(t, StableKey("null"), StableKey(nil))
+}
+
 func TestSupportSingleflightAndHooks(t *testing.T) {
 	ctx := context.Background()
 	var misses atomic.Int64

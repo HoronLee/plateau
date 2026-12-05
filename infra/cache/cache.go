@@ -11,6 +11,7 @@ import (
 var ErrNoCache = errors.New("cache: disabled")
 
 type Store interface {
+	// Get returns nil for a miss and a non-nil, zero-length slice for a stored empty value.
 	Get(ctx context.Context, key string) ([]byte, error)
 	Set(ctx context.Context, key string, value []byte, ttl time.Duration) error
 	Delete(ctx context.Context, keys ...string) error
@@ -60,37 +61,42 @@ func (s *Support) Enabled() bool {
 }
 
 func (s *Support) Get(ctx context.Context, key string) ([]byte, error) {
+	value, _, err := s.lookup(ctx, key)
+	return value, err
+}
+
+func (s *Support) lookup(ctx context.Context, key string) ([]byte, bool, error) {
 	if !s.Enabled() {
-		return nil, ErrNoCache
+		return nil, false, ErrNoCache
 	}
 	value, err := s.store.Get(ctx, key)
 	if err != nil {
 		if s.opts.Hooks.OnError != nil {
 			s.opts.Hooks.OnError(ctx, key, err)
 		}
-		return nil, err
+		return nil, false, err
 	}
-	if len(value) == 0 {
+	if value == nil || (len(value) == 0 && !s.opts.CacheEmpty) {
 		if s.opts.Hooks.OnMiss != nil {
 			s.opts.Hooks.OnMiss(ctx, key)
 		}
-		return nil, nil
+		return nil, false, nil
 	}
 	if s.opts.Hooks.OnHit != nil {
 		s.opts.Hooks.OnHit(ctx, key)
 	}
-	return value, nil
+	if len(value) == 0 {
+		return nil, true, nil
+	}
+	return value, true, nil
 }
 
 func (s *Support) GetOrLoad(ctx context.Context, key string, ttl time.Duration, loader func(context.Context) ([]byte, error)) ([]byte, error) {
-	if !s.Enabled() {
-		return nil, ErrNoCache
-	}
-	value, err := s.Get(ctx, key)
+	value, found, err := s.lookup(ctx, key)
 	if err != nil {
 		return nil, err
 	}
-	if value != nil {
+	if found {
 		return value, nil
 	}
 	if loader == nil {
