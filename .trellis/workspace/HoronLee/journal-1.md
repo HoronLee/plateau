@@ -873,3 +873,30 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 30: 全面转向 K8s 原生编排、Envoy Gateway 与无状态 Admin
+<!-- trellis-session: v=2 fp=e953edce297d5332 -->
+
+**Date**: 2026-12-05
+**Task**: 全面转向 K8s 原生编排、Envoy Gateway 与无状态 Admin
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+下线 Docker Compose、Traefik 与进程编排旧配置，全面迁移至原生 Kustomize (overlays/local & overlays/prod)、Envoy Gateway v1.10.0、cert-manager v1.21.3 与 Tilt 热更新编排；重构 Admin 为零数据库无状态 AccessService 配合网关 OIDC 卸载；支持集群内 OIDC internal_url 与可信内部服务 HTTP JWKS 拉取并兼容 PKCE 无 nonce 授权流；通过本地 OrbStack 集群全链路验证。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ef1cd2f4` | chore(dev): 更新工具链版本、Git 钩子豁免与仓库忽略配置 |
+| `1eb000c7` | feat(security,identity): 支持集群内 OIDC 后端通信并兼容 PKCE 无 nonce 授权 |
+| `7528311e` | refactor(admin)!: 下线会话 BFF 并切换为无状态 AccessService 与网关 OIDC |
+| `c14dc4cd` | feat(deploy,dev): 全面转向 K8s 原生 Kustomize、Envoy Gateway 与 Tilt 编排 |
+| `36b83406` | docs(roadmap): 新增云平台业务演进与技术选型路线图任务文档 |
+
+### Status
+
+[OK] **Completed**

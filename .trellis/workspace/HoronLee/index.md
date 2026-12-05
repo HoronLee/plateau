@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 29
-- **Last Active**: 2026-12-04
+- **Total Sessions**: 30
+- **Last Active**: 2026-12-05
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~875 | Active |
+| `journal-1.md` | ~902 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 30 | 2026-12-05 | 全面转向 K8s 原生编排、Envoy Gateway 与无状态 Admin | `ef1cd2f4`, `1eb000c7`, `7528311e`, `c14dc4cd`, `36b83406` | `main` |
 | 29 | 2026-12-04 | Admin 租户管理模块与审计文案调整 | `00f978c`, `f9adc4c`, `c5afbe4` | `main` |
 | 28 | 2026-12-03 | 全仓 AIP-191 契约统一与 ResourceManager 顶层多租户底座落地 | `5a86fd8d`, `7b3930c2`, `cb85779b`, `7818dd90`, `1aba6d22` | `main` |
 | 27 | 2026-12-03 | SaaS 前置重构子任务 1：工程契约解耦、Identity 更名与 Platform 授权收敛 | `a1cfee30`, `c34ef92d`, `01229a0c` | `main` |
