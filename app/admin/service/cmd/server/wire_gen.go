@@ -12,7 +12,6 @@ import (
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
@@ -23,7 +22,6 @@ import (
 	"github.com/Servora-Kit/plateau/infra/openfga"
 	kafka2 "github.com/Servora-Kit/plateau/security/audit/kafka"
 	"github.com/Servora-Kit/plateau/security/authn/jwt"
-	"github.com/Servora-Kit/plateau/security/authn/session"
 	openfga2 "github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/registry"
@@ -36,95 +34,51 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
 	corev1Bootstrap := runtime.Bootstrap
 	corev1Registry := corev1Bootstrap.Registry
 	registrar := registry.NewRegistrar(corev1Registry)
 	corev1Server := corev1Bootstrap.Server
 	observability := corev1Bootstrap.Obs
-	app := corev1Bootstrap.App
 	metrics := runtime.Metrics
-	corev1Data := corev1Bootstrap.Data
-	db, cleanup, err := data.NewSQLDB(corev1Data)
+	httpjwtAuthenticator, cleanup, err := server.NewHTTPJWTAuthenticator(jwtAuthnConfig, oidcClient)
 	if err != nil {
-		return nil, nil, err
-	}
-	driver, err := data.NewEntDriver(corev1Data, db)
-	if err != nil {
-		cleanup()
-		return nil, nil, err
-	}
-	client, cleanup2, err := data.NewDBClient(driver)
-	if err != nil {
-		cleanup()
-		return nil, nil, err
-	}
-	sessionManager, cleanup3, err := data.NewHTTPSessionManager(sessionv1Session, db, client)
-	if err != nil {
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	v, err := session.NewUserAuthenticator(sessionManager)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
 		return nil, nil, err
 	}
 	logger := runtime.Logger
-	kgoClient, cleanup4, err := kafka.New(kafkapbKafka, logger)
+	client, cleanup2, err := kafka.New(kafkapbKafka, logger)
 	if err != nil {
-		cleanup3()
-		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	auditor, err := kafka2.NewDefault(auditEmitter, kgoClient, logger)
+	auditor, err := kafka2.NewDefault(auditEmitter, client, logger)
 	if err != nil {
-		cleanup4()
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	openFgaClient, err := openfga.New(openFGA)
 	if err != nil {
-		cleanup4()
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	authorizer, err := openfga2.NewDefault(openFgaClient)
 	if err != nil {
-		cleanup4()
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	authUsecase, err := biz.NewAuthUsecase(authorizer)
-	if err != nil {
-		cleanup4()
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
+	corev1Data := corev1Bootstrap.Data
 	discovery := registry.NewDiscovery(corev1Registry)
-	dialer, cleanup5, err := data.NewDialer(corev1Data, observability, metrics, oidcClient, discovery, logger)
+	dialer, cleanup3, err := data.NewDialer(corev1Data, observability, metrics, oidcClient, discovery, logger)
 	if err != nil {
-		cleanup4()
-		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	dataData, err := data.NewData(dialer, client, openFgaClient)
+	dataData, err := data.NewData(dialer, openFgaClient)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -132,8 +86,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	identityUserRepo, err := data.NewIdentityUserRepo(dataData)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -141,8 +93,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	adminSeedRepo, err := data.NewAdminSeedRepo(dataData)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -150,17 +100,20 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	seedInitializer, err := biz.NewSeedInitializer(admin, identityUserRepo, adminSeedRepo, logger)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	authService, err := service.NewAuthService(authUsecase, seedInitializer, oidcClient, sessionManager, logger)
+	accessUsecase, err := biz.NewAccessUsecase(authorizer, identityUserRepo, seedInitializer, logger)
 	if err != nil {
-		cleanup5()
-		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	accessService, err := service.NewAccessService(accessUsecase)
+	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -168,8 +121,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	userUsecase, err := biz.NewUserUsecase(identityUserRepo, authorizer, logger)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -177,8 +128,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	userService, err := service.NewUserService(userUsecase)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -186,8 +135,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	identityOAuthClientRepo, err := data.NewIdentityOAuthClientRepo(dataData)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -195,8 +142,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(identityOAuthClientRepo)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -204,8 +149,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	oAuthClientService, err := service.NewOAuthClientService(oAuthClientUsecase)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -213,8 +156,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	identityProviderRepo, err := data.NewIdentityProviderRepo(dataData)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -222,8 +163,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	identityProviderUsecase, err := biz.NewIdentityProviderUsecase(identityProviderRepo)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -231,8 +170,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	identityProviderService, err := service.NewIdentityProviderService(identityProviderUsecase)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -240,8 +177,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	auditEventRepo, err := data.NewAuditEventRepo(dataData)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -249,8 +184,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	auditUsecase, err := biz.NewAuditUsecase(auditEventRepo)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -258,8 +191,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	auditService, err := service.NewAuditService(auditUsecase)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -267,8 +198,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	tenantRepo, err := data.NewTenantRepo(dataData)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -276,8 +205,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	tenantUsecase, err := biz.NewTenantUsecase(tenantRepo)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -285,17 +212,14 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	tenantService, err := service.NewTenantService(tenantUsecase)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	authenticator, cleanup6, err := jwt.NewDefault(jwtAuthnConfig)
+	app := corev1Bootstrap.App
+	authenticator, cleanup4, err := jwt.NewDefault(jwtAuthnConfig)
 	if err != nil {
-		cleanup5()
-		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -303,18 +227,14 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	mcpServer, err := server.NewMCPServer(observability, app, jwtAuthnConfig, metrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, auditService, tenantService, logger)
 	if err != nil {
-		cleanup6()
-		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, userService, oAuthClientService, identityProviderService, auditService, tenantService, mcpServer, logger)
+	httpServer, err := server.NewHTTPServer(corev1Server, observability, metrics, httpjwtAuthenticator, auditor, authorizer, accessService, userService, oAuthClientService, identityProviderService, auditService, tenantService, mcpServer, logger)
 	if err != nil {
-		cleanup6()
-		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -323,8 +243,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	initializer, err := startup.NewInitializer(seedInitializer)
 	if err != nil {
-		cleanup6()
-		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -333,8 +251,6 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 	}
 	kratosApp := newApp(runtime, registrar, httpServer, initializer, dataData)
 	return kratosApp, func() {
-		cleanup6()
-		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()

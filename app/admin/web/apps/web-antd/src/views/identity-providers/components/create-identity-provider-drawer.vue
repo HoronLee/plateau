@@ -11,10 +11,8 @@ import type {
 } from '../schemas';
 
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { useVbenDrawer } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 import { IconifyIcon } from '@vben/icons';
 
 import {
@@ -31,6 +29,7 @@ import {
 
 import { createIdentityProvider, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   applyPresetToCreateIdpForm,
@@ -54,7 +53,6 @@ const emit = defineEmits<{
 
 const InputPassword = Input.Password;
 
-const router = useRouter();
 const authStore = useAuthStore();
 
 const form = ref<CreateIdentityProviderFormValues>(
@@ -187,12 +185,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
       }
       if (!resolved.preserveSession) {
         drawerApi.close();
-        message.warning(resolved.message);
-        authStore.markUnauthenticated();
-        await router.replace({
-          path: LOGIN_PATH,
-          query: { redirect: router.currentRoute.value.fullPath },
-        });
+        warnAndRedirectToLogin(authStore, resolved.message);
         return;
       }
       message.error(resolved.message);

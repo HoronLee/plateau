@@ -3,16 +3,14 @@ import type { User } from '@plateau/api/plateau/identity/v1';
 
 import type { CreateUserFormValues } from '../schemas';
 
-import { useRouter } from 'vue-router';
-
 import { useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import { Alert, message } from 'ant-design-vue';
 
 import { useVbenForm } from '#/adapter/form';
 import { createAdminApi, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import { buildCreateUserRequest, getCreateUserFormSchema } from '../schemas';
 
@@ -20,7 +18,6 @@ const emit = defineEmits<{
   created: [payload: { emailSent: boolean; user: User }];
 }>();
 
-const router = useRouter();
 const authStore = useAuthStore();
 
 const [CreateForm, formApi] = useVbenForm({
@@ -66,12 +63,7 @@ const [Modal, modalApi] = useVbenModal({
       }
       if (!resolved.preserveSession) {
         modalApi.close();
-        message.warning(resolved.message);
-        authStore.markUnauthenticated();
-        await router.replace({
-          path: LOGIN_PATH,
-          query: { redirect: router.currentRoute.value.fullPath },
-        });
+        warnAndRedirectToLogin(authStore, resolved.message);
         return;
       }
       message.error(resolved.message);

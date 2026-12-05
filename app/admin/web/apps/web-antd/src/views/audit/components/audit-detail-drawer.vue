@@ -5,7 +5,6 @@ import { computed, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useVbenDrawer } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 import { formatDateTime } from '@vben/utils';
 
 import {
@@ -25,6 +24,7 @@ import dayjs from 'dayjs';
 
 import { createAdminApi, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   extractLinkedUserIdFromResource,
@@ -123,15 +123,6 @@ function formatTimelineClock(iso?: string): string {
   return d.isValid() ? d.format('HH:mm:ss.SSS') : iso;
 }
 
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
-}
-
 async function copyText(text: string, label: string) {
   if (!text) {
     return;
@@ -188,11 +179,11 @@ async function fetchTraceTimeline(traceId: string, force = false) {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      warnAndRedirectToLogin(authStore, resolved.message);
       return;
     }
     if (resolved.category === 'forbidden') {
-      await authStore.ensureSession(true);
+      await authStore.ensureAccess(true);
     }
     timelineError.value = resolved.message;
   } finally {
@@ -238,11 +229,11 @@ async function fetchEventByName(resourceName: string, forceTimeline = false) {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      warnAndRedirectToLogin(authStore, resolved.message);
       return;
     }
     if (resolved.category === 'forbidden') {
-      await authStore.ensureSession(true);
+      await authStore.ensureAccess(true);
     }
     detailError.value = resolved.message;
   } finally {

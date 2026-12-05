@@ -7,7 +7,6 @@ import { computed, nextTick, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useVbenDrawer } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 import { formatDateTime } from '@vben/utils';
 
 import {
@@ -25,6 +24,7 @@ import {
 import { useVbenForm } from '#/adapter/form';
 import { createAdminApi, resolveAdminApiError } from '#/api';
 import { resolveUserDisplayName, useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   buildProfileUpdateRequest,
@@ -114,15 +114,6 @@ const [ProfileForm, profileFormApi] = useVbenForm({
   showDefaultActions: false,
 });
 
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
-}
-
 async function fetchUserDetail(resourceName: string) {
   cancelActiveRequest();
   const controller = new AbortController();
@@ -150,7 +141,7 @@ async function fetchUserDetail(resourceName: string) {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      warnAndRedirectToLogin(authStore, resolved.message);
       return;
     }
     loadError.value = resolved.message;
@@ -209,7 +200,7 @@ const [Drawer, drawerApi] = useVbenDrawer<UserDetailDrawerPayload>({
       }
       if (!resolved.preserveSession) {
         drawerApi.close();
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
         return;
       }
       message.error(resolved.message);

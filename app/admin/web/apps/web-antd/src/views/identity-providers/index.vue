@@ -10,7 +10,6 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 import { IconifyIcon } from '@vben/icons';
 
 import {
@@ -32,6 +31,7 @@ import {
   resolveAdminApiError,
 } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import CreateIdentityProviderDrawerComp from './components/create-identity-provider-drawer.vue';
 import DeleteIdentityProviderModalComp from './components/delete-identity-provider-modal.vue';
@@ -94,15 +94,6 @@ function setRowBusy(row: IdentityProvider, busy: boolean) {
     ...busyProviderMap.value,
     [key]: busy,
   };
-}
-
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
 }
 
 async function copyIdpId(idpId?: string) {
@@ -236,7 +227,7 @@ async function executeListQuery(
     const resolved = resolveAdminApiError(error);
     if (!resolved.silent) {
       if (!resolved.preserveSession) {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       } else if (
         resolved.category === 'invalid_argument' &&
         cursorState.value.currentPageIndex > 0 &&
@@ -347,7 +338,7 @@ async function handleDisableProvider(row: IdentityProvider) {
           await reloadKeepingCurrentCursor();
         }
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
   } finally {
@@ -374,7 +365,7 @@ async function handleEnableProvider(row: IdentityProvider) {
           await reloadKeepingCurrentCursor();
         }
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
   } finally {

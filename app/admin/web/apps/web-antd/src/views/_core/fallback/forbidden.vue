@@ -1,8 +1,6 @@
 <script lang="ts" setup>
-import { computed } from 'vue';
+import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
-
-import { LOGIN_PATH } from '@vben/constants';
 
 import { Button, Result } from 'ant-design-vue';
 
@@ -12,19 +10,32 @@ defineOptions({ name: 'AdminForbiddenPage' });
 
 const router = useRouter();
 const authStore = useAuthStore();
+const checking = ref(false);
 
 const subtitle = computed(
   () =>
-    authStore.sessionErrorMessage ||
+    authStore.accessErrorMessage ||
     '当前账号未获授平台管理员访问权限，无法进入管理工作台。',
 );
 
 async function handleLogoutAndSwitch() {
-  await authStore.logout(false);
+  await authStore.logout();
 }
 
-function handleBackToLogin() {
-  router.replace(LOGIN_PATH);
+async function handleRetryAccess() {
+  checking.value = true;
+  try {
+    const status = await authStore.retryAccess();
+    if (status === 'authenticated') {
+      await router.replace('/overview');
+    } else if (status === 'unauthenticated') {
+      authStore.redirectToLogin('/');
+    } else if (status === 'unavailable') {
+      await router.replace('/service-unavailable');
+    }
+  } finally {
+    checking.value = false;
+  }
 }
 </script>
 
@@ -38,9 +49,11 @@ function handleBackToLogin() {
             type="primary"
             @click="handleLogoutAndSwitch"
           >
-            退出当前管理会话并重新登录
+            退出当前账号并切换管理员登录
           </Button>
-          <Button @click="handleBackToLogin">返回登录页</Button>
+          <Button :loading="checking" @click="handleRetryAccess">
+            重新检查权限
+          </Button>
         </div>
       </template>
     </Result>

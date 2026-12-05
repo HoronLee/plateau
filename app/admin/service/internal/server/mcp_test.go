@@ -31,12 +31,9 @@ import (
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/audit"
 	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
-	authnsession "github.com/Servora-Kit/plateau/security/authn/session"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	platmcp "github.com/Servora-Kit/plateau/transport/server/mcp"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
-	"github.com/alexedwards/scs/v2"
-	"github.com/alexedwards/scs/v2/memstore"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -93,6 +90,21 @@ func mustNewTestMCPServer(
 	return mcpSrv
 }
 
+func mustNewTestHTTPJWTAuthn(t *testing.T, identityOrigin string, oidcCfg *oidcpb.OIDCClient) *HTTPJWTAuthenticator {
+	t.Helper()
+	jwtCfg := &jwtconfpb.JwtAuthnConfig{
+		Issuer:   identityOrigin,
+		Audience: "https://admin.plateau.localhost/mcp",
+		Jwks:     &jwtkeypb.JWKS{Uri: strings.TrimRight(identityOrigin, "/") + "/keys"},
+	}
+	httpAuthn, cleanup, err := NewHTTPJWTAuthenticator(jwtCfg, oidcCfg)
+	if err != nil {
+		t.Fatalf("NewHTTPJWTAuthenticator() error = %v", err)
+	}
+	t.Cleanup(cleanup)
+	return httpAuthn
+}
+
 type recordingAuditor struct {
 	mu     sync.Mutex
 	events []cloudevents.Event
@@ -112,6 +124,16 @@ func (r *recordingAuditor) snapshot() []cloudevents.Event {
 }
 
 type stubUserRepo struct{ biz.IdentityUserRepo }
+
+func (stubUserRepo) GetUser(_ context.Context, req *identityv1.GetUserRequest) (*identityv1.User, error) {
+	uid := strings.TrimPrefix(req.GetName(), "users/")
+	return &identityv1.User{
+		Name:   req.GetName(),
+		UserId: uid,
+		Email:  proto.String(uid + "@plateau.test"),
+		Status: identityv1.UserStatus_USER_STATUS_ACTIVE,
+	}, nil
+}
 
 func (stubUserRepo) CreateUser(_ context.Context, req *identityv1.CreateUserRequest) (*identityv1.User, error) {
 	uid := uuid.NewString()
@@ -179,6 +201,10 @@ func (stubAuditRepo) ListEvents(_ context.Context, req *auditv1.ListEventsReques
 }
 
 type stubSeedRepo struct{ biz.AdminSeedRepo }
+
+func (stubSeedRepo) HasSuperAdmin(context.Context) (bool, error) {
+	return true, nil
+}
 
 type stubTenantRepo struct{ biz.TenantRepo }
 
@@ -450,41 +476,32 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		t.Fatalf("openfga.NewDefault: %v", err)
 	}
 
-	// 4. Assemble real Admin HTTP server (both /v1/admin/* SCS routes and /mcp Bearer routes).
+	// 4. Assemble real Admin HTTP server (both /v1/admin/* Bearer routes with aud="admin" and /mcp Bearer routes).
 	adminHTTP := httptest.NewUnstartedServer(nil)
 	t.Cleanup(adminHTTP.Close)
 	adminOrigin := "http://" + adminHTTP.Listener.Addr().String()
 	logger := slog.New(slog.DiscardHandler)
 
-	sessionMgr := scs.New()
-	sessionMgr.Store = memstore.New()
-	sessionAuthn, err := authnsession.NewUserAuthenticator(sessionMgr)
-	if err != nil {
-		t.Fatalf("NewUserAuthenticator: %v", err)
-	}
-
 	oidcCfg := &oidcpb.OIDCClient{
 		Issuer:       proto.String(identitySrv.URL),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String(oidcClientSecret),
-		RedirectUri:  adminOrigin + "/v1/admin/auth/callback",
-		CookieSecret: oidcCookieSecret,
-		Scopes:       []string{"openid", "profile", "email"},
 		HttpTimeout:  durationpb.New(5 * time.Second),
 	}
-	authUC, err := biz.NewAuthUsecase(authorizer)
-	if err != nil {
-		t.Fatalf("NewAuthUsecase: %v", err)
-	}
+	httpJWTAuthn := mustNewTestHTTPJWTAuthn(t, identitySrv.URL, oidcCfg)
 	seedInit, err := biz.NewSeedInitializer(&adminconf.Admin{
 		BootstrapAdminEmail: proto.String(adminBootstrapEml),
 	}, stubUserRepo{}, stubSeedRepo{}, logger)
 	if err != nil {
 		t.Fatalf("NewSeedInitializer: %v", err)
 	}
-	authSvc, err := service.NewAuthService(authUC, seedInit, oidcCfg, sessionMgr, logger)
+	accessUC, err := biz.NewAccessUsecase(authorizer, stubUserRepo{}, seedInit, logger)
 	if err != nil {
-		t.Fatalf("NewAuthService: %v", err)
+		t.Fatalf("NewAccessUsecase: %v", err)
+	}
+	accessSvc, err := service.NewAccessService(accessUC)
+	if err != nil {
+		t.Fatalf("NewAccessService: %v", err)
 	}
 	userUC, _ := biz.NewUserUsecase(stubUserRepo{}, authorizer, logger)
 	userSvc, _ := service.NewUserService(userUC)
@@ -503,13 +520,11 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	kratosHTTP, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(10 * time.Second)}}},
 		nil,
-		&corepb.App{Name: "admin.service", Version: "test", ExternalUrl: adminOrigin},
 		nil,
-		sessionMgr,
-		sessionAuthn,
+		httpJWTAuthn,
 		recAuditor,
 		authorizer,
-		authSvc,
+		accessSvc,
 		userSvc,
 		oauthClientSvc,
 		idpSvc,
@@ -829,9 +844,10 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		t.Fatalf("missing expected audit events: sawCreateUser=%v sawDeniedDelete=%v sawFreezeOrg=%v sawDeniedFreeze=%v total=%d", sawCreateUser, sawDeniedDelete, sawFreezeOrg, sawDeniedFreeze, len(events))
 	}
 
-	// 10. Strict credential isolation:
-	//     - MCP Bearer token MUST be rejected by /v1/admin/* browser session endpoints;
-	//     - Wrong-audience or service JWT MUST be rejected by /mcp.
+	// 10. Strict dual-audience credential isolation:
+	//     - MCP Bearer token (aud=<origin>/mcp) MUST be rejected by /v1/admin/* HTTP API endpoints (want aud="admin");
+	//     - HTTP Bearer token (aud="admin") works on /v1/admin/access (200) MUST be rejected by /mcp (401);
+	//     - Service JWT MUST be rejected by both /v1/admin/* and /mcp.
 	browserReq, _ := http.NewRequest(http.MethodGet, adminOrigin+"/v1/admin/users", nil)
 	browserReq.Header.Set("Authorization", "Bearer "+adminToken)
 	browserResp, err := adminHTTP.Client().Do(browserReq)
@@ -843,16 +859,39 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 		t.Fatalf("GET /v1/admin/users with MCP bearer status = %d, want 401", browserResp.StatusCode)
 	}
 
-	wrongAudToken := signAccessJWT(security.ActorTypeHuman, "usr_full_admin", cimdClientID, "admin")
+	httpAdminToken := signAccessJWT(security.ActorTypeHuman, "usr_full_admin", "admin", "admin")
+	httpAccessReq, _ := http.NewRequest(http.MethodGet, adminOrigin+"/v1/admin/access", nil)
+	httpAccessReq.Header.Set("Authorization", "Bearer "+httpAdminToken)
+	httpAccessResp, err := adminHTTP.Client().Do(httpAccessReq)
+	if err != nil {
+		t.Fatalf("GET /v1/admin/access with aud=admin bearer error = %v", err)
+	}
+	_ = httpAccessResp.Body.Close()
+	if httpAccessResp.StatusCode != http.StatusOK {
+		t.Fatalf("GET /v1/admin/access with aud=admin bearer status = %d, want 200", httpAccessResp.StatusCode)
+	}
+
 	wrongAudReq, _ := http.NewRequest(http.MethodPost, mcpResourceURL, strings.NewReader(`{}`))
-	wrongAudReq.Header.Set("Authorization", "Bearer "+wrongAudToken)
+	wrongAudReq.Header.Set("Authorization", "Bearer "+httpAdminToken)
 	wrongAudResp, err := adminHTTP.Client().Do(wrongAudReq)
 	if err != nil {
-		t.Fatalf("POST /mcp with wrong aud error = %v", err)
+		t.Fatalf("POST /mcp with aud=admin token error = %v", err)
 	}
 	_ = wrongAudResp.Body.Close()
 	if wrongAudResp.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("POST /mcp with wrong aud status = %d, want 401", wrongAudResp.StatusCode)
+		t.Fatalf("POST /mcp with aud=admin token status = %d, want 401", wrongAudResp.StatusCode)
+	}
+
+	httpServiceToken := signAccessJWT(security.ActorTypeService, "admin", "admin", "admin")
+	httpSvcReq, _ := http.NewRequest(http.MethodGet, adminOrigin+"/v1/admin/access", nil)
+	httpSvcReq.Header.Set("Authorization", "Bearer "+httpServiceToken)
+	httpSvcResp, err := adminHTTP.Client().Do(httpSvcReq)
+	if err != nil {
+		t.Fatalf("GET /v1/admin/access with service token error = %v", err)
+	}
+	_ = httpSvcResp.Body.Close()
+	if httpSvcResp.StatusCode != http.StatusUnauthorized {
+		t.Fatalf("GET /v1/admin/access with service token status = %d, want 401", httpSvcResp.StatusCode)
 	}
 
 	serviceToken := signAccessJWT(security.ActorTypeService, "admin", "admin", mcpResourceURL)

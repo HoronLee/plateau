@@ -13,7 +13,6 @@ import { computed, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useVbenDrawer } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 import { IconifyIcon } from '@vben/icons';
 import { formatDateTime } from '@vben/utils';
 
@@ -43,6 +42,7 @@ import {
   updateIdentityProvider,
 } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   buildUpdateIdentityProviderRequest,
@@ -170,14 +170,9 @@ const savedSecretSummary = computed(() => {
   return formatSecretPrefixMask(detailProvider.value.clientSecretPrefix);
 });
 
-async function handleUnauthenticatedRedirect(msg: string) {
+function handleUnauthenticatedRedirect(msg: string) {
   clearPlaintextSecretState();
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
+  warnAndRedirectToLogin(authStore, msg);
 }
 
 async function copyText(text: string | undefined, label: string) {
@@ -232,7 +227,7 @@ async function fetchProviderDetail(resourceName: string) {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      handleUnauthenticatedRedirect(resolved.message);
       return;
     }
     loadError.value = resolved.message;
@@ -322,7 +317,7 @@ async function handleToggleProviderStatus() {
     }
     if (!resolved.preserveSession) {
       drawerApi.close();
-      await handleUnauthenticatedRedirect(resolved.message);
+      handleUnauthenticatedRedirect(resolved.message);
       return;
     }
     message.error(resolved.message);
@@ -413,7 +408,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
       }
       if (!resolved.preserveSession) {
         drawerApi.close();
-        await handleUnauthenticatedRedirect(resolved.message);
+        handleUnauthenticatedRedirect(resolved.message);
         return;
       }
       message.error(resolved.message);

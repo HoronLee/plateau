@@ -65,12 +65,12 @@ const targetReturnTo = computed(() => {
     ? route.query.redirect[0]
     : route.query.redirect;
   if (!rawRedirect) {
-    return '/overview';
+    return '/';
   }
   try {
     return sanitizeReturnTo(decodeURIComponent(rawRedirect));
   } catch {
-    return '/overview';
+    return '/';
   }
 });
 

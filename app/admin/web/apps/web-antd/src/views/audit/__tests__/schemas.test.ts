@@ -207,8 +207,8 @@ describe('audit detail formatting and user link extraction', () => {
     expect(
       formatShortOperation('/plateau.admin.v1.UserService/DisableUser'),
     ).toBe('DisableUser');
-    expect(formatShortOperation('GET /v1/admin/auth/callback')).toBe(
-      'GET /v1/admin/auth/callback',
+    expect(formatShortOperation('GET /oauth2/callback')).toBe(
+      'GET /oauth2/callback',
     );
     expect(extractLinkedUserIdFromResource('users/0195f4a1')).toBe('0195f4a1');
     expect(extractLinkedUserIdFromResource('platform/default')).toBeNull();

@@ -15,7 +15,6 @@ import { computed, onUnmounted, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useVbenDrawer, useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 import { formatDateTime } from '@vben/utils';
 
 import {
@@ -46,6 +45,7 @@ import {
   updateOAuthClient,
 } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   buildUpdateOAuthClientRequest,
@@ -220,15 +220,6 @@ const [CreateSecretModal, createSecretModalApi] = useVbenModal({
   connectedComponent: CreateSecretModalComp,
 });
 
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
-}
-
 async function copyText(text: string | undefined, label: string) {
   if (!text) {
     return;
@@ -280,7 +271,7 @@ async function fetchClientDetail(resourceName: string) {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      warnAndRedirectToLogin(authStore, resolved.message);
       return;
     }
     loadError.value = resolved.message;
@@ -397,7 +388,7 @@ async function handleDeleteSecret(secret: OAuthClientSecret) {
     }
     if (!resolved.preserveSession) {
       drawerApi.close();
-      await handleUnauthenticatedRedirect(resolved.message);
+      warnAndRedirectToLogin(authStore, resolved.message);
       return;
     }
     message.error(resolved.message);
@@ -437,7 +428,7 @@ async function handleToggleClientStatus() {
     }
     if (!resolved.preserveSession) {
       drawerApi.close();
-      await handleUnauthenticatedRedirect(resolved.message);
+      warnAndRedirectToLogin(authStore, resolved.message);
       return;
     }
     message.error(resolved.message);
@@ -506,7 +497,7 @@ const [Drawer, drawerApi] = useVbenDrawer<OAuthClientDetailDrawerPayload>({
       }
       if (!resolved.preserveSession) {
         drawerApi.close();
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
         return;
       }
       message.error(resolved.message);

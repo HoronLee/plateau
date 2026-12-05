@@ -6,6 +6,19 @@ info:
     title: ""
     version: 0.0.1
 paths:
+    /v1/admin/access:
+        get:
+            tags:
+                - AccessService
+            description: GetAccess 返回当前已认证管理员的用户资料与实时权限码列表；缺失 access_admin 权限时返回 403。
+            operationId: AccessService_GetAccess
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/GetAccessResponse'
     /v1/admin/audit/events:
         get:
             tags:
@@ -130,38 +143,6 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ListServicesResponse'
-    /v1/admin/auth/logout:
-        post:
-            tags:
-                - AuthService
-            description: Logout 仅销毁 Admin 本地 SCS 会话，不撤销上游 Identity 会话。
-            operationId: AuthService_Logout
-            requestBody:
-                content:
-                    application/json:
-                        schema:
-                            $ref: '#/components/schemas/LogoutRequest'
-                required: true
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/LogoutResponse'
-    /v1/admin/auth/session:
-        get:
-            tags:
-                - AuthService
-            description: GetSession 返回当前管理员的本地会话快照与实时权限码列表。
-            operationId: AuthService_GetSession
-            responses:
-                "200":
-                    description: OK
-                    content:
-                        application/json:
-                            schema:
-                                $ref: '#/components/schemas/GetSessionResponse'
     /v1/admin/identity-providers:
         get:
             tags:
@@ -1374,7 +1355,7 @@ components:
                 etag:
                     type: string
             description: FreezeOrganizationRequest freezes an active organization.
-        GetSessionResponse:
+        GetAccessResponse:
             type: object
             properties:
                 user:
@@ -1559,12 +1540,6 @@ components:
                     type: string
                 totalSize:
                     type: string
-        LogoutRequest:
-            type: object
-            properties: {}
-        LogoutResponse:
-            type: object
-            properties: {}
         OAuthClient:
             required:
                 - displayName
@@ -1974,10 +1949,10 @@ components:
                     type: string
             description: UserProfile contains the OIDC standard profile fields supported by Identity.
 tags:
+    - name: AccessService
+      description: AccessService 提供 Admin 运维台当前认证主体资料与实时管理权限码自检接口。
     - name: AuditService
       description: AuditService 面向平台管理员提供全平台审计事件的只读查询编排接口。
-    - name: AuthService
-      description: AuthService 提供 Admin BFF 会话查询与独立本地登出接口。
     - name: IdentityProviderService
       description: IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
     - name: OAuthClientService

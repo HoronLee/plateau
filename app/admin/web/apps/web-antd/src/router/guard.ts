@@ -37,11 +37,11 @@ function setupAccessGuard(router: Router) {
 
     if (coreRouteNames.includes(to.name as string)) {
       if (to.path === LOGIN_PATH) {
-        // 携带后端 OIDC 回调错误参数时直接展示登录页提示，避免重探测死循环
+        // 携带认证错误提示参数时直接展示登录页提示，避免重探测死循环
         if (to.query.error) {
           return true;
         }
-        if (authStore.sessionStatus === 'authenticated') {
+        if (authStore.accessStatus === 'authenticated') {
           const rawRedirect = Array.isArray(to.query.redirect)
             ? to.query.redirect[0]
             : to.query.redirect;
@@ -55,7 +55,7 @@ function setupAccessGuard(router: Router) {
       return true;
     }
 
-    const status = await authStore.ensureSession();
+    const status = await authStore.ensureAccess();
 
     if (status === 'unauthenticated') {
       return {

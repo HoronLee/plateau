@@ -1,0 +1,30 @@
+syntax = "proto3";
+
+package plateau.admin.v1;
+
+import "google/api/annotations.proto";
+import "plateau/identity/v1/user.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1";
+
+// AccessService 提供 Admin 运维台当前认证主体资料与实时管理权限码自检接口。
+service AccessService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+
+  // GetAccess 返回当前已认证管理员的用户资料与实时权限码列表；缺失 access_admin 权限时返回 403。
+  rpc GetAccess(GetAccessRequest) returns (GetAccessResponse) {
+    option (google.api.http) = {get: "/v1/admin/access"};
+  }
+}
+
+message GetAccessRequest {}
+
+message GetAccessResponse {
+  plateau.identity.v1.User user = 1;
+  repeated string permissions = 2;
+}

@@ -21,7 +21,6 @@ import {
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page, useVbenDrawer } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import {
   Alert,
@@ -38,6 +37,7 @@ import dayjs from 'dayjs';
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { createAdminApi, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import AuditDetailDrawerComp from './components/audit-detail-drawer.vue';
 import {
@@ -133,15 +133,6 @@ onUnmounted(() => {
   cancelListRequest();
   cancelServicesRequest();
 });
-
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
-}
 
 const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
   connectedComponent: AuditDetailDrawerComp,
@@ -340,7 +331,7 @@ async function fetchObservedServices() {
   } catch (error) {
     const resolved = resolveAdminApiError(error);
     if (!resolved.silent && !resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      warnAndRedirectToLogin(authStore, resolved.message);
     }
   } finally {
     if (servicesAbortController === controller) {
@@ -397,7 +388,7 @@ async function executeListQuery(
     const resolved = resolveAdminApiError(error);
     if (!resolved.silent) {
       if (!resolved.preserveSession) {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       } else if (
         resolved.category === 'invalid_argument' &&
         resolved.shouldRefreshRecord &&
@@ -410,7 +401,7 @@ async function executeListQuery(
         return await executeListQuery(formValues, true);
       } else if (resolved.category === 'forbidden') {
         bannerError.value = resolved.message;
-        await authStore.ensureSession(true);
+        await authStore.ensureAccess(true);
       } else if (
         resolved.category === 'unavailable' ||
         resolved.category === 'network' ||

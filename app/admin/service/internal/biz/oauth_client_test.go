@@ -10,6 +10,7 @@ import (
 
 	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/security"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
@@ -261,7 +262,7 @@ func TestOAuthClientUsecaseOrchestrationAndGuards(t *testing.T) {
 	}
 }
 
-func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
+func TestAccessUsecasePermissionsIncludesManageClients(t *testing.T) {
 	granted := map[string]bool{
 		PermAccessAdmin:   true,
 		PermManageClients: true,
@@ -287,13 +288,22 @@ func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
 		_ = json.NewEncoder(w).Encode(map[string]any{"result": result})
 	})
 
-	authUC, err := NewAuthUsecase(authz)
+	seedInit, err := NewSeedInitializer(
+		&adminconf.Admin{BootstrapAdminEmail: proto.String("admin@plateau.local")},
+		&stubAccessUserRepo{},
+		&stubAccessSeedRepo{hasSuperAdmin: true},
+		nil,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessUC, err := NewAccessUsecase(authz, &stubAccessUserRepo{}, seedInit, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	actor := security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"}
 
-	partial, err := authUC.Permissions(t.Context(), actor)
+	partial, err := accessUC.Permissions(t.Context(), actor)
 	if err != nil {
 		t.Fatalf("Permissions(partial) err = %v", err)
 	}
@@ -311,7 +321,7 @@ func TestAuthUsecasePermissionsIncludesManageClients(t *testing.T) {
 		PermViewTenants:   true,
 		PermManageTenants: true,
 	}
-	all, err := authUC.Permissions(t.Context(), actor)
+	all, err := accessUC.Permissions(t.Context(), actor)
 	if err != nil {
 		t.Fatalf("Permissions(all) err = %v", err)
 	}

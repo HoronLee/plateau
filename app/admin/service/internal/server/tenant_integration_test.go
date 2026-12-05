@@ -18,7 +18,6 @@ import (
 	"time"
 
 	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
@@ -27,17 +26,12 @@ import (
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
-	entmodel "github.com/Servora-Kit/plateau/app/admin/service/internal/data/ent"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
 	"github.com/Servora-Kit/plateau/security"
 	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
-	authnsession "github.com/Servora-Kit/plateau/security/authn/session"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
-	httpsession "github.com/Servora-Kit/plateau/security/session"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"
-	"github.com/alexedwards/scs/v2"
-	"github.com/alexedwards/scs/v2/memstore"
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -507,9 +501,6 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 		Issuer:       proto.String(identitySrv.URL),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String(oidcClientSecret),
-		RedirectUri:  adminOrigin + "/v1/admin/auth/callback",
-		CookieSecret: oidcCookieSecret,
-		Scopes:       []string{"openid", "profile", "email"},
 		HttpTimeout:  durationpb.New(5 * time.Second),
 	}
 	dialCfg := &corepb.Data{
@@ -530,7 +521,7 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 	}
 	t.Cleanup(closeDialer)
 
-	d, err := data.NewData(dialer, &entmodel.Client{}, fgaSDK)
+	d, err := data.NewData(dialer, fgaSDK)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -547,24 +538,16 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	sessionMgr := scs.New()
-	sessionMgr.Store = memstore.New()
-	sessionMgr.Cookie.Name = "admin_session"
-	sessionMgr.Cookie.Secure = false
-	sessionAuthn, err := authnsession.NewUserAuthenticator(sessionMgr)
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	authUC, err := biz.NewAuthUsecase(authorizer)
-	if err != nil {
-		t.Fatal(err)
-	}
+	httpJWTAuthn := mustNewTestHTTPJWTAuthn(t, identitySrv.URL, oidcCfg)
 	seedInit, err := biz.NewSeedInitializer(&adminconf.Admin{BootstrapAdminEmail: proto.String(adminBootstrapEml)}, stubUserRepo{}, stubSeedRepo{}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	authSvc, err := service.NewAuthService(authUC, seedInit, oidcCfg, sessionMgr, logger)
+	accessUC, err := biz.NewAccessUsecase(authorizer, stubUserRepo{}, seedInit, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessSvc, err := service.NewAccessService(accessUC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -606,13 +589,11 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 	kratosHTTP, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(10 * time.Second)}}},
 		nil,
-		&corepb.App{Name: "admin.service", Version: "test", ExternalUrl: adminOrigin},
 		nil,
-		sessionMgr,
-		sessionAuthn,
+		httpJWTAuthn,
 		recAuditor,
 		authorizer,
-		authSvc,
+		accessSvc,
 		userSvc,
 		oauthClientSvc,
 		idpSvc,
@@ -627,42 +608,39 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 	adminHTTP.Config.Handler = kratosHTTP
 	adminHTTP.Start()
 
-	mintFilter, err := httpsession.NewFilter(sessionMgr, httpsession.FilterConfig{
-		PublicOrigin: adminOrigin,
-		JSONPrefixes: []string{"/mint/"},
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-	mintSessionCookie := func(userID string) *http.Cookie {
-		rec := httptest.NewRecorder()
-		req := httptest.NewRequest(http.MethodGet, adminOrigin+"/mint/session", nil)
-		mintFilter(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-			if err := authnsession.SaveUser(r.Context(), sessionMgr, &identityv1.User{
-				Name:   "users/" + userID,
-				UserId: userID,
-				Email:  proto.String(userID + "@plateau.test"),
-			}); err != nil {
-				t.Fatal(err)
-			}
-			w.WriteHeader(http.StatusNoContent)
-		})).ServeHTTP(rec, req)
-		cookie := cookieByName(rec.Result().Cookies(), "admin_session")
-		if cookie == nil || cookie.Value == "" {
-			t.Fatalf("failed to mint admin_session cookie for %s", userID)
+	mintHumanJWT := func(userID string) string {
+		nowTs := time.Now()
+		tok := jwt.NewWithClaims(jwt.SigningMethodRS256, authnjwt.AccessClaims{
+			RegisteredClaims: jwt.RegisteredClaims{
+				Issuer:    identitySrv.URL,
+				Subject:   userID,
+				Audience:  jwt.ClaimStrings{"admin"},
+				IssuedAt:  jwt.NewNumericDate(nowTs),
+				ExpiresAt: jwt.NewNumericDate(nowTs.Add(10 * time.Minute)),
+				ID:        uuid.NewString(),
+			},
+			ClientID:  "admin",
+			TokenUse:  "access",
+			ActorType: security.ActorTypeHuman,
+		})
+		tok.Header["kid"] = keyID
+		tok.Header["typ"] = "JWT"
+		signed, signErr := tok.SignedString(rsaKey)
+		if signErr != nil {
+			t.Fatal(signErr)
 		}
-		return cookie
+		return signed
 	}
 
-	viewerCookie := mintSessionCookie("usr_viewer")
-	operatorCookie := mintSessionCookie("usr_operator")
+	viewerToken := mintHumanJWT("usr_viewer")
+	operatorToken := mintHumanJWT("usr_operator")
 
-	// 5. Verify GetSession includes view_tenants & manage_tenants accurately per role.
-	sessRes, sessRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", operatorCookie)
+	// 5. Verify GetAccess includes view_tenants & manage_tenants accurately per role.
+	sessRes, sessRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", operatorToken, "")
 	if sessRes.StatusCode != http.StatusOK {
-		t.Fatalf("GetSession(operator) status=%d body=%s", sessRes.StatusCode, string(sessRaw))
+		t.Fatalf("GetAccess(operator) status=%d body=%s", sessRes.StatusCode, string(sessRaw))
 	}
-	sessPayload := new(adminv1.GetSessionResponse)
+	sessPayload := new(adminv1.GetAccessResponse)
 	if err := protojson.Unmarshal(sessRaw, sessPayload); err != nil {
 		t.Fatal(err)
 	}
@@ -671,7 +649,7 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 	}
 
 	// 6. Read-only viewer can inspect organizations (active & deleted), projects, and members, but cannot freeze.
-	listRes, listRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations?include_total=true", adminOrigin, "", viewerCookie)
+	listRes, listRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations?include_total=true", viewerToken, "")
 	if listRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListOrganizations(active) status=%d body=%s", listRes.StatusCode, string(listRaw))
 	}
@@ -683,7 +661,7 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 		t.Fatalf("active orgs = %+v", activeList.GetOrganizations())
 	}
 
-	allRes, allRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations?show_deleted=true", adminOrigin, "", viewerCookie)
+	allRes, allRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations?show_deleted=true", viewerToken, "")
 	if allRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListOrganizations(show_deleted) status=%d body=%s", allRes.StatusCode, string(allRaw))
 	}
@@ -696,38 +674,38 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 	}
 
 	// Soft-deleted org project listing requires show_deleted=true (otherwise 404 ORGANIZATION_NOT_FOUND).
-	delProjFailRes, _ := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations/org-deleted/projects", adminOrigin, "", viewerCookie)
+	delProjFailRes, _ := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations/org-deleted/projects", viewerToken, "")
 	if delProjFailRes.StatusCode != http.StatusNotFound {
 		t.Fatalf("ListProjects(deleted org without show_deleted) status=%d, want 404", delProjFailRes.StatusCode)
 	}
-	delProjOKRes, delProjRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations/org-deleted/projects?show_deleted=true", adminOrigin, "", viewerCookie)
+	delProjOKRes, delProjRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations/org-deleted/projects?show_deleted=true", viewerToken, "")
 	if delProjOKRes.StatusCode != http.StatusOK || !strings.Contains(string(delProjRaw), "proj-del") {
 		t.Fatalf("ListProjects(deleted org with show_deleted) status=%d body=%s", delProjOKRes.StatusCode, string(delProjRaw))
 	}
 
 	// Members read-only inspection.
-	orgMemRes, orgMemRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations/org-personal/members", adminOrigin, "", viewerCookie)
+	orgMemRes, orgMemRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/organizations/org-personal/members", viewerToken, "")
 	if orgMemRes.StatusCode != http.StatusOK || !strings.Contains(string(orgMemRaw), "usr_alice") {
 		t.Fatalf("ListOrganizationMembers status=%d body=%s", orgMemRes.StatusCode, string(orgMemRaw))
 	}
-	projMemRes, projMemRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/projects/proj-1/members", adminOrigin, "", viewerCookie)
+	projMemRes, projMemRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/projects/proj-1/members", viewerToken, "")
 	if projMemRes.StatusCode != http.StatusOK || !strings.Contains(string(projMemRaw), "usr_alice") {
 		t.Fatalf("ListProjectMembers status=%d body=%s", projMemRes.StatusCode, string(projMemRaw))
 	}
 
 	// Viewer lacks manage_tenants -> 403.
-	viewerFreezeRes, _ := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", adminOrigin, `{"etag":"etag-p1"}`, viewerCookie)
+	viewerFreezeRes, _ := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", viewerToken, `{"etag":"etag-p1"}`)
 	if viewerFreezeRes.StatusCode != http.StatusForbidden {
 		t.Fatalf("viewer FreezeOrganization status=%d, want 403", viewerFreezeRes.StatusCode)
 	}
 
 	// 7. Operator freezes personal org with empty reason (allowed), verifies ETag mismatch (409), invalid state (409), then unfreezes.
-	staleRes, _ := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", adminOrigin, `{"etag":"wrong-etag"}`, operatorCookie)
+	staleRes, _ := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", operatorToken, `{"etag":"wrong-etag"}`)
 	if staleRes.StatusCode != http.StatusConflict {
 		t.Fatalf("FreezeOrganization(stale etag) status=%d, want 409", staleRes.StatusCode)
 	}
 
-	freezeRes, freezeRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", adminOrigin, `{"etag":"etag-p1"}`, operatorCookie)
+	freezeRes, freezeRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", operatorToken, `{"etag":"etag-p1"}`)
 	if freezeRes.StatusCode != http.StatusOK {
 		t.Fatalf("FreezeOrganization(empty reason) status=%d body=%s", freezeRes.StatusCode, string(freezeRaw))
 	}
@@ -739,12 +717,12 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 		t.Fatalf("frozenOrg = %+v", frozenOrg)
 	}
 
-	repeatFreezeRes, _ := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", adminOrigin, `{"etag":"`+frozenOrg.GetEtag()+`","reason":"dup"}`, operatorCookie)
+	repeatFreezeRes, _ := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", operatorToken, `{"etag":"`+frozenOrg.GetEtag()+`","reason":"dup"}`)
 	if repeatFreezeRes.StatusCode != http.StatusConflict {
 		t.Fatalf("repeat FreezeOrganization status=%d, want 409", repeatFreezeRes.StatusCode)
 	}
 
-	unfreezeRes, unfreezeRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:unfreeze", adminOrigin, `{"etag":"`+frozenOrg.GetEtag()+`"}`, operatorCookie)
+	unfreezeRes, unfreezeRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:unfreeze", operatorToken, `{"etag":"`+frozenOrg.GetEtag()+`"}`)
 	if unfreezeRes.StatusCode != http.StatusOK {
 		t.Fatalf("UnfreezeOrganization status=%d body=%s", unfreezeRes.StatusCode, string(unfreezeRaw))
 	}
@@ -756,17 +734,17 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 		t.Fatalf("activeOrg state = %v, want ACTIVE", activeOrg.GetState())
 	}
 
-	// 8. Revoking service:admin's service_manage_tenants isolates downstream 403 as 503 while preserving human session.
+	// 8. Revoking service:admin's service_manage_tenants isolates downstream 403 as 503 while preserving human access check.
 	fgaMu.Lock()
 	fgaGrants["service:admin"]["service_manage_tenants"] = false
 	fgaMu.Unlock()
 
-	degradedRes, degradedRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", adminOrigin, `{"reason":"risk"}`, operatorCookie)
+	degradedRes, degradedRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/organizations/org-personal:freeze", operatorToken, `{"reason":"risk"}`)
 	if degradedRes.StatusCode != http.StatusServiceUnavailable || !strings.Contains(string(degradedRaw), "ADMIN_TENANT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE") {
 		t.Fatalf("revoked service perm status=%d body=%s, want 503 DOWNSTREAM_UNAVAILABLE", degradedRes.StatusCode, string(degradedRaw))
 	}
-	stillValidRes, _ := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", operatorCookie)
+	stillValidRes, _ := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", operatorToken, "")
 	if stillValidRes.StatusCode != http.StatusOK {
-		t.Fatalf("human session must remain valid after downstream 503, got %d", stillValidRes.StatusCode)
+		t.Fatalf("human JWT access must remain valid after downstream 503, got %d", stillValidRes.StatusCode)
 	}
 }

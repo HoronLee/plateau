@@ -4,4 +4,4 @@ package biz
 import "github.com/google/wire"
 
 // ProviderSet provides Admin business-layer use cases and seed initializer.
-var ProviderSet = wire.NewSet(NewAuthUsecase, NewUserUsecase, NewOAuthClientUsecase, NewIdentityProviderUsecase, NewAuditUsecase, NewTenantUsecase, NewSeedInitializer)
+var ProviderSet = wire.NewSet(NewAccessUsecase, NewUserUsecase, NewOAuthClientUsecase, NewIdentityProviderUsecase, NewAuditUsecase, NewTenantUsecase, NewSeedInitializer)

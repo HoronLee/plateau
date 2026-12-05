@@ -6,8 +6,10 @@ import (
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
+	"crypto/sha256"
 	"crypto/x509"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"encoding/pem"
 	"fmt"
@@ -33,7 +35,6 @@ import (
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
@@ -41,12 +42,10 @@ import (
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/startup"
 	"github.com/Servora-Kit/plateau/security/audit"
 	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
-	authnsession "github.com/Servora-Kit/plateau/security/authn/session"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
-	securityoidc "github.com/Servora-Kit/plateau/security/oidc"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
-	"github.com/alexedwards/scs/v2"
 	"github.com/google/uuid"
+	_ "github.com/jackc/pgx/v5/stdlib"
 	fgaclient "github.com/openfga/go-sdk/client"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
@@ -55,14 +54,12 @@ import (
 
 const (
 	defaultIdentityDSN = "postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable"
-	defaultAdminDSN    = "postgres://postgres:postgres@127.0.0.1:5432/admin?sslmode=disable"
 	defaultFGAURL      = "http://127.0.0.1:18080"
 	defaultRedisAddr   = "127.0.0.1:6379"
 	defaultRedisPass   = "redis"
 	adminBootstrapEml  = "admin@plateau.local"
 	adminNewPassword   = "AdminPermanentPass!2026"
 	oidcClientSecret   = "integration-admin-oidc-secret-32b"
-	oidcCookieSecret   = "integration-admin-cookie-secret-32b"
 )
 
 func buildIdentityBinary(t *testing.T) string {
@@ -218,24 +215,30 @@ func prepareIsolatedSchema(t *testing.T, envName, fallbackDSN, prefix string) st
 	if dsn == "" {
 		dsn = fallbackDSN
 	}
-	cfg := &corepb.Data{Database: &corepb.Data_Database{Driver: "pgx", Source: dsn}}
-	adminDB, closeAdmin, err := data.NewSQLDB(cfg)
+	db, err := sql.Open("pgx", dsn)
 	if err != nil {
+		t.Fatalf("open %s: %v", envName, err)
+	}
+	pingCtx, cancelPing := context.WithTimeout(t.Context(), 5*time.Second)
+	err = db.PingContext(pingCtx)
+	cancelPing()
+	if err != nil {
+		_ = db.Close()
 		if explicit == "" {
 			t.Skipf("%s not set and default local Postgres unreachable: %v", envName, err)
 		}
 		t.Fatalf("connect %s: %v", envName, err)
 	}
 	schema := prefix + "_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	if _, err := adminDB.ExecContext(t.Context(), "CREATE SCHEMA "+schema); err != nil {
-		closeAdmin()
+	if _, err := db.ExecContext(t.Context(), "CREATE SCHEMA "+schema); err != nil {
+		_ = db.Close()
 		t.Fatalf("create schema %s: %v", schema, err)
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
-		_, _ = adminDB.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
-		closeAdmin()
+		_, _ = db.ExecContext(ctx, "DROP SCHEMA "+schema+" CASCADE")
+		_ = db.Close()
 	})
 	sep := "?"
 	if strings.Contains(dsn, "?") {
@@ -408,9 +411,9 @@ obs:
       client_secret: %q
       redirect_uris:
         - %q
-      allowed_scopes: [openid, profile, email]
+      allowed_scopes: [openid, profile, email, offline_access]
       trusted: true
-      allowed_grant_types: [authorization_code, client_credentials]
+      allowed_grant_types: [authorization_code, refresh_token, client_credentials]
       audiences: [identity, audit]
 `, identityOrigin, signingPath, cryptoPath, oidcClientSecret, adminCallbackURI),
 		"openfga.yaml": fmt.Sprintf("open_fga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
@@ -485,18 +488,15 @@ obs:
 }
 
 type adminInstance struct {
-	server  *httptest.Server
-	origin  string
-	manager *scs.SessionManager
-	seed    *biz.SeedInitializer
-	init    *startup.Initializer
-	logs    *syncBuffer
+	server *httptest.Server
+	origin string
+	seed   *biz.SeedInitializer
+	init   *startup.Initializer
+	logs   *syncBuffer
 }
 
 func buildAdminInstance(
 	t *testing.T,
-	adminDB *sql.DB,
-	adminDataCfg *corepb.Data,
 	identityOrigin string,
 	identityGRPCAddr string,
 	clientSecret string,
@@ -514,72 +514,47 @@ func buildAdminInstance(
 	}
 	adminOrigin := "http://" + srv.Listener.Addr().String()
 
-	dialCfg := proto.Clone(adminDataCfg).(*corepb.Data)
-	dialCfg.Client = &corepb.Data_Client{
-		Services: []*corepb.Data_Client_Service{
-			{
-				Name: "identity.service",
-				Endpoints: []*corepb.Data_Client_Endpoint{
-					{
-						Protocol: "grpc",
-						Endpoint: identityGRPCAddr,
-						Timeout:  durationpb.New(5 * time.Second),
+	dialCfg := &corepb.Data{
+		Client: &corepb.Data_Client{
+			Services: []*corepb.Data_Client_Service{
+				{
+					Name: "identity.service",
+					Endpoints: []*corepb.Data_Client_Endpoint{
+						{
+							Protocol: "grpc",
+							Endpoint: identityGRPCAddr,
+							Timeout:  durationpb.New(5 * time.Second),
+						},
 					},
 				},
-			},
-			{
-				Name: "audit.service",
-				Endpoints: []*corepb.Data_Client_Endpoint{
-					{
-						Protocol: "grpc",
-						Endpoint: "127.0.0.1:1",
-						Timeout:  durationpb.New(5 * time.Second),
+				{
+					Name: "audit.service",
+					Endpoints: []*corepb.Data_Client_Endpoint{
+						{
+							Protocol: "grpc",
+							Endpoint: "127.0.0.1:1",
+							Timeout:  durationpb.New(5 * time.Second),
+						},
 					},
 				},
-			},
-			{
-				Name: "resourcemanager.service",
-				Endpoints: []*corepb.Data_Client_Endpoint{
-					{
-						Protocol: "grpc",
-						Endpoint: "127.0.0.1:1",
-						Timeout:  durationpb.New(5 * time.Second),
+				{
+					Name: "resourcemanager.service",
+					Endpoints: []*corepb.Data_Client_Endpoint{
+						{
+							Protocol: "grpc",
+							Endpoint: "127.0.0.1:1",
+							Timeout:  durationpb.New(5 * time.Second),
+						},
 					},
 				},
 			},
 		},
 	}
-
-	driver, err := data.NewEntDriver(dialCfg, adminDB)
-	if err != nil {
-		t.Fatal(err)
-	}
-	entClient, closeEnt, err := data.NewDBClient(driver)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(closeEnt)
-
-	sessionMgr, closeSession, err := data.NewHTTPSessionManager(&sessionpb.Session{
-		Lifetime:    durationpb.New(24 * time.Hour),
-		IdleTimeout: durationpb.New(8 * time.Hour),
-		Cookie: &sessionpb.Cookie{
-			Name:   proto.String("admin_session"),
-			Secure: proto.Bool(false),
-		},
-	}, adminDB, entClient)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(closeSession)
 
 	oidcCfg := &oidcpb.OIDCClient{
 		Issuer:       proto.String(identityOrigin),
 		ClientId:     proto.String("admin"),
 		ClientSecret: proto.String(clientSecret),
-		RedirectUri:  adminOrigin + "/v1/admin/auth/callback",
-		CookieSecret: oidcCookieSecret,
-		Scopes:       []string{"openid", "profile", "email"},
 		HttpTimeout:  durationpb.New(5 * time.Second),
 	}
 
@@ -598,7 +573,7 @@ func buildAdminInstance(
 		t.Fatal(err)
 	}
 
-	d, err := data.NewData(dialer, entClient, fgaClient)
+	d, err := data.NewData(dialer, fgaClient)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -606,17 +581,14 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	identityClientRepo, err := data.NewIdentityOAuthClientRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	identityIdpRepo, err := data.NewIdentityProviderRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
-
 	auditRepo, err := data.NewAuditEventRepo(d)
 	if err != nil {
 		t.Fatal(err)
@@ -633,7 +605,17 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	authUC, err := biz.NewAuthUsecase(authorizer)
+	seedInit, err := biz.NewSeedInitializer(&adminconf.Admin{
+		BootstrapAdminEmail: proto.String(adminBootstrapEml),
+	}, identityUserRepo, seedRepo, logger)
+	if err != nil {
+		t.Fatal(err)
+	}
+	startupInit, err := startup.NewInitializer(seedInit)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessUC, err := biz.NewAccessUsecase(authorizer, identityUserRepo, seedInit, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -657,21 +639,8 @@ func buildAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	seedInit, err := biz.NewSeedInitializer(&adminconf.Admin{
-		BootstrapAdminEmail: proto.String(adminBootstrapEml),
-	}, identityUserRepo, seedRepo, logger)
-	if err != nil {
-		t.Fatal(err)
-	}
-	startupInit, err := startup.NewInitializer(seedInit)
-	if err != nil {
-		t.Fatal(err)
-	}
-	sessionAuthn, err := authnsession.NewUserAuthenticator(sessionMgr)
-	if err != nil {
-		t.Fatal(err)
-	}
-	authSvc, err := service.NewAuthService(authUC, seedInit, oidcCfg, sessionMgr, logger)
+	httpJWTAuthn := mustNewTestHTTPJWTAuthn(t, identityOrigin, oidcCfg)
+	accessSvc, err := service.NewAccessService(accessUC)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -701,13 +670,11 @@ func buildAdminInstance(
 	httpServer, err := NewHTTPServer(
 		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
 		nil,
-		&corepb.App{Name: "admin.service", ExternalUrl: adminOrigin},
 		nil,
-		sessionMgr,
-		sessionAuthn,
+		httpJWTAuthn,
 		auditor,
 		authorizer,
-		authSvc,
+		accessSvc,
 		userSvc,
 		oauthClientSvc,
 		idpSvc,
@@ -723,13 +690,45 @@ func buildAdminInstance(
 	srv.Start()
 
 	return &adminInstance{
-		server:  srv,
-		origin:  adminOrigin,
-		manager: sessionMgr,
-		seed:    seedInit,
-		init:    startupInit,
-		logs:    logs,
+		server: srv,
+		origin: adminOrigin,
+		seed:   seedInit,
+		init:   startupInit,
+		logs:   logs,
 	}
+}
+
+func doAdminJSON(t *testing.T, method, fullURL, bearerToken, body string) (*http.Response, []byte) {
+	t.Helper()
+	var reader io.Reader
+	if body != "" {
+		reader = strings.NewReader(body)
+	}
+	req, err := http.NewRequest(method, fullURL, reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if method != http.MethodGet && method != http.MethodHead {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	if bearerToken != "" {
+		req.Header.Set("Authorization", "Bearer "+bearerToken)
+	}
+	client := &http.Client{
+		CheckRedirect: func(*http.Request, []*http.Request) error {
+			return http.ErrUseLastResponse
+		},
+	}
+	res, err := client.Do(req)
+	if err != nil {
+		t.Fatalf("%s %s error: %v", method, fullURL, err)
+	}
+	defer func() { _ = res.Body.Close() }()
+	raw, err := io.ReadAll(res.Body)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return res, raw
 }
 
 func doJSON(t *testing.T, method, fullURL, origin, body string, cookies ...*http.Cookie) (*http.Response, []byte) {
@@ -837,7 +836,10 @@ func performIdentityAuthFlowLogin(t *testing.T, identityOrigin, email, password,
 	return loginCookie
 }
 
-func performBrowserOIDCLogin(t *testing.T, adminOrigin, identityOrigin, returnTo string, identitySession *http.Cookie, preAdminCookie *http.Cookie) (*http.Response, []*http.Cookie) {
+// exchangeEnvoyOIDCToken simulates Envoy Gateway's OIDC SecurityPolicy performing an
+// Authorization Code + PKCE S256 exchange with client_secret_basic for client_id="admin",
+// returning an aud="admin" HumanClaims Bearer access token.
+func exchangeEnvoyOIDCToken(t *testing.T, identityOrigin, redirectURI string, identitySession *http.Cookie) string {
 	t.Helper()
 	noRedirect := &http.Client{
 		CheckRedirect: func(*http.Request, []*http.Request) error {
@@ -845,33 +847,42 @@ func performBrowserOIDCLogin(t *testing.T, adminOrigin, identityOrigin, returnTo
 		},
 	}
 
-	loginURL := adminOrigin + "/v1/admin/auth/login"
-	if returnTo != "" {
-		loginURL += "?return_to=" + url.QueryEscape(returnTo)
+	const verifier = "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk"
+	sum := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+
+	authURL, err := url.Parse(identityOrigin + "/authorize")
+	if err != nil {
+		t.Fatal(err)
 	}
-	req1, _ := http.NewRequest(http.MethodGet, loginURL, nil)
+	q := authURL.Query()
+	q.Set("response_type", "code")
+	q.Set("client_id", "admin")
+	q.Set("redirect_uri", redirectURI)
+	q.Set("scope", "openid profile email offline_access")
+	q.Set("state", "envoy-state-"+uuid.NewString())
+	q.Set("code_challenge", challenge)
+	q.Set("code_challenge_method", "S256")
+	authURL.RawQuery = q.Encode()
+
+	req1, _ := http.NewRequest(http.MethodGet, authURL.String(), nil)
+	if identitySession != nil {
+		req1.AddCookie(identitySession)
+	}
 	res1, err := noRedirect.Do(req1)
 	if err != nil {
 		t.Fatal(err)
 	}
 	_ = res1.Body.Close()
 	if res1.StatusCode != http.StatusFound {
-		t.Fatalf("BeginLogin status = %d, want 302", res1.StatusCode)
+		t.Fatalf("Identity /authorize status = %d, want 302", res1.StatusCode)
 	}
-	handshakeCookie := cookieByName(res1.Cookies(), "admin_oidc_handshake")
-	if handshakeCookie == nil || handshakeCookie.Value == "" {
-		t.Fatalf("missing admin_oidc_handshake cookie: %+v", res1.Cookies())
-	}
-	authURL, err := url.Parse(res1.Header.Get("Location"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	if authURL.Query().Get("code_challenge_method") != "S256" || authURL.Query().Get("code_challenge") == "" || authURL.Query().Get("nonce") == "" || authURL.Query().Get("state") == "" {
-		t.Fatalf("authorize redirect missing PKCE/nonce/state: %s", authURL.String())
+	identityCallbackLoc := res1.Header.Get("Location")
+	if strings.HasPrefix(identityCallbackLoc, "/") {
+		identityCallbackLoc = identityOrigin + identityCallbackLoc
 	}
 
-	// Step 2: GET Identity /authorize with Identity browser session cookie.
-	req2, _ := http.NewRequest(http.MethodGet, authURL.String(), nil)
+	req2, _ := http.NewRequest(http.MethodGet, identityCallbackLoc, nil)
 	if identitySession != nil {
 		req2.AddCookie(identitySession)
 	}
@@ -881,44 +892,42 @@ func performBrowserOIDCLogin(t *testing.T, adminOrigin, identityOrigin, returnTo
 	}
 	_ = res2.Body.Close()
 	if res2.StatusCode != http.StatusFound {
-		t.Fatalf("Identity /authorize status = %d, want 302", res2.StatusCode)
+		t.Fatalf("Identity /authorize/callback status = %d, want 302 (loc=%s)", res2.StatusCode, identityCallbackLoc)
 	}
-	identityCallbackLoc := res2.Header.Get("Location")
-	if strings.HasPrefix(identityCallbackLoc, "/") {
-		identityCallbackLoc = identityOrigin + identityCallbackLoc
+	cbLoc, err := url.Parse(res2.Header.Get("Location"))
+	if err != nil || cbLoc.Query().Get("code") == "" {
+		t.Fatalf("unexpected callback redirect location: %q err=%v", res2.Header.Get("Location"), err)
 	}
 
-	// Step 3: GET Identity /authorize/callback with Identity browser session cookie.
-	req3, _ := http.NewRequest(http.MethodGet, identityCallbackLoc, nil)
-	if identitySession != nil {
-		req3.AddCookie(identitySession)
+	form := url.Values{
+		"grant_type":    {"authorization_code"},
+		"code":          {cbLoc.Query().Get("code")},
+		"redirect_uri":  {redirectURI},
+		"code_verifier": {verifier},
 	}
-	res3, err := noRedirect.Do(req3)
+	tokReq, err := http.NewRequest(http.MethodPost, identityOrigin+"/oauth/token", strings.NewReader(form.Encode()))
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = res3.Body.Close()
-	if res3.StatusCode != http.StatusFound {
-		t.Fatalf("Identity /authorize/callback status = %d, want 302 (loc=%s)", res3.StatusCode, identityCallbackLoc)
-	}
-	adminCallbackLoc := res3.Header.Get("Location")
-	if !strings.HasPrefix(adminCallbackLoc, adminOrigin+"/v1/admin/auth/callback") {
-		t.Fatalf("unexpected callback redirect location: %s", adminCallbackLoc)
-	}
-
-	// Step 4: GET Admin /v1/admin/auth/callback with handshake cookie (simulating cross-site redirect).
-	req4, _ := http.NewRequest(http.MethodGet, adminCallbackLoc, nil)
-	req4.Header.Set("Sec-Fetch-Site", "cross-site")
-	req4.AddCookie(handshakeCookie)
-	if preAdminCookie != nil {
-		req4.AddCookie(preAdminCookie)
-	}
-	res4, err := noRedirect.Do(req4)
+	tokReq.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+	tokReq.SetBasicAuth("admin", oidcClientSecret)
+	tokRes, err := http.DefaultClient.Do(tokReq)
 	if err != nil {
 		t.Fatal(err)
 	}
-	_ = res4.Body.Close()
-	return res4, res4.Cookies()
+	defer func() { _ = tokRes.Body.Close() }()
+	rawTok, _ := io.ReadAll(tokRes.Body)
+	if tokRes.StatusCode != http.StatusOK {
+		t.Fatalf("Identity /oauth/token status=%d body=%s", tokRes.StatusCode, string(rawTok))
+	}
+	var tokenPayload struct {
+		AccessToken  string `json:"access_token"`
+		RefreshToken string `json:"refresh_token"`
+	}
+	if err := json.Unmarshal(rawTok, &tokenPayload); err != nil || tokenPayload.AccessToken == "" || tokenPayload.RefreshToken == "" {
+		t.Fatalf("decode /oauth/token response err=%v body=%s", err, string(rawTok))
+	}
+	return tokenPayload.AccessToken
 }
 
 func assertErrorReason(t *testing.T, status int, raw []byte, wantStatus int, wantReason string) {
@@ -939,7 +948,6 @@ func assertErrorReason(t *testing.T, status int, raw []byte, wantStatus int, wan
 
 func TestAdminEndToEndIntegration(t *testing.T) {
 	identityDSN := prepareIsolatedSchema(t, "IDENTITY_TEST_POSTGRES_DSN", defaultIdentityDSN, "identity_e2e")
-	adminDSN := prepareIsolatedSchema(t, "ADMIN_TEST_POSTGRES_DSN", defaultAdminDSN, "admin_e2e")
 	fgaURL, storeID, modelID, fgaSDK := createTempOpenFGAStore(t)
 	smtp := startMockSMTPServer(t)
 
@@ -952,24 +960,18 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	adminUnstarted := httptest.NewUnstartedServer(nil)
 	t.Cleanup(adminUnstarted.Close)
 	adminOrigin := "http://" + adminUnstarted.Listener.Addr().String()
-
-	adminDataCfg := &corepb.Data{Database: &corepb.Data_Database{Driver: "postgresql", Source: adminDSN}}
-	adminDB, closeAdminDB, err := data.NewSQLDB(adminDataCfg)
-	if err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(closeAdminDB)
+	envoyCallbackURI := adminOrigin + "/oauth2/callback"
 
 	// Verify Fail-Fast startup checks when Identity is not yet reachable.
-	if _, rpErr := securityoidc.NewRelyingParty(t.Context(), &oidcpb.OIDCClient{
-		Issuer:       proto.String(identityOrigin),
-		ClientId:     proto.String("admin"),
-		ClientSecret: proto.String(oidcClientSecret),
-		RedirectUri:  adminOrigin + "/v1/admin/auth/callback",
-		CookieSecret: oidcCookieSecret,
-		HttpTimeout:  durationpb.New(500 * time.Millisecond),
-	}); rpErr == nil {
-		t.Fatal("expected NewRelyingParty to fail fast while Identity is unreachable")
+	if _, _, jwtErr := NewHTTPJWTAuthenticator(
+		&jwtconfpb.JwtAuthnConfig{
+			Issuer:   identityOrigin,
+			Audience: adminOrigin + "/mcp",
+			Jwks:     &jwtkeypb.JWKS{Uri: identityOrigin + "/keys"},
+		},
+		&oidcpb.OIDCClient{ClientId: proto.String("admin")},
+	); jwtErr == nil {
+		t.Fatal("expected NewHTTPJWTAuthenticator to fail fast while Identity JWKS is unreachable")
 	}
 	if _, _, jwtErr := authnjwt.NewDefault(&jwtconfpb.JwtAuthnConfig{
 		Issuer:   identityOrigin,
@@ -979,7 +981,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatal("expected jwt.NewDefault to fail fast while Identity is unreachable")
 	}
 
-	// Start the real Identity server process before booting Admin (matching orchestration depends_on).
+	// Start the real Identity server process before booting Admin.
 	_, initialPassword := startRealIdentityProcess(
 		t,
 		identityBin,
@@ -988,10 +990,10 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		identityDSN,
 		fgaURL, storeID, modelID,
 		smtp.addr,
-		adminOrigin+"/v1/admin/auth/callback",
+		envoyCallbackURI,
 	)
 
-	adminApp := buildAdminInstance(t, adminDB, adminDataCfg, identityOrigin, identityGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, adminUnstarted)
+	adminApp := buildAdminInstance(t, identityOrigin, identityGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, adminUnstarted)
 	if err := adminApp.init.Initialize(t.Context()); err != nil {
 		t.Fatalf("startup Initialize failed after Identity became healthy: %v", err)
 	}
@@ -1000,111 +1002,31 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	// Unauthenticated Admin requests must return 401 SECURITY_ERROR_REASON_UNAUTHENTICATED.
-	res, raw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "")
+	res, raw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", "", "")
 	assertErrorReason(t, res.StatusCode, raw, http.StatusUnauthorized, "SECURITY_ERROR_REASON_UNAUTHENTICATED")
-	res, raw = doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/users", adminOrigin, "")
+	res, raw = doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/users", "", "")
 	assertErrorReason(t, res.StatusCode, raw, http.StatusUnauthorized, "SECURITY_ERROR_REASON_UNAUTHENTICATED")
 
-	// Verify OIDC user cancellation end-to-end: Admin /login -> Identity /authorize -> /authorize/callback -> CreateAuthFlow -> CancelAuthFlow -> Admin /callback -> ?error=login_cancelled.
-	{
-		noRedir := &http.Client{CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
-		startRes, err := noRedir.Get(adminOrigin + "/v1/admin/auth/login")
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = startRes.Body.Close()
-		cancelHandshake := cookieByName(startRes.Cookies(), "admin_oidc_handshake")
-		authRes, err := noRedir.Get(startRes.Header.Get("Location"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = authRes.Body.Close()
-		cbLoc := authRes.Header.Get("Location")
-		if strings.HasPrefix(cbLoc, "/") {
-			cbLoc = identityOrigin + cbLoc
-		}
-		identityLoginRedir, err := noRedir.Get(cbLoc)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = identityLoginRedir.Body.Close()
-		loginRedirectURL, err := url.Parse(identityLoginRedir.Header.Get("Location"))
-		if err != nil {
-			t.Fatal(err)
-		}
-		oidcReqID := loginRedirectURL.Query().Get("request_id")
-		cFlowRes, cFlowRaw := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/authn/flows", identityOrigin, fmt.Sprintf(`{"oidcRequestId":%q}`, oidcReqID))
-		if cFlowRes.StatusCode != http.StatusOK {
-			t.Fatalf("CreateAuthFlow(cancel) status=%d body=%s", cFlowRes.StatusCode, string(cFlowRaw))
-		}
-		var cFlowPayload struct {
-			Flow struct {
-				FlowID string `json:"flowId"`
-			} `json:"flow"`
-		}
-		if err := json.Unmarshal(cFlowRaw, &cFlowPayload); err != nil {
-			t.Fatal(err)
-		}
-		cOwnerCookie := cookieByName(cFlowRes.Cookies(), "identity_session")
-		cancelRes, cancelRaw := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/authn/flows/"+cFlowPayload.Flow.FlowID+":cancel", identityOrigin, "{}", cOwnerCookie)
-		if cancelRes.StatusCode != http.StatusOK {
-			t.Fatalf("CancelAuthFlow status=%d body=%s", cancelRes.StatusCode, string(cancelRaw))
-		}
-		var cancelPayload struct {
-			RedirectURI string `json:"redirectUri"`
-		}
-		if err := json.Unmarshal(cancelRaw, &cancelPayload); err != nil {
-			t.Fatal(err)
-		}
-		adminCancelReq, _ := http.NewRequest(http.MethodGet, cancelPayload.RedirectURI, nil)
-		adminCancelReq.AddCookie(cancelHandshake)
-		adminCancelRes, err := noRedir.Do(adminCancelReq)
-		if err != nil {
-			t.Fatal(err)
-		}
-		_ = adminCancelRes.Body.Close()
-		if adminCancelRes.StatusCode != http.StatusFound || adminCancelRes.Header.Get("Location") != "/auth/login?error=login_cancelled" {
-			t.Fatalf("Admin cancelled callback = (%d, %q), want 302 /auth/login?error=login_cancelled", adminCancelRes.StatusCode, adminCancelRes.Header.Get("Location"))
-		}
-	}
-
-	// Complete initial password update via Identity Auth Flow for bootstrap user to obtain Identity browser session.
+	// Complete initial password update via Identity Auth Flow for bootstrap user and exchange an aud="admin" OIDC access token.
 	adminIdentityCookie := performIdentityAuthFlowLogin(t, identityOrigin, adminBootstrapEml, initialPassword, adminNewPassword)
+	adminToken := exchangeEnvoyOIDCToken(t, identityOrigin, envoyCallbackURI, adminIdentityCookie)
 
-	// AC-B1: Perform full browser OIDC Authorization Code + PKCE S256 + state + nonce login.
-	// Callback lazily seeds user:<adminID> super_admin platform:default and creates Admin's local SCS session.
-	cbRes, cbCookies := performBrowserOIDCLogin(t, adminOrigin, identityOrigin, "/users?tab=all", adminIdentityCookie, nil)
-	if cbRes.StatusCode != http.StatusFound || cbRes.Header.Get("Location") != "/users?tab=all" {
-		t.Fatalf("Admin OIDC callback status=%d loc=%q, want 302 /users?tab=all\nadmin logs:\n%s", cbRes.StatusCode, cbRes.Header.Get("Location"), adminApp.logs.String())
-	}
-	if !adminApp.seed.Seeded() {
-		t.Fatal("expected seed.Seeded() == true after lazy callback synchronization")
-	}
-	adminCookie := cookieByName(cbCookies, "admin_session")
-	if adminCookie == nil || adminCookie.Value == "" {
-		t.Fatalf("missing admin_session cookie on callback: %+v", cbCookies)
-	}
-	clearedHandshake := cookieByName(cbCookies, "admin_oidc_handshake")
-	if clearedHandshake == nil || clearedHandshake.MaxAge >= 0 {
-		t.Fatalf("handshake cookie was not deleted on callback: %+v", cbCookies)
-	}
-
-	// Verify GetSession returns plateau.identity.v1.User & BatchCheck permissions ["access_admin", ...].
-	sessRes, sessRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", adminCookie)
+	// Verify GetAccess returns plateau.identity.v1.User & BatchCheck permissions ["access_admin", ...].
+	sessRes, sessRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", adminToken, "")
 	if sessRes.StatusCode != http.StatusOK {
-		t.Fatalf("GetSession status=%d body=%s", sessRes.StatusCode, string(sessRaw))
+		t.Fatalf("GetAccess status=%d body=%s", sessRes.StatusCode, string(sessRaw))
 	}
-	sessionPayload := new(adminv1.GetSessionResponse)
-	if err := protojson.Unmarshal(sessRaw, sessionPayload); err != nil {
+	accessPayload := new(adminv1.GetAccessResponse)
+	if err := protojson.Unmarshal(sessRaw, accessPayload); err != nil {
 		t.Fatal(err)
 	}
-	adminUserID := sessionPayload.GetUser().GetUserId()
-	if adminUserID == "" || sessionPayload.GetUser().GetName() != "users/"+adminUserID || sessionPayload.GetUser().GetEmail() != adminBootstrapEml || !sessionPayload.GetUser().GetEmailVerified() {
-		t.Fatalf("unexpected GetSession user: %+v", sessionPayload.GetUser())
+	adminUserID := accessPayload.GetUser().GetUserId()
+	if adminUserID == "" || accessPayload.GetUser().GetName() != "users/"+adminUserID || accessPayload.GetUser().GetEmail() != adminBootstrapEml || !accessPayload.GetUser().GetEmailVerified() {
+		t.Fatalf("unexpected GetAccess user: %+v", accessPayload.GetUser())
 	}
 	wantPerms := []string{"access_admin", "manage_users", "expunge_users", "manage_clients", "manage_idps", "read_audit", "view_tenants", "manage_tenants"}
-	if !slices.Equal(sessionPayload.GetPermissions(), wantPerms) {
-		t.Fatalf("GetSession permissions = %v, want %v", sessionPayload.GetPermissions(), wantPerms)
+	if !slices.Equal(accessPayload.GetPermissions(), wantPerms) {
+		t.Fatalf("GetAccess permissions = %v, want %v", accessPayload.GetPermissions(), wantPerms)
 	}
 
 	// AC-B1 / B2: Bootstrap seed must skip when any super_admin already exists (preserving existing admins
@@ -1115,7 +1037,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	secondAdmin := buildAdminInstance(t, adminDB, adminDataCfg, identityOrigin, identityGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, nil)
+	secondAdmin := buildAdminInstance(t, identityOrigin, identityGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, nil)
 	if err := secondAdmin.seed.Ensure(t.Context()); err != nil {
 		t.Fatalf("re-run Ensure seed failed: %v", err)
 	}
@@ -1134,14 +1056,20 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if err != nil || revokedBootstrapCheck.GetAllowed() {
 		t.Fatalf("bootstrap seed unexpectedly re-granted revoked bootstrap admin: allowed=%v err=%v", revokedBootstrapCheck.GetAllowed(), err)
 	}
-	// Restore bootstrap admin tuple for the remaining end-to-end assertions.
+
+	// Verify cold-start lazy seed inside GetAccess when zero super_admin exists and Initialize has not yet seeded.
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{{User: "user:" + adminUserID, Relation: "super_admin", Object: "platform:default"}},
+		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "user:preserved-admin", Relation: "super_admin", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
+	lazyAdmin := buildAdminInstance(t, identityOrigin, identityGRPCAddr, oidcClientSecret, fgaURL, storeID, modelID, nil)
+	lazyRes, lazyRaw := doAdminJSON(t, http.MethodGet, lazyAdmin.origin+"/v1/admin/access", adminToken, "")
+	if lazyRes.StatusCode != http.StatusOK || !lazyAdmin.seed.Seeded() {
+		t.Fatalf("lazy seed GetAccess status=%d seeded=%v body=%s", lazyRes.StatusCode, lazyAdmin.seed.Seeded(), string(lazyRaw))
+	}
 
-	// AC-B2: Identity logout does NOT invalidate Admin's local session!
+	// Identity browser logout does NOT invalidate an unexpired Admin JWT access token.
 	identityLogoutRes, _ := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/sessions/current:logout", identityOrigin, "{}", adminIdentityCookie)
 	if identityLogoutRes.StatusCode != http.StatusOK {
 		t.Fatalf("Identity logout status = %d", identityLogoutRes.StatusCode)
@@ -1150,55 +1078,18 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	if identityProfAfterLogout.StatusCode != http.StatusUnauthorized {
 		t.Fatalf("expected Identity session to be 401 after Identity logout, got %d", identityProfAfterLogout.StatusCode)
 	}
-	sessStillOK, _ := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", adminCookie)
+	sessStillOK, _ := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", adminToken, "")
 	if sessStillOK.StatusCode != http.StatusOK {
-		t.Fatalf("Admin session was broken by Identity logout: status=%d", sessStillOK.StatusCode)
+		t.Fatalf("Admin JWT access was broken by Identity browser logout: status=%d", sessStillOK.StatusCode)
 	}
-
-	// Re-login on Identity, then test Admin Logout: destroys ONLY Admin session while Identity session stays valid!
-	adminIdentityCookie = performIdentityAuthFlowLogin(t, identityOrigin, adminBootstrapEml, adminNewPassword, "")
-
-	// Cross-origin or non-JSON POST to /v1/admin/auth/logout is blocked by session.NewFilter (403 / 415).
-	badOriginReq, _ := http.NewRequest(http.MethodPost, adminOrigin+"/v1/admin/auth/logout", strings.NewReader("{}"))
-	badOriginReq.Header.Set("Content-Type", "application/json")
-	badOriginReq.Header.Set("Origin", "https://evil.example")
-	badOriginReq.AddCookie(adminCookie)
-	badOriginRes, err := http.DefaultClient.Do(badOriginReq)
-	if err != nil {
-		t.Fatal(err)
-	}
-	_ = badOriginRes.Body.Close()
-	if badOriginRes.StatusCode != http.StatusForbidden {
-		t.Fatalf("cross-origin logout status = %d, want 403", badOriginRes.StatusCode)
-	}
-
-	adminLogoutRes, _ := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/auth/logout", adminOrigin, "{}", adminCookie)
-	if adminLogoutRes.StatusCode != http.StatusOK {
-		t.Fatalf("Admin logout status = %d", adminLogoutRes.StatusCode)
-	}
-	afterAdminLogout, _ := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", adminCookie)
-	if afterAdminLogout.StatusCode != http.StatusUnauthorized {
-		t.Fatalf("old Admin cookie still accepted after Logout: status=%d", afterAdminLogout.StatusCode)
-	}
-	identityProfStillOK, _ := doJSON(t, http.MethodGet, identityOrigin+"/v1/identity/account/profile", identityOrigin, "", adminIdentityCookie)
-	if identityProfStillOK.StatusCode != http.StatusOK {
-		t.Fatalf("Admin logout unexpectedly revoked Identity session: status=%d", identityProfStillOK.StatusCode)
-	}
-
-	// Log back into Admin for subsequent management tests.
-	cbRes2, cbCookies2 := performBrowserOIDCLogin(t, adminOrigin, identityOrigin, "/", adminIdentityCookie, nil)
-	if cbRes2.StatusCode != http.StatusFound {
-		t.Fatalf("Admin OIDC relogin status = %d", cbRes2.StatusCode)
-	}
-	adminCookie = cookieByName(cbCookies2, "admin_session")
 
 	// AC-B4: Two-step CreateUser:
 	// Case 1: Default require_password_change (omitted -> UPDATE_PASSWORD required) + SMTP succeeds -> verificationEmailSent = true.
 	bobInitialPass := "BobInitialPass!2026"
-	createBobRes, createBobRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/users", adminOrigin, fmt.Sprintf(
+	createBobRes, createBobRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/users", adminToken, fmt.Sprintf(
 		`{"user":{"email":"bob@example.com","profile":{"name":"Bob Builder"}},"password":%q,"requirePasswordChange":false}`,
 		bobInitialPass,
-	), adminCookie)
+	))
 	if createBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateUser(bob) status=%d body=%s", createBobRes.StatusCode, string(createBobRaw))
 	}
@@ -1213,28 +1104,26 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	bobUserID := createdBob.GetUser().GetUserId()
 	bobVerifyToken := smtp.latestVerifyToken(t)
 
-	// Activate Bob on Identity and confirm an ordinary user is rejected at Admin OIDC callback (AC-B1).
+	// Activate Bob on Identity and confirm an ordinary user holding a valid aud="admin" JWT gets 403 on GetAccess and ListUsers.
 	verifyBobRes, verifyBobRaw := doJSON(t, http.MethodPost, identityOrigin+"/v1/identity/account/verify-email", identityOrigin, fmt.Sprintf(`{"token":%q}`, bobVerifyToken))
 	if verifyBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("Identity VerifyEmail(bob) status=%d body=%s", verifyBobRes.StatusCode, string(verifyBobRaw))
 	}
 	bobIdentityCookie := performIdentityAuthFlowLogin(t, identityOrigin, "bob@example.com", bobInitialPass, "")
+	bobToken := exchangeEnvoyOIDCToken(t, identityOrigin, envoyCallbackURI, bobIdentityCookie)
 
-	bobCBRes, bobCBCookies := performBrowserOIDCLogin(t, adminOrigin, identityOrigin, "/", bobIdentityCookie, nil)
-	if bobCBRes.StatusCode != http.StatusFound || bobCBRes.Header.Get("Location") != "/auth/login?error=access_denied" {
-		t.Fatalf("unauthorized user callback status=%d loc=%q, want 302 /auth/login?error=access_denied", bobCBRes.StatusCode, bobCBRes.Header.Get("Location"))
-	}
-	if c := cookieByName(bobCBCookies, "admin_session"); c != nil && c.Value != "" && c.MaxAge >= 0 {
-		t.Fatalf("unauthorized user received non-empty admin_session cookie: %+v", c)
-	}
+	bobAccessRes, bobAccessRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", bobToken, "")
+	assertErrorReason(t, bobAccessRes.StatusCode, bobAccessRaw, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+	bobUsersRes, bobUsersRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/users", bobToken, "")
+	assertErrorReason(t, bobUsersRes.StatusCode, bobUsersRaw, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
 	// Case 2: CreateUser with omitted requirePasswordChange (defaults to UPDATE_PASSWORD) + SMTP failure -> HTTP 200 & verificationEmailSent = false!
 	smtp.failDelivery.Store(true)
 	charliePass := "CharlieSecretPass!2026"
-	createCharlieRes, createCharlieRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/users", adminOrigin, fmt.Sprintf(
+	createCharlieRes, createCharlieRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/users", adminToken, fmt.Sprintf(
 		`{"user":{"email":"charlie@example.com"},"password":%q}`,
 		charliePass,
-	), adminCookie)
+	))
 	if createCharlieRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateUser(charlie with SMTP down) status=%d body=%s", createCharlieRes.StatusCode, string(createCharlieRaw))
 	}
@@ -1251,35 +1140,35 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	charlieName := createdCharlie.GetUser().GetName()
 
 	// Manual resend while SMTP is still failing -> 503 ADMIN_USER_ERROR_REASON_VERIFICATION_EMAIL_FAILED.
-	resendFailRes, resendFailRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+charlieName+":sendVerificationEmail", adminOrigin, "{}", adminCookie)
+	resendFailRes, resendFailRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+charlieName+":sendVerificationEmail", adminToken, "{}")
 	assertErrorReason(t, resendFailRes.StatusCode, resendFailRaw, http.StatusServiceUnavailable, "ADMIN_USER_ERROR_REASON_VERIFICATION_EMAIL_FAILED")
 
 	// Restore SMTP and resend -> 200 OK.
 	smtp.failDelivery.Store(false)
 	msgBefore := smtp.messageCount()
-	resendOKRes, resendOKRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+charlieName+":sendVerificationEmail", adminOrigin, "{}", adminCookie)
+	resendOKRes, resendOKRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+charlieName+":sendVerificationEmail", adminToken, "{}")
 	if resendOKRes.StatusCode != http.StatusOK || smtp.messageCount() != msgBefore+1 {
 		t.Fatalf("SendUserVerificationEmail status=%d body=%s", resendOKRes.StatusCode, string(resendOKRaw))
 	}
 
 	// Duplicate email CreateUser -> 409 ADMIN_USER_ERROR_REASON_USER_ALREADY_EXISTS and does NOT send email.
 	msgBeforeDup := smtp.messageCount()
-	dupRes, dupRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/users", adminOrigin, fmt.Sprintf(
+	dupRes, dupRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/users", adminToken, fmt.Sprintf(
 		`{"user":{"email":"bob@example.com"},"password":%q}`, bobInitialPass,
-	), adminCookie)
+	))
 	assertErrorReason(t, dupRes.StatusCode, dupRaw, http.StatusConflict, "ADMIN_USER_ERROR_REASON_USER_ALREADY_EXISTS")
 	if smtp.messageCount() != msgBeforeDup {
 		t.Fatal("failed CreateUser unexpectedly triggered verification email")
 	}
 
 	// AC-B3: UpdateUser 7-field profile whitelist & readonly email enforcement.
-	badMaskRes, badMaskRaw := doJSON(t, http.MethodPatch, adminOrigin+"/v1/admin/"+bobName+"?updateMask=email", adminOrigin, `{"email":"hacked@example.com"}`, adminCookie)
+	badMaskRes, badMaskRaw := doAdminJSON(t, http.MethodPatch, adminOrigin+"/v1/admin/"+bobName+"?updateMask=email", adminToken, `{"email":"hacked@example.com"}`)
 	assertErrorReason(t, badMaskRes.StatusCode, badMaskRaw, http.StatusBadRequest, "INVALID_ARGUMENT")
 
-	emptyMaskRes, emptyMaskRaw := doJSON(t, http.MethodPatch, adminOrigin+"/v1/admin/"+bobName, adminOrigin, `{"profile":{"name":"NoMask"}}`, adminCookie)
+	emptyMaskRes, emptyMaskRaw := doAdminJSON(t, http.MethodPatch, adminOrigin+"/v1/admin/"+bobName, adminToken, `{"profile":{"name":"NoMask"}}`)
 	assertErrorReason(t, emptyMaskRes.StatusCode, emptyMaskRaw, http.StatusBadRequest, "INVALID_ARGUMENT")
 
-	curBobRes, curBobRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+bobName, adminOrigin, "", adminCookie)
+	curBobRes, curBobRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+bobName, adminToken, "")
 	if curBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("GetUser(bob before update) status=%d", curBobRes.StatusCode)
 	}
@@ -1288,13 +1177,12 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	updRes, updRaw := doJSON(
+	updRes, updRaw := doAdminJSON(
 		t,
 		http.MethodPatch,
 		adminOrigin+"/v1/admin/"+bobName+"?updateMask=profile.name,profile.nickname,profile.locale",
-		adminOrigin,
+		adminToken,
 		fmt.Sprintf(`{"etag":%q,"email":"ignored@example.com","profile":{"name":"Robert Builder","nickname":"Bobby","locale":"zh-CN"}}`, currentBob.GetEtag()),
-		adminCookie,
 	)
 	if updRes.StatusCode != http.StatusOK {
 		t.Fatalf("UpdateUser status=%d body=%s", updRes.StatusCode, string(updRaw))
@@ -1308,7 +1196,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	// AC-B3: RevokeUserSessions & SetUserPassword.
-	revokeRes, _ := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":revokeSessions", adminOrigin, "{}", adminCookie)
+	revokeRes, _ := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":revokeSessions", adminToken, "{}")
 	if revokeRes.StatusCode != http.StatusOK {
 		t.Fatalf("RevokeUserSessions status=%d", revokeRes.StatusCode)
 	}
@@ -1318,7 +1206,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	bobResetPass := "BobResetPassword!2026"
-	setPwdRes, setPwdRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":setPassword", adminOrigin, fmt.Sprintf(`{"newPassword":%q}`, bobResetPass), adminCookie)
+	setPwdRes, setPwdRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":setPassword", adminToken, fmt.Sprintf(`{"newPassword":%q}`, bobResetPass))
 	if setPwdRes.StatusCode != http.StatusOK {
 		t.Fatalf("SetUserPassword status=%d body=%s", setPwdRes.StatusCode, string(setPwdRaw))
 	}
@@ -1326,23 +1214,22 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 
 	// AC-B5: Self-protection & Fellow-admin protection BEFORE calling Identity.
 	adminResourceName := "users/" + adminUserID
-	selfDisRes, selfDisRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+adminResourceName+":disable", adminOrigin, `{"etag":"any"}`, adminCookie)
+	selfDisRes, selfDisRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+adminResourceName+":disable", adminToken, `{"etag":"any"}`)
 	assertErrorReason(t, selfDisRes.StatusCode, selfDisRaw, http.StatusForbidden, "ADMIN_USER_ERROR_REASON_SELF_ACTION_FORBIDDEN")
 
-	selfDelRes, selfDelRaw := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+adminResourceName, adminOrigin, "", adminCookie)
+	selfDelRes, selfDelRaw := doAdminJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+adminResourceName, adminToken, "")
 	assertErrorReason(t, selfDelRes.StatusCode, selfDelRaw, http.StatusForbidden, "ADMIN_USER_ERROR_REASON_SELF_ACTION_FORBIDDEN")
 
-	selfExpRes, selfExpRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+adminResourceName+":expunge", adminOrigin, "{}", adminCookie)
+	selfExpRes, selfExpRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+adminResourceName+":expunge", adminToken, "{}")
 	assertErrorReason(t, selfExpRes.StatusCode, selfExpRaw, http.StatusForbidden, "ADMIN_USER_ERROR_REASON_SELF_ACTION_FORBIDDEN")
 
 	// Forged operator metadata/headers cannot bypass self-protection (AC-B5).
 	forgedSelfReq, _ := http.NewRequest(http.MethodDelete, adminOrigin+"/v1/admin/"+adminResourceName, nil)
 	forgedSelfReq.Header.Set("Content-Type", "application/json")
-	forgedSelfReq.Header.Set("Origin", adminOrigin)
+	forgedSelfReq.Header.Set("Authorization", "Bearer "+adminToken)
 	forgedSelfReq.Header.Set("X-User-Id", bobUserID)
 	forgedSelfReq.Header.Set("X-Actor-Id", bobUserID)
 	forgedSelfReq.Header.Set("Grpc-Metadata-X-User-Id", bobUserID)
-	forgedSelfReq.AddCookie(adminCookie)
 	forgedSelfRes, err := http.DefaultClient.Do(forgedSelfReq)
 	if err != nil {
 		t.Fatal(err)
@@ -1356,10 +1243,10 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	peerDisRes, peerDisRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":disable", adminOrigin, fmt.Sprintf(`{"etag":%q}`, updatedBob.GetEtag()), adminCookie)
+	peerDisRes, peerDisRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":disable", adminToken, fmt.Sprintf(`{"etag":%q}`, updatedBob.GetEtag()))
 	assertErrorReason(t, peerDisRes.StatusCode, peerDisRaw, http.StatusForbidden, "ADMIN_USER_ERROR_REASON_TARGET_IS_ADMIN")
 
-	peerDelRes, peerDelRaw := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminOrigin, "", adminCookie)
+	peerDelRes, peerDelRaw := doAdminJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminToken, "")
 	assertErrorReason(t, peerDelRes.StatusCode, peerDelRaw, http.StatusForbidden, "ADMIN_USER_ERROR_REASON_TARGET_IS_ADMIN")
 
 	// Remove Bob's operator tuple so normal user lifecycle operations can proceed on Bob.
@@ -1369,17 +1256,17 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	// AC-B3: DisableUser / EnableUser + ETag mismatch.
-	etagErrRes, etagErrRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":disable", adminOrigin, `{"etag":"stale-etag"}`, adminCookie)
+	// AC-B3: DisableUser / EnableUser + ETag mismatch; also verify disabled user is denied on GetAccess!
+	etagErrRes, etagErrRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":disable", adminToken, `{"etag":"stale-etag"}`)
 	assertErrorReason(t, etagErrRes.StatusCode, etagErrRaw, http.StatusConflict, "ADMIN_USER_ERROR_REASON_ETAG_MISMATCH")
 
-	getBobRes, getBobRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+bobName, adminOrigin, "", adminCookie)
+	getBobRes, getBobRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+bobName, adminToken, "")
 	if getBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("GetUser(bob) status=%d", getBobRes.StatusCode)
 	}
 	_ = protojson.Unmarshal(getBobRaw, updatedBob)
 
-	disBobRes, disBobRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":disable", adminOrigin, fmt.Sprintf(`{"etag":%q,"reason":"security audit"}`, updatedBob.GetEtag()), adminCookie)
+	disBobRes, disBobRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":disable", adminToken, fmt.Sprintf(`{"etag":%q,"reason":"security audit"}`, updatedBob.GetEtag()))
 	if disBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("DisableUser(bob) status=%d body=%s", disBobRes.StatusCode, string(disBobRaw))
 	}
@@ -1389,7 +1276,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatalf("DisableUser status = %v, want DISABLED", disabledBob.GetStatus())
 	}
 
-	enBobRes, enBobRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":enable", adminOrigin, fmt.Sprintf(`{"etag":%q}`, disabledBob.GetEtag()), adminCookie)
+	enBobRes, enBobRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":enable", adminToken, fmt.Sprintf(`{"etag":%q}`, disabledBob.GetEtag()))
 	if enBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("EnableUser(bob) status=%d body=%s", enBobRes.StatusCode, string(enBobRaw))
 	}
@@ -1400,19 +1287,19 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	// AC-B3 & AC-B6: Expunging active user fails with 409 INVALID_STATE; Soft-delete -> Trash query -> Undelete -> Soft-delete -> Expunge.
-	expActiveRes, expActiveRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":expunge", adminOrigin, "{}", adminCookie)
+	expActiveRes, expActiveRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":expunge", adminToken, "{}")
 	assertErrorReason(t, expActiveRes.StatusCode, expActiveRaw, http.StatusConflict, "ADMIN_USER_ERROR_REASON_INVALID_STATE")
 
-	delBobRes, delBobRaw := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminOrigin, "", adminCookie)
+	delBobRes, delBobRaw := doAdminJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminToken, "")
 	if delBobRes.StatusCode != http.StatusOK {
 		t.Fatalf("DeleteUser(bob) status=%d body=%s", delBobRes.StatusCode, string(delBobRaw))
 	}
 	// Second soft-delete returns 404 USER_NOT_FOUND.
-	delAgainRes, delAgainRaw := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminOrigin, "", adminCookie)
+	delAgainRes, delAgainRaw := doAdminJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminToken, "")
 	assertErrorReason(t, delAgainRes.StatusCode, delAgainRaw, http.StatusNotFound, "ADMIN_USER_ERROR_REASON_USER_NOT_FOUND")
 
 	// Default ListUsers hides Bob; Trash query (showDeleted=true & filter=delete_time != null) includes Bob.
-	activeListRes, activeListRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/users?includeTotal=true", adminOrigin, "", adminCookie)
+	activeListRes, activeListRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/users?includeTotal=true", adminToken, "")
 	if activeListRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListUsers status=%d", activeListRes.StatusCode)
 	}
@@ -1428,7 +1315,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	trashURL := adminOrigin + "/v1/admin/users?showDeleted=true&filter=" + url.QueryEscape("delete_time != null")
-	trashRes, trashRaw := doJSON(t, http.MethodGet, trashURL, adminOrigin, "", adminCookie)
+	trashRes, trashRaw := doAdminJSON(t, http.MethodGet, trashURL, adminToken, "")
 	if trashRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListUsers(trash) status=%d body=%s", trashRes.StatusCode, string(trashRaw))
 	}
@@ -1439,16 +1326,16 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	// Undelete Bob, then soft-delete again for Expunge verification.
-	undelRes, undelRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":undelete", adminOrigin, "{}", adminCookie)
+	undelRes, undelRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":undelete", adminToken, "{}")
 	if undelRes.StatusCode != http.StatusOK {
 		t.Fatalf("UndeleteUser(bob) status=%d body=%s", undelRes.StatusCode, string(undelRaw))
 	}
-	delBob2Res, _ := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminOrigin, "", adminCookie)
+	delBob2Res, _ := doAdminJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+bobName, adminToken, "")
 	if delBob2Res.StatusCode != http.StatusOK {
 		t.Fatalf("second lifecycle DeleteUser(bob) status=%d", delBob2Res.StatusCode)
 	}
 
-	// AC-B6: Operator without platform:default expunge_users permission (even with valid session + forged headers) gets 403 PERMISSION_DENIED.
+	// AC-B6: Operator without platform:default expunge_users permission (even with valid JWT + forged headers) gets 403 PERMISSION_DENIED.
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
 		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "user:" + adminUserID, Relation: "super_admin", Object: "platform:default"}},
 	}).Execute(); err != nil {
@@ -1456,9 +1343,8 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 	humanDeniedReq, _ := http.NewRequest(http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":expunge", strings.NewReader("{}"))
 	humanDeniedReq.Header.Set("Content-Type", "application/json")
-	humanDeniedReq.Header.Set("Origin", adminOrigin)
+	humanDeniedReq.Header.Set("Authorization", "Bearer "+adminToken)
 	humanDeniedReq.Header.Set("X-Permissions", "expunge_users")
-	humanDeniedReq.AddCookie(adminCookie)
 	humanDeniedRes, err := http.DefaultClient.Do(humanDeniedReq)
 	if err != nil {
 		t.Fatal(err)
@@ -1473,19 +1359,19 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	// AC-B6 & AC-B7: Remove service:admin service_expunge_users on platform:default -> Identity returns 403 PermissionDenied,
-	// which Admin MUST translate to 503 DOWNSTREAM_UNAVAILABLE (never 401/403!) while keeping Admin session valid!
+	// which Admin MUST translate to 503 DOWNSTREAM_UNAVAILABLE (never 401/403!) while keeping Admin access valid!
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
 		Deletes: []fgaclient.ClientTupleKeyWithoutCondition{{User: "service:admin", Relation: "service_expunge_users", Object: "platform:default"}},
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	svcDeniedRes, svcDeniedRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":expunge", adminOrigin, "{}", adminCookie)
+	svcDeniedRes, svcDeniedRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":expunge", adminToken, "{}")
 	assertErrorReason(t, svcDeniedRes.StatusCode, svcDeniedRaw, http.StatusServiceUnavailable, "ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE")
 
-	// Admin session is STILL valid!
-	sessAfterSvcDenied, _ := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/auth/session", adminOrigin, "", adminCookie)
+	// Admin access is STILL valid!
+	sessAfterSvcDenied, _ := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", adminToken, "")
 	if sessAfterSvcDenied.StatusCode != http.StatusOK {
-		t.Fatalf("downstream 403 unexpectedly invalidated Admin session: status=%d", sessAfterSvcDenied.StatusCode)
+		t.Fatalf("downstream 403 unexpectedly invalidated Admin access: status=%d", sessAfterSvcDenied.StatusCode)
 	}
 
 	// Restore service:admin service_expunge_users and verify ExpungeUser permanently deletes Bob!
@@ -1494,15 +1380,15 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	expOKRes, expOKRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":expunge", adminOrigin, "{}", adminCookie)
+	expOKRes, expOKRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+bobName+":expunge", adminToken, "{}")
 	if expOKRes.StatusCode != http.StatusOK {
 		t.Fatalf("ExpungeUser(bob) status=%d body=%s", expOKRes.StatusCode, string(expOKRaw))
 	}
-	getExpungedRes, getExpungedRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+bobName, adminOrigin, "", adminCookie)
+	getExpungedRes, getExpungedRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+bobName, adminToken, "")
 	assertErrorReason(t, getExpungedRes.StatusCode, getExpungedRaw, http.StatusNotFound, "ADMIN_USER_ERROR_REASON_USER_NOT_FOUND")
 
 	// AC-8: OAuthClientService end-to-end orchestration (static protection, dynamic CRUD, secret rotation, 503 isolation).
-	listCliRes, listCliRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/oauth-clients?includeTotal=true", adminOrigin, "", adminCookie)
+	listCliRes, listCliRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/oauth-clients?includeTotal=true", adminToken, "")
 	if listCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("ListOAuthClients status=%d body=%s", listCliRes.StatusCode, string(listCliRaw))
 	}
@@ -1521,11 +1407,11 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	// Mutating a STATIC client returns 403 ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE.
-	staticDisRes, staticDisRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/oauthClients/admin:disable", adminOrigin, `{}`, adminCookie)
+	staticDisRes, staticDisRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/oauthClients/admin:disable", adminToken, `{}`)
 	assertErrorReason(t, staticDisRes.StatusCode, staticDisRaw, http.StatusForbidden, "ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE")
 
 	// Create a dynamic confidential Web OAuth client and receive one-time client_secret.
-	createCliRes, createCliRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/oauth-clients", adminOrigin, `{
+	createCliRes, createCliRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/oauth-clients", adminToken, `{
 		"oauthClientId": "e2e-web-app",
 		"initialSecretName": "初始生产密钥",
 		"oauthClient": {
@@ -1537,7 +1423,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 			"allowedScopes": ["openid", "profile", "email", "offline_access"],
 			"trusted": false
 		}
-	}`, adminCookie)
+	}`)
 	if createCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateOAuthClient status=%d body=%s", createCliRes.StatusCode, string(createCliRaw))
 	}
@@ -1555,13 +1441,12 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	initialSecretID := createdClientResp.GetClient().GetSecrets()[0].GetSecretId()
 
 	// UpdateOAuthClient display_name with ETag optimistic concurrency.
-	updCliRes, updCliRaw := doJSON(
+	updCliRes, updCliRaw := doAdminJSON(
 		t,
 		http.MethodPatch,
 		adminOrigin+"/v1/admin/"+dynamicClientName+"?updateMask=display_name",
-		adminOrigin,
+		adminToken,
 		fmt.Sprintf(`{"etag":%q,"displayName":"E2E Web App Renamed"}`, createdClientResp.GetClient().GetEtag()),
-		adminCookie,
 	)
 	if updCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("UpdateOAuthClient status=%d body=%s", updCliRes.StatusCode, string(updCliRaw))
@@ -1572,7 +1457,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}
 
 	// Zero-downtime secret rotation: add 2nd secret -> delete 1st secret -> deleting last active secret fails with 409 LAST_ACTIVE_SECRET.
-	addSecRes, addSecRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+dynamicClientName+"/secrets", adminOrigin, `{"secretName":"轮换密钥"}`, adminCookie)
+	addSecRes, addSecRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+dynamicClientName+"/secrets", adminToken, `{"secretName":"轮换密钥"}`)
 	if addSecRes.StatusCode != http.StatusOK {
 		t.Fatalf("CreateOAuthClientSecret status=%d body=%s", addSecRes.StatusCode, string(addSecRaw))
 	}
@@ -1586,16 +1471,16 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatalf("unexpected CreateOAuthClientSecret response: %+v", createdSecResp)
 	}
 
-	delOldSecRes, delOldSecRaw := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+dynamicClientName+"/secrets/"+initialSecretID, adminOrigin, "", adminCookie)
+	delOldSecRes, delOldSecRaw := doAdminJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+dynamicClientName+"/secrets/"+initialSecretID, adminToken, "")
 	if delOldSecRes.StatusCode != http.StatusOK {
 		t.Fatalf("DeleteOAuthClientSecret(old) status=%d body=%s", delOldSecRes.StatusCode, string(delOldSecRaw))
 	}
 
-	delLastSecRes, delLastSecRaw := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+dynamicClientName+"/secrets/"+rotatedSecretID, adminOrigin, "", adminCookie)
+	delLastSecRes, delLastSecRaw := doAdminJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+dynamicClientName+"/secrets/"+rotatedSecretID, adminToken, "")
 	assertErrorReason(t, delLastSecRes.StatusCode, delLastSecRaw, http.StatusConflict, "ADMIN_CLIENT_ERROR_REASON_LAST_ACTIVE_SECRET")
 
 	// Disable -> Enable -> Delete dynamic OAuth client.
-	getCliRes, getCliRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+dynamicClientName, adminOrigin, "", adminCookie)
+	getCliRes, getCliRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+dynamicClientName, adminToken, "")
 	if getCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("GetOAuthClient status=%d body=%s", getCliRes.StatusCode, string(getCliRaw))
 	}
@@ -1604,7 +1489,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	disCliRes, disCliRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+dynamicClientName+":disable", adminOrigin, fmt.Sprintf(`{"etag":%q}`, fetchedClient.GetEtag()), adminCookie)
+	disCliRes, disCliRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+dynamicClientName+":disable", adminToken, fmt.Sprintf(`{"etag":%q}`, fetchedClient.GetEtag()))
 	if disCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("DisableOAuthClient status=%d body=%s", disCliRes.StatusCode, string(disCliRaw))
 	}
@@ -1614,7 +1499,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatalf("DisableOAuthClient status = %v, want DISABLED", disabledClient.GetStatus())
 	}
 
-	enCliRes, enCliRaw := doJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+dynamicClientName+":enable", adminOrigin, fmt.Sprintf(`{"etag":%q}`, disabledClient.GetEtag()), adminCookie)
+	enCliRes, enCliRaw := doAdminJSON(t, http.MethodPost, adminOrigin+"/v1/admin/"+dynamicClientName+":enable", adminToken, fmt.Sprintf(`{"etag":%q}`, disabledClient.GetEtag()))
 	if enCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("EnableOAuthClient status=%d body=%s", enCliRes.StatusCode, string(enCliRaw))
 	}
@@ -1630,7 +1515,7 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 	}).Execute(); err != nil {
 		t.Fatal(err)
 	}
-	cliSvcDeniedRes, cliSvcDeniedRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/oauth-clients", adminOrigin, "", adminCookie)
+	cliSvcDeniedRes, cliSvcDeniedRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/oauth-clients", adminToken, "")
 	assertErrorReason(t, cliSvcDeniedRes.StatusCode, cliSvcDeniedRaw, http.StatusServiceUnavailable, "ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE")
 	if _, err := fgaSDK.Write(t.Context()).Body(fgaclient.ClientWriteRequest{
 		Writes: []fgaclient.ClientTupleKey{{User: "service:admin", Relation: "service_manage_clients", Object: "platform:default"}},
@@ -1638,39 +1523,41 @@ func TestAdminEndToEndIntegration(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	delCliRes, delCliRaw := doJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+dynamicClientName, adminOrigin, "", adminCookie)
+	delCliRes, delCliRaw := doAdminJSON(t, http.MethodDelete, adminOrigin+"/v1/admin/"+dynamicClientName, adminToken, "")
 	if delCliRes.StatusCode != http.StatusOK {
 		t.Fatalf("DeleteOAuthClient status=%d body=%s", delCliRes.StatusCode, string(delCliRaw))
 	}
-	getDelCliRes, getDelCliRaw := doJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+dynamicClientName, adminOrigin, "", adminCookie)
+	getDelCliRes, getDelCliRaw := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/"+dynamicClientName, adminToken, "")
 	assertErrorReason(t, getDelCliRes.StatusCode, getDelCliRaw, http.StatusNotFound, "ADMIN_CLIENT_ERROR_REASON_NOT_FOUND")
 
-	// AC-B7: Misconfigured service client_secret fails fast at startup Initialize AND maps runtime calls to 503 DOWNSTREAM_UNAVAILABLE while preserving Admin session!
+	// AC-B7: Misconfigured service client_secret fails fast at startup Initialize AND isolates runtime calls to 503 (never 401/403)!
 	badSecretVal := "wrong-client-secret-must-not-leak-32b"
-	badSecretAdmin := buildAdminInstance(t, adminDB, adminDataCfg, identityOrigin, identityGRPCAddr, badSecretVal, fgaURL, storeID, modelID, nil)
+	badSecretAdmin := buildAdminInstance(t, identityOrigin, identityGRPCAddr, badSecretVal, fgaURL, storeID, modelID, nil)
 	if err := badSecretAdmin.init.Initialize(t.Context()); err == nil {
 		t.Fatal("expected Initialize to fail fast with invalid Identity client_secret")
 	}
-	badCredRes, badCredRaw := doJSON(t, http.MethodGet, badSecretAdmin.origin+"/v1/admin/users", badSecretAdmin.origin, "", adminCookie)
+	badCredRes, badCredRaw := doAdminJSON(t, http.MethodGet, badSecretAdmin.origin+"/v1/admin/users", adminToken, "")
 	assertErrorReason(t, badCredRes.StatusCode, badCredRaw, http.StatusServiceUnavailable, "ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE")
+	badAccessRes, badAccessRaw := doAdminJSON(t, http.MethodGet, badSecretAdmin.origin+"/v1/admin/access", adminToken, "")
+	assertErrorReason(t, badAccessRes.StatusCode, badAccessRaw, http.StatusServiceUnavailable, "SECURITY_ERROR_REASON_UNAVAILABLE")
 
-	// Admin session remains valid on both instances!
-	sessOnBadInst, _ := doJSON(t, http.MethodGet, badSecretAdmin.origin+"/v1/admin/auth/session", badSecretAdmin.origin, "", adminCookie)
-	if sessOnBadInst.StatusCode != http.StatusOK {
-		t.Fatalf("token failure invalidated Admin session: status=%d", sessOnBadInst.StatusCode)
+	// Healthy Admin instance still accepts the same human token!
+	accessOnHealthy, _ := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", adminToken, "")
+	if accessOnHealthy.StatusCode != http.StatusOK {
+		t.Fatalf("downstream token failure on bad instance affected healthy Admin access: status=%d", accessOnHealthy.StatusCode)
 	}
 
-	// Verify log redaction: neither user passwords nor client/cookie secrets appear in Admin logs!
+	// Verify log redaction: neither user passwords nor client secrets appear in Admin logs!
 	allLogs := adminApp.logs.String() + "\n" + badSecretAdmin.logs.String()
 	for _, secret := range []string{
 		oidcClientSecret,
-		oidcCookieSecret,
 		badSecretVal,
 		bobInitialPass,
 		bobResetPass,
 		charliePass,
 		dynamicClientSecret,
 		rotatedClientSecret,
+		adminToken,
 	} {
 		if strings.Contains(allLogs, secret) {
 			t.Fatalf("sensitive credential %q leaked into Admin structured logs!", secret)

@@ -16,8 +16,8 @@ const retrying = ref(false);
 
 const subtitle = computed(
   () =>
-    authStore.sessionErrorMessage ||
-    '下游身份或权限服务暂时不可用，当前本地管理会话仍保留，恢复后可直接重试。',
+    authStore.accessErrorMessage ||
+    '下游身份或权限服务暂时不可用，当前网关登录态仍有效，恢复后可直接重试。',
 );
 
 const targetPath = computed(() => {
@@ -30,17 +30,11 @@ const targetPath = computed(() => {
 async function handleRetry() {
   retrying.value = true;
   try {
-    const status = await authStore.retrySession();
+    const status = await authStore.retryAccess();
     if (status === 'authenticated') {
       await router.replace(targetPath.value);
     } else if (status === 'unauthenticated') {
-      await router.replace({
-        path: '/auth/login',
-        query:
-          targetPath.value === '/overview'
-            ? {}
-            : { redirect: targetPath.value },
-      });
+      authStore.redirectToLogin(targetPath.value);
     } else if (status === 'forbidden') {
       await router.replace('/forbidden');
     }

@@ -4,10 +4,8 @@ import type { OAuthClient } from '@plateau/api/plateau/identity/v1';
 import type { Dayjs } from 'dayjs';
 
 import { ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import {
   Alert,
@@ -21,6 +19,7 @@ import dayjs from 'dayjs';
 
 import { createOAuthClientSecret, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import { resolveOAuthClientResourceName } from '../schemas';
 
@@ -39,7 +38,6 @@ const emit = defineEmits<{
 
 type ExpiryMode = '30d' | '90d' | 'custom' | 'never';
 
-const router = useRouter();
 const authStore = useAuthStore();
 
 const targetClient = ref<null | OAuthClient>(null);
@@ -107,12 +105,7 @@ const [Modal, modalApi] = useVbenModal<CreateSecretModalPayload>({
       }
       if (!resolved.preserveSession) {
         modalApi.close();
-        message.warning(resolved.message);
-        authStore.markUnauthenticated();
-        await router.replace({
-          path: LOGIN_PATH,
-          query: { redirect: router.currentRoute.value.fullPath },
-        });
+        warnAndRedirectToLogin(authStore, resolved.message);
         return;
       }
       message.error(resolved.message);

@@ -9,6 +9,9 @@ import (
 
 // _auditRules is the immutable backing store for AuditRules.
 var _auditRules = map[string]*v1.AuditRule{
+	"/plateau.admin.v1.AccessService/GetAccess": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
 	"/plateau.admin.v1.AuditService/GetEvent": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
@@ -17,13 +20,6 @@ var _auditRules = map[string]*v1.AuditRule{
 	},
 	"/plateau.admin.v1.AuditService/ListServices": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
-	},
-	"/plateau.admin.v1.AuthService/GetSession": {
-		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
-	},
-	"/plateau.admin.v1.AuthService/Logout": {
-		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
-		Category: v1.AuditCategory_AUDIT_CATEGORY_AUTHN,
 	},
 	"/plateau.admin.v1.IdentityProviderService/CreateIdentityProvider": {
 		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,

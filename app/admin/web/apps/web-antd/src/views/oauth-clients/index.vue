@@ -11,7 +11,6 @@ import { computed, nextTick, onUnmounted, ref, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import {
   Avatar,
@@ -32,6 +31,7 @@ import {
   resolveAdminApiError,
 } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import CreateOAuthClientDrawerComp from './components/create-oauth-client-drawer.vue';
 import DeleteOAuthClientModalComp from './components/delete-oauth-client-modal.vue';
@@ -98,15 +98,6 @@ function setRowBusy(row: OAuthClient, busy: boolean) {
     ...busyClientMap.value,
     [key]: busy,
   };
-}
-
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
 }
 
 async function copyClientId(clientId?: string) {
@@ -243,7 +234,7 @@ async function executeListQuery(
     const resolved = resolveAdminApiError(error);
     if (!resolved.silent) {
       if (!resolved.preserveSession) {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       } else if (
         resolved.category === 'invalid_argument' &&
         cursorState.value.currentPageIndex > 0 &&
@@ -386,7 +377,7 @@ async function handleDisableClient(row: OAuthClient) {
           await reloadKeepingCurrentCursor();
         }
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
   } finally {
@@ -416,7 +407,7 @@ async function handleEnableClient(row: OAuthClient) {
           await reloadKeepingCurrentCursor();
         }
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
   } finally {

@@ -17,8 +17,8 @@ describe('tenant user lookup helper', () => {
   beforeEach(() => {
     listUsersMock.mockReset();
     vi.spyOn(apiModule, 'createAdminApi').mockReturnValue({
+      access: {} as AdminApi['access'],
       audit: {} as AdminApi['audit'],
-      auth: {} as AdminApi['auth'],
       identityProviders: {} as AdminApi['identityProviders'],
       oauthClients: {} as AdminApi['oauthClients'],
       tenants: {} as AdminApi['tenants'],

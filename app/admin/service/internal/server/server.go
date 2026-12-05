@@ -1,10 +1,9 @@
-// Package server wires Admin HTTP and MCP transports, session/JWT authentication, and OpenFGA authorization.
+// Package server wires Admin HTTP and MCP transports, dual-audience JWT authentication, and OpenFGA authorization.
 package server
 
 import (
 	auditkafka "github.com/Servora-Kit/plateau/security/audit/kafka"
 	"github.com/Servora-Kit/plateau/security/authn/jwt"
-	"github.com/Servora-Kit/plateau/security/authn/session"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/registry"
 	"github.com/google/wire"
@@ -14,7 +13,7 @@ import (
 var ProviderSet = wire.NewSet(
 	registry.NewRegistrar,
 	registry.NewDiscovery,
-	session.NewUserAuthenticator,
+	NewHTTPJWTAuthenticator,
 	jwt.NewDefault,
 	auditkafka.NewDefault,
 	openfga.NewDefault,

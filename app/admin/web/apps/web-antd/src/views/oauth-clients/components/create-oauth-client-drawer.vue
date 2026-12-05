@@ -11,10 +11,8 @@ import type {
 } from '../schemas';
 
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { useVbenDrawer } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import {
   Alert,
@@ -29,6 +27,7 @@ import {
 
 import { createOAuthClient, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   applyPresetToCreateForm,
@@ -55,7 +54,6 @@ const emit = defineEmits<{
 
 const Textarea = Input.TextArea;
 
-const router = useRouter();
 const authStore = useAuthStore();
 
 const form = ref<CreateOAuthClientFormValues>(
@@ -87,7 +85,7 @@ const redirectPlaceholder = computed(() => {
   if (form.value.applicationType === 'APPLICATION_TYPE_NATIVE') {
     return '每行填写一个回调地址，例如：\nmyapp://callback\nhttp://127.0.0.1:8080/callback';
   }
-  return '每行填写一个精确匹配的回调地址，例如：\nhttps://app.example.com/auth/callback\nhttps://app.plateau.localhost:8443/auth/callback';
+  return '每行填写一个精确匹配的回调地址，例如：\nhttps://app.example.com/auth/callback\nhttps://app.plateau.localhost/auth/callback';
 });
 
 function selectPreset(presetKey: OAuthClientPresetKey) {
@@ -201,12 +199,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
       }
       if (!resolved.preserveSession) {
         drawerApi.close();
-        message.warning(resolved.message);
-        authStore.markUnauthenticated();
-        await router.replace({
-          path: LOGIN_PATH,
-          query: { redirect: router.currentRoute.value.fullPath },
-        });
+        warnAndRedirectToLogin(authStore, resolved.message);
         return;
       }
       message.error(resolved.message);

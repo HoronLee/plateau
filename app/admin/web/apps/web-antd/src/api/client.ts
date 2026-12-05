@@ -1,6 +1,6 @@
 import type {
+  AccessService,
   AuditService,
-  AuthService,
   IdentityProviderService,
   OAuthClientService,
   TenantService,
@@ -8,8 +8,8 @@ import type {
 } from '@plateau/api/plateau/admin/v1';
 
 import {
+  createAccessServiceClient,
   createAuditServiceClient,
-  createAuthServiceClient,
   createIdentityProviderServiceClient,
   createOAuthClientServiceClient,
   createTenantServiceClient,
@@ -20,11 +20,19 @@ import {
   createTransport,
 } from '@servora/plateau-utils/client';
 
+export const GATEWAY_LOGOUT_PATH = '/oauth2/logout';
+
 const DEFAULT_RETURN_PATH = '/overview';
+const DISALLOWED_RETURN_PREFIXES = [
+  '/auth',
+  '/oauth2',
+  '/forbidden',
+  '/service-unavailable',
+];
 
 export interface AdminApi {
+  access: AccessService;
   audit: AuditService;
-  auth: AuthService;
   identityProviders: IdentityProviderService;
   oauthClients: OAuthClientService;
   tenants: TenantService;
@@ -42,8 +50,8 @@ export const adminHttpClient = createHttpClient({
 export function createAdminApi(signal?: AbortSignal): AdminApi {
   const transport = createTransport(adminHttpClient, { signal });
   return {
+    access: createAccessServiceClient(transport),
     audit: createAuditServiceClient(transport),
-    auth: createAuthServiceClient(transport),
     identityProviders: createIdentityProviderServiceClient(transport),
     oauthClients: createOAuthClientServiceClient(transport),
     tenants: createTenantServiceClient(transport),
@@ -59,10 +67,16 @@ export function sanitizeReturnTo(returnTo?: null | string): string {
   if (
     !trimmed.startsWith('/') ||
     trimmed.startsWith('//') ||
-    trimmed.includes('\\') ||
-    trimmed === '/auth' ||
-    trimmed.startsWith('/auth/') ||
-    trimmed.startsWith('/v1/')
+    trimmed.includes('\\')
+  ) {
+    return DEFAULT_RETURN_PATH;
+  }
+  const pathname = trimmed.split(/[?#]/, 1)[0] ?? trimmed;
+  if (
+    pathname.startsWith('/v1/') ||
+    DISALLOWED_RETURN_PREFIXES.some(
+      (prefix) => pathname === prefix || pathname.startsWith(`${prefix}/`),
+    )
   ) {
     return DEFAULT_RETURN_PATH;
   }
@@ -70,6 +84,8 @@ export function sanitizeReturnTo(returnTo?: null | string): string {
 }
 
 export function buildOidcLoginUrl(returnTo?: null | string): string {
-  const target = sanitizeReturnTo(returnTo);
-  return `/v1/admin/auth/login?return_to=${encodeURIComponent(target)}`;
+  if (!returnTo?.trim()) {
+    return '/';
+  }
+  return sanitizeReturnTo(returnTo);
 }

@@ -2,15 +2,14 @@
 import type { Organization } from '@plateau/api/plateau/resourcemanager/v1';
 
 import { computed, ref } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import { Alert, Descriptions, Input, message, Tag } from 'ant-design-vue';
 
 import { createAdminApi, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   getOrganizationKindBadge,
@@ -31,7 +30,6 @@ const emit = defineEmits<{
 
 const Textarea = Input.TextArea;
 
-const router = useRouter();
 const authStore = useAuthStore();
 
 const mode = ref<'freeze' | 'unfreeze'>('freeze');
@@ -99,12 +97,7 @@ const [Modal, modalApi] = useVbenModal<FreezeOrganizationModalPayload>({
       }
       if (!resolved.preserveSession) {
         modalApi.close();
-        message.warning(resolved.message);
-        authStore.markUnauthenticated();
-        await router.replace({
-          path: LOGIN_PATH,
-          query: { redirect: router.currentRoute.value.fullPath },
-        });
+        warnAndRedirectToLogin(authStore, resolved.message);
         return;
       }
       message.error(resolved.message);

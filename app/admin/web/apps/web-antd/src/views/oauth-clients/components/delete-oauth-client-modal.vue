@@ -2,15 +2,14 @@
 import type { OAuthClient } from '@plateau/api/plateau/identity/v1';
 
 import { computed, ref, watch } from 'vue';
-import { useRouter } from 'vue-router';
 
 import { useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import { Alert, Descriptions, Input, message } from 'ant-design-vue';
 
 import { deleteOAuthClient, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   isDeleteClientIdConfirmed,
@@ -25,7 +24,6 @@ const emit = defineEmits<{
   deleted: [client: OAuthClient];
 }>();
 
-const router = useRouter();
 const authStore = useAuthStore();
 
 const targetClient = ref<null | OAuthClient>(null);
@@ -66,12 +64,7 @@ const [Modal, modalApi] = useVbenModal<DeleteOAuthClientModalPayload>({
       }
       if (!resolved.preserveSession) {
         modalApi.close();
-        message.warning(resolved.message);
-        authStore.markUnauthenticated();
-        await router.replace({
-          path: LOGIN_PATH,
-          query: { redirect: router.currentRoute.value.fullPath },
-        });
+        warnAndRedirectToLogin(authStore, resolved.message);
         return;
       }
       if (resolved.category === 'not_found') {

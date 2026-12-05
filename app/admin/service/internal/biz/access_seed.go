@@ -100,7 +100,7 @@ func (s *SeedInitializer) Ensure(ctx context.Context) error {
 			}
 		}
 		if len(matched) == 0 {
-			s.log.InfoContext(ctx, "bootstrap admin user not registered in Identity yet; will retry on login callback", "email", s.displayEmail)
+			s.log.InfoContext(ctx, "bootstrap admin user not registered in Identity yet; will retry on access check", "email", s.displayEmail)
 			return nil, nil
 		}
 		if len(matched) > 1 {

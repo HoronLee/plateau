@@ -15,7 +15,6 @@ import { computed, onUnmounted, ref, watch } from 'vue';
 import { useRouter } from 'vue-router';
 
 import { useVbenDrawer } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 import { formatDateTime } from '@vben/utils';
 
 import {
@@ -37,6 +36,7 @@ import {
 
 import { createAdminApi, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import {
   applyCursorPage,
@@ -189,14 +189,9 @@ const PROJECT_ROLE_OPTIONS = [
   { label: '只读成员（Viewer）', value: 'PROJECT_ROLE_VIEWER' },
 ];
 
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
+function handleUnauthenticatedRedirect(msg: string) {
   drawerApi.close();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
+  warnAndRedirectToLogin(authStore, msg);
 }
 
 async function copyText(text: string | undefined, label: string) {
@@ -258,7 +253,7 @@ async function fetchOrganizationDetail(resourceName: string) {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      handleUnauthenticatedRedirect(resolved.message);
       return;
     }
     loadError.value = resolved.message;
@@ -315,7 +310,7 @@ async function fetchProjects() {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      handleUnauthenticatedRedirect(resolved.message);
       return;
     }
     projectsError.value = resolved.message;
@@ -371,7 +366,7 @@ async function fetchOrgMembers() {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      handleUnauthenticatedRedirect(resolved.message);
       return;
     }
     orgMembersError.value = resolved.message;
@@ -426,7 +421,7 @@ async function fetchProjectMembers() {
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      handleUnauthenticatedRedirect(resolved.message);
       return;
     }
     projectMembersError.value = resolved.message;

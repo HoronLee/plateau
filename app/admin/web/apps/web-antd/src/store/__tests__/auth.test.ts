@@ -14,8 +14,7 @@ import * as apiModule from '#/api/client';
 
 import { resolveUserDisplayName, useAuthStore } from '../auth';
 
-const getSessionMock = vi.fn();
-const logoutMock = vi.fn();
+const getAccessMock = vi.fn();
 const replaceMock = vi.fn();
 
 vi.mock('vue-router', async (importOriginal) => {
@@ -32,15 +31,13 @@ vi.mock('vue-router', async (importOriginal) => {
 describe('useAuthStore', () => {
   beforeEach(() => {
     setActivePinia(createPinia());
-    getSessionMock.mockReset();
-    logoutMock.mockReset();
+    getAccessMock.mockReset();
     replaceMock.mockReset();
     vi.spyOn(apiModule, 'createAdminApi').mockReturnValue({
-      audit: {} as AdminApi['audit'],
-      auth: {
-        GetSession: getSessionMock,
-        Logout: logoutMock,
+      access: {
+        GetAccess: getAccessMock,
       },
+      audit: {} as AdminApi['audit'],
       identityProviders: {} as AdminApi['identityProviders'],
       oauthClients: {} as AdminApi['oauthClients'],
       tenants: {} as AdminApi['tenants'],
@@ -48,16 +45,16 @@ describe('useAuthStore', () => {
     });
   });
 
-  it('deduplicates concurrent ensureSession calls and populates user + permissions in memory only', async () => {
+  it('deduplicates concurrent ensureAccess calls and populates user + permissions in memory only', async () => {
     const { promise, resolve: resolveCall } = Promise.withResolvers<unknown>();
-    getSessionMock.mockReturnValue(promise);
+    getAccessMock.mockReturnValue(promise);
 
     const authStore = useAuthStore();
     const userStore = useUserStore();
     const accessStore = useAccessStore();
 
-    const p1 = authStore.ensureSession();
-    const p2 = authStore.ensureSession();
+    const p1 = authStore.ensureAccess();
+    const p2 = authStore.ensureAccess();
 
     resolveCall({
       permissions: [
@@ -82,7 +79,7 @@ describe('useAuthStore', () => {
     const [s1, s2] = await Promise.all([p1, p2]);
     expect(s1).toBe('authenticated');
     expect(s2).toBe('authenticated');
-    expect(getSessionMock).toHaveBeenCalledTimes(1);
+    expect(getAccessMock).toHaveBeenCalledTimes(1);
     expect(authStore.hasPermission('manage_users')).toBe(true);
     expect(authStore.hasPermission('expunge_users')).toBe(true);
     expect(authStore.hasPermission('manage_idps')).toBe(true);
@@ -99,92 +96,113 @@ describe('useAuthStore', () => {
     ]);
   });
 
-  it('rejects authenticated user without access_admin permission as forbidden', async () => {
-    getSessionMock.mockResolvedValue({
+  it('rejects authenticated user without access_admin permission or 403 response as forbidden without redirect loops', async () => {
+    getAccessMock.mockResolvedValueOnce({
       permissions: [],
       user: { email: 'member@plateau.local', userId: 'u_member' },
     });
 
     const authStore = useAuthStore();
-    const status = await authStore.ensureSession();
-    expect(status).toBe('forbidden');
+    expect(await authStore.ensureAccess()).toBe('forbidden');
     expect(authStore.currentUser).toBeNull();
+    expect(authStore.accessErrorMessage).toContain('未获授平台管理员访问权限');
+
+    getAccessMock.mockRejectedValueOnce(
+      new ApiError({
+        httpStatus: 403,
+        kind: 'http',
+        message: 'HTTP 403',
+        method: 'GetAccess',
+        responseBody: {
+          code: 403,
+          message: 'admin access denied',
+          reason: SecurityErrorReason.SECURITY_ERROR_REASON_PERMISSION_DENIED,
+        },
+        service: 'AccessService',
+      }),
+    );
+
+    expect(await authStore.retryAccess()).toBe('forbidden');
+    expect(authStore.currentUser).toBeNull();
+    expect(authStore.accessErrorMessage).toContain('未获授平台管理员访问权限');
   });
 
-  it('keeps unavailable status on 503 downstream failure without marking session unauthenticated, and recovers on retry', async () => {
-    getSessionMock.mockRejectedValueOnce(
+  it('keeps unavailable status on 503 downstream failure without marking access unauthenticated, and recovers on retry', async () => {
+    getAccessMock.mockRejectedValueOnce(
       new ApiError({
         httpStatus: 503,
         kind: 'http',
         message: 'HTTP 503',
-        method: 'GetSession',
+        method: 'GetAccess',
         responseBody: {
           code: 503,
           message: 'openfga unavailable',
           reason:
             AdminUserErrorReason.ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE,
         },
-        service: 'AuthService',
+        service: 'AccessService',
       }),
     );
 
     const authStore = useAuthStore();
-    expect(await authStore.ensureSession()).toBe('unavailable');
-    expect(authStore.sessionStatus).toBe('unavailable');
+    expect(await authStore.ensureAccess()).toBe('unavailable');
+    expect(authStore.accessStatus).toBe('unavailable');
 
-    getSessionMock.mockResolvedValueOnce({
+    getAccessMock.mockResolvedValueOnce({
       permissions: ['access_admin', 'manage_users'],
       user: { email: 'admin@plateau.local', userId: 'u_admin' },
     });
 
-    expect(await authStore.retrySession()).toBe('authenticated');
+    expect(await authStore.retryAccess()).toBe('authenticated');
     expect(authStore.currentUser?.userId).toBe('u_admin');
   });
 
-  it('marks unauthenticated on 401 and destroys only local session on logout', async () => {
-    getSessionMock.mockRejectedValueOnce(
+  it('handles 401 via gateway full-page navigation and navigates to /oauth2/logout on logout', async () => {
+    getAccessMock.mockRejectedValueOnce(
       new ApiError({
         httpStatus: 401,
         kind: 'http',
         message: 'HTTP 401',
-        method: 'GetSession',
+        method: 'GetAccess',
         responseBody: {
           code: 401,
-          message: 'no session',
+          message: 'authentication required',
           reason: SecurityErrorReason.SECURITY_ERROR_REASON_UNAUTHENTICATED,
         },
-        service: 'AuthService',
+        service: 'AccessService',
       }),
     );
 
     const authStore = useAuthStore();
-    expect(await authStore.ensureSession()).toBe('unauthenticated');
+    expect(await authStore.ensureAccess()).toBe('unauthenticated');
 
-    logoutMock.mockResolvedValueOnce({});
-    await authStore.logout(true);
-    expect(logoutMock).toHaveBeenCalledTimes(1);
-    expect(replaceMock).toHaveBeenCalledWith({
-      path: '/auth/login',
-      query: { redirect: '/users?view=deleted' },
-    });
+    const navigateLogin = vi.fn();
+    authStore.redirectToLogin(undefined, navigateLogin);
+    expect(navigateLogin).toHaveBeenCalledWith('/users?view=deleted');
+
+    const navigateLogout = vi.fn();
+    await authStore.logout(navigateLogout);
+    expect(navigateLogout).toHaveBeenCalledWith('/oauth2/logout');
+    expect(authStore.accessStatus).toBe('unauthenticated');
+    expect(authStore.currentUser).toBeNull();
   });
 
-  it('invalidates accessStore.isAccessChecked when refreshed session permissions change', async () => {
-    getSessionMock.mockResolvedValueOnce({
+  it('invalidates accessStore.isAccessChecked when refreshed access permissions change', async () => {
+    getAccessMock.mockResolvedValueOnce({
       permissions: ['access_admin', 'read_audit'],
       user: { email: 'admin@plateau.local', userId: 'u_admin' },
     });
 
     const authStore = useAuthStore();
     const accessStore = useAccessStore();
-    expect(await authStore.ensureSession()).toBe('authenticated');
+    expect(await authStore.ensureAccess()).toBe('authenticated');
     accessStore.setIsAccessChecked(true);
 
-    getSessionMock.mockResolvedValueOnce({
+    getAccessMock.mockResolvedValueOnce({
       permissions: ['access_admin'],
       user: { email: 'admin@plateau.local', userId: 'u_admin' },
     });
-    expect(await authStore.ensureSession(true)).toBe('authenticated');
+    expect(await authStore.ensureAccess(true)).toBe('authenticated');
     expect(authStore.hasPermission('read_audit')).toBe(false);
     expect(accessStore.isAccessChecked).toBe(false);
   });

@@ -4,7 +4,6 @@ import type { User } from '@plateau/api/plateau/identity/v1';
 import { computed, ref } from 'vue';
 import { useRouter } from 'vue-router';
 
-import { LOGIN_PATH } from '@vben/constants';
 import { resetAllStores, useAccessStore, useUserStore } from '@vben/stores';
 
 import { defineStore } from 'pinia';
@@ -12,8 +11,8 @@ import { defineStore } from 'pinia';
 import {
   buildOidcLoginUrl,
   createAdminApi,
+  GATEWAY_LOGOUT_PATH,
   resolveAdminApiError,
-  sanitizeReturnTo,
 } from '#/api';
 
 export const ADMIN_PERMISSION_CODES = [
@@ -29,7 +28,7 @@ export const ADMIN_PERMISSION_CODES = [
 
 export type AdminPermissionCode = (typeof ADMIN_PERMISSION_CODES)[number];
 
-export type SessionStatus =
+export type AccessStatus =
   | 'authenticated'
   | 'forbidden'
   | 'unauthenticated'
@@ -53,13 +52,13 @@ export const useAuthStore = defineStore('auth', () => {
   const userStore = useUserStore();
   const router = useRouter();
 
-  const sessionStatus = ref<SessionStatus>('unknown');
+  const accessStatus = ref<AccessStatus>('unknown');
   const currentUser = ref<null | User>(null);
   const permissions = ref<string[]>([]);
-  const sessionErrorMessage = ref('');
+  const accessErrorMessage = ref('');
   const logoutLoading = ref(false);
 
-  let inflightSessionPromise: null | Promise<SessionStatus> = null;
+  let inflightAccessPromise: null | Promise<AccessStatus> = null;
 
   const permissionSet = computed(() => new Set(permissions.value));
 
@@ -97,11 +96,11 @@ export const useAuthStore = defineStore('auth', () => {
     });
   }
 
-  function clearMemorySession(nextStatus: SessionStatus, errorMsg = '') {
+  function clearMemoryAccess(nextStatus: AccessStatus, errorMsg = '') {
     currentUser.value = null;
     permissions.value = [];
-    sessionErrorMessage.value = errorMsg;
-    sessionStatus.value = nextStatus;
+    accessErrorMessage.value = errorMsg;
+    accessStatus.value = nextStatus;
     accessStore.setAccessCodes([]);
     accessStore.setAccessToken(null);
     accessStore.setIsAccessChecked(false);
@@ -110,31 +109,31 @@ export const useAuthStore = defineStore('auth', () => {
   }
 
   function markUnauthenticated() {
-    clearMemorySession('unauthenticated');
+    clearMemoryAccess('unauthenticated');
   }
 
-  async function ensureSession(force = false): Promise<SessionStatus> {
-    if (!force && sessionStatus.value === 'authenticated') {
+  async function ensureAccess(force = false): Promise<AccessStatus> {
+    if (!force && accessStatus.value === 'authenticated') {
       return 'authenticated';
     }
-    if (!force && inflightSessionPromise) {
-      return inflightSessionPromise;
+    if (!force && inflightAccessPromise) {
+      return inflightAccessPromise;
     }
 
-    let activePromise: null | Promise<SessionStatus> = null;
-    activePromise = (async (): Promise<SessionStatus> => {
+    let activePromise: null | Promise<AccessStatus> = null;
+    activePromise = (async (): Promise<AccessStatus> => {
       try {
-        const response = await createAdminApi().auth.GetSession({});
+        const response = await createAdminApi().access.GetAccess({});
         const granted = response.permissions ?? [];
         if (!response.user || !granted.includes('access_admin')) {
-          clearMemorySession(
+          clearMemoryAccess(
             'forbidden',
             '当前 Plateau Account Center 账号未获授平台管理员访问权限，请切换管理员账号后再试。',
           );
           return 'forbidden';
         }
-        sessionErrorMessage.value = '';
-        sessionStatus.value = 'authenticated';
+        accessErrorMessage.value = '';
+        accessStatus.value = 'authenticated';
         syncUserSnapshot(response.user, granted);
         return 'authenticated';
       } catch (error) {
@@ -144,26 +143,29 @@ export const useAuthStore = defineStore('auth', () => {
           return 'unauthenticated';
         }
         if (resolved.category === 'forbidden') {
-          clearMemorySession('forbidden', resolved.message);
+          clearMemoryAccess(
+            'forbidden',
+            '当前 Plateau Account Center 账号未获授平台管理员访问权限，请切换管理员账号后再试。',
+          );
           return 'forbidden';
         }
-        sessionErrorMessage.value = resolved.message;
-        sessionStatus.value = 'unavailable';
+        accessErrorMessage.value = resolved.message;
+        accessStatus.value = 'unavailable';
         return 'unavailable';
       } finally {
-        if (inflightSessionPromise === activePromise) {
-          inflightSessionPromise = null;
+        if (inflightAccessPromise === activePromise) {
+          inflightAccessPromise = null;
         }
       }
     })();
 
-    inflightSessionPromise = activePromise;
+    inflightAccessPromise = activePromise;
     return activePromise;
   }
 
-  async function retrySession(): Promise<SessionStatus> {
-    sessionStatus.value = 'unknown';
-    return ensureSession(true);
+  async function retryAccess(): Promise<AccessStatus> {
+    accessStatus.value = 'unknown';
+    return ensureAccess(true);
   }
 
   function startOidcLogin(
@@ -173,52 +175,52 @@ export const useAuthStore = defineStore('auth', () => {
     navigate(buildOidcLoginUrl(returnTo));
   }
 
-  async function logout(withRedirect = false) {
-    logoutLoading.value = true;
-    const currentFullPath = router?.currentRoute?.value?.fullPath;
-    try {
-      await createAdminApi().auth.Logout({});
-    } catch {
-      // 本地会话即使已在服务端失效，仍正常清理前端内存态
-    } finally {
-      logoutLoading.value = false;
-    }
+  function redirectToLogin(
+    returnTo?: null | string,
+    navigate: (url: string) => void = (url) => window.location.assign(url),
+  ) {
+    markUnauthenticated();
+    const fallbackPath =
+      typeof window === 'undefined'
+        ? undefined
+        : `${window.location.pathname}${window.location.search}`;
+    const target =
+      returnTo ?? router?.currentRoute?.value?.fullPath ?? fallbackPath;
+    startOidcLogin(target, navigate);
+  }
+
+  async function logout(
+    navigate: (url: string) => void = (url) => window.location.assign(url),
+  ) {
     resetAllStores();
-    clearMemorySession('unauthenticated');
-    if (router) {
-      const safeRedirect = sanitizeReturnTo(currentFullPath);
-      await router.replace({
-        path: LOGIN_PATH,
-        query:
-          withRedirect && safeRedirect !== '/overview'
-            ? { redirect: safeRedirect }
-            : {},
-      });
-    }
+    clearMemoryAccess('unauthenticated');
+    logoutLoading.value = true;
+    navigate(GATEWAY_LOGOUT_PATH);
   }
 
   function $reset() {
-    inflightSessionPromise = null;
+    inflightAccessPromise = null;
     logoutLoading.value = false;
-    sessionStatus.value = 'unknown';
+    accessStatus.value = 'unknown';
     currentUser.value = null;
     permissions.value = [];
-    sessionErrorMessage.value = '';
+    accessErrorMessage.value = '';
   }
 
   return {
     $reset,
+    accessErrorMessage,
+    accessStatus,
     currentUser,
-    ensureSession,
+    ensureAccess,
     hasPermission,
     logout,
     logoutLoading,
     markUnauthenticated,
     permissions,
     permissionSet,
-    retrySession,
-    sessionErrorMessage,
-    sessionStatus,
+    redirectToLogin,
+    retryAccess,
     startOidcLogin,
     syncUserSnapshot,
   };

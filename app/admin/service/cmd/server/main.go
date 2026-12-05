@@ -11,7 +11,6 @@ import (
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/startup"
@@ -30,7 +29,7 @@ var (
 )
 
 func init() {
-	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs/local")
+	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs")
 }
 
 func newApp(rt *bootstrap.Runtime, reg registry.Registrar, hs *http.Server, initializer *startup.Initializer, _ *data.Data) *kratos.App {
@@ -56,15 +55,14 @@ func run() error {
 	adminCfg := &adminconf.Admin{}
 	oidcClientCfg := &oidcpb.OIDCClient{}
 	openFGACfg := &openfgapb.OpenFGA{}
-	sessionCfg := &sessionpb.Session{}
 	kafkaCfg := &kafkapb.Kafka{}
 	auditCfg := &auditpb.AuditEmitter{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
-	if err := bootstrap.Scan(rt, adminCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
+	if err := bootstrap.Scan(rt, adminCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan Admin configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, adminCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, jwtAuthnCfg)
+		return wireApp(rt, adminCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg, jwtAuthnCfg)
 	})
 }

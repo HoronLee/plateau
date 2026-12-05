@@ -8,7 +8,12 @@ import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/platea
 import { ApiError } from '@servora/proto-utils/errors';
 import { describe, expect, it } from 'vitest';
 
-import { buildOidcLoginUrl, createAdminApi, sanitizeReturnTo } from '../client';
+import {
+  buildOidcLoginUrl,
+  createAdminApi,
+  GATEWAY_LOGOUT_PATH,
+  sanitizeReturnTo,
+} from '../client';
 import { resolveAdminApiError } from '../errors';
 import { createIdentityProvidersApi } from '../identity-providers';
 import { createOAuthClientsApi } from '../oauth-clients';
@@ -34,7 +39,8 @@ function httpError(
 }
 
 describe('oidc login URL builder', () => {
-  it('allows valid in-site relative paths and rejects open redirects or auth loops', () => {
+  it('allows valid in-site relative paths and rejects open redirects or gateway/auth loops', () => {
+    expect(GATEWAY_LOGOUT_PATH).toBe('/oauth2/logout');
     expect(sanitizeReturnTo('/users?view=deleted')).toBe('/users?view=deleted');
     expect(sanitizeReturnTo(undefined)).toBe('/overview');
     expect(sanitizeReturnTo('https://evil.example/phish')).toBe('/overview');
@@ -43,10 +49,19 @@ describe('oidc login URL builder', () => {
     expect(sanitizeReturnTo('/auth/login?error=access_denied')).toBe(
       '/overview',
     );
-    expect(sanitizeReturnTo('/v1/admin/auth/logout')).toBe('/overview');
-    expect(buildOidcLoginUrl('/users')).toBe(
-      '/v1/admin/auth/login?return_to=%2Fusers',
+    expect(sanitizeReturnTo('/oauth2/logout')).toBe('/overview');
+    expect(sanitizeReturnTo('/oauth2/callback?code=xyz')).toBe('/overview');
+    expect(sanitizeReturnTo('/forbidden')).toBe('/overview');
+    expect(sanitizeReturnTo('/service-unavailable?redirect=/users')).toBe(
+      '/overview',
     );
+    expect(sanitizeReturnTo('/v1/admin/access')).toBe('/overview');
+    expect(buildOidcLoginUrl()).toBe('/');
+    expect(buildOidcLoginUrl('/users?view=deleted')).toBe(
+      '/users?view=deleted',
+    );
+    expect(buildOidcLoginUrl('/oauth2/logout')).toBe('/overview');
+    expect(typeof createAdminApi().access.GetAccess).toBe('function');
   });
 });
 

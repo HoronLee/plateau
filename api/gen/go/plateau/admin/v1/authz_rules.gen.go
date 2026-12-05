@@ -9,6 +9,9 @@ import (
 
 // _authzRules is the immutable backing store for AuthzRules.
 var _authzRules = map[string]*v1.AuthzRule{
+	"/plateau.admin.v1.AccessService/GetAccess": {
+		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
+	},
 	"/plateau.admin.v1.AuditService/GetEvent": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "read_audit",
@@ -26,15 +29,6 @@ var _authzRules = map[string]*v1.AuthzRule{
 		Action:       "read_audit",
 		ResourceType: "platform",
 		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
-	},
-	"/plateau.admin.v1.AuthService/GetSession": {
-		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "access_admin",
-		ResourceType: "platform",
-		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
-	},
-	"/plateau.admin.v1.AuthService/Logout": {
-		Mode: v1.AuthzMode_AUTHZ_MODE_NONE,
 	},
 	"/plateau.admin.v1.IdentityProviderService/CreateIdentityProvider": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,

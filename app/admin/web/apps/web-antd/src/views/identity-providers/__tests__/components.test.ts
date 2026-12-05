@@ -261,8 +261,9 @@ vi.mock('#/adapter/vxe-table', () => ({
 }));
 
 vi.mock('#/api', () => ({
-  buildOidcLoginUrl: vi.fn(() => '/v1/admin/auth/login'),
+  buildOidcLoginUrl: vi.fn((v?: null | string) => v || '/'),
   createAdminApi: vi.fn(),
+  GATEWAY_LOGOUT_PATH: '/oauth2/logout',
   createIdentityProvider: createIdentityProviderMock,
   deleteIdentityProvider: deleteIdentityProviderMock,
   disableIdentityProvider: disableIdentityProviderMock,

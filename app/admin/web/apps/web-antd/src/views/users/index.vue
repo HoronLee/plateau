@@ -11,7 +11,6 @@ import { computed, nextTick, onUnmounted, ref, toRaw, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import {
   Alert,
@@ -31,6 +30,7 @@ import {
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { createAdminApi, resolveAdminApiError } from '#/api';
 import { resolveUserDisplayName, useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import CreateUserModalComp from './components/create-user-modal.vue';
 import ExpungeUserModalComp from './components/expunge-user-modal.vue';
@@ -103,15 +103,6 @@ function setRowBusy(row: User, busy: boolean) {
     ...busyUserMap.value,
     [key]: busy,
   };
-}
-
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
 }
 
 const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
@@ -252,7 +243,7 @@ async function executeListQuery(
       if (resolved.preserveSession) {
         message.error(resolved.message);
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
     return {
@@ -396,7 +387,7 @@ async function handleResendVerificationEmail(
       return;
     }
     if (!resolved.preserveSession) {
-      await handleUnauthenticatedRedirect(resolved.message);
+      warnAndRedirectToLogin(authStore, resolved.message);
       return;
     }
     message.error(resolved.message);
@@ -431,7 +422,7 @@ function handleConfirmRevokeIdentitySessions(row: User) {
           if (resolved.preserveSession) {
             message.error(resolved.message);
           } else {
-            await handleUnauthenticatedRedirect(resolved.message);
+            warnAndRedirectToLogin(authStore, resolved.message);
           }
         }
       } finally {
@@ -464,7 +455,7 @@ async function handleDisableUser(row: User) {
           await reloadKeepingCurrentCursor();
         }
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
   } finally {
@@ -491,7 +482,7 @@ async function handleEnableUser(row: User) {
           await reloadKeepingCurrentCursor();
         }
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
   } finally {
@@ -522,7 +513,7 @@ async function handleSoftDeleteUser(row: User) {
           await reloadKeepingCurrentCursor();
         }
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
   } finally {
@@ -546,7 +537,7 @@ async function handleUndeleteUser(row: User) {
           await reloadKeepingCurrentCursor();
         }
       } else {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       }
     }
   } finally {

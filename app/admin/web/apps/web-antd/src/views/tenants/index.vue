@@ -12,7 +12,6 @@ import { computed, nextTick, onUnmounted, ref, toRaw, watch } from 'vue';
 import { useRoute, useRouter } from 'vue-router';
 
 import { Page, useVbenDrawer, useVbenModal } from '@vben/common-ui';
-import { LOGIN_PATH } from '@vben/constants';
 
 import {
   Alert,
@@ -28,6 +27,7 @@ import {
 import { useVbenVxeGrid } from '#/adapter/vxe-table';
 import { createAdminApi, resolveAdminApiError } from '#/api';
 import { useAuthStore } from '#/store';
+import { warnAndRedirectToLogin } from '#/utils/unauthenticated';
 
 import FreezeOrganizationModalComp from './components/freeze-organization-modal.vue';
 import TenantDetailDrawerComp from './components/tenant-detail-drawer.vue';
@@ -91,15 +91,6 @@ const canManageTenants = computed(() =>
   authStore.hasPermission('manage_tenants'),
 );
 const canManageUsers = computed(() => authStore.hasPermission('manage_users'));
-
-async function handleUnauthenticatedRedirect(msg: string) {
-  message.warning(msg);
-  authStore.markUnauthenticated();
-  await router.replace({
-    path: LOGIN_PATH,
-    query: { redirect: router.currentRoute.value.fullPath },
-  });
-}
 
 const [DetailDrawer, detailDrawerApi] = useVbenDrawer({
   connectedComponent: TenantDetailDrawerComp,
@@ -254,7 +245,7 @@ async function executeListQuery(
     const resolved = resolveAdminApiError(error);
     if (!resolved.silent) {
       if (!resolved.preserveSession) {
-        await handleUnauthenticatedRedirect(resolved.message);
+        warnAndRedirectToLogin(authStore, resolved.message);
       } else if (
         resolved.category === 'unavailable' ||
         resolved.category === 'network' ||
@@ -263,7 +254,7 @@ async function executeListQuery(
       ) {
         bannerError.value = resolved.message;
         if (resolved.category === 'forbidden') {
-          await authStore.ensureSession(true);
+          await authStore.ensureAccess(true);
         }
       } else {
         message.error(resolved.message);

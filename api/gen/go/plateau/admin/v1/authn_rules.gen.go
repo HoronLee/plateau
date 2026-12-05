@@ -9,6 +9,9 @@ import (
 
 // _authnRules is the immutable backing store for AuthnRules.
 var _authnRules = map[string]*v1.AuthnRule{
+	"/plateau.admin.v1.AccessService/GetAccess": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
 	"/plateau.admin.v1.AuditService/GetEvent": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
@@ -16,12 +19,6 @@ var _authnRules = map[string]*v1.AuthnRule{
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
 	"/plateau.admin.v1.AuditService/ListServices": {
-		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
-	},
-	"/plateau.admin.v1.AuthService/GetSession": {
-		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
-	},
-	"/plateau.admin.v1.AuthService/Logout": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
 	"/plateau.admin.v1.IdentityProviderService/CreateIdentityProvider": {

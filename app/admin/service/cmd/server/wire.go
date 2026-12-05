@@ -9,7 +9,6 @@ import (
 	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
 	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
 	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
@@ -26,7 +25,6 @@ func wireApp(
 	*adminconf.Admin,
 	*oidcpb.OIDCClient,
 	*openfgapb.OpenFGA,
-	*sessionpb.Session,
 	*kafkapb.Kafka,
 	*auditpb.AuditEmitter,
 	*jwtconfpb.JwtAuthnConfig,
