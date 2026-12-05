@@ -53,13 +53,14 @@ import (
 )
 
 const (
-	defaultIdentityDSN = "postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable"
-	defaultFGAURL      = "http://127.0.0.1:18080"
-	defaultRedisAddr   = "127.0.0.1:6379"
-	defaultRedisPass   = "redis"
-	adminBootstrapEml  = "admin@plateau.local"
-	adminNewPassword   = "AdminPermanentPass!2026"
-	oidcClientSecret   = "integration-admin-oidc-secret-32b"
+	defaultIdentityDSN        = "postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable"
+	defaultFGAURL             = "http://127.0.0.1:18080"
+	defaultRedisAddr          = "127.0.0.1:6379"
+	defaultRedisPass          = "redis"
+	adminBootstrapEml         = "admin@plateau.local"
+	identityBootstrapPassword = "plateau-bootstrap-test-password"
+	adminNewPassword          = "AdminPermanentPass!2026"
+	oidcClientSecret          = "integration-admin-oidc-secret-32b"
 )
 
 func buildIdentityBinary(t *testing.T) string {
@@ -401,7 +402,7 @@ obs:
     backends:
       - stdout: {}
 `, identityHTTPAddr, identityGRPCAddr, identityDSN, identityOrigin),
-		"identity.yaml": fmt.Sprintf("identity:\n  bootstrap_user_email: %q\n", adminBootstrapEml),
+		"identity.yaml": fmt.Sprintf("identity:\n  bootstrap_user_email: %q\n  bootstrap_user_password: %q\n", adminBootstrapEml, identityBootstrapPassword),
 		"oidc.yaml": fmt.Sprintf(`oidc:
   issuer: %q
   signing_key_path: %q
@@ -461,23 +462,16 @@ obs:
 		}
 	})
 
-	// Wait for Identity discovery endpoint & extract initial_password emitted once at bootstrap.
-	initPassRe := regexp.MustCompile(`initial_password[=:"\s]+([A-Za-z0-9_-]{16,})`)
+	// Wait for Identity discovery endpoint; bootstrap credentials are declared in identity.yaml.
 	deadline := time.Now().Add(15 * time.Second)
-	var initialPassword string
 	for time.Now().Before(deadline) {
-		if initialPassword == "" {
-			if m := initPassRe.FindStringSubmatch(logs.String()); len(m) == 2 {
-				initialPassword = m[1]
-			}
-		}
 		res, err := http.Get(identityOrigin + "/.well-known/openid-configuration")
 		if err == nil {
 			_ = res.Body.Close()
-			if res.StatusCode == http.StatusOK && initialPassword != "" {
+			if res.StatusCode == http.StatusOK {
 				if grpcConn, dialErr := net.DialTimeout("tcp", identityGRPCAddr, 100*time.Millisecond); dialErr == nil {
 					_ = grpcConn.Close()
-					return identityOrigin, initialPassword
+					return identityOrigin, identityBootstrapPassword
 				}
 			}
 		}

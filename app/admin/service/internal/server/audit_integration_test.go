@@ -16,7 +16,6 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 	"strings"
 	"testing"
 	"time"
@@ -242,7 +241,7 @@ obs:
     enable: true
     sampling_ratio: 1.0
 `, iamHTTPAddr, iamGRPCAddr, iamDSN, iamOrigin, traceEndpoint),
-		"identity.yaml": fmt.Sprintf("identity:\n  bootstrap_user_email: %q\n", adminBootstrapEml),
+		"identity.yaml": fmt.Sprintf("identity:\n  bootstrap_user_email: %q\n  bootstrap_user_password: %q\n", adminBootstrapEml, identityBootstrapPassword),
 		"oidc.yaml": fmt.Sprintf(`oidc:
   issuer: %q
   signing_key_path: %q
@@ -291,22 +290,16 @@ obs:
 		stopSubprocess(cmd)
 	})
 
-	initPassRe := regexp.MustCompile(`initial_password[=:"\s]+([A-Za-z0-9_-]{16,})`)
+	// Wait for Identity discovery endpoint; bootstrap credentials are declared in identity.yaml.
 	deadline := time.Now().Add(15 * time.Second)
-	var initialPassword string
 	for time.Now().Before(deadline) {
-		if initialPassword == "" {
-			if m := initPassRe.FindStringSubmatch(logs.String()); len(m) == 2 {
-				initialPassword = m[1]
-			}
-		}
 		res, err := http.Get(iamOrigin + "/.well-known/openid-configuration")
 		if err == nil {
 			_ = res.Body.Close()
-			if res.StatusCode == http.StatusOK && initialPassword != "" {
+			if res.StatusCode == http.StatusOK {
 				if grpcConn, dialErr := net.DialTimeout("tcp", iamGRPCAddr, 100*time.Millisecond); dialErr == nil {
 					_ = grpcConn.Close()
-					return iamOrigin, initialPassword, rsaKey
+					return iamOrigin, identityBootstrapPassword, rsaKey
 				}
 			}
 		}
