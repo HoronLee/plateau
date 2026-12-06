@@ -58,12 +58,14 @@ spec:
               port: http
             initialDelaySeconds: 15
             periodSeconds: 15
+            timeoutSeconds: 5
           readinessProbe:
             httpGet:
               path: /ping
               port: http
             initialDelaySeconds: 10
             periodSeconds: 10
+            timeoutSeconds: 5
           volumeMounts:
             - name: data
               mountPath: /var/lib/clickhouse

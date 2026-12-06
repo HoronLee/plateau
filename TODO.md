@@ -2,7 +2,6 @@
 
 ## 边缘网关与集群安全（Gateway & Network）
 
-- [ ] 在 `deploy/k8s/gateway/` 补充全局 `BackendTrafficPolicy`（默认速率限制、连接超时，以及通过 `responseOverride` + `source: Local` 将 Envoy 本地拦截产生的纯文本 `401`/`429` 统一覆写为平台标准 JSON 错误体）。
 - [ ] **后期生产安全加固（不阻塞业务功能主线开发）**：在多租户容器工作负载正式对外开放前，补充 `NetworkPolicy` 保护控制面内部 HTTP/gRPC 与中间件端口，并对租户 Namespace 配置 Egress 私网段封禁（防 SSRF 横向访问集群内网）。
 
 ## 平台管理（Admin）

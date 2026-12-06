@@ -8,8 +8,8 @@
 deploy/k8s/
 ├── vendor/                   # 离线固化的上游控制器清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0）
 ├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / Kafka / CH / Meili / RustFS / OO / OTel）
-├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 5 Go + 3 Web 工作负载
-├── gateway/                  # GatewayClass、Gateway(:80/:443)、HTTPRoute 与 Envoy Gateway SecurityPolicy
+├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 5 Go + 4 Web 工作负载
+├── gateway/                  # GatewayClass、Gateway(:80/:443)、HTTPRoute、SecurityPolicy 与全局 BackendTrafficPolicy
 └── overlays/
     ├── local/                # 本地开发开箱即用层（含 infra + apps + gateway + Mailpit + 自签根 CA + 开发测试凭据）
     └── prod/                 # 标准生产集群补丁层（仅含 apps + gateway + ACME Certificate，外接生产数据库与机密管理）
@@ -21,7 +21,8 @@ deploy/k8s/
 2. **Envoy Gateway 边缘认证与受众隔离**：
    - `admin-app-route` 在同一 `HTTPRoute` 上聚合 `/v1/admin`、`/docs`（`admin-service:20020`）与 `/`（`admin-web:20022`），挂载 `admin-oidc-policy` 完成 OIDC 登录卸载（回调 `/oauth2/callback`、登出 `/oauth2/logout`）、自动续期并向后端转发 Bearer Access Token（`aud="admin"`，由 `AccessService.GetAccess` / `GET /v1/admin/access` 完成实时授权校验）；
    - `admin-mcp-route` 独立暴露 `/mcp` 与 `/.well-known/oauth-protected-resource`，不挂载浏览器 OIDC 策略，供 AI Agent 携带 RFC 8707 受众限定令牌直连；
-   - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发。
+   - `console-app-route`（`console.plateau.localhost`）在同一 `HTTPRoute` 上聚合 `/v1/resourcemanager`（`resourcemanager-service:20030`）、同源 `Exact /userinfo`（`identity-service:20000`）与 `/`（`console-web:20042`），挂载 `console-oidc-policy` 完成租户控制台 OIDC 登录卸载与受众限定令牌透传；
+   - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发；`traffic-policy.yaml` 在 `Gateway` HTTPS 监听器统一挂载超时、本地速率限制与 Envoy 本地 `401`/`429` JSON 响应覆写（`source: Local`）。
 3. **控制器离线安装**：`vendor/` 内置固定版本的 `cert-manager.yaml` 与 `envoy-gateway.yaml`，新集群执行 `just k8s::bootstrap` 无需访问 GitHub 即可完成控制器与 Gateway API CRD 安装。
 
 ## 本地集群快速启动（`overlays/local`）
@@ -42,6 +43,7 @@ just k8s::trust-ca
 浏览器直接访问（标准 `:443` 端口，RFC 6761 `*.plateau.localhost` 自动解析至本机）：
 - Identity（Plateau Account Center）：`https://id.plateau.localhost`
 - Admin 管理后台：`https://admin.plateau.localhost`
+- Plateau Cloud Console（租户云控制台）：`https://console.plateau.localhost`
 - Blog 博客：`https://blog.plateau.localhost`
 - PCP 云控制面文档（ResourceManager）：`https://api.plateau.localhost/docs/resourcemanager/`
 

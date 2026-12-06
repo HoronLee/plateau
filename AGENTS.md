@@ -4,9 +4,9 @@
 
 ## 本地端口
 
-- 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager，新增平台核心服务从 `20040` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
+- 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager、Console，新增平台核心服务从 `20050` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
 - 此约定用于本地监听和容器服务端口规划；共享中间件端口和生产公开网关端口不受影响。同一应用的宿主机单跑与本地端口转发不可同时占用相同端口。
-- 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
+- 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://console.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
 
 | 应用 | 端口段 | HTTP | gRPC | Web |
 | --- | --- | --- | --- | --- |
@@ -14,6 +14,7 @@
 | Audit | 20010–20019 | 20010（内部运维） | 20011 | 20012（预留） |
 | Admin | 20020–20029 | 20020 | 20021（预留） | 20022 |
 | ResourceManager | 20030–20039 | 20030 | 20031 | 20032（预留） |
+| Console（Plateau Cloud Console） | 20040–20049 | 20040（预留） | 20041（预留） | 20042 |
 | Blog（倒排） | 20990–20999 | 20990 | 20991 | 20992 |
 
 ## 目录结构
@@ -82,6 +83,7 @@ just openfga-tuple-sync
 just openfga-setup     # openfga-init + openfga-tuple-sync
 just web::identity::dev
 just web::admin::dev
+just web::console::dev
 just web::build
 just web::lint
 just web::test

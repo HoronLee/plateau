@@ -1,0 +1,49 @@
+# 全局边缘流量治理策略（挂载于 Gateway HTTPS 监听器）：
+# 1. 默认上游连接与请求超时保护；
+# 2. 按 HTTPRoute 维度的本地令牌桶速率限制兜底；
+# 3. 仅针对 Envoy 本地直接生成的 401/429 纯文本响应（source: Local）覆写为平台标准 Kratos JSON 错误体，绝不覆盖后端服务返回的业务错误。
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: plateau-gateway-traffic-policy
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: plateau-gateway
+      sectionName: https
+  timeout:
+    tcp:
+      connectTimeout: 5s
+    http:
+      requestTimeout: 30s
+  rateLimit:
+    local:
+      rules:
+        - limit:
+            requests: 300
+            unit: Second
+  responseOverride:
+    - match:
+        statusCodes:
+          - type: Value
+            value: 401
+      source: Local
+      response:
+        contentType: application/json
+        body:
+          type: Inline
+          inline: '{"code":401,"reason":"SECURITY_ERROR_REASON_UNAUTHENTICATED","message":"authentication required"}'
+    - match:
+        statusCodes:
+          - type: Value
+            value: 429
+      source: Local
+      response:
+        contentType: application/json
+        body:
+          type: Inline
+          inline: '{"code":429,"reason":"RATE_LIMITED","message":"too many requests"}'

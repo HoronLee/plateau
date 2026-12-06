@@ -14,12 +14,15 @@ data:
   # 公开访问域名（默认使用 RFC 6761 *.plateau.localhost，生产在 overlays/prod 覆盖）
   IDENTITY_PUBLIC_ORIGIN: "https://id.plateau.localhost"
   ADMIN_PUBLIC_ORIGIN: "https://admin.plateau.localhost"
+  CONSOLE_PUBLIC_ORIGIN: "https://console.plateau.localhost"
   BLOG_PUBLIC_ORIGIN: "https://blog.plateau.localhost"
   CLOUD_API_PUBLIC_ORIGIN: "https://api.plateau.localhost"
   CLOUD_API_AUDIENCE: "https://api.plateau.localhost"
   ADMIN_MCP_RESOURCE_URI: "https://admin.plateau.localhost/mcp"
   ADMIN_OIDC_REDIRECT_URI: "https://admin.plateau.localhost/oauth2/callback"
   ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI: "https://admin.plateau.localhost/"
+  CONSOLE_OIDC_REDIRECT_URI: "https://console.plateau.localhost/oauth2/callback"
+  CONSOLE_OIDC_POST_LOGOUT_REDIRECT_URI: "https://console.plateau.localhost/"
   BLOG_OIDC_REDIRECT_URI: "https://blog.plateau.localhost/v1/blog/auth/callback"
 
   # Servora 内置 Kubernetes 服务发现与集群内部端点

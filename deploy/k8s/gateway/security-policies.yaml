@@ -44,6 +44,51 @@ spec:
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: SecurityPolicy
 metadata:
+  name: console-oidc-policy
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: console-app-route
+  oidc:
+    provider:
+      issuer: "https://id.plateau.localhost"
+      authorizationEndpoint: "https://id.plateau.localhost/authorize"
+      endSessionEndpoint: "https://id.plateau.localhost/end_session"
+      tokenEndpoint: "http://identity-service.plateau.svc.cluster.local:20000/oauth/token"
+      backendRefs:
+        - group: ""
+          kind: Service
+          name: identity-service
+          port: 20000
+    clientID: "console"
+    clientSecret:
+      name: console-oidc-client-secret
+    scopes:
+      - openid
+      - profile
+      - email
+      - offline_access
+    resources:
+      - "https://api.plateau.localhost"
+    redirectURL: "https://console.plateau.localhost/oauth2/callback"
+    logoutPath: "/oauth2/logout"
+    postLogoutRedirect:
+      uri: "https://console.plateau.localhost/"
+    forwardAccessToken: true
+    refreshToken: true
+    denyRedirect:
+      headers:
+        - name: "Sec-Fetch-Dest"
+          type: Exact
+          value: "empty"
+---
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: SecurityPolicy
+metadata:
   name: cloud-api-jwt-policy
   namespace: plateau
   labels:

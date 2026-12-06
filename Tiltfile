@@ -74,7 +74,7 @@ for svc in GO_SERVICES:
     )
 
 # ------------------------------------------------------------------------------
-# OpenFGA 初始化镜像与 3 个前端生产镜像
+# OpenFGA 初始化镜像与 4 个前端生产镜像
 # ------------------------------------------------------------------------------
 docker_build(
     'plateau/openfga-setup',
@@ -126,6 +126,24 @@ docker_build(
 )
 
 docker_build(
+    'plateau/console-web',
+    '.',
+    dockerfile='deploy/docker/vite-web.Dockerfile',
+    build_args={
+        'APP': 'console',
+        'PACKAGE': '@plateau/console-web',
+    },
+    only=[
+        'pnpm-lock.yaml',
+        'pnpm-workspace.yaml',
+        'api/gen',
+        'web/packages',
+        'app/console/web',
+        'deploy/docker/spa.nginx.conf',
+    ],
+)
+
+docker_build(
     'plateau/blog-web',
     '.',
     dockerfile='deploy/docker/nuxt-web.Dockerfile',
@@ -153,12 +171,15 @@ gateway_objects = [
     'id-route:httproute',
     'admin-mcp-route:httproute',
     'admin-app-route:httproute',
+    'console-app-route:httproute',
     'cloud-api-route:httproute',
     'cloud-api-docs-route:httproute',
     'blog-route:httproute',
     's3-route:httproute',
     'admin-oidc-policy:securitypolicy',
+    'console-oidc-policy:securitypolicy',
     'cloud-api-jwt-policy:securitypolicy',
+    'plateau-gateway-traffic-policy:backendtrafficpolicy',
     'plateau-wildcard-tls:certificate',
 ]
 if overlay == 'local':
@@ -280,6 +301,12 @@ k8s_resource(
     'admin-web',
     resource_deps=['admin-service'],
     links=['https://admin.plateau.localhost'],
+    labels=['web'],
+)
+k8s_resource(
+    'console-web',
+    resource_deps=['identity-service', 'resourcemanager-service'],
+    links=['https://console.plateau.localhost'],
     labels=['web'],
 )
 k8s_resource(

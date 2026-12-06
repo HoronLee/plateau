@@ -41,12 +41,14 @@ spec:
               port: http
             initialDelaySeconds: 3
             periodSeconds: 15
+            timeoutSeconds: 5
           readinessProbe:
             httpGet:
               path: /healthz
               port: http
             initialDelaySeconds: 2
             periodSeconds: 10
+            timeoutSeconds: 5
           resources:
             requests:
               cpu: 20m
