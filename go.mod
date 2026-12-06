@@ -55,7 +55,7 @@ require (
 	github.com/redis/go-redis/v9 v9.24.1
 	github.com/stretchr/testify v1.12.1
 	github.com/twmb/franz-go v1.22.4
-	github.com/twmb/franz-go/pkg/kmsg v1.15.2
+	github.com/twmb/franz-go/pkg/kmsg v1.15.3
 	github.com/twmb/franz-go/plugin/kotel v1.7.1
 	github.com/wneessen/go-mail v0.8.2
 	github.com/zitadel/oidc/v3 v3.53.2
