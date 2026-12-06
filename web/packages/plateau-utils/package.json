@@ -1,6 +1,6 @@
 {
   "name": "@horonlee/plateau-utils",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Plateau 前端工具包：HTTP/SSE/WebSocket 传输客户端、AIP CRUD 查询构建与平台错误聚合",
   "type": "module",
   "sideEffects": false,
