@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Servora-Kit/plateau/security"
+	"github.com/HoronLee/plateau/security"
 )
 
 var ErrOAuthGrantInvalid = errors.New("OAuth grant is inactive or inconsistent")

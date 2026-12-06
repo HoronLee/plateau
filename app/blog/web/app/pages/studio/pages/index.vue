@@ -13,7 +13,7 @@ import {
   nextCursorPage,
   prevCursorPage,
   resetCursorPagination,
-} from '@servora/plateau-utils/crud'
+} from '@horonlee/plateau-utils/crud'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { resolveBlogApiError } from '~/utils/errors'
 import { formatDate } from '~/utils/format'

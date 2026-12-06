@@ -5,12 +5,12 @@ package enttest
 import (
 	"context"
 
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture"
 	// required by schema hooks.
-	_ "github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/runtime"
+	_ "github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/runtime"
 
 	"entgo.io/ent/dialect/sql/schema"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/migrate"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/migrate"
 )
 
 type (

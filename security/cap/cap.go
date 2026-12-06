@@ -22,7 +22,7 @@ import (
 	"strings"
 	"time"
 
-	pb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/cap/v1"
+	pb "github.com/HoronLee/plateau/api/gen/go/plateau/security/cap/v1"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/redis/go-redis/v9"
 	"google.golang.org/protobuf/types/known/durationpb"

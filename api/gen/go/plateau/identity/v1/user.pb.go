@@ -8,9 +8,9 @@ package identityv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -1456,7 +1456,7 @@ const file_plateau_identity_v1_user_proto_rawDesc = "" +
 	"\n" +
 	"DeleteUser\x12&.plateau.identity.v1.DeleteUserRequest\x1a\x19.plateau.identity.v1.User\"\a\xdaA\x04name\x12\\\n" +
 	"\fUndeleteUser\x12(.plateau.identity.v1.UndeleteUserRequest\x1a\x19.plateau.identity.v1.User\"\a\xdaA\x04name\x12\x87\x01\n" +
-	"\vExpungeUser\x12'.plateau.identity.v1.ExpungeUserRequest\x1a\x16.google.protobuf.Empty\"7\xdaA\x04name\xc2\xc1\x18,\b\x02\x12\x15service_expunge_users\x1a\bplatform\"\adefault\x1a=\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18+\b\x02\x12\x14service_manage_users\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BJZHgithub.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
+	"\vExpungeUser\x12'.plateau.identity.v1.ExpungeUserRequest\x1a\x16.google.protobuf.Empty\"7\xdaA\x04name\xc2\xc1\x18,\b\x02\x12\x15service_expunge_users\x1a\bplatform\"\adefault\x1a=\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18+\b\x02\x12\x14service_manage_users\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BGZEgithub.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_plateau_identity_v1_user_proto_rawDescOnce sync.Once

@@ -8,7 +8,7 @@ import (
 	"net/http"
 	"strings"
 
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 

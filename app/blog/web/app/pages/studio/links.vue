@@ -5,7 +5,7 @@ import {
   FriendLinkUpdateFields,
   LinkGroupUpdateFields,
 } from '@plateau/api/plateau/blog/v1/link.crud'
-import { buildFilter, buildOrderBy, buildUpdatePatch } from '@servora/plateau-utils/crud'
+import { buildFilter, buildOrderBy, buildUpdatePatch } from '@horonlee/plateau-utils/crud'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { resolveBlogApiError } from '~/utils/errors'
 

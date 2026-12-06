@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	openfgaconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
+	openfgaconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	fgaclient "github.com/openfga/go-sdk/client"
 	fgacredentials "github.com/openfga/go-sdk/credentials"
 )

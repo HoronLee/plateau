@@ -7,10 +7,10 @@
 package blogv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -267,7 +267,7 @@ const file_plateau_blog_v1_auth_proto_rawDesc = "" +
 	"\vAuthService\x12t\n" +
 	"\n" +
 	"GetSession\x12\".plateau.blog.v1.GetSessionRequest\x1a#.plateau.blog.v1.GetSessionResponse\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/blog/auth/session\x12r\n" +
-	"\x06Logout\x12\x1e.plateau.blog.v1.LogoutRequest\x1a\x1f.plateau.blog.v1.LogoutResponse\"'\xa2\xbb\x18\x04\b\x02\x10\x01\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/v1/blog/auth/logout\x1a\x12\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
+	"\x06Logout\x12\x1e.plateau.blog.v1.LogoutRequest\x1a\x1f.plateau.blog.v1.LogoutResponse\"'\xa2\xbb\x18\x04\b\x02\x10\x01\x82\xd3\xe4\x93\x02\x19:\x01*\"\x14/v1/blog/auth/logout\x1a\x12\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
 
 var (
 	file_plateau_blog_v1_auth_proto_rawDescOnce sync.Once

@@ -1,3 +1,5 @@
+import { classifyApiError } from '@horonlee/plateau-utils/client';
+import { SecurityErrorReason } from '@horonlee/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
 /* cspell:ignore idp */
 import {
   AdminAuditErrorReason,
@@ -19,8 +21,6 @@ import {
   AdminUserErrorReason,
   isAdminUserErrorReason,
 } from '@plateau/api/plateau/admin/v1/user.errors';
-import { classifyApiError } from '@servora/plateau-utils/client';
-import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
 
 export type AdminErrorAction =
   | 'create'

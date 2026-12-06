@@ -9,7 +9,7 @@ import (
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqljson"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	corecrud "github.com/HoronLee/plateau/crud"
 )
 
 func (fields *ListFields[PO]) filterPredicate(

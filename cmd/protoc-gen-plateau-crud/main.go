@@ -1,6 +1,6 @@
 // Package main 实现 protoc-gen-plateau-crud 插件，读取 google.api.resource 与标准 CRUD 方法签名：
 //   - target=go：生成 *_crud.pb.go（资源 descriptor、类型化字段路径与资源名解析器，仅引用 plateau/crud/v1 错误码，不依赖 crud 运行时）。
-//   - target=ts：生成 *.crud.ts（轻量资源名、字段路径与更新掩码常量，仅引用 @servora/plateau-utils/crud）。
+//   - target=ts：生成 *.crud.ts（轻量资源名、字段路径与更新掩码常量，仅引用 @horonlee/plateau-utils/crud）。
 package main
 
 import (

@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/security/audit"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/security/audit"
 	"google.golang.org/protobuf/encoding/protojson"
 )
 

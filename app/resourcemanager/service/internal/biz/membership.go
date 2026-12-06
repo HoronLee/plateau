@@ -10,12 +10,12 @@ import (
 	"strings"
 	"unicode"
 
-	crudv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	crudv1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	corecrud "github.com/HoronLee/plateau/crud"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 )
 
 const userLookupBatchSize = 50

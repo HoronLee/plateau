@@ -24,7 +24,7 @@
 | --- | --- |
 | plateau | [project](plateau/project/index.md)、[crud](plateau/crud/index.md)、[security](plateau/security/index.md)、[infra](plateau/infra/index.md)、[codegen](plateau/codegen/index.md) |
 | api | [Proto 契约与生成](api/proto/index.md) |
-| web | [前端工具包 `@servora/plateau-utils`](web/plateau-utils/index.md) |
+| web | [前端工具包 `@horonlee/plateau-utils`](web/plateau-utils/index.md) |
 | service | [共通微服务](service/backend/index.md) |
 | servora | [framework](servora/framework/index.md)、[proto](servora/proto/index.md)、[cmd](servora/cmd/index.md)、[web](servora/web/index.md) |
 | 应用 | [identity](identity/index.md)、[admin](admin/index.md)、[console](console/index.md)、[audit](audit/index.md)、[blog](blog/index.md)、[resourcemanager](resourcemanager/index.md)（按 `app/<应用>` 对应同名规范目录） |

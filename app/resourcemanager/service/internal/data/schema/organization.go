@@ -8,7 +8,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
-	"github.com/Servora-Kit/plateau/infra/entgo/mixin"
+	"github.com/HoronLee/plateau/infra/entgo/mixin"
 )
 
 // Organization stores top-level SaaS tenant organizations (personal and team).

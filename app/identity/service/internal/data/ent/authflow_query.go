@@ -12,8 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authflow"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authflow"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
 )
 
 // AuthFlowQuery is the builder for querying AuthFlow entities.

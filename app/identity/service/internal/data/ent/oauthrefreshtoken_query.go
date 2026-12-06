@@ -12,8 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
 )
 
 // OAuthRefreshTokenQuery is the builder for querying OAuthRefreshToken entities.

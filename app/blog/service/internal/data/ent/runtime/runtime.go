@@ -5,18 +5,18 @@ package runtime
 import (
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/attachment"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/comment"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/linkgroup"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/posttag"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/profile"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/sitesetting"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/tag"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/schema"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/attachment"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/comment"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/friendlink"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/linkgroup"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/page"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/post"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/posttag"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/profile"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/sitesetting"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/tag"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/schema"
 )
 
 // The init function reads all schema descriptors with runtime code

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"time"
 
-	meilisearchpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1"
+	meilisearchpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/meilisearch/v1"
 	meilisdk "github.com/meilisearch/meilisearch-go"
 	"google.golang.org/protobuf/proto"
 )

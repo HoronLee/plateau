@@ -75,7 +75,7 @@ const file_admin_proto_rawDesc = "" +
 	"\vadmin.proto\x12\x1bplateau.internal.admin.conf\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"o\n" +
 	"\x05Admin\x12F\n" +
 	"\x15bootstrap_admin_email\x18\x01 \x01(\tB\r\xbaH\x04r\x02`\x01\x8a\xce\x18\x02\x10\x01H\x00R\x13bootstrapAdminEmail\x88\x01\x01:\x04\x80\xce\x18\x01B\x18\n" +
-	"\x16_bootstrap_admin_emailBIZGgithub.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen;confb\x06proto3"
+	"\x16_bootstrap_admin_emailBFZDgithub.com/HoronLee/plateau/app/admin/service/internal/conf/gen;confb\x06proto3"
 
 var (
 	file_admin_proto_rawDescOnce sync.Once

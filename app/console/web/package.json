@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@plateau/api": "workspace:*",
-    "@servora/plateau-utils": "workspace:*",
+    "@horonlee/plateau-utils": "workspace:*",
     "@servora/proto-utils": "^0.2.0",
     "@tanstack/react-query": "^5.70.0",
     "@tanstack/react-router": "^1.120.0",

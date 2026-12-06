@@ -6,10 +6,10 @@ import (
 	"net/http"
 	"strings"
 
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	"github.com/Servora-Kit/plateau/security"
-	terrors "github.com/Servora-Kit/plateau/transport/errors"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	"github.com/HoronLee/plateau/security"
+	terrors "github.com/HoronLee/plateau/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 

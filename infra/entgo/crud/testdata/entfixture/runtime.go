@@ -5,9 +5,9 @@ package entfixture
 import (
 	"time"
 
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/schema"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/schema"
 )
 
 // The init function reads all schema descriptors with runtime code

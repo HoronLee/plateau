@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/friendlink"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/friendlink"
 )
 
 // FriendLink is the model entity for the FriendLink schema.

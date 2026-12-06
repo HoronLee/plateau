@@ -9,9 +9,9 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/Servora-Kit/plateau/actions/workflows/ci.yml"><img src="https://github.com/Servora-Kit/plateau/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
+  <a href="https://github.com/HoronLee/plateau/actions/workflows/ci.yml"><img src="https://github.com/HoronLee/plateau/actions/workflows/ci.yml/badge.svg?branch=main" alt="CI" /></a>
   <a href="./go.mod"><img src="https://img.shields.io/badge/Go-1.27.3%2B-00ADD8?logo=go&logoColor=white" alt="Go 1.27.3+" /></a>
-  <a href="./LICENSE"><img src="https://img.shields.io/github/license/Servora-Kit/plateau" alt="License" /></a>
+  <a href="./LICENSE"><img src="https://img.shields.io/github/license/HoronLee/plateau" alt="License" /></a>
   <a href="https://github.com/Servora-Kit/servora"><img src="https://img.shields.io/badge/Built%20with-Servora-2F6FEB" alt="Built with Servora" /></a>
 </p>
 
@@ -30,7 +30,7 @@
 
 ### 1. 契约优先与五位一体代码生成
 
-所有公开接口统一维护在单一具名 BSR 模块 [`proto/`](./proto)（`buf.build/servora/plateau`，遵循 AIP-191 单包多服务规范），配合 [`cmd/`](./cmd) 下的五款自研 `protoc` 插件，在 `.proto` 中一次性声明接口级认证、OpenFGA 授权、异步审计、AIP 标准 CRUD 规则与 MCP 工具暴露：
+所有公开接口统一维护在单一具名 BSR 模块 [`proto/`](./proto)（`buf.build/plateau/plateau`，遵循 AIP-191 单包多服务规范），配合 [`cmd/`](./cmd) 下的五款自研 `protoc` 插件，在 `.proto` 中一次性声明接口级认证、OpenFGA 授权、异步审计、AIP 标准 CRUD 规则与 MCP 工具暴露：
 
 ```proto
 service ProjectService {
@@ -56,7 +56,7 @@ service ProjectService {
 }
 ```
 
-- **前后端契约同构**：通过 [`buf.go.gen.yaml`](./buf.go.gen.yaml)、[`buf.typescript.gen.yaml`](./buf.typescript.gen.yaml) 与 [`buf.openapi.gen.yaml`](./buf.openapi.gen.yaml) 一键产出 Go 服务端桩、TypeScript 强类型客户端 `@plateau/api`、领域错误枚举及 Scalar OpenAPI 文档；配合 [`@servora/plateau-utils`](./web/packages/plateau-utils) 统一支撑 React、Vue 与 Next.js / Nuxt 等不同技术栈前端。
+- **前后端契约同构**：通过 [`buf.go.gen.yaml`](./buf.go.gen.yaml)、[`buf.typescript.gen.yaml`](./buf.typescript.gen.yaml) 与 [`buf.openapi.gen.yaml`](./buf.openapi.gen.yaml) 一键产出 Go 服务端桩、TypeScript 强类型客户端 `@plateau/api`、领域错误枚举及 Scalar OpenAPI 文档；配合 [`@horonlee/plateau-utils`](./web/packages/plateau-utils) 统一支撑 React、Vue 与 Next.js / Nuxt 等不同技术栈前端。
 - **服务私有配置隔离**：各服务运行时配置独立定义于自身 `internal/conf/`，经 [`buf.conf.gen.yaml`](./buf.conf.gen.yaml) 生成强类型配置加载、校验与敏感字段脱敏代码，不污染公开 API 模块。
 
 ### 2. 边缘网关安全卸载与三主体正交授权
@@ -191,7 +191,7 @@ flowchart TB
 ### 1. 初始化工具链与依赖
 
 ```bash
-git clone https://github.com/Servora-Kit/plateau.git
+git clone https://github.com/HoronLee/plateau.git
 cd plateau
 
 mise install
@@ -242,15 +242,15 @@ just k8s::trust-ca
 
 | 产物 | 坐标 | 发布触发 | 核心内容 |
 | --- | --- | --- | --- |
-| **Go 平台公共模块** | `github.com/Servora-Kit/plateau` | Git tag `v*`（`release.yml`） | `cmd/protoc-gen-plateau-*`、`security`、`crud`、`infra`、`transport` 与 `api/gen/go/**`（支持 `CGO_ENABLED=0`） |
-| **BSR Proto 模块** | `buf.build/servora/plateau` | `main` 推送与 `v*` tag | `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**` 公开契约 |
-| **前端统一工具包** | `@servora/plateau-utils` | Git tag `plateau-utils/v*` | 同源/跨域传输客户端、AIP 过滤与分页构造器、跨端错误分类与原因枚举 |
+| **Go 平台公共模块** | `github.com/HoronLee/plateau` | Git tag `v*`（`release.yml`） | `cmd/protoc-gen-plateau-*`、`security`、`crud`、`infra`、`transport` 与 `api/gen/go/**`（支持 `CGO_ENABLED=0`） |
+| **BSR Proto 模块** | `buf.build/plateau/plateau` | `main` 推送与 `v*` tag | `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**` 公开契约 |
+| **前端统一工具包** | `@horonlee/plateau-utils` | Git tag `plateau-utils/v*` | 同源/跨域传输客户端、AIP 过滤与分页构造器、跨端错误分类与原因枚举 |
 
 ### 目录结构
 
 ```text
 plateau/
-├── proto/                      # 单一具名 BSR 公开源 Proto（buf.build/servora/plateau）
+├── proto/                      # 单一具名 BSR 公开源 Proto（buf.build/plateau/plateau）
 ├── api/                        # 公开契约生成产物（api/gen/{go,ts}，前端包 @plateau/api）
 ├── cmd/                        # 自研 protoc 代码生成插件（authn / authz / audit / crud / mcp）
 ├── internal/codegen/           # 插件共享选项合并、规则规划与测试辅助
@@ -258,7 +258,7 @@ plateau/
 ├── crud/                       # 后端中立的 AIP CRUD 生命周期、FieldMask、游标分页与读投影
 ├── infra/                      # 共享基础设施适配（openfga、clickhouse、kafka、redis、meilisearch、cache、entgo、gorm）
 ├── transport/                  # 传输层扩展（服务间 OIDC gRPC 拨号器、Kafka 批消费 Server、Streamable HTTP MCP、跨服务错误映射）
-├── web/packages/plateau-utils/ # 平台统一前端工具包（@servora/plateau-utils）
+├── web/packages/plateau-utils/ # 平台统一前端工具包（@horonlee/plateau-utils）
 ├── app/                        # 平台核心微服务、云控制台与示范业务应用
 │   ├── identity/               # 统一身份与账号中心（Go service + Next.js web）
 │   ├── audit/                  # 全平台问责审计服务（Go service）

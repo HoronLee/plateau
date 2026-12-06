@@ -7,7 +7,7 @@ import "google/protobuf/duration.proto";
 import "servora/conf/v1/annotations.proto";
 import "servora/redact/v3/redact.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1;oidcv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1;oidcv1";
 
 // OIDCClient 配置接入上游 OIDC/OAuth 2.1 提供方的客户端（段名 oidc_client，与 Identity OP 的 oidc 段明确区分）。
 message OIDCClient {

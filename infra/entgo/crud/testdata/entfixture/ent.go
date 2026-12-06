@@ -12,7 +12,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
 )
 
 // ent aliases to avoid import conflicts in user's code.

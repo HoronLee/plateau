@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
-	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
+	"github.com/HoronLee/plateau/app/audit/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 )
 

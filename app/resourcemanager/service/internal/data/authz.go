@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"slices"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
 	fgaclient "github.com/openfga/go-sdk/client"
 )
 

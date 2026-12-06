@@ -7,14 +7,14 @@ import (
 	"slices"
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authflow"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginsession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthtokensession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authflow"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginsession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
 )
 
 type sessionRepository struct{ ent *entmodel.Client }

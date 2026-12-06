@@ -1,4 +1,4 @@
-module github.com/Servora-Kit/plateau
+module github.com/HoronLee/plateau
 
 go 1.27.3
 
@@ -6,11 +6,11 @@ toolchain go1.27.4
 
 tool (
 	entgo.io/ent/cmd/ent
-	github.com/Servora-Kit/plateau/cmd/protoc-gen-plateau-audit
-	github.com/Servora-Kit/plateau/cmd/protoc-gen-plateau-authn
-	github.com/Servora-Kit/plateau/cmd/protoc-gen-plateau-authz
-	github.com/Servora-Kit/plateau/cmd/protoc-gen-plateau-crud
-	github.com/Servora-Kit/plateau/cmd/protoc-gen-plateau-mcp
+	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-audit
+	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-authn
+	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-authz
+	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-crud
+	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-mcp
 	github.com/Servora-Kit/servora/cmd/protoc-gen-go-errors
 	github.com/Servora-Kit/servora/cmd/protoc-gen-redact
 	github.com/Servora-Kit/servora/cmd/protoc-gen-servora-conf

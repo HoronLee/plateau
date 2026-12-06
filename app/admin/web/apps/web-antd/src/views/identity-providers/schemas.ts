@@ -1,3 +1,4 @@
+import type { FilterExpression } from '@horonlee/plateau-utils/crud';
 /* cspell:ignore idp idps zitadel */
 import type {
   CreateIdentityProviderRequest,
@@ -10,16 +11,10 @@ import type {
   IdentityProviderStatus,
   IdentityProviderTemplate,
 } from '@plateau/api/plateau/identity/v1';
-import type { FilterExpression } from '@servora/plateau-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
-import {
-  IdentityProviderFields,
-  IdentityProviderName,
-  IdentityProviderUpdateFields,
-} from '@plateau/api/plateau/identity/v1/idp.crud';
 import {
   applyCursorPage,
   buildFilter,
@@ -31,7 +26,12 @@ import {
   filterContains,
   nextCursorPage,
   prevCursorPage,
-} from '@servora/plateau-utils/crud';
+} from '@horonlee/plateau-utils/crud';
+import {
+  IdentityProviderFields,
+  IdentityProviderName,
+  IdentityProviderUpdateFields,
+} from '@plateau/api/plateau/identity/v1/idp.crud';
 
 import { isLoopbackHost, validateLogoUri } from '#/utils/cursor-pagination';
 
@@ -41,7 +41,7 @@ export {
   normalizeSafeHttpImageUrl,
   validateLogoUri,
 } from '#/utils/cursor-pagination';
-export type { CursorPaginationState } from '@servora/plateau-utils/crud';
+export type { CursorPaginationState } from '@horonlee/plateau-utils/crud';
 export {
   applyCursorPage,
   createCursorPagination,

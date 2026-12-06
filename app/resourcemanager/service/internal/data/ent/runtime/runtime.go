@@ -5,12 +5,12 @@ package runtime
 import (
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organization"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/project"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/serviceaccount"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/schema"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organization"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/project"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/serviceaccount"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/schema"
 )
 
 // The init function reads all schema descriptors with runtime code

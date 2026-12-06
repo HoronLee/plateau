@@ -7,7 +7,7 @@ import "google/protobuf/duration.proto";
 import "servora/conf/v1/annotations.proto";
 import "servora/redact/v3/redact.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen;conf";
+option go_package = "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen;conf";
 
 // OIDC configures the Plateau Account Center OpenID Provider.
 message OIDC {

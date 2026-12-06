@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
 )
 
 // ProjectMemberCreate is the builder for creating a ProjectMember entity.

@@ -10,8 +10,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	httphelper "github.com/zitadel/oidc/v3/pkg/http"
 	"golang.org/x/oauth2"

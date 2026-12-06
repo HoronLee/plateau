@@ -5,7 +5,7 @@ import (
 	"database/sql"
 	"testing"
 
-	plateauent "github.com/Servora-Kit/plateau/infra/entgo"
+	plateauent "github.com/HoronLee/plateau/infra/entgo"
 	corev1 "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	_ "github.com/mattn/go-sqlite3"
 	"go.opentelemetry.io/otel/trace"

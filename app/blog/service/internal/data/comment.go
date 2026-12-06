@@ -10,14 +10,14 @@ import (
 	"strings"
 	"time"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/comment"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
-	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/comment"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/page"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/post"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	entdriver "github.com/HoronLee/plateau/infra/entgo"
 	goredis "github.com/redis/go-redis/v9"
 )
 

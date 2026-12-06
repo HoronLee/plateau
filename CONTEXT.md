@@ -1,4 +1,4 @@
-# Servora Plateau
+# Plateau
 
 Servora 的平台微服务集合。每个服务既是可运行的业务系统，也是 Servora 框架抽象的真实使用场景。
 

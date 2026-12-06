@@ -152,7 +152,7 @@ const file_plateau_security_cap_v1_config_proto_rawDesc = "" +
 	"\x11_redis_key_prefixB\x12\n" +
 	"\x10_challenge_countB\x11\n" +
 	"\x0f_challenge_sizeB\x17\n" +
-	"\x15_challenge_difficultyBIZGgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/cap/v1;capv1b\x06proto3"
+	"\x15_challenge_difficultyBFZDgithub.com/HoronLee/plateau/api/gen/go/plateau/security/cap/v1;capv1b\x06proto3"
 
 var (
 	file_plateau_security_cap_v1_config_proto_rawDescOnce sync.Once

@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthtokensession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
 )
 
 // OAuthTokenSession is the model entity for the OAuthTokenSession schema.

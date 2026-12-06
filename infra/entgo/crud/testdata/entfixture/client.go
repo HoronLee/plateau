@@ -9,12 +9,12 @@ import (
 	"log"
 	"reflect"
 
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/migrate"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/migrate"
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
 )
 
 // Client is the client that holds all ent builders.

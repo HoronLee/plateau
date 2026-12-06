@@ -6,9 +6,9 @@ package adminv1
 import (
 	context "context"
 	json "encoding/json"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
-	v11 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
-	mcp "github.com/Servora-Kit/plateau/transport/server/mcp"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
+	v11 "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
+	mcp "github.com/HoronLee/plateau/transport/server/mcp"
 )
 
 // AuditServiceMCPServer exposes MCP-enabled RPCs of AuditService.

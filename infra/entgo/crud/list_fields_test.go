@@ -4,9 +4,9 @@ import (
 	"strings"
 	"testing"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	corecrud "github.com/HoronLee/plateau/crud"
+	examplev1 "github.com/HoronLee/plateau/crud/testdata/examplepb"
 )
 
 func TestNewListFieldsBuildsImmutableOrderContract(t *testing.T) {

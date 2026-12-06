@@ -6,7 +6,7 @@ import {
   classifyApiError,
   createHttpClient,
   createTransport,
-} from "@servora/plateau-utils/client"
+} from "@horonlee/plateau-utils/client"
 
 import {
   clearReauthState,

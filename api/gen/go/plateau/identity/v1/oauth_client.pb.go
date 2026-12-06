@@ -8,9 +8,9 @@ package identityv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -1475,7 +1475,7 @@ const file_plateau_identity_v1_oauth_client_proto_rawDesc = "" +
 	"\x11EnableOAuthClient\x12-.plateau.identity.v1.EnableOAuthClientRequest\x1a .plateau.identity.v1.OAuthClient\"\a\xdaA\x04name\x12c\n" +
 	"\x11DeleteOAuthClient\x12-.plateau.identity.v1.DeleteOAuthClientRequest\x1a\x16.google.protobuf.Empty\"\a\xdaA\x04name\x12\x99\x01\n" +
 	"\x17CreateOAuthClientSecret\x123.plateau.identity.v1.CreateOAuthClientSecretRequest\x1a4.plateau.identity.v1.CreateOAuthClientSecretResponse\"\x13\xdaA\x10name,secret_name\x12y\n" +
-	"\x17DeleteOAuthClientSecret\x123.plateau.identity.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"\x11\xdaA\x0ename,secret_id\x1a?\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18-\b\x02\x12\x16service_manage_clients\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BJZHgithub.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
+	"\x17DeleteOAuthClientSecret\x123.plateau.identity.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"\x11\xdaA\x0ename,secret_id\x1a?\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18-\b\x02\x12\x16service_manage_clients\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BGZEgithub.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_plateau_identity_v1_oauth_client_proto_rawDescOnce sync.Once

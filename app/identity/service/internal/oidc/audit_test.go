@@ -12,9 +12,9 @@ import (
 	"sync"
 	"testing"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/security/audit"
-	httpsession "github.com/Servora-Kit/plateau/security/session"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/security/audit"
+	httpsession "github.com/HoronLee/plateau/security/session"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )

@@ -7,9 +7,9 @@
 package auditv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -689,7 +689,7 @@ const file_plateau_audit_v1_event_proto_rawDesc = "" +
 	"\bGetEvent\x12!.plateau.audit.v1.GetEventRequest\x1a\x17.plateau.audit.v1.Event\"\a\xdaA\x04name\x12p\n" +
 	"\n" +
 	"ListEvents\x12#.plateau.audit.v1.ListEventsRequest\x1a$.plateau.audit.v1.ListEventsResponse\"\x17\xdaA\x14page_size,page_token\x12_\n" +
-	"\fListServices\x12%.plateau.audit.v1.ListServicesRequest\x1a&.plateau.audit.v1.ListServicesResponse\"\x00\x1a9\xaa\xbb\x18\x02\b\x01\xca\xc1\x18)\b\x02\x12\x12service_read_audit\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BDZBgithub.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1;auditv1b\x06proto3"
+	"\fListServices\x12%.plateau.audit.v1.ListServicesRequest\x1a&.plateau.audit.v1.ListServicesResponse\"\x00\x1a9\xaa\xbb\x18\x02\b\x01\xca\xc1\x18)\b\x02\x12\x12service_read_audit\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BAZ?github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1;auditv1b\x06proto3"
 
 var (
 	file_plateau_audit_v1_event_proto_rawDescOnce sync.Once

@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
 )
 
 // OIDCAuthorizationRequestCreate is the builder for creating a OIDCAuthorizationRequest entity.

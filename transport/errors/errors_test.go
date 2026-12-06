@@ -6,9 +6,9 @@ import (
 	"net/http"
 	"testing"
 
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	terrors "github.com/Servora-Kit/plateau/transport/errors"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	terrors "github.com/HoronLee/plateau/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 

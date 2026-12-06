@@ -9,7 +9,7 @@ import (
 	"path/filepath"
 	"testing"
 
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 )
 
 func TestLoadSymmetricKeyEncodingsAndValidation(t *testing.T) {

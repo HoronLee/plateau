@@ -4,7 +4,7 @@ package jwt
 import (
 	"fmt"
 
-	security "github.com/Servora-Kit/plateau/security"
+	security "github.com/HoronLee/plateau/security"
 	"github.com/golang-jwt/jwt/v5"
 )
 

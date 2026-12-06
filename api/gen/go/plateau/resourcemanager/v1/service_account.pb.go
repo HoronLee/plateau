@@ -8,9 +8,9 @@ package resourcemanagerv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -1270,7 +1270,7 @@ const file_plateau_resourcemanager_v1_service_account_proto_rawDesc = "" +
 	"\x14GetServiceAccountKey\x127.plateau.resourcemanager.v1.GetServiceAccountKeyRequest\x1a-.plateau.resourcemanager.v1.ServiceAccountKey\"S\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02@\x12>/v1/resourcemanager/{name=projects/*/serviceAccounts/*/keys/*}\x12\xfb\x01\n" +
 	"\x16ListServiceAccountKeys\x129.plateau.resourcemanager.v1.ListServiceAccountKeysRequest\x1a:.plateau.resourcemanager.v1.ListServiceAccountKeysResponse\"j\xdaA\x1bparent,page_size,page_token\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02@\x12>/v1/resourcemanager/{parent=projects/*/serviceAccounts/*}/keys\x12\xf0\x01\n" +
 	"\x16IssueServiceAccountKey\x129.plateau.resourcemanager.v1.IssueServiceAccountKeyRequest\x1a:.plateau.resourcemanager.v1.IssueServiceAccountKeyResponse\"_\xdaA\x13parent,display_name\x82\xd3\xe4\x93\x02C:\x01*\">/v1/resourcemanager/{parent=projects/*/serviceAccounts/*}/keys\x12\xbc\x01\n" +
-	"\x17DeleteServiceAccountKey\x12:.plateau.resourcemanager.v1.DeleteServiceAccountKeyRequest\x1a\x16.google.protobuf.Empty\"M\xdaA\x04name\x82\xd3\xe4\x93\x02@*>/v1/resourcemanager/{name=projects/*/serviceAccounts/*/keys/*}\x1a\x14\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BXZVgithub.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1b\x06proto3"
+	"\x17DeleteServiceAccountKey\x12:.plateau.resourcemanager.v1.DeleteServiceAccountKeyRequest\x1a\x16.google.protobuf.Empty\"M\xdaA\x04name\x82\xd3\xe4\x93\x02@*>/v1/resourcemanager/{name=projects/*/serviceAccounts/*/keys/*}\x1a\x14\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BUZSgithub.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1b\x06proto3"
 
 var (
 	file_plateau_resourcemanager_v1_service_account_proto_rawDescOnce sync.Once

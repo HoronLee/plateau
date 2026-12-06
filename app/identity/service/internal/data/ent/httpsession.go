@@ -9,7 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/httpsession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/httpsession"
 )
 
 // HTTPSession is the model entity for the HTTPSession schema.

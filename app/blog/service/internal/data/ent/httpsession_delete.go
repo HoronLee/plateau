@@ -8,8 +8,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/httpsession"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/httpsession"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/predicate"
 )
 
 // HTTPSessionDelete is the builder for deleting a HTTPSession entity.

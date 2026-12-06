@@ -7,11 +7,11 @@
 package adminv1
 
 import (
-	v11 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
+	v11 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -473,7 +473,7 @@ const file_plateau_admin_v1_audit_proto_rawDesc = "" +
 	"ListEvents\x12#.plateau.admin.v1.ListEventsRequest\x1a$.plateau.admin.v1.ListEventsResponse\"5\xdaA\x14page_size,page_token\x82\xd3\xe4\x93\x02\x18\x12\x16/v1/admin/audit/events\x12v\n" +
 	"\bGetEvent\x12!.plateau.admin.v1.GetEventRequest\x1a\x17.plateau.audit.v1.Event\".\xdaA\x04name\x82\xd3\xe4\x93\x02!\x12\x1f/v1/admin/audit/{name=events/*}\x12\x7f\n" +
 	"\fListServices\x12%.plateau.admin.v1.ListServicesRequest\x1a&.plateau.admin.v1.ListServicesResponse\" \x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/admin/audit/services\x1a7\xaa\xbb\x18\x02\b\x01\xca\xc1\x18!\b\x02\x12\n" +
-	"read_audit\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BDZBgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
+	"read_audit\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BAZ?github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
 
 var (
 	file_plateau_admin_v1_audit_proto_rawDescOnce sync.Once

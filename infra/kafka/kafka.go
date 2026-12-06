@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
+	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
 	svrtls "github.com/Servora-Kit/servora/security/tls"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/sasl/plain"

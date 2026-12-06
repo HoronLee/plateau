@@ -5,7 +5,7 @@ package plateau.security.authn.jwt.v1;
 import "plateau/security/jwt/v1/config.proto";
 import "servora/conf/v1/annotations.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1;jwtv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1;jwtv1";
 
 // JwtAuthnConfig configures one Resource Server JWT verifier profile.
 message JwtAuthnConfig {

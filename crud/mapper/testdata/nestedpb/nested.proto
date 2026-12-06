@@ -6,7 +6,7 @@ import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/crud/mapper/testdata/nestedpb;nestedpb";
+option go_package = "github.com/HoronLee/plateau/crud/mapper/testdata/nestedpb;nestedpb";
 
 message Address {
   optional string city = 1 [(google.api.field_behavior) = OPTIONAL];

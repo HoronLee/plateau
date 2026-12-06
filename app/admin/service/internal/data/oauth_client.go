@@ -3,8 +3,8 @@ package data
 import (
 	"fmt"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	platgrpc "github.com/Servora-Kit/plateau/transport/client/grpc"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	platgrpc "github.com/HoronLee/plateau/transport/client/grpc"
 )
 
 // NewIdentityOAuthClient dials identity.service OAuthClientService via Servora's shared gRPC Dialer.

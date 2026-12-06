@@ -6,8 +6,8 @@ import (
 	"fmt"
 	"log/slog"
 
-	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	securityoidc "github.com/Servora-Kit/plateau/security/oidc"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
+	securityoidc "github.com/HoronLee/plateau/security/oidc"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	servoragrpc "github.com/Servora-Kit/servora/transport/client/grpc"

@@ -5,11 +5,11 @@ import (
 	"slices"
 	"testing"
 
-	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
-	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
-	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
+	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
+	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
+	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/bootstrap/config"
 )

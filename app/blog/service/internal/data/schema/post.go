@@ -9,7 +9,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
-	"github.com/Servora-Kit/plateau/infra/entgo/mixin"
+	"github.com/HoronLee/plateau/infra/entgo/mixin"
 )
 
 // Post stores blog articles, derived metadata, and publication lifecycle state.

@@ -4,10 +4,10 @@ import (
 	"fmt"
 	"net/url"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc/cimd"
-	"github.com/Servora-Kit/plateau/security"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
+	"github.com/HoronLee/plateau/security"
 	"github.com/google/wire"
 )
 

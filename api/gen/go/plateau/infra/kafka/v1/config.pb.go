@@ -246,7 +246,7 @@ const file_plateau_infra_kafka_v1_config_proto_rawDesc = "" +
 	"\bpassword\x18\x03 \x01(\tB\x06ڶ\x1a\x02z\x00R\bpassword:\x04\x80\xce\x18\x01B\f\n" +
 	"\n" +
 	"_retry_maxB\x0e\n" +
-	"\f_compressionBJZHgithub.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1;kafkapbb\x06proto3"
+	"\f_compressionBGZEgithub.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1;kafkapbb\x06proto3"
 
 var (
 	file_plateau_infra_kafka_v1_config_proto_rawDescOnce sync.Once

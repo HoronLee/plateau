@@ -7,7 +7,7 @@ import (
 	"net/http"
 	"net/url"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"golang.org/x/oauth2"
 )
 

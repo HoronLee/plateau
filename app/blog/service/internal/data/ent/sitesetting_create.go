@@ -10,8 +10,8 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/sitesetting"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/schema"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/sitesetting"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/schema"
 )
 
 // SiteSettingCreate is the builder for creating a SiteSetting entity.

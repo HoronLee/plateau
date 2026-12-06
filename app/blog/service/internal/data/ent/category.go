@@ -9,7 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/category"
 )
 
 // Category is the model entity for the Category schema.

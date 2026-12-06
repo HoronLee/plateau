@@ -14,9 +14,9 @@ import (
 	"time"
 	"unicode"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	"github.com/Servora-Kit/plateau/security"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	corecrud "github.com/HoronLee/plateau/crud"
+	"github.com/HoronLee/plateau/security"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"

@@ -5,7 +5,7 @@ import (
 	"slices"
 	"strings"
 
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	"google.golang.org/protobuf/proto"
 )
 

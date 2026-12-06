@@ -6,9 +6,9 @@ import (
 	"fmt"
 	"strings"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )

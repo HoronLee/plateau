@@ -8,7 +8,7 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"github.com/google/go-github/v93/github"
 	"github.com/zitadel/oidc/v3/pkg/client/rp"
 	"github.com/zitadel/oidc/v3/pkg/oidc"

@@ -1,8 +1,8 @@
 package data
 
 import (
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	platgrpc "github.com/Servora-Kit/plateau/transport/client/grpc"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	platgrpc "github.com/HoronLee/plateau/transport/client/grpc"
 	grpcclient "github.com/Servora-Kit/servora/transport/client/grpc"
 )
 

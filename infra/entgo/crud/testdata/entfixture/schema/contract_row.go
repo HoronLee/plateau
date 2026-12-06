@@ -6,7 +6,7 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 )
 
 //go:generate go tool ent generate --feature=intercept,sql/modifier .

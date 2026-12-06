@@ -12,11 +12,11 @@ import (
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organization"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/project"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/serviceaccount"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organization"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/project"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/serviceaccount"
 )
 
 // ent aliases to avoid import conflicts in user's code.

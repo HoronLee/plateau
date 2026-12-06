@@ -11,7 +11,7 @@ import "plateau/security/authn/v1/annotations.proto";
 import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1;auditv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1;auditv1";
 
 // EventService exposes read-only platform audit event retrieval to authorized services.
 service EventService {

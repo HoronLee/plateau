@@ -144,7 +144,7 @@ const file_plateau_infra_s3_v1_config_proto_rawDesc = "" +
 	"\atimeout\x18\b \x01(\v2\x19.google.protobuf.DurationB\t\x8a\xce\x18\x05\n" +
 	"\x0315sR\atimeout:\x04\x80\xce\x18\x01B\t\n" +
 	"\a_regionB\x11\n" +
-	"\x0f_use_path_styleBDZBgithub.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1;s3pbb\x06proto3"
+	"\x0f_use_path_styleBAZ?github.com/HoronLee/plateau/api/gen/go/plateau/infra/s3/v1;s3pbb\x06proto3"
 
 var (
 	file_plateau_infra_s3_v1_config_proto_rawDescOnce sync.Once

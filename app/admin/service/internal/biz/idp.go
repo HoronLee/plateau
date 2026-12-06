@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )

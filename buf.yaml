@@ -2,7 +2,7 @@ version: v2
 
 modules:
   - path: proto
-    name: buf.build/servora/plateau
+    name: buf.build/plateau/plateau
     lint:
       use:
         - STANDARD

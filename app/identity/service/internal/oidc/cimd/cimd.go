@@ -14,10 +14,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	"github.com/Servora-Kit/plateau/infra/cache"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/safehttp"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	"github.com/HoronLee/plateau/infra/cache"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/safehttp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	"golang.org/x/sync/singleflight"
 )

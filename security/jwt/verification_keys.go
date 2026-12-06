@@ -8,7 +8,7 @@ import (
 	"os"
 	"strings"
 
-	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
+	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 )
 
 func publicKeyData(config *jwtkeypb.VerificationKey) ([]byte, error) {

@@ -9,7 +9,7 @@ import (
 	"strings"
 	"testing"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 
 	"github.com/go-kratos/kratos/v3/middleware/logging"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"

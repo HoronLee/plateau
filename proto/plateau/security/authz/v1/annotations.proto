@@ -4,7 +4,7 @@ package plateau.security.authz.v1;
 
 import "google/protobuf/descriptor.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1;authzpb";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1;authzpb";
 
 // AuthzMode defines the authorization requirement for an RPC method.
 enum AuthzMode {

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	"github.com/Servora-Kit/plateau/security/audit"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
+	"github.com/HoronLee/plateau/security/audit"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )

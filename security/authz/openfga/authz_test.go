@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	security "github.com/Servora-Kit/plateau/security"
+	security "github.com/HoronLee/plateau/security"
 	fgasdk "github.com/openfga/go-sdk"
 	fgaclient "github.com/openfga/go-sdk/client"
 )

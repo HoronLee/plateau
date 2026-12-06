@@ -13,7 +13,7 @@ Plateau CRUD 是一组显式组合的资源 API 组件。它从 Proto resource d
 | Go runtime | `crud` | `ResourcePlan`（`plan.go`）、`ListQuery`/`ListResult`（`list.go`）、AIP-160 过滤（`filter.go`）、page token（`page_token.go`） |
 | 读映射 | `crud/mapper` | PO → 资源 PB 的同名映射、`WithEnum`、`WithFlatten`、`WithFieldMapping`、`WithConverters`、`WithResourceName`、`WithPostToDTOHook` |
 | Ent adapter | `infra/entgo/crud` | `ListFields`（含 `WithEnum`）、filter/order/keyset/Count、非泛型 `*ClearHelper` |
-| TypeScript runtime | `@servora/plateau-utils/crud` | `buildUpdatePatch`、`makeUpdateMask`、`buildFilter`、`enumFilterValue`、`buildOrderBy`、双向游标分页状态机、`ResourceNameError` |
+| TypeScript runtime | `@horonlee/plateau-utils/crud` | `buildUpdatePatch`、`makeUpdateMask`、`buildFilter`、`enumFilterValue`、`buildOrderBy`、双向游标分页状态机、`ResourceNameError` |
 
 标准数据流：
 
@@ -225,7 +225,7 @@ if err := r.clear.Apply(prepared.Resource(), prepared.WriteMask(), upd.Mutation(
 
 ## TypeScript 客户端
 
-`protoc-gen-plateau-crud target=ts` 生成 `*.crud.ts`，配合 `@servora/plateau-utils/crud` 完成类型安全的筛选、排序、差量更新补丁构建与双向游标分页：
+`protoc-gen-plateau-crud target=ts` 生成 `*.crud.ts`，配合 `@horonlee/plateau-utils/crud` 完成类型安全的筛选、排序、差量更新补丁构建与双向游标分页：
 
 ```ts
 import type { UserStatus } from "@plateau/api/plateau/identity/v1"
@@ -240,7 +240,7 @@ import {
   enumFilterValue,
   filterContains,
   nextCursorPage,
-} from "@servora/plateau-utils/crud"
+} from "@horonlee/plateau-utils/crud"
 
 const resourceName = UserName.format({ user: "u_01" })
 const filter = buildFilter(UserFields, {
@@ -270,7 +270,7 @@ const page2 = nextCursorPage(page1.state)
 just gen-check
 just lint
 just test
-pnpm --filter @servora/plateau-utils test
+pnpm --filter @horonlee/plateau-utils test
 just web::lint
 just web::test
 pnpm --dir app/admin/web run check

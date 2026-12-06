@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 )
 
 // AuthzRepo synchronizes ResourceManager hierarchy and role tuples into OpenFGA.

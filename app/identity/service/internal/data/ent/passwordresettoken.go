@@ -9,7 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/passwordresettoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordresettoken"
 )
 
 // PasswordResetToken is the model entity for the PasswordResetToken schema.

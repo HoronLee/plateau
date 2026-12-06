@@ -19,7 +19,7 @@
 
 ## 目录结构
 
-- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/servora/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**/v1`；五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
+- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**/v1`；五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
 - `api/` 平台领域 Proto 生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
   - `gen/go/` 所有微服务的 Go Proto 生成输出目录
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
@@ -32,7 +32,7 @@
 - `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `proto/plateau/security/errors/v1/`
 - `infra/` 共享基础设施：`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
 - `transport/` 平台传输扩展：`client/grpc/` 服务间 OIDC `client_credentials` 出站 gRPC 拨号器与客户端构造辅助，`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
-- `web/packages/plateau-utils/` 平台统一前端工具包 `@servora/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
+- `web/packages/plateau-utils/` 平台统一前端工具包 `@horonlee/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
 - `just/` 平台共享 Just settings、registry、`k8s` 与 service/web 实现
 - `manifests/` 平台授权模型与通用脚本（`openfga/`、`scripts/{openfga,ci}/`；K8s 中间件初始化脚本与 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`）
 - `deploy/` 容器化构建与 Kubernetes 部署编排（`docker/` 框架级多阶段 Dockerfile、`k8s/` 原生 Kustomize 分层含 `vendor/`、`infra/`、`apps/`、`gateway/` 与 `overlays/{local,prod}/`）
@@ -41,12 +41,12 @@
 - `Tiltfile` 本地与远程开发集群全栈编排入口（宿主机增量交叉编译 + 容器内秒级热更新，可选读取未跟踪的 `tilt_config.json`）
 - `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、kubectl、tilt、prek、node、pnpm）；Go 版本以 `go.mod` 为准
 - `prek.toml` 根 Git 钩子配置（`pre-commit` / `pre-push` / `commit-msg`）；`app/admin/web/prek.toml` 为 Vben 子项目钩子配置
-- `pnpm-workspace.yaml` 统一纳管 `api/gen`、平台原生 Web 与 `web/packages/*`；`app/admin/web` 保留 Vben 独立 workspace 和 lockfile，并通过 `link:` 引用 `@plateau/api`、`@servora/plateau-utils`
+- `pnpm-workspace.yaml` 统一纳管 `api/gen`、平台原生 Web 与 `web/packages/*`；`app/admin/web` 保留 Vben 独立 workspace 和 lockfile，并通过 `link:` 引用 `@plateau/api`、`@horonlee/plateau-utils`
 - `pnpm-lock.yaml` Platform workspace 共享依赖锁文件
-- `buf.yaml` Buf v2 多模块 Workspace：具名公开模块 `proto`（`buf.build/servora/plateau`）与各服务无名私有配置模块 `app/*/service/internal/conf`、依赖以及 lint / breaking 规则（`0.x` 阶段关闭 `prek.toml`、`ci.yml`、`buf-ci.yml` 三处自动 breaking 拦截，保留 `FILE` 规则供手动执行 `just breaking`，待 `v1.0.0` 发布前恢复）
+- `buf.yaml` Buf v2 多模块 Workspace：具名公开模块 `proto`（`buf.build/plateau/plateau`）与各服务无名私有配置模块 `app/*/service/internal/conf`、依赖以及 lint / breaking 规则（`0.x` 阶段关闭 `prek.toml`、`ci.yml`、`buf-ci.yml` 三处自动 breaking 拦截，保留 `FILE` 规则供手动执行 `just breaking`，待 `v1.0.0` 发布前恢复）
 - `buf.go.gen.yaml` 项目级统一 Go 生成配置（仅针对公开 `proto` 模块）
 - `buf.conf.gen.yaml` 服务私有配置 Proto 生成模板（`clean: true`，输出至各服务 `internal/conf/gen/`，启用 `protoc-gen-go`、`protoc-gen-validate`、`protoc-gen-redact`、`protoc-gen-servora-conf`，由 `just conf` / `just service::<name>::gen-conf` 驱动）
-- `buf.typescript.gen.yaml` 项目级统一 TypeScript 生成配置（仅针对公开 `proto` 模块，输出 `@plateau/api` 的 `api/gen/ts` 及 `@servora/plateau-utils` 的 `web/packages/plateau-utils/src/gen`）
+- `buf.typescript.gen.yaml` 项目级统一 TypeScript 生成配置（仅针对公开 `proto` 模块，输出 `@plateau/api` 的 `api/gen/ts` 及 `@horonlee/plateau-utils` 的 `web/packages/plateau-utils/src/gen`）
 - `buf.openapi.gen.yaml` 仓库根级唯一 OpenAPI 生成模板（输出至各服务 `internal/assets/openapi.yaml`，由 `just/service.just` 按各服务显式声明的 `OPENAPI_PROTO_PATHS` 过滤调用；未声明时跳过，如纯内部服务 `audit`）
 - `buf.es.gen.yaml` 已停用并全部注释，仅保留作 Protobuf-ES 配置参考
 - `go.mod`、`go.sum` 统一管理平台根代码、`api/gen/go` 与各服务 Go 后端的依赖

@@ -5,10 +5,10 @@ import (
 	"errors"
 	"testing"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	security "github.com/Servora-Kit/plateau/security"
-	sessionauthn "github.com/Servora-Kit/plateau/security/authn/session"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	security "github.com/HoronLee/plateau/security"
+	sessionauthn "github.com/HoronLee/plateau/security/authn/session"
 )
 
 func TestIdentitySessionActorMappingAndContext(t *testing.T) {

@@ -8,9 +8,9 @@ package resourcemanagerv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -778,7 +778,7 @@ const file_plateau_resourcemanager_v1_project_proto_rawDesc = "" +
 	"\fListProjects\x12/.plateau.resourcemanager.v1.ListProjectsRequest\x1a0.plateau.resourcemanager.v1.ListProjectsResponse\"q\xdaA+parent,page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x027\x125/v1/resourcemanager/{parent=organizations/*}/projects\x12\xbc\x01\n" +
 	"\rUpdateProject\x120.plateau.resourcemanager.v1.UpdateProjectRequest\x1a#.plateau.resourcemanager.v1.Project\"T\xdaA\x13project,update_mask\x82\xd3\xe4\x93\x028:\aproject2-/v1/resourcemanager/{project.name=projects/*}\x12\x9c\x01\n" +
 	"\rDeleteProject\x120.plateau.resourcemanager.v1.DeleteProjectRequest\x1a#.plateau.resourcemanager.v1.Project\"4\xdaA\x04name\x82\xd3\xe4\x93\x02'*%/v1/resourcemanager/{name=projects/*}\x12\xac\x01\n" +
-	"\x0fUndeleteProject\x122.plateau.resourcemanager.v1.UndeleteProjectRequest\x1a#.plateau.resourcemanager.v1.Project\"@\xdaA\x04name\x82\xd3\xe4\x93\x023:\x01*\"./v1/resourcemanager/{name=projects/*}:undelete\x1a\x14\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BXZVgithub.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1b\x06proto3"
+	"\x0fUndeleteProject\x122.plateau.resourcemanager.v1.UndeleteProjectRequest\x1a#.plateau.resourcemanager.v1.Project\"@\xdaA\x04name\x82\xd3\xe4\x93\x023:\x01*\"./v1/resourcemanager/{name=projects/*}:undelete\x1a\x14\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BUZSgithub.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1b\x06proto3"
 
 var (
 	file_plateau_resourcemanager_v1_project_proto_rawDescOnce sync.Once

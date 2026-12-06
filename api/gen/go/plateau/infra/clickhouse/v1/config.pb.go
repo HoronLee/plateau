@@ -177,7 +177,7 @@ const file_plateau_infra_clickhouse_v1_config_proto_rawDesc = "" +
 	"\x04noneH\x02R\vcompression\x88\x01\x01:\x04\x80\xce\x18\x01B\x11\n" +
 	"\x0f_max_open_connsB\x11\n" +
 	"\x0f_max_idle_connsB\x0e\n" +
-	"\f_compressionBTZRgithub.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1;clickhousepbb\x06proto3"
+	"\f_compressionBQZOgithub.com/HoronLee/plateau/api/gen/go/plateau/infra/clickhouse/v1;clickhousepbb\x06proto3"
 
 var (
 	file_plateau_infra_clickhouse_v1_config_proto_rawDescOnce sync.Once

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/authn/session"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/authn/session"
 	"github.com/alexedwards/scs/v2"
 )
 

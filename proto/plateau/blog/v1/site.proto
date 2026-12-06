@@ -16,7 +16,7 @@ import "plateau/security/authn/v1/annotations.proto";
 import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1";
 
 // SiteErrorReason classifies domain failures returned by SiteService.
 enum SiteErrorReason {

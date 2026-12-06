@@ -8,11 +8,11 @@ package adminv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -850,7 +850,7 @@ const file_plateau_admin_v1_oauth_client_proto_rawDesc = "" +
 	"\x11EnableOAuthClient\x12*.plateau.admin.v1.EnableOAuthClientRequest\x1a .plateau.identity.v1.OAuthClient\"@\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02+:\x01*\"&/v1/admin/{name=oauthClients/*}:enable\x12\x8f\x01\n" +
 	"\x11DeleteOAuthClient\x12*.plateau.admin.v1.DeleteOAuthClientRequest\x1a\x16.google.protobuf.Empty\"6\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02!*\x1f/v1/admin/{name=oauthClients/*}\x12\xc5\x01\n" +
 	"\x17CreateOAuthClientSecret\x120.plateau.admin.v1.CreateOAuthClientSecretRequest\x1a1.plateau.admin.v1.CreateOAuthClientSecretResponse\"E\xdaA\x10name,secret_name\x82\xd3\xe4\x93\x02,:\x01*\"'/v1/admin/{name=oauthClients/*}/secrets\x12\xb9\x01\n" +
-	"\x17DeleteOAuthClientSecret\x120.plateau.admin.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"T\xdaA\x0ename,secret_id\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x025*3/v1/admin/{name=oauthClients/*}/secrets/{secret_id}\x1a=\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18%\b\x02\x12\x0emanage_clients\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BDZBgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
+	"\x17DeleteOAuthClientSecret\x120.plateau.admin.v1.DeleteOAuthClientSecretRequest\x1a\x16.google.protobuf.Empty\"T\xdaA\x0ename,secret_id\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x025*3/v1/admin/{name=oauthClients/*}/secrets/{secret_id}\x1a=\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18%\b\x02\x12\x0emanage_clients\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BAZ?github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
 
 var (
 	file_plateau_admin_v1_oauth_client_proto_rawDescOnce sync.Once

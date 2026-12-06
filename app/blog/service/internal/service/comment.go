@@ -5,10 +5,10 @@ import (
 	"errors"
 	"fmt"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	"github.com/Servora-Kit/plateau/security"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
+	"github.com/HoronLee/plateau/security"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 

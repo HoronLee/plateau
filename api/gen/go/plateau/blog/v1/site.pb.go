@@ -8,9 +8,9 @@ package blogv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -728,7 +728,7 @@ const file_plateau_blog_v1_site_proto_rawDesc = "" +
 	"UpdateSite\x12\".plateau.blog.v1.UpdateSiteRequest\x1a\x15.plateau.blog.v1.Site\"b\xdaA\x10site,update_mask\x82\xd3\xe4\x93\x02I:\x04siteZ\x1c:\x04site2\x14/v1/blog/studio/site2#/v1/blog/studio/{site.name=sites/*}\x12\x83\x01\n" +
 	"\rListSiteUsers\x12%.plateau.blog.v1.ListSiteUsersRequest\x1a&.plateau.blog.v1.ListSiteUsersResponse\"#\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/blog/studio/users\x12\x94\x01\n" +
 	"\x12UpdateSiteUserRole\x12*.plateau.blog.v1.UpdateSiteUserRoleRequest\x1a\x19.plateau.blog.v1.SiteUser\"7\xa2\xbb\x18\x04\b\x02\x10\x03\x82\xd3\xe4\x93\x02):\x01*\x1a$/v1/blog/studio/users/{user_id}/role\x12\x8e\x01\n" +
-	"\rGetPublicSite\x12%.plateau.blog.v1.GetPublicSiteRequest\x1a&.plateau.blog.v1.GetPublicSiteResponse\".\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/blog/public/site\x1a*\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x18\b\x02\x12\x05admin\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
+	"\rGetPublicSite\x12%.plateau.blog.v1.GetPublicSiteRequest\x1a&.plateau.blog.v1.GetPublicSiteResponse\".\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x16\x12\x14/v1/blog/public/site\x1a*\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x18\b\x02\x12\x05admin\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
 
 var (
 	file_plateau_blog_v1_site_proto_rawDescOnce sync.Once

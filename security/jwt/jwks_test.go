@@ -13,7 +13,7 @@ import (
 	"testing/synctest"
 	"time"
 
-	jwtpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
+	jwtpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	"github.com/go-jose/go-jose/v4"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 )

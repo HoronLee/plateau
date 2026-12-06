@@ -160,7 +160,7 @@ const file_plateau_security_authn_v1_annotations_proto_rawDesc = "" +
 	"\x11AUTHN_MODE_PUBLIC\x10\x01\x12\x17\n" +
 	"\x13AUTHN_MODE_REQUIRED\x10\x02:Z\n" +
 	"\x04rule\x12\x1e.google.protobuf.MethodOptions\x18\xfc\x88\x03 \x01(\v2$.plateau.security.authn.v1.AuthnRuleR\x04rule:p\n" +
-	"\x0fservice_default\x12\x1f.google.protobuf.ServiceOptions\x18\xfd\x88\x03 \x01(\v2$.plateau.security.authn.v1.AuthnRuleR\x0eserviceDefaultBMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1;authnpbb\x06proto3"
+	"\x0fservice_default\x12\x1f.google.protobuf.ServiceOptions\x18\xfd\x88\x03 \x01(\v2$.plateau.security.authn.v1.AuthnRuleR\x0eserviceDefaultBJZHgithub.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1;authnpbb\x06proto3"
 
 var (
 	file_plateau_security_authn_v1_annotations_proto_rawDescOnce sync.Once

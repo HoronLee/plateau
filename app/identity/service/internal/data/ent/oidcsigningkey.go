@@ -9,7 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
 )
 
 // OIDCSigningKey is the model entity for the OIDCSigningKey schema.

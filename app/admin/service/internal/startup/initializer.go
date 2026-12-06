@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	"github.com/google/wire"
 )
 

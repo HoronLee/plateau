@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
 )
 
 func TestNormalizeSlug(t *testing.T) {

@@ -11,7 +11,7 @@ import (
 	"strings"
 	"unicode"
 
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/proto"

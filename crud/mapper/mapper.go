@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/jinzhu/copier"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/proto"

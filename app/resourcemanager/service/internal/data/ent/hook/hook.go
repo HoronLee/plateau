@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
 )
 
 // The OrganizationFunc type is an adapter to allow the use of ordinary

@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	security "github.com/Servora-Kit/plateau/security"
+	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	security "github.com/HoronLee/plateau/security"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 )

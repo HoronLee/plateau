@@ -14,8 +14,8 @@ import (
 	"path/filepath"
 	"strings"
 
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/app/identity/service/internal/oidc"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/bootstrap/config"
 )

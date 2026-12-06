@@ -4,7 +4,7 @@ package plateau.security.authn.v1;
 
 import "google/protobuf/descriptor.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1;authnpb";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1;authnpb";
 
 // AuthnMode defines the authentication requirement for an RPC method.
 enum AuthnMode {

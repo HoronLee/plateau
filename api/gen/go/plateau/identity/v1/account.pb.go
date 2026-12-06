@@ -8,9 +8,9 @@ package identityv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -1693,7 +1693,7 @@ const file_plateau_identity_v1_account_proto_rawDesc = "" +
 	"\x12ListAuthorizedApps\x12..plateau.identity.v1.ListAuthorizedAppsRequest\x1a/.plateau.identity.v1.ListAuthorizedAppsResponse\"5\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02#\x12!/v1/identity/account/applications\x12\x83\x02\n" +
 	"\x13RevokeAuthorizedApp\x12/.plateau.identity.v1.RevokeAuthorizedAppRequest\x1a0.plateau.identity.v1.RevokeAuthorizedAppResponse\"\x88\x01\xdaA\tclient_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02h:\x01*Z9:\x01*\"4/v1/identity/account/applications/{client_id}:revoke\"(/v1/identity/account/applications:revoke\x12\xb6\x01\n" +
 	"\x16ListExternalIdentities\x122.plateau.identity.v1.ListExternalIdentitiesRequest\x1a3.plateau.identity.v1.ListExternalIdentitiesResponse\"3\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02!\x12\x1f/v1/identity/account/identities\x12\xca\x01\n" +
-	"\x16UnlinkExternalIdentity\x122.plateau.identity.v1.UnlinkExternalIdentityRequest\x1a3.plateau.identity.v1.UnlinkExternalIdentityResponse\"G\xdaA\x06idp_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02**(/v1/identity/account/identities/{idp_id}\x1a\x0e\xaa\xbb\x18\x04\b\x02\x10\x01\xca\xc1\x18\x02\b\x01BJZHgithub.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
+	"\x16UnlinkExternalIdentity\x122.plateau.identity.v1.UnlinkExternalIdentityRequest\x1a3.plateau.identity.v1.UnlinkExternalIdentityResponse\"G\xdaA\x06idp_id\xa2\xbb\x18\x04\b\x02\x10\x02\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02**(/v1/identity/account/identities/{idp_id}\x1a\x0e\xaa\xbb\x18\x04\b\x02\x10\x01\xca\xc1\x18\x02\b\x01BGZEgithub.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_plateau_identity_v1_account_proto_rawDescOnce sync.Once

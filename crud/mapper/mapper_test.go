@@ -7,11 +7,11 @@ import (
 	"testing"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
-	"github.com/Servora-Kit/plateau/crud/mapper/testdata/nestedpb"
-	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	"github.com/HoronLee/plateau/crud/mapper/testdata/nestedpb"
+	examplev1 "github.com/HoronLee/plateau/crud/testdata/examplepb"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

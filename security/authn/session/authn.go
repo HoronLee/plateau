@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	security "github.com/Servora-Kit/plateau/security"
-	sessions "github.com/Servora-Kit/plateau/security/session"
+	security "github.com/HoronLee/plateau/security"
+	sessions "github.com/HoronLee/plateau/security/session"
 	"github.com/alexedwards/scs/v2"
 )
 

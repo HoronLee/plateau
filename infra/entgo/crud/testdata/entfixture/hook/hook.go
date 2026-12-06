@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture"
 )
 
 // The ContractRowFunc type is an adapter to allow the use of ordinary

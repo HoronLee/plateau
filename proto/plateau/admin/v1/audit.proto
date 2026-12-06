@@ -14,7 +14,7 @@ import "plateau/security/authz/v1/annotations.proto";
 import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1";
 
 // AuditService 面向平台管理员提供全平台审计事件的只读查询编排接口。
 service AuditService {

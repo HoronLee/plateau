@@ -7,10 +7,10 @@
 package adminv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -124,7 +124,7 @@ const file_plateau_admin_v1_access_proto_rawDesc = "" +
 	"\x04user\x18\x01 \x01(\v2\x19.plateau.identity.v1.UserR\x04user\x12 \n" +
 	"\vpermissions\x18\x02 \x03(\tR\vpermissions2\x93\x01\n" +
 	"\rAccessService\x12n\n" +
-	"\tGetAccess\x12\".plateau.admin.v1.GetAccessRequest\x1a#.plateau.admin.v1.GetAccessResponse\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/v1/admin/access\x1a\x12\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BDZBgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
+	"\tGetAccess\x12\".plateau.admin.v1.GetAccessRequest\x1a#.plateau.admin.v1.GetAccessResponse\"\x18\x82\xd3\xe4\x93\x02\x12\x12\x10/v1/admin/access\x1a\x12\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BAZ?github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
 
 var (
 	file_plateau_admin_v1_access_proto_rawDescOnce sync.Once

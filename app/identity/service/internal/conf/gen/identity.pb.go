@@ -158,7 +158,7 @@ const file_identity_proto_rawDesc = "" +
 	"\x03ttl\x18\x01 \x01(\v2\x19.google.protobuf.DurationB\t\x8a\xce\x18\x05\n" +
 	"\x0330mR\x03ttl\x12?\n" +
 	"\bstep_ttl\x18\x02 \x01(\v2\x19.google.protobuf.DurationB\t\x8a\xce\x18\x05\n" +
-	"\x0310mR\astepTtlBLZJgithub.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen;confb\x06proto3"
+	"\x0310mR\astepTtlBIZGgithub.com/HoronLee/plateau/app/identity/service/internal/conf/gen;confb\x06proto3"
 
 var (
 	file_identity_proto_rawDescOnce sync.Once

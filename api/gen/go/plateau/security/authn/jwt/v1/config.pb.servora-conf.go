@@ -5,7 +5,7 @@ package jwtv1
 
 import (
 	fmt "fmt"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 )
 
 // Apply 检查字段设置状态、补充缺失的默认值并处理实际存在的子配置及本层值约束。

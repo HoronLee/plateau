@@ -5,9 +5,9 @@ package resourcemanagerv1
 
 import (
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	authzpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	redactv3 "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	proto "google.golang.org/protobuf/proto"

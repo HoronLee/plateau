@@ -7,9 +7,9 @@
 package blogv1
 
 import (
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -693,7 +693,7 @@ const file_plateau_blog_v1_category_proto_rawDesc = "" +
 	"\x0eListCategories\x12&.plateau.blog.v1.ListCategoriesRequest\x1a'.plateau.blog.v1.ListCategoriesResponse\"l\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x19\b\x02\x12\x06author\x1a\x04blog\"\adefault\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/blog/studio/categories\x12\xaa\x01\n" +
 	"\x0eUpdateCategory\x12&.plateau.blog.v1.UpdateCategoryRequest\x1a\x19.plateau.blog.v1.Category\"U\xdaA\x14category,update_mask\x82\xd3\xe4\x93\x028:\bcategory2,/v1/blog/studio/{category.name=categories/*}\x12\x84\x01\n" +
 	"\x0eDeleteCategory\x12&.plateau.blog.v1.DeleteCategoryRequest\x1a\x16.google.protobuf.Empty\"2\xdaA\x04name\x82\xd3\xe4\x93\x02%*#/v1/blog/studio/{name=categories/*}\x12\xa9\x01\n" +
-	"\x14ListPublicCategories\x12,.plateau.blog.v1.ListPublicCategoriesRequest\x1a-.plateau.blog.v1.ListPublicCategoriesResponse\"4\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/blog/public/categories\x1a*\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x18\b\x02\x12\x05admin\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
+	"\x14ListPublicCategories\x12,.plateau.blog.v1.ListPublicCategoriesRequest\x1a-.plateau.blog.v1.ListPublicCategoriesResponse\"4\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1c\x12\x1a/v1/blog/public/categories\x1a*\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x18\b\x02\x12\x05admin\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
 
 var (
 	file_plateau_blog_v1_category_proto_rawDescOnce sync.Once

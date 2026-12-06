@@ -8,9 +8,9 @@ package resourcemanagerv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -1245,7 +1245,7 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	"\x12ListProjectMembers\x125.plateau.resourcemanager.v1.ListProjectMembersRequest\x1a6.plateau.resourcemanager.v1.ListProjectMembersResponse\"k\xdaA+parent,page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x021\x12//v1/resourcemanager/{parent=projects/*}/members\x12\xd3\x01\n" +
 	"\x10AddProjectMember\x123.plateau.resourcemanager.v1.AddProjectMemberRequest\x1a).plateau.resourcemanager.v1.ProjectMember\"_\xdaA\x15parent,project_member\x82\xd3\xe4\x93\x02A:\x0eproject_member\"//v1/resourcemanager/{parent=projects/*}/members\x12\xed\x01\n" +
 	"\x13UpdateProjectMember\x126.plateau.resourcemanager.v1.UpdateProjectMemberRequest\x1a).plateau.resourcemanager.v1.ProjectMember\"s\xdaA\x1aproject_member,update_mask\x82\xd3\xe4\x93\x02P:\x0eproject_member2>/v1/resourcemanager/{project_member.name=projects/*/members/*}\x12\xa5\x01\n" +
-	"\x13RemoveProjectMember\x126.plateau.resourcemanager.v1.RemoveProjectMemberRequest\x1a\x16.google.protobuf.Empty\">\xdaA\x04name\x82\xd3\xe4\x93\x021*//v1/resourcemanager/{name=projects/*/members/*}\x1a\x14\xaa\xbb\x18\x04\b\x02\x10\x03\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BXZVgithub.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1b\x06proto3"
+	"\x13RemoveProjectMember\x126.plateau.resourcemanager.v1.RemoveProjectMemberRequest\x1a\x16.google.protobuf.Empty\">\xdaA\x04name\x82\xd3\xe4\x93\x021*//v1/resourcemanager/{name=projects/*/members/*}\x1a\x14\xaa\xbb\x18\x04\b\x02\x10\x03\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BUZSgithub.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1b\x06proto3"
 
 var (
 	file_plateau_resourcemanager_v1_membership_proto_rawDescOnce sync.Once

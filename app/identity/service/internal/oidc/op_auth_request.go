@@ -4,7 +4,7 @@ import (
 	"slices"
 	"time"
 
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
 

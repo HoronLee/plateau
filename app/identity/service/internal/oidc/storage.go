@@ -5,11 +5,11 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc/cimd"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
+	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
 )
 
 // OIDCStorage adapts Identity persistence to ZITADEL's OpenID Provider interfaces.

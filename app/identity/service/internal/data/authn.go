@@ -6,14 +6,14 @@ import (
 	"fmt"
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authenticator"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginidentifier"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginsession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/user"
-	entgomixin "github.com/Servora-Kit/plateau/infra/entgo/mixin"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authenticator"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginidentifier"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginsession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
+	entgomixin "github.com/HoronLee/plateau/infra/entgo/mixin"
 )
 
 type credentialRepository struct{ ent *entmodel.Client }

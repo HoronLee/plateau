@@ -7,9 +7,9 @@ import (
 	"fmt"
 
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/predicate"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/predicate"
 )
 
 // The Query interface represents an operation that queries a graph.

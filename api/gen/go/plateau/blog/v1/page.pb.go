@@ -8,9 +8,9 @@ package blogv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -1013,7 +1013,7 @@ const file_plateau_blog_v1_page_proto_rawDesc = "" +
 	"\n" +
 	"DeletePage\x12\".plateau.blog.v1.DeletePageRequest\x1a\x16.google.protobuf.Empty\"-\xdaA\x04name\x82\xd3\xe4\x93\x02 *\x1e/v1/blog/studio/{name=pages/*}\x12\xa2\x01\n" +
 	"\x12ListPublicNavPages\x12*.plateau.blog.v1.ListPublicNavPagesRequest\x1a+.plateau.blog.v1.ListPublicNavPagesResponse\"3\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1b\x12\x19/v1/blog/public/pages/nav\x12\x96\x01\n" +
-	"\rGetPublicPage\x12%.plateau.blog.v1.GetPublicPageRequest\x1a&.plateau.blog.v1.GetPublicPageResponse\"6\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/blog/public/pages/{slug}\x1a*\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x18\b\x02\x12\x05admin\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
+	"\rGetPublicPage\x12%.plateau.blog.v1.GetPublicPageRequest\x1a&.plateau.blog.v1.GetPublicPageResponse\"6\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1e\x12\x1c/v1/blog/public/pages/{slug}\x1a*\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x18\b\x02\x12\x05admin\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
 
 var (
 	file_plateau_blog_v1_page_proto_rawDescOnce sync.Once

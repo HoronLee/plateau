@@ -1,4 +1,4 @@
-name: Publish @servora/plateau-utils
+name: Publish @horonlee/plateau-utils
 
 on:
   push:
@@ -57,7 +57,7 @@ jobs:
       - uses: jdx/mise-action@v5
 
       - name: Install workspace dependencies
-        run: pnpm install --frozen-lockfile --filter @servora/plateau-utils...
+        run: pnpm install --frozen-lockfile --filter @horonlee/plateau-utils...
 
       - name: Typecheck and test
         working-directory: web/packages/plateau-utils

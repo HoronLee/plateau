@@ -7,7 +7,7 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
 )
 
 var (

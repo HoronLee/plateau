@@ -10,8 +10,8 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/profile"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/schema"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/profile"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/schema"
 )
 
 // ProfileCreate is the builder for creating a Profile entity.

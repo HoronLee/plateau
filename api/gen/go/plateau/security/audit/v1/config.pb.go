@@ -97,7 +97,7 @@ const file_plateau_security_audit_v1_config_proto_rawDesc = "" +
 	"\x14plateau.audit.eventsH\x01R\x05topic\x88\x01\x01:\x04\x80\xce\x18\x01B\n" +
 	"\n" +
 	"\b_backendB\b\n" +
-	"\x06_topicBMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1;auditpbb\x06proto3"
+	"\x06_topicBJZHgithub.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1;auditpbb\x06proto3"
 
 var (
 	file_plateau_security_audit_v1_config_proto_rawDescOnce sync.Once

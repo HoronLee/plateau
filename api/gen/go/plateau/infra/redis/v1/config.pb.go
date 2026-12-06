@@ -149,7 +149,7 @@ const file_plateau_infra_redis_v1_config_proto_rawDesc = "" +
 	"\x023sR\vreadTimeout\x12H\n" +
 	"\rwrite_timeout\x18\b \x01(\v2\x19.google.protobuf.DurationB\b\x8a\xce\x18\x04\n" +
 	"\x023sR\fwriteTimeout\x12.\n" +
-	"\x03tls\x18\t \x01(\v2\x1c.servora.security.tls.v1.TLSR\x03tls:\x04\x80\xce\x18\x01BJZHgithub.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1;redispbb\x06proto3"
+	"\x03tls\x18\t \x01(\v2\x1c.servora.security.tls.v1.TLSR\x03tls:\x04\x80\xce\x18\x01BGZEgithub.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1;redispbb\x06proto3"
 
 var (
 	file_plateau_infra_redis_v1_config_proto_rawDescOnce sync.Once

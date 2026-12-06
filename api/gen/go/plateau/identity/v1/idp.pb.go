@@ -8,9 +8,9 @@ package identityv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -985,7 +985,7 @@ const file_plateau_identity_v1_idp_proto_rawDesc = "" +
 	"\x16UpdateIdentityProvider\x122.plateau.identity.v1.UpdateIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\" \xdaA\x1didentity_provider,update_mask\x12~\n" +
 	"\x17DisableIdentityProvider\x123.plateau.identity.v1.DisableIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"\a\xdaA\x04name\x12|\n" +
 	"\x16EnableIdentityProvider\x122.plateau.identity.v1.EnableIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"\a\xdaA\x04name\x12m\n" +
-	"\x16DeleteIdentityProvider\x122.plateau.identity.v1.DeleteIdentityProviderRequest\x1a\x16.google.protobuf.Empty\"\a\xdaA\x04name\x1a<\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18*\b\x02\x12\x13service_manage_idps\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BJZHgithub.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
+	"\x16DeleteIdentityProvider\x122.plateau.identity.v1.DeleteIdentityProviderRequest\x1a\x16.google.protobuf.Empty\"\a\xdaA\x04name\x1a<\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18*\b\x02\x12\x13service_manage_idps\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02BGZEgithub.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_plateau_identity_v1_idp_proto_rawDescOnce sync.Once

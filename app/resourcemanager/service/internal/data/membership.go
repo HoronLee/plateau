@@ -7,17 +7,17 @@ import (
 
 	entsql "entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqljson"
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organization"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
-	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
-	entcrud "github.com/Servora-Kit/plateau/infra/entgo/crud"
-	"github.com/Servora-Kit/plateau/security"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organization"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	corecrud "github.com/HoronLee/plateau/crud"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	entdriver "github.com/HoronLee/plateau/infra/entgo"
+	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
+	"github.com/HoronLee/plateau/security"
 )
 
 type membershipRepo struct {

@@ -8,7 +8,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Servora-Kit/plateau/security/audit"
+	"github.com/HoronLee/plateau/security/audit"
 )
 
 func TestIdentityAccountAndSessionAuditEnrichmentAndRedaction(t *testing.T) {

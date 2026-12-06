@@ -9,7 +9,7 @@ import (
 
 	"entgo.io/ent/dialect"
 	entsql "entgo.io/ent/dialect/sql"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
 	"github.com/google/uuid"
 	"github.com/jackc/pgx/v5"
 	"github.com/jackc/pgx/v5/stdlib"

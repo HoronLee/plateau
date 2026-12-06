@@ -9,7 +9,7 @@ import (
 	"sync"
 	"testing"
 
-	s3pb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/s3/v1"
+	s3pb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/s3/v1"
 	"github.com/aws/aws-sdk-go-v2/aws"
 	awss3 "github.com/aws/aws-sdk-go-v2/service/s3"
 )

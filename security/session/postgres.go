@@ -4,7 +4,7 @@ import (
 	"database/sql"
 	"fmt"
 
-	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
+	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/alexedwards/scs/postgresstore"
 	"github.com/alexedwards/scs/v2"
 )

@@ -7,8 +7,8 @@
 
 完整开发约定见 [api/proto](../.trellis/spec/api/proto/index.md)：[契约](../.trellis/spec/api/proto/contracts.md)、[注解](../.trellis/spec/api/proto/annotations.md) 与 [生成物归属](../.trellis/spec/api/proto/generation.md)。
 
-- 公开源 Proto 定义位于仓库根 `proto/plateau/`（单一具名 BSR 模块 `buf.build/servora/plateau`，涵盖 `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**/v1`；全部五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 均按 AIP-191 采用单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不含 `_service` 后缀）；各服务私有运行配置 `.proto` 归属各自 `app/<service>/service/internal/conf/`（无名私有 Buf 模块，通过 `buf.conf.gen.yaml` 与 `just conf` 生成，不进入 `api/gen/` 与公开 BSR）
-- `api/gen/go/`：仓库级公开 Go 生成产物（import path 保持 `github.com/Servora-Kit/plateau/api/gen/go/...`）
+- 公开源 Proto 定义位于仓库根 `proto/plateau/`（单一具名 BSR 模块 `buf.build/plateau/plateau`，涵盖 `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**/v1`；全部五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 均按 AIP-191 采用单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不含 `_service` 后缀）；各服务私有运行配置 `.proto` 归属各自 `app/<service>/service/internal/conf/`（无名私有 Buf 模块，通过 `buf.conf.gen.yaml` 与 `just conf` 生成，不进入 `api/gen/` 与公开 BSR）
+- `api/gen/go/`：仓库级公开 Go 生成产物（import path 保持 `github.com/HoronLee/plateau/api/gen/go/...`）
 - `api/gen/ts/`：共享 TypeScript HTTP client、error reason 与 CRUD helper
   - `api/gen/package.json` 以 wildcard ESM exports 直接暴露 `ts/` 中的 service index 与 sidecar；当前 `api/gen/tsconfig.json` 使用 `noEmit: true`，不构建 `dist/`。依赖安装与锁文件由仓库根 pnpm workspace 统一管理
 

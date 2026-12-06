@@ -9,7 +9,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"github.com/zitadel/oidc/v3/pkg/client/rp"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"golang.org/x/oauth2"

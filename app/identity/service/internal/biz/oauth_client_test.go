@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"

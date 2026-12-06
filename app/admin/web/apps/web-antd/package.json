@@ -13,8 +13,8 @@
     "#/*": "./src/*"
   },
   "dependencies": {
+    "@horonlee/plateau-utils": "link:../../../../../web/packages/plateau-utils",
     "@plateau/api": "link:../../../../../api/gen",
-    "@servora/plateau-utils": "link:../../../../../web/packages/plateau-utils",
     "@servora/proto-utils": "catalog:",
     "@vben/access": "workspace:*",
     "@vben/common-ui": "workspace:*",

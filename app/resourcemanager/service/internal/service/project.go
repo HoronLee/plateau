@@ -5,9 +5,9 @@ import (
 	"errors"
 	"fmt"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 

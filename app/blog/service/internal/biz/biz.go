@@ -10,9 +10,9 @@ import (
 	"strings"
 	"unicode"
 
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/google/uuid"
 	"github.com/google/wire"
 )

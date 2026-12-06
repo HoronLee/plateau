@@ -20,7 +20,7 @@ export default defineConfig(async () => {
         },
       },
       resolve: {
-        dedupe: ['@servora/plateau-utils', '@servora/proto-utils'],
+        dedupe: ['@horonlee/plateau-utils', '@servora/proto-utils'],
       },
       server: {
         port: 20_022,

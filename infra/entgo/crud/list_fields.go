@@ -10,7 +10,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 

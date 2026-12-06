@@ -1,6 +1,6 @@
 # `@servora/proto-utils`
 
-包仅公开 `.`、`./transport`、`./errors` 和 `./proto/*` 四项 subpath export（`./crud` 与 `./error-reasons/*` 已迁至 `@servora/plateau-utils`）。共享 API 保持小且稳定，不包含页面状态、路由、业务 store、toast/文案、Token、HTTP 重试或 React/Vue adapter。
+包仅公开 `.`、`./transport`、`./errors` 和 `./proto/*` 四项 subpath export（`./crud` 与 `./error-reasons/*` 已迁至 `@horonlee/plateau-utils`）。共享 API 保持小且稳定，不包含页面状态、路由、业务 store、toast/文案、Token、HTTP 重试或 React/Vue adapter。
 
 `src/transport.ts` 导出 `TransportMeta`、`ClientTransport`、`ServerStream`、`DuplexStream` 及遵循 RFC 3986 的 `encodePathSegment`、`encodeMultiSegmentPath`，供 `protoc-gen-typescript-http` 生成产物与上层客户端按需导入。
 

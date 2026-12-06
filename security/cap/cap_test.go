@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	capv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/cap/v1"
+	capv1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/cap/v1"
 	goredis "github.com/redis/go-redis/v9"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"

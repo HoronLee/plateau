@@ -7,9 +7,9 @@
 package identityv1
 
 import (
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
@@ -1698,7 +1698,7 @@ const file_plateau_identity_v1_authn_proto_rawDesc = "" +
 	"request_id\xa2\xbb\x18\x02\b\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02*\x12(/v1/identity/authn/consents/{request_id}\x12\xde\x01\n" +
 	"\x15SubmitConsentDecision\x121.plateau.identity.v1.SubmitConsentDecisionRequest\x1a2.plateau.identity.v1.SubmitConsentDecisionResponse\"^\xdaA\x13request_id,approved\xa2\xbb\x18\x04\b\x02\x10\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x024:\x01*\"//v1/identity/authn/consents/{request_id}:decide\x12\xc5\x01\n" +
 	"\x1bListPublicIdentityProviders\x127.plateau.identity.v1.ListPublicIdentityProvidersRequest\x1a8.plateau.identity.v1.ListPublicIdentityProvidersResponse\"3\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02'\x12%/v1/identity/authn/identity-providers\x12\xc2\x01\n" +
-	"\x0eConfirmIdpLink\x12*.plateau.identity.v1.ConfirmIdpLinkRequest\x1a+.plateau.identity.v1.ConfirmIdpLinkResponse\"W\xdaA\x10flow_id,password\xa2\xbb\x18\x04\b\x02\x10\x01\x82\xd3\xe4\x93\x026:\x01*\"1/v1/identity/authn/flows/{flow_id}:confirmIdpLink\x1a\f\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x01BJZHgithub.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
+	"\x0eConfirmIdpLink\x12*.plateau.identity.v1.ConfirmIdpLinkRequest\x1a+.plateau.identity.v1.ConfirmIdpLinkResponse\"W\xdaA\x10flow_id,password\xa2\xbb\x18\x04\b\x02\x10\x01\x82\xd3\xe4\x93\x026:\x01*\"1/v1/identity/authn/flows/{flow_id}:confirmIdpLink\x1a\f\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x01BGZEgithub.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_plateau_identity_v1_authn_proto_rawDescOnce sync.Once

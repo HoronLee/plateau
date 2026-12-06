@@ -159,7 +159,7 @@ const file_plateau_security_oidc_v1_config_proto_rawDesc = "" +
 	"\a_issuerB\f\n" +
 	"\n" +
 	"_client_idB\x10\n" +
-	"\x0e_client_secretBKZIgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1;oidcv1b\x06proto3"
+	"\x0e_client_secretBHZFgithub.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1;oidcv1b\x06proto3"
 
 var (
 	file_plateau_security_oidc_v1_config_proto_rawDescOnce sync.Once

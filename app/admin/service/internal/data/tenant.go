@@ -3,8 +3,8 @@ package data
 import (
 	"context"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 )
 
 const resourceManagerServiceName = "resourcemanager.service"

@@ -4,7 +4,7 @@ import (
 	"context"
 	"slices"
 
-	"github.com/Servora-Kit/plateau/security"
+	"github.com/HoronLee/plateau/security"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 )

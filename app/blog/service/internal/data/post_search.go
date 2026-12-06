@@ -7,10 +7,10 @@ import (
 	"strings"
 	"sync"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/post"
 	meilisdk "github.com/meilisearch/meilisearch-go"
 )
 

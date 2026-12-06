@@ -5,7 +5,7 @@ package plateau.internal.admin.conf;
 import "buf/validate/validate.proto";
 import "servora/conf/v1/annotations.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen;conf";
+option go_package = "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen;conf";
 
 // Admin 配置平台管理服务的冷启动种子与业务参数。
 message Admin {

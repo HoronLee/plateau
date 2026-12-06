@@ -7,11 +7,11 @@ import (
 	"log/slog"
 
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
-	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
-	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/app/audit/service/internal/data/schema"
-	pkgch "github.com/Servora-Kit/plateau/infra/clickhouse"
-	fgapkg "github.com/Servora-Kit/plateau/infra/openfga"
+	clickhousepb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/clickhouse/v1"
+	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/app/audit/service/internal/data/schema"
+	pkgch "github.com/HoronLee/plateau/infra/clickhouse"
+	fgapkg "github.com/HoronLee/plateau/infra/openfga"
 	"github.com/google/wire"
 )
 

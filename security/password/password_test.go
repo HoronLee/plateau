@@ -4,7 +4,7 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Servora-Kit/plateau/security/password"
+	"github.com/HoronLee/plateau/security/password"
 	"github.com/alexedwards/argon2id"
 )
 

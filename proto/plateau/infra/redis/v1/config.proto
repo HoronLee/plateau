@@ -6,7 +6,7 @@ import "google/protobuf/duration.proto";
 import "servora/conf/v1/annotations.proto";
 import "servora/security/tls/v1/config.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1;redispb";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1;redispb";
 
 message Redis {
   option (servora.conf.v1.section) = true;

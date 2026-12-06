@@ -6,10 +6,10 @@ import (
 	"net/url"
 	"time"
 
+	jwtpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/internal/loopbackhttp"
 	"github.com/MicahParks/keyfunc/v3"
-	jwtpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/internal/loopbackhttp"
 )
 
 // NewJWKS caches a trusted remote key set until cleanup or context cancellation.

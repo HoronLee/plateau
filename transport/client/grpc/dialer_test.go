@@ -3,8 +3,8 @@ package grpc_test
 import (
 	"testing"
 
-	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	platgrpc "github.com/Servora-Kit/plateau/transport/client/grpc"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
+	platgrpc "github.com/HoronLee/plateau/transport/client/grpc"
 	gogrpc "google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 )

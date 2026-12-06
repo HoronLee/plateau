@@ -2,8 +2,8 @@ import assert from "node:assert/strict";
 import { createServer, type RequestListener } from "node:http";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
-import * as rootExports from "@servora/plateau-utils";
-import { createHttpClient, createTransport } from "@servora/plateau-utils/client";
+import * as rootExports from "@horonlee/plateau-utils";
+import { createHttpClient, createTransport } from "@horonlee/plateau-utils/client";
 import { ApiError } from "@servora/proto-utils/errors";
 
 async function serve(handler: RequestListener) {

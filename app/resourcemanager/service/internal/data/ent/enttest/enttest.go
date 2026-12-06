@@ -5,12 +5,12 @@ package enttest
 import (
 	"context"
 
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
 	// required by schema hooks.
-	_ "github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/runtime"
+	_ "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/runtime"
 
 	"entgo.io/ent/dialect/sql/schema"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/migrate"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/migrate"
 )
 
 type (

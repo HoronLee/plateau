@@ -8,7 +8,7 @@ package adminv1
 
 import (
 	context "context"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
 	http "github.com/go-kratos/kratos/v3/transport/http"
 )
 

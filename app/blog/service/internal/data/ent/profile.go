@@ -10,8 +10,8 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/profile"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/schema"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/profile"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/schema"
 )
 
 // Profile is the model entity for the Profile schema.

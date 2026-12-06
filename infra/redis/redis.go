@@ -10,7 +10,7 @@ import (
 	"strings"
 	"time"
 
-	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
+	redispb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
 	svrtls "github.com/Servora-Kit/servora/security/tls"
 	goredis "github.com/redis/go-redis/v9"
 	"google.golang.org/protobuf/proto"

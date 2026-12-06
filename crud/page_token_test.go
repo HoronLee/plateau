@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	"github.com/Servora-Kit/plateau/crud"
-	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	"github.com/HoronLee/plateau/crud"
+	examplev1 "github.com/HoronLee/plateau/crud/testdata/examplepb"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/structpb"

@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/httpsession"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/httpsession"
 )
 
 // HTTPSessionCreate is the builder for creating a HTTPSession entity.

@@ -1,3 +1,4 @@
+import type { FilterExpression } from '@horonlee/plateau-utils/crud';
 import type {
   CreateUserRequest,
   ListUsersRequest,
@@ -8,16 +9,10 @@ import type {
   UserProfile,
   UserStatus,
 } from '@plateau/api/plateau/identity/v1';
-import type { FilterExpression } from '@servora/plateau-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
-import {
-  UserFields,
-  UserName,
-  UserUpdateFields,
-} from '@plateau/api/plateau/identity/v1/user.crud';
 import {
   applyCursorPage,
   buildFilter,
@@ -29,12 +24,17 @@ import {
   filterContains,
   nextCursorPage,
   prevCursorPage,
-} from '@servora/plateau-utils/crud';
+} from '@horonlee/plateau-utils/crud';
+import {
+  UserFields,
+  UserName,
+  UserUpdateFields,
+} from '@plateau/api/plateau/identity/v1/user.crud';
 
 import { z } from '#/adapter/form';
 
 export { normalizeSafeHttpImageUrl } from '#/utils/cursor-pagination';
-export type { CursorPaginationState } from '@servora/plateau-utils/crud';
+export type { CursorPaginationState } from '@horonlee/plateau-utils/crud';
 export {
   applyCursorPage,
   createCursorPagination,

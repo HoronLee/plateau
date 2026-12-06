@@ -2,9 +2,9 @@
 package server
 
 import (
-	auditkafka "github.com/Servora-Kit/plateau/security/audit/kafka"
-	"github.com/Servora-Kit/plateau/security/authn/session"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	auditkafka "github.com/HoronLee/plateau/security/audit/kafka"
+	"github.com/HoronLee/plateau/security/authn/session"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/registry"
 	"github.com/google/wire"
 )

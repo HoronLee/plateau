@@ -4,8 +4,8 @@ import (
 	"context"
 	"database/sql"
 
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	entdriver "github.com/HoronLee/plateau/infra/entgo"
 )
 
 // inTx executes repository work atomically under Read Committed isolation and rolls back on errors or panic.

@@ -12,7 +12,7 @@ import (
 	"os"
 	"strings"
 
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 )
 
 const (

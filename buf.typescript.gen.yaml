@@ -16,7 +16,7 @@ plugins:
       - target=ts
       - paths=source_relative
 
-  # Public error-reason sidecars exported by @servora/plateau-utils/error-reasons/*
+  # Public error-reason sidecars exported by @horonlee/plateau-utils/error-reasons/*
   - local: ["go", "tool", "protoc-gen-typescript-http"]
     out: web/packages/plateau-utils/src/gen
     types:

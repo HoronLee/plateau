@@ -5,8 +5,8 @@ import (
 	"fmt"
 	"strings"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	corecrud "github.com/HoronLee/plateau/crud"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 )
 
