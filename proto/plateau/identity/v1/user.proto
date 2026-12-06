@@ -39,12 +39,24 @@ service UserService {
   // GetUser returns one global identity user by resource name.
   rpc GetUser(GetUserRequest) returns (User) {
     option (google.api.method_signature) = "name";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "service_read_users"
+      resource_type: "platform"
+      resource_id: "default"
+    };
     option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListUsers returns a page of globally unique identity users.
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "service_read_users"
+      resource_type: "platform"
+      resource_id: "default"
+    };
     option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 

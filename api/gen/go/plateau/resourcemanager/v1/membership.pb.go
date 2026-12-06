@@ -47,6 +47,7 @@ const (
 	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE             MembershipErrorReason = 10
 	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND          MembershipErrorReason = 11
 	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT MembershipErrorReason = 12
+	MembershipErrorReason_MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND                     MembershipErrorReason = 13
 )
 
 // Enum value maps for MembershipErrorReason.
@@ -65,6 +66,7 @@ var (
 		10: "MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE",
 		11: "MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND",
 		12: "MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT",
+		13: "MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND",
 	}
 	MembershipErrorReason_value = map[string]int32{
 		"MEMBERSHIP_ERROR_REASON_UNSPECIFIED":                        0,
@@ -80,6 +82,7 @@ var (
 		"MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE":             10,
 		"MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND":          11,
 		"MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT": 12,
+		"MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND":                     13,
 	}
 )
 
@@ -275,6 +278,9 @@ type OrganizationMember struct {
 	Role          *OrganizationRole      `protobuf:"varint,4,opt,name=role,proto3,enum=plateau.resourcemanager.v1.OrganizationRole,oneof" json:"role,omitempty"`
 	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	Email         string                 `protobuf:"bytes,7,opt,name=email,proto3" json:"email,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,8,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	AvatarUri     string                 `protobuf:"bytes,9,opt,name=avatar_uri,json=avatarUri,proto3" json:"avatar_uri,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -351,18 +357,43 @@ func (x *OrganizationMember) GetUpdateTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *OrganizationMember) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *OrganizationMember) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *OrganizationMember) GetAvatarUri() string {
+	if x != nil {
+		return x.AvatarUri
+	}
+	return ""
+}
+
 // ProjectMember represents an actor's direct role bindings within a project.
 type ProjectMember struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Project       string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
-	ActorType     *MemberActorType       `protobuf:"varint,3,opt,name=actor_type,json=actorType,proto3,enum=plateau.resourcemanager.v1.MemberActorType,oneof" json:"actor_type,omitempty"`
-	ActorId       *string                `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3,oneof" json:"actor_id,omitempty"`
-	Roles         []ProjectRole          `protobuf:"varint,5,rep,packed,name=roles,proto3,enum=plateau.resourcemanager.v1.ProjectRole" json:"roles,omitempty"`
-	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state            protoimpl.MessageState `protogen:"open.v1"`
+	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Project          string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
+	ActorType        *MemberActorType       `protobuf:"varint,3,opt,name=actor_type,json=actorType,proto3,enum=plateau.resourcemanager.v1.MemberActorType,oneof" json:"actor_type,omitempty"`
+	ActorId          *string                `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3,oneof" json:"actor_id,omitempty"`
+	Roles            []ProjectRole          `protobuf:"varint,5,rep,packed,name=roles,proto3,enum=plateau.resourcemanager.v1.ProjectRole" json:"roles,omitempty"`
+	CreateTime       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	Email            string                 `protobuf:"bytes,8,opt,name=email,proto3" json:"email,omitempty"`
+	DisplayName      string                 `protobuf:"bytes,9,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	AvatarUri        string                 `protobuf:"bytes,10,opt,name=avatar_uri,json=avatarUri,proto3" json:"avatar_uri,omitempty"`
+	ServiceAccountId string                 `protobuf:"bytes,11,opt,name=service_account_id,json=serviceAccountId,proto3" json:"service_account_id,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *ProjectMember) Reset() {
@@ -442,6 +473,34 @@ func (x *ProjectMember) GetUpdateTime() *timestamppb.Timestamp {
 		return x.UpdateTime
 	}
 	return nil
+}
+
+func (x *ProjectMember) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
+}
+
+func (x *ProjectMember) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *ProjectMember) GetAvatarUri() string {
+	if x != nil {
+		return x.AvatarUri
+	}
+	return ""
+}
+
+func (x *ProjectMember) GetServiceAccountId() string {
+	if x != nil {
+		return x.ServiceAccountId
+	}
+	return ""
 }
 
 // ListOrganizationMembersRequest lists direct members of an organization.
@@ -595,8 +654,10 @@ type AddOrganizationMemberRequest struct {
 	state              protoimpl.MessageState `protogen:"open.v1"`
 	Parent             string                 `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
 	OrganizationMember *OrganizationMember    `protobuf:"bytes,2,opt,name=organization_member,json=organizationMember,proto3" json:"organization_member,omitempty"`
-	unknownFields      protoimpl.UnknownFields
-	sizeCache          protoimpl.SizeCache
+	// Exact email address of an active registered user when user_id is omitted.
+	Email         string `protobuf:"bytes,3,opt,name=email,proto3" json:"email,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *AddOrganizationMemberRequest) Reset() {
@@ -641,6 +702,13 @@ func (x *AddOrganizationMemberRequest) GetOrganizationMember() *OrganizationMemb
 		return x.OrganizationMember
 	}
 	return nil
+}
+
+func (x *AddOrganizationMemberRequest) GetEmail() string {
+	if x != nil {
+		return x.Email
+	}
+	return ""
 }
 
 // UpdateOrganizationMemberRequest changes an organization member's role.
@@ -1042,21 +1110,25 @@ var File_plateau_resourcemanager_v1_membership_proto protoreflect.FileDescriptor
 
 const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	"\n" +
-	"+plateau/resourcemanager/v1/membership.proto\x12\x1aplateau.resourcemanager.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xa9\x04\n" +
+	"+plateau/resourcemanager/v1/membership.proto\x12\x1aplateau.resourcemanager.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\x93\x05\n" +
 	"\x12OrganizationMember\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12U\n" +
 	"\forganization\x18\x02 \x01(\tB1\xe2A\x01\x03\xfaA*\n" +
 	"(resourcemanager.plateau.dev/OrganizationR\forganization\x12#\n" +
-	"\auser_id\x18\x03 \x01(\tB\x05\xe2A\x02\x02\x05H\x00R\x06userId\x88\x01\x01\x12U\n" +
+	"\auser_id\x18\x03 \x01(\tB\x05\xe2A\x02\x01\x05H\x00R\x06userId\x88\x01\x01\x12U\n" +
 	"\x04role\x18\x04 \x01(\x0e2,.plateau.resourcemanager.v1.OrganizationRoleB\x0e\xe2A\x01\x02\xbaH\a\x82\x01\x04\x10\x01 \x00H\x01R\x04role\x88\x01\x01\x12A\n" +
 	"\vcreate_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
 	"createTime\x12A\n" +
 	"\vupdate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"updateTime:\x8a\x01\xeaA\x86\x01\n" +
+	"updateTime\x12\x1a\n" +
+	"\x05email\x18\a \x01(\tB\x04\xe2A\x01\x03R\x05email\x12'\n" +
+	"\fdisplay_name\x18\b \x01(\tB\x04\xe2A\x01\x03R\vdisplayName\x12#\n" +
+	"\n" +
+	"avatar_uri\x18\t \x01(\tB\x04\xe2A\x01\x03R\tavatarUri:\x8a\x01\xeaA\x86\x01\n" +
 	".resourcemanager.plateau.dev/OrganizationMember\x12+organizations/{organization}/members/{user}*\x13organizationMembers2\x12organizationMemberB\n" +
 	"\n" +
 	"\b_user_idB\a\n" +
-	"\x05_role\"\xef\x04\n" +
+	"\x05_role\"\x8d\x06\n" +
 	"\rProjectMember\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12F\n" +
 	"\aproject\x18\x02 \x01(\tB,\xe2A\x01\x03\xfaA%\n" +
@@ -1068,7 +1140,13 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	"\vcreate_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
 	"createTime\x12A\n" +
 	"\vupdate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"updateTime:r\xeaAo\n" +
+	"updateTime\x12\x1a\n" +
+	"\x05email\x18\b \x01(\tB\x04\xe2A\x01\x03R\x05email\x12'\n" +
+	"\fdisplay_name\x18\t \x01(\tB\x04\xe2A\x01\x03R\vdisplayName\x12#\n" +
+	"\n" +
+	"avatar_uri\x18\n" +
+	" \x01(\tB\x04\xe2A\x01\x03R\tavatarUri\x122\n" +
+	"\x12service_account_id\x18\v \x01(\tB\x04\xe2A\x01\x03R\x10serviceAccountId:r\xeaAo\n" +
 	")resourcemanager.plateau.dev/ProjectMember\x12#projects/{project}/members/{member}*\x0eprojectMembers2\rprojectMemberB\r\n" +
 	"\v_actor_typeB\v\n" +
 	"\t_actor_id\"\xae\x02\n" +
@@ -1086,12 +1164,13 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12\"\n" +
 	"\n" +
 	"total_size\x18\x03 \x01(\x03H\x00R\ttotalSize\x88\x01\x01B\r\n" +
-	"\v_total_size\"\xdd\x01\n" +
+	"\v_total_size\"\xf9\x01\n" +
 	"\x1cAddOrganizationMemberRequest\x12P\n" +
 	"\x06parent\x18\x01 \x01(\tB8\xe2A\x01\x02\xfaA*\n" +
 	"(resourcemanager.plateau.dev/Organization\xbaH\x04r\x02\x10\x01R\x06parent\x12k\n" +
 	"\x13organization_member\x18\x02 \x01(\v2..plateau.resourcemanager.v1.OrganizationMemberB\n" +
-	"\xe2A\x01\x02\xbaH\x03\xc8\x01\x01R\x12organizationMember\"\xd1\x01\n" +
+	"\xe2A\x01\x02\xbaH\x03\xc8\x01\x01R\x12organizationMember\x12\x1a\n" +
+	"\x05email\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\x05email\"\xd1\x01\n" +
 	"\x1fUpdateOrganizationMemberRequest\x12k\n" +
 	"\x13organization_member\x18\x01 \x01(\v2..plateau.resourcemanager.v1.OrganizationMemberB\n" +
 	"\xe2A\x01\x02\xbaH\x03\xc8\x01\x01R\x12organizationMember\x12A\n" +
@@ -1127,7 +1206,7 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	"updateMask\"k\n" +
 	"\x1aRemoveProjectMemberRequest\x12M\n" +
 	"\x04name\x18\x01 \x01(\tB9\xe2A\x01\x02\xfaA+\n" +
-	")resourcemanager.plateau.dev/ProjectMember\xbaH\x04r\x02\x10\x01R\x04name*\x84\x06\n" +
+	")resourcemanager.plateau.dev/ProjectMember\xbaH\x04r\x02\x10\x01R\x04name*\xb7\x06\n" +
 	"\x15MembershipErrorReason\x12'\n" +
 	"#MEMBERSHIP_ERROR_REASON_UNSPECIFIED\x10\x00\x12,\n" +
 	"!MEMBERSHIP_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x129\n" +
@@ -1142,7 +1221,8 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	".MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE\x10\n" +
 	"\x1a\x05\xa8\xd4\x18\xf7\x03\x12<\n" +
 	"1MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND\x10\v\x1a\x05\xa8\xd4\x18\x94\x03\x12E\n" +
-	":MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT\x10\f\x1a\x05\xa8\xd4\x18\x99\x03\x1a\x05\xa0\xd4\x18\xf4\x03*x\n" +
+	":MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT\x10\f\x1a\x05\xa8\xd4\x18\x99\x03\x121\n" +
+	"&MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND\x10\r\x1a\x05\xa8\xd4\x18\x94\x03\x1a\x05\xa0\xd4\x18\xf4\x03*x\n" +
 	"\x0fMemberActorType\x12!\n" +
 	"\x1dMEMBER_ACTOR_TYPE_UNSPECIFIED\x10\x00\x12\x1b\n" +
 	"\x17MEMBER_ACTOR_TYPE_HUMAN\x10\x01\x12%\n" +

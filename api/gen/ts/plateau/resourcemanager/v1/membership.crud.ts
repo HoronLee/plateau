@@ -50,6 +50,9 @@ export const OrganizationMemberFields = {
   role: "role",
   createTime: "create_time",
   updateTime: "update_time",
+  email: "email",
+  displayName: "display_name",
+  avatarUri: "avatar_uri",
 } as const;
 
 export const OrganizationMemberUpdateFields = {
@@ -99,6 +102,10 @@ export const ProjectMemberFields = {
   roles: "roles",
   createTime: "create_time",
   updateTime: "update_time",
+  email: "email",
+  displayName: "display_name",
+  avatarUri: "avatar_uri",
+  serviceAccountId: "service_account_id",
 } as const;
 
 export const ProjectMemberUpdateFields = {

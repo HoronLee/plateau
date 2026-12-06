@@ -1444,7 +1444,16 @@ export type ListOrganizationMembersResponse = {
 export type plateauresourcemanagerv1_OrganizationMember = {
   //
   // Behaviors: OUTPUT_ONLY
+  avatarUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  email?: string;
   //
   // Behaviors: IDENTIFIER
   name?: string;
@@ -1458,7 +1467,7 @@ export type plateauresourcemanagerv1_OrganizationMember = {
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
   //
-  // Behaviors: REQUIRED, IMMUTABLE
+  // Behaviors: OPTIONAL, IMMUTABLE
   userId?: string;
 };
 
@@ -1508,7 +1517,16 @@ export type plateauresourcemanagerv1_ProjectMember = {
   actorType?: plateauresourcemanagerv1_MemberActorType;
   //
   // Behaviors: OUTPUT_ONLY
+  avatarUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  email?: string;
   //
   // Behaviors: IDENTIFIER
   name?: string;
@@ -1518,6 +1536,9 @@ export type plateauresourcemanagerv1_ProjectMember = {
   //
   // Behaviors: REQUIRED
   roles?: plateauresourcemanagerv1_ProjectRole[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  serviceAccountId?: string;
   //
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;

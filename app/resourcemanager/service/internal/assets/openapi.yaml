@@ -194,6 +194,11 @@ paths:
                   required: true
                   schema:
                     type: string
+                - name: email
+                  in: query
+                  description: Exact email address of an active registered user when user_id is omitted.
+                  schema:
+                    type: string
             requestBody:
                 content:
                     application/json:
@@ -1192,7 +1197,6 @@ components:
             description: Organization is the top-level multi-tenant container for projects and memberships.
         OrganizationMember:
             required:
-                - userId
                 - role
             type: object
             properties:
@@ -1219,6 +1223,15 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
+                email:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                avatarUri:
+                    readOnly: true
+                    type: string
             description: OrganizationMember represents a user's direct role within an organization.
         Project:
             required:
@@ -1301,6 +1314,18 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
+                email:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                avatarUri:
+                    readOnly: true
+                    type: string
+                serviceAccountId:
+                    readOnly: true
+                    type: string
             description: ProjectMember represents an actor's direct role bindings within a project.
         ServiceAccount:
             type: object

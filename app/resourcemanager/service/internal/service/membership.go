@@ -85,7 +85,7 @@ func (s *MembershipService) AddOrganizationMember(ctx context.Context, req *reso
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.uc.AddOrganizationMember(ctx, actor, orgName, prepared.Resource().GetUserId(), prepared.Resource().GetRole())
+	created, err := s.uc.AddOrganizationMember(ctx, actor, orgName, prepared.Resource().GetUserId(), req.GetEmail(), prepared.Resource().GetRole())
 	if err != nil {
 		return nil, membershipError(ctx, err)
 	}
@@ -259,6 +259,8 @@ func membershipError(ctx context.Context, err error) error {
 			return resourcemanagerv1.ErrorMembershipErrorReasonProjectNotFound("project not found")
 		case errors.Is(err, biz.ErrServiceAccountNotFound):
 			return resourcemanagerv1.ErrorMembershipErrorReasonServiceAccountNotFound("service account not found")
+		case errors.Is(err, biz.ErrUserNotFound):
+			return resourcemanagerv1.ErrorMembershipErrorReasonUserNotFound("active user with the specified email was not found")
 		case errors.Is(err, biz.ErrAlreadyExists):
 			return resourcemanagerv1.ErrorMembershipErrorReasonAlreadyExists("member already exists")
 		case errors.Is(err, biz.ErrOrganizationFrozen):

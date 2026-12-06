@@ -35,6 +35,7 @@ var ProviderSet = wire.NewSet(
 	NewMembershipRepo,
 	NewServiceAccountRepo,
 	NewIdentityOAuthClient,
+	NewIdentityUserClient,
 	fgapkg.New,
 	infrakafka.New,
 )

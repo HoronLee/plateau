@@ -22,6 +22,9 @@
 - user: service:resourcemanager
   relation: service_manage_clients
   object: platform:default
+- user: service:resourcemanager
+  relation: service_read_users
+  object: platform:default
 - user: platform:default
   relation: platform
   object: blog:default

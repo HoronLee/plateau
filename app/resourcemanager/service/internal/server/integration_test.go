@@ -120,6 +120,8 @@ func (f *fakeOpenFGAServer) evalPlatformLocked(user, rel, platObj string) bool {
 		return f.evalPlatformLocked(user, "operator", platObj)
 	case "expunge_users", "manage_clients", "manage_idps":
 		return f.evalPlatformLocked(user, "super_admin", platObj)
+	case "service_read_users":
+		return f.hasDirectLocked(user, "service_read_users", platObj) || f.hasDirectLocked(user, "service_manage_users", platObj)
 	case "service_manage_users",
 		"service_expunge_users",
 		"service_manage_clients",
@@ -536,6 +538,52 @@ type apiErrorBody struct {
 	Message string `json:"message"`
 }
 
+type fakeIdentityUserRepo struct {
+	identityv1.UserServiceClient
+	mu    sync.RWMutex
+	users map[string]*identityv1.User
+}
+
+func newFakeIdentityUserRepo() *fakeIdentityUserRepo {
+	return &fakeIdentityUserRepo{
+		users: make(map[string]*identityv1.User),
+	}
+}
+
+func (f *fakeIdentityUserRepo) seedUser(id, email, name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.users[id] = &identityv1.User{
+		Name:   identityv1.NewUserName(id).MustFormat(),
+		UserId: id,
+		Email:  proto.String(email),
+		Status: identityv1.UserStatus_USER_STATUS_ACTIVE,
+		Profile: &identityv1.UserProfile{
+			Name: proto.String(name),
+		},
+	}
+}
+
+func (f *fakeIdentityUserRepo) ListUsers(_ context.Context, req *identityv1.ListUsersRequest, _ ...grpc.CallOption) (*identityv1.ListUsersResponse, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	filter := req.GetFilter()
+	var out []*identityv1.User
+	for _, u := range f.users {
+		if strings.HasPrefix(filter, "email = ") {
+			target := strings.Trim(strings.TrimPrefix(filter, "email = "), `"`)
+			if strings.EqualFold(u.GetEmail(), target) {
+				out = append(out, proto.CloneOf(u))
+			}
+			continue
+		}
+		if strings.Contains(filter, `"`+u.GetUserId()+`"`) {
+			out = append(out, proto.CloneOf(u))
+		}
+	}
+	return &identityv1.ListUsersResponse{Users: out}, nil
+}
+
 type rmTestHarness struct {
 	t          *testing.T
 	httpBase   string
@@ -547,6 +595,7 @@ type rmTestHarness struct {
 	signer     *securityjwt.Signer
 	fga        *fakeOpenFGAServer
 	identity   *fakeIdentityOAuthClientRepo
+	users      *fakeIdentityUserRepo
 	authorizer *openfga.Authorizer
 	ent        *entmodel.Client
 }
@@ -653,6 +702,7 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 		t.Fatalf("data.NewServiceAccountRepo: %v", err)
 	}
 	identityRepo := newFakeIdentityOAuthClientRepo()
+	userRepo := newFakeIdentityUserRepo()
 
 	orgUC, err := biz.NewOrganizationUsecase(orgRepo, authzRepo, authorizer)
 	if err != nil {
@@ -662,7 +712,7 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 	if err != nil {
 		t.Fatalf("biz.NewProjectUsecase: %v", err)
 	}
-	memberUC, err := biz.NewMembershipUsecase(memberRepo, orgRepo, projRepo, authzRepo, authorizer)
+	memberUC, err := biz.NewMembershipUsecase(memberRepo, orgRepo, projRepo, saRepo, userRepo, authzRepo, authorizer)
 	if err != nil {
 		t.Fatalf("biz.NewMembershipUsecase: %v", err)
 	}
@@ -766,6 +816,7 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 		signer:     signer,
 		fga:        fga,
 		identity:   identityRepo,
+		users:      userRepo,
 		authorizer: authorizer,
 		ent:        entClient,
 	}
@@ -2185,6 +2236,62 @@ func TestServiceAccountMultiRoleBindingsCrossOrgIsolationAndProjectCascade(t *te
 			if h.fga.hasTuple("service_account:"+saActive.GetServiceAccountId(), rel, "project:"+pid) {
 				t.Fatalf("stale OpenFGA SA tuple remained on project:%s rel=%s", pid, rel)
 			}
+		}
+	}
+}
+
+func TestIntegrationMembershipEmailInviteAndDisplayFields(t *testing.T) {
+	h := newRMTestHarness(t)
+	h.users.seedUser("alice", "alice@plateau.local", "Alice Owner")
+	h.users.seedUser("bob-001", "bob@plateau.local", "Bob Engineer")
+
+	aliceTok := h.humanToken("alice")
+
+	org := new(resourcemanagerv1.Organization)
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/organizations?organization_id=email-team",
+		aliceTok,
+		&resourcemanagerv1.Organization{DisplayName: proto.String("Email Team")},
+		org,
+	)
+
+	// Add member over HTTP using ?email=... without user_id.
+	addedMember := new(resourcemanagerv1.OrganizationMember)
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/"+org.GetName()+"/members?email="+url.QueryEscape("Bob@Plateau.Local"),
+		aliceTok,
+		&resourcemanagerv1.OrganizationMember{
+			Role: resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER.Enum(),
+		},
+		addedMember,
+	)
+	if addedMember.GetUserId() != "bob-001" || addedMember.GetEmail() != "bob@plateau.local" || addedMember.GetDisplayName() != "Bob Engineer" {
+		t.Fatalf("added org member via email = %+v", addedMember)
+	}
+
+	// Non-existent email returns 404 MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND.
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+org.GetName()+"/members?email="+url.QueryEscape("ghost@plateau.local"),
+		aliceTok,
+		&resourcemanagerv1.OrganizationMember{
+			Role: resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER.Enum(),
+		},
+		http.StatusNotFound,
+		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND.String(),
+	)
+
+	// ListOrganizationMembers returns enriched email and display_name for all members.
+	listResp := new(resourcemanagerv1.ListOrganizationMembersResponse)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+org.GetName()+"/members", aliceTok, nil, listResp)
+	if len(listResp.GetOrganizationMembers()) != 2 {
+		t.Fatalf("org members count = %d, want 2", len(listResp.GetOrganizationMembers()))
+	}
+	for _, m := range listResp.GetOrganizationMembers() {
+		if m.GetEmail() == "" || m.GetDisplayName() == "" {
+			t.Fatalf("org member missing enriched display fields: %+v", m)
 		}
 	}
 }

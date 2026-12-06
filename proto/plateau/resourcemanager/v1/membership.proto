@@ -106,6 +106,7 @@ enum MembershipErrorReason {
   MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE = 10 [(servora.errors.v1.code) = 503];
   MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND = 11 [(servora.errors.v1.code) = 404];
   MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT = 12 [(servora.errors.v1.code) = 409];
+  MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND = 13 [(servora.errors.v1.code) = 404];
 }
 
 // MemberActorType classifies the execution actor bound to a project membership.
@@ -146,7 +147,7 @@ message OrganizationMember {
     (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Organization"}
   ];
   optional string user_id = 3 [
-    (google.api.field_behavior) = REQUIRED,
+    (google.api.field_behavior) = OPTIONAL,
     (google.api.field_behavior) = IMMUTABLE
   ];
   optional OrganizationRole role = 4 [
@@ -158,6 +159,9 @@ message OrganizationMember {
   ];
   google.protobuf.Timestamp create_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string email = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string avatar_uri = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ProjectMember represents an actor's direct role bindings within a project.
@@ -202,6 +206,10 @@ message ProjectMember {
   ];
   google.protobuf.Timestamp create_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string email = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string avatar_uri = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string service_account_id = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ListOrganizationMembersRequest lists direct members of an organization.
@@ -242,6 +250,8 @@ message AddOrganizationMemberRequest {
     (google.api.field_behavior) = REQUIRED,
     (buf.validate.field).required = true
   ];
+  // Exact email address of an active registered user when user_id is omitted.
+  string email = 3 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // UpdateOrganizationMemberRequest changes an organization member's role.

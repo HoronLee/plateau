@@ -313,6 +313,16 @@ func (r *fakeServiceAccountRepo) Get(_ context.Context, projectID, saID string) 
 	return proto.Clone(sa).(*resourcemanagerv1.ServiceAccount), nil
 }
 
+func (r *fakeServiceAccountRepo) ListByIDs(_ context.Context, saIDs []string) ([]*resourcemanagerv1.ServiceAccount, error) {
+	var out []*resourcemanagerv1.ServiceAccount
+	for _, id := range saIDs {
+		if sa, ok := r.accounts[id]; ok {
+			out = append(out, proto.Clone(sa).(*resourcemanagerv1.ServiceAccount))
+		}
+	}
+	return out, nil
+}
+
 func (r *fakeServiceAccountRepo) ListByProject(context.Context, string, corecrud.ListQuery) (corecrud.ListResult[*resourcemanagerv1.ServiceAccount], error) {
 	return corecrud.ListResult[*resourcemanagerv1.ServiceAccount]{}, nil
 }
@@ -419,6 +429,42 @@ func (r *fakeIdentityOAuthRepo) DeleteOAuthClient(_ context.Context, req *identi
 	return &emptypb.Empty{}, nil
 }
 
+type fakeIdentityUserClient struct {
+	identityv1.UserServiceClient
+	users   map[string]*identityv1.User
+	listErr error
+}
+
+func newFakeIdentityUserClient() *fakeIdentityUserClient {
+	return &fakeIdentityUserClient{
+		users: make(map[string]*identityv1.User),
+	}
+}
+
+func (c *fakeIdentityUserClient) ListUsers(_ context.Context, req *identityv1.ListUsersRequest, _ ...grpc.CallOption) (*identityv1.ListUsersResponse, error) {
+	if c.listErr != nil {
+		return nil, c.listErr
+	}
+	filter := req.GetFilter()
+	var matched []*identityv1.User
+	for _, u := range c.users {
+		if !req.GetShowDeleted() && u.GetDeleteTime() != nil {
+			continue
+		}
+		if strings.HasPrefix(filter, "email = ") {
+			target := strings.Trim(strings.TrimPrefix(filter, "email = "), `"`)
+			if strings.EqualFold(u.GetEmail(), target) {
+				matched = append(matched, proto.CloneOf(u))
+			}
+			continue
+		}
+		if strings.Contains(filter, `"`+u.GetUserId()+`"`) {
+			matched = append(matched, proto.CloneOf(u))
+		}
+	}
+	return &identityv1.ListUsersResponse{Users: matched}, nil
+}
+
 type orgMemberKey struct {
 	orgID  string
 	userID string
@@ -449,8 +495,22 @@ func newFakeMembershipRepo() *fakeMembershipRepo {
 	}
 }
 
-func (r *fakeMembershipRepo) ListOrganizationMembers(context.Context, string, corecrud.ListQuery) (corecrud.ListResult[*resourcemanagerv1.OrganizationMember], error) {
-	return corecrud.ListResult[*resourcemanagerv1.OrganizationMember]{}, nil
+func (r *fakeMembershipRepo) ListOrganizationMembers(_ context.Context, orgID string, query corecrud.ListQuery) (corecrud.ListResult[*resourcemanagerv1.OrganizationMember], error) {
+	var items []*resourcemanagerv1.OrganizationMember
+	for k, role := range r.orgMembers {
+		if k.orgID == orgID {
+			items = append(items, &resourcemanagerv1.OrganizationMember{
+				Name:         resourcemanagerv1.NewOrganizationMemberName(orgID, k.userID).MustFormat(),
+				Organization: resourcemanagerv1.NewOrganizationName(orgID).MustFormat(),
+				UserId:       proto.String(k.userID),
+				Role:         role.Enum(),
+			})
+		}
+	}
+	slices.SortFunc(items, func(a, b *resourcemanagerv1.OrganizationMember) int {
+		return strings.Compare(a.GetUserId(), b.GetUserId())
+	})
+	return corecrud.NewListResult(query, items, "", nil)
 }
 
 func (r *fakeMembershipRepo) GetOrganizationMember(_ context.Context, orgID, userID string) (*resourcemanagerv1.OrganizationMember, error) {
@@ -529,8 +589,27 @@ func (r *fakeMembershipRepo) RestoreOrganizationMember(_ context.Context, orgID,
 	return nil
 }
 
-func (r *fakeMembershipRepo) ListProjectMembers(context.Context, string, corecrud.ListQuery) (corecrud.ListResult[*resourcemanagerv1.ProjectMember], error) {
-	return corecrud.ListResult[*resourcemanagerv1.ProjectMember]{}, nil
+func (r *fakeMembershipRepo) ListProjectMembers(_ context.Context, projectID string, query corecrud.ListQuery) (corecrud.ListResult[*resourcemanagerv1.ProjectMember], error) {
+	var items []*resourcemanagerv1.ProjectMember
+	for k, roles := range r.projMembers {
+		if k.projectID == projectID {
+			seg, err := biz.FormatProjectMemberID(k.actorType, k.actorID)
+			if err != nil {
+				return corecrud.ListResult[*resourcemanagerv1.ProjectMember]{}, err
+			}
+			items = append(items, &resourcemanagerv1.ProjectMember{
+				Name:      resourcemanagerv1.NewProjectMemberName(projectID, seg).MustFormat(),
+				Project:   resourcemanagerv1.NewProjectName(projectID).MustFormat(),
+				ActorType: k.actorType.Enum(),
+				ActorId:   proto.String(k.actorID),
+				Roles:     slices.Clone(roles),
+			})
+		}
+	}
+	slices.SortFunc(items, func(a, b *resourcemanagerv1.ProjectMember) int {
+		return strings.Compare(a.GetName(), b.GetName())
+	})
+	return corecrud.NewListResult(query, items, "", nil)
 }
 
 func (r *fakeMembershipRepo) AddProjectMember(_ context.Context, orgID, projectID string, actorType resourcemanagerv1.MemberActorType, actorID string, roles []resourcemanagerv1.ProjectRole) (*resourcemanagerv1.ProjectMember, error) {

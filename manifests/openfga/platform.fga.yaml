@@ -40,6 +40,9 @@ tuples:
   - user: service:resourcemanager
     relation: service_manage_clients
     object: platform:default
+  - user: service:resourcemanager
+    relation: service_read_users
+    object: platform:default
 tests:
   - name: super_admin inherits operator and receives all human platform capabilities
     check:
@@ -57,6 +60,7 @@ tests:
           view_tenants: true
           manage_tenants: true
           service_manage_users: false
+          service_read_users: false
           service_expunge_users: false
           service_manage_clients: false
           service_manage_idps: false
@@ -87,6 +91,7 @@ tests:
           manage_clients: false
           manage_idps: false
           service_manage_users: false
+          service_read_users: false
           service_read_audit: false
           service_read_resourcemanager: false
           service_manage_tenants: false
@@ -119,6 +124,7 @@ tests:
           view_tenants: false
           manage_tenants: false
           service_manage_users: true
+          service_read_users: true
           service_expunge_users: true
           service_manage_clients: true
           service_manage_idps: true
@@ -129,6 +135,7 @@ tests:
         object: platform:default
         assertions:
           service_manage_users: true
+          service_read_users: true
           service_expunge_users: false
           service_manage_clients: false
           service_manage_idps: false
@@ -139,6 +146,7 @@ tests:
         object: platform:default
         assertions:
           service_manage_users: false
+          service_read_users: false
           service_read_audit: true
           service_read_resourcemanager: false
       - user: service:rm_reader
@@ -151,6 +159,7 @@ tests:
         object: platform:default
         assertions:
           service_manage_clients: true
+          service_read_users: true
           service_manage_users: false
           service_expunge_users: false
           service_manage_idps: false
@@ -161,6 +170,7 @@ tests:
         object: platform:default
         assertions:
           service_manage_users: false
+          service_read_users: false
           service_expunge_users: false
           service_manage_clients: false
           service_manage_idps: false

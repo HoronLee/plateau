@@ -1439,12 +1439,12 @@ const file_plateau_identity_v1_user_proto_rawDesc = "" +
 	"\x14USER_STATUS_DISABLED\x10\x03*d\n" +
 	"\x12UserRequiredAction\x12$\n" +
 	" USER_REQUIRED_ACTION_UNSPECIFIED\x10\x00\x12(\n" +
-	"$USER_REQUIRED_ACTION_UPDATE_PASSWORD\x10\x012\xb3\v\n" +
+	"$USER_REQUIRED_ACTION_UPDATE_PASSWORD\x10\x012\x8e\f\n" +
 	"\vUserService\x12i\n" +
 	"\n" +
-	"CreateUser\x12&.plateau.identity.v1.CreateUserRequest\x1a\x19.plateau.identity.v1.User\"\x18\xdaA\x15user,user_id,password\x12X\n" +
-	"\aGetUser\x12#.plateau.identity.v1.GetUserRequest\x1a\x19.plateau.identity.v1.User\"\r\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x12\x89\x01\n" +
-	"\tListUsers\x12%.plateau.identity.v1.ListUsersRequest\x1a&.plateau.identity.v1.ListUsersResponse\"-\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x12d\n" +
+	"CreateUser\x12&.plateau.identity.v1.CreateUserRequest\x1a\x19.plateau.identity.v1.User\"\x18\xdaA\x15user,user_id,password\x12\x85\x01\n" +
+	"\aGetUser\x12#.plateau.identity.v1.GetUserRequest\x1a\x19.plateau.identity.v1.User\":\xdaA\x04name\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18)\b\x02\x12\x12service_read_users\x1a\bplatform\"\adefault\x12\xb6\x01\n" +
+	"\tListUsers\x12%.plateau.identity.v1.ListUsersRequest\x1a&.plateau.identity.v1.ListUsersResponse\"Z\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18)\b\x02\x12\x12service_read_users\x1a\bplatform\"\adefault\x12d\n" +
 	"\n" +
 	"UpdateUser\x12&.plateau.identity.v1.UpdateUserRequest\x1a\x19.plateau.identity.v1.User\"\x13\xdaA\x10user,update_mask\x12i\n" +
 	"\vDisableUser\x12'.plateau.identity.v1.DisableUserRequest\x1a(.plateau.identity.v1.DisableUserResponse\"\a\xdaA\x04name\x12f\n" +

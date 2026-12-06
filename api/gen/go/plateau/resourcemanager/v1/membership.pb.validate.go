@@ -119,6 +119,12 @@ func (m *OrganizationMember) validate(all bool) error {
 		}
 	}
 
+	// no validation rules for Email
+
+	// no validation rules for DisplayName
+
+	// no validation rules for AvatarUri
+
 	if m.UserId != nil {
 		// no validation rules for UserId
 	}
@@ -290,6 +296,14 @@ func (m *ProjectMember) validate(all bool) error {
 			}
 		}
 	}
+
+	// no validation rules for Email
+
+	// no validation rules for DisplayName
+
+	// no validation rules for AvatarUri
+
+	// no validation rules for ServiceAccountId
 
 	if m.ActorType != nil {
 		// no validation rules for ActorType
@@ -687,6 +701,8 @@ func (m *AddOrganizationMemberRequest) validate(all bool) error {
 			}
 		}
 	}
+
+	// no validation rules for Email
 
 	if len(errors) > 0 {
 		return AddOrganizationMemberRequestMultiError(errors)

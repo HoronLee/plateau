@@ -55,6 +55,9 @@ var OrganizationMemberFields = struct {
 	Role         OrganizationMemberFieldPath
 	CreateTime   OrganizationMemberFieldPath
 	UpdateTime   OrganizationMemberFieldPath
+	Email        OrganizationMemberFieldPath
+	DisplayName  OrganizationMemberFieldPath
+	AvatarUri    OrganizationMemberFieldPath
 }{
 	Name:         OrganizationMemberFieldPath{path: "name"},
 	Organization: OrganizationMemberFieldPath{path: "organization"},
@@ -62,6 +65,9 @@ var OrganizationMemberFields = struct {
 	Role:         OrganizationMemberFieldPath{path: "role"},
 	CreateTime:   OrganizationMemberFieldPath{path: "create_time"},
 	UpdateTime:   OrganizationMemberFieldPath{path: "update_time"},
+	Email:        OrganizationMemberFieldPath{path: "email"},
+	DisplayName:  OrganizationMemberFieldPath{path: "display_name"},
+	AvatarUri:    OrganizationMemberFieldPath{path: "avatar_uri"},
 }
 
 // OrganizationMemberUpdateFields contains every mutable client-writable resource field path.
@@ -170,21 +176,29 @@ func resolveProjectMemberFieldPath(path string) protoreflect.FieldDescriptor {
 
 // ProjectMemberFields contains every supported resource field path.
 var ProjectMemberFields = struct {
-	Name       ProjectMemberFieldPath
-	Project    ProjectMemberFieldPath
-	ActorType  ProjectMemberFieldPath
-	ActorId    ProjectMemberFieldPath
-	Roles      ProjectMemberFieldPath
-	CreateTime ProjectMemberFieldPath
-	UpdateTime ProjectMemberFieldPath
+	Name             ProjectMemberFieldPath
+	Project          ProjectMemberFieldPath
+	ActorType        ProjectMemberFieldPath
+	ActorId          ProjectMemberFieldPath
+	Roles            ProjectMemberFieldPath
+	CreateTime       ProjectMemberFieldPath
+	UpdateTime       ProjectMemberFieldPath
+	Email            ProjectMemberFieldPath
+	DisplayName      ProjectMemberFieldPath
+	AvatarUri        ProjectMemberFieldPath
+	ServiceAccountId ProjectMemberFieldPath
 }{
-	Name:       ProjectMemberFieldPath{path: "name"},
-	Project:    ProjectMemberFieldPath{path: "project"},
-	ActorType:  ProjectMemberFieldPath{path: "actor_type"},
-	ActorId:    ProjectMemberFieldPath{path: "actor_id"},
-	Roles:      ProjectMemberFieldPath{path: "roles"},
-	CreateTime: ProjectMemberFieldPath{path: "create_time"},
-	UpdateTime: ProjectMemberFieldPath{path: "update_time"},
+	Name:             ProjectMemberFieldPath{path: "name"},
+	Project:          ProjectMemberFieldPath{path: "project"},
+	ActorType:        ProjectMemberFieldPath{path: "actor_type"},
+	ActorId:          ProjectMemberFieldPath{path: "actor_id"},
+	Roles:            ProjectMemberFieldPath{path: "roles"},
+	CreateTime:       ProjectMemberFieldPath{path: "create_time"},
+	UpdateTime:       ProjectMemberFieldPath{path: "update_time"},
+	Email:            ProjectMemberFieldPath{path: "email"},
+	DisplayName:      ProjectMemberFieldPath{path: "display_name"},
+	AvatarUri:        ProjectMemberFieldPath{path: "avatar_uri"},
+	ServiceAccountId: ProjectMemberFieldPath{path: "service_account_id"},
 }
 
 // ProjectMemberUpdateFields contains every mutable client-writable resource field path.

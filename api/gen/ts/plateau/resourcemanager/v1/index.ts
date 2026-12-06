@@ -18,7 +18,8 @@ export type MembershipErrorReason =
   | 'MEMBERSHIP_ERROR_REASON_PERSONAL_ORGANIZATION_IMMUTABLE'
   | 'MEMBERSHIP_ERROR_REASON_PROJECT_NOT_FOUND'
   | 'MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND'
-  | 'MEMBERSHIP_ERROR_REASON_UNSPECIFIED';
+  | 'MEMBERSHIP_ERROR_REASON_UNSPECIFIED'
+  | 'MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND';
 // MemberActorType classifies the execution actor bound to a project membership.
 export type MemberActorType =
   | 'MEMBER_ACTOR_TYPE_HUMAN'
@@ -40,7 +41,16 @@ export type ProjectRole =
 export type OrganizationMember = {
   //
   // Behaviors: OUTPUT_ONLY
+  avatarUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  email?: string;
   //
   // Behaviors: IDENTIFIER
   name?: string;
@@ -54,7 +64,7 @@ export type OrganizationMember = {
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
   //
-  // Behaviors: REQUIRED, IMMUTABLE
+  // Behaviors: OPTIONAL, IMMUTABLE
   userId?: string;
 };
 
@@ -73,7 +83,16 @@ export type ProjectMember = {
   actorType?: MemberActorType;
   //
   // Behaviors: OUTPUT_ONLY
+  avatarUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  email?: string;
   //
   // Behaviors: IDENTIFIER
   name?: string;
@@ -83,6 +102,9 @@ export type ProjectMember = {
   //
   // Behaviors: REQUIRED
   roles?: ProjectRole[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  serviceAccountId?: string;
   //
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
@@ -119,6 +141,10 @@ export type ListOrganizationMembersResponse = {
 
 // AddOrganizationMemberRequest adds a user to a team organization.
 export type AddOrganizationMemberRequest = {
+  // Exact email address of an active registered user when user_id is omitted.
+  //
+  // Behaviors: OPTIONAL
+  email?: string;
   //
   // Behaviors: REQUIRED
   organizationMember?: OrganizationMember;
@@ -318,7 +344,17 @@ export function createMembershipServiceClient(
       }
       const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.parent)}/members`;
       const body = JSON.stringify(request?.organizationMember ?? {});
-      return transport.unary<OrganizationMember>(path, 'POST', body, {
+      const queryParams: string[] = [];
+      if (request.email !== undefined && request.email !== null) {
+        queryParams.push(
+          `email=${encodeURIComponent(request.email.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<OrganizationMember>(uri, 'POST', body, {
         service: 'MembershipService',
         method: 'AddOrganizationMember',
       });

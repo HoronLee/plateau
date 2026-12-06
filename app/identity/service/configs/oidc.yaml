@@ -27,6 +27,24 @@ oidc:
         - identity
         - audit
         - "${CLOUD_API_PUBLIC_ORIGIN:https://api.plateau.localhost}"
+    - client_id: console
+      client_secret: "${IDENTITY_CONSOLE_CLIENT_SECRET:dev-console-oidc-client-secret-32bytes}"
+      redirect_uris:
+        - "${CONSOLE_OIDC_REDIRECT_URI:https://console.plateau.localhost/oauth2/callback}"
+      post_logout_redirect_uris:
+        - "${CONSOLE_OIDC_POST_LOGOUT_REDIRECT_URI:https://console.plateau.localhost/}"
+        - "${CONSOLE_PUBLIC_ORIGIN:https://console.plateau.localhost}"
+      allowed_scopes:
+        - openid
+        - profile
+        - email
+        - offline_access
+      trusted: true
+      allowed_grant_types:
+        - authorization_code
+        - refresh_token
+      audiences:
+        - "${CLOUD_API_PUBLIC_ORIGIN:https://api.plateau.localhost}"
     - client_id: resourcemanager
       client_secret: "${IDENTITY_RESOURCEMANAGER_CLIENT_SECRET:dev-rm-oidc-client-secret-32bytes}"
       trusted: true

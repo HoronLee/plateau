@@ -7,6 +7,7 @@ var (
 	ErrOrganizationNotFound            = errors.New("organization not found")
 	ErrProjectNotFound                 = errors.New("project not found")
 	ErrServiceAccountNotFound          = errors.New("service account not found")
+	ErrUserNotFound                    = errors.New("user not found")
 	ErrKeyNotFound                     = errors.New("service account key not found")
 	ErrAlreadyExists                   = errors.New("resource already exists")
 	ErrSlugAlreadyExists               = errors.New("slug already exists")

@@ -1725,7 +1725,6 @@ components:
             description: Organization is the top-level multi-tenant container for projects and memberships.
         OrganizationMember:
             required:
-                - userId
                 - role
             type: object
             properties:
@@ -1752,6 +1751,15 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
+                email:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                avatarUri:
+                    readOnly: true
+                    type: string
             description: OrganizationMember represents a user's direct role within an organization.
         Project:
             required:
@@ -1834,6 +1842,18 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
+                email:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                avatarUri:
+                    readOnly: true
+                    type: string
+                serviceAccountId:
+                    readOnly: true
+                    type: string
             description: ProjectMember represents an actor's direct role bindings within a project.
         RevokeUserSessionsRequest:
             required:

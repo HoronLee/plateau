@@ -5,9 +5,13 @@ import (
 	"slices"
 	"testing"
 
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
 	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
+	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 func TestMembershipConversionsAndMemberIDs(t *testing.T) {
@@ -157,8 +161,10 @@ func TestMembershipCompensationRollbacks(t *testing.T) {
 		}
 		memberRepo := newFakeMembershipRepo()
 		memberRepo.orgMembers[orgMemberKey{orgID: "org-1", userID: "alice"}] = resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_OWNER
+		saRepo := newFakeServiceAccountRepo()
+		userClient := newFakeIdentityUserClient()
 		authzRepo := &failingAuthzRepo{err: fgaErr}
-		uc, err := biz.NewMembershipUsecase(memberRepo, orgRepo, projRepo, authzRepo, authorizer)
+		uc, err := biz.NewMembershipUsecase(memberRepo, orgRepo, projRepo, saRepo, userClient, authzRepo, authorizer)
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -167,7 +173,7 @@ func TestMembershipCompensationRollbacks(t *testing.T) {
 
 	t.Run("AddOrganizationMember rolls back DB insert", func(t *testing.T) {
 		uc, memberRepo, _ := newMembershipHarness(t)
-		_, err := uc.AddOrganizationMember(ctx, alice, resourcemanagerv1.NewOrganizationName("org-1"), "bob", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER)
+		_, err := uc.AddOrganizationMember(ctx, alice, resourcemanagerv1.NewOrganizationName("org-1"), "bob", "", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER)
 		if !errors.Is(err, biz.ErrDownstreamUnavailable) {
 			t.Fatalf("AddOrganizationMember() err = %v, want ErrDownstreamUnavailable", err)
 		}
@@ -276,4 +282,129 @@ func TestMembershipCompensationRollbacks(t *testing.T) {
 			t.Fatalf("bob project roles after rollback = %v, want [EDITOR]", got)
 		}
 	})
+}
+
+func TestMembershipEmailLookupAndDisplayEnrichment(t *testing.T) {
+	ctx := t.Context()
+	authorizer := newAllowAllAuthorizer(t)
+	alice := security.Actor{Type: security.ActorTypeHuman, ID: "alice"}
+
+	orgRepo := newFakeOrgRepo()
+	orgRepo.orgs["org-1"] = &resourcemanagerv1.Organization{
+		Name:           resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		OrganizationId: "org-1",
+		Kind:           resourcemanagerv1.OrganizationKind_ORGANIZATION_KIND_TEAM,
+		State:          resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE,
+	}
+	projRepo := newFakeProjectRepo()
+	projRepo.projects["proj-1"] = &resourcemanagerv1.Project{
+		Name:      resourcemanagerv1.NewProjectName("proj-1").MustFormat(),
+		ProjectId: "proj-1",
+		Parent:    resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		State:     resourcemanagerv1.ProjectState_PROJECT_STATE_ACTIVE,
+	}
+	memberRepo := newFakeMembershipRepo()
+	memberRepo.orgMembers[orgMemberKey{orgID: "org-1", userID: "alice"}] = resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_OWNER
+
+	saRepo := newFakeServiceAccountRepo()
+	saRepo.accounts["01938sa01"] = &resourcemanagerv1.ServiceAccount{
+		Name:             resourcemanagerv1.NewServiceAccountName("proj-1", "01938sa01").MustFormat(),
+		ServiceAccountId: "01938sa01",
+		Parent:           resourcemanagerv1.NewProjectName("proj-1").MustFormat(),
+		AccountId:        "ci-deployer",
+		DisplayName:      proto.String("CI Deployer"),
+		State:            resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_ACTIVE,
+	}
+
+	userClient := newFakeIdentityUserClient()
+	userClient.users["alice"] = &identityv1.User{
+		UserId: "alice",
+		Email:  proto.String("alice@plateau.dev"),
+		Status: identityv1.UserStatus_USER_STATUS_ACTIVE,
+		Profile: &identityv1.UserProfile{
+			Name:    proto.String("Alice Chen"),
+			Picture: proto.String("https://cdn.plateau.dev/alice.png"),
+		},
+	}
+	userClient.users["bob"] = &identityv1.User{
+		UserId: "bob",
+		Email:  proto.String("bob@plateau.dev"),
+		Status: identityv1.UserStatus_USER_STATUS_ACTIVE,
+		Profile: &identityv1.UserProfile{
+			Nickname: proto.String("Bobby"),
+		},
+	}
+	userClient.users["pending"] = &identityv1.User{
+		UserId: "pending",
+		Email:  proto.String("pending@plateau.dev"),
+		Status: identityv1.UserStatus_USER_STATUS_PENDING_EMAIL_VERIFICATION,
+	}
+	userClient.users["deleted"] = &identityv1.User{
+		UserId:     "deleted",
+		Email:      proto.String("deleted@plateau.dev"),
+		Status:     identityv1.UserStatus_USER_STATUS_ACTIVE,
+		DeleteTime: timestamppb.Now(),
+	}
+
+	uc, err := biz.NewMembershipUsecase(memberRepo, orgRepo, projRepo, saRepo, userClient, &failingAuthzRepo{}, authorizer)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	// 1. Add by exact normalized email resolves active user and populates display fields.
+	added, err := uc.AddOrganizationMember(
+		ctx,
+		alice,
+		resourcemanagerv1.NewOrganizationName("org-1"),
+		"",
+		"  BOB@Plateau.Dev ",
+		resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_ADMIN,
+	)
+	if err != nil {
+		t.Fatalf("AddOrganizationMember(email) err = %v", err)
+	}
+	if added.GetUserId() != "bob" || added.GetEmail() != "bob@plateau.dev" || added.GetDisplayName() != "Bobby" {
+		t.Fatalf("added org member = %+v", added)
+	}
+
+	// 2. Unknown, pending, deleted, empty, or conflicting user_id+email are rejected properly.
+	for _, mail := range []string{"nobody@plateau.dev", "pending@plateau.dev", "deleted@plateau.dev"} {
+		if _, err := uc.AddOrganizationMember(ctx, alice, resourcemanagerv1.NewOrganizationName("org-1"), "", mail, resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER); !errors.Is(err, biz.ErrUserNotFound) {
+			t.Fatalf("AddOrganizationMember(%q) err = %v, want ErrUserNotFound", mail, err)
+		}
+	}
+	if _, err := uc.AddOrganizationMember(ctx, alice, resourcemanagerv1.NewOrganizationName("org-1"), "", "", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER); !errors.Is(err, biz.ErrInvalidArgument) {
+		t.Fatalf("AddOrganizationMember(empty) err = %v, want ErrInvalidArgument", err)
+	}
+	if _, err := uc.AddOrganizationMember(ctx, alice, resourcemanagerv1.NewOrganizationName("org-1"), "alice", "bob@plateau.dev", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER); !errors.Is(err, biz.ErrInvalidArgument) {
+		t.Fatalf("AddOrganizationMember(mismatch) err = %v, want ErrInvalidArgument", err)
+	}
+
+	// 3. Project members enrich both human users and service accounts.
+	_, err = uc.AddProjectMember(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN, "bob", []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR})
+	if err != nil {
+		t.Fatalf("AddProjectMember(human) err = %v", err)
+	}
+	saMember, err := uc.AddProjectMember(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT, "01938sa01", []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER})
+	if err != nil {
+		t.Fatalf("AddProjectMember(sa) err = %v", err)
+	}
+	if saMember.GetServiceAccountId() != "ci-deployer" || saMember.GetDisplayName() != "CI Deployer" {
+		t.Fatalf("saMember display = %+v", saMember)
+	}
+
+	projList, err := uc.ListProjectMembers(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), corecrud.ListQuery{})
+	if err != nil || len(projList.Items()) != 2 {
+		t.Fatalf("ListProjectMembers() = (%d, %v)", len(projList.Items()), err)
+	}
+
+	// 4. Read-path graceful degradation when Identity is temporarily unreachable.
+	userClient.listErr = errors.New("identity unreachable")
+	orgList, err := uc.ListOrganizationMembers(ctx, alice, resourcemanagerv1.NewOrganizationName("org-1"), corecrud.ListQuery{})
+	if err != nil || len(orgList.Items()) != 2 {
+		t.Fatalf("ListOrganizationMembers() degraded = (%d, %v), want 2 items without error", len(orgList.Items()), err)
+	}
+	if _, err := uc.AddOrganizationMember(ctx, alice, resourcemanagerv1.NewOrganizationName("org-1"), "", "bob@plateau.dev", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER); !errors.Is(err, biz.ErrDownstreamUnavailable) {
+		t.Fatalf("AddOrganizationMember(email) during outage err = %v, want ErrDownstreamUnavailable", err)
+	}
 }

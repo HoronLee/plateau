@@ -166,3 +166,15 @@ func IsMembershipErrorReasonCrossOrganizationServiceAccount(err error) bool {
 func ErrorMembershipErrorReasonCrossOrganizationServiceAccount(format string, args ...any) *errors.Error {
 	return errors.New(409, MembershipErrorReason_MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT.String(), fmt.Sprintf(format, args...))
 }
+
+func IsMembershipErrorReasonUserNotFound(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == MembershipErrorReason_MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND.String() && e.Code == 404
+}
+
+func ErrorMembershipErrorReasonUserNotFound(format string, args ...any) *errors.Error {
+	return errors.New(404, MembershipErrorReason_MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND.String(), fmt.Sprintf(format, args...))
+}

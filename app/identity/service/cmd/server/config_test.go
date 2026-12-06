@@ -143,8 +143,8 @@ func TestConfigScan(t *testing.T) {
 		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://api.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {
 			t.Fatalf("unexpected OIDC allowed_resources / cimd_enabled: %+v", oidcCfg)
 		}
-		if len(oidcCfg.GetClients()) != 3 {
-			t.Fatalf("expected 3 static OIDC clients, got %d", len(oidcCfg.GetClients()))
+		if len(oidcCfg.GetClients()) != 4 {
+			t.Fatalf("expected 4 static OIDC clients, got %d", len(oidcCfg.GetClients()))
 		}
 		adminClient := oidcCfg.GetClients()[0]
 		if adminClient.GetClientId() != "admin" ||
@@ -156,14 +156,24 @@ func TestConfigScan(t *testing.T) {
 			!slices.Equal(adminClient.GetAudiences(), []string{"identity", "audit", "https://api.plateau.localhost"}) {
 			t.Fatalf("unexpected admin OIDC client config: %+v", adminClient)
 		}
-		rmClient := oidcCfg.GetClients()[1]
+		consoleClient := oidcCfg.GetClients()[1]
+		if consoleClient.GetClientId() != "console" ||
+			!consoleClient.GetTrusted() ||
+			!slices.Equal(consoleClient.GetRedirectUris(), []string{"https://console.plateau.localhost/oauth2/callback"}) ||
+			!slices.Equal(consoleClient.GetPostLogoutRedirectUris(), []string{"https://console.plateau.localhost/", "https://console.plateau.localhost"}) ||
+			!slices.Equal(consoleClient.GetAllowedScopes(), []string{"openid", "profile", "email", "offline_access"}) ||
+			!slices.Equal(consoleClient.GetAllowedGrantTypes(), []string{"authorization_code", "refresh_token"}) ||
+			!slices.Equal(consoleClient.GetAudiences(), []string{"https://api.plateau.localhost"}) {
+			t.Fatalf("unexpected console OIDC client config: %+v", consoleClient)
+		}
+		rmClient := oidcCfg.GetClients()[2]
 		if rmClient.GetClientId() != "resourcemanager" ||
 			!rmClient.GetTrusted() ||
 			!slices.Equal(rmClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
 			!slices.Equal(rmClient.GetAudiences(), []string{"identity"}) {
 			t.Fatalf("unexpected resourcemanager OIDC client config: %+v", rmClient)
 		}
-		blogClient := oidcCfg.GetClients()[2]
+		blogClient := oidcCfg.GetClients()[3]
 		if blogClient.GetClientId() != "blog" ||
 			!blogClient.GetTrusted() ||
 			!slices.Equal(blogClient.GetRedirectUris(), []string{"https://blog.plateau.localhost/v1/blog/auth/callback"}) {

@@ -169,7 +169,15 @@ func wireApp(runtime *bootstrap.Runtime, jwtAuthnConfig *jwtv1.JwtAuthnConfig, o
 		cleanup()
 		return nil, nil, err
 	}
-	membershipUsecase, err := biz.NewMembershipUsecase(membershipRepo, organizationRepo, projectRepo, authzRepo, authorizer)
+	userServiceClient, err := data.NewIdentityUserClient(dialer)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	membershipUsecase, err := biz.NewMembershipUsecase(membershipRepo, organizationRepo, projectRepo, serviceAccountRepo, userServiceClient, authzRepo, authorizer)
 	if err != nil {
 		cleanup4()
 		cleanup3()

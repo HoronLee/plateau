@@ -33,6 +33,7 @@ var serviceAccountAccountIDRe = regexp.MustCompile(`^[a-z]([a-z0-9-]{0,61}[a-z0-
 type ServiceAccountRepo interface {
 	Create(ctx context.Context, orgID, projectID string, sa *resourcemanagerv1.ServiceAccount) (*resourcemanagerv1.ServiceAccount, error)
 	Get(ctx context.Context, projectID, saID string) (*resourcemanagerv1.ServiceAccount, error)
+	ListByIDs(ctx context.Context, saIDs []string) ([]*resourcemanagerv1.ServiceAccount, error)
 	ListByProject(ctx context.Context, projectID string, query corecrud.ListQuery) (corecrud.ListResult[*resourcemanagerv1.ServiceAccount], error)
 	ListActiveByProject(ctx context.Context, projectID string) ([]*resourcemanagerv1.ServiceAccount, error)
 	Update(ctx context.Context, projectID, saID string, prepared corecrud.PreparedUpdate[*resourcemanagerv1.ServiceAccount], newEtag string) (*resourcemanagerv1.ServiceAccount, error)

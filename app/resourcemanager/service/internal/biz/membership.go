@@ -1,19 +1,24 @@
 package biz
 
 import (
+	"cmp"
 	"context"
 	"errors"
 	"fmt"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode"
 
 	crudv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
 	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
 	corecrud "github.com/Servora-Kit/plateau/crud"
 	"github.com/Servora-Kit/plateau/security"
 	"github.com/Servora-Kit/plateau/security/authz/openfga"
 )
+
+const userLookupBatchSize = 50
 
 // RemovedProjectBinding records a direct human project membership deleted when removing an organization member,
 // enabling compensation rollback if downstream OpenFGA synchronization fails.
@@ -37,13 +42,15 @@ type MembershipRepo interface {
 	RemoveProjectMember(ctx context.Context, projectID string, actorType resourcemanagerv1.MemberActorType, actorID string) (previousRoles []resourcemanagerv1.ProjectRole, err error)
 }
 
-// MembershipUsecase enforces organization/project membership invariants and OpenFGA tuple synchronization.
+// MembershipUsecase enforces organization/project membership invariants, OpenFGA tuple synchronization, and member display enrichment.
 type MembershipUsecase struct {
-	members    MembershipRepo
-	orgs       OrganizationRepo
-	projects   ProjectRepo
-	authz      AuthzRepo
-	authorizer *openfga.Authorizer
+	members         MembershipRepo
+	orgs            OrganizationRepo
+	projects        ProjectRepo
+	serviceAccounts ServiceAccountRepo
+	identityUsers   identityv1.UserServiceClient
+	authz           AuthzRepo
+	authorizer      *openfga.Authorizer
 }
 
 // NewMembershipUsecase constructs MembershipUsecase.
@@ -51,18 +58,22 @@ func NewMembershipUsecase(
 	members MembershipRepo,
 	orgs OrganizationRepo,
 	projects ProjectRepo,
+	serviceAccounts ServiceAccountRepo,
+	identityUsers identityv1.UserServiceClient,
 	authz AuthzRepo,
 	authorizer *openfga.Authorizer,
 ) (*MembershipUsecase, error) {
-	if members == nil || orgs == nil || projects == nil || authz == nil || authorizer == nil {
+	if members == nil || orgs == nil || projects == nil || serviceAccounts == nil || identityUsers == nil || authz == nil || authorizer == nil {
 		return nil, fmt.Errorf("resourcemanager membership usecase: required dependencies are nil")
 	}
 	return &MembershipUsecase{
-		members:    members,
-		orgs:       orgs,
-		projects:   projects,
-		authz:      authz,
-		authorizer: authorizer,
+		members:         members,
+		orgs:            orgs,
+		projects:        projects,
+		serviceAccounts: serviceAccounts,
+		identityUsers:   identityUsers,
+		authz:           authz,
+		authorizer:      authorizer,
 	}, nil
 }
 
@@ -86,15 +97,21 @@ func (uc *MembershipUsecase) ListOrganizationMembers(
 		}
 		return corecrud.ListResult[*resourcemanagerv1.OrganizationMember]{}, err
 	}
-	return uc.members.ListOrganizationMembers(ctx, orgName.Organization, query)
+	res, err := uc.members.ListOrganizationMembers(ctx, orgName.Organization, query)
+	if err != nil {
+		return corecrud.ListResult[*resourcemanagerv1.OrganizationMember]{}, err
+	}
+	uc.enrichOrganizationMembers(ctx, res.Items())
+	return res, nil
 }
 
-// AddOrganizationMember adds a user to an active team organization.
+// AddOrganizationMember adds a user (identified by user_id or exact email) to an active team organization.
 func (uc *MembershipUsecase) AddOrganizationMember(
 	ctx context.Context,
 	actor security.Actor,
 	orgName resourcemanagerv1.OrganizationName,
 	userID string,
+	rawEmail string,
 	role resourcemanagerv1.OrganizationRole,
 ) (*resourcemanagerv1.OrganizationMember, error) {
 	if err := authorizeActor(
@@ -103,10 +120,6 @@ func (uc *MembershipUsecase) AddOrganizationMember(
 		"",
 	); err != nil {
 		return nil, err
-	}
-	userID = strings.TrimSpace(userID)
-	if !validActorIdentifier(userID) {
-		return nil, fmt.Errorf("%w: user_id is invalid", ErrInvalidArgument)
 	}
 	if _, err := OrgRoleToStorage(role); err != nil {
 		return nil, err
@@ -119,6 +132,33 @@ func (uc *MembershipUsecase) AddOrganizationMember(
 			return nil, err
 		}
 	}
+
+	userID = strings.TrimSpace(userID)
+	trimmedEmail := strings.TrimSpace(rawEmail)
+	if userID == "" && trimmedEmail == "" {
+		return nil, fmt.Errorf("%w: either user_id or email is required", ErrInvalidArgument)
+	}
+
+	var matchedUser *identityv1.User
+	if trimmedEmail != "" {
+		canonicalEmail := security.NormalizeEmail(trimmedEmail)
+		if canonicalEmail == "" || !strings.Contains(canonicalEmail, "@") {
+			return nil, fmt.Errorf("%w: email is invalid", ErrInvalidArgument)
+		}
+		resolved, err := uc.lookupActiveUserByEmail(ctx, canonicalEmail)
+		if err != nil {
+			return nil, err
+		}
+		if userID != "" && userID != resolved.GetUserId() {
+			return nil, fmt.Errorf("%w: user_id and email do not refer to the same user", ErrInvalidArgument)
+		}
+		userID = resolved.GetUserId()
+		matchedUser = resolved
+	}
+	if !validActorIdentifier(userID) {
+		return nil, fmt.Errorf("%w: user_id is invalid", ErrInvalidArgument)
+	}
+
 	member, err := uc.members.AddOrganizationMember(ctx, orgName.Organization, userID, role)
 	if err != nil {
 		return nil, err
@@ -126,6 +166,11 @@ func (uc *MembershipUsecase) AddOrganizationMember(
 	if syncErr := uc.authz.SetOrganizationRole(ctx, orgName.Organization, userID, role); syncErr != nil {
 		_, _, _ = uc.members.RemoveOrganizationMember(context.WithoutCancel(ctx), orgName.Organization, userID)
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
+	}
+	if matchedUser != nil {
+		member.Email, member.DisplayName, member.AvatarUri = userDisplayFields(matchedUser)
+	} else {
+		uc.enrichOrganizationMembers(ctx, []*resourcemanagerv1.OrganizationMember{member})
 	}
 	return member, nil
 }
@@ -168,6 +213,7 @@ func (uc *MembershipUsecase) UpdateOrganizationMember(
 		_, _, _ = uc.members.UpdateOrganizationMemberRole(context.WithoutCancel(ctx), name.Organization, name.User, prevRole)
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
+	uc.enrichOrganizationMembers(ctx, []*resourcemanagerv1.OrganizationMember{updated})
 	return updated, nil
 }
 
@@ -234,7 +280,12 @@ func (uc *MembershipUsecase) ListProjectMembers(
 	if err := ensureVisibleProject(ctx, uc.projects, uc.authorizer, actor, projName.Project); err != nil {
 		return corecrud.ListResult[*resourcemanagerv1.ProjectMember]{}, err
 	}
-	return uc.members.ListProjectMembers(ctx, projName.Project, query)
+	res, err := uc.members.ListProjectMembers(ctx, projName.Project, query)
+	if err != nil {
+		return corecrud.ListResult[*resourcemanagerv1.ProjectMember]{}, err
+	}
+	uc.enrichProjectMembers(ctx, res.Items())
+	return res, nil
 }
 
 // AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
@@ -273,6 +324,7 @@ func (uc *MembershipUsecase) AddProjectMember(
 		_, _ = uc.members.RemoveProjectMember(context.WithoutCancel(ctx), projName.Project, actorType, actorID)
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
+	uc.enrichProjectMembers(ctx, []*resourcemanagerv1.ProjectMember{member})
 	return member, nil
 }
 
@@ -307,6 +359,7 @@ func (uc *MembershipUsecase) UpdateProjectMember(
 		_, _, _ = uc.members.UpdateProjectMemberRoles(context.WithoutCancel(ctx), name.Project, actorType, actorID, prevRoles)
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
 	}
+	uc.enrichProjectMembers(ctx, []*resourcemanagerv1.ProjectMember{updated})
 	return updated, nil
 }
 
@@ -383,6 +436,132 @@ func (uc *MembershipUsecase) requireOrganizationOwner(ctx context.Context, actor
 		return ErrOwnerRoleRestricted
 	}
 	return nil
+}
+
+func (uc *MembershipUsecase) lookupActiveUserByEmail(ctx context.Context, canonicalEmail string) (*identityv1.User, error) {
+	resp, err := uc.identityUsers.ListUsers(ctx, &identityv1.ListUsersRequest{
+		PageSize: 2,
+		Filter:   "email = " + strconv.Quote(canonicalEmail),
+	})
+	if err != nil {
+		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
+	}
+	for _, u := range resp.GetUsers() {
+		if security.NormalizeEmail(u.GetEmail()) == canonicalEmail &&
+			u.GetStatus() == identityv1.UserStatus_USER_STATUS_ACTIVE &&
+			u.GetDeleteTime() == nil {
+			return u, nil
+		}
+	}
+	return nil, ErrUserNotFound
+}
+
+func (uc *MembershipUsecase) enrichOrganizationMembers(ctx context.Context, items []*resourcemanagerv1.OrganizationMember) {
+	if len(items) == 0 {
+		return
+	}
+	userIDs := make([]string, 0, len(items))
+	for _, m := range items {
+		if id := strings.TrimSpace(m.GetUserId()); id != "" {
+			userIDs = append(userIDs, id)
+		}
+	}
+	usersByID := uc.resolveUsersByIDs(ctx, userIDs)
+	for _, m := range items {
+		if u, ok := usersByID[m.GetUserId()]; ok {
+			m.Email, m.DisplayName, m.AvatarUri = userDisplayFields(u)
+		}
+	}
+}
+
+func (uc *MembershipUsecase) enrichProjectMembers(ctx context.Context, items []*resourcemanagerv1.ProjectMember) {
+	if len(items) == 0 {
+		return
+	}
+	var (
+		userIDs []string
+		saIDs   []string
+	)
+	for _, m := range items {
+		id := strings.TrimSpace(m.GetActorId())
+		if id == "" {
+			continue
+		}
+		switch m.GetActorType() {
+		case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN:
+			userIDs = append(userIDs, id)
+		case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT:
+			saIDs = append(saIDs, id)
+		}
+	}
+	usersByID := uc.resolveUsersByIDs(ctx, userIDs)
+
+	var saByID map[string]*resourcemanagerv1.ServiceAccount
+	if len(saIDs) > 0 {
+		slices.Sort(saIDs)
+		saIDs = slices.Compact(saIDs)
+		if accounts, err := uc.serviceAccounts.ListByIDs(ctx, saIDs); err == nil {
+			saByID = make(map[string]*resourcemanagerv1.ServiceAccount, len(accounts))
+			for _, sa := range accounts {
+				saByID[sa.GetServiceAccountId()] = sa
+			}
+		}
+	}
+
+	for _, m := range items {
+		switch m.GetActorType() {
+		case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN:
+			if u, ok := usersByID[m.GetActorId()]; ok {
+				m.Email, m.DisplayName, m.AvatarUri = userDisplayFields(u)
+			}
+		case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT:
+			if sa, ok := saByID[m.GetActorId()]; ok {
+				m.ServiceAccountId = sa.GetAccountId()
+				m.DisplayName = strings.TrimSpace(sa.GetDisplayName())
+			}
+		}
+	}
+}
+
+func (uc *MembershipUsecase) resolveUsersByIDs(ctx context.Context, rawIDs []string) map[string]*identityv1.User {
+	if len(rawIDs) == 0 {
+		return nil
+	}
+	ids := slices.Clone(rawIDs)
+	slices.Sort(ids)
+	ids = slices.Compact(ids)
+
+	resolved := make(map[string]*identityv1.User, len(ids))
+	for chunk := range slices.Chunk(ids, userLookupBatchSize) {
+		clauses := make([]string, len(chunk))
+		for i, id := range chunk {
+			clauses[i] = "user_id = " + strconv.Quote(id)
+		}
+		resp, err := uc.identityUsers.ListUsers(ctx, &identityv1.ListUsersRequest{
+			PageSize:    int32(len(chunk)),
+			Filter:      strings.Join(clauses, " OR "),
+			ShowDeleted: true,
+		})
+		if err != nil {
+			continue
+		}
+		for _, u := range resp.GetUsers() {
+			resolved[u.GetUserId()] = u
+		}
+	}
+	return resolved
+}
+
+func userDisplayFields(u *identityv1.User) (email, displayName, avatarURI string) {
+	email = strings.TrimSpace(u.GetEmail())
+	profile := u.GetProfile()
+	displayName = cmp.Or(
+		strings.TrimSpace(profile.GetName()),
+		strings.TrimSpace(profile.GetNickname()),
+		strings.TrimSpace(profile.GetPreferredUsername()),
+	)
+	avatarURI = strings.TrimSpace(profile.GetPicture())
+	return email, displayName, avatarURI
 }
 
 func validActorIdentifier(id string) bool {

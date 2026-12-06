@@ -128,6 +128,19 @@ func (r *serviceAccountRepo) Get(ctx context.Context, projectID, saID string) (*
 	return r.mapper.TryToDTO(po)
 }
 
+func (r *serviceAccountRepo) ListByIDs(ctx context.Context, saIDs []string) ([]*resourcemanagerv1.ServiceAccount, error) {
+	if len(saIDs) == 0 {
+		return nil, nil
+	}
+	pos, err := r.ent.ServiceAccount.Query().
+		Where(serviceaccount.IDIn(saIDs...)).
+		All(ctx)
+	if err != nil {
+		return nil, translateEntError(err)
+	}
+	return r.mapper.TryToDTOs(pos)
+}
+
 func (r *serviceAccountRepo) ListByProject(
 	ctx context.Context,
 	projectID string,
