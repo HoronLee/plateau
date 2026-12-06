@@ -67,15 +67,15 @@
   - [x] `identity` 初始管理员密码切换为 K8s `Secret` 声明式注入并消除明文日志
 
 ### 阶段二：PCP 控制面公共支撑与控制台启动（进行中）
-- **任务 2.1：项目级机器身份与单一控制面网关对齐**（已完成待归档：`12-05-service-account-and-cloud-api-gateway`）
+- **任务 2.1：项目级机器身份与单一控制面网关对齐**（已归档：`12-05-service-account-and-cloud-api-gateway`）
   - [x] 共享认证层新增 `ActorTypeServiceAccount` 与 `TenantClaims`（接纳 `human` + `service_account`，拒绝内部 `service`）
   - [x] `identity` 扩展机器账号凭据管理与 `actor_type="service_account"` 短期 JWT 签发/吊销
   - [x] `resourcemanager` 落地项目下属 `ServiceAccount` 生命周期、多密钥轮换与同组织内跨项目角色授权（OpenFGA `service_account`）
   - [x] 网关下线 `rm.plateau.*`，一步到位切换至 `api.<domain>`、单条 `cloud-api-jwt-policy` 与按服务子路径隔离的 `/docs/*`
-- **任务 2.2：`Plateau Cloud Console` 初版搭建**
-  - [ ] 初始化 `app/console/web` 前端工程与网关 `console-oidc-policy`（同源转发 `/v1/*` 消除跨域预检）
-  - [ ] 实现顶栏 `Organization / Project` 上下文切换器、个人/团队组织初始化与项目管理视图
-  - [ ] 实现项目 IAM 成员授权面板与 `ServiceAccount` 创建、启停及一次性密钥轮换界面
+- **任务 2.2：`Plateau Cloud Console` 初版搭建**（进行中：`12-06-plateau-cloud-console`）
+  - [x] 初始化 `app/console/web` 前端工程与网关 `console-oidc-policy`（同源转发 `/v1/*` 消除跨域预检）
+  - [x] 实现顶栏 `Organization / Project` 上下文切换器、个人/团队组织初始化与项目管理视图
+  - [x] 实现项目 IAM 成员授权面板与 `ServiceAccount` 创建、启停及一次性密钥轮换界面
 - **任务 2.3：平台共享异步长任务库（AIP-151 `lro/`）**
   - [ ] 封装根级共享包 `lro/`（PostgreSQL `operations` Ent Mixin + `google.protobuf.Any` 元数据/结果编解码）
   - [ ] 集成 `riverqueue/river` 本地事务原子入队与标准 `Operations` 查询/取消/等待处理器
