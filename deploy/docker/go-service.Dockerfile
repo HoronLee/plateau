@@ -1,7 +1,7 @@
 # syntax=docker/dockerfile:1
 
 ARG GO_VERSION=1.27.4
-ARG ALPINE_VERSION=3.24.4
+ARG ALPINE_VERSION=3.25.0
 
 # ------------------------------------------------------------------------------
 # Stage 1: 在构建机原生架构交叉编译（零 QEMU 模拟开销）
