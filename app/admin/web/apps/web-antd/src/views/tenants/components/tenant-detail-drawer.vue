@@ -164,7 +164,7 @@ const ownerSummary = computed(() =>
 );
 
 const PROJECT_TABLE_COLUMNS = [
-  { dataIndex: 'displayName', key: 'project', title: '项目名称 / Slug' },
+  { dataIndex: 'displayName', key: 'project', title: '项目' },
   { dataIndex: 'state', key: 'state', title: '状态', width: 100 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 165 },
   { align: 'right' as const, key: 'actions', title: '操作', width: 150 },
@@ -184,16 +184,16 @@ const PROJECT_MEMBER_TABLE_COLUMNS = [
 
 const ORG_ROLE_OPTIONS = [
   { label: '全部角色', value: '' },
-  { label: '所有者（Owner）', value: 'ORGANIZATION_ROLE_OWNER' },
-  { label: '管理员（Admin）', value: 'ORGANIZATION_ROLE_ADMIN' },
-  { label: '成员（Member）', value: 'ORGANIZATION_ROLE_MEMBER' },
+  { label: '所有者', value: 'ORGANIZATION_ROLE_OWNER' },
+  { label: '管理员', value: 'ORGANIZATION_ROLE_ADMIN' },
+  { label: '成员', value: 'ORGANIZATION_ROLE_MEMBER' },
 ];
 
 const PROJECT_ROLE_OPTIONS = [
   { label: '全部角色', value: '' },
-  { label: '项目管理员（Admin）', value: 'PROJECT_ROLE_ADMIN' },
-  { label: '编辑者（Editor）', value: 'PROJECT_ROLE_EDITOR' },
-  { label: '只读成员（Viewer）', value: 'PROJECT_ROLE_VIEWER' },
+  { label: '项目管理员', value: 'PROJECT_ROLE_ADMIN' },
+  { label: '编辑者', value: 'PROJECT_ROLE_EDITOR' },
+  { label: '只读成员', value: 'PROJECT_ROLE_VIEWER' },
 ];
 
 function handleUnauthenticatedRedirect(msg: string) {
@@ -617,7 +617,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
     await fetchOrganizationDetail(payload.resourceName);
     drawerApi.setState({
       showConfirmButton: false,
-      title: isDeleted.value ? '已删除组织详情（只读）' : '租户组织详情与巡检',
+      title: isDeleted.value ? '已删除组织详情' : '租户组织详情与巡检',
     });
   },
   showConfirmButton: false,
@@ -721,7 +721,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
             <Descriptions.Item label="显示名称">
               {{ detailOrg.displayName || '—' }}
             </Descriptions.Item>
-            <Descriptions.Item label="标识（Slug）">
+            <Descriptions.Item label="别名 ID">
               <span class="font-mono text-xs">{{ detailOrg.slug || '—' }}</span>
             </Descriptions.Item>
             <Descriptions.Item label="组织简介">
@@ -792,7 +792,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                 </div>
               </template>
               <span v-else class="text-muted-foreground text-xs">
-                团队组织无单一归属者（请在「组织成员」Tab 查看 Owner）
+                团队组织无单一归属者，请在「组织成员」标签页查看所有者
               </span>
             </Descriptions.Item>
             <Descriptions.Item label="ETag">
@@ -922,8 +922,8 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
 
             <div class="flex items-center justify-between text-xs">
               <span class="text-muted-foreground">
-                第 {{ projectsCursor.currentPageIndex + 1 }} 页（本页
-                {{ projects.length }} 条）
+                第 {{ projectsCursor.currentPageIndex + 1 }} 页 · 本页
+                {{ projects.length }} 条
               </span>
               <Space size="small">
                 <Button
@@ -1005,7 +1005,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                 >
                   <template #emptyText>
                     <Empty
-                      description="暂无项目直属成员（组织管理员默认继承项目权限）"
+                      description="暂无项目直属成员，组织管理员默认继承项目权限"
                     />
                   </template>
                   <template #bodyCell="{ column, record }">
@@ -1133,8 +1133,8 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
 
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-muted-foreground">
-                    第 {{ projectMembersCursor.currentPageIndex + 1 }} 页（本页
-                    {{ projectMembers.length }} 条）
+                    第 {{ projectMembersCursor.currentPageIndex + 1 }} 页 · 本页
+                    {{ projectMembers.length }} 条
                   </span>
                   <Space size="small">
                     <Button
@@ -1292,8 +1292,8 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
 
             <div class="flex items-center justify-between text-xs">
               <span class="text-muted-foreground">
-                第 {{ orgMembersCursor.currentPageIndex + 1 }} 页（本页
-                {{ orgMembers.length }} 条）
+                第 {{ orgMembersCursor.currentPageIndex + 1 }} 页 · 本页
+                {{ orgMembers.length }} 条
               </span>
               <Space size="small">
                 <Button

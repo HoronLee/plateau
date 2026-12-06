@@ -327,7 +327,7 @@ async function handleDisableProvider(row: IdentityProvider) {
       etag: row.etag ?? '',
       name,
     });
-    message.success('身份提供商已停用，新登录入口已隐藏（既有绑定保持不变）');
+    message.success('身份提供商已停用，新登录入口已隐藏，既有绑定保持不变');
     await reloadKeepingCurrentCursor();
   } catch (error) {
     const resolved = resolveAdminApiError(error, 'update');

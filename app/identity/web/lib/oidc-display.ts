@@ -15,7 +15,7 @@ const standardScopeMap: Record<
   },
   profile: {
     title: "公开个人资料",
-    description: "读取您的公开个人资料（姓名、昵称、头像、语言）",
+    description: "读取您的姓名、昵称、头像与语言设置",
   },
   email: {
     title: "电子邮箱地址",

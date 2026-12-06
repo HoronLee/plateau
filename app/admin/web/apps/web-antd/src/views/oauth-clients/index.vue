@@ -592,7 +592,7 @@ watch(
               <template v-if="canManageClients">
                 <Tooltip
                   v-if="isStaticOAuthClient(row)"
-                  title="该客户端由 Identity 静态配置文件（oidc.yaml）引导托管，不支持在线编辑"
+                  title="该客户端由静态配置文件 oidc.yaml 托管，不支持在线编辑"
                 >
                   <Button disabled size="small" type="link">编辑</Button>
                 </Tooltip>
@@ -608,7 +608,7 @@ watch(
 
                 <Tooltip
                   v-if="isStaticOAuthClient(row)"
-                  title="该客户端由 Identity 静态配置文件（oidc.yaml）引导托管，不支持在线启停"
+                  title="该客户端由静态配置文件 oidc.yaml 托管，不支持在线启停"
                 >
                   <Button disabled size="small" type="link">禁用</Button>
                 </Tooltip>
@@ -642,7 +642,7 @@ watch(
 
                 <Tooltip
                   v-if="isStaticOAuthClient(row)"
-                  title="该客户端由 Identity 静态配置文件（oidc.yaml）引导托管，不支持在线删除"
+                  title="该客户端由静态配置文件 oidc.yaml 托管，不支持在线删除"
                 >
                   <Button danger disabled size="small" type="link">删除</Button>
                 </Tooltip>

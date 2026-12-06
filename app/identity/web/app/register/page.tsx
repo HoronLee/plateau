@@ -249,8 +249,9 @@ export default function RegisterPage() {
           required
         />
         <TextField
-          label="姓名（选填）"
+          label="姓名"
           name="name"
+          placeholder="选填"
           autoComplete="name"
           value={name}
           disabled={isBusy}

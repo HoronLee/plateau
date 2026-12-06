@@ -285,14 +285,14 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
           <div class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              自定义 Client ID（选填）
+              Client ID
             </label>
             <Input
               v-model:value="form.oauthClientId"
               allow-clear
               class="font-mono"
               :maxlength="63"
-              placeholder="留空自动生成 cli_...，创建后不可修改"
+              placeholder="选填，留空自动生成 cli_...，创建后不可修改"
               :status="errors.oauthClientId ? 'error' : undefined"
               @change="clearFieldError('oauthClientId')"
             />
@@ -300,8 +300,8 @@ const [Drawer, drawerApi] = useVbenDrawer({
               {{ errors.oauthClientId }}
             </p>
             <p v-else class="text-muted-foreground m-0 text-xs">
-              支持小写字母、数字与连字符（如
-              <code class="font-mono">blog-web</code>），创建后永久不可变。
+              支持小写字母、数字与连字符，如
+              <code class="font-mono">blog-web</code>，创建后固定不变。
             </p>
           </div>
         </div>
@@ -309,13 +309,13 @@ const [Drawer, drawerApi] = useVbenDrawer({
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              应用图标 URL（选填）
+              应用图标 URL
             </label>
             <Input
               v-model:value="form.logoUri"
               allow-clear
               :maxlength="512"
-              placeholder="https://example.com/logo.png"
+              placeholder="选填，https://example.com/logo.png"
               :status="errors.logoUri ? 'error' : undefined"
               @change="clearFieldError('logoUri')"
             />
@@ -326,13 +326,13 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
           <div class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              备注说明（选填）
+              备注说明
             </label>
             <Input
               v-model:value="form.description"
               allow-clear
               :maxlength="256"
-              placeholder="简要说明该客户端的归属团队或用途"
+              placeholder="选填，简要说明该客户端的归属团队或用途"
             />
           </div>
         </div>
@@ -347,7 +347,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
         <div class="space-y-1.5">
           <label class="text-foreground block text-sm font-medium">
-            令牌端点认证方式（Token Endpoint Auth Method）
+            令牌端点认证方式
             <span class="text-red-500">*</span>
           </label>
           <Select
@@ -367,19 +367,19 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
         <div v-if="isConfidential" class="space-y-1.5">
           <label class="text-foreground block text-sm font-medium">
-            初始密钥备注名称（选填）
+            初始密钥备注
           </label>
           <Input
             v-model:value="form.initialSecretName"
             allow-clear
             :maxlength="64"
-            placeholder="例如：默认生产密钥（创建成功后将一次性返回明文密钥）"
+            placeholder="选填，例如默认生产密钥"
           />
         </div>
 
         <div class="space-y-2">
           <label class="text-foreground block text-sm font-medium">
-            允许的授权类型（Grant Types） <span class="text-red-500">*</span>
+            允许的授权类型 <span class="text-red-500">*</span>
           </label>
           <div class="flex flex-col gap-2">
             <Checkbox
@@ -403,7 +403,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
         <template v-if="hasAuthCode">
           <div class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              登录回调地址白名单（redirect_uris）
+              登录回调地址白名单
               <span class="text-red-500">*</span>
             </label>
             <Textarea
@@ -426,12 +426,12 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
           <div class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              登出跳回地址白名单（post_logout_redirect_uris，选填）
+              登出跳回地址白名单
             </label>
             <Textarea
               v-model:value="form.postLogoutRedirectUrisText"
               class="font-mono text-xs"
-              placeholder="每行填写一个允许在 OIDC /end_session 登出后跳回的地址"
+              placeholder="选填，每行填写一个允许在登出后跳回的地址"
               :rows="2"
               :status="errors.postLogoutRedirectUrisText ? 'error' : undefined"
               @change="clearFieldError('postLogoutRedirectUrisText')"
@@ -446,7 +446,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
           <div class="space-y-2">
             <label class="text-foreground block text-sm font-medium">
-              允许的权限范围（Allowed Scopes）
+              允许的权限范围
               <span class="text-red-500">*</span>
             </label>
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -480,7 +480,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
           >
             <div class="space-y-0.5">
               <div class="text-foreground text-sm font-medium">
-                第一方受信应用（免用户授权同意页）
+                第一方受信应用
               </div>
               <div class="text-muted-foreground text-xs">
                 开启后用户完成登录即直接签发授权码；关闭则按第三方应用向用户展示
@@ -493,7 +493,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
         <div v-if="hasClientCredentials" class="space-y-1.5">
           <label class="text-foreground block text-sm font-medium">
-            目标服务受众（Audiences） <span class="text-red-500">*</span>
+            目标服务受众 <span class="text-red-500">*</span>
           </label>
           <Textarea
             v-model:value="form.audiencesText"

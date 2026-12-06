@@ -212,7 +212,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
           1. 选择身份源协议模板
         </div>
         <p class="text-muted-foreground text-xs">
-          选择对应的身份提供商模板后，将自动预填推荐的权限范围（Scopes）与账号关联策略；创建后协议模板不可变更。
+          选择身份提供商模板后将自动预填推荐的权限范围与账号关联策略，创建后协议模板不可变更。
         </p>
 
         <div class="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
@@ -278,7 +278,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
           <div class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              自定义提供商标识 ID（选填）
+              提供商 ID
             </label>
             <Input
               v-model:value="form.identityProviderId"
@@ -296,9 +296,9 @@ const [Drawer, drawerApi] = useVbenDrawer({
               {{ errors.identityProviderId }}
             </p>
             <p v-else class="text-muted-foreground m-0 text-xs">
-              支持小写字母、数字与连字符（如
+              支持小写字母、数字与连字符，如
               <code class="font-mono">{{ activePreset.suggestedIdpId }}</code>
-              ），创建后永久不可变。
+              ，创建后固定不变。
             </p>
           </div>
         </div>
@@ -308,7 +308,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
         >
           <div class="flex flex-wrap items-center justify-between gap-2">
             <span class="text-foreground text-xs font-semibold">
-              上游回调地址预览（Callback URL · 只读）
+              上游回调地址预览
             </span>
             <Button
               v-if="callbackPreview.canCopy"
@@ -340,13 +340,13 @@ const [Drawer, drawerApi] = useVbenDrawer({
         <div class="grid grid-cols-1 gap-4 sm:grid-cols-2">
           <div class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              自定义品牌图标 URL（选填）
+              品牌图标 URL
             </label>
             <Input
               v-model:value="form.logoUri"
               allow-clear
               :maxlength="512"
-              placeholder="留空默认使用内置品牌图标（https://...）"
+              placeholder="选填，留空默认使用内置品牌图标"
               :status="errors.logoUri ? 'error' : undefined"
               @change="clearFieldError('logoUri')"
             />
@@ -357,13 +357,13 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
           <div class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              备注说明（选填）
+              备注说明
             </label>
             <Input
               v-model:value="form.description"
               allow-clear
               :maxlength="256"
-              placeholder="简要说明用途或所属组织"
+              placeholder="选填，简要说明用途或所属组织"
             />
           </div>
         </div>
@@ -378,7 +378,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
         <div v-if="isGoogleTemplate" class="space-y-1.5">
           <label class="text-foreground block text-sm font-medium">
-            OIDC 签发方地址（Issuer · 官方固定只读）
+            OIDC 签发方地址
           </label>
           <Input
             class="font-mono"
@@ -390,7 +390,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
         <div v-else-if="isGenericOidc" class="space-y-1.5">
           <label class="text-foreground block text-sm font-medium">
-            OIDC 签发方地址（Issuer） <span class="text-red-500">*</span>
+            OIDC 签发方地址 <span class="text-red-500">*</span>
           </label>
           <Input
             v-model:value="form.issuer"
@@ -452,7 +452,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
 
         <div class="space-y-2">
           <label class="text-foreground block text-sm font-medium">
-            请求的权限范围（Scopes） <span class="text-red-500">*</span>
+            请求的权限范围 <span class="text-red-500">*</span>
           </label>
           <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
             <div
@@ -481,7 +481,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
               v-model:value="form.customScopesText"
               allow-clear
               class="font-mono text-xs"
-              placeholder="附加自定义 Scopes（选填，多个以空格或逗号分隔，如 groups, offline_access）"
+              placeholder="选填，附加自定义 Scopes，多个以空格或逗号分隔"
               @change="clearFieldError('scopes')"
             />
           </div>
@@ -512,7 +512,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
         >
           <div class="space-y-0.5">
             <div class="text-foreground text-sm font-medium">
-              允许首次登录自动注册（JIT Provisioning）
+              允许首次登录自动注册
             </div>
             <div class="text-muted-foreground text-xs">
               开启后，持有已验证外部邮箱的新用户首次通过该提供商登录时将自动创建活跃账号，并在注册页展示快捷入口；关闭则仅允许已绑定或已有账号登录。

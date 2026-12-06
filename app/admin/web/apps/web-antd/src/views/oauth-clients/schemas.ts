@@ -137,23 +137,23 @@ export interface SecretDeletionState {
 
 export const STANDARD_OIDC_SCOPES = [
   {
-    description: '返回用户唯一身份标识（sub）与 ID Token',
-    label: 'openid（基础身份）',
+    description: '返回用户唯一身份标识与 ID Token',
+    label: 'openid · 基础身份',
     value: 'openid',
   },
   {
     description: '读取用户显示姓名、昵称与头像等标准资料',
-    label: 'profile（个人资料）',
+    label: 'profile · 个人资料',
     value: 'profile',
   },
   {
     description: '读取用户登录邮箱及邮箱验证状态',
-    label: 'email（电子邮箱）',
+    label: 'email · 电子邮箱',
     value: 'email',
   },
   {
-    description: '支持签发与轮换刷新令牌（Refresh Token）',
-    label: 'offline_access（离线访问）',
+    description: '支持签发与轮换刷新令牌',
+    label: 'offline_access · 离线访问',
     value: 'offline_access',
   },
 ] as const;
@@ -181,7 +181,7 @@ export const OAUTH_CLIENT_PRESETS: readonly OAuthClientPresetDefinition[] = [
     description:
       '运行在浏览器中的纯前端单页应用，无客户端密钥，强制基于 PKCE S256 保护授权码。',
     key: 'spa',
-    title: '单页应用 (SPA)',
+    title: '单页应用',
     tokenEndpointAuthMethod: 'TOKEN_ENDPOINT_AUTH_METHOD_NONE',
     trusted: true,
   },
@@ -205,7 +205,7 @@ export const OAUTH_CLIENT_PRESETS: readonly OAuthClientPresetDefinition[] = [
     description:
       '无人类用户参与的后端微服务，通过客户端密钥直接签发面向目标受众的访问令牌。',
     key: 'm2m',
-    title: '机器间服务 (M2M)',
+    title: '机器间服务',
     tokenEndpointAuthMethod: 'TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC',
     trusted: false,
   },
@@ -328,17 +328,17 @@ export function getAuthMethodOptions(applicationType: ApplicationType): Array<{
   return [
     {
       disabled: isSpa,
-      label: 'HTTP Basic 认证（client_secret_basic）',
+      label: 'HTTP Basic 认证 · client_secret_basic',
       value: 'TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC',
     },
     {
       disabled: isSpa,
-      label: '表单请求体认证（client_secret_post）',
+      label: '表单请求体认证 · client_secret_post',
       value: 'TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST',
     },
     {
       disabled: false,
-      label: '无密钥公共客户端（none + PKCE S256）',
+      label: '无密钥公共客户端 · PKCE S256',
       value: 'TOKEN_ENDPOINT_AUTH_METHOD_NONE',
     },
   ];
@@ -358,17 +358,17 @@ export function getGrantTypeOptions(
   return [
     {
       disabled: false,
-      label: '授权码模式（authorization_code）',
+      label: '授权码模式 · authorization_code',
       value: 'authorization_code',
     },
     {
       disabled: false,
-      label: '刷新令牌（refresh_token，需搭配授权码模式）',
+      label: '刷新令牌 · refresh_token',
       value: 'refresh_token',
     },
     {
       disabled: !allowClientCredentials,
-      label: '客户端凭据（client_credentials，仅机密 Web 服务）',
+      label: '客户端凭据 · client_credentials',
       value: 'client_credentials',
     },
   ];
@@ -518,7 +518,7 @@ export function validateCallbackUri(
     return null;
   }
 
-  return `Web 与 SPA 客户端仅支持 https:// 或本地回环 http:// 地址（当前：${uri}）`;
+  return `Web 与 SPA 客户端仅支持 https:// 或本地回环 http:// 地址：${uri}`;
 }
 
 export function validateProtocolFormFields(input: {
@@ -560,8 +560,7 @@ export function validateProtocolFormFields(input: {
     input.applicationType === 'APPLICATION_TYPE_USER_AGENT' &&
     input.tokenEndpointAuthMethod !== 'TOKEN_ENDPOINT_AUTH_METHOD_NONE'
   ) {
-    errors.tokenEndpointAuthMethod =
-      '单页应用（USER_AGENT）仅允许无密钥公共客户端认证方式（NONE）';
+    errors.tokenEndpointAuthMethod = '单页应用仅允许无密钥公共客户端认证方式';
   }
 
   if (input.allowedGrantTypes.length === 0) {
@@ -570,15 +569,13 @@ export function validateProtocolFormFields(input: {
     input.allowedGrantTypes.includes('refresh_token') &&
     !input.allowedGrantTypes.includes('authorization_code')
   ) {
-    errors.allowedGrantTypes =
-      '启用刷新令牌（refresh_token）时必须同时勾选授权码模式（authorization_code）';
+    errors.allowedGrantTypes = '启用刷新令牌时必须同时勾选授权码模式';
   } else if (input.allowedGrantTypes.includes('client_credentials')) {
     if (!isConfidentialAuthMethod(input.tokenEndpointAuthMethod)) {
-      errors.allowedGrantTypes =
-        '无密钥公共客户端（NONE）禁止授予客户端凭据模式（client_credentials）';
+      errors.allowedGrantTypes = '无密钥公共客户端禁止授予客户端凭据模式';
     } else if (input.applicationType !== 'APPLICATION_TYPE_WEB') {
       errors.allowedGrantTypes =
-        '仅 Web / 服务端类型客户端支持授予客户端凭据模式（client_credentials）';
+        '仅 Web / 服务端类型客户端支持授予客户端凭据模式';
     }
   }
 
@@ -588,8 +585,7 @@ export function validateProtocolFormFields(input: {
 
   const redirectUris = parseMultiLineValues(input.redirectUrisText);
   if (hasAuthCode && redirectUris.length === 0) {
-    errors.redirectUrisText =
-      '启用授权码模式时至少需要配置 1 个登录回调地址（redirect_uris）';
+    errors.redirectUrisText = '启用授权码模式时至少需要配置 1 个登录回调地址';
   } else {
     for (const uri of redirectUris) {
       const uriErr = validateCallbackUri(uri, input.applicationType);
@@ -615,8 +611,7 @@ export function validateProtocolFormFields(input: {
 
   const audiences = parseMultiLineValues(input.audiencesText);
   if (hasClientCredentials && audiences.length === 0) {
-    errors.audiencesText =
-      '启用客户端凭据模式（client_credentials）时必须至少填写 1 个目标服务受众（Audience）';
+    errors.audiencesText = '启用客户端凭据模式时必须至少填写 1 个目标服务受众';
   }
 
   return errors;
@@ -982,7 +977,7 @@ export function getClientArchitectureBadge(
         return {
           authLabel,
           color: 'blue',
-          modeLabel: 'Web 应用（含 M2M）',
+          modeLabel: 'Web 与 M2M',
         };
       }
       return {
@@ -1066,8 +1061,7 @@ export function resolveSecretDeletionState(
   if (isStaticOAuthClient(client)) {
     return {
       deletable: false,
-      reason:
-        '该客户端由 Identity 静态配置文件（oidc.yaml）托管，不支持在线删除密钥',
+      reason: '该客户端由静态配置文件 oidc.yaml 托管，不支持在线删除密钥',
     };
   }
   if (client?.actorType === 'CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT') {
@@ -1125,8 +1119,8 @@ export function getOAuthClientsSearchFormSchema(): VbenFormSchema[] {
         allowClear: true,
         options: [
           { label: '全部来源', value: '' },
-          { label: '系统静态（STATIC）', value: 'CLIENT_SOURCE_STATIC' },
-          { label: '动态创建（DYNAMIC）', value: 'CLIENT_SOURCE_DYNAMIC' },
+          { label: '系统静态', value: 'CLIENT_SOURCE_STATIC' },
+          { label: '动态创建', value: 'CLIENT_SOURCE_DYNAMIC' },
         ],
         placeholder: '全部来源',
       },
@@ -1140,8 +1134,8 @@ export function getOAuthClientsSearchFormSchema(): VbenFormSchema[] {
         allowClear: true,
         options: [
           { label: '全部状态', value: '' },
-          { label: '启用（ACTIVE）', value: 'CLIENT_STATUS_ACTIVE' },
-          { label: '已禁用（DISABLED）', value: 'CLIENT_STATUS_DISABLED' },
+          { label: '启用', value: 'CLIENT_STATUS_ACTIVE' },
+          { label: '已禁用', value: 'CLIENT_STATUS_DISABLED' },
         ],
         placeholder: '全部状态',
       },
@@ -1155,12 +1149,12 @@ export function getOAuthClientsSearchFormSchema(): VbenFormSchema[] {
         allowClear: true,
         options: [
           { label: '全部类型', value: '' },
-          { label: 'Web / 服务端（WEB）', value: 'APPLICATION_TYPE_WEB' },
+          { label: 'Web / 服务端', value: 'APPLICATION_TYPE_WEB' },
           {
-            label: '单页应用（USER_AGENT）',
+            label: '单页应用',
             value: 'APPLICATION_TYPE_USER_AGENT',
           },
-          { label: '原生 / CLI（NATIVE）', value: 'APPLICATION_TYPE_NATIVE' },
+          { label: '原生 / CLI', value: 'APPLICATION_TYPE_NATIVE' },
         ],
         placeholder: '全部应用类型',
       },

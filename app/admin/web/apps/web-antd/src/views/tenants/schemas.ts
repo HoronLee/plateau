@@ -406,13 +406,13 @@ export function getOrganizationRoleBadge(role?: OrganizationRole): {
 } {
   switch (role) {
     case 'ORGANIZATION_ROLE_ADMIN': {
-      return { color: 'blue', text: '管理员（Admin）' };
+      return { color: 'blue', text: '管理员' };
     }
     case 'ORGANIZATION_ROLE_MEMBER': {
-      return { color: 'default', text: '成员（Member）' };
+      return { color: 'default', text: '成员' };
     }
     case 'ORGANIZATION_ROLE_OWNER': {
-      return { color: 'gold', text: '所有者（Owner）' };
+      return { color: 'gold', text: '所有者' };
     }
     default: {
       return { color: 'default', text: '未知角色' };
@@ -443,13 +443,13 @@ export function getProjectRoleBadge(role?: ProjectRole): {
 } {
   switch (role) {
     case 'PROJECT_ROLE_ADMIN': {
-      return { color: 'blue', text: '项目管理员（Admin）' };
+      return { color: 'blue', text: '项目管理员' };
     }
     case 'PROJECT_ROLE_EDITOR': {
-      return { color: 'geekblue', text: '编辑者（Editor）' };
+      return { color: 'geekblue', text: '编辑者' };
     }
     case 'PROJECT_ROLE_VIEWER': {
-      return { color: 'default', text: '只读成员（Viewer）' };
+      return { color: 'default', text: '只读成员' };
     }
     default: {
       return { color: 'default', text: '未知角色' };
@@ -474,10 +474,10 @@ export function getOrganizationsSearchFormSchema(
       component: 'Input',
       componentProps: {
         allowClear: true,
-        placeholder: '输入 Slug 关键字模糊查询',
+        placeholder: '输入别名 ID 模糊查询',
       },
       fieldName: 'slug',
-      label: '标识（Slug）',
+      label: '别名 ID',
     },
     {
       component: 'Select',
@@ -485,9 +485,9 @@ export function getOrganizationsSearchFormSchema(
         allowClear: true,
         options: [
           { label: '全部类型', value: '' },
-          { label: '团队组织（TEAM）', value: 'ORGANIZATION_KIND_TEAM' },
+          { label: '团队组织', value: 'ORGANIZATION_KIND_TEAM' },
           {
-            label: '个人空间（PERSONAL）',
+            label: '个人空间',
             value: 'ORGANIZATION_KIND_PERSONAL',
           },
         ],
@@ -506,8 +506,8 @@ export function getOrganizationsSearchFormSchema(
         allowClear: true,
         options: [
           { label: '全部状态', value: '' },
-          { label: '正常（ACTIVE）', value: 'ORGANIZATION_STATE_ACTIVE' },
-          { label: '已冻结（FROZEN）', value: 'ORGANIZATION_STATE_FROZEN' },
+          { label: '正常', value: 'ORGANIZATION_STATE_ACTIVE' },
+          { label: '已冻结', value: 'ORGANIZATION_STATE_FROZEN' },
         ],
         placeholder: '选择组织状态',
       },
@@ -564,7 +564,7 @@ export function getOrganizationsGridColumns(
       minWidth: 230,
       showOverflow: false,
       slots: { default: 'orgIdentity' },
-      title: '组织名称 / Slug',
+      title: '组织名称',
     },
     {
       align: 'left',

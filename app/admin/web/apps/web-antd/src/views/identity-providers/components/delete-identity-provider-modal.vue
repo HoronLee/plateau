@@ -43,7 +43,7 @@ const impactDescription = computed(() => {
   if (linkedCount.value > 0) {
     return `当前共有 ${linkedCount.value} 位用户已关联此身份提供商。永久删除后将在同一事务内级联解除这 ${linkedCount.value} 位用户的外部身份绑定并清除连接器配置；若无本地密码的用户失去唯一外部登录方式，仍可通过已验证主邮箱使用「忘记密码」流程自助设置密码恢复登录。`;
   }
-  return '当前暂无已关联用户（0 人）。永久删除将物理清除该身份提供商配置与加密密钥记录，此操作不可恢复。';
+  return '当前暂无已关联用户。永久删除将物理清除该身份提供商配置与加密密钥记录，此操作不可恢复。';
 });
 
 const [Modal, modalApi] = useVbenModal<DeleteIdentityProviderModalPayload>({

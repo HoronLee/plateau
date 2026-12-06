@@ -41,35 +41,35 @@ const canViewTenants = computed(() => authStore.hasPermission('view_tenants'));
 const PERMISSION_CATALOG = [
   {
     code: 'access_admin',
-    label: '管理台访问（access_admin）',
+    label: '管理台访问',
   },
   {
     code: 'manage_users',
-    label: '用户日常管理（manage_users）',
+    label: '用户日常管理',
   },
   {
     code: 'expunge_users',
-    label: '显式永久删除（expunge_users）',
+    label: '显式永久删除',
   },
   {
     code: 'manage_clients',
-    label: 'OAuth 客户端管理（manage_clients）',
+    label: 'OAuth 客户端管理',
   },
   {
     code: 'manage_idps',
-    label: '身份提供商管理（manage_idps）',
+    label: '身份提供商管理',
   },
   {
     code: 'read_audit',
-    label: '审计日志查阅（read_audit）',
+    label: '审计日志查阅',
   },
   {
     code: 'view_tenants',
-    label: '租户只读巡检（view_tenants）',
+    label: '租户只读巡检',
   },
   {
     code: 'manage_tenants',
-    label: '租户冻结治理（manage_tenants）',
+    label: '租户冻结治理',
   },
 ] as const;
 
@@ -83,10 +83,10 @@ const uncataloguedPermissions = computed(() =>
 const statusBadge = computed(() => {
   switch (currentUser.value?.status) {
     case 'USER_STATUS_ACTIVE': {
-      return { color: 'success', text: '正常（ACTIVE）' };
+      return { color: 'success', text: '正常' };
     }
     case 'USER_STATUS_DISABLED': {
-      return { color: 'error', text: '已封禁（DISABLED）' };
+      return { color: 'error', text: '已封禁' };
     }
     case 'USER_STATUS_PENDING_EMAIL_VERIFICATION': {
       return { color: 'warning', text: '待邮箱验证' };
@@ -170,7 +170,7 @@ function goToTenants() {
               currentUser?.name || '—'
             }}</span>
           </Descriptions.Item>
-          <Descriptions.Item label="登录邮箱（只读）">
+          <Descriptions.Item label="登录邮箱">
             {{ currentUser?.email || '—' }}
           </Descriptions.Item>
           <Descriptions.Item label="实时持有权限" :span="2">
@@ -222,11 +222,11 @@ function goToTenants() {
             </Tooltip>
           </Card>
 
-          <Card size="small" title="已删除用户（回收站）">
+          <Card size="small" title="已软删除用户">
             <p class="text-muted-foreground mb-4 text-sm">
-              查看无限期保留的已软删除账号（原邮箱保持占用），支持恢复账号或核对完整邮箱后显式永久删除。
+              查看无限期保留的已软删除账号，支持恢复账号或核对完整邮箱后永久删除。
             </p>
-            <Button @click="goToRecycleBin">打开回收站视图</Button>
+            <Button @click="goToRecycleBin">查看已删除用户</Button>
           </Card>
 
           <Card size="small" title="OAuth 客户端管理">

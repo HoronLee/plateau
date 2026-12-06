@@ -77,14 +77,14 @@ const avatarUrl = computed(
 
 const statusDisplay = computed(() => {
   if (isDeleted.value) {
-    return { color: 'volcano', text: '已软删除（无限期保留）' };
+    return { color: 'volcano', text: '已软删除' };
   }
   switch (detailUser.value?.status) {
     case 'USER_STATUS_ACTIVE': {
-      return { color: 'success', text: '正常（ACTIVE）' };
+      return { color: 'success', text: '正常' };
     }
     case 'USER_STATUS_DISABLED': {
-      return { color: 'error', text: '已封禁（DISABLED）' };
+      return { color: 'error', text: '已封禁' };
     }
     case 'USER_STATUS_PENDING_EMAIL_VERIFICATION': {
       return { color: 'warning', text: '待邮箱验证' };
@@ -226,7 +226,7 @@ const [Drawer, drawerApi] = useVbenDrawer<UserDetailDrawerPayload>({
     await fetchUserDetail(payload.resourceName);
     drawerApi.setState({
       showConfirmButton: canEditProfile.value,
-      title: isDeleted.value ? '已删除用户详情（只读）' : '用户详情与资料编辑',
+      title: isDeleted.value ? '已删除用户详情' : '用户详情与资料编辑',
     });
   },
 });
@@ -266,7 +266,7 @@ async function jumpToActorAudit() {
       <Alert
         v-if="isDeleted"
         description="该账号处于软删除状态，无限期保留且继续占用原登录邮箱；如需编辑资料，请先恢复账号。"
-        message="回收站只读快照"
+        message="已软删除用户只读快照"
         show-icon
         type="warning"
       />
@@ -306,7 +306,7 @@ async function jumpToActorAudit() {
         <Descriptions.Item label="资源名称">
           <span class="font-mono text-xs">{{ detailUser.name || '—' }}</span>
         </Descriptions.Item>
-        <Descriptions.Item label="登录邮箱（只读）">
+        <Descriptions.Item label="登录邮箱">
           <span>{{ detailUser.email || '—' }}</span>
         </Descriptions.Item>
         <Descriptions.Item label="生命周期状态">
@@ -330,7 +330,7 @@ async function jumpToActorAudit() {
         </Descriptions.Item>
         <Descriptions.Item label="首次登录待办">
           <Tag v-if="requiresPasswordChange" color="gold">
-            待首次登录修改密码（UPDATE_PASSWORD）
+            待首次登录修改密码
           </Tag>
           <span v-else class="text-muted-foreground text-xs">无待办要求</span>
         </Descriptions.Item>
@@ -353,11 +353,9 @@ async function jumpToActorAudit() {
         <Divider class="!my-3" />
         <div class="space-y-3">
           <div>
-            <h4 class="text-foreground text-sm font-semibold">
-              编辑标准资料（共 7 项，保存时仅提交变更字段掩码与最新 ETag）
-            </h4>
+            <h4 class="text-foreground text-sm font-semibold">编辑标准资料</h4>
             <p class="text-muted-foreground text-xs">
-              登录邮箱属于不可变登录标识；头像仅支持填写公开 HTTP(S) 图片 URL。
+              登录邮箱固定不变；头像仅支持填写公开图片链接。
             </p>
           </div>
           <ProfileForm />
@@ -365,22 +363,17 @@ async function jumpToActorAudit() {
       </template>
 
       <template v-else>
-        <Descriptions
-          bordered
-          :column="1"
-          size="small"
-          title="标准资料（只读）"
-        >
+        <Descriptions bordered :column="1" size="small" title="标准资料">
           <Descriptions.Item label="显示姓名">
             {{ detailUser.profile?.name || '—' }}
           </Descriptions.Item>
           <Descriptions.Item label="昵称">
             {{ detailUser.profile?.nickname || '—' }}
           </Descriptions.Item>
-          <Descriptions.Item label="名（Given Name）">
+          <Descriptions.Item label="名">
             {{ detailUser.profile?.givenName || '—' }}
           </Descriptions.Item>
-          <Descriptions.Item label="姓（Family Name）">
+          <Descriptions.Item label="姓">
             {{ detailUser.profile?.familyName || '—' }}
           </Descriptions.Item>
           <Descriptions.Item label="偏好用户名">
@@ -391,7 +384,7 @@ async function jumpToActorAudit() {
               {{ detailUser.profile?.picture || '—' }}
             </span>
           </Descriptions.Item>
-          <Descriptions.Item label="语言区域（Locale）">
+          <Descriptions.Item label="语言区域">
             {{ detailUser.profile?.locale || '—' }}
           </Descriptions.Item>
         </Descriptions>

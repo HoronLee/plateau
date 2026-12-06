@@ -353,8 +353,8 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
       ) as HTMLElement;
       githubCard.click();
       await flushUi();
-      expect(host.textContent).toContain('read:user（基础资料）');
-      expect(host.textContent).toContain('user:email（已验证邮箱）');
+      expect(host.textContent).toContain('read:user · 基础资料');
+      expect(host.textContent).toContain('user:email · 已验证邮箱');
       expect(host.textContent).not.toContain('OIDC 签发方地址');
 
       // 输入自定义 identityProviderId 实时展示预计回调路径
@@ -469,7 +469,7 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
       await detailDrawer.options.onOpenChange?.(true);
       await flushUi();
 
-      expect(host.textContent).toContain('上游回调地址（Callback URL）');
+      expect(host.textContent).toContain('上游回调地址');
       expect(host.textContent).toContain('已关联 18 人');
       expect(host.textContent).toContain('sec_abcd••••');
       expect(host.querySelector('input[type="password"]')).toBeNull();

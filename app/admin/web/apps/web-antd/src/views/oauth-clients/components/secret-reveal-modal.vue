@@ -60,8 +60,8 @@ const [Modal, modalApi] = useVbenModal<SecretRevealModalPayload>({
     modalApi.setState({
       title:
         data?.mode === 'created_secret'
-          ? '新客户端密钥已生成（仅展示一次）'
-          : '机密客户端创建成功（请立即保存初始密钥）',
+          ? '新客户端密钥已生成'
+          : '机密客户端创建成功',
     });
   },
   showCancelButton: false,
@@ -109,7 +109,7 @@ const [Modal, modalApi] = useVbenModal<SecretRevealModalPayload>({
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
           <span class="text-foreground text-sm font-semibold">
-            客户端明文密钥（Client Secret）
+            客户端明文密钥
           </span>
           <Space :size="8">
             <Button

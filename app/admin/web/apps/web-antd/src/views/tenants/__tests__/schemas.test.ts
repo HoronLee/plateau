@@ -160,10 +160,10 @@ describe('tenants schemas', () => {
     expect(getProjectStateBadge({ state: 'PROJECT_STATE_ACTIVE' }).text).toBe(
       '正常',
     );
-    expect(getOrganizationRoleBadge('ORGANIZATION_ROLE_OWNER').text).toContain(
-      'Owner',
+    expect(getOrganizationRoleBadge('ORGANIZATION_ROLE_OWNER').text).toBe(
+      '所有者',
     );
-    expect(getProjectRoleBadge('PROJECT_ROLE_ADMIN').text).toContain('Admin');
+    expect(getProjectRoleBadge('PROJECT_ROLE_ADMIN').text).toBe('项目管理员');
     expect(getProjectMemberActorBadge('MEMBER_ACTOR_TYPE_HUMAN')).toEqual({
       color: 'blue',
       text: '人类用户',

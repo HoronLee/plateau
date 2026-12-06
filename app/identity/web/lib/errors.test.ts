@@ -205,7 +205,7 @@ test("parseSecurityIdpCallback maps link_error and linked query parameters", () 
   })
   assert.deepEqual(parseSecurityIdpCallback("?linked=github"), {
     tone: "success",
-    text: "已成功关联第三方账号（github）。",
+    text: "已成功关联 github 账号。",
     linkedIdpId: "github",
   })
   assert.deepEqual(parseSecurityIdpCallback("?linked=github", "GitHub"), {
