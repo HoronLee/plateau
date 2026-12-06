@@ -900,3 +900,30 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 31: 项目级机器身份与单一控制面网关对齐
+<!-- trellis-session: v=2 fp=f3d40e0b777f8d85 -->
+
+**Date**: 2026-12-06
+**Task**: 项目级机器身份与单一控制面网关对齐
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+落地项目级 ServiceAccount/ServiceAccountKey、TenantClaims 三主体正交鉴权、共享 gRPC 拨号器与 api.plateau.localhost 单一控制面网关，并通过本地 OrbStack 全栈端到端验收
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `957975ce` | feat(proto,security,transport)!: 引入机器身份契约、TenantClaims 与共享 gRPC 拨号器 |
+| `573586ba` | feat(identity): 支持租户机器账号客户端注册与短期 JWT 签发 |
+| `a73cedbf` | feat(resourcemanager,admin)!: 落地项目级 ServiceAccount、多角色成员模型并统一分层命名 |
+| `7c15f42c` | feat(deploy,docs)!: 切换单一云控制面网关 api.<domain> 并同步开发规范 |
+| `6f1534e9` | docs(task): 记录机器身份任务方案并勾选路线图任务 2.1 |
+
+### Status
+
+[OK] **Completed**
