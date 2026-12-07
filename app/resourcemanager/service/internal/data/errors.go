@@ -3,8 +3,8 @@ package data
 import (
 	"errors"
 
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
 )
 
 func translateEntError(err error) error {

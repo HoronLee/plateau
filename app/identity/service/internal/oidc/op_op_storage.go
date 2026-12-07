@@ -6,11 +6,11 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclient"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
@@ -142,7 +142,7 @@ func (storage *OIDCStorage) SetIntrospectionFromToken(
 	if clientID == "" || token.ClientID != clientID {
 		return storageNotFoundError{cause: fmt.Errorf("OAuth access token does not belong to introspecting client")}
 	}
-	if token.ActorType == oauthaccesstoken.ActorTypeService {
+	if token.ActorType == oauthaccesstoken.ActorTypeService || token.ActorType == oauthaccesstoken.ActorTypeServiceAccount {
 		introspection.Active = true
 		introspection.Subject = token.Subject
 		introspection.ClientID = token.ClientID

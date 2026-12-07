@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
+	redispb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
 	goredis "github.com/redis/go-redis/v9"
 )
 

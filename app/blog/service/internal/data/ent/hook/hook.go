@@ -6,7 +6,7 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
 )
 
 // The AttachmentFunc type is an adapter to allow the use of ordinary

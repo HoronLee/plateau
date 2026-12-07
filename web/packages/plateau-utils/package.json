@@ -1,6 +1,6 @@
 {
-  "name": "@servora/plateau-utils",
-  "version": "0.1.0",
+  "name": "@horonlee/plateau-utils",
+  "version": "0.1.1",
   "description": "Plateau 前端工具包：HTTP/SSE/WebSocket 传输客户端、AIP CRUD 查询构建与平台错误聚合",
   "type": "module",
   "sideEffects": false,
@@ -37,12 +37,12 @@
   },
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/Servora-Kit/plateau.git",
+    "url": "git+https://github.com/HoronLee/plateau.git",
     "directory": "web/packages/plateau-utils"
   },
-  "homepage": "https://github.com/Servora-Kit/plateau/tree/main/web/packages/plateau-utils",
+  "homepage": "https://github.com/HoronLee/plateau/tree/main/web/packages/plateau-utils",
   "bugs": {
-    "url": "https://github.com/Servora-Kit/plateau/issues"
+    "url": "https://github.com/HoronLee/plateau/issues"
   },
   "dependencies": {
     "@microsoft/fetch-event-source": "^2.0.1",

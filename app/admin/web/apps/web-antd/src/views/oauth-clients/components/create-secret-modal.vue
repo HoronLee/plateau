@@ -129,7 +129,7 @@ const [Modal, modalApi] = useVbenModal<CreateSecretModalPayload>({
     customExpiresAt.value = undefined;
     fieldError.value = '';
   },
-  title: '新增客户端密钥（零停机轮换）',
+  title: '新增客户端密钥',
 });
 </script>
 
@@ -137,7 +137,7 @@ const [Modal, modalApi] = useVbenModal<CreateSecretModalPayload>({
   <Modal class="w-full max-w-[520px]">
     <div class="space-y-4">
       <Alert
-        description="新增密钥后新旧密钥可同时有效换取令牌；完成下游服务配置切换后，再删除旧密钥即可实现零停机平滑轮换（每个动态客户端最多同时持有 5 把密钥）。"
+        description="新增密钥后新旧密钥可同时有效换取令牌；完成下游服务配置切换后再删除旧密钥即可平滑轮换，每个动态客户端最多同时持有 5 把密钥。"
         message="零停机轮换指引"
         show-icon
         type="info"
@@ -158,13 +158,13 @@ const [Modal, modalApi] = useVbenModal<CreateSecretModalPayload>({
 
       <div class="space-y-1.5">
         <label class="text-foreground block text-sm font-medium">
-          密钥备注名称（选填）
+          密钥备注
         </label>
         <Input
           v-model:value="secretName"
           allow-clear
           :maxlength="64"
-          placeholder="例如：2026Q4 生产环境轮换密钥（留空使用默认名称）"
+          placeholder="选填，例如 2026Q4 生产环境轮换密钥"
         />
       </div>
 

@@ -12,8 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/identityprovider"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/identityprovider"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
 )
 
 // IdentityProviderUpdate is the builder for updating IdentityProvider entities.

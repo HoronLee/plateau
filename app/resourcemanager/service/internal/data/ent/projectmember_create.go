@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
 )
 
 // ProjectMemberCreate is the builder for creating a ProjectMember entity.
@@ -32,15 +32,21 @@ func (_c *ProjectMemberCreate) SetProjectID(v string) *ProjectMemberCreate {
 	return _c
 }
 
-// SetUserID sets the "user_id" field.
-func (_c *ProjectMemberCreate) SetUserID(v string) *ProjectMemberCreate {
-	_c.mutation.SetUserID(v)
+// SetActorType sets the "actor_type" field.
+func (_c *ProjectMemberCreate) SetActorType(v string) *ProjectMemberCreate {
+	_c.mutation.SetActorType(v)
 	return _c
 }
 
-// SetRole sets the "role" field.
-func (_c *ProjectMemberCreate) SetRole(v string) *ProjectMemberCreate {
-	_c.mutation.SetRole(v)
+// SetActorID sets the "actor_id" field.
+func (_c *ProjectMemberCreate) SetActorID(v string) *ProjectMemberCreate {
+	_c.mutation.SetActorID(v)
+	return _c
+}
+
+// SetRoles sets the "roles" field.
+func (_c *ProjectMemberCreate) SetRoles(v []string) *ProjectMemberCreate {
+	_c.mutation.SetRoles(v)
 	return _c
 }
 
@@ -141,21 +147,24 @@ func (_c *ProjectMemberCreate) check() error {
 			return &ValidationError{Name: "project_id", err: fmt.Errorf(`ent: validator failed for field "ProjectMember.project_id": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.UserID(); !ok {
-		return &ValidationError{Name: "user_id", err: errors.New(`ent: missing required field "ProjectMember.user_id"`)}
+	if _, ok := _c.mutation.ActorType(); !ok {
+		return &ValidationError{Name: "actor_type", err: errors.New(`ent: missing required field "ProjectMember.actor_type"`)}
 	}
-	if v, ok := _c.mutation.UserID(); ok {
-		if err := projectmember.UserIDValidator(v); err != nil {
-			return &ValidationError{Name: "user_id", err: fmt.Errorf(`ent: validator failed for field "ProjectMember.user_id": %w`, err)}
+	if v, ok := _c.mutation.ActorType(); ok {
+		if err := projectmember.ActorTypeValidator(v); err != nil {
+			return &ValidationError{Name: "actor_type", err: fmt.Errorf(`ent: validator failed for field "ProjectMember.actor_type": %w`, err)}
 		}
 	}
-	if _, ok := _c.mutation.Role(); !ok {
-		return &ValidationError{Name: "role", err: errors.New(`ent: missing required field "ProjectMember.role"`)}
+	if _, ok := _c.mutation.ActorID(); !ok {
+		return &ValidationError{Name: "actor_id", err: errors.New(`ent: missing required field "ProjectMember.actor_id"`)}
 	}
-	if v, ok := _c.mutation.Role(); ok {
-		if err := projectmember.RoleValidator(v); err != nil {
-			return &ValidationError{Name: "role", err: fmt.Errorf(`ent: validator failed for field "ProjectMember.role": %w`, err)}
+	if v, ok := _c.mutation.ActorID(); ok {
+		if err := projectmember.ActorIDValidator(v); err != nil {
+			return &ValidationError{Name: "actor_id", err: fmt.Errorf(`ent: validator failed for field "ProjectMember.actor_id": %w`, err)}
 		}
+	}
+	if _, ok := _c.mutation.Roles(); !ok {
+		return &ValidationError{Name: "roles", err: errors.New(`ent: missing required field "ProjectMember.roles"`)}
 	}
 	if _, ok := _c.mutation.CreateTime(); !ok {
 		return &ValidationError{Name: "create_time", err: errors.New(`ent: missing required field "ProjectMember.create_time"`)}
@@ -206,13 +215,17 @@ func (_c *ProjectMemberCreate) createSpec() (*ProjectMember, *sqlgraph.CreateSpe
 		_spec.SetField(projectmember.FieldProjectID, field.TypeString, value)
 		_node.ProjectID = value
 	}
-	if value, ok := _c.mutation.UserID(); ok {
-		_spec.SetField(projectmember.FieldUserID, field.TypeString, value)
-		_node.UserID = value
+	if value, ok := _c.mutation.ActorType(); ok {
+		_spec.SetField(projectmember.FieldActorType, field.TypeString, value)
+		_node.ActorType = value
 	}
-	if value, ok := _c.mutation.Role(); ok {
-		_spec.SetField(projectmember.FieldRole, field.TypeString, value)
-		_node.Role = value
+	if value, ok := _c.mutation.ActorID(); ok {
+		_spec.SetField(projectmember.FieldActorID, field.TypeString, value)
+		_node.ActorID = value
+	}
+	if value, ok := _c.mutation.Roles(); ok {
+		_spec.SetField(projectmember.FieldRoles, field.TypeJSON, value)
+		_node.Roles = value
 	}
 	if value, ok := _c.mutation.CreateTime(); ok {
 		_spec.SetField(projectmember.FieldCreateTime, field.TypeTime, value)

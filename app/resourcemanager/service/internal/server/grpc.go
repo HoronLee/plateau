@@ -3,12 +3,12 @@ package server
 import (
 	"log/slog"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/service"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/audit"
-	"github.com/Servora-Kit/plateau/security/authn/jwt"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/service"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/audit"
+	"github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"
@@ -26,6 +26,7 @@ func NewGRPCServer(
 	orgSvc *service.OrganizationService,
 	projSvc *service.ProjectService,
 	memberSvc *service.MembershipService,
+	saSvc *service.ServiceAccountService,
 	l *slog.Logger,
 ) (*kgrpc.Server, error) {
 	return svrgrpc.NewServer(
@@ -40,6 +41,7 @@ func NewGRPCServer(
 			resourcemanagerv1.RegisterOrganizationServiceServer(s, orgSvc)
 			resourcemanagerv1.RegisterProjectServiceServer(s, projSvc)
 			resourcemanagerv1.RegisterMembershipServiceServer(s, memberSvc)
+			resourcemanagerv1.RegisterServiceAccountServiceServer(s, saSvc)
 		}),
 	)
 }

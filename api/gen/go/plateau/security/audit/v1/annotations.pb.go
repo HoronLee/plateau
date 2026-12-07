@@ -227,7 +227,7 @@ const file_plateau_security_audit_v1_annotations_proto_rawDesc = "" +
 	"\x17AUDIT_CATEGORY_RESOURCE\x10\x02\x12\x18\n" +
 	"\x14AUDIT_CATEGORY_AUTHZ\x10\x03:Z\n" +
 	"\x04rule\x12\x1e.google.protobuf.MethodOptions\x18\xb4\x87\x03 \x01(\v2$.plateau.security.audit.v1.AuditRuleR\x04rule:p\n" +
-	"\x0fservice_default\x12\x1f.google.protobuf.ServiceOptions\x18\xb5\x87\x03 \x01(\v2$.plateau.security.audit.v1.AuditRuleR\x0eserviceDefaultBMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1;auditpbb\x06proto3"
+	"\x0fservice_default\x12\x1f.google.protobuf.ServiceOptions\x18\xb5\x87\x03 \x01(\v2$.plateau.security.audit.v1.AuditRuleR\x0eserviceDefaultBJZHgithub.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1;auditpbb\x06proto3"
 
 var (
 	file_plateau_security_audit_v1_annotations_proto_rawDescOnce sync.Once

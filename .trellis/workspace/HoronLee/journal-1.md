@@ -900,3 +900,57 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 31: 项目级机器身份与单一控制面网关对齐
+<!-- trellis-session: v=2 fp=f3d40e0b777f8d85 -->
+
+**Date**: 2026-12-06
+**Task**: 项目级机器身份与单一控制面网关对齐
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+落地项目级 ServiceAccount/ServiceAccountKey、TenantClaims 三主体正交鉴权、共享 gRPC 拨号器与 api.plateau.localhost 单一控制面网关，并通过本地 OrbStack 全栈端到端验收
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `957975ce` | feat(proto,security,transport)!: 引入机器身份契约、TenantClaims 与共享 gRPC 拨号器 |
+| `573586ba` | feat(identity): 支持租户机器账号客户端注册与短期 JWT 签发 |
+| `a73cedbf` | feat(resourcemanager,admin)!: 落地项目级 ServiceAccount、多角色成员模型并统一分层命名 |
+| `7c15f42c` | feat(deploy,docs)!: 切换单一云控制面网关 api.<domain> 并同步开发规范 |
+| `6f1534e9` | docs(task): 记录机器身份任务方案并勾选路线图任务 2.1 |
+
+### Status
+
+[OK] **Completed**
+
+
+## Session 32: Plateau Cloud Console 初版搭建、全局网关治理与三端界面打磨
+<!-- trellis-session: v=2 fp=673213f87f53fe65 -->
+
+**Date**: 2026-12-06
+**Task**: Plateau Cloud Console 初版搭建、全局网关治理与三端界面打磨
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+落地服务级用户只读查询与成员资料关联契约，交付基于 Geist Precision 设计系统的 Plateau Cloud Console 可插拔工作台，接入网关 OIDC resources 与全局 BackendTrafficPolicy，并统一三端前端 ID 术语与无括号产品话术。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0b140f7e` | feat(identity,resourcemanager): 支持服务级用户只读查询与成员资料关联 |
+| `8169af72` | feat(console): 搭建 Plateau Cloud Console 初版工作台与设计系统 |
+| `2342ea97` | refactor(identity,admin): 统一界面 ID 术语并移除多余括号描述 |
+| `9aa02511` | feat(deploy,docs): 接入控制台网关策略、全局流量治理与开发规范 |
+| `05b8fce3` | docs(task): 记录云控制台初版方案并勾选路线图任务 2.2 |
+
+### Status
+
+[OK] **Completed**

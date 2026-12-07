@@ -8,9 +8,9 @@ import (
 	"strings"
 	"sync/atomic"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/security"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/security"
 	"golang.org/x/sync/singleflight"
 )
 

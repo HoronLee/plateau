@@ -2,7 +2,7 @@ syntax = "proto3";
 
 package plateau.security.jwt.v1;
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1;jwtv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1;jwtv1";
 
 // JWKS selects one trusted remote public-key set.
 message JWKS {

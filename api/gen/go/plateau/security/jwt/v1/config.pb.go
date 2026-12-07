@@ -168,7 +168,7 @@ const file_plateau_security_jwt_v1_config_proto_rawDesc = "" +
 	"\x03kid\x18\x01 \x01(\tR\x03kid\x12&\n" +
 	"\x0epublic_key_pem\x18\x02 \x01(\tH\x00R\fpublicKeyPem\x12(\n" +
 	"\x0fpublic_key_path\x18\x03 \x01(\tH\x00R\rpublicKeyPathB\b\n" +
-	"\x06sourceBIZGgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1;jwtv1b\x06proto3"
+	"\x06sourceBFZDgithub.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1;jwtv1b\x06proto3"
 
 var (
 	file_plateau_security_jwt_v1_config_proto_rawDescOnce sync.Once

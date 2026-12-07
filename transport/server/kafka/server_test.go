@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
+	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/twmb/franz-go/pkg/kgo"
 )
 

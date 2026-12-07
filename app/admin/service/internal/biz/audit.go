@@ -5,7 +5,7 @@ import (
 	"errors"
 	"fmt"
 
-	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
+	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
 )
 
 // ErrInvalidAuditArgument indicates invalid query parameters supplied to AuditUsecase.

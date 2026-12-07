@@ -1,0 +1,11 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层一致性与代码复用审查指南索引"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Proto、Go 后端、网关与前端跨层数据流审查"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "避免重复样板与过度防御判空审查"}
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "端口、构建、K8s 清单与根门禁质量检查"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "Proto 生成产物无漂移与契约合规检查"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Go 服务分层、文件命名与测试覆盖质量检查"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "核查 internal/{biz,service,data} 文件命名与无冗余包装"}
+{"file": ".trellis/spec/identity/oidc.md", "reason": "OIDC 静态客户端与权限规则审查"}
+{"file": ".trellis/spec/resourcemanager/backend.md", "reason": "ResourceManager 成员关联查询与降级容错审查"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "前端客户端装配与错误处理合规检查"}
+{"file": ".trellis/tasks/12-06-plateau-cloud-console/research/vite-tanstack-shadcn-conventions.md", "reason": "核对 Vite、TanStack Router 类型注册、shadcn/ui 与 DESIGN.md 官方规范"}

@@ -323,7 +323,7 @@ const file_identity_oidc_proto_rawDesc = "" +
 	"\f_descriptionB\v\n" +
 	"\t_logo_uriB\x13\n" +
 	"\x11_application_typeB\x1d\n" +
-	"\x1b_token_endpoint_auth_methodBLZJgithub.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen;confb\x06proto3"
+	"\x1b_token_endpoint_auth_methodBIZGgithub.com/HoronLee/plateau/app/identity/service/internal/conf/gen;confb\x06proto3"
 
 var (
 	file_identity_oidc_proto_rawDescOnce sync.Once

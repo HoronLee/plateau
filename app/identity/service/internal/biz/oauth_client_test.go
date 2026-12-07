@@ -9,9 +9,9 @@ import (
 	"testing"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -144,7 +144,8 @@ func (r *fakeOAuthClients) DeleteSecret(_ context.Context, clientID, secretID st
 	if idx < 0 {
 		return ErrNotFound
 	}
-	if (targetActive && active < 1) || len(current.Secrets) <= 1 {
+	if current.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT &&
+		((targetActive && active < 1) || len(current.Secrets) <= 1) {
 		return ErrLastActiveSecret
 	}
 	current.Secrets = slices.Delete(current.Secrets, idx, idx+1)
@@ -264,8 +265,64 @@ func TestValidateAndNormalizeOAuthClientMatrix(t *testing.T) {
 		Audiences:               []string{"identity", "billing"},
 	}
 	normM2M, err := ValidateAndNormalizeOAuthClient("billing-worker", m2m, identityv1.ClientSource_CLIENT_SOURCE_DYNAMIC, identityv1.ClientStatus_CLIENT_STATUS_ACTIVE)
-	if err != nil || len(normM2M.GetAllowedResponseTypes()) != 0 {
+	if err != nil || len(normM2M.GetAllowedResponseTypes()) != 0 || normM2M.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE || normM2M.SubjectId != nil {
 		t.Fatalf("valid M2M = %+v, err=%v", normM2M, err)
+	}
+	serviceWithSubject := proto.CloneOf(m2m)
+	serviceWithSubject.SubjectId = new("sa-001")
+	if _, err := ValidateAndNormalizeOAuthClient("billing-worker", serviceWithSubject, identityv1.ClientSource_CLIENT_SOURCE_DYNAMIC, identityv1.ClientStatus_CLIENT_STATUS_ACTIVE); !errors.Is(err, ErrInvalidClientConfig) {
+		t.Fatalf("service with subject_id = %v, want ErrInvalidClientConfig", err)
+	}
+	validSA := &identityv1.OAuthClient{
+		DisplayName:             new("CI Deployer"),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		AllowedGrantTypes:       []string{GrantTypeClientCredentials},
+		Audiences:               []string{"https://api.plateau.localhost"},
+		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+		SubjectId:               new("  01912345-6789-7abc-8def-0123456789ab  "),
+	}
+	normSA, err := ValidateAndNormalizeOAuthClient("sa_01912345-6789-7abc-8def-0123456789ab", validSA, identityv1.ClientSource_CLIENT_SOURCE_DYNAMIC, identityv1.ClientStatus_CLIENT_STATUS_ACTIVE)
+	if err != nil ||
+		normSA.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT ||
+		normSA.GetSubjectId() != "01912345-6789-7abc-8def-0123456789ab" {
+		t.Fatalf("valid service_account = %+v, err=%v", normSA, err)
+	}
+	for _, badSA := range []struct {
+		name   string
+		mutate func(*identityv1.OAuthClient)
+	}{
+		{name: "missing subject_id", mutate: func(c *identityv1.OAuthClient) { c.SubjectId = nil }},
+		{name: "blank subject_id", mutate: func(c *identityv1.OAuthClient) { c.SubjectId = new("   ") }},
+		{name: "subject_id with colon", mutate: func(c *identityv1.OAuthClient) { c.SubjectId = new("service_account:1") }},
+		{name: "subject_id with slash", mutate: func(c *identityv1.OAuthClient) { c.SubjectId = new("projects/1/sa") }},
+		{name: "subject_id with hash", mutate: func(c *identityv1.OAuthClient) { c.SubjectId = new("sa#admin") }},
+		{name: "subject_id with space", mutate: func(c *identityv1.OAuthClient) { c.SubjectId = new("sa 1") }},
+		{name: "subject_id too long", mutate: func(c *identityv1.OAuthClient) { c.SubjectId = new(strings.Repeat("a", 129)) }},
+		{name: "public auth method", mutate: func(c *identityv1.OAuthClient) {
+			c.TokenEndpointAuthMethod = identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE.Enum()
+		}},
+		{name: "authorization_code grant", mutate: func(c *identityv1.OAuthClient) {
+			c.AllowedGrantTypes = []string{GrantTypeClientCredentials, GrantTypeAuthorizationCode}
+			c.AllowedScopes = []string{"openid"}
+		}},
+		{name: "non-empty redirect_uris", mutate: func(c *identityv1.OAuthClient) {
+			c.RedirectUris = []string{"https://app.example.com/cb"}
+		}},
+		{name: "non-empty post_logout_redirect_uris", mutate: func(c *identityv1.OAuthClient) {
+			c.PostLogoutRedirectUris = []string{"https://app.example.com/logout"}
+		}},
+		{name: "empty audiences", mutate: func(c *identityv1.OAuthClient) {
+			c.Audiences = nil
+		}},
+	} {
+		t.Run("sa_"+badSA.name, func(t *testing.T) {
+			candidate := proto.CloneOf(validSA)
+			badSA.mutate(candidate)
+			if _, err := ValidateAndNormalizeOAuthClient("sa_test", candidate, identityv1.ClientSource_CLIENT_SOURCE_DYNAMIC, identityv1.ClientStatus_CLIENT_STATUS_ACTIVE); !errors.Is(err, ErrInvalidClientConfig) {
+				t.Fatalf("expected ErrInvalidClientConfig, got %v", err)
+			}
+		})
 	}
 	nativeM2M := proto.CloneOf(m2m)
 	nativeM2M.ApplicationType = identityv1.ApplicationType_APPLICATION_TYPE_NATIVE.Enum()
@@ -364,7 +421,7 @@ func TestOAuthClientUsecaseLifecycleAndStaticGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	created, initialPlain, err := uc.RegisterOAuthClient(t.Context(), "dyn-web", prepCreate, "")
+	created, initialPlain, err := uc.RegisterOAuthClient(t.Context(), "dyn-web", prepCreate, "", false)
 	if err != nil || !strings.HasPrefix(initialPlain, "pcs_") || len(created.GetSecrets()) != 1 || created.GetSecrets()[0].GetName() != DefaultSecretName {
 		t.Fatalf("RegisterOAuthClient() = (%+v, %q, %v)", created, initialPlain, err)
 	}
@@ -398,7 +455,7 @@ func TestOAuthClientUsecaseLifecycleAndStaticGuard(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	pubClient, pubSecret, err := uc.RegisterOAuthClient(t.Context(), "", prepPublic, "")
+	pubClient, pubSecret, err := uc.RegisterOAuthClient(t.Context(), "", prepPublic, "", false)
 	if err != nil || pubSecret != "" || !strings.HasPrefix(pubClient.GetClientId(), "cli_") {
 		t.Fatalf("Register public client = (%+v, %q, %v)", pubClient, pubSecret, err)
 	}
@@ -412,6 +469,79 @@ func TestOAuthClientUsecaseLifecycleAndStaticGuard(t *testing.T) {
 	}
 	if _, err := uc.UpdateOAuthClient(t.Context(), identityv1.NewOAuthClientName(pubClient.GetClientId()), switchToBasic); !errors.Is(err, ErrInvalidClientConfig) {
 		t.Fatalf("Switch NONE->BASIC with 0 secrets = %v, want ErrInvalidClientConfig", err)
+	}
+
+	// ServiceAccount lifecycle: skip_initial_secret=true (0 initial secrets), 0-secret metadata update, and deleting last secret down to 0.
+	const saID = "01912345-6789-7abc-8def-0123456789ab"
+	prepSA, err := plan.PrepareCreate(&identityv1.OAuthClient{
+		DisplayName:             new("Project Deployer"),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		AllowedGrantTypes:       []string{GrantTypeClientCredentials},
+		Audiences:               []string{"https://api.plateau.localhost"},
+		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+		SubjectId:               new(saID),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saClient, saInitialSecret, err := uc.RegisterOAuthClient(t.Context(), "sa_"+saID, prepSA, "", true)
+	if err != nil || saInitialSecret != "" || len(saClient.GetSecrets()) != 0 || saClient.GetClientId() != "sa_"+saID || saClient.GetSubjectId() != saID {
+		t.Fatalf("RegisterOAuthClient(SA, skipInitialSecret) = (%+v, %q, %v)", saClient, saInitialSecret, err)
+	}
+	saName := identityv1.NewOAuthClientName(saClient.GetClientId())
+
+	// Updating SA display_name while holding 0 secrets succeeds.
+	updSA, err := plan.PrepareUpdate(&identityv1.OAuthClient{
+		Name:        saClient.GetName(),
+		DisplayName: new("Project Deployer Renamed"),
+		Etag:        saClient.GetEtag(),
+	}, &fieldmaskpb.FieldMask{Paths: []string{"display_name"}})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saUpdated, err := uc.UpdateOAuthClient(t.Context(), saName, updSA)
+	if err != nil || saUpdated.GetDisplayName() != "Project Deployer Renamed" {
+		t.Fatalf("UpdateOAuthClient(SA with 0 secrets) = (%+v, %v)", saUpdated, err)
+	}
+
+	// Issue 2 keys for SA and delete both down to 0 active secrets.
+	saKey1, _, err := uc.CreateOAuthClientSecret(t.Context(), saName, "Key 1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	saKey2, _, err := uc.CreateOAuthClientSecret(t.Context(), saName, "Key 2", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := uc.DeleteOAuthClientSecret(t.Context(), saName, saKey1.GetSecretId()); err != nil {
+		t.Fatalf("DeleteOAuthClientSecret(SA key 1) = %v", err)
+	}
+	if err := uc.DeleteOAuthClientSecret(t.Context(), saName, saKey2.GetSecretId()); err != nil {
+		t.Fatalf("DeleteOAuthClientSecret(SA last key -> 0) = %v", err)
+	}
+	saAfterZero, err := uc.GetOAuthClient(t.Context(), saName)
+	if err != nil || len(saAfterZero.GetSecrets()) != 0 {
+		t.Fatalf("GetOAuthClient(SA after deleting all keys) = (%+v, %v)", saAfterZero, err)
+	}
+
+	// Regular SERVICE confidential client still blocks deleting its last secret.
+	prepSvc, err := plan.PrepareCreate(&identityv1.OAuthClient{
+		DisplayName:             new("Regular Service"),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		AllowedGrantTypes:       []string{GrantTypeClientCredentials},
+		Audiences:               []string{"identity"},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	svcClient, _, err := uc.RegisterOAuthClient(t.Context(), "reg-svc", prepSvc, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := uc.DeleteOAuthClientSecret(t.Context(), identityv1.NewOAuthClientName("reg-svc"), svcClient.GetSecrets()[0].GetSecretId()); !errors.Is(err, ErrLastActiveSecret) {
+		t.Fatalf("DeleteOAuthClientSecret(regular SERVICE last key) = %v, want ErrLastActiveSecret", err)
 	}
 }
 

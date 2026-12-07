@@ -3,8 +3,8 @@ package authn
 import (
 	"context"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 )
 
 type identityContextKey struct{}

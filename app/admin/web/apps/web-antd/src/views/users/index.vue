@@ -408,7 +408,7 @@ function handleConfirmRevokeIdentitySessions(row: User) {
   AntModal.confirm({
     cancelText: '取消',
     content:
-      '仅撤销该账号在 Plateau Account Center（Identity）的登录会话与刷新令牌，使其无法继续签发新令牌；不会自动终止 Admin 或其他应用已建立的本地会话。确认执行？',
+      '仅撤销该账号在 Plateau Account Center 的登录会话与刷新令牌，使其无法继续签发新令牌；不会自动终止其他应用已建立的本地会话。确认执行？',
     okText: '确认强制登出 Identity',
     okType: 'primary',
     async onOk() {
@@ -498,7 +498,7 @@ async function handleSoftDeleteUser(row: User) {
   setRowBusy(row, true);
   try {
     await createAdminApi().users.DeleteUser({ name });
-    message.success('账号已移入回收站（无限期保留，原邮箱继续占用）');
+    message.success('账号已软删除，原邮箱继续占用');
     await reloadKeepingCurrentCursor();
   } catch (error) {
     const resolved = resolveAdminApiError(error, 'delete');
@@ -526,7 +526,7 @@ async function handleUndeleteUser(row: User) {
   setRowBusy(row, true);
   try {
     await createAdminApi().users.UndeleteUser({ name });
-    message.success('账号已从回收站恢复');
+    message.success('账号已恢复');
     await reloadKeepingCurrentCursor();
   } catch (error) {
     const resolved = resolveAdminApiError(error, 'undelete');
@@ -618,8 +618,8 @@ watch(
     <div class="flex h-full flex-col gap-3">
       <Alert
         v-if="viewMode === 'deleted'"
-        description="已软删除账号将无限期保留（无自动清理倒计时），且继续占用原登录邮箱；可随时恢复账号，或在确认无需保留后输入完整邮箱显式永久删除以释放邮箱。"
-        message="回收站保留与邮箱占用规则"
+        description="已软删除账号将无限期保留，且继续占用原登录邮箱；可随时恢复账号，或在确认无需保留后输入完整邮箱永久删除以释放邮箱。"
+        message="软删除保留与邮箱占用规则"
         show-icon
         type="info"
       />
@@ -631,7 +631,7 @@ watch(
               <Segmented
                 :options="[
                   { label: '正常用户', value: 'active' },
-                  { label: '已删除用户（回收站）', value: 'deleted' },
+                  { label: '已删除用户', value: 'deleted' },
                 ]"
                 :value="viewMode"
                 @change="handleSwitchView"
@@ -815,8 +815,8 @@ watch(
                 <Popconfirm
                   v-else
                   cancel-text="取消"
-                  ok-text="移入回收站"
-                  title="软删除后账号将移入回收站无限期保留，原邮箱继续占用，确认软删除？"
+                  ok-text="确认软删除"
+                  title="软删除后账号将无限期保留，原邮箱继续占用，确认软删除？"
                   @confirm="handleSoftDeleteUser(row)"
                 >
                   <Button
@@ -846,7 +846,7 @@ watch(
                 v-else
                 cancel-text="取消"
                 ok-text="确认恢复"
-                title="恢复后账号将回到原生命周期状态（若需登录可由管理员重设密码），确认恢复？"
+                title="恢复后账号将回到原生命周期状态，若需登录可由管理员重设密码，确认恢复？"
                 @confirm="handleUndeleteUser(row)"
               >
                 <Button :loading="isRowBusy(row)" size="small" type="link">
@@ -957,7 +957,7 @@ watch(
     >
       <div class="space-y-4 py-2">
         <Alert
-          description="该 Identity 账号已在数据库中创建完成（状态为待邮箱验证），但邮件服务暂时不可用导致验证信未能发出。请勿再次点击“创建用户”重复提交同一邮箱！"
+          description="该账号已在数据库中创建完成且处于待邮箱验证状态，但邮件服务暂时不可用导致验证信未能发出。请勿再次点击“创建用户”重复提交同一邮箱！"
           message="请勿重复创建账号"
           show-icon
           type="warning"

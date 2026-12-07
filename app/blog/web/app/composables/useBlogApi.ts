@@ -1,4 +1,4 @@
-import { createHttpClient, createTransport } from '@servora/plateau-utils/client'
+import { createHttpClient, createTransport } from '@horonlee/plateau-utils/client'
 import {
   createAttachmentServiceClient,
   createAuthServiceClient,

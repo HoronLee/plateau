@@ -7,6 +7,7 @@ import { encodeMultiSegmentPath } from '@servora/proto-utils/transport';
 // MembershipErrorReason classifies domain failures returned by MembershipService.
 export type MembershipErrorReason =
   | 'MEMBERSHIP_ERROR_REASON_ALREADY_EXISTS'
+  | 'MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT'
   | 'MEMBERSHIP_ERROR_REASON_DOWNSTREAM_UNAVAILABLE'
   | 'MEMBERSHIP_ERROR_REASON_LAST_OWNER_PROTECTED'
   | 'MEMBERSHIP_ERROR_REASON_NOT_FOUND'
@@ -16,7 +17,14 @@ export type MembershipErrorReason =
   | 'MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED'
   | 'MEMBERSHIP_ERROR_REASON_PERSONAL_ORGANIZATION_IMMUTABLE'
   | 'MEMBERSHIP_ERROR_REASON_PROJECT_NOT_FOUND'
-  | 'MEMBERSHIP_ERROR_REASON_UNSPECIFIED';
+  | 'MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND'
+  | 'MEMBERSHIP_ERROR_REASON_UNSPECIFIED'
+  | 'MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND';
+// MemberActorType classifies the execution actor bound to a project membership.
+export type MemberActorType =
+  | 'MEMBER_ACTOR_TYPE_HUMAN'
+  | 'MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT'
+  | 'MEMBER_ACTOR_TYPE_UNSPECIFIED';
 // OrganizationRole defines predefined organization-level roles.
 export type OrganizationRole =
   | 'ORGANIZATION_ROLE_ADMIN'
@@ -33,7 +41,16 @@ export type ProjectRole =
 export type OrganizationMember = {
   //
   // Behaviors: OUTPUT_ONLY
+  avatarUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  email?: string;
   //
   // Behaviors: IDENTIFIER
   name?: string;
@@ -47,7 +64,7 @@ export type OrganizationMember = {
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
   //
-  // Behaviors: REQUIRED, IMMUTABLE
+  // Behaviors: OPTIONAL, IMMUTABLE
   userId?: string;
 };
 
@@ -56,11 +73,26 @@ export type OrganizationMember = {
 // Offsets other than "Z" are also accepted.
 type wellKnownTimestamp = string;
 
-// ProjectMember represents a user's direct role within a project.
+// ProjectMember represents an actor's direct role bindings within a project.
 export type ProjectMember = {
+  //
+  // Behaviors: REQUIRED, IMMUTABLE
+  actorId?: string;
+  //
+  // Behaviors: REQUIRED, IMMUTABLE
+  actorType?: MemberActorType;
+  //
+  // Behaviors: OUTPUT_ONLY
+  avatarUri?: string;
   //
   // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  email?: string;
   //
   // Behaviors: IDENTIFIER
   name?: string;
@@ -69,13 +101,13 @@ export type ProjectMember = {
   project?: string;
   //
   // Behaviors: REQUIRED
-  role?: ProjectRole;
+  roles?: ProjectRole[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  serviceAccountId?: string;
   //
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
-  //
-  // Behaviors: REQUIRED, IMMUTABLE
-  userId?: string;
 };
 
 // ListOrganizationMembersRequest lists direct members of an organization.
@@ -109,6 +141,10 @@ export type ListOrganizationMembersResponse = {
 
 // AddOrganizationMemberRequest adds a user to a team organization.
 export type AddOrganizationMemberRequest = {
+  // Exact email address of an active registered user when user_id is omitted.
+  //
+  // Behaviors: OPTIONAL
+  email?: string;
   //
   // Behaviors: REQUIRED
   organizationMember?: OrganizationMember;
@@ -240,11 +276,11 @@ export interface MembershipService {
   ListProjectMembers(
     request: ListProjectMembersRequest,
   ): Promise<ListProjectMembersResponse>;
-  // AddProjectMember binds an existing organization member to a project with a predefined role.
+  // AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.
   AddProjectMember(
     request: AddProjectMemberRequest,
   ): Promise<ProjectMember>;
-  // UpdateProjectMember changes an existing project member's role.
+  // UpdateProjectMember replaces an existing project member's assigned roles.
   UpdateProjectMember(
     request: UpdateProjectMemberRequest,
   ): Promise<ProjectMember>;
@@ -308,7 +344,17 @@ export function createMembershipServiceClient(
       }
       const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.parent)}/members`;
       const body = JSON.stringify(request?.organizationMember ?? {});
-      return transport.unary<OrganizationMember>(path, 'POST', body, {
+      const queryParams: string[] = [];
+      if (request.email !== undefined && request.email !== null) {
+        queryParams.push(
+          `email=${encodeURIComponent(request.email.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<OrganizationMember>(uri, 'POST', body, {
         service: 'MembershipService',
         method: 'AddOrganizationMember',
       });
@@ -1117,10 +1163,476 @@ export function createProjectServiceClient(
     },
   };
 }
+// ServiceAccountErrorReason classifies domain failures returned by ServiceAccountService.
+export type ServiceAccountErrorReason =
+  | 'SERVICE_ACCOUNT_ERROR_REASON_ALREADY_EXISTS'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_ETAG_MISMATCH'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_INVALID_KEY_EXPIRATION'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_KEY_LIMIT_EXCEEDED'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_KEY_NOT_FOUND'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_NOT_FOUND'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_ORGANIZATION_FROZEN'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_PROJECT_DELETED'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_PROJECT_NOT_FOUND'
+  | 'SERVICE_ACCOUNT_ERROR_REASON_UNSPECIFIED';
+// ServiceAccountState describes the operational state of a service account.
+export type ServiceAccountState =
+  | 'SERVICE_ACCOUNT_STATE_ACTIVE'
+  | 'SERVICE_ACCOUNT_STATE_DISABLED'
+  | 'SERVICE_ACCOUNT_STATE_UNSPECIFIED';
+// ServiceAccount represents a project-owned non-human execution identity.
+export type ServiceAccount = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  accountId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OPTIONAL
+  description?: string;
+  //
+  // Behaviors: OPTIONAL
+  displayName?: string;
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  oauth2ClientId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  parent?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  serviceAccountId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  state?: ServiceAccountState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  updateTime?: wellKnownTimestamp;
+};
+
+// ServiceAccountKey exposes non-sensitive metadata for one OAuth2 client secret belonging to a service account.
+export type ServiceAccountKey = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  expiresTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  keyId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  lastUsedTime?: wellKnownTimestamp;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  secretPrefix?: string;
+};
+
+export type CreateServiceAccountRequest = {
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+  //
+  // Behaviors: REQUIRED
+  serviceAccount?: ServiceAccount;
+  // Project-unique readable identifier (2-63 chars, starting with a lowercase ASCII letter).
+  //
+  // Behaviors: REQUIRED
+  serviceAccountId?: string;
+};
+
+export type GetServiceAccountRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type ListServiceAccountsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  //
+  // Behaviors: OPTIONAL
+  includeTotal?: boolean;
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+};
+
+export type ListServiceAccountsResponse = {
+  nextPageToken?: string;
+  serviceAccounts?: ServiceAccount[];
+  totalSize?: string;
+};
+
+export type UpdateServiceAccountRequest = {
+  //
+  // Behaviors: REQUIRED
+  serviceAccount?: ServiceAccount;
+  //
+  // Behaviors: OPTIONAL
+  updateMask?: wellKnownFieldMask;
+};
+
+export type DisableServiceAccountRequest = {
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type EnableServiceAccountRequest = {
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type DeleteServiceAccountRequest = {
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type GetServiceAccountKeyRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type ListServiceAccountKeysRequest = {
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+};
+
+export type ListServiceAccountKeysResponse = {
+  keys?: ServiceAccountKey[];
+  nextPageToken?: string;
+};
+
+export type IssueServiceAccountKeyRequest = {
+  //
+  // Behaviors: OPTIONAL
+  displayName?: string;
+  //
+  // Behaviors: OPTIONAL
+  expiresTime?: wellKnownTimestamp;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+};
+
+export type IssueServiceAccountKeyResponse = {
+  // Returned only once at creation time; never persisted in plaintext.
+  clientSecret?: string;
+  key?: ServiceAccountKey;
+};
+
+export type DeleteServiceAccountKeyRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+// ServiceAccountService manages project-scoped machine identities and their OAuth2 client_credentials keys.
+export interface ServiceAccountService {
+  // CreateServiceAccount provisions a zero-privilege machine identity under an active project.
+  CreateServiceAccount(
+    request: CreateServiceAccountRequest,
+  ): Promise<ServiceAccount>;
+  // GetServiceAccount retrieves one service account by canonical resource name.
+  GetServiceAccount(
+    request: GetServiceAccountRequest,
+  ): Promise<ServiceAccount>;
+  // ListServiceAccounts paginates service accounts owned by a project.
+  ListServiceAccounts(
+    request: ListServiceAccountsRequest,
+  ): Promise<ListServiceAccountsResponse>;
+  // UpdateServiceAccount updates mutable display metadata on a service account.
+  UpdateServiceAccount(
+    request: UpdateServiceAccountRequest,
+  ): Promise<ServiceAccount>;
+  // DisableServiceAccount immediately blocks token issuance for the service account.
+  DisableServiceAccount(
+    request: DisableServiceAccountRequest,
+  ): Promise<ServiceAccount>;
+  // EnableServiceAccount restores token issuance for a previously disabled service account.
+  EnableServiceAccount(
+    request: EnableServiceAccountRequest,
+  ): Promise<ServiceAccount>;
+  // DeleteServiceAccount permanently deletes a service account, its credentials, and all project role bindings.
+  DeleteServiceAccount(
+    request: DeleteServiceAccountRequest,
+  ): Promise<wellKnownEmpty>;
+  // GetServiceAccountKey retrieves non-sensitive metadata for one service account key.
+  GetServiceAccountKey(
+    request: GetServiceAccountKeyRequest,
+  ): Promise<ServiceAccountKey>;
+  // ListServiceAccountKeys returns keys associated with a service account.
+  ListServiceAccountKeys(
+    request: ListServiceAccountKeysRequest,
+  ): Promise<ListServiceAccountKeysResponse>;
+  // IssueServiceAccountKey generates a new CSPRNG client secret for a service account and returns the plaintext once.
+  IssueServiceAccountKey(
+    request: IssueServiceAccountKeyRequest,
+  ): Promise<IssueServiceAccountKeyResponse>;
+  // DeleteServiceAccountKey removes one key from a service account.
+  DeleteServiceAccountKey(
+    request: DeleteServiceAccountKeyRequest,
+  ): Promise<wellKnownEmpty>;
+}
+
+export function createServiceAccountServiceClient(
+  transport: ClientTransport,
+): ServiceAccountService {
+  return {
+    CreateServiceAccount(request) {
+      if (request.serviceAccountId === undefined || request.serviceAccountId === null || request.serviceAccountId === '') {
+        throw new Error('missing required field request.service_account_id');
+      }
+      if (request.serviceAccount === undefined || request.serviceAccount === null) {
+        throw new Error('missing required field request.service_account');
+      }
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.parent)}/serviceAccounts`;
+      const body = JSON.stringify(request?.serviceAccount ?? {});
+      const queryParams: string[] = [];
+      if (request.serviceAccountId !== undefined && request.serviceAccountId !== null) {
+        queryParams.push(
+          `serviceAccountId=${encodeURIComponent(request.serviceAccountId.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ServiceAccount>(uri, 'POST', body, {
+        service: 'ServiceAccountService',
+        method: 'CreateServiceAccount',
+      });
+    },
+    GetServiceAccount(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<ServiceAccount>(path, 'GET', body, {
+        service: 'ServiceAccountService',
+        method: 'GetServiceAccount',
+      });
+    },
+    ListServiceAccounts(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.parent)}/serviceAccounts`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      if (request.includeTotal !== undefined && request.includeTotal !== null) {
+        queryParams.push(
+          `includeTotal=${encodeURIComponent(request.includeTotal.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListServiceAccountsResponse>(uri, 'GET', body, {
+        service: 'ServiceAccountService',
+        method: 'ListServiceAccounts',
+      });
+    },
+    UpdateServiceAccount(request) {
+      if (request.serviceAccount?.name === undefined || request.serviceAccount?.name === null || request.serviceAccount?.name === '') {
+        throw new Error('missing required field request.service_account.name');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.serviceAccount.name)}`;
+      const body = JSON.stringify(request?.serviceAccount ?? {});
+      const queryParams: string[] = [];
+      if (request.updateMask !== undefined && request.updateMask !== null) {
+        queryParams.push(
+          `updateMask=${encodeURIComponent(request.updateMask.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ServiceAccount>(uri, 'PATCH', body, {
+        service: 'ServiceAccountService',
+        method: 'UpdateServiceAccount',
+      });
+    },
+    DisableServiceAccount(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.name)}:disable`;
+      const body = JSON.stringify(request);
+      return transport.unary<ServiceAccount>(path, 'POST', body, {
+        service: 'ServiceAccountService',
+        method: 'DisableServiceAccount',
+      });
+    },
+    EnableServiceAccount(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.name)}:enable`;
+      const body = JSON.stringify(request);
+      return transport.unary<ServiceAccount>(path, 'POST', body, {
+        service: 'ServiceAccountService',
+        method: 'EnableServiceAccount',
+      });
+    },
+    DeleteServiceAccount(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.etag !== undefined && request.etag !== null) {
+        queryParams.push(
+          `etag=${encodeURIComponent(request.etag.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<wellKnownEmpty>(uri, 'DELETE', body, {
+        service: 'ServiceAccountService',
+        method: 'DeleteServiceAccount',
+      });
+    },
+    GetServiceAccountKey(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<ServiceAccountKey>(path, 'GET', body, {
+        service: 'ServiceAccountService',
+        method: 'GetServiceAccountKey',
+      });
+    },
+    ListServiceAccountKeys(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.parent)}/keys`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListServiceAccountKeysResponse>(uri, 'GET', body, {
+        service: 'ServiceAccountService',
+        method: 'ListServiceAccountKeys',
+      });
+    },
+    IssueServiceAccountKey(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.parent)}/keys`;
+      const body = JSON.stringify(request);
+      return transport.unary<IssueServiceAccountKeyResponse>(path, 'POST', body, {
+        service: 'ServiceAccountService',
+        method: 'IssueServiceAccountKey',
+      });
+    },
+    DeleteServiceAccountKey(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<wellKnownEmpty>(path, 'DELETE', body, {
+        service: 'ServiceAccountService',
+        method: 'DeleteServiceAccountKey',
+      });
+    },
+  };
+}
 export class ApiClient {
   private _membershipService?: MembershipService;
   private _organizationService?: OrganizationService;
   private _projectService?: ProjectService;
+  private _serviceAccountService?: ServiceAccountService;
   private readonly _transport: ClientTransport;
 
   constructor(transport: ClientTransport) {
@@ -1137,6 +1649,10 @@ export class ApiClient {
 
   get projectService(): ProjectService {
     return this._projectService ??= createProjectServiceClient(this._transport);
+  }
+
+  get serviceAccountService(): ServiceAccountService {
+    return this._serviceAccountService ??= createServiceAccountServiceClient(this._transport);
   }
 }
 

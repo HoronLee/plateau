@@ -5,7 +5,7 @@ ARG PNPM_VERSION=12.25.1
 ARG NGINX_UNPRIVILEGED_VERSION=1.31-alpine
 
 # ------------------------------------------------------------------------------
-# Stage 1: 构建根仓共享契约包 (@plateau/api, @servora/plateau-utils)
+# Stage 1: 构建根仓共享契约包 (@plateau/api, @horonlee/plateau-utils)
 # ------------------------------------------------------------------------------
 FROM node:${NODE_VERSION} AS root-shared
 
@@ -28,12 +28,12 @@ COPY web/packages/plateau-utils/package.json ./web/packages/plateau-utils/packag
 
 RUN --mount=type=cache,id=pnpm-root,target=/pnpm/store \
     pnpm install --frozen-lockfile --offline --ignore-scripts --store-dir=/pnpm/store \
-      --filter @plateau/api --filter @servora/plateau-utils
+      --filter @plateau/api --filter @horonlee/plateau-utils
 
 COPY api/gen ./api/gen
 COPY web/packages/plateau-utils ./web/packages/plateau-utils
 
-RUN pnpm --filter @servora/plateau-utils run build
+RUN pnpm --filter @horonlee/plateau-utils run build
 
 # ------------------------------------------------------------------------------
 # Stage 2: 构建独立的 Vue Vben Admin workspace 静态产物
@@ -63,7 +63,7 @@ ARG VERSION=dev
 ARG REVISION=unknown
 
 LABEL org.opencontainers.image.title="plateau-${APP}-web" \
-      org.opencontainers.image.source="https://github.com/Servora-Kit/plateau" \
+      org.opencontainers.image.source="https://github.com/HoronLee/plateau" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 

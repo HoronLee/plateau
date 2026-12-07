@@ -12,8 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/page"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/predicate"
 )
 
 // PageUpdate is the builder for updating Page entities.

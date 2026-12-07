@@ -46,7 +46,7 @@ export function validateLogoUri(raw: string): null | string {
   try {
     parsed = new URL(uri);
   } catch {
-    return '请输入合法的完整图标 URL（如 https://example.com/logo.png）';
+    return '请输入合法的完整图标 URL，例如 https://example.com/logo.png';
   }
   const protocol = parsed.protocol.toLowerCase();
   if (protocol === 'https:' && parsed.hostname) {
@@ -55,7 +55,7 @@ export function validateLogoUri(raw: string): null | string {
   if (protocol === 'http:' && isLoopbackHost(parsed.hostname)) {
     return null;
   }
-  return '图标 URL 必须使用 https://（仅本地回环地址允许使用 http://）';
+  return '图标 URL 必须使用 https://，仅本地回环地址允许使用 http://';
 }
 
 export function formatSecretPrefixMask(secretPrefix?: null | string): string {

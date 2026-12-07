@@ -10,8 +10,8 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/contractrow"
 )
 
 // ContractRowCreate is the builder for creating a ContractRow entity.

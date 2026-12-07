@@ -12,8 +12,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
 )
 
 // PasswordAuthenticatorQuery is the builder for querying PasswordAuthenticator entities.

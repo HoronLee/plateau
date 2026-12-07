@@ -3,7 +3,7 @@
 package adminv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	proto "google.golang.org/protobuf/proto"
 )
 

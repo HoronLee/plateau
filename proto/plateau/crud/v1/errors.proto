@@ -4,7 +4,7 @@ package plateau.crud.v1;
 
 import "servora/errors/v1/errors.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1;crudpb";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1;crudpb";
 
 // CrudErrorReason contains only errors produced by the CRUD framework itself.
 // Storage facts and business semantics must use application-owned errors.

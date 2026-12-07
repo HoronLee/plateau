@@ -5,7 +5,7 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	meilisearchpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1"
+	meilisearchpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/meilisearch/v1"
 )
 
 func TestNewOptional(t *testing.T) {

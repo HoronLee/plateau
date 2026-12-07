@@ -250,7 +250,7 @@ const file_plateau_security_mcp_v1_annotations_proto_rawDesc = "" +
 	"\x16TOOL_SAFETY_IDEMPOTENT\x10\x03\x12\x1b\n" +
 	"\x17TOOL_SAFETY_DESTRUCTIVE\x10\x04:W\n" +
 	"\x04rule\x12\x1e.google.protobuf.MethodOptions\x18\xe0\x89\x03 \x01(\v2!.plateau.security.mcp.v1.ToolRuleR\x04rule:m\n" +
-	"\x0fservice_default\x12\x1f.google.protobuf.ServiceOptions\x18\xe1\x89\x03 \x01(\v2!.plateau.security.mcp.v1.ToolRuleR\x0eserviceDefaultBIZGgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1;mcppbb\x06proto3"
+	"\x0fservice_default\x12\x1f.google.protobuf.ServiceOptions\x18\xe1\x89\x03 \x01(\v2!.plateau.security.mcp.v1.ToolRuleR\x0eserviceDefaultBFZDgithub.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1;mcppbb\x06proto3"
 
 var (
 	file_plateau_security_mcp_v1_annotations_proto_rawDescOnce sync.Once

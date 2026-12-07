@@ -1,3 +1,4 @@
+import type { FilterExpression } from '@horonlee/plateau-utils/crud';
 /* cspell:ignore idp idps zitadel */
 import type {
   CreateIdentityProviderRequest,
@@ -10,16 +11,10 @@ import type {
   IdentityProviderStatus,
   IdentityProviderTemplate,
 } from '@plateau/api/plateau/identity/v1';
-import type { FilterExpression } from '@servora/plateau-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
-import {
-  IdentityProviderFields,
-  IdentityProviderName,
-  IdentityProviderUpdateFields,
-} from '@plateau/api/plateau/identity/v1/idp.crud';
 import {
   applyCursorPage,
   buildFilter,
@@ -31,7 +26,12 @@ import {
   filterContains,
   nextCursorPage,
   prevCursorPage,
-} from '@servora/plateau-utils/crud';
+} from '@horonlee/plateau-utils/crud';
+import {
+  IdentityProviderFields,
+  IdentityProviderName,
+  IdentityProviderUpdateFields,
+} from '@plateau/api/plateau/identity/v1/idp.crud';
 
 import { isLoopbackHost, validateLogoUri } from '#/utils/cursor-pagination';
 
@@ -41,7 +41,7 @@ export {
   normalizeSafeHttpImageUrl,
   validateLogoUri,
 } from '#/utils/cursor-pagination';
-export type { CursorPaginationState } from '@servora/plateau-utils/crud';
+export type { CursorPaginationState } from '@horonlee/plateau-utils/crud';
 export {
   applyCursorPage,
   createCursorPagination,
@@ -145,19 +145,19 @@ export type IdentityProviderFormErrors = Partial<
 
 export const STANDARD_IDP_OIDC_SCOPES: readonly ScopeOptionDefinition[] = [
   {
-    description: '获取唯一外部身份标识（sub）与标准 ID Token',
-    label: 'openid（核心身份）',
+    description: '获取唯一外部身份标识与标准 ID Token',
+    label: 'openid · 核心身份',
     required: true,
     value: 'openid',
   },
   {
     description: '获取用户姓名、昵称与头像资料用于首次创建回填',
-    label: 'profile（个人资料）',
+    label: 'profile · 个人资料',
     value: 'profile',
   },
   {
-    description: '获取用户邮箱与已验证状态（自动注册与邮箱关联必需）',
-    label: 'email（电子邮箱）',
+    description: '获取用户邮箱与已验证状态，自动注册与邮箱关联必需',
+    label: 'email · 电子邮箱',
     value: 'email',
   },
 ] as const;
@@ -165,12 +165,12 @@ export const STANDARD_IDP_OIDC_SCOPES: readonly ScopeOptionDefinition[] = [
 export const GITHUB_IDP_OAUTH_SCOPES: readonly ScopeOptionDefinition[] = [
   {
     description: '读取 GitHub 账号数字 ID、登录名、显示名与头像',
-    label: 'read:user（基础资料）',
+    label: 'read:user · 基础资料',
     value: 'read:user',
   },
   {
-    description: '读取 GitHub 已验证主邮箱（支持隐藏公开邮箱的账号登录）',
-    label: 'user:email（已验证邮箱）',
+    description: '读取 GitHub 已验证主邮箱，支持隐藏公开邮箱的账号登录',
+    label: 'user:email · 已验证邮箱',
     value: 'user:email',
   },
 ] as const;
@@ -182,14 +182,14 @@ export const EMAIL_LINKING_POLICY_OPTIONS: ReadonlyArray<{
 }> = [
   {
     description:
-      '外部已验证邮箱命中本地已有账号时，要求用户输入一次本地密码确认后再完成绑定（默认推荐，防止外部身份源失守导致账号被接管）。',
-    label: '验密关联（PROMPT_PASSWORD · 推荐）',
+      '外部已验证邮箱命中本地已有账号时，要求用户输入一次本地密码确认后再完成绑定。',
+    label: '验密关联 · 推荐',
     value: 'EMAIL_LINKING_POLICY_PROMPT_PASSWORD',
   },
   {
     description:
-      '核实上游返回 email_verified = true 后直接关联同名邮箱账号并完成登录（仅建议对受组织严格管控的企业内部身份源开启）。',
-    label: '自动关联（AUTO_LINK_VERIFIED_EMAIL）',
+      '核实上游返回已验证邮箱后直接关联同名邮箱账号并完成登录，仅建议企业内部受控身份源开启。',
+    label: '自动关联',
     value: 'EMAIL_LINKING_POLICY_AUTO_LINK_VERIFIED_EMAIL',
   },
 ] as const;
@@ -232,11 +232,11 @@ export const IDENTITY_PROVIDER_PRESETS: readonly IdentityProviderPresetDefinitio
       allowAutoSignup: true,
       badgeText: 'OpenID Connect 1.0',
       brandIcon: 'lucide:globe-lock',
-      defaultDisplayNamePlaceholder: '例如：企业统一身份认证（SSO）',
+      defaultDisplayNamePlaceholder: '例如：企业统一身份认证',
       defaultIssuer: '',
       defaultScopes: ['openid', 'profile', 'email'],
       description:
-        '对接任意符合 OIDC Discovery 1.0 规范的企业身份源（如 Okta、Keycloak、ZITADEL、Entra ID）。',
+        '对接任意符合 OIDC Discovery 1.0 规范的企业身份源，如 Okta、Keycloak、ZITADEL、Entra ID。',
       emailLinkingPolicy: 'EMAIL_LINKING_POLICY_PROMPT_PASSWORD',
       key: 'generic_oidc',
       suggestedIdpId: 'corp-sso',
@@ -469,7 +469,7 @@ export function buildPreviewCallbackUrl(
     return {
       callbackPath: '',
       canCopy: false,
-      hint: '请先修正自定义标识格式（1–63 位小写字母、数字或连字符，且首尾为字母或数字）后再预览回调地址。',
+      hint: '请先修正提供商 ID 格式后再预览回调地址：1–63 位小写字母、数字或连字符，首尾为字母或数字。',
       previewUrl: '',
       status: 'invalid_id',
     };
@@ -487,7 +487,7 @@ export function buildPreviewCallbackUrl(
   return {
     callbackPath,
     canCopy: true,
-    hint: '预计回调地址（可提前复制填入上游控制台）；创建成功后将在详情页展示服务端返回的权威回调地址。',
+    hint: '预计回调地址，可提前复制填入上游控制台；创建成功后将在详情页展示权威回调地址。',
     previewUrl,
     status: 'ready',
   };
@@ -590,7 +590,7 @@ export function validateOidcIssuer(rawIssuer: string): null | string {
   try {
     parsed = new URL(issuer);
   } catch {
-    return '请输入合法的完整 Issuer URL（例如 https://idp.example.com）';
+    return '请输入合法的完整 Issuer URL，例如 https://idp.example.com';
   }
 
   const protocol = parsed.protocol.toLowerCase();
@@ -600,7 +600,7 @@ export function validateOidcIssuer(rawIssuer: string): null | string {
   if (protocol === 'http:' && isLoopbackHost(parsed.hostname)) {
     return null;
   }
-  return 'OIDC Issuer 必须使用 https://（仅本地回环地址允许使用 http://）';
+  return 'OIDC Issuer 必须使用 https://，仅本地回环地址允许使用 http://';
 }
 
 export function validateIdentityProviderForm(input: {
@@ -664,7 +664,7 @@ export function validateIdentityProviderForm(input: {
     input.customScopesText,
   );
   if (effectiveScopes.length === 0) {
-    errors.scopes = '请至少配置 1 个权限范围（Scope）';
+    errors.scopes = '请至少配置 1 个权限范围';
   } else if (
     isOidcTemplate(input.template) &&
     !effectiveScopes.includes('openid')
@@ -945,15 +945,15 @@ export function getIdentityProvidersSearchFormSchema(): VbenFormSchema[] {
         options: [
           { label: '全部协议模板', value: '' },
           {
-            label: 'Google（OIDC）',
+            label: 'Google',
             value: 'IDENTITY_PROVIDER_TEMPLATE_GOOGLE',
           },
           {
-            label: 'GitHub（OAuth 2.0）',
+            label: 'GitHub',
             value: 'IDENTITY_PROVIDER_TEMPLATE_GITHUB',
           },
           {
-            label: '通用 OIDC（GENERIC_OIDC）',
+            label: '通用 OIDC',
             value: 'IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC',
           },
         ],
@@ -969,9 +969,9 @@ export function getIdentityProvidersSearchFormSchema(): VbenFormSchema[] {
         allowClear: true,
         options: [
           { label: '全部状态', value: '' },
-          { label: '启用（ACTIVE）', value: 'IDENTITY_PROVIDER_STATUS_ACTIVE' },
+          { label: '启用', value: 'IDENTITY_PROVIDER_STATUS_ACTIVE' },
           {
-            label: '已停用（DISABLED）',
+            label: '已停用',
             value: 'IDENTITY_PROVIDER_STATUS_DISABLED',
           },
         ],

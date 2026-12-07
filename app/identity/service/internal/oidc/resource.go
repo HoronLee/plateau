@@ -7,7 +7,7 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/Servora-Kit/plateau/security"
+	"github.com/HoronLee/plateau/security"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
 

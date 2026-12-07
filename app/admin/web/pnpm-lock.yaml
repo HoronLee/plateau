@@ -654,12 +654,12 @@ importers:
 
   apps/web-antd:
     dependencies:
+      '@horonlee/plateau-utils':
+        specifier: link:../../../../../web/packages/plateau-utils
+        version: link:../../../../../web/packages/plateau-utils
       '@plateau/api':
         specifier: link:../../../../../api/gen
         version: link:../../../../../api/gen
-      '@servora/plateau-utils':
-        specifier: link:../../../../../web/packages/plateau-utils
-        version: link:../../../../../web/packages/plateau-utils
       '@servora/proto-utils':
         specifier: 'catalog:'
         version: 0.2.0

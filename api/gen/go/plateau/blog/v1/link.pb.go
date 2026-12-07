@@ -7,9 +7,9 @@
 package blogv1
 
 import (
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -1360,7 +1360,7 @@ const file_plateau_blog_v1_link_proto_rawDesc = "" +
 	"\x0fListFriendLinks\x12'.plateau.blog.v1.ListFriendLinksRequest\x1a(.plateau.blog.v1.ListFriendLinksResponse\"P\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1d\x12\x1b/v1/blog/studio/friendLinks\x12\xba\x01\n" +
 	"\x10UpdateFriendLink\x12(.plateau.blog.v1.UpdateFriendLinkRequest\x1a\x1b.plateau.blog.v1.FriendLink\"_\xdaA\x17friend_link,update_mask\x82\xd3\xe4\x93\x02?:\vfriend_link20/v1/blog/studio/{friend_link.name=friendLinks/*}\x12\x89\x01\n" +
 	"\x10DeleteFriendLink\x12(.plateau.blog.v1.DeleteFriendLinkRequest\x1a\x16.google.protobuf.Empty\"3\xdaA\x04name\x82\xd3\xe4\x93\x02&*$/v1/blog/studio/{name=friendLinks/*}\x12\x95\x01\n" +
-	"\x0fListPublicLinks\x12'.plateau.blog.v1.ListPublicLinksRequest\x1a(.plateau.blog.v1.ListPublicLinksResponse\"/\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/blog/public/links\x1a*\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x18\b\x02\x12\x05admin\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
+	"\x0fListPublicLinks\x12'.plateau.blog.v1.ListPublicLinksRequest\x1a(.plateau.blog.v1.ListPublicLinksResponse\"/\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/blog/public/links\x1a*\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x18\b\x02\x12\x05admin\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
 
 var (
 	file_plateau_blog_v1_link_proto_rawDescOnce sync.Once

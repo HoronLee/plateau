@@ -5,7 +5,7 @@ import (
 	"maps"
 	"sync"
 
-	security "github.com/Servora-Kit/plateau/security"
+	security "github.com/HoronLee/plateau/security"
 )
 
 type slotContextKey struct{}

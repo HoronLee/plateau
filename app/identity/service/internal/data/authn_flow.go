@@ -8,14 +8,14 @@ import (
 	"slices"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authflow"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/user"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc/cimd"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authflow"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
+	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

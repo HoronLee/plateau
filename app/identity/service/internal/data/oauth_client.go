@@ -7,20 +7,21 @@ import (
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authflow"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclient"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthconsent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthtokensession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
-	entcrud "github.com/Servora-Kit/plateau/infra/entgo/crud"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authflow"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthconsent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
+	corecrud "github.com/HoronLee/plateau/crud"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
+	"github.com/HoronLee/plateau/security"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -66,6 +67,12 @@ func NewOAuthClientRepository(data *Data) (biz.OAuthClientRepo, error) {
 			biz.AuthMethodFromStorage,
 		),
 		entcrud.Bind(identityv1.OAuthClientFields.Trusted, oauthclient.FieldTrusted).Filter().Order(),
+		entcrud.WithEnum(
+			entcrud.Bind(identityv1.OAuthClientFields.ActorType, oauthclient.FieldActorType).Filter().Order(),
+			biz.ClientActorTypeToStorage,
+			biz.ClientActorTypeFromStorage,
+		),
+		entcrud.Bind(identityv1.OAuthClientFields.SubjectId, oauthclient.FieldSubjectID).Filter().Order().Nullable(),
 		entcrud.Bind(identityv1.OAuthClientFields.CreateTime, oauthclient.FieldCreateTime).Filter().Order(),
 		entcrud.Bind(identityv1.OAuthClientFields.UpdateTime, oauthclient.FieldUpdateTime).Filter().Order(),
 		entcrud.DefaultOrder(identityv1.OAuthClientFields.CreateTime, corecrud.OrderDescending),
@@ -100,8 +107,10 @@ func newOAuthClientResourceMapper() (*crudmapper.ResourceMapper[*identityv1.OAut
 		crudmapper.WithEnum(biz.ClientStatusFromStorage),
 		crudmapper.WithEnum(biz.ApplicationTypeFromStorage),
 		crudmapper.WithEnum(biz.AuthMethodFromStorage),
+		crudmapper.WithEnum(biz.ClientActorTypeFromStorage),
 		crudmapper.WithFieldMapping("ID", identityv1.OAuthClientFields.ClientId),
 		crudmapper.WithFieldMapping("LogoURI", identityv1.OAuthClientFields.LogoUri),
+		crudmapper.WithFieldMapping("SubjectID", identityv1.OAuthClientFields.SubjectId),
 		crudmapper.WithResourceName(func(value *entmodel.OAuthClient) (string, error) {
 			return identityv1.NewOAuthClientName(value.ID).Format()
 		}),
@@ -128,6 +137,14 @@ func (repo *oauthClientRepository) Create(
 	if err != nil {
 		return nil, err
 	}
+	actorTypeEnum := resource.GetActorType()
+	if actorTypeEnum == identityv1.ClientActorType_CLIENT_ACTOR_TYPE_UNSPECIFIED {
+		actorTypeEnum = identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE
+	}
+	actorType, err := biz.ClientActorTypeToStorage(actorTypeEnum)
+	if err != nil {
+		return nil, err
+	}
 	etag, err := biz.NewID()
 	if err != nil {
 		return nil, err
@@ -151,6 +168,8 @@ func (repo *oauthClientRepository) Create(
 			SetAllowedScopes(slices.Concat([]string{}, resource.GetAllowedScopes())).
 			SetAudiences(slices.Concat([]string{}, resource.GetAudiences())).
 			SetTrusted(resource.GetTrusted()).
+			SetActorType(actorType).
+			SetNillableSubjectID(resource.SubjectId).
 			SetEtag(etag).
 			SetCreateTime(now).
 			SetUpdateTime(now).
@@ -278,7 +297,7 @@ func (repo *oauthClientRepository) Update(
 			}
 		}
 
-		if effectiveAuthMethod != biz.AuthMethodNone {
+		if effectiveAuthMethod != biz.AuthMethodNone && current.ActorType != string(security.ActorTypeServiceAccount) {
 			activeSecrets, countErr := tx.OAuthClientSecret.Query().
 				Where(
 					oauthclientsecret.ClientIDEQ(clientID),
@@ -485,7 +504,7 @@ func (repo *oauthClientRepository) DeleteSecret(
 		if !foundTarget {
 			return biz.ErrNotFound
 		}
-		if (targetActive && remainingActive < 1) || len(secrets) <= 1 {
+		if current.ActorType != string(security.ActorTypeServiceAccount) && ((targetActive && remainingActive < 1) || len(secrets) <= 1) {
 			return biz.ErrLastActiveSecret
 		}
 		return translateEntError(tx.OAuthClientSecret.DeleteOneID(secretID).Exec(ctx))

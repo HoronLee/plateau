@@ -4,16 +4,19 @@ import (
 	"context"
 	"slices"
 
+	"github.com/HoronLee/plateau/security"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 )
 
 type serviceTokenRequest struct {
 	clientID          string
+	subject           string
+	actorType         security.ActorType
 	scopes, audiences []string
 }
 
-func (request *serviceTokenRequest) GetSubject() string    { return request.clientID }
+func (request *serviceTokenRequest) GetSubject() string    { return request.subject }
 func (request *serviceTokenRequest) GetScopes() []string   { return slices.Clone(request.scopes) }
 func (request *serviceTokenRequest) GetAudience() []string { return slices.Clone(request.audiences) }
 
@@ -46,14 +49,35 @@ func (storage *OIDCStorage) ClientCredentialsTokenRequest(ctx context.Context, i
 			return nil, oidc.ErrInvalidScope()
 		}
 	}
-	return &serviceTokenRequest{clientID: id, scopes: slices.Clone(scopes), audiences: audiences}, nil
+	actorType := security.ActorType(registered.ActorType)
+	if actorType == "" {
+		actorType = security.ActorTypeService
+	}
+	subject := id
+	if actorType == security.ActorTypeServiceAccount {
+		if registered.SubjectID == nil || *registered.SubjectID == "" {
+			return nil, oidc.ErrUnauthorizedClient()
+		}
+		subject = *registered.SubjectID
+	}
+	return &serviceTokenRequest{
+		clientID:  id,
+		subject:   subject,
+		actorType: actorType,
+		scopes:    slices.Clone(scopes),
+		audiences: audiences,
+	}, nil
 }
 
 func (storage *OIDCStorage) GetPrivateClaimsFromRequest(_ context.Context, request op.TokenRequest, _ []string) (map[string]any, error) {
-	if _, ok := request.(*serviceTokenRequest); ok {
-		return map[string]any{"token_use": "access", "actor_type": "service"}, nil
+	if svcReq, ok := request.(*serviceTokenRequest); ok {
+		actorType := svcReq.actorType
+		if actorType == "" {
+			actorType = security.ActorTypeService
+		}
+		return map[string]any{"token_use": "access", "actor_type": string(actorType)}, nil
 	}
-	return map[string]any{"token_use": "access", "actor_type": "human"}, nil
+	return map[string]any{"token_use": "access", "actor_type": string(security.ActorTypeHuman)}, nil
 }
 
 var _ op.ClientCredentialsStorage = (*OIDCStorage)(nil)

@@ -3,12 +3,12 @@ package server
 import (
 	"log/slog"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/service"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/audit"
-	"github.com/Servora-Kit/plateau/security/authn/session"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	"github.com/HoronLee/plateau/app/blog/service/internal/service"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/audit"
+	"github.com/HoronLee/plateau/security/authn/session"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"

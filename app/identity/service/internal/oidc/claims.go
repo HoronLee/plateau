@@ -5,13 +5,13 @@ import (
 	"fmt"
 	"slices"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginidentifier"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclient"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthtokensession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/user"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginidentifier"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"golang.org/x/text/language"
 )
@@ -46,7 +46,7 @@ func (storage *OIDCStorage) activeAccessToken(
 			return nil, storageNotFoundError{cause: fmt.Errorf("OAuth client is inactive")}
 		}
 	}
-	if token.ActorType == oauthaccesstoken.ActorTypeService {
+	if token.ActorType == oauthaccesstoken.ActorTypeService || token.ActorType == oauthaccesstoken.ActorTypeServiceAccount {
 		return token, nil
 	}
 	sessionActive, err := storage.client.OAuthTokenSession.Query().

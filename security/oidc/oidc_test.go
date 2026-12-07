@@ -21,8 +21,8 @@ import (
 	"testing/synctest"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	oidcv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	oidcv1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/go-kratos/kratos/v3/transport"
 	"github.com/zitadel/oidc/v3/pkg/oidc"

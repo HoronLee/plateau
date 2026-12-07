@@ -7,7 +7,7 @@ import (
 	"path"
 	"sort"
 
-	"github.com/Servora-Kit/plateau/internal/codegen/optionmerge"
+	"github.com/HoronLee/plateau/internal/codegen/optionmerge"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"

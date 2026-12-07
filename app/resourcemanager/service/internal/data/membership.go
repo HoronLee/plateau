@@ -5,16 +5,19 @@ import (
 	"fmt"
 	"time"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organization"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
-	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
-	entcrud "github.com/Servora-Kit/plateau/infra/entgo/crud"
+	entsql "entgo.io/ent/dialect/sql"
+	"entgo.io/ent/dialect/sql/sqljson"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organization"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	corecrud "github.com/HoronLee/plateau/crud"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	entdriver "github.com/HoronLee/plateau/infra/entgo"
+	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
+	"github.com/HoronLee/plateau/security"
 )
 
 type membershipRepo struct {
@@ -61,12 +64,31 @@ func NewMembershipRepo(data *Data) (biz.MembershipRepo, error) {
 	}
 	projListFields, err := entcrud.NewListFields[*entmodel.ProjectMember](
 		entcrud.Columns(projectmember.ValidColumn),
-		entcrud.Bind(resourcemanagerv1.ProjectMemberFields.UserId, projectmember.FieldUserID).Filter().Order(),
 		entcrud.WithEnum(
-			entcrud.Bind(resourcemanagerv1.ProjectMemberFields.Role, projectmember.FieldRole).Filter().Order(),
-			biz.ProjectRoleToStorage,
-			biz.ProjectRoleFromStorage,
+			entcrud.Bind(resourcemanagerv1.ProjectMemberFields.ActorType, projectmember.FieldActorType).Filter().Order(),
+			biz.MemberActorTypeToStorage,
+			biz.MemberActorTypeFromStorage,
 		),
+		entcrud.Bind(resourcemanagerv1.ProjectMemberFields.ActorId, projectmember.FieldActorID).Filter().Order(),
+		entcrud.Custom(resourcemanagerv1.ProjectMemberFields.Roles, projectmember.FieldRoles, func(
+			operator corecrud.FilterOperator,
+			value corecrud.FilterValue,
+		) (entcrud.SelectorPredicate, error) {
+			if operator != corecrud.FilterOperatorHas {
+				return nil, fmt.Errorf("roles only supports the ':' has operator")
+			}
+			num, ok := value.EnumNumber()
+			if !ok {
+				return nil, fmt.Errorf("expected ProjectRole enum literal")
+			}
+			storedRole, convErr := biz.ProjectRoleToStorage(resourcemanagerv1.ProjectRole(num))
+			if convErr != nil {
+				return nil, convErr
+			}
+			return func(selector *entsql.Selector) *entsql.Predicate {
+				return sqljson.ValueContains(selector.C(projectmember.FieldRoles), storedRole)
+			}, nil
+		}).Filter(),
 		entcrud.Bind(resourcemanagerv1.ProjectMemberFields.CreateTime, projectmember.FieldCreateTime).Filter().Order(),
 		entcrud.Bind(resourcemanagerv1.ProjectMemberFields.UpdateTime, projectmember.FieldUpdateTime).Filter().Order(),
 		entcrud.DefaultOrder(resourcemanagerv1.ProjectMemberFields.CreateTime, corecrud.OrderAscending),
@@ -76,9 +98,28 @@ func NewMembershipRepo(data *Data) (biz.MembershipRepo, error) {
 		return nil, fmt.Errorf("build ProjectMember ListFields: %w", err)
 	}
 	projMapper, err := crudmapper.NewResourceMapper[*resourcemanagerv1.ProjectMember, entmodel.ProjectMember](
-		crudmapper.WithEnum(biz.ProjectRoleFromStorage),
+		crudmapper.WithEnum(biz.MemberActorTypeFromStorage),
+		crudmapper.WithConverters(crudmapper.TypeConverter{
+			SrcType: []string(nil),
+			DstType: []resourcemanagerv1.ProjectRole(nil),
+			Fn: func(src any) (any, error) {
+				raw, ok := src.([]string)
+				if !ok {
+					return nil, fmt.Errorf("project member roles source has type %T, want []string", src)
+				}
+				return biz.ProjectRolesFromStorage(raw)
+			},
+		}),
 		crudmapper.WithResourceName(func(po *entmodel.ProjectMember) (string, error) {
-			return resourcemanagerv1.NewProjectMemberName(po.ProjectID, po.UserID).Format()
+			actorType, convErr := biz.MemberActorTypeFromStorage(po.ActorType)
+			if convErr != nil {
+				return "", convErr
+			}
+			memberID, fmtErr := biz.FormatProjectMemberID(actorType, po.ActorID)
+			if fmtErr != nil {
+				return "", fmtErr
+			}
+			return resourcemanagerv1.NewProjectMemberName(po.ProjectID, memberID).Format()
 		}),
 		crudmapper.WithPostToDTOHook(func(po *entmodel.ProjectMember, dto *resourcemanagerv1.ProjectMember) error {
 			dto.Project = resourcemanagerv1.NewProjectName(po.ProjectID).MustFormat()
@@ -196,6 +237,7 @@ func (r *membershipRepo) RemoveOrganizationMember(
 	ctx context.Context,
 	orgID, userID string,
 ) (resourcemanagerv1.OrganizationRole, []biz.RemovedProjectBinding, error) {
+	humanType := string(security.ActorTypeHuman)
 	var prevRole resourcemanagerv1.OrganizationRole
 	var removedProjects []biz.RemovedProjectBinding
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
@@ -218,25 +260,33 @@ func (r *membershipRepo) RemoveOrganizationMember(
 			}
 		}
 		projRows, err := tx.ProjectMember.Query().
-			Where(projectmember.OrganizationIDEQ(orgID), projectmember.UserIDEQ(userID)).
+			Where(
+				projectmember.OrganizationIDEQ(orgID),
+				projectmember.ActorTypeEQ(humanType),
+				projectmember.ActorIDEQ(userID),
+			).
 			All(ctx)
 		if err != nil {
 			return translateEntError(err)
 		}
 		removedProjects = make([]biz.RemovedProjectBinding, 0, len(projRows))
 		for _, row := range projRows {
-			projRole, convErr := biz.ProjectRoleFromStorage(row.Role)
+			projRoles, convErr := biz.ProjectRolesFromStorage(row.Roles)
 			if convErr != nil {
 				return convErr
 			}
 			removedProjects = append(removedProjects, biz.RemovedProjectBinding{
 				ProjectID: row.ProjectID,
-				Role:      projRole,
+				Roles:     projRoles,
 			})
 		}
 		if len(projRows) > 0 {
 			if _, err := tx.ProjectMember.Delete().
-				Where(projectmember.OrganizationIDEQ(orgID), projectmember.UserIDEQ(userID)).
+				Where(
+					projectmember.OrganizationIDEQ(orgID),
+					projectmember.ActorTypeEQ(humanType),
+					projectmember.ActorIDEQ(userID),
+				).
 				Exec(ctx); err != nil {
 				return translateEntError(err)
 			}
@@ -259,6 +309,7 @@ func (r *membershipRepo) RestoreOrganizationMember(
 	if err != nil {
 		return err
 	}
+	humanType := string(security.ActorTypeHuman)
 	return entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		id, err := biz.NewID()
 		if err != nil {
@@ -273,7 +324,7 @@ func (r *membershipRepo) RestoreOrganizationMember(
 			return translateEntError(err)
 		}
 		for _, p := range projects {
-			pRole, err := biz.ProjectRoleToStorage(p.Role)
+			pRoles, err := biz.ProjectRolesToStorage(p.Roles)
 			if err != nil {
 				return err
 			}
@@ -285,8 +336,9 @@ func (r *membershipRepo) RestoreOrganizationMember(
 				SetID(pid).
 				SetOrganizationID(orgID).
 				SetProjectID(p.ProjectID).
-				SetUserID(userID).
-				SetRole(pRole).
+				SetActorType(humanType).
+				SetActorID(userID).
+				SetRoles(pRoles).
 				Save(ctx); err != nil {
 				return translateEntError(err)
 			}
@@ -301,7 +353,7 @@ func (r *membershipRepo) ListProjectMembers(
 	query corecrud.ListQuery,
 ) (corecrud.ListResult[*resourcemanagerv1.ProjectMember], error) {
 	q := r.ent.ProjectMember.Query().Where(projectmember.ProjectIDEQ(projectID))
-	result, err := entcrud.List(ctx, q, query, r.projListFields, []byte("resourcemanager.project_members.v1:"+projectID))
+	result, err := entcrud.List(ctx, q, query, r.projListFields, []byte("resourcemanager.project_members.v2:"+projectID))
 	if err != nil {
 		return corecrud.ListResult[*resourcemanagerv1.ProjectMember]{}, translateEntError(err)
 	}
@@ -314,10 +366,16 @@ func (r *membershipRepo) ListProjectMembers(
 
 func (r *membershipRepo) AddProjectMember(
 	ctx context.Context,
-	orgID, projectID, userID string,
-	role resourcemanagerv1.ProjectRole,
+	orgID, projectID string,
+	actorType resourcemanagerv1.MemberActorType,
+	actorID string,
+	roles []resourcemanagerv1.ProjectRole,
 ) (*resourcemanagerv1.ProjectMember, error) {
-	roleStr, err := biz.ProjectRoleToStorage(role)
+	actorTypeStr, err := biz.MemberActorTypeToStorage(actorType)
+	if err != nil {
+		return nil, err
+	}
+	roleStrs, err := biz.ProjectRolesToStorage(roles)
 	if err != nil {
 		return nil, err
 	}
@@ -327,21 +385,46 @@ func (r *membershipRepo) AddProjectMember(
 	}
 	var saved *entmodel.ProjectMember
 	err = entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
-		isOrgMember, err := tx.OrganizationMember.Query().
-			Where(organizationmember.OrganizationIDEQ(orgID), organizationmember.UserIDEQ(userID)).
-			Exist(ctx)
-		if err != nil {
-			return translateEntError(err)
-		}
-		if !isOrgMember {
-			return biz.ErrNotOrganizationMember
+		switch actorType {
+		case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN:
+			org, getErr := tx.Organization.Get(ctx, orgID)
+			if getErr != nil {
+				return translateEntError(getErr)
+			}
+			if org.Kind == biz.OrgKindPersonal {
+				if org.OwnerUserID == nil || *org.OwnerUserID != actorID {
+					return biz.ErrNotOrganizationMember
+				}
+			} else {
+				isOrgMember, existErr := tx.OrganizationMember.Query().
+					Where(organizationmember.OrganizationIDEQ(orgID), organizationmember.UserIDEQ(actorID)).
+					Exist(ctx)
+				if existErr != nil {
+					return translateEntError(existErr)
+				}
+				if !isOrgMember {
+					return biz.ErrNotOrganizationMember
+				}
+			}
+		case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT:
+			sa, getErr := tx.ServiceAccount.Get(ctx, actorID)
+			if getErr != nil {
+				if entmodel.IsNotFound(getErr) {
+					return biz.ErrServiceAccountNotFound
+				}
+				return translateEntError(getErr)
+			}
+			if sa.OrganizationID != orgID {
+				return biz.ErrCrossOrganizationServiceAccount
+			}
 		}
 		saved, err = tx.ProjectMember.Create().
 			SetID(id).
 			SetOrganizationID(orgID).
 			SetProjectID(projectID).
-			SetUserID(userID).
-			SetRole(roleStr).
+			SetActorType(actorTypeStr).
+			SetActorID(actorID).
+			SetRoles(roleStrs).
 			Save(ctx)
 		return translateEntError(err)
 	})
@@ -351,60 +434,83 @@ func (r *membershipRepo) AddProjectMember(
 	return r.projMapper.TryToDTO(saved)
 }
 
-func (r *membershipRepo) UpdateProjectMemberRole(
+func (r *membershipRepo) UpdateProjectMemberRoles(
 	ctx context.Context,
-	projectID, userID string,
-	role resourcemanagerv1.ProjectRole,
-) (*resourcemanagerv1.ProjectMember, resourcemanagerv1.ProjectRole, error) {
-	roleStr, err := biz.ProjectRoleToStorage(role)
+	projectID string,
+	actorType resourcemanagerv1.MemberActorType,
+	actorID string,
+	roles []resourcemanagerv1.ProjectRole,
+) (*resourcemanagerv1.ProjectMember, []resourcemanagerv1.ProjectRole, error) {
+	actorTypeStr, err := biz.MemberActorTypeToStorage(actorType)
 	if err != nil {
-		return nil, resourcemanagerv1.ProjectRole_PROJECT_ROLE_UNSPECIFIED, err
+		return nil, nil, err
+	}
+	roleStrs, err := biz.ProjectRolesToStorage(roles)
+	if err != nil {
+		return nil, nil, err
 	}
 	var saved *entmodel.ProjectMember
-	var prevRole resourcemanagerv1.ProjectRole
+	var prevRoles []resourcemanagerv1.ProjectRole
 	err = entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		current, err := tx.ProjectMember.Query().
-			Where(projectmember.ProjectIDEQ(projectID), projectmember.UserIDEQ(userID)).
+			Where(
+				projectmember.ProjectIDEQ(projectID),
+				projectmember.ActorTypeEQ(actorTypeStr),
+				projectmember.ActorIDEQ(actorID),
+			).
 			Only(ctx)
 		if err != nil {
 			return translateEntError(err)
 		}
-		prevRole, err = biz.ProjectRoleFromStorage(current.Role)
+		prevRoles, err = biz.ProjectRolesFromStorage(current.Roles)
 		if err != nil {
 			return err
 		}
 		saved, err = tx.ProjectMember.UpdateOneID(current.ID).
-			SetRole(roleStr).
+			SetRoles(roleStrs).
 			SetUpdateTime(time.Now()).
 			Save(ctx)
 		return translateEntError(err)
 	})
 	if err != nil {
-		return nil, resourcemanagerv1.ProjectRole_PROJECT_ROLE_UNSPECIFIED, err
+		return nil, nil, err
 	}
 	dto, err := r.projMapper.TryToDTO(saved)
-	return dto, prevRole, err
+	return dto, prevRoles, err
 }
 
-func (r *membershipRepo) RemoveProjectMember(ctx context.Context, projectID, userID string) (resourcemanagerv1.ProjectRole, error) {
-	var prevRole resourcemanagerv1.ProjectRole
-	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
+func (r *membershipRepo) RemoveProjectMember(
+	ctx context.Context,
+	projectID string,
+	actorType resourcemanagerv1.MemberActorType,
+	actorID string,
+) ([]resourcemanagerv1.ProjectRole, error) {
+	actorTypeStr, err := biz.MemberActorTypeToStorage(actorType)
+	if err != nil {
+		return nil, err
+	}
+	var prevRoles []resourcemanagerv1.ProjectRole
+	err = entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		current, err := tx.ProjectMember.Query().
-			Where(projectmember.ProjectIDEQ(projectID), projectmember.UserIDEQ(userID)).
+			Where(
+				projectmember.ProjectIDEQ(projectID),
+				projectmember.ActorTypeEQ(actorTypeStr),
+				projectmember.ActorIDEQ(actorID),
+			).
 			Only(ctx)
 		if err != nil {
 			return translateEntError(err)
 		}
-		prevRole, err = biz.ProjectRoleFromStorage(current.Role)
+		prevRoles, err = biz.ProjectRolesFromStorage(current.Roles)
 		if err != nil {
 			return err
 		}
 		return translateEntError(tx.ProjectMember.DeleteOneID(current.ID).Exec(ctx))
 	})
 	if err != nil {
-		return resourcemanagerv1.ProjectRole_PROJECT_ROLE_UNSPECIFIED, err
+		return nil, err
 	}
-	return prevRole, nil
+	return prevRoles, nil
 }
 
 func ensureNotLastOwner(ctx context.Context, tx *entmodel.Tx, orgID string) error {

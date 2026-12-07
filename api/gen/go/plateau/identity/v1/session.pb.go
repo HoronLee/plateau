@@ -7,9 +7,9 @@
 package identityv1
 
 import (
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -156,7 +156,7 @@ const file_plateau_identity_v1_session_proto_rawDesc = "" +
 	" SESSION_ERROR_REASON_UNSPECIFIED\x10\x00\x12'\n" +
 	"\x1cSESSION_ERROR_REASON_REVOKED\x10\x01\x1a\x05\xa8\xd4\x18\x91\x03\x1a\x05\xa0\xd4\x18\xf4\x032\xab\x01\n" +
 	"\x0eSessionService\x12\x90\x01\n" +
-	"\x06Logout\x12\".plateau.identity.v1.LogoutRequest\x1a#.plateau.identity.v1.LogoutResponse\"=\xa2\xbb\x18\x04\b\x02\x10\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02):\x01*\"$/v1/identity/sessions/current:logout\x1a\x06\xca\xc1\x18\x02\b\x01BJZHgithub.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
+	"\x06Logout\x12\".plateau.identity.v1.LogoutRequest\x1a#.plateau.identity.v1.LogoutResponse\"=\xa2\xbb\x18\x04\b\x02\x10\x01\xe2\xc7\x18\x02\b\x02\x82\xd3\xe4\x93\x02):\x01*\"$/v1/identity/sessions/current:logout\x1a\x06\xca\xc1\x18\x02\b\x01BGZEgithub.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1b\x06proto3"
 
 var (
 	file_plateau_identity_v1_session_proto_rawDescOnce sync.Once

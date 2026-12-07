@@ -11,10 +11,10 @@ import (
 	"testing"
 	"time"
 
-	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
-	"github.com/Servora-Kit/plateau/security"
-	securityjwt "github.com/Servora-Kit/plateau/security/jwt"
+	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
+	"github.com/HoronLee/plateau/security"
+	securityjwt "github.com/HoronLee/plateau/security/jwt"
 	"github.com/go-jose/go-jose/v4"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 )

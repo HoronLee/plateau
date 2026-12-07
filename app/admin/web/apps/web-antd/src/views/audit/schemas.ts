@@ -24,7 +24,12 @@ export type AuditCategoryTab =
   | 'AUDIT_CATEGORY_AUTHZ'
   | 'AUDIT_CATEGORY_RESOURCE';
 
-export type AuditActorTypeOption = '' | 'anonymous' | 'human' | 'service';
+export type AuditActorTypeOption =
+  | ''
+  | 'anonymous'
+  | 'human'
+  | 'service'
+  | 'service_account';
 
 export type AuditOutcomeOption = '' | 'failure' | 'success';
 
@@ -123,6 +128,7 @@ export function extractAuditInitialQuery(
 
   const actorType: AuditActorTypeOption =
     actorTypeRaw === 'human' ||
+    actorTypeRaw === 'service_account' ||
     actorTypeRaw === 'service' ||
     actorTypeRaw === 'anonymous'
       ? actorTypeRaw
@@ -512,6 +518,9 @@ export function getActorBadge(actorType?: null | string): {
     case 'service': {
       return { color: 'cyan', text: '服务' };
     }
+    case 'service_account': {
+      return { color: 'purple', text: '机器账号' };
+    }
     default: {
       return { color: 'default', text: actorType?.trim() || '未知' };
     }
@@ -595,9 +604,10 @@ export function getAuditSearchFormSchema(options: {
         allowClear: true,
         options: [
           { label: '全部主体', value: '' },
-          { label: '人类（human）', value: 'human' },
-          { label: '服务（service）', value: 'service' },
-          { label: '匿名（anonymous）', value: 'anonymous' },
+          { label: '人类用户', value: 'human' },
+          { label: '服务账号', value: 'service_account' },
+          { label: '平台服务', value: 'service' },
+          { label: '匿名请求', value: 'anonymous' },
         ],
         placeholder: '全部主体',
       },
@@ -632,7 +642,7 @@ export function getAuditSearchFormSchema(options: {
               .toLowerCase(),
           ),
         options: serviceOptions,
-        placeholder: '选择或输入服务名（如 identity.service）',
+        placeholder: '选择或输入服务名，如 identity.service',
       },
       defaultValue: initialValues.service ?? '',
       fieldName: 'service',
@@ -642,7 +652,7 @@ export function getAuditSearchFormSchema(options: {
       component: 'Input',
       componentProps: {
         allowClear: true,
-        placeholder: '精确匹配主体 ID（如用户 ID）',
+        placeholder: '精确匹配主体 ID',
       },
       defaultValue: initialValues.actorId ?? '',
       fieldName: 'actorId',

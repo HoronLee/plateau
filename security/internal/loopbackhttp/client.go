@@ -12,7 +12,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Servora-Kit/plateau/security"
+	"github.com/HoronLee/plateau/security"
 )
 
 var defaultTransport = func() *http.Transport {

@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	"github.com/Servora-Kit/plateau/internal/codegen/plugintest"
+	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	"github.com/HoronLee/plateau/internal/codegen/plugintest"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -143,7 +143,7 @@ func TestGenerateMergesOverridesSortsAndReturnsIndependentCopies(t *testing.T) {
 import (
 	"testing"
 
-	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
+	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 )
 
 func TestAuditRulesIndependentCopies(t *testing.T) {

@@ -172,8 +172,7 @@ const addSecretState = computed(() => {
   if (isStatic.value) {
     return {
       disabled: true,
-      reason:
-        '该客户端由 Identity 静态配置文件（oidc.yaml）托管，不支持在线新增密钥',
+      reason: '该客户端由静态配置文件 oidc.yaml 托管，不支持在线新增密钥',
     };
   }
   if (secretsList.value.length >= MAX_OAUTH_CLIENT_SECRETS) {
@@ -262,7 +261,7 @@ async function fetchClientDetail(resourceName: string) {
     drawerApi.setState({
       showConfirmButton: !isStaticOAuthClient(client) && canManageClients.value,
       title: isStaticOAuthClient(client)
-        ? 'OAuth 客户端详情（静态只读）'
+        ? 'OAuth 客户端详情'
         : 'OAuth 客户端详情与配置管理',
     });
   } catch (error) {
@@ -572,7 +571,7 @@ async function jumpToServiceActorAudit() {
     <div v-else-if="detailClient" class="space-y-5">
       <Alert
         v-if="isStatic"
-        description="该客户端由 Identity 静态配置文件（oidc.yaml）引导托管，仅支持只读查看。"
+        description="该客户端由静态配置文件 oidc.yaml 托管，仅支持只读查看。"
         message="系统静态托管客户端"
         show-icon
         type="info"
@@ -660,7 +659,7 @@ async function jumpToServiceActorAudit() {
       <Card
         v-if="isConfidential"
         size="small"
-        :title="`客户端密钥（已配置 ${secretsList.length} / ${MAX_OAUTH_CLIENT_SECRETS} 把 · 有效 ${activeSecretsCount} 把）`"
+        :title="`客户端密钥 · 已配置 ${secretsList.length}/${MAX_OAUTH_CLIENT_SECRETS} · 有效 ${activeSecretsCount}`"
       >
         <template #extra>
           <Tooltip :title="addSecretState.reason">
@@ -767,7 +766,7 @@ async function jumpToServiceActorAudit() {
                   v-else
                   cancel-text="取消"
                   ok-text="确认删除"
-                  title="删除后使用该密钥的下游服务将立即无法换取新令牌（已建立的用户会话不受影响），确认删除该密钥？"
+                  title="删除后使用该密钥的下游服务将立即无法换取新令牌，已建立的用户会话不受影响，确认删除该密钥？"
                   @confirm="handleDeleteSecret(sec)"
                 >
                   <Button
@@ -792,7 +791,7 @@ async function jumpToServiceActorAudit() {
           bordered
           :column="1"
           size="small"
-          title="协议与白名单配置（只读）"
+          title="协议与白名单配置"
         >
           <Descriptions.Item label="备注说明">
             {{ detailClient.description || '—' }}
@@ -826,7 +825,7 @@ async function jumpToServiceActorAudit() {
             </Space>
             <span v-else>—</span>
           </Descriptions.Item>
-          <Descriptions.Item label="登录回调地址（redirect_uris）">
+          <Descriptions.Item label="登录回调地址">
             <div v-if="detailClient.redirectUris?.length" class="space-y-1">
               <div
                 v-for="uri in detailClient.redirectUris"
@@ -838,7 +837,7 @@ async function jumpToServiceActorAudit() {
             </div>
             <span v-else>—</span>
           </Descriptions.Item>
-          <Descriptions.Item label="登出跳回地址（post_logout_redirect_uris）">
+          <Descriptions.Item label="登出跳回地址">
             <div
               v-if="detailClient.postLogoutRedirectUris?.length"
               class="space-y-1"
@@ -853,7 +852,7 @@ async function jumpToServiceActorAudit() {
             </div>
             <span v-else>—</span>
           </Descriptions.Item>
-          <Descriptions.Item label="目标受众（audiences）">
+          <Descriptions.Item label="目标受众">
             <Space v-if="detailClient.audiences?.length" wrap>
               <Tag
                 v-for="aud in detailClient.audiences"
@@ -872,7 +871,7 @@ async function jumpToServiceActorAudit() {
         <div class="space-y-4">
           <div>
             <h4 class="text-foreground m-0 text-sm font-semibold">
-              编辑客户端配置（保存时仅提交变更字段 FieldMask 与最新 ETag）
+              编辑客户端配置
             </h4>
             <p class="text-muted-foreground mt-0.5 mb-0 text-xs">
               Client ID
@@ -947,7 +946,7 @@ async function jumpToServiceActorAudit() {
             <Alert
               v-if="willWipeSecretsOnSave"
               class="mt-2"
-              description="保存为无密钥公共客户端（NONE）后将立即清空当前全部客户端密钥，且清空后无法直接切回机密客户端认证方式。"
+              description="保存为无密钥公共客户端后将立即清空当前全部客户端密钥，且清空后无法直接切回机密客户端认证方式。"
               message="切换为公共客户端将永久清除现有密钥"
               show-icon
               type="warning"
@@ -980,7 +979,7 @@ async function jumpToServiceActorAudit() {
           <template v-if="hasAuthCode">
             <div class="space-y-1.5">
               <label class="text-foreground block text-sm font-medium">
-                登录回调地址白名单（redirect_uris）
+                登录回调地址白名单
                 <span class="text-red-500">*</span>
               </label>
               <Textarea
@@ -1001,12 +1000,12 @@ async function jumpToServiceActorAudit() {
 
             <div class="space-y-1.5">
               <label class="text-foreground block text-sm font-medium">
-                登出跳回地址白名单（post_logout_redirect_uris）
+                登出跳回地址白名单
               </label>
               <Textarea
                 v-model:value="editForm.postLogoutRedirectUrisText"
                 class="font-mono text-xs"
-                placeholder="每行填写一个登出跳回地址（选填）"
+                placeholder="选填，每行填写一个登出跳回地址"
                 :rows="2"
                 :status="
                   errors.postLogoutRedirectUrisText ? 'error' : undefined
@@ -1023,7 +1022,7 @@ async function jumpToServiceActorAudit() {
 
             <div class="space-y-2">
               <label class="text-foreground block text-sm font-medium">
-                允许的权限范围（Allowed Scopes）
+                允许的权限范围
                 <span class="text-red-500">*</span>
               </label>
               <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
@@ -1057,7 +1056,7 @@ async function jumpToServiceActorAudit() {
             >
               <div class="space-y-0.5">
                 <div class="text-foreground text-sm font-medium">
-                  第一方受信应用（免用户授权同意页）
+                  第一方受信应用
                 </div>
                 <div class="text-muted-foreground text-xs">
                   开启后跳过 <code class="font-mono">/consent/</code>
@@ -1070,7 +1069,7 @@ async function jumpToServiceActorAudit() {
 
           <div v-if="hasClientCredentials" class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              目标服务受众（Audiences） <span class="text-red-500">*</span>
+              目标服务受众 <span class="text-red-500">*</span>
             </label>
             <Textarea
               v-model:value="editForm.audiencesText"
@@ -1098,7 +1097,7 @@ async function jumpToServiceActorAudit() {
                     {{
                       isClientActive
                         ? '禁用后将立即阻断新令牌签发，并级联撤销当前全部活跃令牌与在途登录请求。'
-                        : '重新恢复客户端正常令牌签发能力（此前已撤销的会话不会自动恢复）。'
+                        : '重新恢复客户端正常令牌签发能力，此前已撤销的会话不会自动恢复。'
                     }}
                   </div>
                 </div>

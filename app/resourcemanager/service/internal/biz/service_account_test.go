@@ -1,0 +1,80 @@
+package biz_test
+
+import (
+	"errors"
+	"testing"
+
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
+	"github.com/HoronLee/plateau/security"
+	"google.golang.org/protobuf/proto"
+)
+
+func TestServiceAccountStateConversions(t *testing.T) {
+	for _, tc := range []struct {
+		enum resourcemanagerv1.ServiceAccountState
+		raw  string
+	}{
+		{resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_ACTIVE, biz.ServiceAccountStateActive},
+		{resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_DISABLED, biz.ServiceAccountStateDisabled},
+	} {
+		raw, err := biz.ServiceAccountStateToStorage(tc.enum)
+		if err != nil || raw != tc.raw {
+			t.Fatalf("ServiceAccountStateToStorage(%v) = (%q, %v)", tc.enum, raw, err)
+		}
+		got, err := biz.ServiceAccountStateFromStorage(raw)
+		if err != nil || got != tc.enum {
+			t.Fatalf("ServiceAccountStateFromStorage(%q) = (%v, %v)", raw, got, err)
+		}
+	}
+	if _, err := biz.ServiceAccountStateToStorage(resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_UNSPECIFIED); !errors.Is(err, biz.ErrInvalidArgument) {
+		t.Fatalf("ServiceAccountStateToStorage(UNSPECIFIED) err = %v, want ErrInvalidArgument", err)
+	}
+}
+
+func TestServiceAccountCompensationRollbacks(t *testing.T) {
+	ctx := t.Context()
+	authorizer := newAllowAllAuthorizer(t)
+	alice := security.Actor{Type: security.ActorTypeHuman, ID: "alice"}
+	saPlan := corecrud.MustBuildResourcePlan[*resourcemanagerv1.ServiceAccount](resourcemanagerv1.ServiceAccountCRUDDescriptor())
+
+	orgRepo := newFakeOrgRepo()
+	orgRepo.orgs["org-1"] = &resourcemanagerv1.Organization{
+		Name:           resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		OrganizationId: "org-1",
+		Kind:           resourcemanagerv1.OrganizationKind_ORGANIZATION_KIND_TEAM,
+		State:          resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE,
+	}
+	projRepo := newFakeProjectRepo()
+	projRepo.projects["proj-1"] = &resourcemanagerv1.Project{
+		Name:      resourcemanagerv1.NewProjectName("proj-1").MustFormat(),
+		ProjectId: "proj-1",
+		Parent:    resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		State:     resourcemanagerv1.ProjectState_PROJECT_STATE_ACTIVE,
+	}
+	saRepo := newFakeServiceAccountRepo()
+	idRepo := newFakeIdentityOAuthRepo()
+	idRepo.registerErr = errors.New("identity unavailable")
+	uc, err := biz.NewServiceAccountUsecase(
+		saRepo, projRepo, orgRepo, idRepo, &failingAuthzRepo{}, authorizer,
+		&jwtconfpb.JwtAuthnConfig{Audience: "https://api.plateau.test"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+	prepared, err := saPlan.PrepareCreate(&resourcemanagerv1.ServiceAccount{
+		DisplayName: proto.String("CI Runner"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, err = uc.CreateServiceAccount(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), "ci-runner", prepared)
+	if !errors.Is(err, biz.ErrDownstreamUnavailable) {
+		t.Fatalf("CreateServiceAccount() err = %v, want ErrDownstreamUnavailable", err)
+	}
+	if len(saRepo.hardDeletedIDs) != 1 || len(saRepo.accounts) != 0 {
+		t.Fatalf("service account not rolled back: deleted=%v remaining=%d", saRepo.hardDeletedIDs, len(saRepo.accounts))
+	}
+}

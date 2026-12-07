@@ -5,15 +5,15 @@ import (
 	"errors"
 	"fmt"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/category"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
-	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
-	entcrud "github.com/Servora-Kit/plateau/infra/entgo/crud"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/category"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/post"
+	corecrud "github.com/HoronLee/plateau/crud"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	entdriver "github.com/HoronLee/plateau/infra/entgo"
+	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
 )
 
 func publishedCountsByCategory(ctx context.Context, client *entmodel.Client) (map[string]int64, error) {

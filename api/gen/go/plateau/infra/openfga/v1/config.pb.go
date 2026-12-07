@@ -115,7 +115,7 @@ const file_plateau_infra_openfga_v1_config_proto_rawDesc = "" +
 	"\x1dopenfga.store_target_required\x12\"store_id or store_name is required\x1aL(has(this.store_id) && size(this.store_id) > 0) || size(this.store_name) > 0\x80\xce\x18\x01B\n" +
 	"\n" +
 	"\b_api_urlB\v\n" +
-	"\t_store_idBRZPgithub.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1;openfgaconfpbb\x06proto3"
+	"\t_store_idBOZMgithub.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1;openfgaconfpbb\x06proto3"
 
 var (
 	file_plateau_infra_openfga_v1_config_proto_rawDescOnce sync.Once

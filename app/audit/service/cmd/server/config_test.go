@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	clickhousepb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/clickhouse/v1"
-	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
-	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
-	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	auditconf "github.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen"
+	clickhousepb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/clickhouse/v1"
+	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
+	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
+	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/bootstrap/config"
 )

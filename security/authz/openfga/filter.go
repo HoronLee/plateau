@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	authzpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
-	security "github.com/Servora-Kit/plateau/security"
+	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
+	security "github.com/HoronLee/plateau/security"
 )
 
 const maxBatchCheckItems = 50

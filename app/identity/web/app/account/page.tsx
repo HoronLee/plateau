@@ -2,7 +2,7 @@
 
 import type { User, UserProfile } from "@plateau/api/plateau/identity/v1"
 import { UserUpdateFields } from "@plateau/api/plateau/identity/v1/user.crud"
-import { buildUpdatePatch } from "@servora/plateau-utils/crud"
+import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
 import { CheckCircle2, Mail } from "lucide-react"
 import { useRouter } from "next/navigation"
 import { useState, type FormEvent } from "react"
@@ -197,14 +197,14 @@ function ProfileForm({
     <AccountCard
       id="basic-profile"
       title="基本信息"
-      description="部分公开资料（如姓名、昵称与头像）会在您使用或授权访问的 Plateau 应用中展示。"
+      description="姓名、昵称与头像等公开资料会在你使用或授权访问的 Plateau 应用中展示。"
     >
       <div className="divide-y">
         <div className="flex flex-col gap-4 px-5 py-5 sm:flex-row sm:items-center sm:justify-between sm:px-6">
           <div className="space-y-1">
             <h3 className="text-sm font-medium text-foreground">个人资料照片</h3>
             <p className="text-sm leading-6 text-muted-foreground">
-              当前支持填写公开可访问的头像网址（http/https）；留空或图片无法访问时自动显示首字母圆形徽章。
+              支持填写公开可访问的头像链接；留空或图片无法访问时自动显示首字母圆形徽章。
             </p>
           </div>
           <UserAvatar src={values.picture} name={previewName} size="lg" />

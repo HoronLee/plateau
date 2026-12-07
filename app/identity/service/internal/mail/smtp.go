@@ -7,7 +7,7 @@ import (
 	stdmail "net/mail"
 	"strings"
 
-	mailpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/mail/v1"
+	mailpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/mail/v1"
 	gomail "github.com/wneessen/go-mail"
 )
 

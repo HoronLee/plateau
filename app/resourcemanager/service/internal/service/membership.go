@@ -4,10 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"strings"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	crudv1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
@@ -54,7 +56,7 @@ func (s *MembershipService) ListOrganizationMembers(ctx context.Context, req *re
 	}
 	result, err := s.uc.ListOrganizationMembers(ctx, actor, orgName, query)
 	if err != nil {
-		return nil, membershipError(err)
+		return nil, membershipError(ctx, err)
 	}
 	items, err := s.orgPlan.ToResponses(result.Items())
 	if err != nil {
@@ -83,9 +85,9 @@ func (s *MembershipService) AddOrganizationMember(ctx context.Context, req *reso
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.uc.AddOrganizationMember(ctx, actor, orgName, prepared.Resource().GetUserId(), prepared.Resource().GetRole())
+	created, err := s.uc.AddOrganizationMember(ctx, actor, orgName, prepared.Resource().GetUserId(), req.GetEmail(), prepared.Resource().GetRole())
 	if err != nil {
-		return nil, membershipError(err)
+		return nil, membershipError(ctx, err)
 	}
 	return s.orgPlan.ToResponse(created)
 }
@@ -111,7 +113,7 @@ func (s *MembershipService) UpdateOrganizationMember(ctx context.Context, req *r
 	}
 	updated, err := s.uc.UpdateOrganizationMember(ctx, actor, name, prepared.Resource().GetRole())
 	if err != nil {
-		return nil, membershipError(err)
+		return nil, membershipError(ctx, err)
 	}
 	return s.orgPlan.ToResponse(updated)
 }
@@ -126,7 +128,7 @@ func (s *MembershipService) RemoveOrganizationMember(ctx context.Context, req *r
 		return nil, err
 	}
 	if err := s.uc.RemoveOrganizationMember(ctx, actor, name); err != nil {
-		return nil, membershipError(err)
+		return nil, membershipError(ctx, err)
 	}
 	return &emptypb.Empty{}, nil
 }
@@ -153,7 +155,7 @@ func (s *MembershipService) ListProjectMembers(ctx context.Context, req *resourc
 	}
 	result, err := s.uc.ListProjectMembers(ctx, actor, projName, query)
 	if err != nil {
-		return nil, membershipError(err)
+		return nil, membershipError(ctx, err)
 	}
 	items, err := s.projPlan.ToResponses(result.Items())
 	if err != nil {
@@ -182,9 +184,10 @@ func (s *MembershipService) AddProjectMember(ctx context.Context, req *resourcem
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.uc.AddProjectMember(ctx, actor, projName, prepared.Resource().GetUserId(), prepared.Resource().GetRole())
+	res := prepared.Resource()
+	created, err := s.uc.AddProjectMember(ctx, actor, projName, res.GetActorType(), res.GetActorId(), res.GetRoles())
 	if err != nil {
-		return nil, membershipError(err)
+		return nil, membershipError(ctx, err)
 	}
 	return s.projPlan.ToResponse(created)
 }
@@ -194,23 +197,34 @@ func (s *MembershipService) UpdateProjectMember(ctx context.Context, req *resour
 	if err != nil {
 		return nil, err
 	}
-	if req.GetProjectMember() == nil {
+	pm := req.GetProjectMember()
+	if pm == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "project_member is required")
 	}
-	name, err := resourcemanagerv1.ParseProjectMemberName(req.GetProjectMember().GetName())
+	name, err := resourcemanagerv1.ParseProjectMemberName(pm.GetName())
 	if err != nil {
 		return nil, err
 	}
-	prepared, err := s.projPlan.PrepareUpdate(req.GetProjectMember(), req.GetUpdateMask())
+	actorType, actorID, err := biz.ParseProjectMemberID(name.Member)
 	if err != nil {
 		return nil, err
 	}
-	if !prepared.Has(resourcemanagerv1.ProjectMemberUpdateFields.Role) {
-		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "role must be included in update")
+	if pm.ActorType != nil && pm.GetActorType() != actorType {
+		return nil, crudv1.ErrorCrudErrorReasonInvalidFieldValue("immutable field actor_type does not match resource name")
 	}
-	updated, err := s.uc.UpdateProjectMember(ctx, actor, name, prepared.Resource().GetRole())
+	if pm.ActorId != nil && strings.TrimSpace(pm.GetActorId()) != actorID {
+		return nil, crudv1.ErrorCrudErrorReasonInvalidFieldValue("immutable field actor_id does not match resource name")
+	}
+	prepared, err := s.projPlan.PrepareUpdate(pm, req.GetUpdateMask())
 	if err != nil {
-		return nil, membershipError(err)
+		return nil, err
+	}
+	if !prepared.Has(resourcemanagerv1.ProjectMemberUpdateFields.Roles) {
+		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "roles must be included in update")
+	}
+	updated, err := s.uc.UpdateProjectMember(ctx, actor, name, actorType, actorID, prepared.Resource().GetRoles())
+	if err != nil {
+		return nil, membershipError(ctx, err)
 	}
 	return s.projPlan.ToResponse(updated)
 }
@@ -224,38 +238,47 @@ func (s *MembershipService) RemoveProjectMember(ctx context.Context, req *resour
 	if err != nil {
 		return nil, err
 	}
-	if err := s.uc.RemoveProjectMember(ctx, actor, name); err != nil {
-		return nil, membershipError(err)
+	actorType, actorID, err := biz.ParseProjectMemberID(name.Member)
+	if err != nil {
+		return nil, err
+	}
+	if err := s.uc.RemoveProjectMember(ctx, actor, name, actorType, actorID); err != nil {
+		return nil, membershipError(ctx, err)
 	}
 	return &emptypb.Empty{}, nil
 }
 
-func membershipError(err error) error {
-	if mapped := passThroughError(err); mapped != nil {
-		return mapped
-	}
-	switch {
-	case errors.Is(err, biz.ErrNotFound):
-		return resourcemanagerv1.ErrorMembershipErrorReasonNotFound("membership not found")
-	case errors.Is(err, biz.ErrOrganizationNotFound):
-		return resourcemanagerv1.ErrorMembershipErrorReasonOrganizationNotFound("organization not found")
-	case errors.Is(err, biz.ErrProjectNotFound):
-		return resourcemanagerv1.ErrorMembershipErrorReasonProjectNotFound("project not found")
-	case errors.Is(err, biz.ErrAlreadyExists):
-		return resourcemanagerv1.ErrorMembershipErrorReasonAlreadyExists("member already exists")
-	case errors.Is(err, biz.ErrOrganizationFrozen):
-		return resourcemanagerv1.ErrorMembershipErrorReasonOrganizationFrozen("organization is frozen")
-	case errors.Is(err, biz.ErrPersonalImmutable):
-		return resourcemanagerv1.ErrorMembershipErrorReasonPersonalOrganizationImmutable("personal organization does not support team memberships")
-	case errors.Is(err, biz.ErrLastOwnerProtected):
-		return resourcemanagerv1.ErrorMembershipErrorReasonLastOwnerProtected("organization must retain at least one owner")
-	case errors.Is(err, biz.ErrNotOrganizationMember):
-		return resourcemanagerv1.ErrorMembershipErrorReasonNotOrganizationMember("user must be a member of the parent organization first")
-	case errors.Is(err, biz.ErrOwnerRoleRestricted):
-		return resourcemanagerv1.ErrorMembershipErrorReasonOwnerRoleRestricted("only organization owners can grant or modify owner roles")
-	case errors.Is(err, biz.ErrDownstreamUnavailable):
-		return resourcemanagerv1.ErrorMembershipErrorReasonDownstreamUnavailable("authorization service temporarily unavailable")
-	default:
-		return kerrors.InternalServer("INTERNAL", "internal server error").WithCause(err)
-	}
+func membershipError(ctx context.Context, err error) error {
+	return mapDomainError(ctx, err, func(err error) *kerrors.Error {
+		switch {
+		case errors.Is(err, biz.ErrNotFound):
+			return resourcemanagerv1.ErrorMembershipErrorReasonNotFound("membership not found")
+		case errors.Is(err, biz.ErrOrganizationNotFound):
+			return resourcemanagerv1.ErrorMembershipErrorReasonOrganizationNotFound("organization not found")
+		case errors.Is(err, biz.ErrProjectNotFound):
+			return resourcemanagerv1.ErrorMembershipErrorReasonProjectNotFound("project not found")
+		case errors.Is(err, biz.ErrServiceAccountNotFound):
+			return resourcemanagerv1.ErrorMembershipErrorReasonServiceAccountNotFound("service account not found")
+		case errors.Is(err, biz.ErrUserNotFound):
+			return resourcemanagerv1.ErrorMembershipErrorReasonUserNotFound("active user with the specified email was not found")
+		case errors.Is(err, biz.ErrAlreadyExists):
+			return resourcemanagerv1.ErrorMembershipErrorReasonAlreadyExists("member already exists")
+		case errors.Is(err, biz.ErrOrganizationFrozen):
+			return resourcemanagerv1.ErrorMembershipErrorReasonOrganizationFrozen("organization is frozen")
+		case errors.Is(err, biz.ErrPersonalImmutable):
+			return resourcemanagerv1.ErrorMembershipErrorReasonPersonalOrganizationImmutable("personal organization does not support team memberships")
+		case errors.Is(err, biz.ErrLastOwnerProtected):
+			return resourcemanagerv1.ErrorMembershipErrorReasonLastOwnerProtected("organization must retain at least one owner")
+		case errors.Is(err, biz.ErrNotOrganizationMember):
+			return resourcemanagerv1.ErrorMembershipErrorReasonNotOrganizationMember("user must be a member of the parent organization first")
+		case errors.Is(err, biz.ErrCrossOrganizationServiceAccount):
+			return resourcemanagerv1.ErrorMembershipErrorReasonCrossOrganizationServiceAccount("service account belongs to a different organization")
+		case errors.Is(err, biz.ErrOwnerRoleRestricted):
+			return resourcemanagerv1.ErrorMembershipErrorReasonOwnerRoleRestricted("only organization owners can grant or modify owner roles")
+		case errors.Is(err, biz.ErrDownstreamUnavailable):
+			return resourcemanagerv1.ErrorMembershipErrorReasonDownstreamUnavailable("authorization service temporarily unavailable")
+		default:
+			return nil
+		}
+	})
 }

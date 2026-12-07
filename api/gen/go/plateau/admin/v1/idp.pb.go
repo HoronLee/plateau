@@ -8,11 +8,11 @@ package adminv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -595,7 +595,7 @@ const file_plateau_admin_v1_idp_proto_rawDesc = "" +
 	"\x16UpdateIdentityProvider\x12/.plateau.admin.v1.UpdateIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"y\xdaA\x1didentity_provider,update_mask\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x02K:\x11identity_provider26/v1/admin/{identity_provider.name=identityProviders/*}\x12\xba\x01\n" +
 	"\x17DisableIdentityProvider\x120.plateau.admin.v1.DisableIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"F\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x021:\x01*\",/v1/admin/{name=identityProviders/*}:disable\x12\xb7\x01\n" +
 	"\x16EnableIdentityProvider\x12/.plateau.admin.v1.EnableIdentityProviderRequest\x1a%.plateau.identity.v1.IdentityProvider\"E\xdaA\x04name\x82\xce\x18\x04\b\x02 \x03\x82\xd3\xe4\x93\x020:\x01*\"+/v1/admin/{name=identityProviders/*}:enable\x12\x9e\x01\n" +
-	"\x16DeleteIdentityProvider\x12/.plateau.admin.v1.DeleteIdentityProviderRequest\x1a\x16.google.protobuf.Empty\";\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02&*$/v1/admin/{name=identityProviders/*}\x1a:\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\"\b\x02\x12\vmanage_idps\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BDZBgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
+	"\x16DeleteIdentityProvider\x12/.plateau.admin.v1.DeleteIdentityProviderRequest\x1a\x16.google.protobuf.Empty\";\xdaA\x04name\x82\xce\x18\x04\b\x02 \x04\x82\xd3\xe4\x93\x02&*$/v1/admin/{name=identityProviders/*}\x1a:\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\"\b\x02\x12\vmanage_idps\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BAZ?github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
 
 var (
 	file_plateau_admin_v1_idp_proto_rawDescOnce sync.Once

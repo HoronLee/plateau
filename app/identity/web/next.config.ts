@@ -26,7 +26,7 @@ const nextConfig: NextConfig = {
   trailingSlash: true,
   skipTrailingSlashRedirect: true,
   outputFileTracingRoot: workspaceRoot,
-  transpilePackages: ["@plateau/api", "@servora/plateau-utils"],
+  transpilePackages: ["@plateau/api", "@horonlee/plateau-utils"],
   logging: {
     incomingRequests: {
       ignore: [

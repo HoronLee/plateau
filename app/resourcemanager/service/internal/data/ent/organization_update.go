@@ -11,8 +11,8 @@ import (
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organization"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organization"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/predicate"
 )
 
 // OrganizationUpdate is the builder for updating Organization entities.

@@ -3,7 +3,7 @@ package main
 import (
 	"slices"
 
-	"github.com/Servora-Kit/plateau/internal/codegen/protoreach"
+	"github.com/HoronLee/plateau/internal/codegen/protoreach"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/reflect/protoreflect"
 )

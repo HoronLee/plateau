@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	"github.com/HoronLee/plateau/app/identity/service/internal/oidc"
 )
 
 // Initializer runs Identity startup tasks in their required order before traffic is served.

@@ -9,7 +9,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/Servora-Kit/plateau/security/safehttp"
+	"github.com/HoronLee/plateau/security/safehttp"
 	"github.com/doyensec/safeurl"
 )
 

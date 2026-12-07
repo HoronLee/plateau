@@ -2,6 +2,7 @@ server:
   http:
     api_docs:
       enable: "${API_DOCS_ENABLE:true}"
+      base_path: /docs/resourcemanager
     listen:
       addr: "0.0.0.0:20030"
       timeout: 30s
@@ -14,12 +15,19 @@ data:
   database:
     driver: postgresql
     source: "${RESOURCEMANAGER_DATABASE_SOURCE:postgres://postgres:postgres@postgres:5432/resourcemanager?sslmode=disable}"
+  client:
+    services:
+      - name: identity.service
+        endpoints:
+          - protocol: grpc
+            endpoint: "${IDENTITY_GRPC_ENDPOINT:discovery:///identity.service}"
+            timeout: 5s
 
 app:
   name: resourcemanager.service
   version: "${APP_VERSION:dev}"
   env: "${APP_ENV:dev}"
-  external_url: "${RESOURCEMANAGER_PUBLIC_ORIGIN:https://rm.plateau.localhost}"
+  external_url: "${CLOUD_API_PUBLIC_ORIGIN:https://api.plateau.localhost}"
 
 obs:
   otlp:

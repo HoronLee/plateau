@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginidentifier"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginidentifier"
 )
 
 // LoginIdentifierCreate is the builder for creating a LoginIdentifier entity.

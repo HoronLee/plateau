@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/Servora-Kit/plateau/security/audit"
+	"github.com/HoronLee/plateau/security/audit"
 	httptransport "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )

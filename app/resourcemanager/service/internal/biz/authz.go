@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 )
 
 // AuthzRepo synchronizes ResourceManager hierarchy and role tuples into OpenFGA.
@@ -18,8 +18,8 @@ type AuthzRepo interface {
 	UnbindProject(ctx context.Context, orgID, projectID string) error
 	SetOrganizationRole(ctx context.Context, orgID, userID string, role resourcemanagerv1.OrganizationRole) error
 	RemoveOrganizationRoles(ctx context.Context, orgID, userID string, projectIDs []string) error
-	SetProjectRole(ctx context.Context, projectID, userID string, role resourcemanagerv1.ProjectRole) error
-	RemoveProjectRoles(ctx context.Context, projectID, userID string) error
+	SetProjectRoles(ctx context.Context, projectID string, actorType resourcemanagerv1.MemberActorType, actorID string, roles []resourcemanagerv1.ProjectRole) error
+	RemoveProjectRoles(ctx context.Context, actorType resourcemanagerv1.MemberActorType, actorID string, projectIDs ...string) error
 }
 
 func requireHumanActor(actor security.Actor) error {
@@ -27,6 +27,20 @@ func requireHumanActor(actor security.Actor) error {
 		return securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("human actor is required")
 	}
 	return nil
+}
+
+func requireTenantActor(actor security.Actor) error {
+	switch actor.Type {
+	case security.ActorTypeHuman, security.ActorTypeServiceAccount:
+		if actor.ID == "" {
+			return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authenticated actor is required")
+		}
+		return nil
+	case security.ActorTypeService:
+		return securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("tenant actor is required")
+	default:
+		return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authenticated actor is required")
+	}
 }
 
 func checkRelation(
@@ -42,19 +56,22 @@ func checkRelation(
 	return allowed, nil
 }
 
-// authorizeActor enforces OpenFGA permissions for both human (resource-scoped) and service (platform-scoped) actors.
+// authorizeActor enforces OpenFGA permissions for tenant (human / service_account, resource-scoped) and internal service (platform-scoped) actors.
 func authorizeActor(
 	ctx context.Context,
 	authorizer *openfga.Authorizer,
 	actor security.Actor,
-	humanRelation, resourceType, resourceID, serviceRelation string,
+	tenantRelation, resourceType, resourceID, serviceRelation string,
 ) error {
 	switch actor.Type {
-	case security.ActorTypeHuman:
-		if humanRelation == "" {
-			return securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("operation is not permitted for human actor")
+	case security.ActorTypeHuman, security.ActorTypeServiceAccount:
+		if actor.ID == "" {
+			return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authenticated actor is required")
 		}
-		allowed, err := checkRelation(ctx, authorizer, actor, humanRelation, resourceType, resourceID)
+		if tenantRelation == "" {
+			return securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("operation is not permitted for %s actor", actor.Type)
+		}
+		allowed, err := checkRelation(ctx, authorizer, actor, tenantRelation, resourceType, resourceID)
 		if err != nil {
 			return err
 		}

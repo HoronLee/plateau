@@ -4,10 +4,13 @@ package nestedpb
 
 import (
 	fmt "fmt"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
+
+// AccountResourceType is the canonical AIP resource type for Account.
+const AccountResourceType = "mappertest.servora.dev/Account"
 
 // AccountCRUDDescriptor returns the official protobuf descriptor for Account.
 func AccountCRUDDescriptor() protoreflect.MessageDescriptor {

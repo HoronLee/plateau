@@ -6,9 +6,9 @@ import (
 	"errors"
 	"strings"
 
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
-	"github.com/Servora-Kit/plateau/security"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
+	"github.com/HoronLee/plateau/security"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/google/wire"
 )

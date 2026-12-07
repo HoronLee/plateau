@@ -6,8 +6,8 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	"github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/predicate"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	"github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/predicate"
 )
 
 // ID filters vertices based on their ID field.

@@ -12,8 +12,8 @@ import (
 	"sync"
 	"time"
 
-	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
-	infrakafka "github.com/Servora-Kit/plateau/infra/kafka"
+	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
+	infrakafka "github.com/HoronLee/plateau/infra/kafka"
 	"github.com/go-kratos/kratos/v3/transport"
 	"github.com/twmb/franz-go/pkg/kgo"
 )

@@ -5,7 +5,7 @@ import (
 	"testing"
 	"time"
 
-	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
+	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	_ "github.com/mattn/go-sqlite3"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"

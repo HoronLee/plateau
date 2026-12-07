@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
 )
 
 // OAuthAuthorizationCode is the model entity for the OAuthAuthorizationCode schema.

@@ -11,27 +11,27 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authenticator"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authflow"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/emailverificationtoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/federatedidentity"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/httpsession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/identityprovider"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginidentifier"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginsession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclient"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthconsent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthtokensession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/passwordresettoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/predicate"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/user"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authenticator"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authflow"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/emailverificationtoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/federatedidentity"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/httpsession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/identityprovider"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginidentifier"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginsession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthconsent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordresettoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
 )
 
 const (
@@ -8622,6 +8622,8 @@ type OAuthClientMutation struct {
 	audiences                       *[]string
 	appendaudiences                 []string
 	trusted                         *bool
+	actor_type                      *string
+	subject_id                      *string
 	etag                            *string
 	create_time                     *time.Time
 	update_time                     *time.Time
@@ -9355,6 +9357,91 @@ func (m *OAuthClientMutation) ResetTrusted() {
 	m.trusted = nil
 }
 
+// SetActorType sets the "actor_type" field.
+func (m *OAuthClientMutation) SetActorType(s string) {
+	m.actor_type = &s
+}
+
+// ActorType returns the value of the "actor_type" field in the mutation.
+func (m *OAuthClientMutation) ActorType() (r string, exists bool) {
+	v := m.actor_type
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldActorType returns the old "actor_type" field's value of the OAuthClient entity.
+// If the OAuthClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthClientMutation) OldActorType(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldActorType is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldActorType requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldActorType: %w", err)
+	}
+	return oldValue.ActorType, nil
+}
+
+// ResetActorType resets all changes to the "actor_type" field.
+func (m *OAuthClientMutation) ResetActorType() {
+	m.actor_type = nil
+}
+
+// SetSubjectID sets the "subject_id" field.
+func (m *OAuthClientMutation) SetSubjectID(s string) {
+	m.subject_id = &s
+}
+
+// SubjectID returns the value of the "subject_id" field in the mutation.
+func (m *OAuthClientMutation) SubjectID() (r string, exists bool) {
+	v := m.subject_id
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldSubjectID returns the old "subject_id" field's value of the OAuthClient entity.
+// If the OAuthClient object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *OAuthClientMutation) OldSubjectID(ctx context.Context) (v *string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldSubjectID is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldSubjectID requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldSubjectID: %w", err)
+	}
+	return oldValue.SubjectID, nil
+}
+
+// ClearSubjectID clears the value of the "subject_id" field.
+func (m *OAuthClientMutation) ClearSubjectID() {
+	m.subject_id = nil
+	m.clearedFields[oauthclient.FieldSubjectID] = struct{}{}
+}
+
+// SubjectIDCleared returns if the "subject_id" field was cleared in this mutation.
+func (m *OAuthClientMutation) SubjectIDCleared() bool {
+	_, ok := m.clearedFields[oauthclient.FieldSubjectID]
+	return ok
+}
+
+// ResetSubjectID resets all changes to the "subject_id" field.
+func (m *OAuthClientMutation) ResetSubjectID() {
+	m.subject_id = nil
+	delete(m.clearedFields, oauthclient.FieldSubjectID)
+}
+
 // SetEtag sets the "etag" field.
 func (m *OAuthClientMutation) SetEtag(s string) {
 	m.etag = &s
@@ -9497,7 +9584,7 @@ func (m *OAuthClientMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *OAuthClientMutation) Fields() []string {
-	fields := make([]string, 0, 17)
+	fields := make([]string, 0, 19)
 	if m.source != nil {
 		fields = append(fields, oauthclient.FieldSource)
 	}
@@ -9539,6 +9626,12 @@ func (m *OAuthClientMutation) Fields() []string {
 	}
 	if m.trusted != nil {
 		fields = append(fields, oauthclient.FieldTrusted)
+	}
+	if m.actor_type != nil {
+		fields = append(fields, oauthclient.FieldActorType)
+	}
+	if m.subject_id != nil {
+		fields = append(fields, oauthclient.FieldSubjectID)
 	}
 	if m.etag != nil {
 		fields = append(fields, oauthclient.FieldEtag)
@@ -9585,6 +9678,10 @@ func (m *OAuthClientMutation) Field(name string) (ent.Value, bool) {
 		return m.Audiences()
 	case oauthclient.FieldTrusted:
 		return m.Trusted()
+	case oauthclient.FieldActorType:
+		return m.ActorType()
+	case oauthclient.FieldSubjectID:
+		return m.SubjectID()
 	case oauthclient.FieldEtag:
 		return m.Etag()
 	case oauthclient.FieldCreateTime:
@@ -9628,6 +9725,10 @@ func (m *OAuthClientMutation) OldField(ctx context.Context, name string) (ent.Va
 		return m.OldAudiences(ctx)
 	case oauthclient.FieldTrusted:
 		return m.OldTrusted(ctx)
+	case oauthclient.FieldActorType:
+		return m.OldActorType(ctx)
+	case oauthclient.FieldSubjectID:
+		return m.OldSubjectID(ctx)
 	case oauthclient.FieldEtag:
 		return m.OldEtag(ctx)
 	case oauthclient.FieldCreateTime:
@@ -9741,6 +9842,20 @@ func (m *OAuthClientMutation) SetField(name string, value ent.Value) error {
 		}
 		m.SetTrusted(v)
 		return nil
+	case oauthclient.FieldActorType:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetActorType(v)
+		return nil
+	case oauthclient.FieldSubjectID:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetSubjectID(v)
+		return nil
 	case oauthclient.FieldEtag:
 		v, ok := value.(string)
 		if !ok {
@@ -9798,6 +9913,9 @@ func (m *OAuthClientMutation) ClearedFields() []string {
 	if m.FieldCleared(oauthclient.FieldLogoURI) {
 		fields = append(fields, oauthclient.FieldLogoURI)
 	}
+	if m.FieldCleared(oauthclient.FieldSubjectID) {
+		fields = append(fields, oauthclient.FieldSubjectID)
+	}
 	return fields
 }
 
@@ -9817,6 +9935,9 @@ func (m *OAuthClientMutation) ClearField(name string) error {
 		return nil
 	case oauthclient.FieldLogoURI:
 		m.ClearLogoURI()
+		return nil
+	case oauthclient.FieldSubjectID:
+		m.ClearSubjectID()
 		return nil
 	}
 	return fmt.Errorf("unknown OAuthClient nullable field %s", name)
@@ -9867,6 +9988,12 @@ func (m *OAuthClientMutation) ResetField(name string) error {
 		return nil
 	case oauthclient.FieldTrusted:
 		m.ResetTrusted()
+		return nil
+	case oauthclient.FieldActorType:
+		m.ResetActorType()
+		return nil
+	case oauthclient.FieldSubjectID:
+		m.ResetSubjectID()
 		return nil
 	case oauthclient.FieldEtag:
 		m.ResetEtag()

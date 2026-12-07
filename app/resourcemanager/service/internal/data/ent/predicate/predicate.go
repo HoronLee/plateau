@@ -17,3 +17,6 @@ type Project func(*sql.Selector)
 
 // ProjectMember is the predicate function for projectmember builders.
 type ProjectMember func(*sql.Selector)
+
+// ServiceAccount is the predicate function for serviceaccount builders.
+type ServiceAccount func(*sql.Selector)

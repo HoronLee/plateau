@@ -2,6 +2,8 @@ module platform
 
 type user
 
+type service_account
+
 type service
 
 type platform
@@ -19,6 +21,7 @@ type platform
     define manage_tenants: operator
 
     define service_manage_users: [service]
+    define service_read_users: [service] or service_manage_users
     define service_expunge_users: [service]
     define service_manage_clients: [service]
     define service_manage_idps: [service]

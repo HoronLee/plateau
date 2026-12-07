@@ -4,7 +4,7 @@ package plateau.security.audit.v1;
 
 import "google/protobuf/descriptor.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1;auditpb";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1;auditpb";
 
 // AuditMode defines whether an RPC method produces a runtime audit event.
 enum AuditMode {

@@ -6,12 +6,12 @@ import (
 	"fmt"
 	"strings"
 
-	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
-	"github.com/Servora-Kit/plateau/security/audit"
-	terrors "github.com/Servora-Kit/plateau/transport/errors"
+	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
+	"github.com/HoronLee/plateau/security/audit"
+	terrors "github.com/HoronLee/plateau/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )

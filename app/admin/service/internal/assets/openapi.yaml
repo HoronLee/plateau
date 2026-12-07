@@ -807,12 +807,12 @@ paths:
                     type: string
                 - name: filter
                   in: query
-                  description: 'AIP-160 filter using snake_case paths: user_id, role (unquoted ProjectRole), create_time, update_time.'
+                  description: 'AIP-160 filter using snake_case paths: actor_type (unquoted MemberActorType), actor_id, roles (containment `roles:PROJECT_ROLE_*`), create_time, update_time.'
                   schema:
                     type: string
                 - name: orderBy
                   in: query
-                  description: 'Comma-separated snake_case sort terms (e.g. "create_time asc"): user_id, role, create_time, update_time.'
+                  description: 'Comma-separated snake_case sort terms (e.g. "create_time asc"): actor_type, actor_id, create_time, update_time.'
                   schema:
                     type: string
                 - name: includeTotal
@@ -1634,6 +1634,15 @@ components:
                 etag:
                     readOnly: true
                     type: string
+                actorType:
+                    enum:
+                        - CLIENT_ACTOR_TYPE_UNSPECIFIED
+                        - CLIENT_ACTOR_TYPE_SERVICE
+                        - CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT
+                    type: string
+                    format: enum
+                subjectId:
+                    type: string
             description: OAuthClient represents a registered OAuth 2.0 / OpenID Connect client application.
         OAuthClientSecret:
             type: object
@@ -1716,7 +1725,6 @@ components:
             description: Organization is the top-level multi-tenant container for projects and memberships.
         OrganizationMember:
             required:
-                - userId
                 - role
             type: object
             properties:
@@ -1743,6 +1751,15 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
+                email:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                avatarUri:
+                    readOnly: true
+                    type: string
             description: OrganizationMember represents a user's direct role within an organization.
         Project:
             required:
@@ -1788,8 +1805,9 @@ components:
             description: Project is the tenant resource container scoped to one parent organization.
         ProjectMember:
             required:
-                - userId
-                - role
+                - actorType
+                - actorId
+                - roles
             type: object
             properties:
                 name:
@@ -1797,16 +1815,25 @@ components:
                 project:
                     readOnly: true
                     type: string
-                userId:
-                    type: string
-                role:
+                actorType:
                     enum:
-                        - PROJECT_ROLE_UNSPECIFIED
-                        - PROJECT_ROLE_ADMIN
-                        - PROJECT_ROLE_EDITOR
-                        - PROJECT_ROLE_VIEWER
+                        - MEMBER_ACTOR_TYPE_UNSPECIFIED
+                        - MEMBER_ACTOR_TYPE_HUMAN
+                        - MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT
                     type: string
                     format: enum
+                actorId:
+                    type: string
+                roles:
+                    type: array
+                    items:
+                        enum:
+                            - PROJECT_ROLE_UNSPECIFIED
+                            - PROJECT_ROLE_ADMIN
+                            - PROJECT_ROLE_EDITOR
+                            - PROJECT_ROLE_VIEWER
+                        type: string
+                        format: enum
                 createTime:
                     readOnly: true
                     type: string
@@ -1815,7 +1842,19 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
-            description: ProjectMember represents a user's direct role within a project.
+                email:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                avatarUri:
+                    readOnly: true
+                    type: string
+                serviceAccountId:
+                    readOnly: true
+                    type: string
+            description: ProjectMember represents an actor's direct role bindings within a project.
         RevokeUserSessionsRequest:
             required:
                 - name

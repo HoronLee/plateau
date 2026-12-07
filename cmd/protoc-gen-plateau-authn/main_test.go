@@ -4,8 +4,8 @@ import (
 	"strings"
 	"testing"
 
-	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	"github.com/Servora-Kit/plateau/internal/codegen/plugintest"
+	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	"github.com/HoronLee/plateau/internal/codegen/plugintest"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"

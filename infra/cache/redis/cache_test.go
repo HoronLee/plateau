@@ -7,8 +7,8 @@ import (
 	"testing"
 	"time"
 
-	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
-	dbredis "github.com/Servora-Kit/plateau/infra/redis"
+	redispb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
+	dbredis "github.com/HoronLee/plateau/infra/redis"
 	goredis "github.com/redis/go-redis/v9"
 )
 

@@ -4,7 +4,7 @@ package posttag
 
 import (
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/predicate"
 )
 
 // ID filters vertices based on their ID field.

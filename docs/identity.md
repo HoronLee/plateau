@@ -27,7 +27,12 @@ oidc:
       allowed_scopes: [openid, profile, email, offline_access]
       trusted: true
       allowed_grant_types: [authorization_code, refresh_token, client_credentials]
-      audiences: [identity, audit, "https://rm.example.com"]
+      audiences: [identity, audit, "https://api.example.com"]
+    - client_id: resourcemanager
+      client_secret: ${IDENTITY_RESOURCEMANAGER_CLIENT_SECRET}
+      trusted: true
+      allowed_grant_types: [client_credentials]
+      audiences: [identity]
 ```
 
 访问令牌默认五分钟，可用 `oidc.service_access_token_ttl` 设置正时长，例如 `300s`。配置中的 Duration 遵循 Protobuf JSON 的秒格式。

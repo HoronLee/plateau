@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"strings"
 
-	jwtpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	jwtAuthn "github.com/Servora-Kit/plateau/security/authn/jwt"
-	securityjwt "github.com/Servora-Kit/plateau/security/jwt"
+	jwtpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	jwtAuthn "github.com/HoronLee/plateau/security/authn/jwt"
+	securityjwt "github.com/HoronLee/plateau/security/jwt"
 )
 
 func NewServiceAuthenticator(config *identityconf.OIDC, verifier *securityjwt.Verifier) (*jwtAuthn.Authenticator, func(), error) {

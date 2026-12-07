@@ -14,7 +14,7 @@ import "plateau/security/authn/v1/annotations.proto";
 import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1";
 
 // ProjectService manages tenant projects belonging to organizations.
 service ProjectService {

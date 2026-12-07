@@ -5,3 +5,4 @@ resources:
   - gateway.yaml
   - httproutes.yaml
   - security-policies.yaml
+  - traffic-policy.yaml

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	mailpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/mail/v1"
+	mailpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/mail/v1"
 	"google.golang.org/protobuf/proto"
 )
 

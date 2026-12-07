@@ -5,26 +5,26 @@ package runtime
 import (
 	"time"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authenticator"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authflow"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/emailverificationtoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/federatedidentity"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/identityprovider"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginidentifier"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/loginsession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclient"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthconsent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthtokensession"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/passwordresettoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/user"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/schema"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authenticator"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authflow"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/emailverificationtoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/federatedidentity"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/identityprovider"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginidentifier"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginsession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthconsent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordresettoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/schema"
 )
 
 // The init function reads all schema descriptors with runtime code
@@ -311,16 +311,20 @@ func init() {
 	oauthclientDescTrusted := oauthclientFields[14].Descriptor()
 	// oauthclient.DefaultTrusted holds the default value on creation for the trusted field.
 	oauthclient.DefaultTrusted = oauthclientDescTrusted.Default.(bool)
+	// oauthclientDescActorType is the schema descriptor for actor_type field.
+	oauthclientDescActorType := oauthclientFields[15].Descriptor()
+	// oauthclient.DefaultActorType holds the default value on creation for the actor_type field.
+	oauthclient.DefaultActorType = oauthclientDescActorType.Default.(string)
 	// oauthclientDescEtag is the schema descriptor for etag field.
-	oauthclientDescEtag := oauthclientFields[15].Descriptor()
+	oauthclientDescEtag := oauthclientFields[17].Descriptor()
 	// oauthclient.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
 	oauthclient.EtagValidator = oauthclientDescEtag.Validators[0].(func(string) error)
 	// oauthclientDescCreateTime is the schema descriptor for create_time field.
-	oauthclientDescCreateTime := oauthclientFields[16].Descriptor()
+	oauthclientDescCreateTime := oauthclientFields[18].Descriptor()
 	// oauthclient.DefaultCreateTime holds the default value on creation for the create_time field.
 	oauthclient.DefaultCreateTime = oauthclientDescCreateTime.Default.(func() time.Time)
 	// oauthclientDescUpdateTime is the schema descriptor for update_time field.
-	oauthclientDescUpdateTime := oauthclientFields[17].Descriptor()
+	oauthclientDescUpdateTime := oauthclientFields[19].Descriptor()
 	// oauthclient.DefaultUpdateTime holds the default value on creation for the update_time field.
 	oauthclient.DefaultUpdateTime = oauthclientDescUpdateTime.Default.(func() time.Time)
 	// oauthclient.UpdateDefaultUpdateTime holds the default value on update for the update_time field.

@@ -8,9 +8,9 @@ import (
 	"strings"
 	"time"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 )
 
 const (

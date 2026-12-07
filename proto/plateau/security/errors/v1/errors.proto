@@ -4,7 +4,7 @@ package plateau.security.errors.v1;
 
 import "servora/errors/v1/errors.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1;securityerrorspb";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1;securityerrorspb";
 
 // SecurityErrorReason defines stable client-visible security failures.
 enum SecurityErrorReason {

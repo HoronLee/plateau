@@ -1,17 +1,23 @@
-// Package data implements PostgreSQL Ent repositories and OpenFGA tuple synchronization for resourcemanager.service.
+// Package data implements PostgreSQL Ent repositories, OpenFGA tuple synchronization, and Identity gRPC clients for resourcemanager.service.
 package data
 
 import (
 	"context"
 	"fmt"
+	"log/slog"
 
 	"entgo.io/ent/dialect"
-	entmodel "github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent"
-	_ "github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/runtime"
-	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
-	infrakafka "github.com/Servora-Kit/plateau/infra/kafka"
-	fgapkg "github.com/Servora-Kit/plateau/infra/openfga"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
+	entmodel "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
+	_ "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/runtime"
+	entdriver "github.com/HoronLee/plateau/infra/entgo"
+	infrakafka "github.com/HoronLee/plateau/infra/kafka"
+	fgapkg "github.com/HoronLee/plateau/infra/openfga"
+	platgrpc "github.com/HoronLee/plateau/transport/client/grpc"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	"github.com/Servora-Kit/servora/obs/metrics"
+	grpcclient "github.com/Servora-Kit/servora/transport/client/grpc"
+	"github.com/go-kratos/kratos/v3/registry"
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	fgaclient "github.com/openfga/go-sdk/client"
@@ -21,11 +27,15 @@ import (
 var ProviderSet = wire.NewSet(
 	NewEntDriver,
 	NewDBClient,
+	NewDialer,
 	NewData,
 	NewAuthzRepo,
 	NewOrganizationRepo,
 	NewProjectRepo,
 	NewMembershipRepo,
+	NewServiceAccountRepo,
+	NewIdentityOAuthClient,
+	NewIdentityUserClient,
 	fgapkg.New,
 	infrakafka.New,
 )
@@ -63,4 +73,16 @@ func NewDBClient(driver dialect.Driver) (*entmodel.Client, func(), error) {
 		return nil, nil, fmt.Errorf("create resourcemanager schema: %w", err)
 	}
 	return client, func() { _ = client.Close() }, nil
+}
+
+// NewDialer constructs Servora's shared gRPC Dialer with tracing, metrics, logging, and OAuth2 client_credentials middleware.
+func NewDialer(
+	dataCfg *corepb.Data,
+	obs *corepb.Observability,
+	mtc *metrics.Metrics,
+	oidcCfg *oidcpb.OIDCClient,
+	discovery registry.Discovery,
+	l *slog.Logger,
+) (*grpcclient.Dialer, func(), error) {
+	return platgrpc.NewServiceDialer("resourcemanager/client/grpc", dataCfg, obs, mtc, oidcCfg, discovery, l)
 }

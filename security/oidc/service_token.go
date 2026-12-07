@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"strings"
 
-	oidcv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
+	oidcv1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 	"golang.org/x/oauth2"

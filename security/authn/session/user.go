@@ -4,9 +4,9 @@ import (
 	"context"
 	"fmt"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	security "github.com/Servora-Kit/plateau/security"
-	sessions "github.com/Servora-Kit/plateau/security/session"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	security "github.com/HoronLee/plateau/security"
+	sessions "github.com/HoronLee/plateau/security/session"
 	"github.com/alexedwards/scs/v2"
 	"google.golang.org/protobuf/proto"
 )

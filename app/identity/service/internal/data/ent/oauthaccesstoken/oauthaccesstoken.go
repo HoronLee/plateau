@@ -77,8 +77,9 @@ const DefaultActorType = ActorTypeHuman
 
 // ActorType values.
 const (
-	ActorTypeHuman   ActorType = "human"
-	ActorTypeService ActorType = "service"
+	ActorTypeHuman          ActorType = "human"
+	ActorTypeService        ActorType = "service"
+	ActorTypeServiceAccount ActorType = "service_account"
 )
 
 func (at ActorType) String() string {
@@ -88,7 +89,7 @@ func (at ActorType) String() string {
 // ActorTypeValidator is a validator for the "actor_type" field enum values. It is called by the builders before save.
 func ActorTypeValidator(at ActorType) error {
 	switch at {
-	case ActorTypeHuman, ActorTypeService:
+	case ActorTypeHuman, ActorTypeService, ActorTypeServiceAccount:
 		return nil
 	default:
 		return fmt.Errorf("oauthaccesstoken: invalid enum value for actor_type field: %q", at)

@@ -6,7 +6,7 @@ import (
 	"fmt"
 	"html/template"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/assets"
+	"github.com/HoronLee/plateau/app/identity/service/internal/assets"
 )
 
 const (

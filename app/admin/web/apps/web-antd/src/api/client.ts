@@ -8,6 +8,10 @@ import type {
 } from '@plateau/api/plateau/admin/v1';
 
 import {
+  createHttpClient,
+  createTransport,
+} from '@horonlee/plateau-utils/client';
+import {
   createAccessServiceClient,
   createAuditServiceClient,
   createIdentityProviderServiceClient,
@@ -15,10 +19,6 @@ import {
   createTenantServiceClient,
   createUserServiceClient,
 } from '@plateau/api/plateau/admin/v1';
-import {
-  createHttpClient,
-  createTransport,
-} from '@servora/plateau-utils/client';
 
 export const GATEWAY_LOGOUT_PATH = '/oauth2/logout';
 

@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent/dialect/sql/sqlgraph"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclient"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
 )
 
 // OAuthClientCreate is the builder for creating a OAuthClient entity.
@@ -160,6 +160,34 @@ func (_c *OAuthClientCreate) SetNillableTrusted(v *bool) *OAuthClientCreate {
 	return _c
 }
 
+// SetActorType sets the "actor_type" field.
+func (_c *OAuthClientCreate) SetActorType(v string) *OAuthClientCreate {
+	_c.mutation.SetActorType(v)
+	return _c
+}
+
+// SetNillableActorType sets the "actor_type" field if the given value is not nil.
+func (_c *OAuthClientCreate) SetNillableActorType(v *string) *OAuthClientCreate {
+	if v != nil {
+		_c.SetActorType(*v)
+	}
+	return _c
+}
+
+// SetSubjectID sets the "subject_id" field.
+func (_c *OAuthClientCreate) SetSubjectID(v string) *OAuthClientCreate {
+	_c.mutation.SetSubjectID(v)
+	return _c
+}
+
+// SetNillableSubjectID sets the "subject_id" field if the given value is not nil.
+func (_c *OAuthClientCreate) SetNillableSubjectID(v *string) *OAuthClientCreate {
+	if v != nil {
+		_c.SetSubjectID(*v)
+	}
+	return _c
+}
+
 // SetEtag sets the "etag" field.
 func (_c *OAuthClientCreate) SetEtag(v string) *OAuthClientCreate {
 	_c.mutation.SetEtag(v)
@@ -279,6 +307,10 @@ func (_c *OAuthClientCreate) defaults() {
 		v := oauthclient.DefaultTrusted
 		_c.mutation.SetTrusted(v)
 	}
+	if _, ok := _c.mutation.ActorType(); !ok {
+		v := oauthclient.DefaultActorType
+		_c.mutation.SetActorType(v)
+	}
 	if _, ok := _c.mutation.CreateTime(); !ok {
 		v := oauthclient.DefaultCreateTime()
 		_c.mutation.SetCreateTime(v)
@@ -331,6 +363,9 @@ func (_c *OAuthClientCreate) check() error {
 	}
 	if _, ok := _c.mutation.Trusted(); !ok {
 		return &ValidationError{Name: "trusted", err: errors.New(`ent: missing required field "OAuthClient.trusted"`)}
+	}
+	if _, ok := _c.mutation.ActorType(); !ok {
+		return &ValidationError{Name: "actor_type", err: errors.New(`ent: missing required field "OAuthClient.actor_type"`)}
 	}
 	if _, ok := _c.mutation.Etag(); !ok {
 		return &ValidationError{Name: "etag", err: errors.New(`ent: missing required field "OAuthClient.etag"`)}
@@ -436,6 +471,14 @@ func (_c *OAuthClientCreate) createSpec() (*OAuthClient, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.Trusted(); ok {
 		_spec.SetField(oauthclient.FieldTrusted, field.TypeBool, value)
 		_node.Trusted = value
+	}
+	if value, ok := _c.mutation.ActorType(); ok {
+		_spec.SetField(oauthclient.FieldActorType, field.TypeString, value)
+		_node.ActorType = value
+	}
+	if value, ok := _c.mutation.SubjectID(); ok {
+		_spec.SetField(oauthclient.FieldSubjectID, field.TypeString, value)
+		_node.SubjectID = &value
 	}
 	if value, ok := _c.mutation.Etag(); ok {
 		_spec.SetField(oauthclient.FieldEtag, field.TypeString, value)

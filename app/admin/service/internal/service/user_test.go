@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 

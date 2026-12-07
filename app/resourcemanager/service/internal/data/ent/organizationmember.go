@@ -9,7 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/organizationmember"
 )
 
 // OrganizationMember is the model entity for the OrganizationMember schema.

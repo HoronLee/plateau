@@ -155,7 +155,7 @@ const [Modal, modalApi] = useVbenModal<FreezeOrganizationModalPayload>({
         <Descriptions.Item label="组织名称">
           <span class="font-medium">{{ targetOrg.displayName || '—' }}</span>
         </Descriptions.Item>
-        <Descriptions.Item label="标识（Slug）">
+        <Descriptions.Item label="别名 ID">
           <span class="font-mono text-xs">{{ targetOrg.slug || '—' }}</span>
         </Descriptions.Item>
         <Descriptions.Item label="组织类型">
@@ -181,7 +181,7 @@ const [Modal, modalApi] = useVbenModal<FreezeOrganizationModalPayload>({
 
       <div v-if="isFreeze" class="space-y-1.5">
         <label class="text-foreground block text-sm font-medium">
-          冻结原因（选填）
+          冻结原因
         </label>
         <Textarea
           v-model:value="reason"

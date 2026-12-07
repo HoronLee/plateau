@@ -48,6 +48,12 @@ tuples:
   - user: user:proj_viewer
     relation: viewer
     object: project:acme_app
+  - user: service_account:sa_deployer
+    relation: editor
+    object: project:acme_app
+  - user: service_account:sa_auditor
+    relation: viewer
+    object: project:acme_secret
 
   - user: organization:acme
     relation: organization
@@ -289,3 +295,44 @@ tests:
         assertions:
           can_view: false
           can_inspect: false
+
+  - name: project-scoped service_account principals enforce least privilege and cross-project/org isolation
+    check:
+      - user: service_account:sa_deployer
+        object: project:acme_app
+        assertions:
+          admin: false
+          editor: true
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: true
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+      - user: service_account:sa_deployer
+        object: project:acme_secret
+        assertions:
+          can_view: false
+          can_inspect: false
+      - user: service_account:sa_deployer
+        object: organization:acme
+        assertions:
+          can_view: false
+          can_inspect: false
+          can_manage: false
+      - user: service_account:sa_deployer
+        object: project:beta_app
+        assertions:
+          can_view: false
+          can_inspect: false
+      - user: service_account:sa_auditor
+        object: project:acme_secret
+        assertions:
+          admin: false
+          editor: false
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: false
+          can_admin: false

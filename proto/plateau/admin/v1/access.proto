@@ -8,7 +8,7 @@ import "plateau/security/audit/v1/annotations.proto";
 import "plateau/security/authn/v1/annotations.proto";
 import "plateau/security/authz/v1/annotations.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1";
 
 // AccessService 提供 Admin 运维台当前认证主体资料与实时管理权限码自检接口。
 service AccessService {

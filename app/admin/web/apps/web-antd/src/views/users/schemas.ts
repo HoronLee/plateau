@@ -1,3 +1,4 @@
+import type { FilterExpression } from '@horonlee/plateau-utils/crud';
 import type {
   CreateUserRequest,
   ListUsersRequest,
@@ -8,16 +9,10 @@ import type {
   UserProfile,
   UserStatus,
 } from '@plateau/api/plateau/identity/v1';
-import type { FilterExpression } from '@servora/plateau-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
-import {
-  UserFields,
-  UserName,
-  UserUpdateFields,
-} from '@plateau/api/plateau/identity/v1/user.crud';
 import {
   applyCursorPage,
   buildFilter,
@@ -29,12 +24,17 @@ import {
   filterContains,
   nextCursorPage,
   prevCursorPage,
-} from '@servora/plateau-utils/crud';
+} from '@horonlee/plateau-utils/crud';
+import {
+  UserFields,
+  UserName,
+  UserUpdateFields,
+} from '@plateau/api/plateau/identity/v1/user.crud';
 
 import { z } from '#/adapter/form';
 
 export { normalizeSafeHttpImageUrl } from '#/utils/cursor-pagination';
-export type { CursorPaginationState } from '@servora/plateau-utils/crud';
+export type { CursorPaginationState } from '@horonlee/plateau-utils/crud';
 export {
   applyCursorPage,
   createCursorPagination,
@@ -362,8 +362,8 @@ export function getUsersSearchFormSchema(
             label: '待邮箱验证',
             value: 'USER_STATUS_PENDING_EMAIL_VERIFICATION',
           },
-          { label: '正常（ACTIVE）', value: 'USER_STATUS_ACTIVE' },
-          { label: '已封禁（DISABLED）', value: 'USER_STATUS_DISABLED' },
+          { label: '正常', value: 'USER_STATUS_ACTIVE' },
+          { label: '已封禁', value: 'USER_STATUS_DISABLED' },
         ],
         placeholder: '选择账号状态',
       },
@@ -483,7 +483,7 @@ export function getProfileFormSchema(): VbenFormSchema[] {
       componentProps: {
         allowClear: true,
         maxlength: 128,
-        placeholder: '完整姓名（profile.name）',
+        placeholder: '完整姓名',
       },
       fieldName: 'name',
       label: '显示姓名',
@@ -493,7 +493,7 @@ export function getProfileFormSchema(): VbenFormSchema[] {
       componentProps: {
         allowClear: true,
         maxlength: 64,
-        placeholder: '昵称（profile.nickname）',
+        placeholder: '昵称',
       },
       fieldName: 'nickname',
       label: '昵称',
@@ -503,27 +503,27 @@ export function getProfileFormSchema(): VbenFormSchema[] {
       componentProps: {
         allowClear: true,
         maxlength: 64,
-        placeholder: '名（profile.given_name）',
+        placeholder: '名',
       },
       fieldName: 'givenName',
-      label: '名（Given Name）',
+      label: '名',
     },
     {
       component: 'Input',
       componentProps: {
         allowClear: true,
         maxlength: 64,
-        placeholder: '姓（profile.family_name）',
+        placeholder: '姓',
       },
       fieldName: 'familyName',
-      label: '姓（Family Name）',
+      label: '姓',
     },
     {
       component: 'Input',
       componentProps: {
         allowClear: true,
         maxlength: 64,
-        placeholder: '偏好用户名（profile.preferred_username）',
+        placeholder: '偏好用户名',
       },
       fieldName: 'preferredUsername',
       label: '偏好用户名',
@@ -533,8 +533,7 @@ export function getProfileFormSchema(): VbenFormSchema[] {
       componentProps: {
         allowClear: true,
         maxlength: 512,
-        placeholder:
-          'https://example.com/avatar.png（纯 URL 文本，不上传文件）',
+        placeholder: 'https://example.com/avatar.png',
       },
       fieldName: 'picture',
       label: '头像 URL',
@@ -554,7 +553,7 @@ export function getProfileFormSchema(): VbenFormSchema[] {
         placeholder: '例如 zh-CN、en-US',
       },
       fieldName: 'locale',
-      label: '语言区域（Locale）',
+      label: '语言区域',
     },
   ];
 }

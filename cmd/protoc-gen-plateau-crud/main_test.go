@@ -7,8 +7,8 @@ import (
 	"strings"
 	"testing"
 
-	crudv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
+	crudv1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	examplev1 "github.com/HoronLee/plateau/crud/testdata/examplepb"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/proto"
@@ -34,7 +34,7 @@ func TestGenerateGoCompanionForValidResource(t *testing.T) {
 		t.Fatalf("missing Go companion; files=%v", sortedKeys(files))
 	}
 	for _, expected := range []string{
-		`"github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"`,
+		`"github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"`,
 		`const UserResourceType = "test.dev/User"`,
 		"func UserCRUDDescriptor() protoreflect.MessageDescriptor",
 		"type UserFieldPath struct",
@@ -51,7 +51,7 @@ func TestGenerateGoCompanionForValidResource(t *testing.T) {
 			t.Fatalf("generated Go missing %q:\n%s", expected, content)
 		}
 	}
-	for _, forbidden := range []string{"core/crud", `"github.com/Servora-Kit/plateau/crud"`, "plateau/crud/mapper", "fmt.Errorf", "MethodPlan", "UpdateUserCommand", "ToPO", "StringMatch", "FilterPrefix", "FilterSuffix", "FilterContains", "LogicalType"} {
+	for _, forbidden := range []string{"core/crud", `"github.com/HoronLee/plateau/crud"`, "plateau/crud/mapper", "fmt.Errorf", "MethodPlan", "UpdateUserCommand", "ToPO", "StringMatch", "FilterPrefix", "FilterSuffix", "FilterContains", "LogicalType"} {
 		if strings.Contains(content, forbidden) {
 			t.Fatalf("generated Go contains forbidden %q", forbidden)
 		}

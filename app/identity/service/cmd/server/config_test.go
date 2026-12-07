@@ -6,15 +6,15 @@ import (
 	"testing"
 	"time"
 
-	kafkapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
-	mailpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/mail/v1"
-	openfgapb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
-	redispb "github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/redis/v1"
-	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	capv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/cap/v1"
-	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/security/session"
+	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
+	mailpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/mail/v1"
+	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
+	redispb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
+	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	capv1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/cap/v1"
+	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/security/session"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/bootstrap/config"
 	"github.com/alexedwards/scs/v2/memstore"
@@ -44,8 +44,9 @@ func TestConfigScan(t *testing.T) {
 		"IDENTITY_OIDC_SIGNING_KEY_PATH",
 		"IDENTITY_OIDC_CRYPTO_KEY_PATH",
 		"ADMIN_MCP_RESOURCE_URI",
-		"RESOURCEMANAGER_PUBLIC_ORIGIN",
+		"CLOUD_API_PUBLIC_ORIGIN",
 		"IDENTITY_ADMIN_CLIENT_SECRET",
+		"IDENTITY_RESOURCEMANAGER_CLIENT_SECRET",
 		"ADMIN_OIDC_REDIRECT_URI",
 		"ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI",
 		"ADMIN_PUBLIC_ORIGIN",
@@ -139,11 +140,11 @@ func TestConfigScan(t *testing.T) {
 		if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
 			t.Fatalf("unexpected AuditEmitter config: %+v", auditCfg)
 		}
-		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://rm.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {
+		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://api.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {
 			t.Fatalf("unexpected OIDC allowed_resources / cimd_enabled: %+v", oidcCfg)
 		}
-		if len(oidcCfg.GetClients()) != 2 {
-			t.Fatalf("expected 2 static OIDC clients, got %d", len(oidcCfg.GetClients()))
+		if len(oidcCfg.GetClients()) != 4 {
+			t.Fatalf("expected 4 static OIDC clients, got %d", len(oidcCfg.GetClients()))
 		}
 		adminClient := oidcCfg.GetClients()[0]
 		if adminClient.GetClientId() != "admin" ||
@@ -152,10 +153,27 @@ func TestConfigScan(t *testing.T) {
 			!slices.Equal(adminClient.GetPostLogoutRedirectUris(), []string{"https://admin.plateau.localhost/", "https://admin.plateau.localhost"}) ||
 			!slices.Equal(adminClient.GetAllowedScopes(), []string{"openid", "profile", "email", "offline_access"}) ||
 			!slices.Equal(adminClient.GetAllowedGrantTypes(), []string{"authorization_code", "refresh_token", "client_credentials"}) ||
-			!slices.Equal(adminClient.GetAudiences(), []string{"identity", "audit", "https://rm.plateau.localhost"}) {
+			!slices.Equal(adminClient.GetAudiences(), []string{"identity", "audit", "https://api.plateau.localhost"}) {
 			t.Fatalf("unexpected admin OIDC client config: %+v", adminClient)
 		}
-		blogClient := oidcCfg.GetClients()[1]
+		consoleClient := oidcCfg.GetClients()[1]
+		if consoleClient.GetClientId() != "console" ||
+			!consoleClient.GetTrusted() ||
+			!slices.Equal(consoleClient.GetRedirectUris(), []string{"https://console.plateau.localhost/oauth2/callback"}) ||
+			!slices.Equal(consoleClient.GetPostLogoutRedirectUris(), []string{"https://console.plateau.localhost/", "https://console.plateau.localhost"}) ||
+			!slices.Equal(consoleClient.GetAllowedScopes(), []string{"openid", "profile", "email", "offline_access"}) ||
+			!slices.Equal(consoleClient.GetAllowedGrantTypes(), []string{"authorization_code", "refresh_token"}) ||
+			!slices.Equal(consoleClient.GetAudiences(), []string{"https://api.plateau.localhost"}) {
+			t.Fatalf("unexpected console OIDC client config: %+v", consoleClient)
+		}
+		rmClient := oidcCfg.GetClients()[2]
+		if rmClient.GetClientId() != "resourcemanager" ||
+			!rmClient.GetTrusted() ||
+			!slices.Equal(rmClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
+			!slices.Equal(rmClient.GetAudiences(), []string{"identity"}) {
+			t.Fatalf("unexpected resourcemanager OIDC client config: %+v", rmClient)
+		}
+		blogClient := oidcCfg.GetClients()[3]
 		if blogClient.GetClientId() != "blog" ||
 			!blogClient.GetTrusted() ||
 			!slices.Equal(blogClient.GetRedirectUris(), []string{"https://blog.plateau.localhost/v1/blog/auth/callback"}) {

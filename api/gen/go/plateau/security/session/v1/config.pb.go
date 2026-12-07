@@ -207,7 +207,7 @@ const file_plateau_security_session_v1_config_proto_rawDesc = "" +
 	"\n" +
 	"_same_siteB\n" +
 	"\n" +
-	"\b_persistBQZOgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1;sessionv1b\x06proto3"
+	"\b_persistBNZLgithub.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1;sessionv1b\x06proto3"
 
 var (
 	file_plateau_security_session_v1_config_proto_rawDescOnce sync.Once

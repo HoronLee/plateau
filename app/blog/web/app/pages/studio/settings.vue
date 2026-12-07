@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { BlogRole, Site, SiteUser, SocialLink } from '@plateau/api/plateau/blog/v1'
 import { SiteName, SiteUpdateFields } from '@plateau/api/plateau/blog/v1/site.crud'
-import { buildUpdatePatch } from '@servora/plateau-utils/crud'
+import { buildUpdatePatch } from '@horonlee/plateau-utils/crud'
 import { TabsContent, TabsList, TabsRoot, TabsTrigger } from 'reka-ui'
 import { resolveBlogApiError } from '~/utils/errors'
 

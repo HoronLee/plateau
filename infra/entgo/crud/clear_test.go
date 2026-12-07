@@ -6,8 +6,8 @@ import (
 	"testing"
 
 	"entgo.io/ent"
-	"github.com/Servora-Kit/plateau/crud/mapper/testdata/nestedpb"
-	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
+	"github.com/HoronLee/plateau/crud/mapper/testdata/nestedpb"
+	examplev1 "github.com/HoronLee/plateau/crud/testdata/examplepb"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 

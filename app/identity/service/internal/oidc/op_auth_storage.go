@@ -7,14 +7,14 @@ import (
 	"slices"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/audit"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/audit"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 )
@@ -42,7 +42,14 @@ func tokenGrantFromRequest(ctx context.Context, request op.TokenRequest) (biz.OA
 			ClientID: typed.clientID, Scopes: typed.GetScopes(), Resources: slices.Clone(typed.resources),
 			Audiences: typed.GetAudience(), AuthTime: typed.authTime, AMR: typed.GetAMR()}, nil
 	case *serviceTokenRequest:
-		return biz.OAuthGrant{Service: true, Subject: typed.clientID, ClientID: typed.clientID, Scopes: typed.GetScopes(), Audiences: typed.GetAudience()}, nil
+		return biz.OAuthGrant{
+			Service:   true,
+			ActorType: typed.actorType,
+			Subject:   typed.subject,
+			ClientID:  typed.clientID,
+			Scopes:    typed.GetScopes(),
+			Audiences: typed.GetAudience(),
+		}, nil
 	default:
 		return biz.OAuthGrant{}, fmt.Errorf("unsupported token request type %T", request)
 	}

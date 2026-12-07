@@ -1,7 +1,10 @@
 package oidc
 
 import (
+	"context"
 	"encoding/json"
+	"fmt"
+	"log/slog"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -10,13 +13,168 @@ import (
 	"testing"
 	"time"
 
-	identityauthn "github.com/Servora-Kit/plateau/app/identity/service/internal/authn"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
+	entsql "entgo.io/ent/dialect/sql"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	jwtpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	identityauthn "github.com/HoronLee/plateau/app/identity/service/internal/authn"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
+	corecrud "github.com/HoronLee/plateau/crud"
+	"github.com/HoronLee/plateau/security"
+	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/alexedwards/scs/v2"
+	"github.com/alexedwards/scs/v2/memstore"
+	"github.com/alicebob/miniredis/v2"
 	jwtlib "github.com/golang-jwt/jwt/v5"
+	fgaclient "github.com/openfga/go-sdk/client"
+	goredis "github.com/redis/go-redis/v9"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/fieldmaskpb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
+
+// sqliteOAuthClientRepo wraps data.OAuthClientRepo for in-memory SQLite protocol tests by avoiding Postgres-only FOR UPDATE locks on mutations while delegating Create/Get/List directly to the real Ent repository.
+type sqliteOAuthClientRepo struct {
+	base biz.OAuthClientRepo
+	ent  *entmodel.Client
+}
+
+func (r *sqliteOAuthClientRepo) Create(ctx context.Context, res *identityv1.OAuthClient, sec *identityv1.OAuthClientSecret, hash string, now time.Time) (*identityv1.OAuthClient, error) {
+	return r.base.Create(ctx, res, sec, hash, now)
+}
+
+func (r *sqliteOAuthClientRepo) Get(ctx context.Context, id string) (*identityv1.OAuthClient, error) {
+	return r.base.Get(ctx, id)
+}
+
+func (r *sqliteOAuthClientRepo) List(ctx context.Context, q corecrud.ListQuery) (corecrud.ListResult[*identityv1.OAuthClient], error) {
+	return r.base.List(ctx, q)
+}
+
+func (r *sqliteOAuthClientRepo) Update(ctx context.Context, id string, res *identityv1.OAuthClient, mask *fieldmaskpb.FieldMask, etag string, now time.Time) (*identityv1.OAuthClient, error) {
+	cur, err := r.ent.OAuthClient.Get(ctx, id)
+	if err != nil {
+		return nil, biz.ErrNotFound
+	}
+	if cur.Etag != etag {
+		return nil, biz.ErrMutationMiss
+	}
+	newEtag, _ := biz.NewID()
+	upd := r.ent.OAuthClient.UpdateOneID(id).SetEtag(newEtag).SetUpdateTime(now)
+	for _, p := range mask.GetPaths() {
+		if p == identityv1.OAuthClientFields.DisplayName.String() && res.DisplayName != nil {
+			upd.SetDisplayName(res.GetDisplayName())
+		}
+	}
+	if _, err := upd.Save(ctx); err != nil {
+		return nil, err
+	}
+	return r.base.Get(ctx, id)
+}
+
+func (r *sqliteOAuthClientRepo) UpdateStatus(ctx context.Context, id, etag string, status identityv1.ClientStatus, now time.Time) (*identityv1.OAuthClient, error) {
+	cur, err := r.ent.OAuthClient.Get(ctx, id)
+	if err != nil {
+		return nil, biz.ErrNotFound
+	}
+	if cur.Etag != etag {
+		return nil, biz.ErrMutationMiss
+	}
+	st, err := biz.ClientStatusToStorage(status)
+	if err != nil {
+		return nil, err
+	}
+	newEtag, _ := biz.NewID()
+	if _, err := r.ent.OAuthClient.UpdateOneID(id).SetStatus(st).SetEtag(newEtag).SetUpdateTime(now).Save(ctx); err != nil {
+		return nil, err
+	}
+	if st == biz.ClientStatusDisabled {
+		if _, err := r.ent.OAuthAccessToken.Update().
+			Where(oauthaccesstoken.ClientIDEQ(id), oauthaccesstoken.RevokedTimeIsNil()).
+			SetRevokedTime(now).
+			Save(ctx); err != nil {
+			return nil, err
+		}
+	}
+	return r.base.Get(ctx, id)
+}
+
+func (r *sqliteOAuthClientRepo) Delete(ctx context.Context, id, etag string, now time.Time) error {
+	cur, err := r.ent.OAuthClient.Get(ctx, id)
+	if err != nil {
+		return biz.ErrNotFound
+	}
+	if cur.Etag != etag {
+		return biz.ErrMutationMiss
+	}
+	if _, err := r.ent.OAuthAccessToken.Update().
+		Where(oauthaccesstoken.ClientIDEQ(id), oauthaccesstoken.RevokedTimeIsNil()).
+		SetRevokedTime(now).
+		Save(ctx); err != nil {
+		return err
+	}
+	if _, err := r.ent.OAuthClientSecret.Delete().Where(oauthclientsecret.ClientIDEQ(id)).Exec(ctx); err != nil {
+		return err
+	}
+	return r.ent.OAuthClient.DeleteOneID(id).Exec(ctx)
+}
+
+func (r *sqliteOAuthClientRepo) CreateSecret(ctx context.Context, id string, sec *identityv1.OAuthClientSecret, hash string, now time.Time) (*identityv1.OAuthClientSecret, error) {
+	saved, err := r.ent.OAuthClientSecret.Create().
+		SetID(sec.GetSecretId()).
+		SetClientID(id).
+		SetName(sec.GetName()).
+		SetSecretPrefix(sec.GetSecretPrefix()).
+		SetSecretHash(hash).
+		SetCreateTime(now).
+		Save(ctx)
+	if err != nil {
+		return nil, err
+	}
+	return &identityv1.OAuthClientSecret{
+		SecretId:     saved.ID,
+		Name:         saved.Name,
+		SecretPrefix: saved.SecretPrefix,
+		CreateTime:   timestamppb.New(saved.CreateTime.UTC()),
+	}, nil
+}
+
+func (r *sqliteOAuthClientRepo) DeleteSecret(ctx context.Context, id, secID string, now time.Time) error {
+	cur, err := r.ent.OAuthClient.Get(ctx, id)
+	if err != nil {
+		return biz.ErrNotFound
+	}
+	secrets, err := r.ent.OAuthClientSecret.Query().Where(oauthclientsecret.ClientIDEQ(id)).All(ctx)
+	if err != nil {
+		return err
+	}
+	found := false
+	targetActive := false
+	remActive := 0
+	for _, s := range secrets {
+		act := s.ExpiresTime == nil || s.ExpiresTime.After(now)
+		if s.ID == secID {
+			found = true
+			targetActive = act
+			continue
+		}
+		if act {
+			remActive++
+		}
+	}
+	if !found {
+		return biz.ErrNotFound
+	}
+	if cur.ActorType != string(security.ActorTypeServiceAccount) && ((targetActive && remActive < 1) || len(secrets) <= 1) {
+		return biz.ErrLastActiveSecret
+	}
+	return r.ent.OAuthClientSecret.DeleteOneID(secID).Exec(ctx)
+}
 
 func TestServiceTokenProtocolAndClientReload(t *testing.T) {
 	fixture := newProviderFixture(t)
@@ -228,5 +386,276 @@ func TestServiceClaimsAndOverlappingSigningKeys(t *testing.T) {
 	}
 	if _, err := authnjwt.AuthenticateFor[authnjwt.ServiceClaims](t.Context(), authenticator, "Bearer "+oldToken); err == nil {
 		t.Fatal("retired key accepted")
+	}
+}
+
+func TestServiceAccountTokenIssuanceTenantAuthnAndRevocationLifecycle(t *testing.T) {
+	ctx := t.Context()
+	driver, err := entsql.Open("sqlite3", fmt.Sprintf("file:%s?mode=memory&cache=shared&_fk=1", t.Name()))
+	if err != nil {
+		t.Fatalf("open sqlite: %v", err)
+	}
+	entClient, cleanupDB, err := data.NewDBClient(driver)
+	if err != nil {
+		t.Fatalf("NewDBClient: %v", err)
+	}
+	t.Cleanup(cleanupDB)
+
+	miniRedis := miniredis.RunT(t)
+	redisClient := goredis.NewClient(&goredis.Options{Addr: miniRedis.Addr()})
+	t.Cleanup(func() { _ = redisClient.Close() })
+
+	const cloudAudience = "https://api.plateau.localhost"
+	cfg := testOIDCConfig(t)
+	cfg.AllowedResources = []string{cloudAudience}
+
+	cimdResolver, err := NewCIMDResolver(cfg)
+	if err != nil {
+		t.Fatal(err)
+	}
+	dataStore, err := data.NewData(entClient, redisClient, &fgaclient.OpenFgaClient{}, cimdResolver, slog.Default())
+	if err != nil {
+		t.Fatal(err)
+	}
+	userRepo, err := data.NewUserRepository(dataStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionRepo, err := data.NewSessionRepository(dataStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	oauthRepo, err := data.NewOAuthRepository(dataStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	baseClientRepo, err := data.NewOAuthClientRepository(dataStore)
+	if err != nil {
+		t.Fatal(err)
+	}
+	clientUC, err := biz.NewOAuthClientUsecase(&sqliteOAuthClientRepo{base: baseClientRepo, ent: entClient})
+	if err != nil {
+		t.Fatal(err)
+	}
+	sessionUC, err := biz.NewSessionUsecase(userRepo, sessionRepo)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	manager := scs.New()
+	manager.Store = memstore.New()
+	storage, err := NewOIDCStorage(entClient, cfg, oauthRepo, cimdResolver)
+	if err != nil {
+		t.Fatal(err)
+	}
+	initializer, err := NewOIDCInitializer(cfg, storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := initializer.Initialize(ctx); err != nil {
+		t.Fatal(err)
+	}
+	provider, err := NewProvider(cfg, storage, sessionUC, manager)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	plan := corecrud.MustBuildResourcePlan[*identityv1.OAuthClient](identityv1.OAuthClientCRUDDescriptor())
+	const saSubjectID = "01912345-6789-7abc-8def-0123456789ab"
+	const saClientID = "sa_" + saSubjectID
+
+	// 1. Register ServiceAccount with skip_initial_secret = true -> 0 keys, /oauth/token cannot exchange yet.
+	prepSA, err := plan.PrepareCreate(&identityv1.OAuthClient{
+		DisplayName:             new("CI Pipeline SA"),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
+		Audiences:               []string{cloudAudience},
+		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+		SubjectId:               new(saSubjectID),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	saClient, initSecret, err := clientUC.RegisterOAuthClient(ctx, saClientID, prepSA, "", true)
+	if err != nil || initSecret != "" || len(saClient.GetSecrets()) != 0 {
+		t.Fatalf("RegisterOAuthClient(SA) = (%+v, %q, %v)", saClient, initSecret, err)
+	}
+	saName := identityv1.NewOAuthClientName(saClientID)
+
+	requestClientCredentials := func(cid, secret string) *httptest.ResponseRecorder {
+		form := url.Values{"grant_type": {"client_credentials"}}
+		req := httptest.NewRequest(http.MethodPost, testIssuer+"/oauth/token", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetBasicAuth(cid, secret)
+		rec := httptest.NewRecorder()
+		provider.ServeHTTP(rec, req)
+		return rec
+	}
+	exchangeClientCredentials := func(cid, secret string) string {
+		t.Helper()
+		rec := requestClientCredentials(cid, secret)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("%s /oauth/token failed: %d %s", cid, rec.Code, rec.Body.String())
+		}
+		var out tokenResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatalf("decode client_credentials response: %v", err)
+		}
+		if out.AccessToken == "" || out.RefreshToken != "" || out.IDToken != "" {
+			t.Fatalf("unexpected client_credentials response: %+v", out)
+		}
+		return out.AccessToken
+	}
+	introspect := func(cid, secret, tok string) introspectionResponse {
+		t.Helper()
+		form := url.Values{"token": {tok}, "token_type_hint": {"access_token"}}
+		req := httptest.NewRequest(http.MethodPost, testIssuer+"/oauth/introspect", strings.NewReader(form.Encode()))
+		req.Header.Set("Content-Type", "application/x-www-form-urlencoded")
+		req.SetBasicAuth(cid, secret)
+		rec := httptest.NewRecorder()
+		provider.ServeHTTP(rec, req)
+		if rec.Code != http.StatusOK {
+			t.Fatalf("introspect status = %d body = %s", rec.Code, rec.Body.String())
+		}
+		var out introspectionResponse
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		return out
+	}
+
+	// Issue key 1 and exchange token.
+	key1Meta, key1Secret, err := clientUC.CreateOAuthClientSecret(ctx, saName, "Key 1", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessToken1 := exchangeClientCredentials(saClientID, key1Secret)
+
+	// Verify JWT claims: actor_type=="service_account", sub==saSubjectID, client_id=="sa_<sa_id>", aud==[cloudAudience].
+	verifier, err := NewJWTVerifier(storage)
+	if err != nil {
+		t.Fatal(err)
+	}
+	decodedClaims := new(authnjwt.TenantClaims)
+	if _, err := verifier.VerifySignature(ctx, accessToken1, decodedClaims); err != nil {
+		t.Fatalf("VerifySignature(SA token): %v", err)
+	}
+	if decodedClaims.ActorType != security.ActorTypeServiceAccount ||
+		decodedClaims.Subject != saSubjectID ||
+		decodedClaims.ClientID != saClientID ||
+		decodedClaims.TokenUse != "access" ||
+		!slices.Equal([]string(decodedClaims.Audience), []string{cloudAudience}) {
+		t.Fatalf("unexpected SA JWT claims: %+v", decodedClaims)
+	}
+
+	// AuthenticateFor[TenantClaims] succeeds; AuthenticateFor[ServiceClaims] rejects SA token!
+	cloudAuthn, closeCloudAuthn, err := authnjwt.New(ctx, &jwtpb.JwtAuthnConfig{
+		Issuer:   testIssuer,
+		Audience: cloudAudience,
+	}, authnjwt.WithVerifier(verifier))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(closeCloudAuthn)
+
+	tenantActor, err := authnjwt.AuthenticateFor[authnjwt.TenantClaims](ctx, cloudAuthn, "Bearer "+accessToken1)
+	if err != nil || tenantActor != (security.Actor{Type: security.ActorTypeServiceAccount, ID: saSubjectID}) {
+		t.Fatalf("AuthenticateFor[TenantClaims](SA) = (%+v, %v)", tenantActor, err)
+	}
+	if _, err := authnjwt.AuthenticateFor[authnjwt.ServiceClaims](ctx, cloudAuthn, "Bearer "+accessToken1); err == nil {
+		t.Fatal("AuthenticateFor[ServiceClaims] accepted a service_account token")
+	}
+
+	// Conversely, a regular SERVICE token is rejected by AuthenticateFor[TenantClaims]!
+	prepRegularSvc, err := plan.PrepareCreate(&identityv1.OAuthClient{
+		DisplayName:             new("Internal Service"),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
+		Audiences:               []string{cloudAudience},
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	_, regSvcSecret, err := clientUC.RegisterOAuthClient(ctx, "internal-svc", prepRegularSvc, "", false)
+	if err != nil {
+		t.Fatal(err)
+	}
+	regSvcToken := exchangeClientCredentials("internal-svc", regSvcSecret)
+	if _, err := authnjwt.AuthenticateFor[authnjwt.TenantClaims](ctx, cloudAuthn, "Bearer "+regSvcToken); err == nil {
+		t.Fatal("AuthenticateFor[TenantClaims] accepted an internal service token")
+	}
+	svcActor, err := authnjwt.AuthenticateFor[authnjwt.ServiceClaims](ctx, cloudAuthn, "Bearer "+regSvcToken)
+	if err != nil || svcActor != (security.Actor{Type: security.ActorTypeService, ID: "internal-svc"}) {
+		t.Fatalf("AuthenticateFor[ServiceClaims](service) = (%+v, %v)", svcActor, err)
+	}
+
+	// Persisted row in oauth_access_tokens stores actor_type="service_account", subject=saSubjectID, client_id=saClientID.
+	storedRow := entClient.OAuthAccessToken.GetX(ctx, decodedClaims.ID)
+	if string(storedRow.ActorType) != "service_account" || storedRow.Subject != saSubjectID || storedRow.ClientID != saClientID {
+		t.Fatalf("persisted OAuthAccessToken = %+v", storedRow)
+	}
+
+	// /oauth/introspect reports active: true with sub=saSubjectID and client_id=saClientID.
+	intro1 := introspect(saClientID, key1Secret, accessToken1)
+	if !intro1.Active || intro1.Subject != saSubjectID || intro1.ClientID != saClientID {
+		t.Fatalf("introspect(active SA token) = %+v", intro1)
+	}
+
+	// /userinfo rejects service_account token.
+	uiReq := httptest.NewRequest(http.MethodGet, testIssuer+"/userinfo", nil)
+	uiReq.Header.Set("Authorization", "Bearer "+accessToken1)
+	uiRec := httptest.NewRecorder()
+	provider.ServeHTTP(uiRec, uiReq)
+	if uiRec.Code == http.StatusOK {
+		t.Fatalf("/userinfo unexpectedly accepted service_account token: %s", uiRec.Body.String())
+	}
+
+	// DisableOAuthClient -> immediately blocks /oauth/token and marks /oauth/introspect active=false!
+	disabledSA, err := clientUC.DisableOAuthClient(ctx, saName, "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	assertOAuthError(t, requestClientCredentials(saClientID, key1Secret), http.StatusUnauthorized, "invalid_client")
+	// Re-check activeAccessToken directly as well since introspect endpoint itself requires active client auth:
+	if _, err := storage.activeAccessToken(ctx, decodedClaims.ID, saSubjectID); !isStorageNotFound(err) {
+		t.Fatalf("activeAccessToken after DisableOAuthClient = %v, want storageNotFoundError", err)
+	}
+
+	// EnableOAuthClient -> restores /oauth/token issuance, while previously revoked token stays inactive in /oauth/introspect!
+	if _, err := clientUC.EnableOAuthClient(ctx, saName, disabledSA.GetEtag()); err != nil {
+		t.Fatal(err)
+	}
+	if introRevoked := introspect(saClientID, key1Secret, accessToken1); introRevoked.Active {
+		t.Fatalf("revoked token became active again after EnableOAuthClient: %+v", introRevoked)
+	}
+	accessToken2 := exchangeClientCredentials(saClientID, key1Secret)
+	if intro2 := introspect(saClientID, key1Secret, accessToken2); !intro2.Active || intro2.Subject != saSubjectID {
+		t.Fatalf("introspect(new SA token after Enable) = %+v", intro2)
+	}
+
+	// Delete key1 down to 0 secrets -> /oauth/token immediately fails with invalid_client; create key2 -> works again.
+	if err := clientUC.DeleteOAuthClientSecret(ctx, saName, key1Meta.GetSecretId()); err != nil {
+		t.Fatalf("DeleteOAuthClientSecret(SA down to 0) = %v", err)
+	}
+	assertOAuthError(t, requestClientCredentials(saClientID, key1Secret), http.StatusUnauthorized, "invalid_client")
+	_, key2Secret, err := clientUC.CreateOAuthClientSecret(ctx, saName, "Key 2", nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	accessToken3 := exchangeClientCredentials(saClientID, key2Secret)
+	claims3 := new(authnjwt.TenantClaims)
+	if _, err := verifier.VerifySignature(ctx, accessToken3, claims3); err != nil {
+		t.Fatal(err)
+	}
+
+	// DeleteOAuthClient -> permanently removes credentials and revokes active tokens immediately.
+	if err := clientUC.DeleteOAuthClient(ctx, saName, ""); err != nil {
+		t.Fatal(err)
+	}
+	assertOAuthError(t, requestClientCredentials(saClientID, key2Secret), http.StatusUnauthorized, "invalid_client")
+	if _, err := storage.activeAccessToken(ctx, claims3.ID, saSubjectID); !isStorageNotFound(err) {
+		t.Fatalf("activeAccessToken after DeleteOAuthClient = %v, want storageNotFoundError", err)
 	}
 }

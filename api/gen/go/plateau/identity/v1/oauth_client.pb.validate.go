@@ -378,6 +378,14 @@ func (m *OAuthClient) validate(all bool) error {
 		// no validation rules for Trusted
 	}
 
+	if m.ActorType != nil {
+		// no validation rules for ActorType
+	}
+
+	if m.SubjectId != nil {
+		// no validation rules for SubjectId
+	}
+
 	if len(errors) > 0 {
 		return OAuthClientMultiError(errors)
 	}
@@ -509,6 +517,8 @@ func (m *RegisterOAuthClientRequest) validate(all bool) error {
 	// no validation rules for OauthClientId
 
 	// no validation rules for InitialSecretName
+
+	// no validation rules for SkipInitialSecret
 
 	if len(errors) > 0 {
 		return RegisterOAuthClientRequestMultiError(errors)

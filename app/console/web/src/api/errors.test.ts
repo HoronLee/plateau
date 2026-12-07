@@ -1,0 +1,132 @@
+import assert from "node:assert/strict"
+import test from "node:test"
+
+import { MembershipErrorReason } from "@plateau/api/plateau/resourcemanager/v1/membership.errors"
+import { OrganizationErrorReason } from "@plateau/api/plateau/resourcemanager/v1/organization.errors"
+import { ServiceAccountErrorReason } from "@plateau/api/plateau/resourcemanager/v1/service_account.errors"
+import { ApiError } from "@servora/proto-utils/errors"
+
+import {
+  clearReauthState,
+  decideReauthAction,
+  isReauthCircuitOpen,
+  type ReauthStorageLike,
+} from "./reauth.ts"
+import { resolveConsoleError } from "./errors.ts"
+
+function makeMemoryStorage(): ReauthStorageLike {
+  const store = new Map<string, string>()
+  return {
+    getItem: (key) => store.get(key) ?? null,
+    setItem: (key, value) => {
+      store.set(key, value)
+    },
+    removeItem: (key) => {
+      store.delete(key)
+    },
+  }
+}
+
+function makeKratosError(
+  reason: string,
+  httpStatus: number,
+  message = reason
+): ApiError {
+  return new ApiError({
+    kind: "http",
+    message,
+    httpStatus,
+    responseBody: {
+      code: httpStatus,
+      reason,
+      message,
+    },
+    service: "ResourceManager",
+    method: "Test",
+  })
+}
+
+test("resolveConsoleError maps 401 unauthenticated and 429 rate-limit gateway errors", () => {
+  const unauth = makeKratosError("SECURITY_ERROR_REASON_UNAUTHENTICATED", 401)
+  const resolvedUnauth = resolveConsoleError(unauth)
+  assert.equal(resolvedUnauth.isUnauthenticated, true)
+  assert.equal(resolvedUnauth.isForbidden, false)
+
+  const rateLimited = makeKratosError("RATE_LIMITED", 429, "too many requests")
+  const resolvedRateLimit = resolveConsoleError(rateLimited)
+  assert.equal(resolvedRateLimit.isUnauthenticated, false)
+  assert.equal(resolvedRateLimit.message, "请求过于频繁，请稍候片刻再试。")
+})
+
+test("resolveConsoleError maps ResourceManager domain error reasons", () => {
+  const userNotFound = makeKratosError(
+    MembershipErrorReason.MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND,
+    404
+  )
+  assert.equal(
+    resolveConsoleError(userNotFound).message,
+    "未找到该邮箱对应的已激活账号，请确认对方已在账号中心完成注册与邮箱验证。"
+  )
+
+  const activeProjects = makeKratosError(
+    OrganizationErrorReason.ORGANIZATION_ERROR_REASON_HAS_ACTIVE_PROJECTS,
+    409
+  )
+  assert.equal(
+    resolveConsoleError(activeProjects).message,
+    "该组织下仍存在未删除的项目，请先删除全部项目后再删除组织。"
+  )
+
+  const keyLimit = makeKratosError(
+    ServiceAccountErrorReason.SERVICE_ACCOUNT_ERROR_REASON_KEY_LIMIT_EXCEEDED,
+    409
+  )
+  assert.equal(
+    resolveConsoleError(keyLimit).message,
+    "单个服务账号最多同时保留 5 把密钥，请先删除旧密钥后再轮换。"
+  )
+})
+
+test("resolveConsoleError handles transport kinds and generic 403 forbidden", () => {
+  const timeoutErr = new ApiError({
+    kind: "timeout",
+    message: "timed out",
+    service: "ProjectService",
+    method: "ListProjects",
+  })
+  assert.equal(
+    resolveConsoleError(timeoutErr).message,
+    "请求响应超时，请检查网络连接后重试。"
+  )
+
+  const forbidden = makeKratosError(
+    "SECURITY_ERROR_REASON_PERMISSION_DENIED",
+    403
+  )
+  const resolvedForbidden = resolveConsoleError(forbidden)
+  assert.equal(resolvedForbidden.isForbidden, true)
+  assert.equal(
+    resolvedForbidden.message,
+    "你当前的权限不足以执行此操作。"
+  )
+})
+
+test("decideReauthAction escalates reload -> logout -> circuit_open to prevent infinite refresh loops", () => {
+  const storage = makeMemoryStorage()
+  const t0 = 1_000_000
+
+  assert.equal(decideReauthAction(t0, storage), "reload")
+  assert.equal(isReauthCircuitOpen(t0 + 1_000, storage), false)
+
+  // Still 401 within 15s (e.g. stale gateway cookie with wrong audience) -> force /oauth2/logout
+  assert.equal(decideReauthAction(t0 + 2_000, storage), "logout")
+  assert.equal(isReauthCircuitOpen(t0 + 3_000, storage), true)
+
+  // Still 401 right after logout -> trip circuit breaker instead of infinite reload
+  assert.equal(decideReauthAction(t0 + 4_000, storage), "circuit_open")
+
+  // Once ListOrganizations succeeds, clearReauthState resets everything cleanly
+  clearReauthState(storage)
+  assert.equal(isReauthCircuitOpen(t0 + 5_000, storage), false)
+  assert.equal(decideReauthAction(t0 + 5_000, storage), "reload")
+})

@@ -17,23 +17,25 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	entsql "entgo.io/ent/dialect/sql"
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data"
-	entmodel "github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/service"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/audit"
-	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
-	securityjwt "github.com/Servora-Kit/plateau/security/jwt"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data"
+	entmodel "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/service"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/audit"
+	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authz/openfga"
+	securityjwt "github.com/HoronLee/plateau/security/jwt"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -47,14 +49,16 @@ import (
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/durationpb"
+	"google.golang.org/protobuf/types/known/emptypb"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
-	testIssuer   = "https://id.plateau.test"
-	testAudience = "https://rm.plateau.test"
-	testStoreID  = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
-	testModelID  = "01ARZ3NDEKTSV4RRFFQ69G5FAW"
+	testIssuer          = "https://id.plateau.test"
+	testAudience        = "https://api.plateau.test"
+	testStoreID         = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+	testModelID         = "01ARZ3NDEKTSV4RRFFQ69G5FAW"
+	testMaxSecretsPerSA = 5
 )
 
 type fgaTuple struct {
@@ -116,6 +120,8 @@ func (f *fakeOpenFGAServer) evalPlatformLocked(user, rel, platObj string) bool {
 		return f.evalPlatformLocked(user, "operator", platObj)
 	case "expunge_users", "manage_clients", "manage_idps":
 		return f.evalPlatformLocked(user, "super_admin", platObj)
+	case "service_read_users":
+		return f.hasDirectLocked(user, "service_read_users", platObj) || f.hasDirectLocked(user, "service_manage_users", platObj)
 	case "service_manage_users",
 		"service_expunge_users",
 		"service_manage_clients",
@@ -130,6 +136,12 @@ func (f *fakeOpenFGAServer) evalPlatformLocked(user, rel, platObj string) bool {
 }
 
 func (f *fakeOpenFGAServer) evalOrgLocked(user, rel, orgObj string) bool {
+	if !strings.HasPrefix(user, "user:") && rel != "platform_viewer" && rel != "can_freeze" {
+		// In resourcemanager.fga, organization owner/admin/member accept [user] only.
+		if rel == "owner" || rel == "admin" || rel == "member" || rel == "can_view" || rel == "can_manage" || rel == "can_manage_members" || rel == "can_create_project" || rel == "can_delete" {
+			return false
+		}
+	}
 	switch rel {
 	case "owner":
 		return f.hasDirectLocked(user, "owner", orgObj)
@@ -351,10 +363,225 @@ func (f *fakeOpenFGAServer) handleHTTP(w http.ResponseWriter, r *http.Request) {
 	}
 }
 
+// fakeIdentityOAuthClientRepo simulates identity.v1.OAuthClientServiceClient in memory for integration tests.
+type fakeIdentityOAuthClientRepo struct {
+	identityv1.OAuthClientServiceClient
+	mu             sync.RWMutex
+	clients        map[string]*identityv1.OAuthClient
+	getCalls       atomic.Int64
+	secretSequence atomic.Int64
+}
+
+func newFakeIdentityOAuthClientRepo() *fakeIdentityOAuthClientRepo {
+	return &fakeIdentityOAuthClientRepo{
+		clients: make(map[string]*identityv1.OAuthClient),
+	}
+}
+
+func (f *fakeIdentityOAuthClientRepo) clientSnapshot(clientID string) (*identityv1.OAuthClient, bool) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	c, ok := f.clients[identityv1.NewOAuthClientName(clientID).MustFormat()]
+	if !ok {
+		return nil, false
+	}
+	return proto.CloneOf(c), true
+}
+
+func (f *fakeIdentityOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.RegisterOAuthClientResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+
+	clientID := strings.TrimSpace(req.GetOauthClientId())
+	name := identityv1.NewOAuthClientName(clientID).MustFormat()
+	if _, exists := f.clients[name]; exists {
+		return nil, identityv1.ErrorClientErrorReasonAlreadyExists("client %q already exists", clientID)
+	}
+	now := timestamppb.Now()
+	stored := proto.CloneOf(req.GetOauthClient())
+	stored.Name = name
+	stored.ClientId = clientID
+	stored.Source = identityv1.ClientSource_CLIENT_SOURCE_DYNAMIC
+	stored.Status = identityv1.ClientStatus_CLIENT_STATUS_ACTIVE
+	stored.CreateTime = now
+	stored.UpdateTime = now
+	stored.Etag = `W/"id-1"`
+
+	var rawSecret string
+	if !req.GetSkipInitialSecret() {
+		rawSecret = "pcs_init_" + uuid.NewString()
+		stored.Secrets = []*identityv1.OAuthClientSecret{
+			{
+				SecretId:     "sec_init",
+				Name:         "Default",
+				SecretPrefix: rawSecret[:12],
+				CreateTime:   now,
+			},
+		}
+	}
+	f.clients[name] = stored
+	return &identityv1.RegisterOAuthClientResponse{
+		Client:       proto.CloneOf(stored),
+		ClientSecret: rawSecret,
+	}, nil
+}
+
+func (f *fakeIdentityOAuthClientRepo) GetOAuthClient(_ context.Context, req *identityv1.GetOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
+	f.getCalls.Add(1)
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	c, ok := f.clients[req.GetName()]
+	if !ok {
+		return nil, identityv1.ErrorClientErrorReasonNotFound("client not found")
+	}
+	return proto.CloneOf(c), nil
+}
+
+func (f *fakeIdentityOAuthClientRepo) DisableOAuthClient(_ context.Context, req *identityv1.DisableOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, ok := f.clients[req.GetName()]
+	if !ok {
+		return nil, identityv1.ErrorClientErrorReasonNotFound("client not found")
+	}
+	c.Status = identityv1.ClientStatus_CLIENT_STATUS_DISABLED
+	c.UpdateTime = timestamppb.Now()
+	return proto.CloneOf(c), nil
+}
+
+func (f *fakeIdentityOAuthClientRepo) EnableOAuthClient(_ context.Context, req *identityv1.EnableOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, ok := f.clients[req.GetName()]
+	if !ok {
+		return nil, identityv1.ErrorClientErrorReasonNotFound("client not found")
+	}
+	if c.Status == identityv1.ClientStatus_CLIENT_STATUS_ACTIVE {
+		return nil, identityv1.ErrorClientErrorReasonInvalidState("client already active")
+	}
+	c.Status = identityv1.ClientStatus_CLIENT_STATUS_ACTIVE
+	c.UpdateTime = timestamppb.Now()
+	return proto.CloneOf(c), nil
+}
+
+func (f *fakeIdentityOAuthClientRepo) DeleteOAuthClient(_ context.Context, req *identityv1.DeleteOAuthClientRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if _, ok := f.clients[req.GetName()]; !ok {
+		return nil, identityv1.ErrorClientErrorReasonNotFound("client not found")
+	}
+	delete(f.clients, req.GetName())
+	return &emptypb.Empty{}, nil
+}
+
+func (f *fakeIdentityOAuthClientRepo) CreateOAuthClientSecret(_ context.Context, req *identityv1.CreateOAuthClientSecretRequest, _ ...grpc.CallOption) (*identityv1.CreateOAuthClientSecretResponse, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, ok := f.clients[req.GetName()]
+	if !ok {
+		return nil, identityv1.ErrorClientErrorReasonNotFound("client not found")
+	}
+	if len(c.Secrets) >= testMaxSecretsPerSA {
+		return nil, identityv1.ErrorClientErrorReasonSecretLimitExceeded("secret limit exceeded")
+	}
+	now := time.Now().UTC()
+	var expProto *timestamppb.Timestamp
+	if req.GetExpiresTime() != nil {
+		if err := req.GetExpiresTime().CheckValid(); err != nil || !req.GetExpiresTime().AsTime().After(now) {
+			return nil, identityv1.ErrorClientErrorReasonInvalidConfig("expires_time must be in the future")
+		}
+		expProto = proto.CloneOf(req.GetExpiresTime())
+	}
+	seq := f.secretSequence.Add(1)
+	secID := fmt.Sprintf("sec_%03d", seq)
+	rawSecret := fmt.Sprintf("pcs_secret_%03d_%s", seq, strings.ReplaceAll(uuid.NewString(), "-", ""))
+	label := strings.TrimSpace(req.GetSecretName())
+	if label == "" {
+		label = "Default"
+	}
+	createdAt := timestamppb.New(now.Add(time.Duration(seq) * time.Millisecond))
+	sec := &identityv1.OAuthClientSecret{
+		SecretId:     secID,
+		Name:         label,
+		SecretPrefix: rawSecret[:12],
+		ExpiresTime:  expProto,
+		CreateTime:   createdAt,
+	}
+	c.Secrets = append(c.Secrets, sec)
+	c.UpdateTime = createdAt
+	return &identityv1.CreateOAuthClientSecretResponse{
+		Secret:      proto.CloneOf(sec),
+		SecretValue: rawSecret,
+	}, nil
+}
+
+func (f *fakeIdentityOAuthClientRepo) DeleteOAuthClientSecret(_ context.Context, req *identityv1.DeleteOAuthClientSecretRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	c, ok := f.clients[req.GetName()]
+	if !ok {
+		return nil, identityv1.ErrorClientErrorReasonNotFound("client not found")
+	}
+	idx := slices.IndexFunc(c.Secrets, func(s *identityv1.OAuthClientSecret) bool {
+		return s.GetSecretId() == req.GetSecretId()
+	})
+	if idx < 0 {
+		return nil, identityv1.ErrorClientErrorReasonNotFound("secret not found")
+	}
+	c.Secrets = slices.Delete(c.Secrets, idx, idx+1)
+	return &emptypb.Empty{}, nil
+}
+
 type apiErrorBody struct {
 	Code    int    `json:"code"`
 	Reason  string `json:"reason"`
 	Message string `json:"message"`
+}
+
+type fakeIdentityUserRepo struct {
+	identityv1.UserServiceClient
+	mu    sync.RWMutex
+	users map[string]*identityv1.User
+}
+
+func newFakeIdentityUserRepo() *fakeIdentityUserRepo {
+	return &fakeIdentityUserRepo{
+		users: make(map[string]*identityv1.User),
+	}
+}
+
+func (f *fakeIdentityUserRepo) seedUser(id, email, name string) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.users[id] = &identityv1.User{
+		Name:   identityv1.NewUserName(id).MustFormat(),
+		UserId: id,
+		Email:  proto.String(email),
+		Status: identityv1.UserStatus_USER_STATUS_ACTIVE,
+		Profile: &identityv1.UserProfile{
+			Name: proto.String(name),
+		},
+	}
+}
+
+func (f *fakeIdentityUserRepo) ListUsers(_ context.Context, req *identityv1.ListUsersRequest, _ ...grpc.CallOption) (*identityv1.ListUsersResponse, error) {
+	f.mu.RLock()
+	defer f.mu.RUnlock()
+	filter := req.GetFilter()
+	var out []*identityv1.User
+	for _, u := range f.users {
+		if strings.HasPrefix(filter, "email = ") {
+			target := strings.Trim(strings.TrimPrefix(filter, "email = "), `"`)
+			if strings.EqualFold(u.GetEmail(), target) {
+				out = append(out, proto.CloneOf(u))
+			}
+			continue
+		}
+		if strings.Contains(filter, `"`+u.GetUserId()+`"`) {
+			out = append(out, proto.CloneOf(u))
+		}
+	}
+	return &identityv1.ListUsersResponse{Users: out}, nil
 }
 
 type rmTestHarness struct {
@@ -364,8 +591,11 @@ type rmTestHarness struct {
 	orgGRPC    resourcemanagerv1.OrganizationServiceClient
 	projGRPC   resourcemanagerv1.ProjectServiceClient
 	memberGRPC resourcemanagerv1.MembershipServiceClient
+	saGRPC     resourcemanagerv1.ServiceAccountServiceClient
 	signer     *securityjwt.Signer
 	fga        *fakeOpenFGAServer
+	identity   *fakeIdentityOAuthClientRepo
+	users      *fakeIdentityUserRepo
 	authorizer *openfga.Authorizer
 	ent        *entmodel.Client
 }
@@ -432,12 +662,13 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 	if err != nil {
 		t.Fatalf("securityjwt.NewFromConfig: %v", err)
 	}
+	jwtCfg := &jwtconfpb.JwtAuthnConfig{
+		Issuer:   testIssuer,
+		Audience: testAudience,
+	}
 	jwtAuthn, cleanupJWT, err := authnjwt.New(
 		ctx,
-		&jwtconfpb.JwtAuthnConfig{
-			Issuer:   testIssuer,
-			Audience: testAudience,
-		},
+		jwtCfg,
 		authnjwt.WithVerifier(verifier),
 	)
 	if err != nil {
@@ -466,18 +697,28 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 	if err != nil {
 		t.Fatalf("data.NewMembershipRepo: %v", err)
 	}
+	saRepo, err := data.NewServiceAccountRepo(d)
+	if err != nil {
+		t.Fatalf("data.NewServiceAccountRepo: %v", err)
+	}
+	identityRepo := newFakeIdentityOAuthClientRepo()
+	userRepo := newFakeIdentityUserRepo()
 
 	orgUC, err := biz.NewOrganizationUsecase(orgRepo, authzRepo, authorizer)
 	if err != nil {
 		t.Fatalf("biz.NewOrganizationUsecase: %v", err)
 	}
-	projUC, err := biz.NewProjectUsecase(projRepo, orgRepo, authzRepo, authorizer)
+	projUC, err := biz.NewProjectUsecase(projRepo, orgRepo, saRepo, identityRepo, authzRepo, authorizer)
 	if err != nil {
 		t.Fatalf("biz.NewProjectUsecase: %v", err)
 	}
-	memberUC, err := biz.NewMembershipUsecase(memberRepo, orgRepo, projRepo, authzRepo, authorizer)
+	memberUC, err := biz.NewMembershipUsecase(memberRepo, orgRepo, projRepo, saRepo, userRepo, authzRepo, authorizer)
 	if err != nil {
 		t.Fatalf("biz.NewMembershipUsecase: %v", err)
+	}
+	saUC, err := biz.NewServiceAccountUsecase(saRepo, projRepo, orgRepo, identityRepo, authzRepo, authorizer, jwtCfg)
+	if err != nil {
+		t.Fatalf("biz.NewServiceAccountUsecase: %v", err)
 	}
 
 	orgSvc, err := service.NewOrganizationService(orgUC)
@@ -492,25 +733,36 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 	if err != nil {
 		t.Fatalf("service.NewMembershipService: %v", err)
 	}
+	saSvc, err := service.NewServiceAccountService(saUC)
+	if err != nil {
+		t.Fatalf("service.NewServiceAccountService: %v", err)
+	}
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	auditor := audit.Noop()
-	srvCfg := &corepb.Server{
-		Http: &corepb.Server_HTTP{
-			Listen: &corepb.Server_Listen{
-				Addr:    proto.String("127.0.0.1:0"),
-				Timeout: durationpb.New(10 * time.Second),
+	srvCfg := &corepb.Server{}
+	if err := protojson.Unmarshal([]byte(`{
+		"http": {
+			"apiDocs": {
+				"enable": true,
+				"basePath": "/docs/resourcemanager"
 			},
+			"listen": {
+				"addr": "127.0.0.1:0",
+				"timeout": "10s"
+			}
 		},
-		Grpc: &corepb.Server_GRPC{
-			Listen: &corepb.Server_Listen{
-				Addr:    proto.String("127.0.0.1:0"),
-				Timeout: durationpb.New(10 * time.Second),
-			},
-		},
+		"grpc": {
+			"listen": {
+				"addr": "127.0.0.1:0",
+				"timeout": "10s"
+			}
+		}
+	}`), srvCfg); err != nil {
+		t.Fatalf("unmarshal test Server config: %v", err)
 	}
 
-	hs, err := NewHTTPServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, auditor, authorizer, orgSvc, projSvc, memberSvc, logger)
+	hs, err := NewHTTPServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, auditor, authorizer, orgSvc, projSvc, memberSvc, saSvc, logger)
 	if err != nil {
 		t.Fatalf("NewHTTPServer: %v", err)
 	}
@@ -519,7 +771,7 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 		t.Fatalf("hs.Endpoint: %v", err)
 	}
 
-	gs, err := NewGRPCServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, auditor, authorizer, orgSvc, projSvc, memberSvc, logger)
+	gs, err := NewGRPCServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, auditor, authorizer, orgSvc, projSvc, memberSvc, saSvc, logger)
 	if err != nil {
 		t.Fatalf("NewGRPCServer: %v", err)
 	}
@@ -558,10 +810,13 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 		httpBase:   strings.TrimRight(httpEndpoint.String(), "/"),
 		httpClient: &http.Client{Timeout: 5 * time.Second},
 		orgGRPC:    resourcemanagerv1.NewOrganizationServiceClient(conn),
-		projGRPC:   resourcemanagerv1.NewProjectServiceClient(conn),
+		projGRPC:   resourcemanagerv1.ProjectServiceClient(resourcemanagerv1.NewProjectServiceClient(conn)),
 		memberGRPC: resourcemanagerv1.NewMembershipServiceClient(conn),
+		saGRPC:     resourcemanagerv1.NewServiceAccountServiceClient(conn),
 		signer:     signer,
 		fga:        fga,
+		identity:   identityRepo,
+		users:      userRepo,
 		authorizer: authorizer,
 		ent:        entClient,
 	}
@@ -570,7 +825,7 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 func (h *rmTestHarness) humanToken(userID string) string {
 	h.t.Helper()
 	now := time.Now()
-	tok, err := h.signer.Sign(&authnjwt.HumanClaims{
+	tok, err := h.signer.Sign(&authnjwt.TenantClaims{
 		AccessClaims: authnjwt.AccessClaims{
 			RegisteredClaims: jwtlib.RegisteredClaims{
 				Issuer:    testIssuer,
@@ -587,6 +842,30 @@ func (h *rmTestHarness) humanToken(userID string) string {
 	})
 	if err != nil {
 		h.t.Fatalf("sign human token(%s): %v", userID, err)
+	}
+	return tok
+}
+
+func (h *rmTestHarness) serviceAccountToken(saID string) string {
+	h.t.Helper()
+	now := time.Now()
+	tok, err := h.signer.Sign(&authnjwt.TenantClaims{
+		AccessClaims: authnjwt.AccessClaims{
+			RegisteredClaims: jwtlib.RegisteredClaims{
+				Issuer:    testIssuer,
+				Subject:   saID,
+				Audience:  jwtlib.ClaimStrings{testAudience},
+				ExpiresAt: jwtlib.NewNumericDate(now.Add(5 * time.Minute)),
+				IssuedAt:  jwtlib.NewNumericDate(now),
+				ID:        uuid.NewString(),
+			},
+			ClientID:  "sa_" + saID,
+			TokenUse:  "access",
+			ActorType: security.ActorTypeServiceAccount,
+		},
+	})
+	if err != nil {
+		h.t.Fatalf("sign service account token(%s): %v", saID, err)
 	}
 	return tok
 }
@@ -720,6 +999,26 @@ func (h *rmTestHarness) createProject(token, orgName, slug, displayName, desc st
 	return out
 }
 
+func (h *rmTestHarness) createServiceAccount(token, projName, accountID, displayName, desc string) *resourcemanagerv1.ServiceAccount {
+	h.t.Helper()
+	payload := &resourcemanagerv1.ServiceAccount{}
+	if displayName != "" {
+		payload.DisplayName = proto.String(displayName)
+	}
+	if desc != "" {
+		payload.Description = proto.String(desc)
+	}
+	out := new(resourcemanagerv1.ServiceAccount)
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/"+projName+"/serviceAccounts?serviceAccountId="+url.QueryEscape(accountID),
+		token,
+		payload,
+		out,
+	)
+	return out
+}
+
 func (h *rmTestHarness) addOrgMember(token, orgName, userID string, role resourcemanagerv1.OrganizationRole) *resourcemanagerv1.OrganizationMember {
 	h.t.Helper()
 	out := new(resourcemanagerv1.OrganizationMember)
@@ -736,7 +1035,12 @@ func (h *rmTestHarness) addOrgMember(token, orgName, userID string, role resourc
 	return out
 }
 
-func (h *rmTestHarness) addProjectMember(token, projName, userID string, role resourcemanagerv1.ProjectRole) *resourcemanagerv1.ProjectMember {
+func (h *rmTestHarness) addProjectMember(token, projName, userID string, roles ...resourcemanagerv1.ProjectRole) *resourcemanagerv1.ProjectMember {
+	h.t.Helper()
+	return h.addProjectActorMember(token, projName, resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN, userID, roles...)
+}
+
+func (h *rmTestHarness) addProjectActorMember(token, projName string, actorType resourcemanagerv1.MemberActorType, actorID string, roles ...resourcemanagerv1.ProjectRole) *resourcemanagerv1.ProjectMember {
 	h.t.Helper()
 	out := new(resourcemanagerv1.ProjectMember)
 	h.mustHTTPProto(
@@ -744,17 +1048,15 @@ func (h *rmTestHarness) addProjectMember(token, projName, userID string, role re
 		"/v1/resourcemanager/"+projName+"/members",
 		token,
 		&resourcemanagerv1.ProjectMember{
-			UserId: proto.String(userID),
-			Role:   role.Enum(),
+			ActorType: actorType.Enum(),
+			ActorId:   proto.String(actorID),
+			Roles:     roles,
 		},
 		out,
 	)
 	return out
 }
 
-// TestEnsurePersonalOrganizationLifecycle covers C2-AC3(a):
-// idempotent EnsurePersonalOrganization, PERSONAL_IMMUTABLE delete protection,
-// PERSONAL_ORGANIZATION_IMMUTABLE member protection, and gRPC service rejection.
 func TestEnsurePersonalOrganizationLifecycle(t *testing.T) {
 	h := newRMTestHarness(t)
 	aliceTok := h.humanToken("alice")
@@ -774,7 +1076,6 @@ func TestEnsurePersonalOrganizationLifecycle(t *testing.T) {
 		t.Fatalf("unexpected personal org: %+v", first)
 	}
 
-	// Repeat call is idempotent and returns the exact same organization.
 	second := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(
 		http.MethodPost,
@@ -787,7 +1088,6 @@ func TestEnsurePersonalOrganizationLifecycle(t *testing.T) {
 		t.Fatalf("EnsurePersonalOrganization not idempotent: first=%s second=%s", first.GetName(), second.GetName())
 	}
 
-	// Personal organization cannot be deleted.
 	h.expectHTTPError(
 		http.MethodDelete,
 		"/v1/resourcemanager/"+first.GetName(),
@@ -797,7 +1097,6 @@ func TestEnsurePersonalOrganizationLifecycle(t *testing.T) {
 		resourcemanagerv1.OrganizationErrorReason_ORGANIZATION_ERROR_REASON_PERSONAL_IMMUTABLE.String(),
 	)
 
-	// Personal organization cannot accept team members.
 	h.expectHTTPError(
 		http.MethodPost,
 		"/v1/resourcemanager/"+first.GetName()+"/members",
@@ -810,7 +1109,6 @@ func TestEnsurePersonalOrganizationLifecycle(t *testing.T) {
 		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_PERSONAL_ORGANIZATION_IMMUTABLE.String(),
 	)
 
-	// Service actor on gRPC cannot invoke EnsurePersonalOrganization.
 	_, err := h.orgGRPC.EnsurePersonalOrganization(
 		h.grpcCtx(h.serviceToken("admin-svc")),
 		&resourcemanagerv1.EnsurePersonalOrganizationRequest{},
@@ -820,9 +1118,6 @@ func TestEnsurePersonalOrganizationLifecycle(t *testing.T) {
 	}
 }
 
-// TestTeamOrganizationCRUDSoftDeleteAndVisibility covers C2-AC3(b):
-// create, get, cross-org isolation, list pagination, update_mask + etag + clearing optional description,
-// soft delete blocked by active projects, show_deleted visibility split, and undelete.
 func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 	h := newRMTestHarness(t)
 	aliceTok := h.humanToken("alice")
@@ -834,7 +1129,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 	orgA2 := h.createTeamOrg(aliceTok, "acme-labs", "Acme Labs", "")
 	orgB := h.createTeamOrg(charlieTok, "beta-corp", "Beta Corp", "")
 
-	// Duplicate active slug rejected.
 	h.expectHTTPError(
 		http.MethodPost,
 		"/v1/resourcemanager/organizations",
@@ -844,7 +1138,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		resourcemanagerv1.OrganizationErrorReason_ORGANIZATION_ERROR_REASON_SLUG_ALREADY_EXISTS.String(),
 	)
 
-	// Cross-org isolation on GetOrganization.
 	gotA := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+orgA.GetName(), aliceTok, nil, gotA)
 	if gotA.GetDisplayName() != "Acme Corp" || gotA.GetDescription() != "Initial description" {
@@ -852,7 +1145,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 	}
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+orgB.GetName(), aliceTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
-	// ListOrganizations pagination & cross-org isolation: Alice sees orgA and orgA2, never orgB.
 	page1 := new(resourcemanagerv1.ListOrganizationsResponse)
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/organizations?pageSize=1&includeTotal=true", aliceTok, nil, page1)
 	if page1.GetTotalSize() != 2 || len(page1.GetOrganizations()) != 1 || page1.GetNextPageToken() == "" {
@@ -877,7 +1169,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		t.Fatalf("Alice paginated org IDs = %v, want %v", listedIDs, wantIDs)
 	}
 
-	// UpdateOrganization: stale etag rejected.
 	h.expectHTTPError(
 		http.MethodPatch,
 		"/v1/resourcemanager/"+orgA.GetName()+"?updateMask=display_name",
@@ -890,7 +1181,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		resourcemanagerv1.OrganizationErrorReason_ORGANIZATION_ERROR_REASON_ETAG_MISMATCH.String(),
 	)
 
-	// Partial update preserves description and rotates etag.
 	updated := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(
 		http.MethodPatch,
@@ -906,7 +1196,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		t.Fatalf("partial UpdateOrganization = %+v", updated)
 	}
 
-	// Clearing optional description via updateMask=description with omitted description field.
 	cleared := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(
 		http.MethodPatch,
@@ -919,11 +1208,9 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		t.Fatalf("expected cleared description while preserving display_name, got %+v", cleared)
 	}
 
-	// Add plain member Dave and an active project before testing soft-delete rules.
 	h.addOrgMember(aliceTok, orgA.GetName(), "dave", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER)
 	proj := h.createProject(aliceTok, orgA.GetName(), "main-app", "Main App", "")
 
-	// Soft delete blocked while active project exists.
 	h.expectHTTPError(
 		http.MethodDelete,
 		"/v1/resourcemanager/"+orgA.GetName(),
@@ -933,7 +1220,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		resourcemanagerv1.OrganizationErrorReason_ORGANIZATION_ERROR_REASON_HAS_ACTIVE_PROJECTS.String(),
 	)
 
-	// Delete the project, then soft delete organization succeeds.
 	deletedProj := new(resourcemanagerv1.Project)
 	h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+proj.GetName(), aliceTok, nil, deletedProj)
 	if deletedProj.GetState() != resourcemanagerv1.ProjectState_PROJECT_STATE_DELETED {
@@ -946,7 +1232,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		t.Fatalf("deletedOrg = %+v, want DELETED with delete_time", deletedOrg)
 	}
 
-	// show_deleted visibility: owner & platform ops see deleted; plain member cannot see deleted.
 	listContains := func(token string, showDeleted bool, orgID string) bool {
 		q := ""
 		if showDeleted {
@@ -975,7 +1260,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		t.Fatal("plain member ListOrganizations(showDeleted=true) leaked soft-deleted org")
 	}
 
-	// GetOrganization on soft-deleted org: owner & platform-ops succeed; plain member gets 404.
 	ownerDeletedGet := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+orgA.GetName(), aliceTok, nil, ownerDeletedGet)
 	opsDeletedGet := new(resourcemanagerv1.Organization)
@@ -989,7 +1273,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 		resourcemanagerv1.OrganizationErrorReason_ORGANIZATION_ERROR_REASON_NOT_FOUND.String(),
 	)
 
-	// Undelete restores org to ACTIVE and Dave can read it again.
 	restored := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(
 		http.MethodPost,
@@ -1008,10 +1291,6 @@ func TestTeamOrganizationCRUDSoftDeleteAndVisibility(t *testing.T) {
 	}
 }
 
-// TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries covers C2-AC3(c):
-// platform operator freeze/unfreeze via HTTP HumanClaims and gRPC ServiceClaims,
-// frozen reads allowed while all org/project/membership mutations fail with FROZEN/ORGANIZATION_FROZEN,
-// org owner cannot freeze/unfreeze, platform operator cannot mutate customer org or projects.
 func TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries(t *testing.T) {
 	h := newRMTestHarness(t)
 	aliceTok := h.humanToken("alice")
@@ -1023,12 +1302,11 @@ func TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries(t *testing.T) {
 	h.addOrgMember(aliceTok, org.GetName(), "bob", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER)
 	proj := h.createProject(aliceTok, org.GetName(), "prod-api", "Prod API", "")
 	h.addProjectMember(aliceTok, proj.GetName(), "bob", resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER)
+	sa := h.createServiceAccount(aliceTok, proj.GetName(), "freeze-sa", "Freeze SA", "")
 
-	// Prepare a soft-deleted project to verify UndeleteProject is also blocked while org is frozen.
 	deletedProj := h.createProject(aliceTok, org.GetName(), "old-api", "Old API", "")
 	h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+deletedProj.GetName(), aliceTok, nil, deletedProj)
 
-	// Platform operator can inspect customer org & project metadata, but cannot mutate customer org/projects.
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+org.GetName(), opsTok, nil, new(resourcemanagerv1.Organization))
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+proj.GetName(), opsTok, nil, new(resourcemanagerv1.Project))
 	h.expectHTTPError(http.MethodPatch, "/v1/resourcemanager/"+org.GetName()+"?updateMask=display_name", opsTok, &resourcemanagerv1.Organization{DisplayName: proto.String("Ops Edit")}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
@@ -1037,10 +1315,8 @@ func TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries(t *testing.T) {
 	h.expectHTTPError(http.MethodPatch, "/v1/resourcemanager/"+proj.GetName()+"?updateMask=display_name", opsTok, &resourcemanagerv1.Project{DisplayName: proto.String("Ops Proj Edit")}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 	h.expectHTTPError(http.MethodDelete, "/v1/resourcemanager/"+proj.GetName(), opsTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
-	// Org owner cannot freeze own org.
 	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+org.GetName()+":freeze", aliceTok, &resourcemanagerv1.FreezeOrganizationRequest{Reason: "self"}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
-	// Platform operator freezes org via HTTP.
 	frozen := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(
 		http.MethodPost,
@@ -1053,7 +1329,6 @@ func TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries(t *testing.T) {
 		t.Fatalf("FreezeOrganization via HTTP = %+v", frozen)
 	}
 
-	// Frozen org & projects remain readable.
 	gotOrg := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+org.GetName(), aliceTok, nil, gotOrg)
 	if gotOrg.GetState() != resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_FROZEN {
@@ -1062,11 +1337,12 @@ func TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries(t *testing.T) {
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+proj.GetName(), aliceTok, nil, new(resourcemanagerv1.Project))
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+org.GetName()+"/members", aliceTok, nil, new(resourcemanagerv1.ListOrganizationMembersResponse))
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+proj.GetName()+"/members", aliceTok, nil, new(resourcemanagerv1.ListProjectMembersResponse))
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+sa.GetName(), aliceTok, nil, new(resourcemanagerv1.ServiceAccount))
 
-	// ALL mutations on org, its projects, and its memberships are rejected with FROZEN / ORGANIZATION_FROZEN.
 	orgFrozenReason := resourcemanagerv1.OrganizationErrorReason_ORGANIZATION_ERROR_REASON_FROZEN.String()
 	projFrozenReason := resourcemanagerv1.ProjectErrorReason_PROJECT_ERROR_REASON_ORGANIZATION_FROZEN.String()
 	memFrozenReason := resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_ORGANIZATION_FROZEN.String()
+	saFrozenReason := resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_ORGANIZATION_FROZEN.String()
 
 	h.expectHTTPError(http.MethodPatch, "/v1/resourcemanager/"+org.GetName()+"?updateMask=display_name", aliceTok, &resourcemanagerv1.Organization{DisplayName: proto.String("Blocked")}, http.StatusConflict, orgFrozenReason)
 	h.expectHTTPError(http.MethodDelete, "/v1/resourcemanager/"+org.GetName(), aliceTok, nil, http.StatusConflict, orgFrozenReason)
@@ -1080,26 +1356,32 @@ func TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries(t *testing.T) {
 	h.expectHTTPError(http.MethodPatch, "/v1/resourcemanager/"+org.GetName()+"/members/bob?updateMask=role", aliceTok, &resourcemanagerv1.OrganizationMember{Role: resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_ADMIN.Enum()}, http.StatusConflict, memFrozenReason)
 	h.expectHTTPError(http.MethodDelete, "/v1/resourcemanager/"+org.GetName()+"/members/bob", aliceTok, nil, http.StatusConflict, memFrozenReason)
 
-	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+proj.GetName()+"/members", aliceTok, &resourcemanagerv1.ProjectMember{UserId: proto.String("alice"), Role: resourcemanagerv1.ProjectRole_PROJECT_ROLE_ADMIN.Enum()}, http.StatusConflict, memFrozenReason)
-	h.expectHTTPError(http.MethodPatch, "/v1/resourcemanager/"+proj.GetName()+"/members/bob?updateMask=role", aliceTok, &resourcemanagerv1.ProjectMember{Role: resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR.Enum()}, http.StatusConflict, memFrozenReason)
-	h.expectHTTPError(http.MethodDelete, "/v1/resourcemanager/"+proj.GetName()+"/members/bob", aliceTok, nil, http.StatusConflict, memFrozenReason)
+	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+proj.GetName()+"/members", aliceTok, &resourcemanagerv1.ProjectMember{
+		ActorType: resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN.Enum(),
+		ActorId:   proto.String("alice"),
+		Roles:     []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_ADMIN},
+	}, http.StatusConflict, memFrozenReason)
+	h.expectHTTPError(http.MethodPatch, "/v1/resourcemanager/"+proj.GetName()+"/members/human-bob?updateMask=roles", aliceTok, &resourcemanagerv1.ProjectMember{
+		Roles: []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR},
+	}, http.StatusConflict, memFrozenReason)
+	h.expectHTTPError(http.MethodDelete, "/v1/resourcemanager/"+proj.GetName()+"/members/human-bob", aliceTok, nil, http.StatusConflict, memFrozenReason)
 
-	// Org owner cannot unfreeze own org.
+	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+proj.GetName()+"/serviceAccounts?serviceAccountId=blocked-sa", aliceTok, &resourcemanagerv1.ServiceAccount{}, http.StatusConflict, saFrozenReason)
+	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+sa.GetName()+":disable", aliceTok, map[string]any{}, http.StatusConflict, saFrozenReason)
+	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+sa.GetName()+"/keys", aliceTok, &resourcemanagerv1.IssueServiceAccountKeyRequest{DisplayName: "blocked"}, http.StatusConflict, saFrozenReason)
+
 	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+org.GetName()+":unfreeze", aliceTok, &resourcemanagerv1.UnfreezeOrganizationRequest{}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
-	// Platform operator unfreezes org via HTTP.
 	unfrozen := new(resourcemanagerv1.Organization)
 	h.mustHTTPProto(http.MethodPost, "/v1/resourcemanager/"+org.GetName()+":unfreeze", opsTok, &resourcemanagerv1.UnfreezeOrganizationRequest{}, unfrozen)
 	if unfrozen.GetState() != resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE || unfrozen.GetFreezeReason() != "" {
 		t.Fatalf("UnfreezeOrganization via HTTP = %+v", unfrozen)
 	}
 
-	// Read-only service cannot freeze via gRPC.
 	if _, err := h.orgGRPC.FreezeOrganization(readerSvcCtx, &resourcemanagerv1.FreezeOrganizationRequest{Name: org.GetName(), Reason: "unauthorized"}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("reader-svc FreezeOrganization code=%v want=PermissionDenied (err=%v)", status.Code(err), err)
 	}
 
-	// Service with service_manage_tenants freezes and unfreezes via gRPC.
 	grpcFrozen, err := h.orgGRPC.FreezeOrganization(adminSvcCtx, &resourcemanagerv1.FreezeOrganizationRequest{
 		Name:   org.GetName(),
 		Reason: "compliance hold",
@@ -1116,9 +1398,6 @@ func TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries(t *testing.T) {
 	}
 }
 
-// TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness covers C2-AC3(d):
-// create, get, list isolation for plain Org member, Org owner/admin inheritance,
-// project viewer/editor/admin least privilege, update with etag, soft delete & undelete, per-org slug uniqueness.
 func TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness(t *testing.T) {
 	h := newRMTestHarness(t)
 	aliceTok := h.humanToken("alice")     // orgA owner
@@ -1140,7 +1419,6 @@ func TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness(t *testing.T) {
 	projA1 := h.createProject(aliceTok, orgA.GetName(), "shared-slug", "App One", "Primary app")
 	projA2 := h.createProject(erinTok, orgA.GetName(), "secret-app", "Secret App", "")
 
-	// Per-org slug uniqueness: duplicate in orgA rejected, identical slug in orgB allowed.
 	h.expectHTTPError(
 		http.MethodPost,
 		"/v1/resourcemanager/"+orgA.GetName()+"/projects",
@@ -1158,7 +1436,6 @@ func TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness(t *testing.T) {
 	h.addProjectMember(aliceTok, projA1.GetName(), "heidi", resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR)
 	h.addProjectMember(aliceTok, projA1.GetName(), "ivan", resourcemanagerv1.ProjectRole_PROJECT_ROLE_ADMIN)
 
-	// Org owner (alice) and org admin (erin) inherit full project admin across all projects in orgA.
 	for _, tc := range []struct {
 		name  string
 		token string
@@ -1174,7 +1451,6 @@ func TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness(t *testing.T) {
 		h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+projA2.GetName(), tc.token, nil, new(resourcemanagerv1.Project))
 	}
 
-	// Plain Org member (frank) cannot see unassigned projects.
 	frankList := new(resourcemanagerv1.ListProjectsResponse)
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+orgA.GetName()+"/projects", frankTok, nil, frankList)
 	if len(frankList.GetProjects()) != 0 {
@@ -1183,7 +1459,6 @@ func TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness(t *testing.T) {
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+projA1.GetName(), frankTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+projA2.GetName(), frankTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
-	// Assigned project viewer (grace): can inspect projA1 only; cannot edit, admin, delete, or see projA2.
 	graceList := new(resourcemanagerv1.ListProjectsResponse)
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+orgA.GetName()+"/projects", graceTok, nil, graceList)
 	if len(graceList.GetProjects()) != 1 || graceList.GetProjects()[0].GetProjectId() != projA1.GetProjectId() {
@@ -1197,16 +1472,18 @@ func TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness(t *testing.T) {
 		t.Fatalf("viewer can_edit = (%v, %v), want false", canEdit, err)
 	}
 
-	// Assigned project editor (heidi): can inspect & has can_edit, but cannot perform project admin/delete/member management.
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+projA1.GetName(), heidiTok, nil, new(resourcemanagerv1.Project))
 	h.expectHTTPError(http.MethodPatch, "/v1/resourcemanager/"+projA1.GetName()+"?updateMask=display_name", heidiTok, &resourcemanagerv1.Project{DisplayName: proto.String("Nope")}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 	h.expectHTTPError(http.MethodDelete, "/v1/resourcemanager/"+projA1.GetName(), heidiTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
-	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+projA1.GetName()+"/members", heidiTok, &resourcemanagerv1.ProjectMember{UserId: proto.String("frank"), Role: resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER.Enum()}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+projA1.GetName()+"/members", heidiTok, &resourcemanagerv1.ProjectMember{
+		ActorType: resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN.Enum(),
+		ActorId:   proto.String("frank"),
+		Roles:     []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER},
+	}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 	if canEdit, err := h.authorizer.Check(t.Context(), security.Actor{Type: security.ActorTypeHuman, ID: "heidi"}, biz.RelationCanEdit, biz.ProjectResourceType, projA1.GetProjectId()); err != nil || !canEdit {
 		t.Fatalf("editor can_edit = (%v, %v), want true", canEdit, err)
 	}
 
-	// Assigned project admin (ivan): cannot see projA2 or manage parent org, but CAN update with etag, soft delete & undelete projA1.
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+projA2.GetName(), ivanTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 	h.expectHTTPError(http.MethodPatch, "/v1/resourcemanager/"+orgA.GetName()+"?updateMask=display_name", ivanTok, &resourcemanagerv1.Organization{DisplayName: proto.String("Nope")}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
@@ -1237,7 +1514,6 @@ func TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness(t *testing.T) {
 		t.Fatalf("DeleteProject = %+v", deletedProj)
 	}
 
-	// Deleted project hidden from viewer even on GetProject / showDeleted, visible to project admin.
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+projA1.GetName(), graceTok, nil, http.StatusNotFound, resourcemanagerv1.ProjectErrorReason_PROJECT_ERROR_REASON_NOT_FOUND.String())
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+projA1.GetName(), ivanTok, nil, new(resourcemanagerv1.Project))
 
@@ -1254,10 +1530,6 @@ func TestProjectCRUDLeastPrivilegeAndPerOrgSlugUniqueness(t *testing.T) {
 	}
 }
 
-// TestMembershipInvariantsAndCascadeRemoval covers C2-AC3(e):
-// OWNER_ROLE_RESTRICTED for admin, LAST_OWNER_PROTECTED on update and remove,
-// NOT_ORGANIZATION_MEMBER on AddProjectMember, UpdateProjectMember, RemoveProjectMember,
-// and RemoveOrganizationMember cascading DB project_members + OpenFGA project role tuple deletion.
 func TestMembershipInvariantsAndCascadeRemoval(t *testing.T) {
 	h := newRMTestHarness(t)
 	aliceTok := h.humanToken("alice")
@@ -1270,7 +1542,6 @@ func TestMembershipInvariantsAndCascadeRemoval(t *testing.T) {
 
 	h.addOrgMember(aliceTok, org.GetName(), "erin", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_ADMIN)
 
-	// Org admin cannot grant OWNER role.
 	h.expectHTTPError(
 		http.MethodPost,
 		"/v1/resourcemanager/"+org.GetName()+"/members",
@@ -1283,7 +1554,6 @@ func TestMembershipInvariantsAndCascadeRemoval(t *testing.T) {
 		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_OWNER_ROLE_RESTRICTED.String(),
 	)
 
-	// Last owner cannot be demoted or removed.
 	h.expectHTTPError(
 		http.MethodPatch,
 		"/v1/resourcemanager/"+org.GetName()+"/members/alice?updateMask=role",
@@ -1301,7 +1571,6 @@ func TestMembershipInvariantsAndCascadeRemoval(t *testing.T) {
 		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_LAST_OWNER_PROTECTED.String(),
 	)
 
-	// Org owner can grant OWNER to bob, then demote bob to MEMBER.
 	bobOwner := h.addOrgMember(aliceTok, org.GetName(), "bob", resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_OWNER)
 	if bobOwner.GetRole() != resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_OWNER {
 		t.Fatalf("bobOwner = %+v", bobOwner)
@@ -1318,58 +1587,92 @@ func TestMembershipInvariantsAndCascadeRemoval(t *testing.T) {
 		t.Fatalf("bob demoted role = %+v", bobMember)
 	}
 
-	// AddProjectMember rejects a user who is not an organization member.
 	h.expectHTTPError(
 		http.MethodPost,
 		"/v1/resourcemanager/"+proj1.GetName()+"/members",
 		aliceTok,
 		&resourcemanagerv1.ProjectMember{
-			UserId: proto.String("outsider"),
-			Role:   resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER.Enum(),
+			ActorType: resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN.Enum(),
+			ActorId:   proto.String("outsider"),
+			Roles:     []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER},
 		},
 		http.StatusConflict,
 		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER.String(),
 	)
 
-	// Add bob to proj1 (VIEWER) and proj2 (VIEWER), then update proj1 role to EDITOR.
 	h.addProjectMember(aliceTok, proj1.GetName(), "bob", resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER)
 	h.addProjectMember(aliceTok, proj2.GetName(), "bob", resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER)
 
+	// Duplicate roles in request are rejected at transport validation; out-of-order unique roles are stably sorted.
+	h.expectHTTPError(
+		http.MethodPatch,
+		"/v1/resourcemanager/"+proj1.GetName()+"/members/human-bob?updateMask=roles",
+		aliceTok,
+		&resourcemanagerv1.ProjectMember{
+			Roles: []resourcemanagerv1.ProjectRole{
+				resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER,
+				resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER,
+			},
+		},
+		http.StatusBadRequest,
+		"VALIDATOR",
+	)
 	updatedProjMem := new(resourcemanagerv1.ProjectMember)
 	h.mustHTTPProto(
 		http.MethodPatch,
-		"/v1/resourcemanager/"+proj1.GetName()+"/members/bob?updateMask=role",
+		"/v1/resourcemanager/"+proj1.GetName()+"/members/human-bob?updateMask=roles",
 		aliceTok,
-		&resourcemanagerv1.ProjectMember{Role: resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR.Enum()},
+		&resourcemanagerv1.ProjectMember{
+			Roles: []resourcemanagerv1.ProjectRole{
+				resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER,
+				resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR,
+			},
+		},
 		updatedProjMem,
 	)
-	if updatedProjMem.GetRole() != resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR {
-		t.Fatalf("UpdateProjectMember = %+v", updatedProjMem)
+	if !slices.Equal(updatedProjMem.GetRoles(), []resourcemanagerv1.ProjectRole{
+		resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR,
+		resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER,
+	}) {
+		t.Fatalf("UpdateProjectMember roles = %v, want [EDITOR VIEWER]", updatedProjMem.GetRoles())
 	}
-	if !h.fga.hasTuple("user:bob", "editor", "project:"+proj1.GetProjectId()) || h.fga.hasTuple("user:bob", "viewer", "project:"+proj1.GetProjectId()) {
-		t.Fatal("OpenFGA project role tuple was not atomically replaced from viewer to editor")
+	if !h.fga.hasTuple("user:bob", "editor", "project:"+proj1.GetProjectId()) || !h.fga.hasTuple("user:bob", "viewer", "project:"+proj1.GetProjectId()) {
+		t.Fatal("OpenFGA multi-role tuples were not written")
 	}
 
-	// RemoveProjectMember revokes bob's access to proj2 immediately.
-	h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+proj2.GetName()+"/members/bob", aliceTok, nil, nil)
+	// Replace roles down to [EDITOR] and confirm viewer tuple is removed.
+	h.mustHTTPProto(
+		http.MethodPatch,
+		"/v1/resourcemanager/"+proj1.GetName()+"/members/human-bob?updateMask=roles",
+		aliceTok,
+		&resourcemanagerv1.ProjectMember{
+			Roles: []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR},
+		},
+		updatedProjMem,
+	)
+	if !h.fga.hasTuple("user:bob", "editor", "project:"+proj1.GetProjectId()) || h.fga.hasTuple("user:bob", "viewer", "project:"+proj1.GetProjectId()) {
+		t.Fatal("OpenFGA project role tuple was not atomically replaced from [editor, viewer] to [editor]")
+	}
+
+	h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+proj2.GetName()+"/members/human-bob", aliceTok, nil, nil)
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+proj2.GetName(), bobTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
-	// Re-add bob to proj2 as ADMIN so cascade removal cleans up multiple project memberships at once.
 	h.addProjectMember(aliceTok, proj2.GetName(), "bob", resourcemanagerv1.ProjectRole_PROJECT_ROLE_ADMIN)
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+proj1.GetName(), bobTok, nil, new(resourcemanagerv1.Project))
 	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+proj2.GetName(), bobTok, nil, new(resourcemanagerv1.Project))
 
-	// RemoveOrganizationMember cascades deletion of all project_members rows AND OpenFGA project role tuples.
 	h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+org.GetName()+"/members/bob", aliceTok, nil, nil)
 
-	// 1. Bob immediately loses org and project access over HTTP.
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+org.GetName(), bobTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+proj1.GetName(), bobTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+proj2.GetName(), bobTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
 
-	// 2. DB project_members rows for bob in proj1 & proj2 are deleted (verified via both API and SQLite table).
 	remainingRows, err := h.ent.ProjectMember.Query().
-		Where(projectmember.OrganizationIDEQ(org.GetOrganizationId()), projectmember.UserIDEQ("bob")).
+		Where(
+			projectmember.OrganizationIDEQ(org.GetOrganizationId()),
+			projectmember.ActorTypeEQ(string(security.ActorTypeHuman)),
+			projectmember.ActorIDEQ("bob"),
+		).
 		Count(t.Context())
 	if err != nil || remainingRows != 0 {
 		t.Fatalf("bob project_members SQLite count = (%d, %v), want 0", remainingRows, err)
@@ -1378,13 +1681,12 @@ func TestMembershipInvariantsAndCascadeRemoval(t *testing.T) {
 		pMembers := new(resourcemanagerv1.ListProjectMembersResponse)
 		h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+pname+"/members", aliceTok, nil, pMembers)
 		for _, m := range pMembers.GetProjectMembers() {
-			if m.GetUserId() == "bob" {
+			if m.GetActorId() == "bob" {
 				t.Fatalf("bob project_members row survived RemoveOrganizationMember in %s", pname)
 			}
 		}
 	}
 
-	// 3. OpenFGA tuples for bob on org, proj1, and proj2 are completely removed.
 	for _, rel := range []string{"owner", "admin", "member"} {
 		if h.fga.hasTuple("user:bob", rel, "organization:"+org.GetOrganizationId()) {
 			t.Fatalf("stale OpenFGA org tuple remained: user:bob %s organization:%s", rel, org.GetOrganizationId())
@@ -1399,36 +1701,40 @@ func TestMembershipInvariantsAndCascadeRemoval(t *testing.T) {
 	}
 }
 
-// TestTransportAuthNIsolationAndServiceGRPCReadAccess covers C2-AC3(f):
-// HTTP rejects ServiceClaims (401); gRPC rejects HumanClaims (Unauthenticated);
-// gRPC with service_read_resourcemanager reads Get/List Organization & Project;
-// unregistered service receives PermissionDenied.
 func TestTransportAuthNIsolationAndServiceGRPCReadAccess(t *testing.T) {
 	h := newRMTestHarness(t)
 	aliceTok := h.humanToken("alice")
+	saTok := h.serviceAccountToken("sa-transport-01")
 	readerSvcTok := h.serviceToken("reader-svc")
 	unregisteredSvcTok := h.serviceToken("unregistered-svc")
 
 	org := h.createTeamOrg(aliceTok, "grpc-org", "GRPC Org", "")
 	proj := h.createProject(aliceTok, org.GetName(), "grpc-proj", "GRPC Project", "")
+	sa := h.createServiceAccount(aliceTok, proj.GetName(), "reader-check", "Reader Check", "")
 
-	// HTTP rejects missing token and ServiceClaims token with 401.
+	// OpenAPI docs endpoint /docs/resourcemanager/ is anonymously reachable over HTTP.
+	docsStatus, docsBody := h.doHTTP(http.MethodGet, "/docs/resourcemanager/", "", nil)
+	if docsStatus != http.StatusOK || len(docsBody) == 0 {
+		t.Fatalf("GET /docs/resourcemanager/ status=%d len=%d, want 200 non-empty", docsStatus, len(docsBody))
+	}
+
+	// HTTP rejects missing token and internal ServiceClaims token with 401.
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/organizations", "", nil, http.StatusUnauthorized, "")
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/organizations", readerSvcTok, nil, http.StatusUnauthorized, "")
 	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+org.GetName(), readerSvcTok, nil, http.StatusUnauthorized, "")
 
-	// gRPC rejects missing token and HumanClaims token with Unauthenticated.
+	// gRPC rejects missing token, HumanClaims token, and ServiceAccount TenantClaims token with Unauthenticated.
 	if _, err := h.orgGRPC.GetOrganization(t.Context(), &resourcemanagerv1.GetOrganizationRequest{Name: org.GetName()}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("gRPC missing token code=%v want=Unauthenticated (err=%v)", status.Code(err), err)
 	}
 	if _, err := h.orgGRPC.GetOrganization(h.grpcCtx(aliceTok), &resourcemanagerv1.GetOrganizationRequest{Name: org.GetName()}); status.Code(err) != codes.Unauthenticated {
 		t.Fatalf("gRPC HumanClaims token code=%v want=Unauthenticated (err=%v)", status.Code(err), err)
 	}
-	if _, err := h.projGRPC.GetProject(h.grpcCtx(aliceTok), &resourcemanagerv1.GetProjectRequest{Name: proj.GetName()}); status.Code(err) != codes.Unauthenticated {
-		t.Fatalf("gRPC HumanClaims GetProject code=%v want=Unauthenticated (err=%v)", status.Code(err), err)
+	if _, err := h.projGRPC.GetProject(h.grpcCtx(saTok), &resourcemanagerv1.GetProjectRequest{Name: proj.GetName()}); status.Code(err) != codes.Unauthenticated {
+		t.Fatalf("gRPC ServiceAccount token code=%v want=Unauthenticated (err=%v)", status.Code(err), err)
 	}
 
-	// Authorized service (service_read_resourcemanager) reads organizations & projects over gRPC.
+	// Authorized service (service_read_resourcemanager) reads organizations, projects, memberships & service accounts over gRPC.
 	readerCtx := h.grpcCtx(readerSvcTok)
 	gotOrg, err := h.orgGRPC.GetOrganization(readerCtx, &resourcemanagerv1.GetOrganizationRequest{Name: org.GetName()})
 	if err != nil || gotOrg.GetOrganizationId() != org.GetOrganizationId() {
@@ -1454,19 +1760,538 @@ func TestTransportAuthNIsolationAndServiceGRPCReadAccess(t *testing.T) {
 	if err != nil || len(listProjMems.GetProjectMembers()) != 0 {
 		t.Fatalf("gRPC ListProjectMembers = (%+v, %v)", listProjMems, err)
 	}
+	gotSA, err := h.saGRPC.GetServiceAccount(readerCtx, &resourcemanagerv1.GetServiceAccountRequest{Name: sa.GetName()})
+	if err != nil || gotSA.GetServiceAccountId() != sa.GetServiceAccountId() {
+		t.Fatalf("gRPC GetServiceAccount = (%+v, %v)", gotSA, err)
+	}
+	listSAs, err := h.saGRPC.ListServiceAccounts(readerCtx, &resourcemanagerv1.ListServiceAccountsRequest{Parent: proj.GetName()})
+	if err != nil || len(listSAs.GetServiceAccounts()) != 1 {
+		t.Fatalf("gRPC ListServiceAccounts = (%+v, %v)", listSAs, err)
+	}
+	listSAKeys, err := h.saGRPC.ListServiceAccountKeys(readerCtx, &resourcemanagerv1.ListServiceAccountKeysRequest{Parent: sa.GetName()})
+	if err != nil || len(listSAKeys.GetKeys()) != 0 {
+		t.Fatalf("gRPC ListServiceAccountKeys = (%+v, %v)", listSAKeys, err)
+	}
 
 	// Unregistered service receives PermissionDenied across read & write RPCs.
 	unregCtx := h.grpcCtx(unregisteredSvcTok)
 	if _, err := h.orgGRPC.GetOrganization(unregCtx, &resourcemanagerv1.GetOrganizationRequest{Name: org.GetName()}); status.Code(err) != codes.PermissionDenied {
 		t.Fatalf("unregistered service GetOrganization code=%v want=PermissionDenied (err=%v)", status.Code(err), err)
 	}
-	if _, err := h.orgGRPC.ListOrganizations(unregCtx, &resourcemanagerv1.ListOrganizationsRequest{}); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("unregistered service ListOrganizations code=%v want=PermissionDenied (err=%v)", status.Code(err), err)
+	if _, err := h.saGRPC.ListServiceAccounts(unregCtx, &resourcemanagerv1.ListServiceAccountsRequest{Parent: proj.GetName()}); status.Code(err) != codes.PermissionDenied {
+		t.Fatalf("unregistered service ListServiceAccounts code=%v want=PermissionDenied (err=%v)", status.Code(err), err)
 	}
-	if _, err := h.projGRPC.GetProject(unregCtx, &resourcemanagerv1.GetProjectRequest{Name: proj.GetName()}); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("unregistered service GetProject code=%v want=PermissionDenied (err=%v)", status.Code(err), err)
+}
+
+func TestServiceAccountAndKeyLifecycleAndQuota(t *testing.T) {
+	h := newRMTestHarness(t)
+	aliceTok := h.humanToken("alice")
+
+	org := h.createTeamOrg(aliceTok, "sa-lifecycle-org", "SA Lifecycle Org", "")
+	proj1 := h.createProject(aliceTok, org.GetName(), "app-one", "App One", "")
+	proj2 := h.createProject(aliceTok, org.GetName(), "app-two", "App Two", "")
+
+	// Invalid account_id syntax rejected with 400 VALIDATOR.
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+proj1.GetName()+"/serviceAccounts?serviceAccountId=1bad-id",
+		aliceTok,
+		&resourcemanagerv1.ServiceAccount{},
+		http.StatusBadRequest,
+		"VALIDATOR",
+	)
+
+	sa := h.createServiceAccount(aliceTok, proj1.GetName(), "ci-deployer", "CI Deployer", "GitHub Actions bot")
+	if sa.GetAccountId() != "ci-deployer" ||
+		sa.GetOauth2ClientId() != "sa_"+sa.GetServiceAccountId() ||
+		sa.GetParent() != proj1.GetName() ||
+		sa.GetState() != resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_ACTIVE {
+		t.Fatalf("unexpected created ServiceAccount: %+v", sa)
 	}
-	if _, err := h.projGRPC.ListProjects(unregCtx, &resourcemanagerv1.ListProjectsRequest{Parent: org.GetName()}); status.Code(err) != codes.PermissionDenied {
-		t.Fatalf("unregistered service ListProjects code=%v want=PermissionDenied (err=%v)", status.Code(err), err)
+
+	// Verify Identity OAuthClient registered with SERVICE_ACCOUNT actor_type, subject_id, audience, and 0 initial secrets.
+	idClient, ok := h.identity.clientSnapshot(sa.GetOauth2ClientId())
+	if !ok {
+		t.Fatalf("expected OAuthClient %q in Identity", sa.GetOauth2ClientId())
+	}
+	if idClient.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT ||
+		idClient.GetSubjectId() != sa.GetServiceAccountId() ||
+		!slices.Equal(idClient.GetAudiences(), []string{testAudience}) ||
+		len(idClient.GetSecrets()) != 0 {
+		t.Fatalf("unexpected registered OAuthClient: %+v", idClient)
+	}
+
+	// Duplicate account_id in same project fails with ALREADY_EXISTS; identical account_id in proj2 succeeds.
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+proj1.GetName()+"/serviceAccounts?serviceAccountId=ci-deployer",
+		aliceTok,
+		&resourcemanagerv1.ServiceAccount{},
+		http.StatusConflict,
+		resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_ALREADY_EXISTS.String(),
+	)
+	saOtherProj := h.createServiceAccount(aliceTok, proj2.GetName(), "ci-deployer", "", "")
+	if saOtherProj.GetAccountId() != "ci-deployer" || saOtherProj.GetServiceAccountId() == sa.GetServiceAccountId() {
+		t.Fatalf("expected distinct SA in proj2, got %+v", saOtherProj)
+	}
+
+	// GetServiceAccount & ListServiceAccounts read purely from local DB (zero GetOAuthClient RPCs).
+	beforeGetCalls := h.identity.getCalls.Load()
+	gotSA := new(resourcemanagerv1.ServiceAccount)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+sa.GetName(), aliceTok, nil, gotSA)
+	listSA := new(resourcemanagerv1.ListServiceAccountsResponse)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+proj1.GetName()+"/serviceAccounts?includeTotal=true&filter="+url.QueryEscape("state = SERVICE_ACCOUNT_STATE_ACTIVE"), aliceTok, nil, listSA)
+	if len(listSA.GetServiceAccounts()) != 1 || listSA.GetTotalSize() != 1 {
+		t.Fatalf("ListServiceAccounts = %+v", listSA)
+	}
+	if afterGetCalls := h.identity.getCalls.Load(); afterGetCalls != beforeGetCalls {
+		t.Fatalf("Get/ListServiceAccounts invoked Identity GetOAuthClient %d times, want 0", afterGetCalls-beforeGetCalls)
+	}
+
+	// UpdateServiceAccount with etag check and optional field clearing.
+	h.expectHTTPError(
+		http.MethodPatch,
+		"/v1/resourcemanager/"+sa.GetName()+"?updateMask=display_name",
+		aliceTok,
+		&resourcemanagerv1.ServiceAccount{DisplayName: proto.String("Stale"), Etag: `W/"wrong"`},
+		http.StatusConflict,
+		resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_ETAG_MISMATCH.String(),
+	)
+	updatedSA := new(resourcemanagerv1.ServiceAccount)
+	h.mustHTTPProto(
+		http.MethodPatch,
+		"/v1/resourcemanager/"+sa.GetName()+"?updateMask=display_name,description",
+		aliceTok,
+		map[string]any{"displayName": "CI Deployer v2", "etag": sa.GetEtag()},
+		updatedSA,
+	)
+	if updatedSA.GetDisplayName() != "CI Deployer v2" || updatedSA.Description != nil {
+		t.Fatalf("UpdateServiceAccount = %+v", updatedSA)
+	}
+
+	// DisableServiceAccount & EnableServiceAccount (including idempotent repeat calls).
+	disabledSA := new(resourcemanagerv1.ServiceAccount)
+	h.mustHTTPProto(http.MethodPost, "/v1/resourcemanager/"+sa.GetName()+":disable", aliceTok, map[string]any{"etag": updatedSA.GetEtag()}, disabledSA)
+	if disabledSA.GetState() != resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_DISABLED {
+		t.Fatalf("DisableServiceAccount = %+v", disabledSA)
+	}
+	if snap, _ := h.identity.clientSnapshot(sa.GetOauth2ClientId()); snap.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_DISABLED {
+		t.Fatalf("Identity status after DisableServiceAccount = %v, want DISABLED", snap.GetStatus())
+	}
+	// Repeat disable is idempotent.
+	repeatDisabled := new(resourcemanagerv1.ServiceAccount)
+	h.mustHTTPProto(http.MethodPost, "/v1/resourcemanager/"+sa.GetName()+":disable", aliceTok, map[string]any{"etag": disabledSA.GetEtag()}, repeatDisabled)
+	if repeatDisabled.GetEtag() != disabledSA.GetEtag() {
+		t.Fatalf("idempotent DisableServiceAccount changed etag: %q vs %q", repeatDisabled.GetEtag(), disabledSA.GetEtag())
+	}
+
+	enabledSA := new(resourcemanagerv1.ServiceAccount)
+	h.mustHTTPProto(http.MethodPost, "/v1/resourcemanager/"+sa.GetName()+":enable", aliceTok, map[string]any{"etag": disabledSA.GetEtag()}, enabledSA)
+	if enabledSA.GetState() != resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_ACTIVE {
+		t.Fatalf("EnableServiceAccount = %+v", enabledSA)
+	}
+	if snap, _ := h.identity.clientSnapshot(sa.GetOauth2ClientId()); snap.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_ACTIVE {
+		t.Fatalf("Identity status after EnableServiceAccount = %v, want ACTIVE", snap.GetStatus())
+	}
+
+	// Key management: past expires_time rejected with 400 INVALID_KEY_EXPIRATION.
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+sa.GetName()+"/keys",
+		aliceTok,
+		&resourcemanagerv1.IssueServiceAccountKeyRequest{
+			DisplayName: "expired",
+			ExpiresTime: timestamppb.New(time.Now().Add(-1 * time.Hour)),
+		},
+		http.StatusBadRequest,
+		resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_INVALID_KEY_EXPIRATION.String(),
+	)
+
+	// Issue up to 5 keys, verify 6th fails with KEY_LIMIT_EXCEEDED.
+	issuedKeys := make([]*resourcemanagerv1.ServiceAccountKey, 0, testMaxSecretsPerSA)
+	for i := range testMaxSecretsPerSA {
+		issued := new(resourcemanagerv1.IssueServiceAccountKeyResponse)
+		h.mustHTTPProto(
+			http.MethodPost,
+			"/v1/resourcemanager/"+sa.GetName()+"/keys",
+			aliceTok,
+			&resourcemanagerv1.IssueServiceAccountKeyRequest{
+				DisplayName: fmt.Sprintf("Key %d", i+1),
+				ExpiresTime: timestamppb.New(time.Now().Add(24 * time.Hour)),
+			},
+			issued,
+		)
+		if !strings.HasPrefix(issued.GetClientSecret(), "pcs_") ||
+			issued.GetKey().GetSecretPrefix() != issued.GetClientSecret()[:12] {
+			t.Fatalf("unexpected issued key %d: %+v", i+1, issued)
+		}
+		issuedKeys = append(issuedKeys, issued.GetKey())
+	}
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+sa.GetName()+"/keys",
+		aliceTok,
+		&resourcemanagerv1.IssueServiceAccountKeyRequest{DisplayName: "Overflow"},
+		http.StatusConflict,
+		resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_KEY_LIMIT_EXCEEDED.String(),
+	)
+
+	// GetServiceAccountKey & paginated ListServiceAccountKeys.
+	gotKey := new(resourcemanagerv1.ServiceAccountKey)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+issuedKeys[0].GetName(), aliceTok, nil, gotKey)
+	if gotKey.GetKeyId() != issuedKeys[0].GetKeyId() || gotKey.GetDisplayName() != "Key 1" {
+		t.Fatalf("GetServiceAccountKey = %+v", gotKey)
+	}
+	h.expectHTTPError(
+		http.MethodGet,
+		"/v1/resourcemanager/"+sa.GetName()+"/keys/nonexistent",
+		aliceTok,
+		nil,
+		http.StatusNotFound,
+		resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_KEY_NOT_FOUND.String(),
+	)
+
+	keyPage1 := new(resourcemanagerv1.ListServiceAccountKeysResponse)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+sa.GetName()+"/keys?pageSize=2", aliceTok, nil, keyPage1)
+	if len(keyPage1.GetKeys()) != 2 || keyPage1.GetNextPageToken() == "" {
+		t.Fatalf("ListServiceAccountKeys page1 = %+v", keyPage1)
+	}
+	keyPage2 := new(resourcemanagerv1.ListServiceAccountKeysResponse)
+	h.mustHTTPProto(
+		http.MethodGet,
+		"/v1/resourcemanager/"+sa.GetName()+"/keys?pageSize=5&pageToken="+url.QueryEscape(keyPage1.GetNextPageToken()),
+		aliceTok,
+		nil,
+		keyPage2,
+	)
+	if len(keyPage2.GetKeys()) != 3 || keyPage2.GetNextPageToken() != "" {
+		t.Fatalf("ListServiceAccountKeys page2 = %+v", keyPage2)
+	}
+
+	// DeleteServiceAccountKey allows deleting ALL keys down to 0 active keys!
+	for _, k := range issuedKeys {
+		h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+k.GetName(), aliceTok, nil, nil)
+	}
+	afterDeleteKeys := new(resourcemanagerv1.ListServiceAccountKeysResponse)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+sa.GetName()+"/keys", aliceTok, nil, afterDeleteKeys)
+	if len(afterDeleteKeys.GetKeys()) != 0 {
+		t.Fatalf("expected 0 remaining keys, got %d", len(afterDeleteKeys.GetKeys()))
+	}
+	h.expectHTTPError(
+		http.MethodDelete,
+		"/v1/resourcemanager/"+issuedKeys[0].GetName(),
+		aliceTok,
+		nil,
+		http.StatusNotFound,
+		resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_KEY_NOT_FOUND.String(),
+	)
+}
+
+func TestServiceAccountMultiRoleBindingsCrossOrgIsolationAndProjectCascade(t *testing.T) {
+	h := newRMTestHarness(t)
+	aliceTok := h.humanToken("alice")
+	bobTok := h.humanToken("bob")
+
+	orgA := h.createTeamOrg(aliceTok, "sa-authz-org-a", "Org A", "")
+	orgB := h.createTeamOrg(bobTok, "sa-authz-org-b", "Org B", "")
+
+	projA1 := h.createProject(aliceTok, orgA.GetName(), "svc-home", "SA Home Project", "")
+	projA2 := h.createProject(aliceTok, orgA.GetName(), "svc-sibling", "SA Sibling Project", "")
+	projA3Unbound := h.createProject(aliceTok, orgA.GetName(), "svc-hidden", "Hidden Sibling Project", "")
+	projB1 := h.createProject(bobTok, orgB.GetName(), "orgb-proj", "Org B Project", "")
+
+	saActive := h.createServiceAccount(aliceTok, projA1.GetName(), "pipeline-bot", "Pipeline Bot", "")
+	saManualDisabled := h.createServiceAccount(aliceTok, projA1.GetName(), "paused-bot", "Paused Bot", "")
+	h.mustHTTPProto(http.MethodPost, "/v1/resourcemanager/"+saManualDisabled.GetName()+":disable", aliceTok, map[string]any{}, saManualDisabled)
+
+	saTok := h.serviceAccountToken(saActive.GetServiceAccountId())
+
+	// 1. Freshly provisioned ServiceAccount has zero permissions by default (403 on protected resources, human-only RPCs forbidden).
+	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+projA1.GetName(), saTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+orgA.GetName()+"/projects", saTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+orgA.GetName(), saTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/organizations:ensurePersonal", saTok, &resourcemanagerv1.EnsurePersonalOrganizationRequest{}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/organizations", saTok, &resourcemanagerv1.Organization{DisplayName: proto.String("Bot Org")}, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+
+	saOrgs := new(resourcemanagerv1.ListOrganizationsResponse)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/organizations", saTok, nil, saOrgs)
+	if len(saOrgs.GetOrganizations()) != 0 {
+		t.Fatalf("service_account ListOrganizations len=%d, want 0", len(saOrgs.GetOrganizations()))
+	}
+
+	// 2. Bind ServiceAccount to parent project projA1 with out-of-order [VIEWER, EDITOR] (stably sorted to [EDITOR, VIEWER]) and sibling project projA2 with [ADMIN].
+	saMem1 := h.addProjectActorMember(
+		aliceTok,
+		projA1.GetName(),
+		resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT,
+		saActive.GetServiceAccountId(),
+		resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER,
+		resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR,
+	)
+	wantMem1Name := projA1.GetName() + "/members/service_account-" + saActive.GetServiceAccountId()
+	if saMem1.GetName() != wantMem1Name ||
+		saMem1.GetActorType() != resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT ||
+		!slices.Equal(saMem1.GetRoles(), []resourcemanagerv1.ProjectRole{
+			resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR,
+			resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER,
+		}) {
+		t.Fatalf("unexpected SA ProjectMember: %+v", saMem1)
+	}
+
+	h.addProjectActorMember(
+		aliceTok,
+		projA2.GetName(),
+		resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT,
+		saActive.GetServiceAccountId(),
+		resourcemanagerv1.ProjectRole_PROJECT_ROLE_ADMIN,
+	)
+
+	// Add human alice as direct project viewer on projA1 as well to test ListProjectMembers filters.
+	h.addProjectMember(aliceTok, projA1.GetName(), "alice", resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER)
+
+	// 3. ListProjectMembers filtering by actor_type and roles containment (`:`).
+	onlySAMembers := new(resourcemanagerv1.ListProjectMembersResponse)
+	h.mustHTTPProto(
+		http.MethodGet,
+		"/v1/resourcemanager/"+projA1.GetName()+"/members?filter="+url.QueryEscape("actor_type = MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT"),
+		aliceTok,
+		nil,
+		onlySAMembers,
+	)
+	if len(onlySAMembers.GetProjectMembers()) != 1 || onlySAMembers.GetProjectMembers()[0].GetActorId() != saActive.GetServiceAccountId() {
+		t.Fatalf("filter actor_type = SERVICE_ACCOUNT got %+v", onlySAMembers.GetProjectMembers())
+	}
+
+	editorMembers := new(resourcemanagerv1.ListProjectMembersResponse)
+	h.mustHTTPProto(
+		http.MethodGet,
+		"/v1/resourcemanager/"+projA1.GetName()+"/members?filter="+url.QueryEscape("roles : PROJECT_ROLE_EDITOR"),
+		aliceTok,
+		nil,
+		editorMembers,
+	)
+	if len(editorMembers.GetProjectMembers()) != 1 || editorMembers.GetProjectMembers()[0].GetActorId() != saActive.GetServiceAccountId() {
+		t.Fatalf("filter roles : PROJECT_ROLE_EDITOR got %+v", editorMembers.GetProjectMembers())
+	}
+
+	viewerMembers := new(resourcemanagerv1.ListProjectMembersResponse)
+	h.mustHTTPProto(
+		http.MethodGet,
+		"/v1/resourcemanager/"+projA1.GetName()+"/members?filter="+url.QueryEscape("roles : PROJECT_ROLE_VIEWER"),
+		aliceTok,
+		nil,
+		viewerMembers,
+	)
+	if len(viewerMembers.GetProjectMembers()) != 2 {
+		t.Fatalf("filter roles : PROJECT_ROLE_VIEWER len=%d, want 2", len(viewerMembers.GetProjectMembers()))
+	}
+
+	// 4. ServiceAccount Bearer JWT over HTTP accesses bound projects, lists only bound projects in orgA, and is blocked from unbound/cross-org projects.
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+projA1.GetName(), saTok, nil, new(resourcemanagerv1.Project))
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+projA2.GetName(), saTok, nil, new(resourcemanagerv1.Project))
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+projA1.GetName()+"/serviceAccounts", saTok, nil, new(resourcemanagerv1.ListServiceAccountsResponse))
+	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+projA3Unbound.GetName(), saTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+orgB.GetName()+"/projects", saTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+
+	saVisibleProjects := new(resourcemanagerv1.ListProjectsResponse)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+orgA.GetName()+"/projects", saTok, nil, saVisibleProjects)
+	if len(saVisibleProjects.GetProjects()) != 2 {
+		t.Fatalf("SA ListProjects len=%d, want 2 (projA1 + projA2)", len(saVisibleProjects.GetProjects()))
+	}
+
+	// On projA1 (EDITOR+VIEWER), SA cannot update project metadata; on projA2 (ADMIN), SA CAN update project metadata!
+	h.expectHTTPError(
+		http.MethodPatch,
+		"/v1/resourcemanager/"+projA1.GetName()+"?updateMask=display_name",
+		saTok,
+		&resourcemanagerv1.Project{DisplayName: proto.String("SA Forbidden Edit")},
+		http.StatusForbidden,
+		"SECURITY_ERROR_REASON_PERMISSION_DENIED",
+	)
+	saUpdatedProjA2 := new(resourcemanagerv1.Project)
+	h.mustHTTPProto(
+		http.MethodPatch,
+		"/v1/resourcemanager/"+projA2.GetName()+"?updateMask=display_name",
+		saTok,
+		&resourcemanagerv1.Project{DisplayName: proto.String("Managed By SA")},
+		saUpdatedProjA2,
+	)
+	if saUpdatedProjA2.GetDisplayName() != "Managed By SA" {
+		t.Fatalf("SA ADMIN UpdateProject(projA2) = %+v", saUpdatedProjA2)
+	}
+
+	// 5. Cross-organization SA binding rejected with CROSS_ORGANIZATION_SERVICE_ACCOUNT; missing SA returns SERVICE_ACCOUNT_NOT_FOUND.
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+projB1.GetName()+"/members",
+		bobTok,
+		&resourcemanagerv1.ProjectMember{
+			ActorType: resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+			ActorId:   proto.String(saActive.GetServiceAccountId()),
+			Roles:     []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER},
+		},
+		http.StatusConflict,
+		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_CROSS_ORGANIZATION_SERVICE_ACCOUNT.String(),
+	)
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+projA1.GetName()+"/members",
+		aliceTok,
+		&resourcemanagerv1.ProjectMember{
+			ActorType: resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+			ActorId:   proto.String("nonexistent-sa-id"),
+			Roles:     []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER},
+		},
+		http.StatusNotFound,
+		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_SERVICE_ACCOUNT_NOT_FOUND.String(),
+	)
+
+	// Personal organization also allows same-org ServiceAccount multi-project bindings while blocking other humans!
+	personalOrg := new(resourcemanagerv1.Organization)
+	h.mustHTTPProto(http.MethodPost, "/v1/resourcemanager/organizations:ensurePersonal", aliceTok, &resourcemanagerv1.EnsurePersonalOrganizationRequest{}, personalOrg)
+	pProj1 := h.createProject(aliceTok, personalOrg.GetName(), "p-one", "Personal 1", "")
+	pProj2 := h.createProject(aliceTok, personalOrg.GetName(), "p-two", "Personal 2", "")
+	personalSA := h.createServiceAccount(aliceTok, pProj1.GetName(), "personal-bot", "Personal Bot", "")
+	h.addProjectActorMember(aliceTok, pProj2.GetName(), resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT, personalSA.GetServiceAccountId(), resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR)
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+pProj1.GetName()+"/members",
+		aliceTok,
+		&resourcemanagerv1.ProjectMember{
+			ActorType: resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_HUMAN.Enum(),
+			ActorId:   proto.String("bob"),
+			Roles:     []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER},
+		},
+		http.StatusConflict,
+		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_NOT_ORGANIZATION_MEMBER.String(),
+	)
+
+	// 6. DeleteProject soft-delete suspends saActive in Identity while preserving desired state = ACTIVE;
+	// UndeleteProject resumes saActive while keeping saManualDisabled DISABLED!
+	deletedProjA1 := new(resourcemanagerv1.Project)
+	h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+projA1.GetName(), aliceTok, nil, deletedProjA1)
+
+	if snap, _ := h.identity.clientSnapshot(saActive.GetOauth2ClientId()); snap.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_DISABLED {
+		t.Fatalf("after DeleteProject, saActive Identity status = %v, want DISABLED", snap.GetStatus())
+	}
+	saActiveDuringDelete := new(resourcemanagerv1.ServiceAccount)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+saActive.GetName(), aliceTok, nil, saActiveDuringDelete)
+	if saActiveDuringDelete.GetState() != resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_ACTIVE {
+		t.Fatalf("expected desired state ACTIVE preserved during project soft-delete, got %v", saActiveDuringDelete.GetState())
+	}
+	// Mutations under soft-deleted project fail with PROJECT_DELETED.
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+saActive.GetName()+"/keys",
+		aliceTok,
+		&resourcemanagerv1.IssueServiceAccountKeyRequest{DisplayName: "blocked"},
+		http.StatusConflict,
+		resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_PROJECT_DELETED.String(),
+	)
+
+	restoredProjA1 := new(resourcemanagerv1.Project)
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/"+projA1.GetName()+":undelete",
+		aliceTok,
+		&resourcemanagerv1.UndeleteProjectRequest{Etag: deletedProjA1.GetEtag()},
+		restoredProjA1,
+	)
+	if snap, _ := h.identity.clientSnapshot(saActive.GetOauth2ClientId()); snap.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_ACTIVE {
+		t.Fatalf("after UndeleteProject, saActive Identity status = %v, want ACTIVE", snap.GetStatus())
+	}
+	if snap, _ := h.identity.clientSnapshot(saManualDisabled.GetOauth2ClientId()); snap.GetStatus() != identityv1.ClientStatus_CLIENT_STATUS_DISABLED {
+		t.Fatalf("after UndeleteProject, manually disabled SA Identity status = %v, want DISABLED", snap.GetStatus())
+	}
+
+	// 7. DeleteServiceAccount permanently destroys Identity OAuthClient, DB service_accounts + project_members across projA1 & projA2, and OpenFGA tuples.
+	h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+saActive.GetName(), aliceTok, nil, nil)
+
+	if _, exists := h.identity.clientSnapshot(saActive.GetOauth2ClientId()); exists {
+		t.Fatal("OAuthClient still exists in Identity after DeleteServiceAccount")
+	}
+	h.expectHTTPError(
+		http.MethodGet,
+		"/v1/resourcemanager/"+saActive.GetName(),
+		aliceTok,
+		nil,
+		http.StatusNotFound,
+		resourcemanagerv1.ServiceAccountErrorReason_SERVICE_ACCOUNT_ERROR_REASON_NOT_FOUND.String(),
+	)
+	// SA token immediately gets 403 on both projA1 and projA2.
+	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+projA1.GetName(), saTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+	h.expectHTTPError(http.MethodGet, "/v1/resourcemanager/"+projA2.GetName(), saTok, nil, http.StatusForbidden, "SECURITY_ERROR_REASON_PERMISSION_DENIED")
+
+	remainingBindings, err := h.ent.ProjectMember.Query().
+		Where(
+			projectmember.ActorTypeEQ(string(security.ActorTypeServiceAccount)),
+			projectmember.ActorIDEQ(saActive.GetServiceAccountId()),
+		).
+		Count(t.Context())
+	if err != nil || remainingBindings != 0 {
+		t.Fatalf("remaining SA project_members rows = (%d, %v), want 0", remainingBindings, err)
+	}
+	for _, pid := range []string{projA1.GetProjectId(), projA2.GetProjectId()} {
+		for _, rel := range []string{"admin", "editor", "viewer"} {
+			if h.fga.hasTuple("service_account:"+saActive.GetServiceAccountId(), rel, "project:"+pid) {
+				t.Fatalf("stale OpenFGA SA tuple remained on project:%s rel=%s", pid, rel)
+			}
+		}
+	}
+}
+
+func TestIntegrationMembershipEmailInviteAndDisplayFields(t *testing.T) {
+	h := newRMTestHarness(t)
+	h.users.seedUser("alice", "alice@plateau.local", "Alice Owner")
+	h.users.seedUser("bob-001", "bob@plateau.local", "Bob Engineer")
+
+	aliceTok := h.humanToken("alice")
+
+	org := new(resourcemanagerv1.Organization)
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/organizations?organization_id=email-team",
+		aliceTok,
+		&resourcemanagerv1.Organization{DisplayName: proto.String("Email Team")},
+		org,
+	)
+
+	// Add member over HTTP using ?email=... without user_id.
+	addedMember := new(resourcemanagerv1.OrganizationMember)
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/"+org.GetName()+"/members?email="+url.QueryEscape("Bob@Plateau.Local"),
+		aliceTok,
+		&resourcemanagerv1.OrganizationMember{
+			Role: resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER.Enum(),
+		},
+		addedMember,
+	)
+	if addedMember.GetUserId() != "bob-001" || addedMember.GetEmail() != "bob@plateau.local" || addedMember.GetDisplayName() != "Bob Engineer" {
+		t.Fatalf("added org member via email = %+v", addedMember)
+	}
+
+	// Non-existent email returns 404 MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND.
+	h.expectHTTPError(
+		http.MethodPost,
+		"/v1/resourcemanager/"+org.GetName()+"/members?email="+url.QueryEscape("ghost@plateau.local"),
+		aliceTok,
+		&resourcemanagerv1.OrganizationMember{
+			Role: resourcemanagerv1.OrganizationRole_ORGANIZATION_ROLE_MEMBER.Enum(),
+		},
+		http.StatusNotFound,
+		resourcemanagerv1.MembershipErrorReason_MEMBERSHIP_ERROR_REASON_USER_NOT_FOUND.String(),
+	)
+
+	// ListOrganizationMembers returns enriched email and display_name for all members.
+	listResp := new(resourcemanagerv1.ListOrganizationMembersResponse)
+	h.mustHTTPProto(http.MethodGet, "/v1/resourcemanager/"+org.GetName()+"/members", aliceTok, nil, listResp)
+	if len(listResp.GetOrganizationMembers()) != 2 {
+		t.Fatalf("org members count = %d, want 2", len(listResp.GetOrganizationMembers()))
+	}
+	for _, m := range listResp.GetOrganizationMembers() {
+		if m.GetEmail() == "" || m.GetDisplayName() == "" {
+			t.Fatalf("org member missing enriched display fields: %+v", m)
+		}
 	}
 }

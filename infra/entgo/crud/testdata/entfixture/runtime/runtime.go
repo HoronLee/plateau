@@ -2,7 +2,7 @@
 
 package runtime
 
-// The schema-stitching logic is generated in github.com/Servora-Kit/plateau/infra/entgo/crud/testdata/entfixture/runtime.go
+// The schema-stitching logic is generated in github.com/HoronLee/plateau/infra/entgo/crud/testdata/entfixture/runtime.go
 
 const (
 	Version = "v0.14.5"                                         // Version of ent codegen.

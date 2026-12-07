@@ -1,16 +1,18 @@
+import { classifyApiError } from '@horonlee/plateau-utils/client';
+import { SecurityErrorReason } from '@horonlee/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
 /* cspell:ignore idp */
 import {
   AdminAuditErrorReason,
   isAdminAuditErrorReason,
 } from '@plateau/api/plateau/admin/v1/audit.errors';
 import {
-  AdminClientErrorReason,
-  isAdminClientErrorReason,
-} from '@plateau/api/plateau/admin/v1/client.errors';
-import {
   AdminIdentityProviderErrorReason,
   isAdminIdentityProviderErrorReason,
 } from '@plateau/api/plateau/admin/v1/idp.errors';
+import {
+  AdminClientErrorReason,
+  isAdminClientErrorReason,
+} from '@plateau/api/plateau/admin/v1/oauth_client.errors';
 import {
   AdminTenantErrorReason,
   isAdminTenantErrorReason,
@@ -19,8 +21,6 @@ import {
   AdminUserErrorReason,
   isAdminUserErrorReason,
 } from '@plateau/api/plateau/admin/v1/user.errors';
-import { classifyApiError } from '@servora/plateau-utils/client';
-import { SecurityErrorReason } from '@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors';
 
 export type AdminErrorAction =
   | 'create'
@@ -85,7 +85,7 @@ function resolveKnownReason(
           'already_exists',
           action === 'undelete'
             ? '该用户已处于正常状态'
-            : '该邮箱已被占用（含已软删除账号占用）',
+            : '该邮箱已被占用，含已软删除账号占用',
           { shouldRefreshRecord: action === 'undelete' },
         );
       }
@@ -145,7 +145,7 @@ function resolveKnownReason(
       case AdminClientErrorReason.ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS: {
         return baseResult(
           'already_exists',
-          '该客户端 ID 已被占用（含静态托管客户端），请更换后重试',
+          '该客户端 ID 已被占用，请更换后重试',
         );
       }
       case AdminClientErrorReason.ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE: {
@@ -198,7 +198,7 @@ function resolveKnownReason(
       case AdminClientErrorReason.ADMIN_CLIENT_ERROR_REASON_STATIC_CLIENT_IMMUTABLE: {
         return baseResult(
           'static_immutable',
-          '该客户端由 Identity 静态配置文件（oidc.yaml）引导托管，不支持在线修改、启停、轮换密钥或删除',
+          '该客户端由静态配置文件 oidc.yaml 托管，不支持在线修改、启停、轮换密钥或删除',
         );
       }
       default: {
@@ -212,7 +212,7 @@ function resolveKnownReason(
       case AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS: {
         return baseResult(
           'already_exists',
-          '该身份提供商标识（ID）已被占用，请更换后重试',
+          '该身份提供商 ID 已被占用，请更换后重试',
         );
       }
       case AdminIdentityProviderErrorReason.ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE: {

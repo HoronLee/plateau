@@ -286,12 +286,10 @@ export function parseSecurityIdpCallback(
   const linkedIdpId = params.get("linked")?.trim()
   if (!linkedIdpId) return null
 
-  const label = linkedDisplayName?.trim()
+  const label = linkedDisplayName?.trim() || linkedIdpId
   return {
     tone: "success",
-    text: label
-      ? `已成功关联 ${label} 账号。`
-      : `已成功关联第三方账号（${linkedIdpId}）。`,
+    text: `已成功关联 ${label} 账号。`,
     linkedIdpId,
   }
 }

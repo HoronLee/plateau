@@ -7,9 +7,9 @@ import (
 
 	"entgo.io/ent/dialect"
 	"entgo.io/ent/dialect/sql"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	examplev1 "github.com/Servora-Kit/plateau/crud/testdata/examplepb"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	corecrud "github.com/HoronLee/plateau/crud"
+	examplev1 "github.com/HoronLee/plateau/crud/testdata/examplepb"
 	kratoserrors "github.com/go-kratos/kratos/v3/errors"
 )
 

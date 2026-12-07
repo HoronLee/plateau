@@ -402,6 +402,371 @@ export function createAuditServiceClient(
     },
   };
 }
+// AdminIdentityProviderErrorReason 定义 Admin 外部身份提供商管理编排的公开业务错误原因。
+export type AdminIdentityProviderErrorReason =
+  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS'
+  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE'
+  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH'
+  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG'
+  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE'
+  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND'
+  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_UNSPECIFIED';
+export type ListIdentityProvidersRequest = {
+  // AIP-160 filter using snake_case paths: idp_id, template (unquoted IdentityProviderTemplate), status (unquoted IdentityProviderStatus), display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy (unquoted EmailLinkingPolicy), create_time, update_time. String fields accept "*" edge wildcards with = or !=.
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  // Populate total_size count in response when true.
+  //
+  // Behaviors: OPTIONAL
+  includeTotal?: boolean;
+  // Comma-separated snake_case sort terms (e.g. "create_time desc"): template, status, display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy, create_time, update_time.
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+};
+
+export type ListIdentityProvidersResponse = {
+  identityProviders?: plateauidentityv1_IdentityProvider[];
+  nextPageToken?: string;
+  totalSize?: string;
+};
+
+// IdentityProvider represents one configured external OIDC or OAuth 2.0 identity provider.
+export type plateauidentityv1_IdentityProvider = {
+  //
+  // Behaviors: OPTIONAL
+  allowAutoSignup?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  callbackUrl?: string;
+  //
+  // Behaviors: REQUIRED
+  clientId?: string;
+  // Write-only upstream OAuth/OIDC client secret; encrypted at rest and never returned in responses.
+  //
+  // Behaviors: OPTIONAL, INPUT_ONLY
+  clientSecret?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  clientSecretPrefix?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OPTIONAL
+  description?: string;
+  //
+  // Behaviors: REQUIRED
+  displayName?: string;
+  //
+  // Behaviors: OPTIONAL
+  emailLinkingPolicy?: plateauidentityv1_EmailLinkingPolicy;
+  //
+  // Behaviors: OUTPUT_ONLY
+  etag?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  hasClientSecret?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  idpId?: string;
+  //
+  // Behaviors: OPTIONAL
+  issuer?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  linkedUserCount?: string;
+  //
+  // Behaviors: OPTIONAL
+  logoUri?: string;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OPTIONAL
+  scopes?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  status?: plateauidentityv1_IdentityProviderStatus;
+  //
+  // Behaviors: REQUIRED, IMMUTABLE
+  template?: plateauidentityv1_IdentityProviderTemplate;
+  //
+  // Behaviors: OUTPUT_ONLY
+  updateTime?: wellKnownTimestamp;
+};
+
+// IdentityProviderTemplate selects the protocol and preset adapter for an external identity provider.
+export type plateauidentityv1_IdentityProviderTemplate =
+  | 'IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC'
+  | 'IDENTITY_PROVIDER_TEMPLATE_GITHUB'
+  | 'IDENTITY_PROVIDER_TEMPLATE_GOOGLE'
+  | 'IDENTITY_PROVIDER_TEMPLATE_UNSPECIFIED';
+// IdentityProviderStatus describes the operational state of an external identity provider.
+export type plateauidentityv1_IdentityProviderStatus =
+  | 'IDENTITY_PROVIDER_STATUS_ACTIVE'
+  | 'IDENTITY_PROVIDER_STATUS_DISABLED'
+  | 'IDENTITY_PROVIDER_STATUS_UNSPECIFIED';
+// EmailLinkingPolicy controls how verified upstream emails matching an existing user are handled.
+export type plateauidentityv1_EmailLinkingPolicy =
+  | 'EMAIL_LINKING_POLICY_AUTO_LINK_VERIFIED_EMAIL'
+  | 'EMAIL_LINKING_POLICY_PROMPT_PASSWORD'
+  | 'EMAIL_LINKING_POLICY_UNSPECIFIED';
+export type GetIdentityProviderRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type CreateIdentityProviderRequest = {
+  // Identity provider configuration; template, displayName, clientId, and clientSecret are required on creation.
+  //
+  // Behaviors: REQUIRED
+  identityProvider?: plateauidentityv1_IdentityProvider;
+  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
+  //
+  // Behaviors: OPTIONAL
+  identityProviderId?: string;
+};
+
+export type UpdateIdentityProviderRequest = {
+  // Target identity provider carrying name ("identityProviders/{identity_provider}"), current etag, and mutable fields (set clientSecret only when rotating secret).
+  //
+  // Behaviors: REQUIRED
+  identityProvider?: plateauidentityv1_IdentityProvider;
+  // Optional explicit field mask in lowerCamelCase (e.g. "displayName,allowAutoSignup,clientSecret"); omitted mask updates explicitly set mutable fields.
+  //
+  // Behaviors: OPTIONAL
+  updateMask?: wellKnownFieldMask;
+};
+
+// In JSON, a field mask is encoded as a single string where paths are
+// separated by a comma. Fields name in each path are converted
+// to/from lower-camel naming conventions.
+// As an example, consider the following message declarations:
+//
+//     message Profile {
+//       User user = 1;
+//       Photo photo = 2;
+//     }
+//     message User {
+//       string display_name = 1;
+//       string address = 2;
+//     }
+//
+// In proto a field mask for `Profile` may look as such:
+//
+//     mask {
+//       paths: "user.display_name"
+//       paths: "photo"
+//     }
+//
+// In JSON, the same mask is represented as below:
+//
+//     {
+//       mask: "user.displayName,photo"
+//     }
+type wellKnownFieldMask = string;
+
+export type DisableIdentityProviderRequest = {
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type EnableIdentityProviderRequest = {
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+export type DeleteIdentityProviderRequest = {
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+// IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
+export interface IdentityProviderService {
+  // ListIdentityProviders 分页查询外部身份提供商列表。
+  ListIdentityProviders(
+    request: ListIdentityProvidersRequest,
+  ): Promise<ListIdentityProvidersResponse>;
+  // GetIdentityProvider 按规范资源名查询单个外部身份提供商详情。
+  GetIdentityProvider(
+    request: GetIdentityProviderRequest,
+  ): Promise<plateauidentityv1_IdentityProvider>;
+  // CreateIdentityProvider 创建外部身份提供商并加密持久化客户端密钥。
+  CreateIdentityProvider(
+    request: CreateIdentityProviderRequest,
+  ): Promise<plateauidentityv1_IdentityProvider>;
+  // UpdateIdentityProvider 更新外部身份提供商的可编辑配置与可选轮换密钥。
+  UpdateIdentityProvider(
+    request: UpdateIdentityProviderRequest,
+  ): Promise<plateauidentityv1_IdentityProvider>;
+  // DisableIdentityProvider 停用外部身份提供商并保留既有用户绑定。
+  DisableIdentityProvider(
+    request: DisableIdentityProviderRequest,
+  ): Promise<plateauidentityv1_IdentityProvider>;
+  // EnableIdentityProvider 重新启用已停用的外部身份提供商。
+  EnableIdentityProvider(
+    request: EnableIdentityProviderRequest,
+  ): Promise<plateauidentityv1_IdentityProvider>;
+  // DeleteIdentityProvider 永久删除外部身份提供商并级联清理关联的用户绑定。
+  DeleteIdentityProvider(
+    request: DeleteIdentityProviderRequest,
+  ): Promise<wellKnownEmpty>;
+}
+
+export function createIdentityProviderServiceClient(
+  transport: ClientTransport,
+): IdentityProviderService {
+  return {
+    ListIdentityProviders(request) {
+      const path = `v1/admin/identity-providers`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      if (request.includeTotal !== undefined && request.includeTotal !== null) {
+        queryParams.push(
+          `includeTotal=${encodeURIComponent(request.includeTotal.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListIdentityProvidersResponse>(uri, 'GET', body, {
+        service: 'IdentityProviderService',
+        method: 'ListIdentityProviders',
+      });
+    },
+    GetIdentityProvider(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'GET', body, {
+        service: 'IdentityProviderService',
+        method: 'GetIdentityProvider',
+      });
+    },
+    CreateIdentityProvider(request) {
+      if (request.identityProvider === undefined || request.identityProvider === null) {
+        throw new Error('missing required field request.identity_provider');
+      }
+      const path = `v1/admin/identity-providers`;
+      const body = JSON.stringify(request);
+      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
+        service: 'IdentityProviderService',
+        method: 'CreateIdentityProvider',
+      });
+    },
+    UpdateIdentityProvider(request) {
+      if (request.identityProvider?.name === undefined || request.identityProvider?.name === null || request.identityProvider?.name === '') {
+        throw new Error('missing required field request.identity_provider.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.identityProvider.name)}`;
+      const body = JSON.stringify(request?.identityProvider ?? {});
+      const queryParams: string[] = [];
+      if (request.updateMask !== undefined && request.updateMask !== null) {
+        queryParams.push(
+          `updateMask=${encodeURIComponent(request.updateMask.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<plateauidentityv1_IdentityProvider>(uri, 'PATCH', body, {
+        service: 'IdentityProviderService',
+        method: 'UpdateIdentityProvider',
+      });
+    },
+    DisableIdentityProvider(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:disable`;
+      const body = JSON.stringify(request);
+      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
+        service: 'IdentityProviderService',
+        method: 'DisableIdentityProvider',
+      });
+    },
+    EnableIdentityProvider(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:enable`;
+      const body = JSON.stringify(request);
+      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
+        service: 'IdentityProviderService',
+        method: 'EnableIdentityProvider',
+      });
+    },
+    DeleteIdentityProvider(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.etag !== undefined && request.etag !== null) {
+        queryParams.push(
+          `etag=${encodeURIComponent(request.etag.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<wellKnownEmpty>(uri, 'DELETE', body, {
+        service: 'IdentityProviderService',
+        method: 'DeleteIdentityProvider',
+      });
+    },
+  };
+}
+// An empty JSON object
+type wellKnownEmpty = Record<never, never>;
+
 // AdminClientErrorReason 定义 Admin OAuth 客户端管理编排的公开业务错误原因。
 export type AdminClientErrorReason =
   | 'ADMIN_CLIENT_ERROR_REASON_ALREADY_EXISTS'
@@ -443,6 +808,9 @@ export type ListOAuthClientsResponse = {
 
 // OAuthClient represents a registered OAuth 2.0 / OpenID Connect client application.
 export type plateauidentityv1_OAuthClient = {
+  //
+  // Behaviors: OPTIONAL, IMMUTABLE
+  actorType?: plateauidentityv1_ClientActorType;
   //
   // Behaviors: REQUIRED
   allowedGrantTypes?: string[];
@@ -494,6 +862,9 @@ export type plateauidentityv1_OAuthClient = {
   //
   // Behaviors: OUTPUT_ONLY
   status?: plateauidentityv1_ClientStatus;
+  //
+  // Behaviors: OPTIONAL, IMMUTABLE
+  subjectId?: string;
   //
   // Behaviors: REQUIRED
   tokenEndpointAuthMethod?: plateauidentityv1_TokenEndpointAuthMethod;
@@ -549,6 +920,11 @@ export type plateauidentityv1_OAuthClientSecret = {
   secretPrefix?: string;
 };
 
+// ClientActorType classifies the execution actor minted by client_credentials token exchanges.
+export type plateauidentityv1_ClientActorType =
+  | 'CLIENT_ACTOR_TYPE_SERVICE'
+  | 'CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT'
+  | 'CLIENT_ACTOR_TYPE_UNSPECIFIED';
 export type GetOAuthClientRequest = {
   //
   // Behaviors: REQUIRED
@@ -582,34 +958,6 @@ export type UpdateOAuthClientRequest = {
   // Behaviors: OPTIONAL
   updateMask?: wellKnownFieldMask;
 };
-
-// In JSON, a field mask is encoded as a single string where paths are
-// separated by a comma. Fields name in each path are converted
-// to/from lower-camel naming conventions.
-// As an example, consider the following message declarations:
-//
-//     message Profile {
-//       User user = 1;
-//       Photo photo = 2;
-//     }
-//     message User {
-//       string display_name = 1;
-//       string address = 2;
-//     }
-//
-// In proto a field mask for `Profile` may look as such:
-//
-//     mask {
-//       paths: "user.display_name"
-//       paths: "photo"
-//     }
-//
-// In JSON, the same mask is represented as below:
-//
-//     {
-//       mask: "user.displayName,photo"
-//     }
-type wellKnownFieldMask = string;
 
 export type DisableOAuthClientRequest = {
   //
@@ -859,343 +1207,6 @@ export function createOAuthClientServiceClient(
     },
   };
 }
-// An empty JSON object
-type wellKnownEmpty = Record<never, never>;
-
-// AdminIdentityProviderErrorReason 定义 Admin 外部身份提供商管理编排的公开业务错误原因。
-export type AdminIdentityProviderErrorReason =
-  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ALREADY_EXISTS'
-  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE'
-  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_ETAG_MISMATCH'
-  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_CONFIG'
-  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_INVALID_STATE'
-  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_NOT_FOUND'
-  | 'ADMIN_IDENTITY_PROVIDER_ERROR_REASON_UNSPECIFIED';
-export type ListIdentityProvidersRequest = {
-  // AIP-160 filter using snake_case paths: idp_id, template (unquoted IdentityProviderTemplate), status (unquoted IdentityProviderStatus), display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy (unquoted EmailLinkingPolicy), create_time, update_time. String fields accept "*" edge wildcards with = or !=.
-  //
-  // Behaviors: OPTIONAL
-  filter?: string;
-  // Populate total_size count in response when true.
-  //
-  // Behaviors: OPTIONAL
-  includeTotal?: boolean;
-  // Comma-separated snake_case sort terms (e.g. "create_time desc"): template, status, display_name, description, logo_uri, issuer, client_id, allow_auto_signup, email_linking_policy, create_time, update_time.
-  //
-  // Behaviors: OPTIONAL
-  orderBy?: string;
-  //
-  // Behaviors: OPTIONAL
-  pageSize?: number;
-  //
-  // Behaviors: OPTIONAL
-  pageToken?: string;
-};
-
-export type ListIdentityProvidersResponse = {
-  identityProviders?: plateauidentityv1_IdentityProvider[];
-  nextPageToken?: string;
-  totalSize?: string;
-};
-
-// IdentityProvider represents one configured external OIDC or OAuth 2.0 identity provider.
-export type plateauidentityv1_IdentityProvider = {
-  //
-  // Behaviors: OPTIONAL
-  allowAutoSignup?: boolean;
-  //
-  // Behaviors: OUTPUT_ONLY
-  callbackUrl?: string;
-  //
-  // Behaviors: REQUIRED
-  clientId?: string;
-  // Write-only upstream OAuth/OIDC client secret; encrypted at rest and never returned in responses.
-  //
-  // Behaviors: OPTIONAL, INPUT_ONLY
-  clientSecret?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  clientSecretPrefix?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  createTime?: wellKnownTimestamp;
-  //
-  // Behaviors: OPTIONAL
-  description?: string;
-  //
-  // Behaviors: REQUIRED
-  displayName?: string;
-  //
-  // Behaviors: OPTIONAL
-  emailLinkingPolicy?: plateauidentityv1_EmailLinkingPolicy;
-  //
-  // Behaviors: OUTPUT_ONLY
-  etag?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  hasClientSecret?: boolean;
-  //
-  // Behaviors: OUTPUT_ONLY
-  idpId?: string;
-  //
-  // Behaviors: OPTIONAL
-  issuer?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  linkedUserCount?: string;
-  //
-  // Behaviors: OPTIONAL
-  logoUri?: string;
-  //
-  // Behaviors: IDENTIFIER
-  name?: string;
-  //
-  // Behaviors: OPTIONAL
-  scopes?: string[];
-  //
-  // Behaviors: OUTPUT_ONLY
-  status?: plateauidentityv1_IdentityProviderStatus;
-  //
-  // Behaviors: REQUIRED, IMMUTABLE
-  template?: plateauidentityv1_IdentityProviderTemplate;
-  //
-  // Behaviors: OUTPUT_ONLY
-  updateTime?: wellKnownTimestamp;
-};
-
-// IdentityProviderTemplate selects the protocol and preset adapter for an external identity provider.
-export type plateauidentityv1_IdentityProviderTemplate =
-  | 'IDENTITY_PROVIDER_TEMPLATE_GENERIC_OIDC'
-  | 'IDENTITY_PROVIDER_TEMPLATE_GITHUB'
-  | 'IDENTITY_PROVIDER_TEMPLATE_GOOGLE'
-  | 'IDENTITY_PROVIDER_TEMPLATE_UNSPECIFIED';
-// IdentityProviderStatus describes the operational state of an external identity provider.
-export type plateauidentityv1_IdentityProviderStatus =
-  | 'IDENTITY_PROVIDER_STATUS_ACTIVE'
-  | 'IDENTITY_PROVIDER_STATUS_DISABLED'
-  | 'IDENTITY_PROVIDER_STATUS_UNSPECIFIED';
-// EmailLinkingPolicy controls how verified upstream emails matching an existing user are handled.
-export type plateauidentityv1_EmailLinkingPolicy =
-  | 'EMAIL_LINKING_POLICY_AUTO_LINK_VERIFIED_EMAIL'
-  | 'EMAIL_LINKING_POLICY_PROMPT_PASSWORD'
-  | 'EMAIL_LINKING_POLICY_UNSPECIFIED';
-export type GetIdentityProviderRequest = {
-  //
-  // Behaviors: REQUIRED
-  name?: string;
-};
-
-export type CreateIdentityProviderRequest = {
-  // Identity provider configuration; template, displayName, clientId, and clientSecret are required on creation.
-  //
-  // Behaviors: REQUIRED
-  identityProvider?: plateauidentityv1_IdentityProvider;
-  // Optional readable slug (1-63 lowercase alphanumeric or hyphen chars); auto-generated when omitted.
-  //
-  // Behaviors: OPTIONAL
-  identityProviderId?: string;
-};
-
-export type UpdateIdentityProviderRequest = {
-  // Target identity provider carrying name ("identityProviders/{identity_provider}"), current etag, and mutable fields (set clientSecret only when rotating secret).
-  //
-  // Behaviors: REQUIRED
-  identityProvider?: plateauidentityv1_IdentityProvider;
-  // Optional explicit field mask in lowerCamelCase (e.g. "displayName,allowAutoSignup,clientSecret"); omitted mask updates explicitly set mutable fields.
-  //
-  // Behaviors: OPTIONAL
-  updateMask?: wellKnownFieldMask;
-};
-
-export type DisableIdentityProviderRequest = {
-  //
-  // Behaviors: OPTIONAL
-  etag?: string;
-  //
-  // Behaviors: REQUIRED
-  name?: string;
-};
-
-export type EnableIdentityProviderRequest = {
-  //
-  // Behaviors: OPTIONAL
-  etag?: string;
-  //
-  // Behaviors: REQUIRED
-  name?: string;
-};
-
-export type DeleteIdentityProviderRequest = {
-  //
-  // Behaviors: OPTIONAL
-  etag?: string;
-  //
-  // Behaviors: REQUIRED
-  name?: string;
-};
-
-// IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
-export interface IdentityProviderService {
-  // ListIdentityProviders 分页查询外部身份提供商列表。
-  ListIdentityProviders(
-    request: ListIdentityProvidersRequest,
-  ): Promise<ListIdentityProvidersResponse>;
-  // GetIdentityProvider 按规范资源名查询单个外部身份提供商详情。
-  GetIdentityProvider(
-    request: GetIdentityProviderRequest,
-  ): Promise<plateauidentityv1_IdentityProvider>;
-  // CreateIdentityProvider 创建外部身份提供商并加密持久化客户端密钥。
-  CreateIdentityProvider(
-    request: CreateIdentityProviderRequest,
-  ): Promise<plateauidentityv1_IdentityProvider>;
-  // UpdateIdentityProvider 更新外部身份提供商的可编辑配置与可选轮换密钥。
-  UpdateIdentityProvider(
-    request: UpdateIdentityProviderRequest,
-  ): Promise<plateauidentityv1_IdentityProvider>;
-  // DisableIdentityProvider 停用外部身份提供商并保留既有用户绑定。
-  DisableIdentityProvider(
-    request: DisableIdentityProviderRequest,
-  ): Promise<plateauidentityv1_IdentityProvider>;
-  // EnableIdentityProvider 重新启用已停用的外部身份提供商。
-  EnableIdentityProvider(
-    request: EnableIdentityProviderRequest,
-  ): Promise<plateauidentityv1_IdentityProvider>;
-  // DeleteIdentityProvider 永久删除外部身份提供商并级联清理关联的用户绑定。
-  DeleteIdentityProvider(
-    request: DeleteIdentityProviderRequest,
-  ): Promise<wellKnownEmpty>;
-}
-
-export function createIdentityProviderServiceClient(
-  transport: ClientTransport,
-): IdentityProviderService {
-  return {
-    ListIdentityProviders(request) {
-      const path = `v1/admin/identity-providers`;
-      const body = null;
-      const queryParams: string[] = [];
-      if (request.pageSize !== undefined && request.pageSize !== null) {
-        queryParams.push(
-          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
-        );
-      }
-      if (request.pageToken !== undefined && request.pageToken !== null) {
-        queryParams.push(
-          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
-        );
-      }
-      if (request.filter !== undefined && request.filter !== null) {
-        queryParams.push(
-          `filter=${encodeURIComponent(request.filter.toString())}`,
-        );
-      }
-      if (request.orderBy !== undefined && request.orderBy !== null) {
-        queryParams.push(
-          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
-        );
-      }
-      if (request.includeTotal !== undefined && request.includeTotal !== null) {
-        queryParams.push(
-          `includeTotal=${encodeURIComponent(request.includeTotal.toString())}`,
-        );
-      }
-      let uri = path;
-      if (queryParams.length > 0) {
-        uri += `?${queryParams.join('&')}`;
-      }
-      return transport.unary<ListIdentityProvidersResponse>(uri, 'GET', body, {
-        service: 'IdentityProviderService',
-        method: 'ListIdentityProviders',
-      });
-    },
-    GetIdentityProvider(request) {
-      if (request.name === undefined || request.name === null || request.name === '') {
-        throw new Error('missing required field request.name');
-      }
-      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}`;
-      const body = null;
-      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'GET', body, {
-        service: 'IdentityProviderService',
-        method: 'GetIdentityProvider',
-      });
-    },
-    CreateIdentityProvider(request) {
-      if (request.identityProvider === undefined || request.identityProvider === null) {
-        throw new Error('missing required field request.identity_provider');
-      }
-      const path = `v1/admin/identity-providers`;
-      const body = JSON.stringify(request);
-      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
-        service: 'IdentityProviderService',
-        method: 'CreateIdentityProvider',
-      });
-    },
-    UpdateIdentityProvider(request) {
-      if (request.identityProvider?.name === undefined || request.identityProvider?.name === null || request.identityProvider?.name === '') {
-        throw new Error('missing required field request.identity_provider.name');
-      }
-      const path = `v1/admin/${encodeMultiSegmentPath(request.identityProvider.name)}`;
-      const body = JSON.stringify(request?.identityProvider ?? {});
-      const queryParams: string[] = [];
-      if (request.updateMask !== undefined && request.updateMask !== null) {
-        queryParams.push(
-          `updateMask=${encodeURIComponent(request.updateMask.toString())}`,
-        );
-      }
-      let uri = path;
-      if (queryParams.length > 0) {
-        uri += `?${queryParams.join('&')}`;
-      }
-      return transport.unary<plateauidentityv1_IdentityProvider>(uri, 'PATCH', body, {
-        service: 'IdentityProviderService',
-        method: 'UpdateIdentityProvider',
-      });
-    },
-    DisableIdentityProvider(request) {
-      if (request.name === undefined || request.name === null || request.name === '') {
-        throw new Error('missing required field request.name');
-      }
-      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:disable`;
-      const body = JSON.stringify(request);
-      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
-        service: 'IdentityProviderService',
-        method: 'DisableIdentityProvider',
-      });
-    },
-    EnableIdentityProvider(request) {
-      if (request.name === undefined || request.name === null || request.name === '') {
-        throw new Error('missing required field request.name');
-      }
-      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}:enable`;
-      const body = JSON.stringify(request);
-      return transport.unary<plateauidentityv1_IdentityProvider>(path, 'POST', body, {
-        service: 'IdentityProviderService',
-        method: 'EnableIdentityProvider',
-      });
-    },
-    DeleteIdentityProvider(request) {
-      if (request.name === undefined || request.name === null || request.name === '') {
-        throw new Error('missing required field request.name');
-      }
-      const path = `v1/admin/${encodeMultiSegmentPath(request.name)}`;
-      const body = null;
-      const queryParams: string[] = [];
-      if (request.etag !== undefined && request.etag !== null) {
-        queryParams.push(
-          `etag=${encodeURIComponent(request.etag.toString())}`,
-        );
-      }
-      let uri = path;
-      if (queryParams.length > 0) {
-        uri += `?${queryParams.join('&')}`;
-      }
-      return transport.unary<wellKnownEmpty>(uri, 'DELETE', body, {
-        service: 'IdentityProviderService',
-        method: 'DeleteIdentityProvider',
-      });
-    },
-  };
-}
 // AdminTenantErrorReason 定义 Admin 租户管理编排的公开业务错误原因。
 export type AdminTenantErrorReason =
   | 'ADMIN_TENANT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE'
@@ -1433,7 +1444,16 @@ export type ListOrganizationMembersResponse = {
 export type plateauresourcemanagerv1_OrganizationMember = {
   //
   // Behaviors: OUTPUT_ONLY
+  avatarUri?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  email?: string;
   //
   // Behaviors: IDENTIFIER
   name?: string;
@@ -1447,7 +1467,7 @@ export type plateauresourcemanagerv1_OrganizationMember = {
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
   //
-  // Behaviors: REQUIRED, IMMUTABLE
+  // Behaviors: OPTIONAL, IMMUTABLE
   userId?: string;
 };
 
@@ -1458,7 +1478,7 @@ export type plateauresourcemanagerv1_OrganizationRole =
   | 'ORGANIZATION_ROLE_OWNER'
   | 'ORGANIZATION_ROLE_UNSPECIFIED';
 export type ListProjectMembersRequest = {
-  // AIP-160 filter using snake_case paths: user_id, role (unquoted ProjectRole), create_time, update_time.
+  // AIP-160 filter using snake_case paths: actor_type (unquoted MemberActorType), actor_id, roles (containment `roles:PROJECT_ROLE_*`), create_time, update_time.
   //
   // Behaviors: OPTIONAL
   filter?: string;
@@ -1466,7 +1486,7 @@ export type ListProjectMembersRequest = {
   //
   // Behaviors: OPTIONAL
   includeTotal?: boolean;
-  // Comma-separated snake_case sort terms (e.g. "create_time asc"): user_id, role, create_time, update_time.
+  // Comma-separated snake_case sort terms (e.g. "create_time asc"): actor_type, actor_id, create_time, update_time.
   //
   // Behaviors: OPTIONAL
   orderBy?: string;
@@ -1487,11 +1507,26 @@ export type ListProjectMembersResponse = {
   totalSize?: string;
 };
 
-// ProjectMember represents a user's direct role within a project.
+// ProjectMember represents an actor's direct role bindings within a project.
 export type plateauresourcemanagerv1_ProjectMember = {
+  //
+  // Behaviors: REQUIRED, IMMUTABLE
+  actorId?: string;
+  //
+  // Behaviors: REQUIRED, IMMUTABLE
+  actorType?: plateauresourcemanagerv1_MemberActorType;
+  //
+  // Behaviors: OUTPUT_ONLY
+  avatarUri?: string;
   //
   // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  email?: string;
   //
   // Behaviors: IDENTIFIER
   name?: string;
@@ -1500,15 +1535,20 @@ export type plateauresourcemanagerv1_ProjectMember = {
   project?: string;
   //
   // Behaviors: REQUIRED
-  role?: plateauresourcemanagerv1_ProjectRole;
+  roles?: plateauresourcemanagerv1_ProjectRole[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  serviceAccountId?: string;
   //
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
-  //
-  // Behaviors: REQUIRED, IMMUTABLE
-  userId?: string;
 };
 
+// MemberActorType classifies the execution actor bound to a project membership.
+export type plateauresourcemanagerv1_MemberActorType =
+  | 'MEMBER_ACTOR_TYPE_HUMAN'
+  | 'MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT'
+  | 'MEMBER_ACTOR_TYPE_UNSPECIFIED';
 // ProjectRole defines predefined project-level roles.
 export type plateauresourcemanagerv1_ProjectRole =
   | 'PROJECT_ROLE_ADMIN'

@@ -5,15 +5,15 @@ import (
 	"fmt"
 	"time"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/project"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
-	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
-	entcrud "github.com/Servora-Kit/plateau/infra/entgo/crud"
-	entgomixin "github.com/Servora-Kit/plateau/infra/entgo/mixin"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/project"
+	corecrud "github.com/HoronLee/plateau/crud"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	entdriver "github.com/HoronLee/plateau/infra/entgo"
+	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
+	entgomixin "github.com/HoronLee/plateau/infra/entgo/mixin"
 )
 
 type projectRepo struct {
@@ -105,6 +105,23 @@ func (r *projectRepo) Create(ctx context.Context, orgID string, proj *resourcema
 func (r *projectRepo) HardDelete(ctx context.Context, projectID string) error {
 	skipCtx := entgomixin.SkipSoftDelete(ctx)
 	return translateEntError(r.ent.Project.DeleteOneID(projectID).Exec(skipCtx))
+}
+
+func (r *projectRepo) HasAnyInOrganization(ctx context.Context, orgID string, projectIDs []string, includeDeleted bool) (bool, error) {
+	if len(projectIDs) == 0 {
+		return false, nil
+	}
+	queryCtx := ctx
+	if includeDeleted {
+		queryCtx = entgomixin.SkipSoftDelete(ctx)
+	}
+	exists, err := r.ent.Project.Query().
+		Where(project.OrganizationIDEQ(orgID), project.IDIn(projectIDs...)).
+		Exist(queryCtx)
+	if err != nil {
+		return false, translateEntError(err)
+	}
+	return exists, nil
 }
 
 func (r *projectRepo) Get(ctx context.Context, projectID string, includeDeleted bool) (*resourcemanagerv1.Project, error) {

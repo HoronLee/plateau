@@ -3,7 +3,7 @@
 package identityv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	proto "google.golang.org/protobuf/proto"
 )
 
@@ -212,13 +212,13 @@ var _authzRules = map[string]*v1.AuthzRule{
 	},
 	"/plateau.identity.v1.UserService/GetUser": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "service_manage_users",
+		Action:       "service_read_users",
 		ResourceType: "platform",
 		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},
 	"/plateau.identity.v1.UserService/ListUsers": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "service_manage_users",
+		Action:       "service_read_users",
 		ResourceType: "platform",
 		Target:       &v1.AuthzRule_ResourceId{ResourceId: "default"},
 	},

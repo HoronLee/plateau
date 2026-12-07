@@ -2,8 +2,8 @@
 package server
 
 import (
-	"github.com/Servora-Kit/plateau/security/authn/jwt"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	"github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/registry"
 	"github.com/google/wire"
 )

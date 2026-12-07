@@ -217,9 +217,7 @@ async function fetchProviderDetail(resourceName: string) {
     syncFormFromProvider(provider);
     drawerApi.setState({
       showConfirmButton: canManageIdps.value,
-      title: canManageIdps.value
-        ? '身份提供商详情与配置'
-        : '身份提供商详情（只读）',
+      title: canManageIdps.value ? '身份提供商详情与配置' : '身份提供商详情',
     });
   } catch (error) {
     const resolved = resolveAdminApiError(error);
@@ -306,7 +304,7 @@ async function handleToggleProviderStatus() {
     syncFormFromProvider(updated);
     message.success(
       isDisabling
-        ? '身份提供商已停用，新登录入口已隐藏（既有用户绑定保持不变）'
+        ? '身份提供商已停用，新登录入口已隐藏，既有用户绑定保持不变'
         : '身份提供商已重新启用',
     );
     emit('updated', updated);
@@ -437,9 +435,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
       syncFormFromProvider(payload.initialProvider);
       drawerApi.setState({
         showConfirmButton: canManageIdps.value,
-        title: canManageIdps.value
-          ? '身份提供商详情与配置'
-          : '身份提供商详情（只读）',
+        title: canManageIdps.value ? '身份提供商详情与配置' : '身份提供商详情',
       });
     }
     if (!payload?.resourceName) {
@@ -489,7 +485,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
         <div class="mb-2 flex flex-wrap items-center justify-between gap-2">
           <div class="flex items-center gap-2">
             <span class="text-foreground text-sm font-semibold">
-              上游回调地址（Callback URL）
+              上游回调地址
             </span>
             <Tag v-if="highlightCallbackBanner" class="!m-0" color="success">
               新建完成 · 请配置到上游
@@ -511,8 +507,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
           :value="detailProvider.callbackUrl || '—'"
         />
         <p class="text-muted-foreground mt-1.5 mb-0 text-xs">
-          请将此只读回调地址完整添加到上游身份源控制台的允许重定向地址（Authorized
-          Redirect URI / Callback URL）中。
+          请将此只读回调地址完整添加到上游身份源控制台的允许重定向地址中。
         </p>
       </div>
 
@@ -607,12 +602,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
       <Divider class="!my-2" />
 
       <template v-if="!canEditProvider">
-        <Descriptions
-          bordered
-          :column="1"
-          size="small"
-          title="连接器协议配置（只读）"
-        >
+        <Descriptions bordered :column="1" size="small" title="连接器协议配置">
           <Descriptions.Item label="备注说明">
             {{ detailProvider.description || '—' }}
           </Descriptions.Item>
@@ -632,7 +622,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
           <Descriptions.Item label="已保存密钥">
             <code class="font-mono text-xs">{{ savedSecretSummary }}</code>
           </Descriptions.Item>
-          <Descriptions.Item label="权限范围（Scopes）">
+          <Descriptions.Item label="权限范围">
             <Space v-if="detailProvider.scopes?.length" wrap>
               <Tag
                 v-for="scope in detailProvider.scopes"
@@ -651,7 +641,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
         <div class="space-y-4">
           <div>
             <h4 class="text-foreground m-0 text-sm font-semibold">
-              编辑连接器配置（仅提交变更字段 FieldMask 与最新 ETag）
+              编辑连接器配置
             </h4>
             <p class="text-muted-foreground mt-0.5 mb-0 text-xs">
               提供商 ID
@@ -709,7 +699,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
 
           <div v-if="isGoogleTemplate" class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              OIDC 签发方地址（Issuer · 官方固定只读）
+              OIDC 签发方地址
             </label>
             <Input
               class="font-mono"
@@ -721,7 +711,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
 
           <div v-else-if="isGenericOidc" class="space-y-1.5">
             <label class="text-foreground block text-sm font-medium">
-              OIDC 签发方地址（Issuer） <span class="text-red-500">*</span>
+              OIDC 签发方地址 <span class="text-red-500">*</span>
             </label>
             <Input
               v-model:value="editForm.issuer"
@@ -761,7 +751,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
             <div class="flex flex-wrap items-center justify-between gap-2">
               <div class="space-y-0.5">
                 <div class="text-foreground text-sm font-medium">
-                  Client Secret（上游客户端密钥）
+                  Client Secret
                 </div>
                 <div
                   class="text-muted-foreground flex flex-wrap items-center gap-1 text-xs"
@@ -783,7 +773,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
                 autocomplete="new-password"
                 class="font-mono"
                 :maxlength="512"
-                placeholder="输入新的上游 Client Secret（保存后立即加密覆盖原密钥）"
+                placeholder="输入新的上游 Client Secret，保存后立即加密覆盖原密钥"
                 :status="errors.clientSecret ? 'error' : undefined"
                 @change="clearFieldError('clientSecret')"
               />
@@ -798,7 +788,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
 
           <div class="space-y-2">
             <label class="text-foreground block text-sm font-medium">
-              请求的权限范围（Scopes） <span class="text-red-500">*</span>
+              请求的权限范围 <span class="text-red-500">*</span>
             </label>
             <div class="grid grid-cols-1 gap-2 sm:grid-cols-2">
               <div
@@ -823,7 +813,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
               v-model:value="editForm.customScopesText"
               allow-clear
               class="font-mono text-xs"
-              placeholder="附加自定义 Scopes（选填，多个以空格或逗号分隔）"
+              placeholder="选填，附加自定义 Scopes，多个以空格或逗号分隔"
               @change="clearFieldError('scopes')"
             />
             <p v-if="errors.scopes" class="m-0 text-xs text-red-500">
@@ -836,7 +826,7 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
           >
             <div class="space-y-0.5">
               <div class="text-foreground text-sm font-medium">
-                允许首次登录自动注册（JIT Provisioning）
+                允许首次登录自动注册
               </div>
               <div class="text-muted-foreground text-xs">
                 控制新外部邮箱用户首次认证时是否自动创建活跃账号。
@@ -916,8 +906,8 @@ const [Drawer, drawerApi] = useVbenDrawer<IdentityProviderDetailDrawerPayload>({
                     永久删除身份提供商
                   </div>
                   <div class="text-muted-foreground">
-                    物理移除该身份提供商配置，并级联解绑当前全部已关联用户（共
-                    {{ linkedUsersCount }} 人），操作不可恢复。
+                    物理移除该身份提供商配置，并级联解绑当前全部
+                    {{ linkedUsersCount }} 位已关联用户，操作不可恢复。
                   </div>
                 </div>
                 <Button danger size="small" @click="handleRequestDelete">

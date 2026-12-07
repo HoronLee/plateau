@@ -49,6 +49,8 @@ func (OAuthClient) Fields() []ent.Field {
 			SchemaType(map[string]string{dialect.Postgres: "jsonb"}).
 			Annotations(entsql.Default("[]")),
 		field.Bool("trusted").Default(false),
+		field.String("actor_type").Default("service").Immutable(),
+		field.String("subject_id").Optional().Nillable().Immutable(),
 		field.String("etag").NotEmpty(),
 		field.Time("create_time").Default(time.Now).Immutable(),
 		field.Time("update_time").Default(time.Now).UpdateDefault(time.Now),
@@ -59,6 +61,7 @@ func (OAuthClient) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("source"),
 		index.Fields("status"),
+		index.Fields("actor_type"),
 		index.Fields("create_time"),
 	}
 }

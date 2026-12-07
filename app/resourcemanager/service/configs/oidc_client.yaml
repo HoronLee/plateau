@@ -1,0 +1,6 @@
+oidc_client:
+  issuer: "${IDENTITY_PUBLIC_ORIGIN:https://id.plateau.localhost}"
+  internal_url: "${IDENTITY_INTERNAL_ORIGIN:http://identity-service:20000}"
+  client_id: resourcemanager
+  client_secret: "${IDENTITY_RESOURCEMANAGER_CLIENT_SECRET:dev-rm-oidc-client-secret-32bytes}"
+  http_timeout: 5s

@@ -3,9 +3,10 @@ package data
 import (
 	"context"
 	"fmt"
+	"slices"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/biz"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
 	fgaclient "github.com/openfga/go-sdk/client"
 )
 
@@ -34,6 +35,9 @@ func NewAuthzRepo(data *Data) (biz.AuthzRepo, error) {
 }
 
 func (r *openFGAAuthzRepo) write(ctx context.Context, req fgaclient.ClientWriteRequest) error {
+	if len(req.Writes) == 0 && len(req.Deletes) == 0 {
+		return nil
+	}
 	opts := idempotentWriteOpts
 	if len(req.Writes)+len(req.Deletes) > 50 {
 		opts.Transaction = &fgaclient.TransactionOptions{
@@ -97,48 +101,75 @@ func (r *openFGAAuthzRepo) SetOrganizationRole(ctx context.Context, orgID, userI
 	if err != nil {
 		return err
 	}
-	return r.replaceRole(ctx, "user:"+userID, biz.OrganizationResourceType+":"+orgID, want, allOrgRoles)
+	return r.replaceRoles(ctx, "user:"+userID, biz.OrganizationResourceType+":"+orgID, []string{want}, allOrgRoles)
 }
 
 func (r *openFGAAuthzRepo) RemoveOrganizationRoles(ctx context.Context, orgID, userID string, projectIDs []string) error {
 	subject := "user:" + userID
 	deletes := make([]fgaclient.ClientTupleKeyWithoutCondition, 0, len(allOrgRoles)+len(projectIDs)*len(allProjectRoles))
-	deletes = appendRoleDeletes(deletes, subject, biz.OrganizationResourceType+":"+orgID, "", allOrgRoles)
+	deletes = appendRoleDeletes(deletes, subject, biz.OrganizationResourceType+":"+orgID, nil, allOrgRoles)
 	for _, projectID := range projectIDs {
-		deletes = appendRoleDeletes(deletes, subject, biz.ProjectResourceType+":"+projectID, "", allProjectRoles)
+		deletes = appendRoleDeletes(deletes, subject, biz.ProjectResourceType+":"+projectID, nil, allProjectRoles)
 	}
 	return r.write(ctx, fgaclient.ClientWriteRequest{Deletes: deletes})
 }
 
-func (r *openFGAAuthzRepo) SetProjectRole(ctx context.Context, projectID, userID string, role resourcemanagerv1.ProjectRole) error {
-	want, err := biz.ProjectRoleToStorage(role)
+func (r *openFGAAuthzRepo) SetProjectRoles(
+	ctx context.Context,
+	projectID string,
+	actorType resourcemanagerv1.MemberActorType,
+	actorID string,
+	roles []resourcemanagerv1.ProjectRole,
+) error {
+	subject, err := biz.MemberOpenFGASubject(actorType, actorID)
 	if err != nil {
 		return err
 	}
-	return r.replaceRole(ctx, "user:"+userID, biz.ProjectResourceType+":"+projectID, want, allProjectRoles)
+	want, err := biz.ProjectRolesToStorage(roles)
+	if err != nil {
+		return err
+	}
+	return r.replaceRoles(ctx, subject, biz.ProjectResourceType+":"+projectID, want, allProjectRoles)
 }
 
-func (r *openFGAAuthzRepo) RemoveProjectRoles(ctx context.Context, projectID, userID string) error {
-	deletes := appendRoleDeletes(nil, "user:"+userID, biz.ProjectResourceType+":"+projectID, "", allProjectRoles)
+func (r *openFGAAuthzRepo) RemoveProjectRoles(
+	ctx context.Context,
+	actorType resourcemanagerv1.MemberActorType,
+	actorID string,
+	projectIDs ...string,
+) error {
+	if len(projectIDs) == 0 {
+		return nil
+	}
+	subject, err := biz.MemberOpenFGASubject(actorType, actorID)
+	if err != nil {
+		return err
+	}
+	deletes := make([]fgaclient.ClientTupleKeyWithoutCondition, 0, len(projectIDs)*len(allProjectRoles))
+	for _, projectID := range projectIDs {
+		deletes = appendRoleDeletes(deletes, subject, biz.ProjectResourceType+":"+projectID, nil, allProjectRoles)
+	}
 	return r.write(ctx, fgaclient.ClientWriteRequest{Deletes: deletes})
 }
 
-func (r *openFGAAuthzRepo) replaceRole(ctx context.Context, subject, object, want string, candidates []string) error {
+func (r *openFGAAuthzRepo) replaceRoles(ctx context.Context, subject, object string, want, candidates []string) error {
+	writes := make([]fgaclient.ClientTupleKey, len(want))
+	for i, rel := range want {
+		writes[i] = fgaclient.ClientTupleKey{User: subject, Relation: rel, Object: object}
+	}
 	return r.write(ctx, fgaclient.ClientWriteRequest{
-		Writes: []fgaclient.ClientTupleKey{
-			{User: subject, Relation: want, Object: object},
-		},
+		Writes:  writes,
 		Deletes: appendRoleDeletes(nil, subject, object, want, candidates),
 	})
 }
 
 func appendRoleDeletes(
 	dst []fgaclient.ClientTupleKeyWithoutCondition,
-	subject, object, exclude string,
-	candidates []string,
+	subject, object string,
+	excludes, candidates []string,
 ) []fgaclient.ClientTupleKeyWithoutCondition {
 	for _, rel := range candidates {
-		if rel != exclude {
+		if !slices.Contains(excludes, rel) {
 			dst = append(dst, fgaclient.ClientTupleKeyWithoutCondition{
 				User:     subject,
 				Relation: rel,

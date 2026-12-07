@@ -13,7 +13,7 @@ import (
 	"slices"
 	"strings"
 
-	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
+	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"google.golang.org/protobuf/proto"
 )

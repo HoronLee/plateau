@@ -7,15 +7,15 @@ import (
 	"testing"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/authflow"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthconsent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authflow"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthaccesstoken"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthconsent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -215,6 +215,48 @@ func TestOAuthClientRepositoryCRUDListFilterAndSecretLifecycle(t *testing.T) {
 	}
 	if err := repo.DeleteSecret(ctx, "partner-web", "sec-exp-a", baseTime.Add(10*time.Minute)); !errors.Is(err, biz.ErrLastActiveSecret) {
 		t.Fatalf("DeleteSecret(final secret) = %v, want ErrLastActiveSecret", err)
+	}
+
+	// ServiceAccount client: 0 initial secrets, actor_type filter, 0-secret update, and deleting last secret down to 0.
+	const saID = "01912345-6789-7abc-8def-000000000999"
+	createdSA, err := repo.Create(ctx, &identityv1.OAuthClient{
+		ClientId:                "sa_" + saID,
+		DisplayName:             new("Postgres SA"),
+		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
+		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
+		AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
+		Audiences:               []string{"https://api.plateau.localhost"},
+		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
+		SubjectId:               new(saID),
+	}, nil, "", baseTime.Add(11*time.Minute))
+	if err != nil || createdSA.GetActorType() != identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT || createdSA.GetSubjectId() != saID || len(createdSA.GetSecrets()) != 0 {
+		t.Fatalf("Create(SA) = (%+v, %v)", createdSA, err)
+	}
+	qSAFilter, err := plan.PrepareList(corecrud.ListInput{
+		Collection: "oauthClients",
+		Filter:     "actor_type = CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT",
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	resSAFilter, err := repo.List(ctx, qSAFilter)
+	if err != nil || len(resSAFilter.Items()) != 1 || resSAFilter.Items()[0].GetClientId() != "sa_"+saID {
+		t.Fatalf("List(SA filter) = (%+v, %v)", resSAFilter.Items(), err)
+	}
+	updatedSA, err := repo.Update(ctx, "sa_"+saID, &identityv1.OAuthClient{
+		DisplayName: new("Postgres SA v2"),
+	}, &fieldmaskpb.FieldMask{Paths: []string{identityv1.OAuthClientFields.DisplayName.String()}}, createdSA.GetEtag(), baseTime.Add(12*time.Minute))
+	if err != nil || updatedSA.GetDisplayName() != "Postgres SA v2" {
+		t.Fatalf("Update(SA 0 secrets) = (%+v, %v)", updatedSA, err)
+	}
+	_, saPref, saHash, _ := biz.NewClientSecret()
+	if _, err := repo.CreateSecret(ctx, "sa_"+saID, &identityv1.OAuthClientSecret{
+		SecretId: "sa-pg-sec-1", Name: "Key 1", SecretPrefix: saPref,
+	}, saHash, baseTime.Add(13*time.Minute)); err != nil {
+		t.Fatalf("CreateSecret(SA): %v", err)
+	}
+	if err := repo.DeleteSecret(ctx, "sa_"+saID, "sa-pg-sec-1", baseTime.Add(14*time.Minute)); err != nil {
+		t.Fatalf("DeleteSecret(SA down to 0): %v", err)
 	}
 }
 

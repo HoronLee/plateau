@@ -2,7 +2,7 @@
 import type { Category, Tag } from '@plateau/api/plateau/blog/v1'
 import { CategoryFields, CategoryUpdateFields } from '@plateau/api/plateau/blog/v1/category.crud'
 import { TagFields, TagUpdateFields } from '@plateau/api/plateau/blog/v1/tag.crud'
-import { buildOrderBy, buildUpdatePatch } from '@servora/plateau-utils/crud'
+import { buildOrderBy, buildUpdatePatch } from '@horonlee/plateau-utils/crud'
 import { resolveBlogApiError } from '~/utils/errors'
 
 definePageMeta({

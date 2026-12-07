@@ -4,7 +4,7 @@ package plateau.security.mcp.v1;
 
 import "google/protobuf/descriptor.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1;mcppb";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1;mcppb";
 
 // McpMode defines whether an unary RPC method is exposed as an MCP tool.
 enum McpMode {

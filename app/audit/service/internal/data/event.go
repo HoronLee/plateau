@@ -7,10 +7,10 @@ import (
 	"strings"
 	"time"
 
-	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
-	"github.com/Servora-Kit/plateau/app/audit/service/internal/biz"
-	"github.com/Servora-Kit/plateau/app/audit/service/internal/data/schema"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
+	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
+	"github.com/HoronLee/plateau/app/audit/service/internal/biz"
+	"github.com/HoronLee/plateau/app/audit/service/internal/data/schema"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
 )
 
 const selectEventColumns = `event_id, event_type, category, occurred_at, ingested_at,

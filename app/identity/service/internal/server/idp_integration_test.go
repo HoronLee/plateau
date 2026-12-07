@@ -18,8 +18,8 @@ import (
 	"testing"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/idp"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/idp"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	fgaclient "github.com/openfga/go-sdk/client"
 	"github.com/zitadel/oidc/v3/pkg/oidc"

@@ -9,7 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/tag"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/tag"
 )
 
 // Tag is the model entity for the Tag schema.

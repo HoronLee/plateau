@@ -23,12 +23,15 @@ patches:
         APP_ENV: "prod"
         IDENTITY_PUBLIC_ORIGIN: "https://id.example.com"
         ADMIN_PUBLIC_ORIGIN: "https://admin.example.com"
+        CONSOLE_PUBLIC_ORIGIN: "https://console.example.com"
         BLOG_PUBLIC_ORIGIN: "https://blog.example.com"
-        RESOURCEMANAGER_PUBLIC_ORIGIN: "https://rm.example.com"
-        RESOURCEMANAGER_AUDIENCE: "https://rm.example.com"
+        CLOUD_API_PUBLIC_ORIGIN: "https://api.example.com"
+        CLOUD_API_AUDIENCE: "https://api.example.com"
         ADMIN_MCP_RESOURCE_URI: "https://admin.example.com/mcp"
         ADMIN_OIDC_REDIRECT_URI: "https://admin.example.com/oauth2/callback"
         ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI: "https://admin.example.com/"
+        CONSOLE_OIDC_REDIRECT_URI: "https://console.example.com/oauth2/callback"
+        CONSOLE_OIDC_POST_LOGOUT_REDIRECT_URI: "https://console.example.com/"
         BLOG_OIDC_REDIRECT_URI: "https://blog.example.com/v1/blog/auth/callback"
         BLOG_S3_PUBLIC_ENDPOINT: "https://s3.example.com"
         IDENTITY_BOOTSTRAP_USER_EMAIL: "admin@example.com"
@@ -58,11 +61,20 @@ patches:
       group: gateway.networking.k8s.io
       version: v1
       kind: HTTPRoute
-      name: rm-(api|docs)-route
+      name: console-app-route
     patch: |-
       - op: replace
         path: /spec/hostnames/0
-        value: rm.example.com
+        value: console.example.com
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: cloud-api(-docs)?-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: api.example.com
   - target:
       group: gateway.networking.k8s.io
       version: v1
@@ -106,11 +118,35 @@ patches:
       group: gateway.envoyproxy.io
       version: v1alpha1
       kind: SecurityPolicy
-      name: rm-jwt-policy
+      name: console-oidc-policy
+    patch: |-
+      - op: replace
+        path: /spec/oidc/provider/issuer
+        value: https://id.example.com
+      - op: replace
+        path: /spec/oidc/provider/authorizationEndpoint
+        value: https://id.example.com/authorize
+      - op: replace
+        path: /spec/oidc/provider/endSessionEndpoint
+        value: https://id.example.com/end_session
+      - op: replace
+        path: /spec/oidc/redirectURL
+        value: https://console.example.com/oauth2/callback
+      - op: replace
+        path: /spec/oidc/resources/0
+        value: https://api.example.com
+      - op: replace
+        path: /spec/oidc/postLogoutRedirect/uri
+        value: https://console.example.com/
+  - target:
+      group: gateway.envoyproxy.io
+      version: v1alpha1
+      kind: SecurityPolicy
+      name: cloud-api-jwt-policy
     patch: |-
       - op: replace
         path: /spec/jwt/providers/0/issuer
         value: https://id.example.com
       - op: replace
         path: /spec/jwt/providers/0/audiences/0
-        value: https://rm.example.com
+        value: https://api.example.com

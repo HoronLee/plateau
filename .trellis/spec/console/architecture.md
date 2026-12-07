@@ -1,0 +1,5 @@
+# 云控制台定位与网关同源架构
+
+- `app/console/web`（包名 `@plateau/console-web`，固定端口段 `20040–20049`，Web `:20042`）是面向租户（`human` 登录用户）的统一云平台前端壳层，不设独立 `console.service` BFF：数据所有权、关系鉴权与状态机完全归属各下游云产品微服务（初版消费 `ResourceManager` 与同源 `Identity` `/userinfo`）。
+- 浏览器会话统一由 Envoy Gateway `console-oidc-policy`（挂载于单一 `console-app-route`，`https://console.plateau.localhost`，显式携带 RFC 8707 `resources: ["https://api.plateau.localhost"]`）托管 OIDC 授权码登录、Cookie 加密存储、刷新令牌自动续期、`/oauth2/logout` 登出与 `Sec-Fetch-Dest: empty` XHR `401` 拦截，并向后方微服务自动注入受众为 `CLOUD_API_AUDIENCE` 的 Bearer Access Token；后续新增云产品（如 PCR、PCS、PCE、PCN、PKE）仅需在 `console-app-route` 追加 `/v1/<service>` 前缀转发规则并在前端 `src/modules/registry.ts` 注册导航模块，无需改动登录与壳层框架。
+- 视觉规范单一事实来源为 [`app/console/web/DESIGN.md`](../../../app/console/web/DESIGN.md)（**Geist Precision** 工程克制风格：亮暗双色 1px 清晰线框、`Geist Sans` `tabular-nums` + `Geist Mono`、工程蓝强调色 `#005FCC` / `#52A8FF`、可随时无损替换的 `<ConsoleBrandMark />` 独立标识组件），由 `@google/design.md` 校验（`design.md lint DESIGN.md`）并导出 `src/styles/design-tokens.css`。

@@ -323,7 +323,7 @@ const file_plateau_crud_v1_page_token_proto_rawDesc = "" +
 	"null_value\x18\t \x01(\x0e2\x1a.google.protobuf.NullValueH\x00R\tnullValue\x128\n" +
 	"\x18timestamp_offset_seconds\x18\n" +
 	" \x01(\x11R\x16timestampOffsetSecondsB\a\n" +
-	"\x05valueBBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1;crudpbb\x06proto3"
+	"\x05valueB?Z=github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1;crudpbb\x06proto3"
 
 var (
 	file_plateau_crud_v1_page_token_proto_rawDescOnce sync.Once

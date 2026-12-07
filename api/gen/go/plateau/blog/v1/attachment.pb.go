@@ -8,9 +8,9 @@ package blogv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -835,7 +835,7 @@ const file_plateau_blog_v1_attachment_proto_rawDesc = "" +
 	"\x18CompleteAttachmentUpload\x120.plateau.blog.v1.CompleteAttachmentUploadRequest\x1a\x1b.plateau.blog.v1.Attachment\"?\xdaA\x04name\x82\xd3\xe4\x93\x022:\x01*\"-/v1/blog/studio/{name=attachments/*}:complete\x12\x8e\x01\n" +
 	"\rGetAttachment\x12%.plateau.blog.v1.GetAttachmentRequest\x1a\x1b.plateau.blog.v1.Attachment\"9\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02&\x12$/v1/blog/studio/{name=attachments/*}\x12\xb6\x01\n" +
 	"\x0fListAttachments\x12'.plateau.blog.v1.ListAttachmentsRequest\x1a(.plateau.blog.v1.ListAttachmentsResponse\"P\xdaA$page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x1d\x12\x1b/v1/blog/studio/attachments\x12\x89\x01\n" +
-	"\x10DeleteAttachment\x12(.plateau.blog.v1.DeleteAttachmentRequest\x1a\x16.google.protobuf.Empty\"3\xdaA\x04name\x82\xd3\xe4\x93\x02&*$/v1/blog/studio/{name=attachments/*}\x1a+\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x19\b\x02\x12\x06author\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
+	"\x10DeleteAttachment\x12(.plateau.blog.v1.DeleteAttachmentRequest\x1a\x16.google.protobuf.Empty\"3\xdaA\x04name\x82\xd3\xe4\x93\x02&*$/v1/blog/studio/{name=attachments/*}\x1a+\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x19\b\x02\x12\x06author\x1a\x04blog\"\adefault\xea\xc7\x18\x02\b\x02B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
 
 var (
 	file_plateau_blog_v1_attachment_proto_rawDescOnce sync.Once

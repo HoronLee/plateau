@@ -21,7 +21,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@servora/plateau-utils": "workspace:*",
+    "@horonlee/plateau-utils": "workspace:*",
     "@servora/proto-utils": "^0.2.0"
   },
   "devDependencies": {

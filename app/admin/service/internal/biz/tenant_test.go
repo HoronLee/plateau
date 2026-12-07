@@ -6,7 +6,7 @@ import (
 	"strings"
 	"testing"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 )
 
 type fakeTenantRepo struct {

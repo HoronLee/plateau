@@ -11,7 +11,7 @@ ARG VERSION=dev
 ARG REVISION=unknown
 
 LABEL org.opencontainers.image.title="plateau-openfga-setup" \
-      org.opencontainers.image.source="https://github.com/Servora-Kit/plateau" \
+      org.opencontainers.image.source="https://github.com/HoronLee/plateau" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 

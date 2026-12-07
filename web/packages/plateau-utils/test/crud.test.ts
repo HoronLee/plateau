@@ -26,7 +26,7 @@ import {
   ResourceNameError,
   rawFilterValue,
   resetCursorPagination,
-} from "@servora/plateau-utils/crud";
+} from "@horonlee/plateau-utils/crud";
 import { UserName, UserResourceType } from "./fixtures/example.crud.ts";
 
 interface ResourceNameVectors {

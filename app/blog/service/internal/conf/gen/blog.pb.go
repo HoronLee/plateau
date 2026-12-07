@@ -76,7 +76,7 @@ const file_blog_proto_rawDesc = "" +
 	"\x04Blog\x12>\n" +
 	"\x10max_upload_bytes\x18\x01 \x01(\x03B\x0f\x8a\xce\x18\v\n" +
 	"\t209715200H\x00R\x0emaxUploadBytes\x88\x01\x01:\x04\x80\xce\x18\x01B\x13\n" +
-	"\x11_max_upload_bytesBHZFgithub.com/Servora-Kit/plateau/app/blog/service/internal/conf/gen;confb\x06proto3"
+	"\x11_max_upload_bytesBEZCgithub.com/HoronLee/plateau/app/blog/service/internal/conf/gen;confb\x06proto3"
 
 var (
 	file_blog_proto_rawDescOnce sync.Once

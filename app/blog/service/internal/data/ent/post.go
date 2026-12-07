@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/post"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/post"
 )
 
 // Post is the model entity for the Post schema.

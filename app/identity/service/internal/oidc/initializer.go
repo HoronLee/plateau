@@ -7,13 +7,13 @@ import (
 	"strings"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	identityconf "github.com/Servora-Kit/plateau/app/identity/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclient"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/predicate"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
 	"github.com/go-jose/go-jose/v4"
 )
 
@@ -114,6 +114,10 @@ func (initializer *OIDCInitializer) reconcileClient(
 	if err != nil {
 		return err
 	}
+	actorType, err := biz.ClientActorTypeToStorage(normalized.GetActorType())
+	if err != nil {
+		return err
+	}
 
 	tx, err := initializer.storage.client.Tx(ctx)
 	if err != nil {
@@ -129,7 +133,7 @@ func (initializer *OIDCInitializer) reconcileClient(
 		return fmt.Errorf("static OIDC client %q conflicts with existing %s OAuth client", clientID, existing.Source)
 	}
 
-	if existing != nil && existing.ApplicationType != appType {
+	if existing != nil && (existing.ApplicationType != appType || existing.ActorType != actorType || existing.SubjectID != nil) {
 		if err := tx.Rollback(); err != nil {
 			return fmt.Errorf("rollback before static OAuth client %q type replacement: %w", clientID, err)
 		}
@@ -165,13 +169,15 @@ func (initializer *OIDCInitializer) reconcileClient(
 			SetAllowedScopes(normalized.GetAllowedScopes()).
 			SetAudiences(normalized.GetAudiences()).
 			SetTrusted(normalized.GetTrusted()).
+			SetActorType(actorType).
+			SetNillableSubjectID(normalized.SubjectId).
 			SetEtag(etag).
 			SetCreateTime(now).
 			SetUpdateTime(now).
 			Save(ctx); err != nil {
 			return fmt.Errorf("seed OAuth client %q: %w", clientID, err)
 		}
-	} else if !staticClientMatches(existing, normalized, appType, authMethod) {
+	} else if !staticClientMatches(existing, normalized, appType, authMethod, actorType) {
 		etag, err := biz.NewID()
 		if err != nil {
 			return err
@@ -276,7 +282,7 @@ func reconcileStaticClientSecret(
 func staticClientMatches(
 	existing *ent.OAuthClient,
 	normalized *identityv1.OAuthClient,
-	appType, authMethod string,
+	appType, authMethod, actorType string,
 ) bool {
 	existingDesc := ""
 	if existing.Description != nil {
@@ -294,6 +300,8 @@ func staticClientMatches(
 		existingLogo == normalized.GetLogoUri() &&
 		existing.ApplicationType == appType &&
 		existing.TokenEndpointAuthMethod == authMethod &&
+		existing.ActorType == actorType &&
+		existing.SubjectID == nil &&
 		slices.Equal(existing.RedirectUris, normalized.GetRedirectUris()) &&
 		slices.Equal(existing.PostLogoutRedirectUris, normalized.GetPostLogoutRedirectUris()) &&
 		slices.Equal(existing.AllowedGrantTypes, normalized.GetAllowedGrantTypes()) &&

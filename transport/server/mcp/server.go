@@ -13,8 +13,8 @@ import (
 	"sync"
 	"time"
 
-	security "github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/authn/jwt"
+	security "github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/authn/jwt"
 	servoratransport "github.com/Servora-Kit/servora/transport"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/modelcontextprotocol/go-sdk/auth"

@@ -3,8 +3,8 @@ package data
 import (
 	"context"
 
-	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
+	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
+	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 )
 
 const auditServiceName = "audit.service"

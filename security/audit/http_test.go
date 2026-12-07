@@ -11,7 +11,7 @@ import (
 	"sync"
 	"testing"
 
-	security "github.com/Servora-Kit/plateau/security"
+	security "github.com/HoronLee/plateau/security"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	kratos "github.com/go-kratos/kratos/v3"
 )

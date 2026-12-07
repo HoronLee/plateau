@@ -239,7 +239,7 @@ const file_plateau_infra_mail_v1_config_proto_rawDesc = "" +
 	"\x05_port\"8\n" +
 	"\bMailFrom\x12\x18\n" +
 	"\aaddress\x18\x01 \x01(\tR\aaddress\x12\x12\n" +
-	"\x04name\x18\x02 \x01(\tR\x04nameBHZFgithub.com/Servora-Kit/plateau/api/gen/go/plateau/infra/mail/v1;mailpbb\x06proto3"
+	"\x04name\x18\x02 \x01(\tR\x04nameBEZCgithub.com/HoronLee/plateau/api/gen/go/plateau/infra/mail/v1;mailpbb\x06proto3"
 
 var (
 	file_plateau_infra_mail_v1_config_proto_rawDescOnce sync.Once

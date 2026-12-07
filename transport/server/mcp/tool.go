@@ -9,8 +9,8 @@ import (
 	"net/http"
 	"strings"
 
-	mcppb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
-	security "github.com/Servora-Kit/plateau/security"
+	mcppb "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
+	security "github.com/HoronLee/plateau/security"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"

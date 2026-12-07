@@ -110,7 +110,7 @@ const file_audit_proto_rawDesc = "" +
 	"\x03180H\x02R\rretentionDays\x88\x01\x01:\x04\x80\xce\x18\x01B\b\n" +
 	"\x06_topicB\r\n" +
 	"\v_batch_sizeB\x11\n" +
-	"\x0f_retention_daysBIZGgithub.com/Servora-Kit/plateau/app/audit/service/internal/conf/gen;confb\x06proto3"
+	"\x0f_retention_daysBFZDgithub.com/HoronLee/plateau/app/audit/service/internal/conf/gen;confb\x06proto3"
 
 var (
 	file_audit_proto_rawDescOnce sync.Once

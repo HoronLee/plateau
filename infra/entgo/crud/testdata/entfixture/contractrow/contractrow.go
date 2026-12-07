@@ -6,7 +6,7 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 )
 
 const (

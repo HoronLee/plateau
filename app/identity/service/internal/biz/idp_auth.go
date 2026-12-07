@@ -7,8 +7,8 @@ import (
 	"strings"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	"github.com/Servora-Kit/plateau/security/password"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	"github.com/HoronLee/plateau/security/password"
 )
 
 // ExternalIdentity carries verified upstream user attributes returned during an OIDC or OAuth 2.0 callback.

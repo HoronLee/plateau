@@ -9,8 +9,8 @@ import (
 	"strings"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	corecrud "github.com/Servora-Kit/plateau/crud"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	corecrud "github.com/HoronLee/plateau/crud"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"

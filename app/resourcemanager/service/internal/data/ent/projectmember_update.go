@@ -10,9 +10,10 @@ import (
 
 	"entgo.io/ent/dialect/sql"
 	"entgo.io/ent/dialect/sql/sqlgraph"
+	"entgo.io/ent/dialect/sql/sqljson"
 	"entgo.io/ent/schema/field"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/predicate"
-	"github.com/Servora-Kit/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/predicate"
+	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
 )
 
 // ProjectMemberUpdate is the builder for updating ProjectMember entities.
@@ -29,17 +30,15 @@ func (_u *ProjectMemberUpdate) Where(ps ...predicate.ProjectMember) *ProjectMemb
 	return _u
 }
 
-// SetRole sets the "role" field.
-func (_u *ProjectMemberUpdate) SetRole(v string) *ProjectMemberUpdate {
-	_u.mutation.SetRole(v)
+// SetRoles sets the "roles" field.
+func (_u *ProjectMemberUpdate) SetRoles(v []string) *ProjectMemberUpdate {
+	_u.mutation.SetRoles(v)
 	return _u
 }
 
-// SetNillableRole sets the "role" field if the given value is not nil.
-func (_u *ProjectMemberUpdate) SetNillableRole(v *string) *ProjectMemberUpdate {
-	if v != nil {
-		_u.SetRole(*v)
-	}
+// AppendRoles appends value to the "roles" field.
+func (_u *ProjectMemberUpdate) AppendRoles(v []string) *ProjectMemberUpdate {
+	_u.mutation.AppendRoles(v)
 	return _u
 }
 
@@ -90,16 +89,6 @@ func (_u *ProjectMemberUpdate) defaults() {
 	}
 }
 
-// check runs all checks and user-defined validators on the builder.
-func (_u *ProjectMemberUpdate) check() error {
-	if v, ok := _u.mutation.Role(); ok {
-		if err := projectmember.RoleValidator(v); err != nil {
-			return &ValidationError{Name: "role", err: fmt.Errorf(`ent: validator failed for field "ProjectMember.role": %w`, err)}
-		}
-	}
-	return nil
-}
-
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ProjectMemberUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ProjectMemberUpdate {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -107,9 +96,6 @@ func (_u *ProjectMemberUpdate) Modify(modifiers ...func(u *sql.UpdateBuilder)) *
 }
 
 func (_u *ProjectMemberUpdate) sqlSave(ctx context.Context) (_node int, err error) {
-	if err := _u.check(); err != nil {
-		return _node, err
-	}
 	_spec := sqlgraph.NewUpdateSpec(projectmember.Table, projectmember.Columns, sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeString))
 	if ps := _u.mutation.predicates; len(ps) > 0 {
 		_spec.Predicate = func(selector *sql.Selector) {
@@ -118,8 +104,13 @@ func (_u *ProjectMemberUpdate) sqlSave(ctx context.Context) (_node int, err erro
 			}
 		}
 	}
-	if value, ok := _u.mutation.Role(); ok {
-		_spec.SetField(projectmember.FieldRole, field.TypeString, value)
+	if value, ok := _u.mutation.Roles(); ok {
+		_spec.SetField(projectmember.FieldRoles, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRoles(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, projectmember.FieldRoles, value)
+		})
 	}
 	if value, ok := _u.mutation.UpdateTime(); ok {
 		_spec.SetField(projectmember.FieldUpdateTime, field.TypeTime, value)
@@ -146,17 +137,15 @@ type ProjectMemberUpdateOne struct {
 	modifiers []func(*sql.UpdateBuilder)
 }
 
-// SetRole sets the "role" field.
-func (_u *ProjectMemberUpdateOne) SetRole(v string) *ProjectMemberUpdateOne {
-	_u.mutation.SetRole(v)
+// SetRoles sets the "roles" field.
+func (_u *ProjectMemberUpdateOne) SetRoles(v []string) *ProjectMemberUpdateOne {
+	_u.mutation.SetRoles(v)
 	return _u
 }
 
-// SetNillableRole sets the "role" field if the given value is not nil.
-func (_u *ProjectMemberUpdateOne) SetNillableRole(v *string) *ProjectMemberUpdateOne {
-	if v != nil {
-		_u.SetRole(*v)
-	}
+// AppendRoles appends value to the "roles" field.
+func (_u *ProjectMemberUpdateOne) AppendRoles(v []string) *ProjectMemberUpdateOne {
+	_u.mutation.AppendRoles(v)
 	return _u
 }
 
@@ -220,16 +209,6 @@ func (_u *ProjectMemberUpdateOne) defaults() {
 	}
 }
 
-// check runs all checks and user-defined validators on the builder.
-func (_u *ProjectMemberUpdateOne) check() error {
-	if v, ok := _u.mutation.Role(); ok {
-		if err := projectmember.RoleValidator(v); err != nil {
-			return &ValidationError{Name: "role", err: fmt.Errorf(`ent: validator failed for field "ProjectMember.role": %w`, err)}
-		}
-	}
-	return nil
-}
-
 // Modify adds a statement modifier for attaching custom logic to the UPDATE statement.
 func (_u *ProjectMemberUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)) *ProjectMemberUpdateOne {
 	_u.modifiers = append(_u.modifiers, modifiers...)
@@ -237,9 +216,6 @@ func (_u *ProjectMemberUpdateOne) Modify(modifiers ...func(u *sql.UpdateBuilder)
 }
 
 func (_u *ProjectMemberUpdateOne) sqlSave(ctx context.Context) (_node *ProjectMember, err error) {
-	if err := _u.check(); err != nil {
-		return _node, err
-	}
 	_spec := sqlgraph.NewUpdateSpec(projectmember.Table, projectmember.Columns, sqlgraph.NewFieldSpec(projectmember.FieldID, field.TypeString))
 	id, ok := _u.mutation.ID()
 	if !ok {
@@ -265,8 +241,13 @@ func (_u *ProjectMemberUpdateOne) sqlSave(ctx context.Context) (_node *ProjectMe
 			}
 		}
 	}
-	if value, ok := _u.mutation.Role(); ok {
-		_spec.SetField(projectmember.FieldRole, field.TypeString, value)
+	if value, ok := _u.mutation.Roles(); ok {
+		_spec.SetField(projectmember.FieldRoles, field.TypeJSON, value)
+	}
+	if value, ok := _u.mutation.AppendedRoles(); ok {
+		_spec.AddModifier(func(u *sql.UpdateBuilder) {
+			sqljson.Append(u, projectmember.FieldRoles, value)
+		})
 	}
 	if value, ok := _u.mutation.UpdateTime(); ok {
 		_spec.SetField(projectmember.FieldUpdateTime, field.TypeTime, value)

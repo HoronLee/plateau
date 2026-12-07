@@ -7,22 +7,22 @@
 package main
 
 import (
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/kafka/v1"
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/infra/openfga/v1"
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	"github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/data"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/server"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/startup"
-	"github.com/Servora-Kit/plateau/infra/kafka"
-	"github.com/Servora-Kit/plateau/infra/openfga"
-	kafka2 "github.com/Servora-Kit/plateau/security/audit/kafka"
-	"github.com/Servora-Kit/plateau/security/authn/jwt"
-	openfga2 "github.com/Servora-Kit/plateau/security/authz/openfga"
+	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
+	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
+	"github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	"github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	"github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
+	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
+	"github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/app/admin/service/internal/data"
+	"github.com/HoronLee/plateau/app/admin/service/internal/server"
+	"github.com/HoronLee/plateau/app/admin/service/internal/service"
+	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
+	"github.com/HoronLee/plateau/infra/kafka"
+	"github.com/HoronLee/plateau/infra/openfga"
+	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
+	"github.com/HoronLee/plateau/security/authn/jwt"
+	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/registry"
 	"github.com/go-kratos/kratos/v3"
@@ -133,14 +133,14 @@ func wireApp(runtime *bootstrap.Runtime, admin *conf.Admin, oidcClient *oidcv1.O
 		cleanup()
 		return nil, nil, err
 	}
-	identityOAuthClientRepo, err := data.NewIdentityOAuthClientRepo(dataData)
+	oAuthClientServiceClient, err := data.NewIdentityOAuthClient(dataData)
 	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(identityOAuthClientRepo)
+	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(oAuthClientServiceClient)
 	if err != nil {
 		cleanup3()
 		cleanup2()

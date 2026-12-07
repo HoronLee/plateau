@@ -69,7 +69,7 @@ function ConsentQueryGate() {
 
   if (!requestId) {
     return (
-      <ConsentInvalidShell message="链接缺少必要的授权请求标识（request_id），请返回发起登录的应用重新操作。" />
+      <ConsentInvalidShell message="链接缺少授权请求参数，请返回发起登录的应用重新操作。" />
     )
   }
 

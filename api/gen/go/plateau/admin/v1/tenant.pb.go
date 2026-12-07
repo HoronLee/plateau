@@ -8,11 +8,11 @@ package adminv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -745,9 +745,9 @@ type ListProjectMembersRequest struct {
 	Parent    string                 `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
 	PageSize  int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
 	PageToken string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
-	// AIP-160 filter using snake_case paths: user_id, role (unquoted ProjectRole), create_time, update_time.
+	// AIP-160 filter using snake_case paths: actor_type (unquoted MemberActorType), actor_id, roles (containment `roles:PROJECT_ROLE_*`), create_time, update_time.
 	Filter string `protobuf:"bytes,4,opt,name=filter,proto3" json:"filter,omitempty"`
-	// Comma-separated snake_case sort terms (e.g. "create_time asc"): user_id, role, create_time, update_time.
+	// Comma-separated snake_case sort terms (e.g. "create_time asc"): actor_type, actor_id, create_time, update_time.
 	OrderBy string `protobuf:"bytes,5,opt,name=order_by,json=orderBy,proto3" json:"order_by,omitempty"`
 	// Populate total_size count in response when true.
 	IncludeTotal  bool `protobuf:"varint,6,opt,name=include_total,json=includeTotal,proto3" json:"include_total,omitempty"`
@@ -983,7 +983,7 @@ const file_plateau_admin_v1_tenant_proto_rawDesc = "" +
 	"\n" +
 	"GetProject\x12#.plateau.admin.v1.GetProjectRequest\x1a#.plateau.resourcemanager.v1.Project\"*\xdaA\x04name\x82\xd3\xe4\x93\x02\x1d\x12\x1b/v1/admin/{name=projects/*}\x12\xe0\x01\n" +
 	"\x17ListOrganizationMembers\x120.plateau.admin.v1.ListOrganizationMembersRequest\x1a1.plateau.admin.v1.ListOrganizationMembersResponse\"`\xdaA+parent,page_size,page_token,filter,order_by\x82\xd3\xe4\x93\x02,\x12*/v1/admin/{parent=organizations/*}/members\x12\xcc\x01\n" +
-	"\x12ListProjectMembers\x12+.plateau.admin.v1.ListProjectMembersRequest\x1a,.plateau.admin.v1.ListProjectMembersResponse\"[\xdaA+parent,page_size,page_token,filter,order_by\x82\xd3\xe4\x93\x02'\x12%/v1/admin/{parent=projects/*}/members\x1a9\xaa\xbb\x18\x02\b\x01\xca\xc1\x18#\b\x02\x12\fview_tenants\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BDZBgithub.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
+	"\x12ListProjectMembers\x12+.plateau.admin.v1.ListProjectMembersRequest\x1a,.plateau.admin.v1.ListProjectMembersResponse\"[\xdaA+parent,page_size,page_token,filter,order_by\x82\xd3\xe4\x93\x02'\x12%/v1/admin/{parent=projects/*}/members\x1a9\xaa\xbb\x18\x02\b\x01\xca\xc1\x18#\b\x02\x12\fview_tenants\x1a\bplatform\"\adefault\xea\xc7\x18\x02\b\x02\x8a\xce\x18\x02\b\x02BAZ?github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1b\x06proto3"
 
 var (
 	file_plateau_admin_v1_tenant_proto_rawDescOnce sync.Once

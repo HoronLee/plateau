@@ -18,21 +18,21 @@ import (
 	"testing"
 	"time"
 
-	auditv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/audit/v1"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
-	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtkeypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
-	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
-	adminconf "github.com/Servora-Kit/plateau/app/admin/service/internal/conf/gen"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/service"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/audit"
-	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
-	platmcp "github.com/Servora-Kit/plateau/transport/server/mcp"
+	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
+	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
+	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
+	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
+	"github.com/HoronLee/plateau/app/admin/service/internal/service"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/audit"
+	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authz/openfga"
+	platmcp "github.com/HoronLee/plateau/transport/server/mcp"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"github.com/golang-jwt/jwt/v5"
@@ -40,6 +40,7 @@ import (
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	fgaclient "github.com/openfga/go-sdk/client"
+	"google.golang.org/grpc"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/durationpb"
 )
@@ -169,9 +170,11 @@ func (stubUserRepo) UpdateUser(_ context.Context, req *identityv1.UpdateUserRequ
 	}, nil
 }
 
-type stubOAuthClientRepo struct{ biz.IdentityOAuthClientRepo }
+type stubOAuthClientRepo struct {
+	identityv1.OAuthClientServiceClient
+}
 
-func (stubOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error) {
+func (stubOAuthClientRepo) RegisterOAuthClient(_ context.Context, req *identityv1.RegisterOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.RegisterOAuthClientResponse, error) {
 	cid := req.GetOauthClientId()
 	if cid == "" {
 		cid = "dyn-mcp-client"

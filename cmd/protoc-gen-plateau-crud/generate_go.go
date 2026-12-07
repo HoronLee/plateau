@@ -11,7 +11,7 @@ var (
 	fmtImport          = protogen.GoImportPath("fmt")
 	stringsImport      = protogen.GoImportPath("strings")
 	protoreflectImport = protogen.GoImportPath("google.golang.org/protobuf/reflect/protoreflect")
-	crudv1Import       = protogen.GoImportPath("github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1")
+	crudv1Import       = protogen.GoImportPath("github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1")
 )
 
 func generateGoFile(gen *protogen.Plugin, file *protogen.File, resources []*resourceInfo) {

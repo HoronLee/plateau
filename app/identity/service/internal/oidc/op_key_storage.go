@@ -4,10 +4,10 @@ import (
 	"context"
 	"fmt"
 
-	securityjwt "github.com/Servora-Kit/plateau/security/jwt"
+	securityjwt "github.com/HoronLee/plateau/security/jwt"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcsigningkey"
 	"github.com/go-jose/go-jose/v4"
 	"github.com/zitadel/oidc/v3/pkg/op"
 )

@@ -6,7 +6,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	resourcemanagerv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1"
+	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 )
 
 const maxFreezeReasonRunes = 500

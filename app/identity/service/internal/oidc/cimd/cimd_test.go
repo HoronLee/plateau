@@ -10,7 +10,7 @@ import (
 	"sync/atomic"
 	"testing"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc/cimd"
+	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
 )
 
 func TestIsMetadataURL(t *testing.T) {

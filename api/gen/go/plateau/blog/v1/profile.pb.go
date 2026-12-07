@@ -8,10 +8,10 @@ package blogv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -688,7 +688,7 @@ const file_plateau_blog_v1_profile_proto_rawDesc = "" +
 	"\fGetMyProfile\x12$.plateau.blog.v1.GetMyProfileRequest\x1a\x18.plateau.blog.v1.Profile\"\x1d\x82\xd3\xe4\x93\x02\x17\x12\x15/v1/blog/auth/profile\x12\xca\x01\n" +
 	"\rUpdateProfile\x12%.plateau.blog.v1.UpdateProfileRequest\x1a\x18.plateau.blog.v1.Profile\"x\xdaA\x13profile,update_mask\xa2\xbb\x18\x04\b\x02\x10\x02\x82\xd3\xe4\x93\x02T:\aprofileZ :\aprofile2\x15/v1/blog/auth/profile2'/v1/blog/auth/{profile.name=profiles/*}\x12\x9d\x01\n" +
 	"\x11ListPublicAuthors\x12).plateau.blog.v1.ListPublicAuthorsRequest\x1a*.plateau.blog.v1.ListPublicAuthorsResponse\"1\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02\x19\x12\x17/v1/blog/public/authors\x12\x9e\x01\n" +
-	"\x0fGetPublicAuthor\x12'.plateau.blog.v1.GetPublicAuthorRequest\x1a(.plateau.blog.v1.GetPublicAuthorResponse\"8\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02 \x12\x1e/v1/blog/public/authors/{slug}\x1a\x12\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
+	"\x0fGetPublicAuthor\x12'.plateau.blog.v1.GetPublicAuthorRequest\x1a(.plateau.blog.v1.GetPublicAuthorResponse\"8\xa2\xbb\x18\x02\b\x01\xc2\xc1\x18\x02\b\x01\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02 \x12\x1e/v1/blog/public/authors/{slug}\x1a\x12\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
 
 var (
 	file_plateau_blog_v1_profile_proto_rawDescOnce sync.Once

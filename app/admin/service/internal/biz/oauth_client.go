@@ -4,33 +4,20 @@ import (
 	"context"
 	"fmt"
 
-	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
+	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
-// IdentityOAuthClientRepo abstracts downstream Identity OAuthClientService gRPC operations.
-type IdentityOAuthClientRepo interface {
-	RegisterOAuthClient(ctx context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error)
-	GetOAuthClient(ctx context.Context, req *identityv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error)
-	ListOAuthClients(ctx context.Context, req *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error)
-	UpdateOAuthClient(ctx context.Context, req *identityv1.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error)
-	DisableOAuthClient(ctx context.Context, req *identityv1.DisableOAuthClientRequest) (*identityv1.OAuthClient, error)
-	EnableOAuthClient(ctx context.Context, req *identityv1.EnableOAuthClientRequest) (*identityv1.OAuthClient, error)
-	DeleteOAuthClient(ctx context.Context, req *identityv1.DeleteOAuthClientRequest) error
-	CreateOAuthClientSecret(ctx context.Context, req *identityv1.CreateOAuthClientSecretRequest) (*identityv1.CreateOAuthClientSecretResponse, error)
-	DeleteOAuthClientSecret(ctx context.Context, req *identityv1.DeleteOAuthClientSecretRequest) error
-}
-
 // OAuthClientUsecase orchestrates Identity OAuth 2.0 / OIDC client lifecycle and secret rotation for platform administrators.
 type OAuthClientUsecase struct {
-	repo IdentityOAuthClientRepo
+	repo identityv1.OAuthClientServiceClient
 }
 
-// NewOAuthClientUsecase constructs OAuthClientUsecase backed by IdentityOAuthClientRepo.
-func NewOAuthClientUsecase(repo IdentityOAuthClientRepo) (*OAuthClientUsecase, error) {
+// NewOAuthClientUsecase constructs OAuthClientUsecase backed by Identity OAuthClientServiceClient.
+func NewOAuthClientUsecase(repo identityv1.OAuthClientServiceClient) (*OAuthClientUsecase, error) {
 	if repo == nil {
 		return nil, fmt.Errorf("admin oauth client usecase: repo is nil")
 	}
@@ -119,10 +106,11 @@ func (uc *OAuthClientUsecase) DeleteOAuthClient(ctx context.Context, name identi
 	if err != nil {
 		return err
 	}
-	return uc.repo.DeleteOAuthClient(ctx, &identityv1.DeleteOAuthClientRequest{
+	_, err = uc.repo.DeleteOAuthClient(ctx, &identityv1.DeleteOAuthClientRequest{
 		Name: formatted,
 		Etag: etag,
 	})
+	return err
 }
 
 func (uc *OAuthClientUsecase) CreateOAuthClientSecret(ctx context.Context, name identityv1.OAuthClientName, secretName string, expiresTime *timestamppb.Timestamp) (*adminv1.CreateOAuthClientSecretResponse, error) {
@@ -149,8 +137,9 @@ func (uc *OAuthClientUsecase) DeleteOAuthClientSecret(ctx context.Context, name 
 	if err != nil {
 		return err
 	}
-	return uc.repo.DeleteOAuthClientSecret(ctx, &identityv1.DeleteOAuthClientSecretRequest{
+	_, err = uc.repo.DeleteOAuthClientSecret(ctx, &identityv1.DeleteOAuthClientSecretRequest{
 		Name:     formatted,
 		SecretId: secretID,
 	})
+	return err
 }

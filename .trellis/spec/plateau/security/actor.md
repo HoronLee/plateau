@@ -4,7 +4,8 @@
 
 ## 不变量
 
-- `human` 和 `service` 必须有非空 ID；`anonymous` 的 ID 必须为空；其他类型无效。
+- `human`、`service_account` 和 `service` 必须有非空 ID；`anonymous` 的 ID 必须为空；其他类型无效。
+- 三类认证主体严格正交：`human` 为自然人账号，`service_account` 为归属租户项目的机器调用身份（`projects/{project}/serviceAccounts/{sa}`），`service` 为平台内部微服务身份（对标 GCP Service Agent，仅限集群内部特权 S2S RPC）。
 - `WithActor` 只保存 context 值，不验证凭据、不授权、不查询业务事实；同文件的 `WithClientID` / `ClientIDFrom` 用于传递经认证层核验的 OAuth `client_id`（自动去除首尾空白，空串不写入）。
 - `ActorFrom` 对 nil context、缺失或无效 Actor 返回失败；调用方必须检查 bool。
 - AuthN 的应用 mapper 只在凭据已验证后映射 Actor。认证成功不能返回 anonymous；PUBLIC 路由显式写入 anonymous。

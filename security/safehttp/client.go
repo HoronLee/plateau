@@ -14,8 +14,8 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/internal/loopbackhttp"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/internal/loopbackhttp"
 	"github.com/doyensec/safeurl"
 )
 

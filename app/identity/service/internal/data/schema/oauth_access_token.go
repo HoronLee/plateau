@@ -17,7 +17,7 @@ func (OAuthAccessToken) Fields() []ent.Field {
 	return []ent.Field{
 		field.String("id").Immutable(),
 		field.String("token_session_id").Optional().Immutable(),
-		field.Enum("actor_type").Values("human", "service").Default("human").Immutable(),
+		field.Enum("actor_type").Values("human", "service", "service_account").Default("human").Immutable(),
 		field.JSON("audiences", []string{}).Optional(),
 		field.String("subject").NotEmpty().Immutable(),
 		field.String("client_id").NotEmpty().Immutable(),

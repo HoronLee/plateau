@@ -103,7 +103,7 @@ const file_plateau_infra_meilisearch_v1_config_proto_rawDesc = "" +
 	"\aapi_key\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00R\x06apiKey\x12!\n" +
 	"\findex_prefix\x18\x03 \x01(\tR\vindexPrefix\x12=\n" +
 	"\atimeout\x18\x04 \x01(\v2\x19.google.protobuf.DurationB\b\x8a\xce\x18\x04\n" +
-	"\x025sR\atimeout:\x04\x80\xce\x18\x01BVZTgithub.com/Servora-Kit/plateau/api/gen/go/plateau/infra/meilisearch/v1;meilisearchpbb\x06proto3"
+	"\x025sR\atimeout:\x04\x80\xce\x18\x01BSZQgithub.com/HoronLee/plateau/api/gen/go/plateau/infra/meilisearch/v1;meilisearchpbb\x06proto3"
 
 var (
 	file_plateau_infra_meilisearch_v1_config_proto_rawDescOnce sync.Once

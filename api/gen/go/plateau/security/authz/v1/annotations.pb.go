@@ -228,7 +228,7 @@ const file_plateau_security_authz_v1_annotations_proto_rawDesc = "" +
 	"\x0fAUTHZ_MODE_NONE\x10\x01\x12\x17\n" +
 	"\x13AUTHZ_MODE_REQUIRED\x10\x02:Z\n" +
 	"\x04rule\x12\x1e.google.protobuf.MethodOptions\x18\x98\x88\x03 \x01(\v2$.plateau.security.authz.v1.AuthzRuleR\x04rule:p\n" +
-	"\x0fservice_default\x12\x1f.google.protobuf.ServiceOptions\x18\x99\x88\x03 \x01(\v2$.plateau.security.authz.v1.AuthzRuleR\x0eserviceDefaultBMZKgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1;authzpbb\x06proto3"
+	"\x0fservice_default\x12\x1f.google.protobuf.ServiceOptions\x18\x99\x88\x03 \x01(\v2$.plateau.security.authz.v1.AuthzRuleR\x0eserviceDefaultBJZHgithub.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1;authzpbb\x06proto3"
 
 var (
 	file_plateau_security_authz_v1_annotations_proto_rawDescOnce sync.Once

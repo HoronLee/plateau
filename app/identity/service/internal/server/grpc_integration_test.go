@@ -12,9 +12,9 @@ import (
 	"testing"
 	"time"
 
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	jwtpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtsecurity "github.com/Servora-Kit/plateau/security/authn/jwt"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	jwtpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	jwtsecurity "github.com/HoronLee/plateau/security/authn/jwt"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	fgaclient "github.com/openfga/go-sdk/client"
 	"golang.org/x/oauth2"

@@ -8,9 +8,9 @@ package resourcemanagerv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -1008,7 +1008,7 @@ const file_plateau_resourcemanager_v1_organization_proto_rawDesc = "" +
 	"\x12DeleteOrganization\x125.plateau.resourcemanager.v1.DeleteOrganizationRequest\x1a(.plateau.resourcemanager.v1.Organization\"9\xdaA\x04name\x82\xd3\xe4\x93\x02,**/v1/resourcemanager/{name=organizations/*}\x12\xc0\x01\n" +
 	"\x14UndeleteOrganization\x127.plateau.resourcemanager.v1.UndeleteOrganizationRequest\x1a(.plateau.resourcemanager.v1.Organization\"E\xdaA\x04name\x82\xd3\xe4\x93\x028:\x01*\"3/v1/resourcemanager/{name=organizations/*}:undelete\x12\xc1\x01\n" +
 	"\x12FreezeOrganization\x125.plateau.resourcemanager.v1.FreezeOrganizationRequest\x1a(.plateau.resourcemanager.v1.Organization\"J\xdaA\vname,reason\x82\xd3\xe4\x93\x026:\x01*\"1/v1/resourcemanager/{name=organizations/*}:freeze\x12\xc0\x01\n" +
-	"\x14UnfreezeOrganization\x127.plateau.resourcemanager.v1.UnfreezeOrganizationRequest\x1a(.plateau.resourcemanager.v1.Organization\"E\xdaA\x04name\x82\xd3\xe4\x93\x028:\x01*\"3/v1/resourcemanager/{name=organizations/*}:unfreeze\x1a\x14\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BXZVgithub.com/Servora-Kit/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1b\x06proto3"
+	"\x14UnfreezeOrganization\x127.plateau.resourcemanager.v1.UnfreezeOrganizationRequest\x1a(.plateau.resourcemanager.v1.Organization\"E\xdaA\x04name\x82\xd3\xe4\x93\x028:\x01*\"3/v1/resourcemanager/{name=organizations/*}:unfreeze\x1a\x14\xaa\xbb\x18\x04\b\x02\x10\x02\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BUZSgithub.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1b\x06proto3"
 
 var (
 	file_plateau_resourcemanager_v1_organization_proto_rawDescOnce sync.Once

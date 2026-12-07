@@ -2,4 +2,4 @@
 
 package ent
 
-// The schema-stitching logic is generated in github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/runtime/runtime.go
+// The schema-stitching logic is generated in github.com/HoronLee/plateau/app/identity/service/internal/data/ent/runtime/runtime.go

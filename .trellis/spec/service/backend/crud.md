@@ -19,7 +19,7 @@
 
 ## 前端消费对齐
 
-- Web 前端统一从 `@plateau/api/.../*.crud` 导入 `*Name`、`*Fields`、`*UpdateFields`，从 `@servora/plateau-utils/crud` 直接导入 `buildFilter`、`enumFilterValue`、`filterContains`、`buildOrderBy`、`buildUpdatePatch`、`createCursorPagination`、`applyCursorPage`、`currentCursorToken`、`nextCursorPage`、`prevCursorPage`，禁止在应用内手写透传包装层或用逗号拼接 `updateMask`。
+- Web 前端统一从 `@plateau/api/.../*.crud` 导入 `*Name`、`*Fields`、`*UpdateFields`，从 `@horonlee/plateau-utils/crud` 直接导入 `buildFilter`、`enumFilterValue`、`filterContains`、`buildOrderBy`、`buildUpdatePatch`、`createCursorPagination`、`applyCursorPage`、`currentCursorToken`、`nextCursorPage`、`prevCursorPage`，禁止在应用内手写透传包装层或用逗号拼接 `updateMask`。
 
 ## 契约变更检查
 

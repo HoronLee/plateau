@@ -108,7 +108,7 @@ const file_plateau_crud_v1_errors_proto_rawDesc = "" +
 	"\"CRUD_ERROR_REASON_INVALID_ORDER_BY\x10\x04\x1a\x05\xa8\xd4\x18\x90\x03\x12/\n" +
 	"$CRUD_ERROR_REASON_INVALID_FIELD_MASK\x10\x05\x1a\x05\xa8\xd4\x18\x90\x03\x120\n" +
 	"%CRUD_ERROR_REASON_INVALID_FIELD_VALUE\x10\x06\x1a\x05\xa8\xd4\x18\x90\x03\x12%\n" +
-	"\x1aCRUD_ERROR_REASON_INTERNAL\x10\a\x1a\x05\xa8\xd4\x18\xf4\x03\x1a\x05\xa0\xd4\x18\xf4\x03BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1;crudpbb\x06proto3"
+	"\x1aCRUD_ERROR_REASON_INTERNAL\x10\a\x1a\x05\xa8\xd4\x18\xf4\x03\x1a\x05\xa0\xd4\x18\xf4\x03B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1;crudpbb\x06proto3"
 
 var (
 	file_plateau_crud_v1_errors_proto_rawDescOnce sync.Once

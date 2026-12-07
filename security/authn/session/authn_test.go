@@ -7,10 +7,10 @@ import (
 	"net/http/httptest"
 	"testing"
 
-	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	securitypb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/security"
-	sessions "github.com/Servora-Kit/plateau/security/session"
+	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	securitypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/security"
+	sessions "github.com/HoronLee/plateau/security/session"
 	"github.com/alexedwards/scs/v2"
 	"github.com/go-kratos/kratos/v3/transport"
 )

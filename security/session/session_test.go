@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	sessionpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/session/v1"
+	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
 	"google.golang.org/protobuf/proto"

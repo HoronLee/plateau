@@ -3,11 +3,11 @@ import { test } from "node:test";
 import {
   CrudErrorReason,
   isCrudErrorReason,
-} from "@servora/plateau-utils/error-reasons/plateau/crud/v1/errors";
+} from "@horonlee/plateau-utils/error-reasons/plateau/crud/v1/errors";
 import {
   isSecurityErrorReason,
   SecurityErrorReason,
-} from "@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors";
+} from "@horonlee/plateau-utils/error-reasons/plateau/security/errors/v1/errors";
 
 const expectedCrudReasons = {
   CRUD_ERROR_REASON_UNSPECIFIED: "CRUD_ERROR_REASON_UNSPECIFIED",
@@ -84,8 +84,8 @@ test("错误原因守卫拒绝非枚举值与原型链属性", () => {
 
 test("内部生成目录与已从 @servora/proto-utils 移除的旧子路径均拒绝导出", async () => {
   const hiddenPaths = [
-    "@servora/plateau-utils/dist/gen/plateau/crud/v1/errors.errors.js",
-    "@servora/plateau-utils/src/gen/plateau/crud/v1/errors.errors.ts",
+    "@horonlee/plateau-utils/dist/gen/plateau/crud/v1/errors.errors.js",
+    "@horonlee/plateau-utils/src/gen/plateau/crud/v1/errors.errors.ts",
     "@servora/proto-utils/crud",
   ];
 
@@ -103,12 +103,12 @@ test("内部生成目录与已从 @servora/proto-utils 移除的旧子路径均�
 
 test("全部公开子路径均可正常动态解析", async () => {
   const [root, client, crud, crudErrors, securityErrors] = await Promise.all([
-    import("@servora/plateau-utils"),
-    import("@servora/plateau-utils/client"),
-    import("@servora/plateau-utils/crud"),
-    import("@servora/plateau-utils/error-reasons/plateau/crud/v1/errors"),
+    import("@horonlee/plateau-utils"),
+    import("@horonlee/plateau-utils/client"),
+    import("@horonlee/plateau-utils/crud"),
+    import("@horonlee/plateau-utils/error-reasons/plateau/crud/v1/errors"),
     import(
-      "@servora/plateau-utils/error-reasons/plateau/security/errors/v1/errors"
+      "@horonlee/plateau-utils/error-reasons/plateau/security/errors/v1/errors"
     ),
   ]);
 

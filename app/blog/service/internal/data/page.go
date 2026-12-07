@@ -7,14 +7,14 @@ import (
 	"slices"
 	"time"
 
-	blogv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/biz"
-	entmodel "github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/page"
-	corecrud "github.com/Servora-Kit/plateau/crud"
-	crudmapper "github.com/Servora-Kit/plateau/crud/mapper"
-	entdriver "github.com/Servora-Kit/plateau/infra/entgo"
-	entcrud "github.com/Servora-Kit/plateau/infra/entgo/crud"
+	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
+	entmodel "github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/page"
+	corecrud "github.com/HoronLee/plateau/crud"
+	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	entdriver "github.com/HoronLee/plateau/infra/entgo"
+	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
 )
 
 var listPagesScope = []byte("blog.pages.v1")

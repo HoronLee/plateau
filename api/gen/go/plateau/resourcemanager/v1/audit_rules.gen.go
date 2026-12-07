@@ -3,7 +3,7 @@
 package resourcemanagerv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	proto "google.golang.org/protobuf/proto"
 )
 
@@ -92,6 +92,46 @@ var _auditRules = map[string]*v1.AuditRule{
 		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
 	},
 	"/plateau.resourcemanager.v1.ProjectService/UpdateProject": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/CreateServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DeleteServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DeleteServiceAccountKey": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/DisableServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/EnableServiceAccount": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/GetServiceAccount": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/GetServiceAccountKey": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/IssueServiceAccountKey": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/ListServiceAccountKeys": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/ListServiceAccounts": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.resourcemanager.v1.ServiceAccountService/UpdateServiceAccount": {
 		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
 		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
 	},

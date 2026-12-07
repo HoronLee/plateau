@@ -452,7 +452,7 @@ watch(
 
       <Alert
         v-if="viewMode === 'deleted'"
-        description="已软删除组织仅保留历史只读巡检视图（含下属项目与成员记录），不再支持冻结或解冻操作。"
+        description="已软删除组织仅保留历史只读巡检视图，不再支持冻结或解冻操作。"
         message="已删除组织只读快照"
         show-icon
         type="info"
@@ -465,7 +465,7 @@ watch(
               <Segmented
                 :options="[
                   { label: '正常与冻结组织', value: 'active' },
-                  { label: '已删除组织（回收站）', value: 'deleted' },
+                  { label: '已删除组织', value: 'deleted' },
                 ]"
                 :value="viewMode"
                 @change="handleSwitchView"

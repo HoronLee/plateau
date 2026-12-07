@@ -1,0 +1,23 @@
+{"file": ".trellis/spec/index.md", "reason": "Plateau 开发规范总索引与应用规范组织方式"}
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "项目结构、端口规划、K8s 部署与全局工程门禁"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "目录职责与多包工作区结构约定"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "Just 命令、Tilt、Kustomize 与 CI 门禁约定"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "AIP-191 Proto 契约与生成规范"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "资源消息字段行为、请求响应与错误枚举设计规则"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "安全与 CRUD Proto 注解规则"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "平台认证授权与三主体安全模型"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "OpenFGA 模型关系与服务间最小权限规则"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Go 微服务标准分层与目录布局规范"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "biz/service/data 文件命名与 ProviderSet 纯净度规范"}
+{"file": ".trellis/spec/service/backend/layers.md", "reason": "下游 .pb.go 客户端直接复用与分层依赖规则"}
+{"file": ".trellis/spec/identity/index.md", "reason": "Identity 服务索引"}
+{"file": ".trellis/spec/identity/oidc.md", "reason": "OIDC 静态客户端、受众与 /userinfo 协议规范"}
+{"file": ".trellis/spec/identity/frontend.md", "reason": "Account Center React + shadcn/ui 安全头像渲染与单飞请求参考"}
+{"file": ".trellis/spec/resourcemanager/index.md", "reason": "ResourceManager 规范索引"}
+{"file": ".trellis/spec/resourcemanager/architecture.md", "reason": "组织/项目/成员/服务账号领域模型"}
+{"file": ".trellis/spec/resourcemanager/backend.md", "reason": "ResourceManager 持久化与下游调用规范"}
+{"file": ".trellis/spec/admin/frontend.md", "reason": "Envoy Gateway OIDC 同源代理、401 重认证与 /oauth2/logout 处理参考"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "@servora/plateau-utils 客户端接入总览"}
+{"file": ".trellis/spec/web/plateau-utils/architecture.md", "reason": "@servora/plateau-utils 包导出与生成客户端装配约定"}
+{"file": ".trellis/spec/web/plateau-utils/http.md", "reason": "createHttpClient、取消、重试与 ApiError 契约"}
+{"file": ".trellis/tasks/12-06-plateau-cloud-console/research/vite-tanstack-shadcn-conventions.md", "reason": "Vite + TanStack Router + Tailwind v4 + shadcn/ui + @google/design.md 官方工程规范调研"}

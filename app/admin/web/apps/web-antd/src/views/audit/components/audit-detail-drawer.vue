@@ -418,7 +418,7 @@ function handleFilterTraceInList() {
                 v-if="activeEvent.actorType === 'anonymous'"
                 class="text-muted-foreground text-xs"
               >
-                匿名请求（未携带已认证主体）
+                未携带已认证主体
               </span>
               <span v-else class="break-all font-mono text-xs">
                 {{ activeEvent.actorId || '—' }}
@@ -533,13 +533,13 @@ function handleFilterTraceInList() {
       <div class="space-y-3">
         <div class="flex flex-wrap items-center justify-between gap-2">
           <h4 class="text-foreground text-sm font-semibold">
-            同链路关联审计记录（TraceID 串联）
+            同链路关联审计记录
           </h4>
           <span
             v-if="timelineEvents.length > 0"
             class="text-muted-foreground text-xs"
           >
-            共加载 {{ timelineEvents.length }} 跳记录（按发生时间正序）
+            共加载 {{ timelineEvents.length }} 跳记录 · 按发生时间正序
           </span>
         </div>
 
@@ -654,7 +654,7 @@ function handleFilterTraceInList() {
                   <div class="text-foreground mt-1 truncate font-mono text-xs">
                     {{ formatShortOperation(node.operation) }}
                     <span class="text-muted-foreground ml-1">
-                      ({{ node.operation || node.eventType || '—' }})
+                      · {{ node.operation || node.eventType || '—' }}
                     </span>
                   </div>
                 </Tooltip>
@@ -668,9 +668,7 @@ function handleFilterTraceInList() {
 
       <div class="space-y-2">
         <div class="flex items-center justify-between gap-2">
-          <h4 class="text-foreground text-sm font-semibold">
-            脱敏载荷摘要（detail_json）
-          </h4>
+          <h4 class="text-foreground text-sm font-semibold">脱敏载荷摘要</h4>
           <Button
             v-if="!detailPayload.isEmptyObject"
             size="small"
@@ -685,7 +683,7 @@ function handleFilterTraceInList() {
           v-if="detailPayload.isEmptyObject"
           class="text-muted-foreground rounded-md border border-dashed px-3 py-2.5 text-xs"
         >
-          无附加请求载荷（<code class="font-mono">{}</code>）
+          无附加请求载荷 <code class="font-mono">{}</code>
         </div>
         <pre
           v-else

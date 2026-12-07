@@ -10,7 +10,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent/oauthclient"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
 )
 
 // OAuthClient is the model entity for the OAuthClient schema.
@@ -46,6 +46,10 @@ type OAuthClient struct {
 	Audiences []string `json:"audiences,omitempty"`
 	// Trusted holds the value of the "trusted" field.
 	Trusted bool `json:"trusted,omitempty"`
+	// ActorType holds the value of the "actor_type" field.
+	ActorType string `json:"actor_type,omitempty"`
+	// SubjectID holds the value of the "subject_id" field.
+	SubjectID *string `json:"subject_id,omitempty"`
 	// Etag holds the value of the "etag" field.
 	Etag string `json:"etag,omitempty"`
 	// CreateTime holds the value of the "create_time" field.
@@ -64,7 +68,7 @@ func (*OAuthClient) scanValues(columns []string) ([]any, error) {
 			values[i] = new([]byte)
 		case oauthclient.FieldTrusted:
 			values[i] = new(sql.NullBool)
-		case oauthclient.FieldID, oauthclient.FieldSource, oauthclient.FieldStatus, oauthclient.FieldDisplayName, oauthclient.FieldDescription, oauthclient.FieldLogoURI, oauthclient.FieldApplicationType, oauthclient.FieldTokenEndpointAuthMethod, oauthclient.FieldEtag:
+		case oauthclient.FieldID, oauthclient.FieldSource, oauthclient.FieldStatus, oauthclient.FieldDisplayName, oauthclient.FieldDescription, oauthclient.FieldLogoURI, oauthclient.FieldApplicationType, oauthclient.FieldTokenEndpointAuthMethod, oauthclient.FieldActorType, oauthclient.FieldSubjectID, oauthclient.FieldEtag:
 			values[i] = new(sql.NullString)
 		case oauthclient.FieldCreateTime, oauthclient.FieldUpdateTime:
 			values[i] = new(sql.NullTime)
@@ -187,6 +191,19 @@ func (_m *OAuthClient) assignValues(columns []string, values []any) error {
 			} else if value.Valid {
 				_m.Trusted = value.Bool
 			}
+		case oauthclient.FieldActorType:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field actor_type", values[i])
+			} else if value.Valid {
+				_m.ActorType = value.String
+			}
+		case oauthclient.FieldSubjectID:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field subject_id", values[i])
+			} else if value.Valid {
+				_m.SubjectID = new(string)
+				*_m.SubjectID = value.String
+			}
 		case oauthclient.FieldEtag:
 			if value, ok := values[i].(*sql.NullString); !ok {
 				return fmt.Errorf("unexpected type %T for field etag", values[i])
@@ -286,6 +303,14 @@ func (_m *OAuthClient) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("trusted=")
 	builder.WriteString(fmt.Sprintf("%v", _m.Trusted))
+	builder.WriteString(", ")
+	builder.WriteString("actor_type=")
+	builder.WriteString(_m.ActorType)
+	builder.WriteString(", ")
+	if v := _m.SubjectID; v != nil {
+		builder.WriteString("subject_id=")
+		builder.WriteString(*v)
+	}
 	builder.WriteString(", ")
 	builder.WriteString("etag=")
 	builder.WriteString(_m.Etag)

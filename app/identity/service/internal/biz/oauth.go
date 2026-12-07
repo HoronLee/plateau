@@ -9,7 +9,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/Servora-Kit/plateau/security"
+	"github.com/HoronLee/plateau/security"
 )
 
 var ErrOAuthGrantInvalid = errors.New("OAuth grant is inactive or inconsistent")
@@ -18,6 +18,7 @@ var ErrOAuthGrantInvalid = errors.New("OAuth grant is inactive or inconsistent")
 type OAuthGrant struct {
 	CodeID, RefreshTokenID, TokenSessionID string
 	Subject, ClientID, LoginID             string
+	ActorType                              security.ActorType
 	Scopes, Resources, Audiences, AMR      []string
 	AuthTime                               time.Time
 	Service                                bool

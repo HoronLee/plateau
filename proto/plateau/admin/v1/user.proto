@@ -17,7 +17,7 @@ import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 import "servora/redact/v3/redact.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1;adminv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1";
 
 // UserService 面向平台管理员提供 Identity 全局用户的编排管理接口。
 service UserService {

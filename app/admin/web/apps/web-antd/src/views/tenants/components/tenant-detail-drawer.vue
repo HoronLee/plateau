@@ -48,6 +48,7 @@ import {
   getOrganizationKindBadge,
   getOrganizationRoleBadge,
   getOrganizationStateBadge,
+  getProjectMemberActorBadge,
   getProjectRoleBadge,
   getProjectStateBadge,
   nextCursorPage,
@@ -163,7 +164,7 @@ const ownerSummary = computed(() =>
 );
 
 const PROJECT_TABLE_COLUMNS = [
-  { dataIndex: 'displayName', key: 'project', title: '项目名称 / Slug' },
+  { dataIndex: 'displayName', key: 'project', title: '项目' },
   { dataIndex: 'state', key: 'state', title: '状态', width: 100 },
   { dataIndex: 'createTime', key: 'createTime', title: '创建时间', width: 165 },
   { align: 'right' as const, key: 'actions', title: '操作', width: 150 },
@@ -175,18 +176,24 @@ const MEMBER_TABLE_COLUMNS = [
   { dataIndex: 'createTime', key: 'createTime', title: '加入时间', width: 165 },
 ];
 
+const PROJECT_MEMBER_TABLE_COLUMNS = [
+  { dataIndex: 'actorId', key: 'actor', title: '直属成员主体' },
+  { dataIndex: 'roles', key: 'roles', title: '项目角色', width: 220 },
+  { dataIndex: 'createTime', key: 'createTime', title: '加入时间', width: 165 },
+];
+
 const ORG_ROLE_OPTIONS = [
   { label: '全部角色', value: '' },
-  { label: '所有者（Owner）', value: 'ORGANIZATION_ROLE_OWNER' },
-  { label: '管理员（Admin）', value: 'ORGANIZATION_ROLE_ADMIN' },
-  { label: '成员（Member）', value: 'ORGANIZATION_ROLE_MEMBER' },
+  { label: '所有者', value: 'ORGANIZATION_ROLE_OWNER' },
+  { label: '管理员', value: 'ORGANIZATION_ROLE_ADMIN' },
+  { label: '成员', value: 'ORGANIZATION_ROLE_MEMBER' },
 ];
 
 const PROJECT_ROLE_OPTIONS = [
   { label: '全部角色', value: '' },
-  { label: '项目管理员（Admin）', value: 'PROJECT_ROLE_ADMIN' },
-  { label: '编辑者（Editor）', value: 'PROJECT_ROLE_EDITOR' },
-  { label: '只读成员（Viewer）', value: 'PROJECT_ROLE_VIEWER' },
+  { label: '项目管理员', value: 'PROJECT_ROLE_ADMIN' },
+  { label: '编辑者', value: 'PROJECT_ROLE_EDITOR' },
+  { label: '只读成员', value: 'PROJECT_ROLE_VIEWER' },
 ];
 
 function handleUnauthenticatedRedirect(msg: string) {
@@ -414,7 +421,11 @@ async function fetchProjectMembers() {
       return;
     }
     projectMembers.value = items;
-    void enrichUsers(items.map((item) => item.userId));
+    void enrichUsers(
+      items
+        .filter((item) => item.actorType === 'MEMBER_ACTOR_TYPE_HUMAN')
+        .map((item) => item.actorId),
+    );
   } catch (error) {
     const resolved = resolveAdminApiError(error);
     if (resolved.silent) {
@@ -606,7 +617,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
     await fetchOrganizationDetail(payload.resourceName);
     drawerApi.setState({
       showConfirmButton: false,
-      title: isDeleted.value ? '已删除组织详情（只读）' : '租户组织详情与巡检',
+      title: isDeleted.value ? '已删除组织详情' : '租户组织详情与巡检',
     });
   },
   showConfirmButton: false,
@@ -710,7 +721,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
             <Descriptions.Item label="显示名称">
               {{ detailOrg.displayName || '—' }}
             </Descriptions.Item>
-            <Descriptions.Item label="标识（Slug）">
+            <Descriptions.Item label="别名 ID">
               <span class="font-mono text-xs">{{ detailOrg.slug || '—' }}</span>
             </Descriptions.Item>
             <Descriptions.Item label="组织简介">
@@ -781,7 +792,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                 </div>
               </template>
               <span v-else class="text-muted-foreground text-xs">
-                团队组织无单一归属者（请在「组织成员」Tab 查看 Owner）
+                团队组织无单一归属者，请在「组织成员」标签页查看所有者
               </span>
             </Descriptions.Item>
             <Descriptions.Item label="ETag">
@@ -911,8 +922,8 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
 
             <div class="flex items-center justify-between text-xs">
               <span class="text-muted-foreground">
-                第 {{ projectsCursor.currentPageIndex + 1 }} 页（本页
-                {{ projects.length }} 条）
+                第 {{ projectsCursor.currentPageIndex + 1 }} 页 · 本页
+                {{ projects.length }} 条
               </span>
               <Space size="small">
                 <Button
@@ -985,7 +996,7 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                 />
 
                 <Table
-                  :columns="MEMBER_TABLE_COLUMNS"
+                  :columns="PROJECT_MEMBER_TABLE_COLUMNS"
                   :data-source="projectMembers"
                   :loading="projectMembersLoading"
                   :pagination="false"
@@ -994,12 +1005,47 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                 >
                   <template #emptyText>
                     <Empty
-                      description="暂无项目直属成员（组织管理员默认继承项目权限）"
+                      description="暂无项目直属成员，组织管理员默认继承项目权限"
                     />
                   </template>
                   <template #bodyCell="{ column, record }">
-                    <template v-if="column.key === 'user'">
-                      <div class="flex items-center justify-between gap-2">
+                    <template v-if="column.key === 'actor'">
+                      <div
+                        v-if="
+                          record.actorType ===
+                          'MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT'
+                        "
+                        class="flex items-center justify-between gap-2"
+                      >
+                        <div class="flex min-w-0 items-center gap-1.5">
+                          <Tag
+                            class="!m-0"
+                            :color="
+                              getProjectMemberActorBadge(record.actorType).color
+                            "
+                          >
+                            {{
+                              getProjectMemberActorBadge(record.actorType).text
+                            }}
+                          </Tag>
+                          <span class="truncate font-mono text-xs">
+                            {{ record.actorId || '—' }}
+                          </span>
+                        </div>
+                        <Tooltip title="复制机器账号 ID">
+                          <Button
+                            size="small"
+                            type="link"
+                            @click="copyText(record.actorId, '机器账号 ID')"
+                          >
+                            复制
+                          </Button>
+                        </Tooltip>
+                      </div>
+                      <div
+                        v-else
+                        class="flex items-center justify-between gap-2"
+                      >
                         <div class="min-w-0">
                           <div class="flex items-center gap-1.5">
                             <Button
@@ -1007,22 +1053,22 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                               class="!h-auto !p-0"
                               size="small"
                               type="link"
-                              @click="jumpToUserDetail(record.userId)"
+                              @click="jumpToUserDetail(record.actorId)"
                             >
                               {{
-                                formatUserSummary(record.userId, userCache)
+                                formatUserSummary(record.actorId, userCache)
                                   .primary
                               }}
                             </Button>
                             <span v-else class="font-mono text-xs">
                               {{
-                                formatUserSummary(record.userId, userCache)
+                                formatUserSummary(record.actorId, userCache)
                                   .primary
                               }}
                             </span>
                             <Tag
                               v-if="
-                                formatUserSummary(record.userId, userCache)
+                                formatUserSummary(record.actorId, userCache)
                                   .isDeleted
                               "
                               class="!m-0"
@@ -1033,13 +1079,13 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                           </div>
                           <div
                             v-if="
-                              formatUserSummary(record.userId, userCache)
+                              formatUserSummary(record.actorId, userCache)
                                 .secondary
                             "
                             class="text-muted-foreground font-mono text-xs"
                           >
                             {{
-                              formatUserSummary(record.userId, userCache)
+                              formatUserSummary(record.actorId, userCache)
                                 .secondary
                             }}
                           </div>
@@ -1048,20 +1094,30 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
                           <Button
                             size="small"
                             type="link"
-                            @click="copyText(record.userId, '用户 ID')"
+                            @click="copyText(record.actorId, '用户 ID')"
                           >
                             复制
                           </Button>
                         </Tooltip>
                       </div>
                     </template>
-                    <template v-else-if="column.key === 'role'">
-                      <Tag
-                        class="!m-0"
-                        :color="getProjectRoleBadge(record.role).color"
+                    <template v-else-if="column.key === 'roles'">
+                      <div
+                        v-if="record.roles?.length"
+                        class="flex flex-wrap gap-1"
                       >
-                        {{ getProjectRoleBadge(record.role).text }}
-                      </Tag>
+                        <Tag
+                          v-for="roleItem in record.roles"
+                          :key="roleItem"
+                          class="!m-0"
+                          :color="getProjectRoleBadge(roleItem).color"
+                        >
+                          {{ getProjectRoleBadge(roleItem).text }}
+                        </Tag>
+                      </div>
+                      <span v-else class="text-muted-foreground text-xs">
+                        —
+                      </span>
                     </template>
                     <template v-else-if="column.key === 'createTime'">
                       <span class="text-xs">
@@ -1077,8 +1133,8 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
 
                 <div class="flex items-center justify-between text-xs">
                   <span class="text-muted-foreground">
-                    第 {{ projectMembersCursor.currentPageIndex + 1 }} 页（本页
-                    {{ projectMembers.length }} 条）
+                    第 {{ projectMembersCursor.currentPageIndex + 1 }} 页 · 本页
+                    {{ projectMembers.length }} 条
                   </span>
                   <Space size="small">
                     <Button
@@ -1236,8 +1292,8 @@ const [Drawer, drawerApi] = useVbenDrawer<TenantDetailDrawerPayload>({
 
             <div class="flex items-center justify-between text-xs">
               <span class="text-muted-foreground">
-                第 {{ orgMembersCursor.currentPageIndex + 1 }} 页（本页
-                {{ orgMembers.length }} 条）
+                第 {{ orgMembersCursor.currentPageIndex + 1 }} 页 · 本页
+                {{ orgMembers.length }} 条
               </span>
               <Space size="small">
                 <Button

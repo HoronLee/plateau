@@ -13,8 +13,8 @@ import (
 	"strings"
 	"testing"
 
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/oidc"
-	"github.com/Servora-Kit/plateau/security/jwt"
+	"github.com/HoronLee/plateau/app/identity/service/internal/oidc"
+	"github.com/HoronLee/plateau/security/jwt"
 )
 
 func TestKeygenGenerateIdempotentCorruptAndForceRotate(t *testing.T) {

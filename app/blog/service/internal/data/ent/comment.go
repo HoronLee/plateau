@@ -9,7 +9,7 @@ import (
 
 	"entgo.io/ent"
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/blog/service/internal/data/ent/comment"
+	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/comment"
 )
 
 // Comment is the model entity for the Comment schema.

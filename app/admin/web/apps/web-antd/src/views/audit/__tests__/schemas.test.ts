@@ -16,6 +16,7 @@ import {
   formatDetailJson,
   formatServiceDisplay,
   formatShortOperation,
+  getActorBadge,
   getAuditSearchFormSchema,
   hasPreciseAuditUrlQuery,
   isInvertedTimeRange,
@@ -155,6 +156,21 @@ describe('audit list request, frozen time range, and cursor pagination', () => {
       actorId: 'u-1',
       actorType: 'human',
       service: 'identity.service',
+    });
+
+    expect(
+      extractAuditInitialQuery({
+        actorId: ' sa-01 ',
+        actorType: 'service_account',
+      }),
+    ).toEqual({
+      actorId: 'sa-01',
+      actorType: 'service_account',
+    });
+
+    expect(getActorBadge('service_account')).toEqual({
+      color: 'purple',
+      text: '机器账号',
     });
   });
 

@@ -8,9 +8,9 @@ package blogv1
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
@@ -1111,7 +1111,7 @@ const file_plateau_blog_v1_comment_proto_rawDesc = "" +
 	"\x16SubmitAnonymousComment\x12..plateau.blog.v1.SubmitAnonymousCommentRequest\x1a\x18.plateau.blog.v1.Comment\"1\xe2\xc7\x18\x02\b\x01\x82\xd3\xe4\x93\x02%:\x01*\" /v1/blog/auth/comments:anonymous\x12\x86\x01\n" +
 	"\rDeleteComment\x12%.plateau.blog.v1.DeleteCommentRequest\x1a\x16.google.protobuf.Empty\"6\xdaA\x04name\xa2\xbb\x18\x04\b\x02\x10\x02\x82\xd3\xe4\x93\x02!*\x1f/v1/blog/auth/{name=comments/*}\x12\xad\x01\n" +
 	"\x10SetCommentPinned\x12(.plateau.blog.v1.SetCommentPinnedRequest\x1a\x18.plateau.blog.v1.Comment\"U\xa2\xbb\x18\x04\b\x02\x10\x02\xc2\xc1\x18\x19\b\x02\x12\x06author\x1a\x04blog\"\adefault\x82\xd3\xe4\x93\x02*:\x01*\"%/v1/blog/studio/{name=comments/*}:pin\x12\xac\x01\n" +
-	"\x12ListStudioComments\x12*.plateau.blog.v1.ListStudioCommentsRequest\x1a+.plateau.blog.v1.ListStudioCommentsResponse\"=\xc2\xc1\x18\x19\b\x02\x12\x06author\x1a\x04blog\"\adefault\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/blog/studio/comments\x1a\x12\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BBZ@github.com/Servora-Kit/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
+	"\x12ListStudioComments\x12*.plateau.blog.v1.ListStudioCommentsRequest\x1a+.plateau.blog.v1.ListStudioCommentsResponse\"=\xc2\xc1\x18\x19\b\x02\x12\x06author\x1a\x04blog\"\adefault\x82\xd3\xe4\x93\x02\x1a\x12\x18/v1/blog/studio/comments\x1a\x12\xaa\xbb\x18\x02\b\x01\xca\xc1\x18\x02\b\x01\xea\xc7\x18\x02\b\x02B?Z=github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1b\x06proto3"
 
 var (
 	file_plateau_blog_v1_comment_proto_rawDescOnce sync.Once

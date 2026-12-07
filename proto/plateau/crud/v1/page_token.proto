@@ -6,7 +6,7 @@ import "google/protobuf/duration.proto";
 import "google/protobuf/struct.proto";
 import "google/protobuf/timestamp.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1;crudpb";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1;crudpb";
 
 // PageTokenPayload is the server-side payload of an opaque page token.
 // Business request and response messages must not import or embed this type.

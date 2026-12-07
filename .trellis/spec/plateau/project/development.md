@@ -6,7 +6,7 @@
 
 每个应用保留 10 个端口：+0 HTTP、+1 gRPC、+2 Web，其余预留。新增应用使用已登记的空闲段，不重排已有编号；具体分配以[项目约定](../../../../AGENTS.md)为准，不在规范重复业务端口表。
 
-原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地集群开发默认通过 Envoy Gateway（`:443` HTTPS，`:80` 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://blog.plateau.localhost`、`https://rm.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关路由配置。
+原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地集群开发默认通过 Envoy Gateway（`:443` HTTPS，`:80` 301 跳转，挂载 `BackendTrafficPolicy` 提供默认超时、本地限流与 Envoy 本地 `401`/`429` JSON 错误覆写，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://console.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关路由配置。
 
 ## 跨仓联调
 
@@ -60,7 +60,7 @@
 - 根 `go.mod`、`go.sum` 统一管理共享代码和服务，不在生成目录或应用目录新增 Go module，也不提交 `go.work`。
 - 受影响代码须通过 `GOWORK=off` 的构建、lint 和测试；生产代码须保持 `CGO_ENABLED=0` 可编译（`mattn/go-sqlite3` 仅限 `*_test.go` 使用），三处统一强制 `CGO_ENABLED=0` 构建门禁：`just/service.just` `_build` 默认值（支持环境变量覆盖）、`prek.toml` `pre-push` 的 `go-build-nocgo` 与 `.github/workflows/ci.yml` `go` 任务；`just test` 保持默认 CGO 环境以支持 `-race` 与 `go-sqlite3` 测试。根门禁覆盖全仓，服务级检查只提供定向反馈，不能互相替代。
 - 依赖变更执行 `GOWORK=off go mod tidy` 并确认结果稳定；父级工作区通过而独立检查失败时，不视为验收通过。
-- CI 门禁在 `GOWORK=off` 下按路径分流运行各领域检查，并由聚合检查 `ci-ok` 作为唯一必过检查（`0.x` 阶段 `ci.yml` `proto` 任务关闭自动 breaking 检查，待 `v1.0.0` 恢复）。对外发布由三条工作流分工承载：`buf-ci.yml` 处理 PR 校验（`0.x` 阶段显式关闭 breaking 拦截，待 `v1.0.0` 恢复）与 `main` 分支仅向 BSR 推送具名公开模块 `buf.build/servora/plateau`（排除无名私有 `internal/conf` 模块）；`release.yml` 监听 `v*` 标签，在校验标签提交位于 `origin/main` 且 `ci.yml == success` 后，串行推送 BSR `v*` 版本标签并创建 GitHub Release；`publish-plateau-utils.yml` 监听 `plateau-utils/v*` 标签并通过 NPM OIDC `--provenance` 发布 `@servora/plateau-utils`。工作流与门禁配置不硬编码服务名或 Web 包名。
+- CI 门禁在 `GOWORK=off` 下按路径分流运行各领域检查，并由聚合检查 `ci-ok` 作为唯一必过检查（`0.x` 阶段 `ci.yml` `proto` 任务关闭自动 breaking 检查，待 `v1.0.0` 恢复）。对外发布由三条工作流分工承载：`buf-ci.yml` 处理 PR 校验（`0.x` 阶段显式关闭 breaking 拦截，待 `v1.0.0` 恢复）与 `main` 分支仅向 BSR 推送具名公开模块 `buf.build/plateau/plateau`（排除无名私有 `internal/conf` 模块）；`release.yml` 监听 `v*` 标签，在校验标签提交位于 `origin/main` 且 `ci.yml == success` 后，串行推送 BSR `v*` 版本标签并创建 GitHub Release；`publish-plateau-utils.yml` 监听 `plateau-utils/v*` 标签并通过 NPM OIDC `--provenance` 发布 `@horonlee/plateau-utils`。工作流与门禁配置不硬编码服务名或 Web 包名。
 - 开发或审查时先选择受影响模块和检查命令；基础设施 provider 的业务日志由 data/bootstrap 边界决定，不在构造函数中重复记录成功或失败。验证记录留在任务或变更说明，不写入规范。
 
 入口：[根命令](../../../../justfile)、[开发编排](../../../../Tiltfile)、[K8s 任务](../../../../just/k8s.just)、[工具版本](../../../../mise.toml)、[本地钩子](../../../../prek.toml)、[服务注册](../../../../just/services.just)、[服务命令](../../../../just/service.just)。

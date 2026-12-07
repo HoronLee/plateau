@@ -9,9 +9,9 @@ import (
 	"slices"
 	"time"
 
-	jwtconfpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	security "github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/authn/jwt"
+	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	security "github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/authn/jwt"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-kratos/kratos/v3/middleware"

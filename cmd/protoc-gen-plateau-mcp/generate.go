@@ -5,7 +5,7 @@ import (
 	"strconv"
 	"strings"
 
-	mcppb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1"
+	mcppb "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
 	"google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/proto"
@@ -62,8 +62,8 @@ func generateFile(gen *protogen.Plugin, file *protogen.File, enabledByOp map[str
 	g := gen.NewGeneratedFile(file.GeneratedFilenamePrefix+"_mcp.pb.go", file.GoImportPath)
 	ctxIdent := g.QualifiedGoIdent(protogen.GoIdent{GoName: "Context", GoImportPath: "context"})
 	rawMsgIdent := g.QualifiedGoIdent(protogen.GoIdent{GoName: "RawMessage", GoImportPath: "encoding/json"})
-	mcpPkg := protogen.GoImportPath("github.com/Servora-Kit/plateau/transport/server/mcp")
-	mcppbPkg := protogen.GoImportPath("github.com/Servora-Kit/plateau/api/gen/go/plateau/security/mcp/v1")
+	mcpPkg := protogen.GoImportPath("github.com/HoronLee/plateau/transport/server/mcp")
+	mcppbPkg := protogen.GoImportPath("github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1")
 	serverIdent := g.QualifiedGoIdent(protogen.GoIdent{GoName: "Server", GoImportPath: mcpPkg})
 	registerIdent := g.QualifiedGoIdent(protogen.GoIdent{GoName: "RegisterProtoMethod", GoImportPath: mcpPkg})
 	specIdent := g.QualifiedGoIdent(protogen.GoIdent{GoName: "ProtoToolSpec", GoImportPath: mcpPkg})

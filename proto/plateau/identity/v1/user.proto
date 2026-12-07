@@ -15,7 +15,7 @@ import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 import "servora/redact/v3/redact.proto";
 
-option go_package = "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1;identityv1";
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1";
 
 // UserService exposes administrator-facing global user management over internal gRPC.
 service UserService {
@@ -39,12 +39,24 @@ service UserService {
   // GetUser returns one global identity user by resource name.
   rpc GetUser(GetUserRequest) returns (User) {
     option (google.api.method_signature) = "name";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "service_read_users"
+      resource_type: "platform"
+      resource_id: "default"
+    };
     option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListUsers returns a page of globally unique identity users.
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "service_read_users"
+      resource_type: "platform"
+      resource_id: "default"
+    };
     option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 

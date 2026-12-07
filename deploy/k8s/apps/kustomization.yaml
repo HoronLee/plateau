@@ -15,4 +15,5 @@ resources:
   - resourcemanager-service.yaml
   - identity-web.yaml
   - admin-web.yaml
+  - console-web.yaml
   - blog-web.yaml

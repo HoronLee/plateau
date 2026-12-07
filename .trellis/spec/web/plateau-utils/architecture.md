@@ -1,6 +1,6 @@
-# `@servora/plateau-utils` 架构与导出契约
+# `@horonlee/plateau-utils` 架构与导出契约
 
-`@servora/plateau-utils` 位于 [`web/packages/plateau-utils/`](../../../../web/packages/plateau-utils/)，开启 `"sideEffects": false`，通过 `tsc -p tsconfig.build.json` 构建 `dist/` 并在 `prepare` 钩子自动编译，公开四项子路径导出：`.` 与 `./client`（HTTP/SSE/WebSocket 传输客户端）、`./crud`（无状态资源名错误、FieldMask、AIP filter/order 与 pager 辅助工具）、`./error-reasons/*`（由 `buf.typescript.gen.yaml` 按 `types` 过滤生成的 `plateau/crud/v1` 与 `plateau/security/errors/v1` 错误枚举及类型守卫）。它不定义业务服务接口、页面状态或业务错误文案。
+`@horonlee/plateau-utils` 位于 [`web/packages/plateau-utils/`](../../../../web/packages/plateau-utils/)，开启 `"sideEffects": false`，通过 `tsc -p tsconfig.build.json` 构建 `dist/` 并在 `prepare` 钩子自动编译，公开四项子路径导出：`.` 与 `./client`（HTTP/SSE/WebSocket 传输客户端）、`./crud`（无状态资源名错误、FieldMask、AIP filter/order 与 pager 辅助工具）、`./error-reasons/*`（由 `buf.typescript.gen.yaml` 按 `types` 过滤生成的 `plateau/crud/v1` 与 `plateau/security/errors/v1` 错误枚举及类型守卫）。它不定义业务服务接口、页面状态或业务错误文案。
 
 ## 生成 API 的接入
 

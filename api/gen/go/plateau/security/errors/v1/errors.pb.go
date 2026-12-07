@@ -92,7 +92,7 @@ const file_plateau_security_errors_v1_errors_proto_rawDesc = "" +
 	"'SECURITY_ERROR_REASON_PERMISSION_DENIED\x10\x02\x1a\x05\xa8\xd4\x18\x93\x03\x121\n" +
 	"&SECURITY_ERROR_REASON_INVALID_ARGUMENT\x10\x03\x1a\x05\xa8\xd4\x18\x90\x03\x12,\n" +
 	"!SECURITY_ERROR_REASON_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x12)\n" +
-	"\x1eSECURITY_ERROR_REASON_INTERNAL\x10\x05\x1a\x05\xa8\xd4\x18\xf4\x03\x1a\x05\xa0\xd4\x18\xf4\x03BWZUgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1;securityerrorspbb\x06proto3"
+	"\x1eSECURITY_ERROR_REASON_INTERNAL\x10\x05\x1a\x05\xa8\xd4\x18\xf4\x03\x1a\x05\xa0\xd4\x18\xf4\x03BTZRgithub.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1;securityerrorspbb\x06proto3"
 
 var (
 	file_plateau_security_errors_v1_errors_proto_rawDescOnce sync.Once

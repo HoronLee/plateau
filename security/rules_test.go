@@ -3,9 +3,9 @@ package security
 import (
 	"testing"
 
-	auditpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/audit/v1"
-	authnpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/v1"
-	authzpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/authz/v1"
+	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
+	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 )
 
 func TestNewRulesMergesGeneratedProvidersAcrossRuleTypes(t *testing.T) {

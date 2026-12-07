@@ -8,9 +8,9 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect/sql"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/biz"
-	"github.com/Servora-Kit/plateau/app/identity/service/internal/data"
-	entmodel "github.com/Servora-Kit/plateau/app/identity/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	"github.com/HoronLee/plateau/app/identity/service/internal/data"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
 	_ "github.com/mattn/go-sqlite3"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )

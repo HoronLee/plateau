@@ -7,7 +7,7 @@
 package jwtv1
 
 import (
-	v1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/jwt/v1"
+	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	_ "github.com/Servora-Kit/servora/api/gen/go/servora/conf/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -101,7 +101,7 @@ const file_plateau_security_authn_jwt_v1_config_proto_rawDesc = "" +
 	"\x06issuer\x18\x01 \x01(\tR\x06issuer\x12\x1a\n" +
 	"\baudience\x18\x02 \x01(\tR\baudience\x12U\n" +
 	"\x11verification_keys\x18\x03 \x03(\v2(.plateau.security.jwt.v1.VerificationKeyR\x10verificationKeys\x121\n" +
-	"\x04jwks\x18\x04 \x01(\v2\x1d.plateau.security.jwt.v1.JWKSR\x04jwks:\x04\x80\xce\x18\x01BOZMgithub.com/Servora-Kit/plateau/api/gen/go/plateau/security/authn/jwt/v1;jwtv1b\x06proto3"
+	"\x04jwks\x18\x04 \x01(\v2\x1d.plateau.security.jwt.v1.JWKSR\x04jwks:\x04\x80\xce\x18\x01BLZJgithub.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1;jwtv1b\x06proto3"
 
 var (
 	file_plateau_security_authn_jwt_v1_config_proto_rawDescOnce sync.Once

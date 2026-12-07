@@ -12,27 +12,30 @@ import (
 	"testing"
 	"time"
 
-	adminv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/admin/v1"
-	crudpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/crud/v1"
-	identityv1 "github.com/Servora-Kit/plateau/api/gen/go/plateau/identity/v1"
-	securityerrorspb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/errors/v1"
-	"github.com/Servora-Kit/plateau/app/admin/service/internal/biz"
-	"github.com/Servora-Kit/plateau/security"
-	"github.com/Servora-Kit/plateau/security/audit"
-	authnjwt "github.com/Servora-Kit/plateau/security/authn/jwt"
-	"github.com/Servora-Kit/plateau/security/authz/openfga"
+	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
+	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
+	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/audit"
+	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authz/openfga"
 	_ "github.com/Servora-Kit/servora/transport/server/http"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	fgaclient "github.com/openfga/go-sdk/client"
+	"google.golang.org/grpc"
 	"google.golang.org/grpc/codes"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/emptypb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type fakeIdentityOAuthClientRepo struct {
+	identityv1.OAuthClientServiceClient
 	registerFn  func(context.Context, *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error)
 	getFn       func(context.Context, *identityv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error)
 	listFn      func(context.Context, *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error)
@@ -44,67 +47,67 @@ type fakeIdentityOAuthClientRepo struct {
 	deleteSecFn func(context.Context, *identityv1.DeleteOAuthClientSecretRequest) error
 }
 
-func (f *fakeIdentityOAuthClientRepo) RegisterOAuthClient(ctx context.Context, req *identityv1.RegisterOAuthClientRequest) (*identityv1.RegisterOAuthClientResponse, error) {
+func (f *fakeIdentityOAuthClientRepo) RegisterOAuthClient(ctx context.Context, req *identityv1.RegisterOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.RegisterOAuthClientResponse, error) {
 	if f.registerFn != nil {
 		return f.registerFn(ctx, req)
 	}
 	return &identityv1.RegisterOAuthClientResponse{}, nil
 }
 
-func (f *fakeIdentityOAuthClientRepo) GetOAuthClient(ctx context.Context, req *identityv1.GetOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (f *fakeIdentityOAuthClientRepo) GetOAuthClient(ctx context.Context, req *identityv1.GetOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
 	if f.getFn != nil {
 		return f.getFn(ctx, req)
 	}
 	return &identityv1.OAuthClient{}, nil
 }
 
-func (f *fakeIdentityOAuthClientRepo) ListOAuthClients(ctx context.Context, req *identityv1.ListOAuthClientsRequest) (*identityv1.ListOAuthClientsResponse, error) {
+func (f *fakeIdentityOAuthClientRepo) ListOAuthClients(ctx context.Context, req *identityv1.ListOAuthClientsRequest, _ ...grpc.CallOption) (*identityv1.ListOAuthClientsResponse, error) {
 	if f.listFn != nil {
 		return f.listFn(ctx, req)
 	}
 	return &identityv1.ListOAuthClientsResponse{}, nil
 }
 
-func (f *fakeIdentityOAuthClientRepo) UpdateOAuthClient(ctx context.Context, req *identityv1.UpdateOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (f *fakeIdentityOAuthClientRepo) UpdateOAuthClient(ctx context.Context, req *identityv1.UpdateOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
 	if f.updateFn != nil {
 		return f.updateFn(ctx, req)
 	}
 	return &identityv1.OAuthClient{}, nil
 }
 
-func (f *fakeIdentityOAuthClientRepo) DisableOAuthClient(ctx context.Context, req *identityv1.DisableOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (f *fakeIdentityOAuthClientRepo) DisableOAuthClient(ctx context.Context, req *identityv1.DisableOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
 	if f.disableFn != nil {
 		return f.disableFn(ctx, req)
 	}
 	return &identityv1.OAuthClient{}, nil
 }
 
-func (f *fakeIdentityOAuthClientRepo) EnableOAuthClient(ctx context.Context, req *identityv1.EnableOAuthClientRequest) (*identityv1.OAuthClient, error) {
+func (f *fakeIdentityOAuthClientRepo) EnableOAuthClient(ctx context.Context, req *identityv1.EnableOAuthClientRequest, _ ...grpc.CallOption) (*identityv1.OAuthClient, error) {
 	if f.enableFn != nil {
 		return f.enableFn(ctx, req)
 	}
 	return &identityv1.OAuthClient{}, nil
 }
 
-func (f *fakeIdentityOAuthClientRepo) DeleteOAuthClient(ctx context.Context, req *identityv1.DeleteOAuthClientRequest) error {
+func (f *fakeIdentityOAuthClientRepo) DeleteOAuthClient(ctx context.Context, req *identityv1.DeleteOAuthClientRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
 	if f.deleteFn != nil {
-		return f.deleteFn(ctx, req)
+		return &emptypb.Empty{}, f.deleteFn(ctx, req)
 	}
-	return nil
+	return &emptypb.Empty{}, nil
 }
 
-func (f *fakeIdentityOAuthClientRepo) CreateOAuthClientSecret(ctx context.Context, req *identityv1.CreateOAuthClientSecretRequest) (*identityv1.CreateOAuthClientSecretResponse, error) {
+func (f *fakeIdentityOAuthClientRepo) CreateOAuthClientSecret(ctx context.Context, req *identityv1.CreateOAuthClientSecretRequest, _ ...grpc.CallOption) (*identityv1.CreateOAuthClientSecretResponse, error) {
 	if f.createSecFn != nil {
 		return f.createSecFn(ctx, req)
 	}
 	return &identityv1.CreateOAuthClientSecretResponse{}, nil
 }
 
-func (f *fakeIdentityOAuthClientRepo) DeleteOAuthClientSecret(ctx context.Context, req *identityv1.DeleteOAuthClientSecretRequest) error {
+func (f *fakeIdentityOAuthClientRepo) DeleteOAuthClientSecret(ctx context.Context, req *identityv1.DeleteOAuthClientSecretRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
 	if f.deleteSecFn != nil {
-		return f.deleteSecFn(ctx, req)
+		return &emptypb.Empty{}, f.deleteSecFn(ctx, req)
 	}
-	return nil
+	return &emptypb.Empty{}, nil
 }
 
 func TestOAuthClientServiceValidationAndErrorMapping(t *testing.T) {

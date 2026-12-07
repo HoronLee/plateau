@@ -56,7 +56,7 @@ test("describeOidcScope maps standard OIDC scopes and falls back gracefully", ()
   assert.deepEqual(describeOidcScope("profile"), {
     scope: "profile",
     title: "公开个人资料",
-    description: "读取您的公开个人资料（姓名、昵称、头像、语言）",
+    description: "读取您的姓名、昵称、头像与语言设置",
     known: true,
   })
   assert.deepEqual(describeOidcScope("email"), {

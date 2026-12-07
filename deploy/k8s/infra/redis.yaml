@@ -55,6 +55,7 @@ spec:
                 - REDISCLI_AUTH=redis redis-cli ping | grep -q PONG
             initialDelaySeconds: 5
             periodSeconds: 10
+            timeoutSeconds: 5
           readinessProbe:
             exec:
               command:
@@ -63,6 +64,7 @@ spec:
                 - REDISCLI_AUTH=redis redis-cli ping | grep -q PONG
             initialDelaySeconds: 3
             periodSeconds: 5
+            timeoutSeconds: 5
           volumeMounts:
             - name: data
               mountPath: /data

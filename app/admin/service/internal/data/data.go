@@ -5,10 +5,10 @@ import (
 	"fmt"
 	"log/slog"
 
-	oidcpb "github.com/Servora-Kit/plateau/api/gen/go/plateau/security/oidc/v1"
-	infrakafka "github.com/Servora-Kit/plateau/infra/kafka"
-	fgapkg "github.com/Servora-Kit/plateau/infra/openfga"
-	securityoidc "github.com/Servora-Kit/plateau/security/oidc"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
+	infrakafka "github.com/HoronLee/plateau/infra/kafka"
+	fgapkg "github.com/HoronLee/plateau/infra/openfga"
+	platgrpc "github.com/HoronLee/plateau/transport/client/grpc"
 	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	grpcclient "github.com/Servora-Kit/servora/transport/client/grpc"
@@ -22,7 +22,7 @@ var ProviderSet = wire.NewSet(
 	NewDialer,
 	NewData,
 	NewIdentityUserRepo,
-	NewIdentityOAuthClientRepo,
+	NewIdentityOAuthClient,
 	NewIdentityProviderRepo,
 	NewAdminSeedRepo,
 	NewAuditEventRepo,
@@ -57,24 +57,5 @@ func NewDialer(
 	discovery registry.Discovery,
 	l *slog.Logger,
 ) (*grpcclient.Dialer, func(), error) {
-	tokenMW, tokenCleanup, err := securityoidc.NewServiceTokenMiddleware(oidcCfg)
-	if err != nil {
-		return nil, nil, fmt.Errorf("build service token middleware: %w", err)
-	}
-
-	dialer, dialerCleanup, err := grpcclient.NewDialer(
-		grpcclient.WithConfig(dataCfg.GetClient()),
-		grpcclient.WithDiscovery(discovery),
-		grpcclient.WithObservability(obs, mtc, l.With("scope", "admin/client/grpc")),
-		grpcclient.WithoutCircuitBreaker(),
-		grpcclient.WithMiddleware(tokenMW),
-	)
-	if err != nil {
-		tokenCleanup()
-		return nil, nil, err
-	}
-	return dialer, func() {
-		dialerCleanup()
-		tokenCleanup()
-	}, nil
+	return platgrpc.NewServiceDialer("admin/client/grpc", dataCfg, obs, mtc, oidcCfg, discovery, l)
 }
