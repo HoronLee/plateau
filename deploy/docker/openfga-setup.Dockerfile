@@ -1,6 +1,6 @@
 # syntax=docker/dockerfile:1
 
-ARG ALPINE_VERSION=3.24.4
+ARG ALPINE_VERSION=3.25.0
 ARG OPENFGA_CLI_VERSION=v0.9
 
 FROM openfga/cli:${OPENFGA_CLI_VERSION} AS fga-cli
