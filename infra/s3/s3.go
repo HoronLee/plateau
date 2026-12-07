@@ -27,9 +27,8 @@ type Client struct {
 	API     *s3.Client
 	Presign *s3.PresignClient
 
-	bucket         string
-	publicEndpoint string
-	usePathStyle   bool
+	bucket     string
+	objectBase url.URL
 }
 
 // NewOptional constructs an optional S3 Client from generated Plateau config.
@@ -84,31 +83,39 @@ func NewOptional(cfg *s3pb.S3) (*Client, func(), error) {
 	httpClient := &http.Client{Timeout: timeout}
 	creds := aws.NewCredentialsCache(credentials.NewStaticCredentialsProvider(accessKeyID, secretAccessKey, ""))
 
+	endpointURL := endpoint.String()
 	apiClient := s3.New(s3.Options{
 		Region:       region,
-		BaseEndpoint: aws.String(endpoint),
+		BaseEndpoint: aws.String(endpointURL),
 		UsePathStyle: usePathStyle,
 		Credentials:  creds,
 		HTTPClient:   httpClient,
 	})
 
 	presignBase := apiClient
-	if publicEndpoint != endpoint {
+	if publicURL := publicEndpoint.String(); publicURL != endpointURL {
 		presignBase = s3.New(s3.Options{
 			Region:       region,
-			BaseEndpoint: aws.String(publicEndpoint),
+			BaseEndpoint: aws.String(publicURL),
 			UsePathStyle: usePathStyle,
 			Credentials:  creds,
 			HTTPClient:   httpClient,
 		})
 	}
 
+	objectBase := *publicEndpoint
+	if usePathStyle {
+		objectBase.Path += "/" + bucket
+		objectBase.RawPath += "/" + url.PathEscape(bucket)
+	} else {
+		objectBase.Host = bucket + "." + objectBase.Host
+	}
+
 	return &Client{
-		API:            apiClient,
-		Presign:        s3.NewPresignClient(presignBase),
-		bucket:         bucket,
-		publicEndpoint: publicEndpoint,
-		usePathStyle:   usePathStyle,
+		API:        apiClient,
+		Presign:    s3.NewPresignClient(presignBase),
+		bucket:     bucket,
+		objectBase: objectBase,
 	}, httpClient.CloseIdleConnections, nil
 }
 
@@ -131,17 +138,11 @@ func (c *Client) Bucket() string {
 
 // ObjectURL formats the canonical public GET URL for an object key under the configured bucket.
 func (c *Client) ObjectURL(key string) string {
-	escapedKey := escapeObjectKey(key)
-	if c.usePathStyle {
-		return c.publicEndpoint + "/" + url.PathEscape(c.bucket) + "/" + escapedKey
-	}
-	parsed, err := url.Parse(c.publicEndpoint)
-	if err != nil {
-		return c.publicEndpoint + "/" + escapedKey
-	}
-	parsed.Host = c.bucket + "." + parsed.Host
-	parsed.Path = strings.TrimRight(parsed.Path, "/") + "/" + escapedKey
-	return parsed.String()
+	key = strings.TrimLeft(key, "/")
+	u := c.objectBase
+	u.Path += "/" + key
+	u.RawPath += "/" + escapeObjectKey(key)
+	return u.String()
 }
 
 // EnsurePublicReadBucket idempotently creates the configured bucket and applies an anonymous
@@ -186,22 +187,23 @@ func (c *Client) EnsurePublicReadBucket(ctx context.Context) error {
 	return nil
 }
 
-func validateEndpoint(fieldName, raw string) (string, error) {
-	trimmed := strings.TrimRight(strings.TrimSpace(raw), "/")
-	parsed, err := url.ParseRequestURI(trimmed)
+func validateEndpoint(fieldName, raw string) (*url.URL, error) {
+	parsed, err := url.Parse(strings.TrimSpace(raw))
 	if err != nil || parsed.User != nil || parsed.Hostname() == "" ||
 		(!strings.EqualFold(parsed.Scheme, "http") && !strings.EqualFold(parsed.Scheme, "https")) {
-		return "", fmt.Errorf("s3: invalid %s %q", fieldName, raw)
+		return nil, fmt.Errorf("s3: invalid %s %q", fieldName, raw)
 	}
-	return trimmed, nil
+	// Trim literal path separators while preserving encoded slashes, the query and the fragment.
+	parsed.RawPath = strings.TrimRight(parsed.EscapedPath(), "/")
+	parsed.Path, _ = url.PathUnescape(parsed.RawPath)
+	return parsed, nil
 }
 
 func escapeObjectKey(key string) string {
-	cleaned := strings.TrimLeft(key, "/")
-	if cleaned == "" {
+	if key == "" {
 		return ""
 	}
-	segments := strings.Split(cleaned, "/")
+	segments := strings.Split(key, "/")
 	for i, seg := range segments {
 		segments[i] = url.PathEscape(seg)
 	}

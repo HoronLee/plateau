@@ -20,6 +20,9 @@ func (s *Store) Get(ctx context.Context, key string) ([]byte, error) {
 	if err == redis.Nil {
 		return nil, nil
 	}
+	if err == nil && len(value) == 0 {
+		return []byte{}, nil
+	}
 	return value, err
 }
 

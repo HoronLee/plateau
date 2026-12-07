@@ -32,7 +32,7 @@ func (s *MemoryStore) Get(_ context.Context, key string) ([]byte, error) {
 		delete(s.items, key)
 		return nil, nil
 	}
-	return append([]byte(nil), item.value...), nil
+	return append([]byte{}, item.value...), nil
 }
 
 func (s *MemoryStore) Set(_ context.Context, key string, value []byte, ttl time.Duration) error {
