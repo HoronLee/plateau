@@ -50,7 +50,7 @@ func (k *Keyspace) Key(parts ...any) string {
 }
 
 func StableKey(parts ...any) string {
-	encoded := []byte("plateau.cache.key.v2\x00")
+	encoded := []byte("plateau.cache.key.v1\x00")
 	for _, part := range parts {
 		value := stableEncode(part)
 		if _, isString := part.(string); isString {
