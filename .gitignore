@@ -33,3 +33,4 @@ node_modules/
 .vscode/
 .idea/
 *.swp
+.alma-snapshots
