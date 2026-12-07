@@ -13,6 +13,7 @@ allow_k8s_contexts([
 
 config.define_string_list('to-run', args=True)
 config.define_bool('blog', False, '启用已暂停维护的 blog 示例应用及 meilisearch')
+config.define_bool('purge-data', False, '在 tilt down 时一并删除持久化 PVC 数据卷（仍保留本地根 CA）')
 tilt_args = config.parse()
 
 cfg = read_json('tilt_config.json', default={})
@@ -22,6 +23,7 @@ if cfg.get('allowed_context'):
 overlay = cfg.get('overlay', 'local')
 to_run = tilt_args.get('to-run', [])
 enable_blog = tilt_args.get('blog', False) or bool(cfg.get('enable_blog', False))
+purge_data = tilt_args.get('purge-data', False)
 for name in to_run:
     if name in ('blog-compile', 'blog-service', 'blog-web', 'meilisearch'):
         enable_blog = True
@@ -43,13 +45,27 @@ BLOG_DISABLED_K8S_NAMES = [
     'meilisearch-data',
 ]
 
-rendered_yaml = kustomize('deploy/k8s/overlays/' + overlay)
-if not enable_blog:
-    rendered_yaml = encode_yaml_stream([
-        obj for obj in decode_yaml_stream(rendered_yaml)
-        if obj and obj.get('metadata', {}).get('name') not in BLOG_DISABLED_K8S_NAMES
-    ])
-k8s_yaml(rendered_yaml)
+KEEP_LOCAL_TLS_OBJECTS = [
+    ('Issuer', 'plateau-selfsigned-issuer'),
+    ('Certificate', 'plateau-local-root-ca'),
+    ('Issuer', 'plateau-local-ca-issuer'),
+    ('Certificate', 'plateau-wildcard-tls'),
+]
+
+rendered_objects = []
+for obj in decode_yaml_stream(kustomize('deploy/k8s/overlays/' + overlay)):
+    if not obj:
+        continue
+    kind = obj.get('kind')
+    name = obj.get('metadata', {}).get('name')
+    if not enable_blog and name in BLOG_DISABLED_K8S_NAMES:
+        continue
+    keep_pvc = kind == 'PersistentVolumeClaim' and not purge_data
+    keep_tls = overlay == 'local' and (kind, name) in KEEP_LOCAL_TLS_OBJECTS
+    if keep_pvc or keep_tls:
+        obj['metadata'].setdefault('annotations', {})['tilt.dev/down-policy'] = 'keep'
+    rendered_objects.append(obj)
+k8s_yaml(encode_yaml_stream(rendered_objects))
 
 # ------------------------------------------------------------------------------
 # Go 微服务：宿主机增量交叉编译 + 容器内原地同步二进制并秒级重启进程

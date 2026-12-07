@@ -38,6 +38,12 @@ just dev
 
 # 3. 首次启动待 cert-manager 签发本地根 CA 后，将其导入宿主机信任库以消除浏览器证书警告
 just k8s::trust-ca
+
+# 4. 暂停开发（停止全部运行态负载，保留 PVC 持久化数据与本地根 CA）
+just dev-down
+
+# 5. 停止并重置持久化数据（删除全部 PVC，保留本地根 CA；连同 Namespace 彻底卸载请执行 just k8s::delete）
+just dev-reset
 ```
 
 浏览器直接访问（标准 `:443` 端口，RFC 6761 `*.plateau.localhost` 自动解析至本机）：

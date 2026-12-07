@@ -192,6 +192,10 @@ dev *args:
 dev-down:
     @tilt down -- --blog
 
+[working-directory(ROOT_DIR)]
+dev-reset:
+    @tilt down -- --blog --purge-data
+
 openfga-model-validate:
     @fga model validate --file "{{ OPENFGA_MODEL }}"
 

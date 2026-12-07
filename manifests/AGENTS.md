@@ -30,7 +30,7 @@ manifests/
 |------|------|------|
 | Kubernetes 清单与网关路由 | `../deploy/k8s/` | `just k8s::bootstrap` / `just k8s::validate` / `just k8s::apply` |
 | 中间件初始化与 OTel 配置 | `../deploy/k8s/infra/configs/` | `create-databases.sh`、`create-topics.sh`、`otel-collector.yaml` |
-| 本地与集群开发编排 | `../Tiltfile` | `just dev` / `just dev-down` |
+| 本地与集群开发编排 | `../Tiltfile` | `just dev` / `just dev-down` / `just dev-reset` |
 | OpenFGA 模型与单测 | `openfga/*.fga`、`openfga/*.fga.yaml` | `just openfga-model-test` / `just openfga-model-apply` |
 | OpenFGA 平台服务元组 | `openfga/tuples/platform-services.yaml` | `just openfga-tuple-sync`（集群内由 `openfga-setup` Job 自动执行） |
 | OpenFGA 管理脚本 | `scripts/openfga/openfga.{sh,ps1}` | 支持 `init`、`apply`、`sync-tuples` 三种子命令 |
@@ -50,6 +50,7 @@ just k8s::bootstrap
 just k8s::validate
 just dev
 just dev-down
+just dev-reset
 just openfga-model-validate
 just openfga-model-test
 just openfga-init

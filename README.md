@@ -214,7 +214,7 @@ just dev
 just k8s::trust-ca
 ```
 
-> 本地默认初始管理员由 `deploy/k8s/overlays/local/secrets.yaml` 声明式注入（账号 `admin@plateau.local`，初始密码 `Plateau@2026`，首次登录须按提示修改密码，不在日志输出明文密码）。停止并清理集群开发资源可执行 `just dev-down`。若需连接远端开发集群，可在仓库根目录创建未跟踪的 `tilt_config.json`（如 `{"allowed_context": "my-dev-cluster"}`），`Tiltfile` 会自动识别节点架构完成交叉编译。
+> 本地默认初始管理员由 `deploy/k8s/overlays/local/secrets.yaml` 声明式注入（账号 `admin@plateau.local`，初始密码 `Plateau@2026`，首次登录须按提示修改密码，不在日志输出明文密码）。停止开发负载（保留持久化数据与本地根 CA）可执行 `just dev-down`；停止并清空持久化数据（保留本地根 CA）可执行 `just dev-reset`；彻底卸载整个 `plateau` Namespace 可执行 `just k8s::delete`。若需连接远端开发集群，可在仓库根目录创建未跟踪的 `tilt_config.json`（如 `{"allowed_context": "my-dev-cluster"}`），`Tiltfile` 会自动识别节点架构完成交叉编译。
 
 ### 本地访问入口
 
@@ -284,7 +284,7 @@ plateau/
 | `just init` | 安装 mise 工具链、Git 钩子与全部工作区前后端依赖 |
 | `just k8s::bootstrap` / `just k8s::vendor` | 离线安装 `cert-manager` 与 `Envoy Gateway` / 拉取更新上游控制器清单 |
 | `just k8s::trust-ca` / `just k8s::validate` | 导入本地集群开发根 CA / 渲染校验 `local` 与 `prod` Kustomize 清单 |
-| `just dev` / `just dev-down` | 启动交互式 Tilt 全栈开发环境（默认跳过 `blog` 与 `meilisearch`，支持 `just dev -- --blog`）/ 停止并清理集群开发资源 |
+| `just dev` / `just dev-down` / `just dev-reset` | 启动交互式 Tilt 全栈开发环境（默认跳过 `blog` 与 `meilisearch`，支持 `just dev -- --blog`）/ 停止负载并保留持久化数据与根 CA / 停止负载并清空持久化 PVC 数据（保留根 CA） |
 | `just web::<name>::dev` | 单独启动指定前端本地热重载（`identity` / `admin` / `console` / `blog`） |
 | `just gen` / `just conf` / `just gen-check` | 生成公开 Proto / 服务私有配置 / Ent / Wire / OpenAPI 产物并校验零漂移 |
 | `just test` / `just lint` | 运行全仓 Go 竞态测试（`-race -count=1`）/ 执行 TS、Proto 与 Go 静态检查 |
