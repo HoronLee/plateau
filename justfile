@@ -189,12 +189,12 @@ dev *args:
     @tilt up {{ args }}
 
 [working-directory(ROOT_DIR)]
-dev-down:
-    @tilt down -- --blog
+dev-down *args:
+    @tilt down {{ args }}
 
 [working-directory(ROOT_DIR)]
 dev-reset:
-    @tilt down -- --blog --purge-data
+    @tilt down -- --purge-data
 
 openfga-model-validate:
     @fga model validate --file "{{ OPENFGA_MODEL }}"

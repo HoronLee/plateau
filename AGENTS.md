@@ -65,8 +65,8 @@ just k8s::trust-ca     # 将集群签发的本地开发根 CA 导入系统信任
 just k8s::apply        # 应用指定 Kustomize overlay（默认 local，生产传 prod）
 just k8s::delete       # 卸载指定 Kustomize overlay
 just dev               # tilt up 启动全栈开发环境（默认跳过 blog 与 meilisearch；传 -- --blog 按需开启）
-just dev-down          # tilt down -- --blog 停止全部运行态负载（保留 PVC 数据与本地根 CA）
-just dev-reset         # tilt down -- --blog --purge-data 停止全部负载并清空持久化 PVC 数据（保留本地根 CA）
+just dev-down          # tilt down 停止全部运行态负载（保留 PVC 数据与本地根 CA；开了 blog 时传 -- --blog）
+just dev-reset         # tilt down -- --purge-data 停止全部负载并清空持久化 PVC 数据（保留本地根 CA）
 just gen
 just conf              # 生成各服务 internal/conf 私有配置代码
 just gen-check         # GOWORK=off 下校验生成产物无漂移
