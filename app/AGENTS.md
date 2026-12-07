@@ -10,7 +10,7 @@
 - `app/identity/service/` + `app/identity/web/`：身份认证与账号中心（品牌 **Plateau Account Center**，覆盖账号/会话/OIDC/外部 IdP/AuthZ）
 - `app/admin/service/` + `app/admin/web/`：平台管理应用（纯无状态 JWT 控制面，由 Envoy Gateway 托管 OIDC 登录卸载与 `/oauth2/logout`，`AccessService.GetAccess` 执行实时权限校验，独立暴露 `/mcp` 端点，搭配 Vben 管理前端）
 - `app/audit/service/`：平台控制面审计服务（Kafka CloudEvents 入站消费、ClickHouse `audit.events` 去重存储与受 Service JWT + OpenFGA 保护的只读 gRPC 查询）
-- `app/blog/service/` + `app/blog/web/`：平台博客示例应用（Go service + Nuxt Web）
+- `app/blog/service/` + `app/blog/web/`：平台博客示例应用（Go service + Nuxt Web；当前暂停功能维护，`just dev` 默认跳过，Kustomize 部署仍默认包含以供展示，本地开发可通过 `just dev -- --blog` 按需启动）
 - `app/resourcemanager/service/`：顶层多租户资源目录服务（维护 `Organization -> Project` 层级、项目级 `ServiceAccount`/`ServiceAccountKey` 与多角色 `Actor` 成员关系，HTTP 挂载于单一控制面网关 `api.plateau.localhost` 及云控制台同源路由并校验 `TenantClaims` JWT、gRPC 校验 `ServiceClaims` JWT，通过 Identity `OAuthClientService` 编排底层机器凭据并通过最小权限 `UserService` 富化成员展示资料与同步 OpenFGA 关系元组）
 - `app/console/web/`：租户统一云平台控制台（品牌 **Plateau Cloud Console**，纯 CSR Vite + React 19 + TanStack Router/Query + shadcn/ui，无独立后端 BFF，由 Envoy Gateway `console-oidc-policy` 托管 OIDC 登录卸载并同源转发 `/v1/<service>` 与 `/userinfo`）
 
@@ -68,7 +68,7 @@
 ## 常用命令
 
 ```bash
-just dev                            # Tilt 全栈集群开发（宿主机增量交叉编译 + 容器原地热更新）
+just dev                            # Tilt 全栈集群开发（默认跳过 blog 与 meilisearch，传 -- --blog 按需开启）
 just service::identity::run         # 宿主机单独编译运行 Identity 服务
 just service::admin::run            # 宿主机单独编译运行 Admin 服务
 just service::resourcemanager::run  # 宿主机单独编译运行 ResourceManager 服务

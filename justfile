@@ -190,7 +190,7 @@ dev *args:
 
 [working-directory(ROOT_DIR)]
 dev-down:
-    @tilt down
+    @tilt down -- --blog
 
 openfga-model-validate:
     @fga model validate --file "{{ OPENFGA_MODEL }}"

@@ -164,7 +164,7 @@ flowchart TB
 | **公共治理底座** | **Admin** | 纯无状态平台运营管理面（全局用户、OAuth 客户端、外部身份源、租户巡检与冻结治理、审计查询与 `/mcp` 工具端点） | `20020` | `20021`（预留） | `20022` | 规划中 |
 | **云平台控制面** | **ResourceManager** | 多租户顶层资源目录（个人空间与团队 `Organization`、`Project` 生命周期、组织与项目 IAM 授权、项目级 `ServiceAccount` 与多密钥零停机轮换） | `20030` | `20031` | `20032`（预留） | 规划中 |
 | **云平台控制面** | **Console（Plateau Cloud Console）** | 面向租户的统一云工作台（声明式可插拔云产品宿主壳、`Geist Precision` 设计系统、网关同源 OIDC 卸载、组织/项目切换与凭据管理） | `20040`（预留） | `20041`（预留） | `20042` | [`app/console/web/DESIGN.md`](./app/console/web/DESIGN.md) |
-| **外围接入示范** | **Blog** | 独立业务站点示范应用（演示外围应用如何复用统一 OIDC 登录、OpenFGA 权限、对象存储、全文检索与审计底座） | `20990` | `20991` | `20992` | 规划中 |
+| **外围接入示范** | **Blog** | 独立业务站点示范应用（暂停功能维护，Kustomize 部署保留用于展示，`just dev` 默认跳过） | `20990` | `20991` | `20992` | 暂停维护 |
 
 ### PCP 核心云产品演进矩阵
 
@@ -204,7 +204,7 @@ just init
 # 1. 新集群首次执行：从本地 deploy/k8s/vendor/ 离线幂等安装 cert-manager 与 Envoy Gateway
 just k8s::bootstrap
 
-# 2. 启动 Tilt 全栈开发环境（同时提供终端交互式 TUI 与 http://localhost:10350 Web 面板）
+# 2. 启动 Tilt 全栈开发环境（默认跳过暂停维护的 blog 与 meilisearch，传 -- --blog 可按需开启）
 just dev
 ```
 
@@ -226,7 +226,7 @@ just k8s::trust-ca
 | **Plateau Cloud Console** | `https://console.plateau.localhost` | 租户云平台工作台（网关托管 OIDC 登录卸载，同源转发 `/v1/resourcemanager` 与 `/userinfo`） |
 | **PCP Cloud API** | `https://api.plateau.localhost` | 统一公开云控制面 API（网关边缘 JWT 验签，支持人类令牌与 `ServiceAccount` 凭据调用） |
 | **Platform Admin** | `https://admin.plateau.localhost` | 平台运维管理后台（网关托管 OIDC 登录卸载，`/mcp` 独立路由） |
-| **Plateau Blog** | `https://blog.plateau.localhost` | 外围示范站点博客前台与创作工作台 |
+| **Plateau Blog** | `https://blog.plateau.localhost` | 外围示范站点博客前台与创作工作台（Kustomize 部署默认包含；`just dev` 需传 `-- --blog` 开启） |
 | **OpenAPI 文档** | `https://id.plateau.localhost/docs/` · `https://admin.plateau.localhost/docs/` · `https://blog.plateau.localhost/docs/` · `https://api.plateau.localhost/docs/resourcemanager/` | 各服务在线 Scalar 接口文档 |
 | **Tilt Web UI** | `http://localhost:10350` | 全栈构建进度、服务拓扑与实时日志面板 |
 | **Mailpit** | `http://localhost:8025` | 本地开发邮件捕获箱（查收注册验证与找回密码邮件） |
@@ -284,7 +284,7 @@ plateau/
 | `just init` | 安装 mise 工具链、Git 钩子与全部工作区前后端依赖 |
 | `just k8s::bootstrap` / `just k8s::vendor` | 离线安装 `cert-manager` 与 `Envoy Gateway` / 拉取更新上游控制器清单 |
 | `just k8s::trust-ca` / `just k8s::validate` | 导入本地集群开发根 CA / 渲染校验 `local` 与 `prod` Kustomize 清单 |
-| `just dev` / `just dev-down` | 启动交互式 Tilt 全栈开发环境 / 停止并清理集群开发资源 |
+| `just dev` / `just dev-down` | 启动交互式 Tilt 全栈开发环境（默认跳过 `blog` 与 `meilisearch`，支持 `just dev -- --blog`）/ 停止并清理集群开发资源 |
 | `just web::<name>::dev` | 单独启动指定前端本地热重载（`identity` / `admin` / `console` / `blog`） |
 | `just gen` / `just conf` / `just gen-check` | 生成公开 Proto / 服务私有配置 / Ent / Wire / OpenAPI 产物并校验零漂移 |
 | `just test` / `just lint` | 运行全仓 Go 竞态测试（`-race -count=1`）/ 执行 TS、Proto 与 Go 静态检查 |

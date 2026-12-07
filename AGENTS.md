@@ -15,7 +15,7 @@
 | Admin | 20020–20029 | 20020 | 20021（预留） | 20022 |
 | ResourceManager | 20030–20039 | 20030 | 20031 | 20032（预留） |
 | Console（Plateau Cloud Console） | 20040–20049 | 20040（预留） | 20041（预留） | 20042 |
-| Blog（倒排） | 20990–20999 | 20990 | 20991 | 20992 |
+| Blog（倒排，暂停维护） | 20990–20999 | 20990 | 20991 | 20992 |
 
 ## 目录结构
 
@@ -38,7 +38,7 @@
 - `deploy/` 容器化构建与 Kubernetes 部署编排（`docker/` 框架级多阶段 Dockerfile、`k8s/` 原生 Kustomize 分层含 `vendor/`、`infra/`、`apps/`、`gateway/` 与 `overlays/{local,prod}/`）
 - `docs/adr/` 架构决策记录
 - `justfile` 项目级 Just 命令入口
-- `Tiltfile` 本地与远程开发集群全栈编排入口（宿主机增量交叉编译 + 容器内秒级热更新，可选读取未跟踪的 `tilt_config.json`）
+- `Tiltfile` 本地与远程开发集群全栈编排入口（宿主机增量交叉编译 + 容器内秒级热更新，默认跳过暂停维护的 `blog` 与 `meilisearch`，可通过 `just dev -- --blog` 或未跟踪的 `tilt_config.json` `enable_blog: true` 按需开启）
 - `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、kubectl、tilt、prek、node、pnpm）；Go 版本以 `go.mod` 为准
 - `prek.toml` 根 Git 钩子配置（`pre-commit` / `pre-push` / `commit-msg`）；`app/admin/web/prek.toml` 为 Vben 子项目钩子配置
 - `pnpm-workspace.yaml` 统一纳管 `api/gen`、平台原生 Web 与 `web/packages/*`；`app/admin/web` 保留 Vben 独立 workspace 和 lockfile，并通过 `link:` 引用 `@plateau/api`、`@horonlee/plateau-utils`
@@ -64,8 +64,8 @@ just k8s::validate     # 渲染校验 deploy/k8s/overlays/{local,prod} Kustomize
 just k8s::trust-ca     # 将集群签发的本地开发根 CA 导入系统信任库
 just k8s::apply        # 应用指定 Kustomize overlay（默认 local，生产传 prod）
 just k8s::delete       # 卸载指定 Kustomize overlay
-just dev               # tilt up 启动全栈开发环境（终端 TUI + :10350 Web UI，Go 秒级增量热更新）
-just dev-down          # tilt down 停止并清理开发环境资源
+just dev               # tilt up 启动全栈开发环境（默认跳过 blog 与 meilisearch；传 -- --blog 按需开启）
+just dev-down          # tilt down -- --blog 停止并清理开发环境资源
 just gen
 just conf              # 生成各服务 internal/conf 私有配置代码
 just gen-check         # GOWORK=off 下校验生成产物无漂移

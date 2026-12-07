@@ -33,7 +33,7 @@ deploy/k8s/
 # 1. 在当前 kubectl context 幂等安装 cert-manager 与 Envoy Gateway
 just k8s::bootstrap
 
-# 2. 启动 Tilt 全栈开发环境（宿主机增量交叉编译 + 容器内秒级热更新）
+# 2. 启动 Tilt 全栈开发环境（默认跳过暂停维护的 blog 与 meilisearch；如需联调预览可执行 just dev -- --blog）
 just dev
 
 # 3. 首次启动待 cert-manager 签发本地根 CA 后，将其导入宿主机信任库以消除浏览器证书警告
@@ -44,7 +44,7 @@ just k8s::trust-ca
 - Identity（Plateau Account Center）：`https://id.plateau.localhost`
 - Admin 管理后台：`https://admin.plateau.localhost`
 - Plateau Cloud Console（租户云控制台）：`https://console.plateau.localhost`
-- Blog 博客：`https://blog.plateau.localhost`
+- Blog 博客（Kustomize 部署默认包含；Tilt 开发需 `just dev -- --blog` 开启）：`https://blog.plateau.localhost`
 - PCP 云控制面文档（ResourceManager）：`https://api.plateau.localhost/docs/resourcemanager/`
 
 ## 生产集群部署（`overlays/prod`）

@@ -11,11 +11,22 @@ allow_k8s_contexts([
     'colima',
 ])
 
+config.define_string_list('to-run', args=True)
+config.define_bool('blog', False, '启用已暂停维护的 blog 示例应用及 meilisearch')
+tilt_args = config.parse()
+
 cfg = read_json('tilt_config.json', default={})
 if cfg.get('allowed_context'):
     allow_k8s_contexts(cfg['allowed_context'])
 
 overlay = cfg.get('overlay', 'local')
+to_run = tilt_args.get('to-run', [])
+enable_blog = tilt_args.get('blog', False) or bool(cfg.get('enable_blog', False))
+for name in to_run:
+    if name in ('blog-compile', 'blog-service', 'blog-web', 'meilisearch'):
+        enable_blog = True
+if to_run:
+    config.set_enabled_resources(to_run)
 
 detected_arch = str(local(
     "kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.architecture}' 2>/dev/null || uname -m",
@@ -24,12 +35,28 @@ detected_arch = str(local(
 default_arch = 'arm64' if detected_arch in ('arm64', 'aarch64') else 'amd64'
 target_arch = cfg.get('goarch', default_arch)
 
-k8s_yaml(kustomize('deploy/k8s/overlays/' + overlay))
+BLOG_DISABLED_K8S_NAMES = [
+    'blog-service',
+    'blog-web',
+    'blog-route',
+    'meilisearch',
+    'meilisearch-data',
+]
+
+rendered_yaml = kustomize('deploy/k8s/overlays/' + overlay)
+if not enable_blog:
+    rendered_yaml = encode_yaml_stream([
+        obj for obj in decode_yaml_stream(rendered_yaml)
+        if obj and obj.get('metadata', {}).get('name') not in BLOG_DISABLED_K8S_NAMES
+    ])
+k8s_yaml(rendered_yaml)
 
 # ------------------------------------------------------------------------------
 # Go 微服务：宿主机增量交叉编译 + 容器内原地同步二进制并秒级重启进程
 # ------------------------------------------------------------------------------
-GO_SERVICES = ['identity', 'audit', 'admin', 'blog', 'resourcemanager']
+GO_SERVICES = ['identity', 'audit', 'admin', 'resourcemanager']
+if enable_blog:
+    GO_SERVICES.append('blog')
 
 for svc in GO_SERVICES:
     local_resource(
@@ -74,7 +101,7 @@ for svc in GO_SERVICES:
     )
 
 # ------------------------------------------------------------------------------
-# OpenFGA 初始化镜像与 4 个前端生产镜像
+# OpenFGA 初始化镜像与前端生产镜像
 # ------------------------------------------------------------------------------
 docker_build(
     'plateau/openfga-setup',
@@ -143,23 +170,24 @@ docker_build(
     ],
 )
 
-docker_build(
-    'plateau/blog-web',
-    '.',
-    dockerfile='deploy/docker/nuxt-web.Dockerfile',
-    build_args={
-        'APP': 'blog',
-        'PACKAGE': '@plateau/blog-web',
-        'PORT': '20992',
-    },
-    only=[
-        'pnpm-lock.yaml',
-        'pnpm-workspace.yaml',
-        'api/gen',
-        'web/packages',
-        'app/blog/web',
-    ],
-)
+if enable_blog:
+    docker_build(
+        'plateau/blog-web',
+        '.',
+        dockerfile='deploy/docker/nuxt-web.Dockerfile',
+        build_args={
+            'APP': 'blog',
+            'PACKAGE': '@plateau/blog-web',
+            'PORT': '20992',
+        },
+        only=[
+            'pnpm-lock.yaml',
+            'pnpm-workspace.yaml',
+            'api/gen',
+            'web/packages',
+            'app/blog/web',
+        ],
+    )
 
 # ------------------------------------------------------------------------------
 # 资源分组、依赖拓扑与本地运维端口转发
@@ -174,7 +202,6 @@ gateway_objects = [
     'console-app-route:httproute',
     'cloud-api-route:httproute',
     'cloud-api-docs-route:httproute',
-    'blog-route:httproute',
     's3-route:httproute',
     'admin-oidc-policy:securitypolicy',
     'console-oidc-policy:securitypolicy',
@@ -182,6 +209,8 @@ gateway_objects = [
     'plateau-gateway-traffic-policy:backendtrafficpolicy',
     'plateau-wildcard-tls:certificate',
 ]
+if enable_blog:
+    gateway_objects.append('blog-route:httproute')
 if overlay == 'local':
     gateway_objects += [
         'plateau-selfsigned-issuer:issuer',
@@ -196,7 +225,10 @@ k8s_resource(
 )
 
 if overlay == 'local':
-    for infra_svc in ['postgres', 'redis', 'kafka', 'clickhouse', 'meilisearch']:
+    infra_services = ['postgres', 'redis', 'kafka', 'clickhouse']
+    if enable_blog:
+        infra_services.append('meilisearch')
+    for infra_svc in infra_services:
         k8s_resource(infra_svc, labels=['infra'])
 
     k8s_resource(
@@ -283,13 +315,14 @@ k8s_resource(
     labels=['backend'],
 )
 
-blog_deps = ['blog-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'redis', 'meilisearch', 'rustfs', 'kafka-provision'] if overlay == 'local' else [])
-k8s_resource(
-    'blog-service',
-    resource_deps=blog_deps,
-    links=['https://blog.plateau.localhost/docs/'],
-    labels=['backend'],
-)
+if enable_blog:
+    blog_deps = ['blog-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'redis', 'meilisearch', 'rustfs', 'kafka-provision'] if overlay == 'local' else [])
+    k8s_resource(
+        'blog-service',
+        resource_deps=blog_deps,
+        links=['https://blog.plateau.localhost/docs/'],
+        labels=['backend'],
+    )
 
 k8s_resource(
     'identity-web',
@@ -309,9 +342,10 @@ k8s_resource(
     links=['https://console.plateau.localhost'],
     labels=['web'],
 )
-k8s_resource(
-    'blog-web',
-    resource_deps=['blog-service'],
-    links=['https://blog.plateau.localhost'],
-    labels=['web'],
-)
+if enable_blog:
+    k8s_resource(
+        'blog-web',
+        resource_deps=['blog-service'],
+        links=['https://blog.plateau.localhost'],
+        labels=['web'],
+    )
