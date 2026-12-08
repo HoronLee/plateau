@@ -1,1 +1,1 @@
-words = ["Usecase", "Authorizer", "DTO", "IDEQ", "IDNEQ", "Keyspace", "Nillable", "OIDCHTTP", "blogcategoryv", "blogpostv", "blogprofilev", "blogtagv", "corecrud", "crudmapper", "ent", "entcrud", "entmodel", "kerrors", "kubernetes", "seccomp", "upd"]
+words = ["Usecase", "Authorizer", "Clientset", "DTO", "IDEQ", "IDNEQ", "Keyspace", "Nillable", "OIDCHTTP", "blogcategoryv", "blogpostv", "blogprofilev", "blogtagv", "corecrud", "crudmapper", "ent", "entcrud", "entmodel", "kerrors", "knative", "kube", "kubeconfig", "kubernetes", "seccomp", "spb", "upd"]
