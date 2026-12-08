@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "审查 Proto -> 生成器 -> 中间件 -> OpenFGA 跨层一致性"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "检查是否残留重复解析逻辑或过度防御判空代码"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "核对 AuthzRule 新增分支的声明校验、合并语义与运行时分支同步"}
+{"file": ".trellis/spec/api/proto/generation.md", "reason": "核对 just gen-check、lint-proto、api-ts-check 及受控测试夹具同步"}
+{"file": ".trellis/spec/plateau/codegen/cmd.md", "reason": "核对生成器确定性输出、克隆隔离与异常模板拒绝覆盖"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "核对 ResourcePlan 与跨端测试向量 resource_names.json 一致性"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "核对路由中间件前置拒绝分类（400 vs 401 vs 403 vs 500 vs 503）与批量过滤语义"}
+{"file": ".trellis/spec/plateau/infra/openfga.md", "reason": "核对 OpenFGA 模型验证、测试覆盖与主体隔离"}
+{"file": ".trellis/spec/resourcemanager/backend.md", "reason": "核对冻结/解冻、软删/恢复元组幂等同步、逆序回滚及既有 409 错误契约保持"}

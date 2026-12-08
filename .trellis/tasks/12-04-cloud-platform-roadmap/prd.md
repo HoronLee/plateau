@@ -79,9 +79,9 @@
   - [x] 实现顶栏 `Organization / Project` 上下文切换器、个人/团队组织初始化与项目管理视图
   - [x] 实现项目 IAM 成员授权面板与 `ServiceAccount` 创建、启停及一次性密钥轮换界面
 - **任务 2.3：基于 `einride/aip` 的代码生成资源名统一与 OpenFGA 租户状态排除**
-  - [ ] 将 `protoc-gen-plateau-crud` 中的手写资源名模板解析重构切换至 `go.einride.tech/aip/resourcename`，保持生成契约兼容
-  - [ ] 扩展 `protoc-gen-plateau-authz` 与 `security/authz/openfga` 路由中间件，基于 `resourcename` 支持从多段 AIP 资源路径按模板提取目标裸 ID
-  - [ ] 在 `manifests/openfga/resourcemanager.fga` 增加组织 `frozen` 与项目 `deleted` 的 `but not` 排除关系，并在 `resourcemanager` 冻结/解冻、软删/恢复链路同步关系元组
+  - [x] 将 `protoc-gen-plateau-crud` 中的手写资源名模板解析重构切换至 `go.einride.tech/aip/resourcename`，保持生成契约兼容
+  - [x] 扩展 `protoc-gen-plateau-authz` 与 `security/authz/openfga` 路由中间件，基于 `resourcename` 支持从多段 AIP 资源路径按模板提取目标裸 ID
+  - [x] 在 `manifests/openfga/resourcemanager.fga` 增加组织 `frozen` 与项目 `deleted` 的 `but not` 排除关系，并在 `resourcemanager` 冻结/解冻、软删/恢复链路同步关系元组
 - **任务 2.4：多集群连接池、`Locations` Mixin 与 Knative 数据面网关底座就绪**
   - [ ] 实现基于 Labeled Cluster Secret + `client-go` Informer 的公共多集群连接池（本地默认 `InClusterConfig`）、租户项目工作负载 Namespace 幂等初始化及对齐 `google.cloud.location` 的共享只读 `Locations` 处理器
   - [ ] 在 `deploy/k8s/vendor/` 离线集成 `Knative Serving + net-gateway-api` 对接 Envoy Gateway

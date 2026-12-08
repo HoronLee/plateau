@@ -1,0 +1,18 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层契约与公共辅助函数复用思考指南入口"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "Proto 注解、代码生成、运行时中间件与 OpenFGA 模型跨层联动检查"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "提炼共享模板扫描/校验辅助逻辑并消除重复手写解析"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "公开源 Proto 契约与生成规范入口"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "AuthzRule 安全注解声明、optionmerge 覆盖语义与校验归属"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP 资源契约、错误分类与 0.x 阶段演进约束"}
+{"file": ".trellis/spec/api/proto/generation.md", "reason": "Buf Go/TS 生成链路与 just gen-check 零漂移门禁"}
+{"file": ".trellis/spec/plateau/codegen/index.md", "reason": "平台 protoc 插件开发与质量检查入口"}
+{"file": ".trellis/spec/plateau/codegen/cmd.md", "reason": "protoc-gen-plateau-crud 与 protoc-gen-plateau-authz 输出契约与校验责任"}
+{"file": ".trellis/spec/plateau/codegen/ruleplan.md", "reason": "ruleplan 合并顺序、确定性排序与返回值深克隆隔离要求"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "CRUD ResourcePlan 运行时与跨 Go/TS 测试向量契约"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "前端工具包 @horonlee/plateau-utils CRUD 测试夹具与校验入口"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "平台安全能力规范入口"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "OpenFGA Authorizer、Server 路由中间件与 NewOperationFilter 语义"}
+{"file": ".trellis/spec/plateau/infra/openfga.md", "reason": "OpenFGA 模型模块分层与元组归属约束"}
+{"file": ".trellis/spec/resourcemanager/index.md", "reason": "ResourceManager 服务规范入口"}
+{"file": ".trellis/spec/resourcemanager/architecture.md", "reason": "Organization -> Project 领域所有权与三主体授权树"}
+{"file": ".trellis/spec/resourcemanager/backend.md", "reason": "ResourceManager 冻结/软删不变量、幂等 OpenFGA 写入与失败补偿回滚规范"}

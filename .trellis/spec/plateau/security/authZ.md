@@ -8,14 +8,14 @@
 - `Check` 返回是否允许；拒绝与 provider 故障分开表达。
 - `BatchCheck` 用输入序号作为 correlation ID，按原输入顺序返回。数量、ID、allowed 或单项错误异常使整个调用失败，不能把缺结果默认为拒绝或允许。
 - `ListAllowed` 调用 ListObjects，要求返回 object 前缀精确匹配资源类型，剥离后返回裸 ID；不把跨类型对象混入结果。
-- `NewOperationFilter`（[filter.go](../../../../security/authz/openfga/filter.go)）面向 MCP `tools/list` 等批量能力发现：未配置规则默认拒绝（`false`），`AUTHZ_MODE_NONE` 与动态 `resource_id_field` 返回 `true`（留待调用期 `openfga.Server` 校验具体实例），静态 `resource_id` 按 `(action, resource_type, resource_id)` 去重执行一次 `BatchCheck`。
+- `NewOperationFilter`（[filter.go](../../../../security/authz/openfga/filter.go)）面向 MCP `tools/list` 等批量能力发现：未配置规则或目标配置非法默认拒绝（`false`），`AUTHZ_MODE_NONE` 与合法动态目标（`resource_id_field`、`resource_name`）返回 `true`（留待调用期 `openfga.Server` 校验具体实例），静态 `resource_id` 按 `(action, resource_type, resource_id)` 去重执行一次 `BatchCheck`。
 - mapper 输出必须是合法的直接 subject，禁止 wildcard/userset 代替执行主体。调用参数须满足当前 relation/type/object 校验，不用静默 trim 掩盖错误。
 
 ## 路由中间件
 
 `security.WithRulesFuncs`（定义于 [security/rules.go](../../../../security/rules.go)）合并生成规则，后注册 provider 覆盖同名 operation。必须显式配置规则：
 - `NONE` 跳过授权，不代表已经认证，也不为请求授予身份。
-- `REQUIRED` 读取 AuthN 写入的可信 Actor，使用静态 resource_id 或从 Proto 请求的 resource_id_field 解析裸 ID，再检查。
+- `REQUIRED` 读取 AuthN 写入的可信 Actor，按 `target` 解析裸 ID 后调用 `authorizer.Check`：静态 `resource_id`、`resource_id_field`（标量字符串/整数）或 `resource_name`（经 `go.einride.tech/aip/resourcename` 匹配相对模板并提取目标 `variable` 段值；前导/尾随 `/`、模板失配或目标变量值为通配符 `"-"` 均直接返回 `400 INVALID_ARGUMENT` 且不触发 OpenFGA 调用，非目标变量段允许为 `"-"` 以支持 `projects/{project}/locations/-` 跨子集合父级鉴权）。
 - 缺 transport、缺规则、未知 mode 都失败；缺身份为 Unauthenticated，明确拒绝为 PermissionDenied，参数错误为 InvalidArgument，已分类依赖故障为 Unavailable。
 
 字段路径按 Proto 字段名遍历，不按 JSON 别名；中间节点必须是已存在的单值 message，不能走 repeated/map/真实 oneof；终点只接受支持的字符串或整数类型。optional 字段缺失与有效零值须按字段设置状态区分，不能直接字符串化任意字段。
