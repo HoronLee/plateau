@@ -954,3 +954,29 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 33: 基于 einride/aip 的资源名统一与 OpenFGA 租户状态排除
+<!-- trellis-session: v=2 fp=2caa881018caf3f4 -->
+
+**Date**: 2026-12-08
+**Task**: 基于 einride/aip 的资源名统一与 OpenFGA 租户状态排除
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+切换 CRUD 资源名生成与运行时校验至 einride/aip 并补齐 resource_definition、AIP-156 单例及父资源访问器；新增 AuthzRule.resource_name 多段路径裸 ID 提取；落地 OpenFGA 组织冻结与项目软删状态排除模型及 ResourceManager 通配符元组幂等同步。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `7b38c35a` | feat(crud): 基于 einride/aip 重构资源名生成与运行时校验 |
+| `f535b4a3` | feat(authz): 支持从多段 AIP 资源路径提取目标裸 ID 鉴权 |
+| `66527b69` | feat(resourcemanager): 落地 OpenFGA 冻结与软删状态排除及元组同步 |
+| `7699533f` | docs(spec): 同步 AIP 资源名、AuthZ 提取与租户状态排除规范 |
+
+### Status
+
+[OK] **Completed**
