@@ -12,7 +12,7 @@
 
 1. **PCR — Plateau Cloud Run（`cloudrun`，无服务器容器服务与批处理任务）**
    - 面向租户 `Project -> Location` 提供声明式容器托管（`Service`）与批处理任务（`Job`）。
-   - 核心能力：不可变 `Revision` 版本模型、按百分比的灰度流量切分（Traffic Splitting）、基于请求并发的自动扩缩容与缩容到 0（Scale-to-Zero + 冷启动唤醒）、实时日志流与自定义域名绑定。
+   - 核心能力：v1 聚焦镜像部署（含私有仓凭据）、环境变量/端口/资源配额到可用 HTTPS 域名的极简交付闭环、不可变 `Revision` 版本模型、按百分比的流量切分（Traffic Splitting）、启动异常事件与容器实时日志流排障；基于请求并发的自动扩缩容与缩容到 0 完全委托底层 Knative Serving KPA 原生驱动，后续扩展批处理 `Job` 与自定义域名绑定。
 2. **PCS — Plateau Cloud SQL（`cloudsql`，托管关系型数据库）**
    - 优先交付托管 PostgreSQL（后续按需扩展 MySQL），挂载于 `Project -> Location`。
    - 核心能力：实例规格升降配、主从高可用自动故障切换、库与数据库账号管理、自动物理备份与时间点恢复（PITR）、运行监控指标采集。
@@ -35,20 +35,22 @@
 1. **全面 K8s-Native 运行与开发环境（淘汰 Docker Compose、Traefik 与 Consul）**
    - 放弃 `docker-compose` 开发与部署链路；下线 Consul，服务间注册与发现统一使用 **Servora 内置 Kubernetes 服务发现**（`registry.kubernetes`）。
    - 开发与实验集群支持本地单机 Kubernetes（如 **OrbStack**）与标准 Kubernetes 集群（如 **`k3s --disable=traefik`**，配合 `cert-manager` Let's Encrypt DNS-01 自动签发可信泛域名证书）；部署清单前期采用 Kustomize，后续产品化对外分发时可按需扩展 Helm Chart。
-2. **统一边缘网关与单一控制面规范：Envoy Gateway + Kubernetes Gateway API**
+2. **统一边缘网关、控制面策略收敛与租户数据面隔离：Envoy Gateway + Kubernetes Gateway API**
    - 采用 CNCF **Envoy Gateway** 作为全平台唯一北向入口与数据面流量编排底座（`GatewayClass` / `Gateway` / `HTTPRoute` / `BackendTrafficPolicy`）。
-   - 全平台 `SecurityPolicy` 保持常数级收敛（`admin` 与 `console` 两套浏览器 OIDC 策略 + 全云产品共用的单条 `cloud-api-jwt-policy`，详见 [`design.md`](design.md)）；复用 `HTTPRoute` 原生权重分流支撑 Cloud Run 灰度发布。
+   - 控制面 `SecurityPolicy` 保持常数级规模（`admin` 与 `console` 两套浏览器 OIDC 策略 + 全云产品共用的单条 `cloud-api-jwt-policy`）；租户容器数据面统一隔离至同根域名下的二级子域空间 `*.run.<domain>`（本地 `*.run.plateau.localhost`），通过基础设施静态声明的 Namespace Label Selector 放行跨命名空间 `HTTPRoute`（详见 [`design.md`](design.md)）。
    - 东西向网络隔离与生产 CNI 优先采用 **Cilium eBPF**（执行 `NetworkPolicy` 隔离租户与控制面网络、取代 `kube-proxy` 并按需开启 WireGuard 透明加密），不引入重型 Istio Sidecar 网格；本地开发集群保持 CNI 无关。
-3. **异步长任务机制（LRO）：平台共享库 + PostgreSQL + River**
-   - 遵循 Google AIP-151（`google.longrunning.Operation`），**不设中心化 LRO 微服务**，抽成平台级 Go 共享库供各云产品服务内嵌使用。
-   - 各业务服务在自身 PostgreSQL 库维护 `operations` 状态表，异步调度采用 **`riverqueue/river`**（PostgreSQL 本地事务原子入队），并结合 K8s Informer / Controller 调谐循环推进状态就绪。
-4. **地域与可用区拓扑（Location）：元数据配置 + AIP 资源路径段**
-   - **不设独立 Location 微服务**；采用配置元数据加标准资源路径段 `projects/{project}/locations/{location}/...` 建模 Region 与 Zone，支撑单一控制面跨多集群/多节点池路由调度。
-5. **三主体正交身份与项目级机器账号（Project Service Account）**
-   - 严格区分自然人（`human`）、租户项目级机器身份（`service_account`，`projects/{project}/serviceAccounts/{sa}`）与平台内部微服务身份（`service`，对标 GCP Service Agent），三者绝不混用合并（详见 [`design.md`](design.md)）。
-   - `service_account` 与 `human` 共同作为公开云控制面 API 的合法调用主体并参与业务 OpenFGA 授权；凭据签发复用 `identity` OAuth2 / OIDC。
+3. **异步模型分层：前期声明式状态调谐抢跑，长耗时动作按需落地 AIP-151 LRO**
+   - **常规资源期望态变更（如 CloudRun v1）**：底层已有 Knative 等 Operator 实时调谐时，前期直接采用声明式资源状态模型（同步落库并提交 CR 后返回携带 `reconciling`、`observed_generation` 与 `conditions` 的资源对象），不把 `riverqueue/river` + `operations` 表作为阶段三前置阻塞项。
+   - **长耗时动作与基础设施编排（阶段四起按需落地 AIP-151 `lro/`）**：针对非幂等动作型长任务（如 Cloud SQL 物理备份与 PITR 时间点恢复、主从切换；Compute 云盘快照、镜像克隆与重装系统；PKE 托管集群创建升级）以及未来 CLI `--wait` 统一异步回执，在阶段四引入标准 AIP-151 `google.longrunning.Operation` 共享能力。
+4. **地域与多集群连接池：Google `Locations` Mixin + Argo CD 式 Cluster Secret**
+   - **不设中心化 Location 微服务，不引入 Rancher 等重型多集群管理平台**。
+   - **对外契约**：对齐 `googleapis` 标准 `google.cloud.location.Locations`（`ListLocations` / `GetLocation`）API Mixin，由各地域化云产品在自身路由前缀下内嵌共享只读处理器暴露可用地域与产品元数据。
+   - **底层连接池**：采用 Argo CD / Cluster API 通用的 **Labeled Cluster Secret（`plateau.dev/secret-type: cluster`）+ `k8s.io/client-go` SharedInformer** 模式，在管理集群动态热加载各 Region `*rest.Config`（单集群开发默认零配置回退 `rest.InClusterConfig()`），并按租户 Project 隔离工作负载 Namespace（详见 [`design.md`](design.md)）。
+5. **三主体正交身份、OpenFGA 状态排除与基于 `einride/aip` 的多段资源名鉴权**
+   - 严格区分自然人（`human`）、租户项目级机器身份（`service_account`，`projects/{project}/serviceAccounts/{sa}`）与平台内部微服务身份（`service`，对标 GCP Service Agent），三者绝不混用合并；各具备集群编排职责的微服务在 K8s 层同样绑定各自独立的 `ServiceAccount` 与最小权限 `Role` / `ClusterRole`。
+   - 在 OpenFGA `resourcemanager` 模型中通过 `but not` 排除关系编码组织 `frozen` 与项目 `deleted` 状态，结合基于 `go.einride.tech/aip/resourcename` 统一的 `protoc-gen-plateau-crud` 与 `protoc-gen-plateau-authz` 多级资源路径变量提取能力，在中间件层一步完成认证、父级/实例鉴权与冻结/软删除拦截（详见 [`design.md`](design.md)）。
 6. **云产品底层引擎选型方向（随具体阶段细化，统一遵循免套娃 CRD 原则见 [`design.md`](design.md)）**
-   - **PCR（`cloudrun`）**：无服务器 `Service` 基于 **Knative Serving**（通过 `net-gateway-api` 复用 Envoy Gateway，明确裁剪使用范围见 [`design.md`](design.md)）；批处理 `Job` 基于 Kubernetes 原生 `batch/v1 Job`。
+   - **PCR（`cloudrun`）**：无服务器 `Service` 基于 **Knative Serving**（通过 `net-gateway-api` 复用 Envoy Gateway，扩缩容直接映射 Knative KPA 注解，v1 实时日志直接走 K8s `Pods().GetLogs` 流式读取）；批处理 `Job` 基于 Kubernetes 原生 `batch/v1 Job`。
    - **PCS（`cloudsql`）**：基于 **CloudNativePG (CNPG)** Operator 编排实例、高可用与基于内部 RustFS 的备份恢复。
    - **PCE（`compute`）**：不手写底层 Libvirt 虚拟化实现，后续在该阶段从 **KubeVirt**（统一 K8s 调度 KVM + CNI VPC + 块存储）或 **Proxmox VE (PVE) API Go 控制器**等成熟虚拟化底座中进一步评估定型。
    - **PKE（`pke`）**：基于 **Cluster API (CAPI)** + **Kamaji / vCluster**（托管控制面）。
@@ -72,28 +74,30 @@
   - [x] `identity` 扩展机器账号凭据管理与 `actor_type="service_account"` 短期 JWT 签发/吊销
   - [x] `resourcemanager` 落地项目下属 `ServiceAccount` 生命周期、多密钥轮换与同组织内跨项目角色授权（OpenFGA `service_account`）
   - [x] 网关下线 `rm.plateau.*`，一步到位切换至 `api.<domain>`、单条 `cloud-api-jwt-policy` 与按服务子路径隔离的 `/docs/*`
-- **任务 2.2：`Plateau Cloud Console` 初版搭建**（进行中：`12-06-plateau-cloud-console`）
-  - [x] 初始化 `app/console/web` 前端工程与网关 `console-oidc-policy`（同源转发 `/v1/*` 消除跨域预检）
+- **任务 2.2：`Plateau Cloud Console` 初版搭建与全局边缘流量治理**（已归档：`12-06-plateau-cloud-console`）
+  - [x] 初始化 `app/console/web` 前端工程与网关 `console-oidc-policy`（同源转发 `/v1/*` 消除跨域预检）及全局 `BackendTrafficPolicy`
   - [x] 实现顶栏 `Organization / Project` 上下文切换器、个人/团队组织初始化与项目管理视图
   - [x] 实现项目 IAM 成员授权面板与 `ServiceAccount` 创建、启停及一次性密钥轮换界面
-- **任务 2.3：平台共享异步长任务库（AIP-151 `lro/`）**
-  - [ ] 封装根级共享包 `lro/`（PostgreSQL `operations` Ent Mixin + `google.protobuf.Any` 元数据/结果编解码）
-  - [ ] 集成 `riverqueue/river` 本地事务原子入队与标准 `Operations` 查询/取消/等待处理器
-- **任务 2.4：`locations` 多集群配置抽象与连接池**
-  - [ ] 定义 Region / Zone 声明式配置结构（K8s `ConfigMap` 元数据 + `Secret` 集群凭据）
-  - [ ] 实现公共多集群 `*rest.Config` 路由池（单集群默认直连 `InClusterConfig`）与 AIP `locations/{location}` 路径校验
+- **任务 2.3：基于 `einride/aip` 的代码生成资源名统一与 OpenFGA 租户状态排除**
+  - [ ] 将 `protoc-gen-plateau-crud` 中的手写资源名模板解析重构切换至 `go.einride.tech/aip/resourcename`，保持生成契约兼容
+  - [ ] 扩展 `protoc-gen-plateau-authz` 与 `security/authz/openfga` 路由中间件，基于 `resourcename` 支持从多段 AIP 资源路径按模板提取目标裸 ID
+  - [ ] 在 `manifests/openfga/resourcemanager.fga` 增加组织 `frozen` 与项目 `deleted` 的 `but not` 排除关系，并在 `resourcemanager` 冻结/解冻、软删/恢复链路同步关系元组
+- **任务 2.4：多集群连接池、`Locations` Mixin 与 Knative 数据面网关底座就绪**
+  - [ ] 实现基于 Labeled Cluster Secret + `client-go` Informer 的公共多集群连接池（本地默认 `InClusterConfig`）、租户项目工作负载 Namespace 幂等初始化及对齐 `google.cloud.location` 的共享只读 `Locations` 处理器
+  - [ ] 在 `deploy/k8s/vendor/` 离线集成 `Knative Serving + net-gateway-api` 对接 Envoy Gateway
+  - [ ] 在 `deploy/k8s/` 静态配置 `*.run.<domain>`（本地 `*.run.plateau.localhost`）泛域名证书、基于 Namespace Label Selector 跨命名空间放行的数据面网关入口及流式路由超时豁免策略
 
 ### 阶段三：PCR — Plateau Cloud Run（`cloudrun`）
-- **任务 3.1：Knative Serving 底座接入与 `Service` 核心控制面**
-  - [ ] 在 `deploy/k8s/vendor/` 集成 `Knative Serving + net-gateway-api` 对接现有 Envoy Gateway
-  - [ ] 交付 `app/cloudrun` 微服务：基于 LRO 编排容器部署、不可变 `Revision`、百分比灰度切流、`Tag` 预览域名与缩容到 0
-- **任务 3.2：PCR 批处理 `Job`、自定义域名与控制台视图**
-  - [ ] 基于 K8s `batch/v1 Job` 实现批处理任务执行与历史记录
-  - [ ] 联动 `cert-manager` 实现自定义域名绑定、容器实时日志流查看及 `Plateau Cloud Console` PCR 管理页
+- **任务 3.1：`app/cloudrun` `Service` 核心控制面与实时排障闭环（v1）**
+  - [ ] 配置 `cloudrun-service` 独立 K8s `ServiceAccount` / 最小 `ClusterRole` 与 `cloudrun.fga`，并内嵌暴露 `Locations` 查询接口
+  - [ ] 基于声明式调谐模型（`reconciling` / `conditions`）交付容器镜像（含私有仓凭据）、环境变量、端口/资源配额、不可变 `Revision`、百分比流量切分、`Tag` 预览域名、Knative KPA 扩缩容注解映射及 K8s `Pod/log` 实时容器日志流
+- **任务 3.2：PCR 控制台工作台、批处理 `Job` 与自定义域名**
+  - [ ] 在 `Plateau Cloud Console` 落地项目地域选择器、Cloud Run `Service` 部署/版本切流/状态事件与实时日志终端界面
+  - [ ] 基于 K8s `batch/v1 Job` 实现批处理任务执行与历史记录，并联动 `cert-manager` 支持自定义域名绑定
 
 ### 阶段四：PCS — Plateau Cloud SQL（`cloudsql`）
 - **任务 4.1：CNPG 底座集成与托管 PostgreSQL 实例生命周期**
-  - [ ] 集成 `CloudNativePG` Operator，实现实例创建/升降配/高可用主从切换（LRO 驱动）及数据库/账号管理
+  - [ ] 集成 `CloudNativePG` Operator，基于声明式状态调谐实现实例创建/升降配/高可用主从切换及数据库/账号管理
 - **任务 4.2：自动备份、PITR 时间点恢复与控制台视图**
   - [ ] 对接平台内部 RustFS 实现物理备份与 WAL 归档恢复，补齐监控指标与 Console PCS 管理页
 
@@ -104,6 +108,6 @@
 ### 阶段六：PCN 与 PKE（`edge` & `pke`）
 - **任务 6.1：PCN 边缘负载均衡与 CDN 缓存治理**
   - [ ] 实现北向公网自定义域名接入、ACME 自动证书、边缘缓存规则与按路径/标签主动失效（Purge）
-- **任务 6.2：PKE 托管 Kubernetes 集群与上线前全局安全加固**
-  - [ ] 基于 `Cluster API + Kamaji/vCluster` 交付托管控制面与租户工作节点池
-  - [ ] 补齐全局网关 `BackendTrafficPolicy`（限流 + 本地 `401`/`429` JSON 覆写）及生产 Cilium `NetworkPolicy`（控制面防护 + 租户 Egress 私网封禁）
+- **任务 6.2：PKE 托管 Kubernetes 集群与上线前多租户网络加固**
+  - [ ] 基于 `Cluster API + Kamaji/vCluster` 交付托管控制面与租户工作节点池（产出的集群 `Secret` 无缝对接多集群连接池）
+  - [ ] 补齐生产 Cilium `NetworkPolicy`（控制面与中间件入向防护 + 租户工作负载 Namespace 出向 Egress 私网段封禁）

@@ -2,29 +2,41 @@
 
 > **维护原则**：本文件仅沉淀跨多个演进阶段复用的架构契约与职责划分；保持精炼，决策变更时原地修订，不堆砌具体业务字段或代码实现。
 
-## 1. 南北向单一控制面网关与策略收敛
+## 1. 南北向网关拓扑：控制面策略收敛与租户数据面隔离
 
-- **域名与同源拓扑**：
+- **控制面域名与同源拓扑**：
   - `id.plateau.*`：统一身份与 OIDC Provider（Plateau Account Center）。
   - `admin.plateau.*`：内部平台运营管理台（挂载 `admin-oidc-policy`）。
-  - `console.plateau.*`：面向租户客户的统一云控制台（`Plateau Cloud Console`，挂载 `console-oidc-policy`；同源转发 `/v1/*` 至后端控制面服务，避免浏览器跨域 CORS 预检）。
+  - `console.plateau.*`：面向租户客户的统一云控制台（`Plateau Cloud Console`，挂载 `console-oidc-policy`；同源转发 `/v1/<service>` 至后端控制面服务，避免浏览器跨域 CORS 预检）。
   - `api.plateau.*`：面向 CLI、SDK、Terraform 与机器身份的统一控制面 API 入口（挂载唯一的 `cloud-api-jwt-policy`）。
-- **单一控制面受众（Audience）与策略常数级规模**：
-  - `resourcemanager`、`cloudrun`、`cloudsql`、`compute` 等所有面向租户的云产品 API 统一使用单一控制面受众（`https://api.plateau.*`），按正交的 AIP 资源路径前缀（`/v1/organizations*`、`/v1/projects/*/locations/*`）路由到对应微服务。
-  - 全平台 `SecurityPolicy` 维持常数级（2 条控制台 `oidc` + 1 条云 API `jwt`），新增云产品微服务仅追加 `HTTPRoute` 路径规则，不随服务数线性膨胀策略文件。
+- **单一控制面受众（Audience）与常数级安全策略**：
+  - `resourcemanager`、`cloudrun`、`cloudsql`、`compute` 等所有面向租户的云产品 API 统一使用单一控制面受众（`https://api.plateau.*`），按正交的 `/v1/<service>` 路径前缀（如 `/v1/resourcemanager`、`/v1/cloudrun`）分发到对应微服务。
+  - 全平台控制面 `SecurityPolicy` 维持常数级（2 条控制台 `oidc` + 1 条云 API `jwt`），新增云产品微服务仅在 `cloud-api-route`、`cloud-api-docs-route` 与 `console-app-route` 追加路由规则，不随服务数线性膨胀策略文件。
+- **租户容器数据面域名与静态跨 Namespace 网关挂载**：
+  - **二级子域空间隔离（免购第二根域名）**：租户托管工作负载的默认访问入口统一收敛在同一根域名下的 `*.run.<domain>`（本地开发 `*.run.plateau.localhost`，多地域集群可按需采用 `*.<region>.run.<domain>`），与控制面官方子域物理隔离，防止保留前缀抢占与主域 Cookie 污染；采用单层连字符扁平模板（`{{.Name}}-{{.Namespace}}.run.<domain>` 及灰度预览 `{{.Tag}}---...`），使单张 `*.run.<domain>` 通配符 TLS 证书即可覆盖全部服务与流量标签。
+  - **静态基础设施放行**：数据面 `Gateway` / Listener 与泛域名 `Certificate` 统一由 `deploy/k8s/` 清单静态声明，通过 `allowedRoutes.namespaces.from: Selector` 仅放行带有 `plateau.dev/workload-namespace: "true"` 标签的租户工作负载 Namespace 挂载 `HTTPRoute`；严禁控制面微服务在运行时动态修改集群 `Gateway` 或 TLS 证书资源。
 - **MCP 路由与边缘流量治理（`BackendTrafficPolicy`）**：
   - MCP 入口独立于浏览器 OIDC 策略之外，由共享层 `transport/server/mcp` 处理 RFC 8707 受众令牌与 RFC 9728 `WWW-Authenticate` 元数据响应头。
-  - 限流、超时、请求体上限及网关本地错误响应格式对齐（通过 `BackendTrafficPolicy` 的 `responseOverride` 配合 `source: Local`，仅将 Envoy 自身拦截产生的纯文本 `401`/`429` 覆写为平台标准 JSON 错误结构，不触碰后端业务错误响应）统一归口于 `deploy/k8s/gateway/` YAML 清单，业务代码零感知。
+  - 全局 `BackendTrafficPolicy` 统一维护连接/请求默认超时、本地限流以及网关本地 `401`/`429` 标准 JSON 错误覆写（限定 `source: Local`，不触碰后端业务错误响应）；对容器实时日志流（SSE）等长连接子路由，通过路由级 `BackendTrafficPolicy` 单独豁免全局 30s 请求总超时。
 
-## 2. 三主体正交身份模型（对标 GCP IAM）
+## 2. 三主体正交身份、OpenFGA 状态排除与 AIP 多段资源名鉴权
 
-平台严格隔离三类执行主体，禁止将租户机器账号与平台内部服务合并：
+- **三类执行主体严格隔离（对标 GCP IAM，禁止将租户机器账号与平台内部服务合并）**：
 
 | 主体（`ActorType`） | OpenFGA 类型 | 归属与生命周期 | 允许调用面 |
 | --- | --- | --- | --- |
 | `human` | `user:<id>` | 自然人账号，由 `identity` 托管 | 公开云控制面 API、控制台、个人中心、经授权的 Admin |
 | `service_account` | `service_account:<id>` | 归属租户 `projects/{project}/serviceAccounts/{sa}`，由客户自助创建赋权 | 公开云控制面 API（与 `human` 共同组成 `TenantClaims`，在业务 `.fga` 中并列授权） |
 | `service` | `service:<client_id>` | 归属云平台自身的微服务身份（对标 GCP Service Agent），静态配置编排 | 仅限集群内东西向平台内部特权 RPC；公开租户 API 严格拒绝该类型以防越权 |
+
+- **OpenFGA 租户冻结与软删除排除（免跨服务同步查询）**：
+  - 在 `manifests/openfga/resourcemanager.fga` 中通过 `frozen`（组织被平台冻结）与 `deleted`（项目被软删除）配合 OpenFGA 原生 `but not` 差集运算定义有效权限（如项目写权限排斥 `deleted or frozen from organization`，常规读权限排斥 `deleted`），由 `resourcemanager` 在冻结/解冻、软删/恢复时幂等同步状态元组。
+  - 各下游云产品（`cloudrun`、`cloudsql` 等）无需在每次写请求中跨服务 RPC 回调 `resourcemanager` 查询组织/项目状态，仅凭标准 OpenFGA 鉴权检查即可统一阻断不存在项目、已软删除项目与已冻结组织的非法操作（按公有云惯例返回 `403 PERMISSION_DENIED`）。
+- **基于 `go.einride.tech/aip/resourcename` 的统一资源名解析与中间件鉴权**：
+  - 代码生成插件基于 Go 官方 `google.golang.org/protobuf/compiler/protogen` 构建（不引入已停更的 `protoc-gen-star`）；凡涉及 AIP-122 资源名模板校验、扫描与变量提取，在 `protoc-gen-plateau-crud`、`protoc-gen-plateau-authz` 与 `security/authz/openfga` 运行时中统一复用 `go.einride.tech/aip/resourcename`，消除手写路径解析轮子。
+  - `AuthzRule` 支持为多级资源路径字段（如 `projects/{project}/locations/{location}/services/{service}`）声明资源名匹配模板提取目标裸 ID（如 `{project}`），使下游云产品在路由中间件层一步完成身份提取与 OpenFGA 鉴权，免除 `biz` 层重复鉴权样板。
+- **微服务 Kubernetes RBAC 最小权限隔离**：
+  - 遵循每个微服务独立 K8s `ServiceAccount` 与最小权限原则：凡需操作 Kubernetes API 的云产品服务（如 `cloudrun`、`cloudsql`、`pke`）必须声明专属 K8s `ServiceAccount` 与最小范围 `Role` / `ClusterRole`，绝不与无集群编排职责的控制面服务共享高权限凭据。
 
 ## 3. 东西向隔离与安全职责分层（Cilium eBPF + 应用层 ReBAC）
 
@@ -41,14 +53,18 @@
 - **开发与底座镜像仓**（如开发机 `127.0.0.1:5000` KEP-1755 本地回环 Registry、生产外部 `ghcr.io` 或独立运维仓）与未来**面向租户的业务制品仓**（Artifact Registry / Harbor）严格分离。
 - 集群冷启动与控制面组件严禁依赖运行在集群内且依赖 `identity` OIDC 鉴权的业务镜像仓，从根源消除自举死锁。
 
-## 5. 多集群调度拓扑、免套娃 CRD 原则与 Knative 使用范围
+## 5. 多集群连接池、`Locations` Mixin、声明式调谐与 Knative 使用范围
 
-- **`Org / Project` 与 `Region / Zone` 物理映射**：
-  - `Organization` 与 `Project` 为纯逻辑多租户归属与权限单位，与地理位置完全解耦；`Location` 路径段承载 `Region`（`1 Region = 1 独立 K8s 集群 / *rest.Config`）或 `Zone`（集群内带有 `topology.kubernetes.io/zone` 标签的物理节点组）。
-  - **声明式多集群连接池**：不设中心化“K8s 代理微服务”（避免单点瓶颈与跨业务类型耦合），也不将高特权集群 `kubeconfig` 落库至无状态的 `admin` 服务；通过 K8s `ConfigMap`（地域元数据）+ `Secret`（集群凭据）声明式挂载公共 `*rest.Config` 路由池（单集群开发直接映射 `InClusterConfig`），供各云产品服务按 `location` 直连。
-- **免套娃自造 CRD 原则（薄封装下游 Operator）**：
-  - 业务元数据的唯一真相源保存在各云微服务自身的 PostgreSQL 库中（向底层 K8s 提交资源时仅通过 `plateau.dev/*` Labels/Annotations 打标关联）。
-  - 凡底层已有成熟开源 Operator（Knative Serving、CNPG、KubeVirt、CAPI）的产品，控制面微服务像调用 OpenFGA / Redis 一样在自身 `internal/data/` 薄封装官方 Typed Client 与 Informer 直接编排原生 CR，**不用 `kubebuilder` 重复包裹二层业务 CRD（如 `PlateauCloudApp`）**，消除 PostgreSQL 与 etcd 双数据源同步复杂性。
-- **PCR（`cloudrun`）中 Knative 的严格裁剪范围**：
-  - 集群侧仅启用 **`Knative Serving + net-gateway-api`** 以直接驱动现有 `Envoy Gateway`；明确**不引入** `Knative Eventing`、集群侧 `Functions` 组件、`kn` CLI 封装及额外网关（开发试运行经 `deploy/k8s/vendor/` 离线安装，生产交由 `Knative Operator` 托管）；批处理 `Job` 直接映射为 K8s 原生 `batch/v1 Job`。
+- **`Locations` Mixin 与 Argo CD 式 Labeled Cluster Secret 连接池**：
+  - `Organization` 与 `Project` 为纯逻辑多租户归属与权限单位，与地理位置完全解耦；`Location` 路径段承载 `Region`（`1 Region = 1 独立 K8s 集群 / *rest.Config`）或 `Zone`（集群内带 `topology.kubernetes.io/zone` 标签的物理节点组）。
+  - **不设独立 Location 微服务，不引入 Rancher 等重型多集群管理平台**（避免重叠的身份/RBAC 体系与代理转发开销）：
+    - **对外 API**：对齐 `googleapis` `google.cloud.location.Locations`（`ListLocations` / `GetLocation`）Mixin，通过平台共享只读处理器内嵌至各地域化云产品服务，按产品过滤返回可用地域及产品专属元数据。
+    - **底层连接池**：参照 Argo CD / Cluster API 工业实践，在管理集群通过带 `plateau.dev/secret-type: cluster` 标签的原生 K8s `Secret` 声明各工作负载集群凭据与地域元数据，由公共包基于 `k8s.io/client-go` `SharedInformer` 动态热加载 `*rest.Config` 路由池（本地单集群开发默认零配置回退 `rest.InClusterConfig()`）；每个租户 Project 在目标集群对应独立受控的工作负载 Namespace（如 `pcp-proj-<id>`，自动打上 `plateau.dev/workload-namespace: "true"` 等归属标签）。
+- **免套娃自造 CRD 与声明式状态调谐优先（免双状态机）**：
+  - 业务元数据的唯一真相源保存在各云微服务自身的 PostgreSQL 库中（向底层 K8s 提交资源时通过 `plateau.dev/*` Labels/Annotations 打标关联）。
+  - 凡底层已有成熟开源 Operator（Knative Serving、CNPG、KubeVirt、CAPI）的产品，控制面在自身 `internal/data/` 薄封装官方 Typed Client 与 Informer 直接编排原生 CR，**不用 `kubebuilder` 重复包裹二层业务 CRD**。
+  - **异步模型分层（声明式状态投影 vs AIP-151 LRO）**：单一资源的常规期望态调谐（如 CloudRun v1 部署切流）前期直接通过资源自身的 `reconciling`、`observed_generation` 与 `conditions` 表达异步收敛进度，避免过早引入双状态机；而在阶段四及之后的**动作型/重型基础设施长任务**（如 Cloud SQL 备份导出与 PITR 恢复、Compute 快照/重装系统、PKE 集群供给）中，再按 AIP-151 标准落地 `google.longrunning.Operation` 追踪单次动作的进度、取消与失败错误详情。
+- **PCR（`cloudrun`）职责聚焦与 Knative 严格裁剪范围**：
+  - 集群侧仅启用 **`Knative Serving + net-gateway-api`** 直接驱动现有 `Envoy Gateway`；明确**不引入** `Knative Eventing`、集群侧 `Functions` 组件、`kn` CLI 封装及额外网关（开发经 `deploy/k8s/vendor/` 离线安装，生产交由 `Knative Operator` 托管）；批处理 `Job` 直接映射为 K8s 原生 `batch/v1 Job`。
+  - 自动扩缩容与缩容到 0 完全委托 Knative KPA 原生注解；v1 容器实时排障日志直接基于 K8s 原生 `Pods().GetLogs` 流式读取（配合 Knative 缩容 Pod 短暂保留窗口，不前置重型多租户日志采集管线）。
   - `knative.dev/serving` 客户端严格封闭在 `app/cloudrun/service/internal/` 内部，不下沉至根 `infra/`；包含 `admin` 在内的其他服务一律通过公开 Proto gRPC/HTTP 接口访问 `app/cloudrun`，严禁跨服务直接读写底层 Knative CR。
