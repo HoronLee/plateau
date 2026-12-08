@@ -116,7 +116,7 @@ func (uc *MembershipUsecase) AddOrganizationMember(
 ) (*resourcemanagerv1.OrganizationMember, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanManageMembers, OrganizationResourceType, orgName.Organization,
+		RelationAdmin, OrganizationResourceType, orgName.Organization,
 		"",
 	); err != nil {
 		return nil, err
@@ -184,7 +184,7 @@ func (uc *MembershipUsecase) UpdateOrganizationMember(
 ) (*resourcemanagerv1.OrganizationMember, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanManageMembers, OrganizationResourceType, name.Organization,
+		RelationAdmin, OrganizationResourceType, name.Organization,
 		"",
 	); err != nil {
 		return nil, err
@@ -230,7 +230,7 @@ func (uc *MembershipUsecase) RemoveOrganizationMember(
 	if !selfLeave {
 		if err := authorizeActor(
 			ctx, uc.authorizer, actor,
-			RelationCanManageMembers, OrganizationResourceType, name.Organization,
+			RelationAdmin, OrganizationResourceType, name.Organization,
 			"",
 		); err != nil {
 			return err
@@ -299,7 +299,7 @@ func (uc *MembershipUsecase) AddProjectMember(
 ) (*resourcemanagerv1.ProjectMember, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanManageMembers, ProjectResourceType, projName.Project,
+		RelationAdmin, ProjectResourceType, projName.Project,
 		"",
 	); err != nil {
 		return nil, err
@@ -339,7 +339,7 @@ func (uc *MembershipUsecase) UpdateProjectMember(
 ) (*resourcemanagerv1.ProjectMember, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanManageMembers, ProjectResourceType, name.Project,
+		RelationAdmin, ProjectResourceType, name.Project,
 		"",
 	); err != nil {
 		return nil, err
@@ -377,7 +377,7 @@ func (uc *MembershipUsecase) RemoveProjectMember(
 	if !selfLeave {
 		if err := authorizeActor(
 			ctx, uc.authorizer, actor,
-			RelationCanManageMembers, ProjectResourceType, name.Project,
+			RelationAdmin, ProjectResourceType, name.Project,
 			"",
 		); err != nil {
 			return err

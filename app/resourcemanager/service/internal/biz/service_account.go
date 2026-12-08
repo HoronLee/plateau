@@ -91,7 +91,7 @@ func (uc *ServiceAccountUsecase) CreateServiceAccount(
 ) (*resourcemanagerv1.ServiceAccount, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanAdmin, ProjectResourceType, projName.Project,
+		RelationAdmin, ProjectResourceType, projName.Project,
 		"",
 	); err != nil {
 		return nil, err
@@ -222,7 +222,7 @@ func (uc *ServiceAccountUsecase) UpdateServiceAccount(
 ) (*resourcemanagerv1.ServiceAccount, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanAdmin, ProjectResourceType, name.Project,
+		RelationAdmin, ProjectResourceType, name.Project,
 		"",
 	); err != nil {
 		return nil, err
@@ -288,7 +288,7 @@ func (uc *ServiceAccountUsecase) changeState(
 ) (*resourcemanagerv1.ServiceAccount, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanAdmin, ProjectResourceType, name.Project,
+		RelationAdmin, ProjectResourceType, name.Project,
 		"",
 	); err != nil {
 		return nil, err
@@ -351,7 +351,7 @@ func (uc *ServiceAccountUsecase) DeleteServiceAccount(
 ) error {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanAdmin, ProjectResourceType, name.Project,
+		RelationAdmin, ProjectResourceType, name.Project,
 		"",
 	); err != nil {
 		return err
@@ -539,7 +539,7 @@ func (uc *ServiceAccountUsecase) IssueServiceAccountKey(
 ) (*resourcemanagerv1.ServiceAccountKey, string, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanAdmin, ProjectResourceType, saName.Project,
+		RelationAdmin, ProjectResourceType, saName.Project,
 		"",
 	); err != nil {
 		return nil, "", err
@@ -590,7 +590,7 @@ func (uc *ServiceAccountUsecase) DeleteServiceAccountKey(
 ) error {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanAdmin, ProjectResourceType, name.Project,
+		RelationAdmin, ProjectResourceType, name.Project,
 		"",
 	); err != nil {
 		return err

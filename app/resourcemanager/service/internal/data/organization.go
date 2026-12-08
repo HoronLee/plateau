@@ -335,8 +335,11 @@ func (r *organizationRepo) Undelete(ctx context.Context, orgID, expectedEtag, ne
 	return r.mapper.TryToDTO(saved)
 }
 
-func (r *organizationRepo) SetFrozen(ctx context.Context, orgID string, frozen bool, reason, expectedEtag, newEtag string) (*resourcemanagerv1.Organization, error) {
-	var saved *entmodel.Organization
+func (r *organizationRepo) SetFrozen(ctx context.Context, orgID string, frozen bool, reason, expectedEtag, newEtag string) (*resourcemanagerv1.Organization, string, error) {
+	var (
+		saved      *entmodel.Organization
+		prevReason string
+	)
 	err := entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
 		current, err := tx.Organization.Query().Where(organization.IDEQ(orgID), entdriver.ForUpdate).Only(ctx)
 		if err != nil {
@@ -344,6 +347,9 @@ func (r *organizationRepo) SetFrozen(ctx context.Context, orgID string, frozen b
 		}
 		if expectedEtag != "" && current.Etag != expectedEtag {
 			return biz.ErrEtagMismatch
+		}
+		if current.FreezeReason != nil {
+			prevReason = *current.FreezeReason
 		}
 		upd := tx.Organization.UpdateOneID(orgID).
 			Where(organization.DeleteTimeIsNil()).
@@ -369,7 +375,11 @@ func (r *organizationRepo) SetFrozen(ctx context.Context, orgID string, frozen b
 		return translateEntError(err)
 	})
 	if err != nil {
-		return nil, err
+		return nil, "", err
 	}
-	return r.mapper.TryToDTO(saved)
+	dto, err := r.mapper.TryToDTO(saved)
+	if err != nil {
+		return nil, "", err
+	}
+	return dto, prevReason, nil
 }

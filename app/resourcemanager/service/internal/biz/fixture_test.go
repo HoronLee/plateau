@@ -69,15 +69,21 @@ func newAllowAllAuthorizer(t *testing.T) *openfga.Authorizer {
 
 type failingAuthzRepo struct {
 	err                    error
+	setOrgFrozenErr        error
+	setProjectDeletedErr   error
 	lastBindOrgID          string
 	lastBindOwnerID        string
 	lastRemovedProjectIDs  []string
+	orgFrozen              map[string]bool
+	projectDeleted         map[string]bool
 	bindOrgCalls           int
 	bindProjectCalls       int
 	setOrgRoleCalls        int
 	removeOrgRolesCalls    int
 	setProjectRoleCalls    int
 	removeProjectRoleCalls int
+	setOrgFrozenCalls      int
+	setProjectDeletedCalls int
 }
 
 func (f *failingAuthzRepo) BindOrganization(_ context.Context, orgID, ownerUserID string) error {
@@ -120,6 +126,36 @@ func (f *failingAuthzRepo) RemoveProjectRoles(_ context.Context, _ resourcemanag
 	f.removeProjectRoleCalls++
 	f.lastRemovedProjectIDs = slices.Clone(projectIDs)
 	return f.err
+}
+
+func (f *failingAuthzRepo) SetOrganizationFrozen(_ context.Context, orgID string, frozen bool) error {
+	f.setOrgFrozenCalls++
+	if f.setOrgFrozenErr != nil {
+		return f.setOrgFrozenErr
+	}
+	if f.err != nil {
+		return f.err
+	}
+	if f.orgFrozen == nil {
+		f.orgFrozen = make(map[string]bool)
+	}
+	f.orgFrozen[orgID] = frozen
+	return nil
+}
+
+func (f *failingAuthzRepo) SetProjectDeleted(_ context.Context, projectID string, deleted bool) error {
+	f.setProjectDeletedCalls++
+	if f.setProjectDeletedErr != nil {
+		return f.setProjectDeletedErr
+	}
+	if f.err != nil {
+		return f.err
+	}
+	if f.projectDeleted == nil {
+		f.projectDeleted = make(map[string]bool)
+	}
+	f.projectDeleted[projectID] = deleted
+	return nil
 }
 
 type fakeOrgRepo struct {
@@ -195,8 +231,30 @@ func (r *fakeOrgRepo) Undelete(context.Context, string, string, string) (*resour
 	return nil, nil
 }
 
-func (r *fakeOrgRepo) SetFrozen(context.Context, string, bool, string, string, string) (*resourcemanagerv1.Organization, error) {
-	return nil, nil
+func (r *fakeOrgRepo) SetFrozen(_ context.Context, orgID string, frozen bool, reason, expectedEtag, newEtag string) (*resourcemanagerv1.Organization, string, error) {
+	org, ok := r.orgs[orgID]
+	if !ok || org.GetDeleteTime() != nil {
+		return nil, "", biz.ErrNotFound
+	}
+	if expectedEtag != "" && org.GetEtag() != expectedEtag {
+		return nil, "", biz.ErrEtagMismatch
+	}
+	prevReason := org.GetFreezeReason()
+	if frozen {
+		if org.GetState() != resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE {
+			return nil, "", biz.ErrInvalidState
+		}
+		org.State = resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_FROZEN
+		org.FreezeReason = reason
+	} else {
+		if org.GetState() != resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_FROZEN {
+			return nil, "", biz.ErrInvalidState
+		}
+		org.State = resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE
+		org.FreezeReason = ""
+	}
+	org.Etag = newEtag
+	return proto.Clone(org).(*resourcemanagerv1.Organization), prevReason, nil
 }
 
 type fakeProjectRepo struct {

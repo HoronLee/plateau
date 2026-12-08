@@ -3,6 +3,7 @@ module resourcemanager
 type organization
   relations
     define platform: [platform]
+    define frozen: [user:*, service_account:*]
     define owner: [user]
     define admin: [user] or owner
     define member: [user] or admin
@@ -10,22 +11,24 @@ type organization
     define platform_viewer: view_tenants from platform
     define can_view: member
     define can_inspect: member or platform_viewer
-    define can_manage: admin
-    define can_manage_members: admin
-    define can_delete: owner
-    define can_create_project: admin
+    define can_manage: admin but not frozen
+    define can_manage_members: admin but not frozen
+    define can_delete: owner but not frozen
+    define can_create_project: admin but not frozen
     define can_freeze: manage_tenants from platform
 
 type project
   relations
     define organization: [organization]
+    define deleted: [user:*, service_account:*]
+    define write_blocked: deleted or frozen from organization
     define admin: [user, service_account] or admin from organization
     define editor: [user, service_account] or admin
     define viewer: [user, service_account] or editor
 
-    define can_view: viewer
+    define can_view: viewer but not deleted
     define can_inspect: viewer or platform_viewer from organization
-    define can_edit: editor
-    define can_admin: admin
-    define can_manage_members: admin
-    define can_delete: admin
+    define can_edit: editor but not write_blocked
+    define can_admin: admin but not write_blocked
+    define can_manage_members: admin but not write_blocked
+    define can_delete: admin but not write_blocked

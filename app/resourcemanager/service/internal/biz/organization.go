@@ -22,7 +22,7 @@ type OrganizationRepo interface {
 	Update(ctx context.Context, orgID string, prepared corecrud.PreparedUpdate[*resourcemanagerv1.Organization], newEtag string) (*resourcemanagerv1.Organization, error)
 	SoftDelete(ctx context.Context, orgID, expectedEtag, newEtag string) (*resourcemanagerv1.Organization, error)
 	Undelete(ctx context.Context, orgID, expectedEtag, newEtag string) (*resourcemanagerv1.Organization, error)
-	SetFrozen(ctx context.Context, orgID string, frozen bool, reason, expectedEtag, newEtag string) (*resourcemanagerv1.Organization, error)
+	SetFrozen(ctx context.Context, orgID string, frozen bool, reason, expectedEtag, newEtag string) (updated *resourcemanagerv1.Organization, prevFreezeReason string, err error)
 }
 
 // OrganizationUsecase orchestrates organization lifecycle, personal space initialization, and freeze rules.
@@ -239,7 +239,7 @@ func (uc *OrganizationUsecase) UpdateOrganization(
 ) (*resourcemanagerv1.Organization, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanManage, OrganizationResourceType, name.Organization,
+		RelationAdmin, OrganizationResourceType, name.Organization,
 		"",
 	); err != nil {
 		return nil, err
@@ -282,7 +282,7 @@ func (uc *OrganizationUsecase) DeleteOrganization(
 ) (*resourcemanagerv1.Organization, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanDelete, OrganizationResourceType, name.Organization,
+		RelationOwner, OrganizationResourceType, name.Organization,
 		"",
 	); err != nil {
 		return nil, err
@@ -303,7 +303,7 @@ func (uc *OrganizationUsecase) UndeleteOrganization(
 ) (*resourcemanagerv1.Organization, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanDelete, OrganizationResourceType, name.Organization,
+		RelationOwner, OrganizationResourceType, name.Organization,
 		"",
 	); err != nil {
 		return nil, err
@@ -322,18 +322,7 @@ func (uc *OrganizationUsecase) FreezeOrganization(
 	name resourcemanagerv1.OrganizationName,
 	reason, etag string,
 ) (*resourcemanagerv1.Organization, error) {
-	if err := authorizeActor(
-		ctx, uc.authorizer, actor,
-		RelationCanFreeze, OrganizationResourceType, name.Organization,
-		RelationServiceManageTenants,
-	); err != nil {
-		return nil, err
-	}
-	newEtag, err := NewETag()
-	if err != nil {
-		return nil, err
-	}
-	return uc.repo.SetFrozen(ctx, name.Organization, true, strings.TrimSpace(reason), strings.TrimSpace(etag), newEtag)
+	return uc.changeFrozenState(ctx, actor, name, true, strings.TrimSpace(reason), etag)
 }
 
 // UnfreezeOrganization restores a frozen organization to active state by platform operations.
@@ -342,6 +331,16 @@ func (uc *OrganizationUsecase) UnfreezeOrganization(
 	actor security.Actor,
 	name resourcemanagerv1.OrganizationName,
 	etag string,
+) (*resourcemanagerv1.Organization, error) {
+	return uc.changeFrozenState(ctx, actor, name, false, "", etag)
+}
+
+func (uc *OrganizationUsecase) changeFrozenState(
+	ctx context.Context,
+	actor security.Actor,
+	name resourcemanagerv1.OrganizationName,
+	frozen bool,
+	reason, etag string,
 ) (*resourcemanagerv1.Organization, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
@@ -354,12 +353,26 @@ func (uc *OrganizationUsecase) UnfreezeOrganization(
 	if err != nil {
 		return nil, err
 	}
-	return uc.repo.SetFrozen(ctx, name.Organization, false, "", strings.TrimSpace(etag), newEtag)
+	updated, prevReason, err := uc.repo.SetFrozen(ctx, name.Organization, frozen, reason, strings.TrimSpace(etag), newEtag)
+	if err != nil {
+		return nil, err
+	}
+	if syncErr := uc.authz.SetOrganizationFrozen(ctx, name.Organization, frozen); syncErr != nil {
+		rollbackReason := ""
+		if !frozen {
+			rollbackReason = prevReason
+		}
+		if rollbackEtag, etagErr := NewETag(); etagErr == nil {
+			_, _, _ = uc.repo.SetFrozen(context.WithoutCancel(ctx), name.Organization, !frozen, rollbackReason, updated.GetEtag(), rollbackEtag)
+		}
+		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
+	}
+	return updated, nil
 }
 
 func (uc *OrganizationUsecase) canSeeDeletedOrganization(ctx context.Context, actor security.Actor, orgID string) (bool, error) {
 	checks, err := uc.authorizer.BatchCheck(ctx, []openfga.Request{
-		{Actor: actor, Action: RelationCanDelete, ResourceType: OrganizationResourceType, ResourceID: orgID},
+		{Actor: actor, Action: RelationOwner, ResourceType: OrganizationResourceType, ResourceID: orgID},
 		{Actor: actor, Action: RelationCanFreeze, ResourceType: OrganizationResourceType, ResourceID: orgID},
 	})
 	if err != nil {
@@ -369,7 +382,7 @@ func (uc *OrganizationUsecase) canSeeDeletedOrganization(ctx context.Context, ac
 }
 
 func (uc *OrganizationUsecase) listDeletedVisibleOrgIDs(ctx context.Context, actor security.Actor) ([]string, error) {
-	deletable, err := listAllowedIDs(ctx, uc.authorizer, actor, RelationCanDelete, OrganizationResourceType)
+	owned, err := listAllowedIDs(ctx, uc.authorizer, actor, RelationOwner, OrganizationResourceType)
 	if err != nil {
 		return nil, err
 	}
@@ -377,7 +390,7 @@ func (uc *OrganizationUsecase) listDeletedVisibleOrgIDs(ctx context.Context, act
 	if err != nil {
 		return nil, err
 	}
-	return mergeUniqueStrings(deletable, freezable), nil
+	return mergeUniqueStrings(owned, freezable), nil
 }
 
 func mergeUniqueStrings(a, b []string) []string {

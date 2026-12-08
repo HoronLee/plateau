@@ -104,6 +104,16 @@ func (f *fakeOpenFGAServer) hasDirectLocked(user, rel, obj string) bool {
 	return ok
 }
 
+func (f *fakeOpenFGAServer) hasDirectOrWildcardLocked(user, rel, obj string) bool {
+	if f.hasDirectLocked(user, rel, obj) {
+		return true
+	}
+	if idx := strings.IndexByte(user, ':'); idx > 0 {
+		return f.hasDirectLocked(user[:idx+1]+"*", rel, obj)
+	}
+	return false
+}
+
 func (f *fakeOpenFGAServer) hasTuple(user, rel, obj string) bool {
 	f.mu.RLock()
 	defer f.mu.RUnlock()
@@ -136,13 +146,18 @@ func (f *fakeOpenFGAServer) evalPlatformLocked(user, rel, platObj string) bool {
 }
 
 func (f *fakeOpenFGAServer) evalOrgLocked(user, rel, orgObj string) bool {
-	if !strings.HasPrefix(user, "user:") && rel != "platform_viewer" && rel != "can_freeze" {
+	if !strings.HasPrefix(user, "user:") && rel != "platform_viewer" && rel != "can_freeze" && rel != "frozen" {
 		// In resourcemanager.fga, organization owner/admin/member accept [user] only.
 		if rel == "owner" || rel == "admin" || rel == "member" || rel == "can_view" || rel == "can_manage" || rel == "can_manage_members" || rel == "can_create_project" || rel == "can_delete" {
 			return false
 		}
 	}
 	switch rel {
+	case "frozen":
+		if !strings.HasPrefix(user, "user:") && !strings.HasPrefix(user, "service_account:") {
+			return false
+		}
+		return f.hasDirectOrWildcardLocked(user, "frozen", orgObj)
 	case "owner":
 		return f.hasDirectLocked(user, "owner", orgObj)
 	case "admin":
@@ -161,9 +176,9 @@ func (f *fakeOpenFGAServer) evalOrgLocked(user, rel, orgObj string) bool {
 	case "can_inspect":
 		return f.evalOrgLocked(user, "member", orgObj) || f.evalOrgLocked(user, "platform_viewer", orgObj)
 	case "can_manage", "can_manage_members", "can_create_project":
-		return f.evalOrgLocked(user, "admin", orgObj)
+		return f.evalOrgLocked(user, "admin", orgObj) && !f.evalOrgLocked(user, "frozen", orgObj)
 	case "can_delete":
-		return f.evalOrgLocked(user, "owner", orgObj)
+		return f.evalOrgLocked(user, "owner", orgObj) && !f.evalOrgLocked(user, "frozen", orgObj)
 	case "can_freeze":
 		for tp := range f.tuples {
 			if tp.Object == orgObj && tp.Relation == "platform" && f.evalPlatformLocked(user, "manage_tenants", tp.User) {
@@ -178,6 +193,21 @@ func (f *fakeOpenFGAServer) evalOrgLocked(user, rel, orgObj string) bool {
 
 func (f *fakeOpenFGAServer) evalProjectLocked(user, rel, projObj string) bool {
 	switch rel {
+	case "deleted":
+		if !strings.HasPrefix(user, "user:") && !strings.HasPrefix(user, "service_account:") {
+			return false
+		}
+		return f.hasDirectOrWildcardLocked(user, "deleted", projObj)
+	case "write_blocked":
+		if f.evalProjectLocked(user, "deleted", projObj) {
+			return true
+		}
+		for tp := range f.tuples {
+			if tp.Object == projObj && tp.Relation == "organization" && f.evalOrgLocked(user, "frozen", tp.User) {
+				return true
+			}
+		}
+		return false
 	case "admin":
 		if f.hasDirectLocked(user, "admin", projObj) {
 			return true
@@ -193,7 +223,7 @@ func (f *fakeOpenFGAServer) evalProjectLocked(user, rel, projObj string) bool {
 	case "viewer":
 		return f.hasDirectLocked(user, "viewer", projObj) || f.evalProjectLocked(user, "editor", projObj)
 	case "can_view":
-		return f.evalProjectLocked(user, "viewer", projObj)
+		return f.evalProjectLocked(user, "viewer", projObj) && !f.evalProjectLocked(user, "deleted", projObj)
 	case "can_inspect":
 		if f.evalProjectLocked(user, "viewer", projObj) {
 			return true
@@ -205,9 +235,9 @@ func (f *fakeOpenFGAServer) evalProjectLocked(user, rel, projObj string) bool {
 		}
 		return false
 	case "can_edit":
-		return f.evalProjectLocked(user, "editor", projObj)
+		return f.evalProjectLocked(user, "editor", projObj) && !f.evalProjectLocked(user, "write_blocked", projObj)
 	case "can_admin", "can_manage_members", "can_delete":
-		return f.evalProjectLocked(user, "admin", projObj)
+		return f.evalProjectLocked(user, "admin", projObj) && !f.evalProjectLocked(user, "write_blocked", projObj)
 	default:
 		return false
 	}
@@ -2293,5 +2323,111 @@ func TestIntegrationMembershipEmailInviteAndDisplayFields(t *testing.T) {
 		if m.GetEmail() == "" || m.GetDisplayName() == "" {
 			t.Fatalf("org member missing enriched display fields: %+v", m)
 		}
+	}
+}
+
+func TestIntegrationOpenFGATenantStateExclusionEndToEnd(t *testing.T) {
+	h := newRMTestHarness(t)
+	aliceTok := h.humanToken("alice")
+	opsTok := h.humanToken("platform-ops")
+	aliceActor := security.Actor{Type: security.ActorTypeHuman, ID: "alice"}
+
+	org := h.createTeamOrg(aliceTok, "state-excl-org", "State Exclusion Org", "")
+	proj := h.createProject(aliceTok, org.GetName(), "state-excl-proj", "State Exclusion Project", "")
+	sa := h.createServiceAccount(aliceTok, proj.GetName(), "worker-bot", "Worker Bot", "")
+	h.addProjectActorMember(
+		aliceTok,
+		proj.GetName(),
+		resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT,
+		sa.GetServiceAccountId(),
+		resourcemanagerv1.ProjectRole_PROJECT_ROLE_ADMIN,
+	)
+	saActor := security.Actor{Type: security.ActorTypeServiceAccount, ID: sa.GetServiceAccountId()}
+
+	assertCheck := func(actor security.Actor, relation, resType, resID string, want bool) {
+		t.Helper()
+		got, err := h.authorizer.Check(t.Context(), actor, relation, resType, resID)
+		if err != nil || got != want {
+			t.Fatalf("Check(%v, %s, %s:%s) = (%v, %v), want %v", actor, relation, resType, resID, got, err, want)
+		}
+	}
+
+	// Active baseline: human owner and project-admin SA both have full read/write permissions.
+	for _, actor := range []security.Actor{aliceActor, saActor} {
+		assertCheck(actor, biz.RelationCanView, biz.ProjectResourceType, proj.GetProjectId(), true)
+		assertCheck(actor, biz.RelationCanInspect, biz.ProjectResourceType, proj.GetProjectId(), true)
+		assertCheck(actor, biz.RelationCanEdit, biz.ProjectResourceType, proj.GetProjectId(), true)
+		assertCheck(actor, biz.RelationCanAdmin, biz.ProjectResourceType, proj.GetProjectId(), true)
+	}
+	assertCheck(aliceActor, biz.RelationCanManage, biz.OrganizationResourceType, org.GetOrganizationId(), true)
+
+	// 1. FreezeOrganization writes wildcard frozen tuples; writes are blocked while reads stay allowed.
+	frozenOrg := new(resourcemanagerv1.Organization)
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/"+org.GetName()+":freeze",
+		opsTok,
+		&resourcemanagerv1.FreezeOrganizationRequest{Reason: "billing hold"},
+		frozenOrg,
+	)
+	orgObj := "organization:" + org.GetOrganizationId()
+	if !h.fga.hasTuple("user:*", biz.RelationFrozen, orgObj) || !h.fga.hasTuple("service_account:*", biz.RelationFrozen, orgObj) {
+		t.Fatal("expected user:* and service_account:* frozen tuples on organization")
+	}
+	assertCheck(aliceActor, biz.RelationCanView, biz.OrganizationResourceType, org.GetOrganizationId(), true)
+	assertCheck(aliceActor, biz.RelationCanManage, biz.OrganizationResourceType, org.GetOrganizationId(), false)
+	for _, actor := range []security.Actor{aliceActor, saActor} {
+		assertCheck(actor, biz.RelationCanView, biz.ProjectResourceType, proj.GetProjectId(), true)
+		assertCheck(actor, biz.RelationCanInspect, biz.ProjectResourceType, proj.GetProjectId(), true)
+		assertCheck(actor, biz.RelationCanEdit, biz.ProjectResourceType, proj.GetProjectId(), false)
+		assertCheck(actor, biz.RelationCanAdmin, biz.ProjectResourceType, proj.GetProjectId(), false)
+	}
+
+	// 2. UnfreezeOrganization clears wildcard frozen tuples and restores write permissions.
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/"+org.GetName()+":unfreeze",
+		opsTok,
+		&resourcemanagerv1.UnfreezeOrganizationRequest{Etag: frozenOrg.GetEtag()},
+		new(resourcemanagerv1.Organization),
+	)
+	if h.fga.hasTuple("user:*", biz.RelationFrozen, orgObj) || h.fga.hasTuple("service_account:*", biz.RelationFrozen, orgObj) {
+		t.Fatal("expected frozen tuples cleared after UnfreezeOrganization")
+	}
+	assertCheck(aliceActor, biz.RelationCanManage, biz.OrganizationResourceType, org.GetOrganizationId(), true)
+	for _, actor := range []security.Actor{aliceActor, saActor} {
+		assertCheck(actor, biz.RelationCanEdit, biz.ProjectResourceType, proj.GetProjectId(), true)
+		assertCheck(actor, biz.RelationCanAdmin, biz.ProjectResourceType, proj.GetProjectId(), true)
+	}
+
+	// 3. DeleteProject writes wildcard deleted tuples; downstream can_view and writes are blocked while can_inspect stays true.
+	deletedProj := new(resourcemanagerv1.Project)
+	h.mustHTTPProto(http.MethodDelete, "/v1/resourcemanager/"+proj.GetName(), aliceTok, nil, deletedProj)
+	projObj := "project:" + proj.GetProjectId()
+	if !h.fga.hasTuple("user:*", biz.RelationDeleted, projObj) || !h.fga.hasTuple("service_account:*", biz.RelationDeleted, projObj) {
+		t.Fatal("expected user:* and service_account:* deleted tuples on project")
+	}
+	for _, actor := range []security.Actor{aliceActor, saActor} {
+		assertCheck(actor, biz.RelationCanView, biz.ProjectResourceType, proj.GetProjectId(), false)
+		assertCheck(actor, biz.RelationCanEdit, biz.ProjectResourceType, proj.GetProjectId(), false)
+		assertCheck(actor, biz.RelationCanAdmin, biz.ProjectResourceType, proj.GetProjectId(), false)
+		assertCheck(actor, biz.RelationCanInspect, biz.ProjectResourceType, proj.GetProjectId(), true)
+	}
+
+	// 4. UndeleteProject clears wildcard deleted tuples and restores all permissions.
+	h.mustHTTPProto(
+		http.MethodPost,
+		"/v1/resourcemanager/"+proj.GetName()+":undelete",
+		aliceTok,
+		&resourcemanagerv1.UndeleteProjectRequest{Etag: deletedProj.GetEtag()},
+		new(resourcemanagerv1.Project),
+	)
+	if h.fga.hasTuple("user:*", biz.RelationDeleted, projObj) || h.fga.hasTuple("service_account:*", biz.RelationDeleted, projObj) {
+		t.Fatal("expected deleted tuples cleared after UndeleteProject")
+	}
+	for _, actor := range []security.Actor{aliceActor, saActor} {
+		assertCheck(actor, biz.RelationCanView, biz.ProjectResourceType, proj.GetProjectId(), true)
+		assertCheck(actor, biz.RelationCanEdit, biz.ProjectResourceType, proj.GetProjectId(), true)
+		assertCheck(actor, biz.RelationCanAdmin, biz.ProjectResourceType, proj.GetProjectId(), true)
 	}
 }

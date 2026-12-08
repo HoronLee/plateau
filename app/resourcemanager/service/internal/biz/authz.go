@@ -20,6 +20,8 @@ type AuthzRepo interface {
 	RemoveOrganizationRoles(ctx context.Context, orgID, userID string, projectIDs []string) error
 	SetProjectRoles(ctx context.Context, projectID string, actorType resourcemanagerv1.MemberActorType, actorID string, roles []resourcemanagerv1.ProjectRole) error
 	RemoveProjectRoles(ctx context.Context, actorType resourcemanagerv1.MemberActorType, actorID string, projectIDs ...string) error
+	SetOrganizationFrozen(ctx context.Context, orgID string, frozen bool) error
+	SetProjectDeleted(ctx context.Context, projectID string, deleted bool) error
 }
 
 func requireHumanActor(actor security.Actor) error {

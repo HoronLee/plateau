@@ -69,6 +69,50 @@ tuples:
     relation: organization
     object: project:beta_app
 
+  - user: organization:acme
+    relation: organization
+    object: project:acme_deleted
+  - user: user:proj_admin
+    relation: admin
+    object: project:acme_deleted
+  - user: user:proj_viewer
+    relation: viewer
+    object: project:acme_deleted
+  - user: service_account:sa_deployer
+    relation: editor
+    object: project:acme_deleted
+  - user: user:*
+    relation: deleted
+    object: project:acme_deleted
+  - user: service_account:*
+    relation: deleted
+    object: project:acme_deleted
+
+  - user: platform:default
+    relation: platform
+    object: organization:frozen_org
+  - user: user:frozen_owner
+    relation: owner
+    object: organization:frozen_org
+  - user: user:frozen_admin
+    relation: admin
+    object: organization:frozen_org
+  - user: user:*
+    relation: frozen
+    object: organization:frozen_org
+  - user: service_account:*
+    relation: frozen
+    object: organization:frozen_org
+  - user: organization:frozen_org
+    relation: organization
+    object: project:frozen_proj
+  - user: user:frozen_editor
+    relation: editor
+    object: project:frozen_proj
+  - user: service_account:sa_frozen_bot
+    relation: admin
+    object: project:frozen_proj
+
 tests:
   - name: organization roles grant owner/admin/member hierarchy without platform freeze rights
     check:
@@ -336,3 +380,117 @@ tests:
           can_inspect: true
           can_edit: false
           can_admin: false
+
+  - name: organization frozen wildcard tuples block org mutations and child project writes for humans and service_accounts while preserving read and platform freeze rights
+    check:
+      - user: user:frozen_owner
+        object: organization:frozen_org
+        assertions:
+          owner: true
+          admin: true
+          member: true
+          can_view: true
+          can_inspect: true
+          can_manage: false
+          can_manage_members: false
+          can_delete: false
+          can_create_project: false
+          can_freeze: false
+      - user: user:frozen_admin
+        object: organization:frozen_org
+        assertions:
+          admin: true
+          can_view: true
+          can_inspect: true
+          can_manage: false
+          can_manage_members: false
+          can_create_project: false
+      - user: user:platform_ops
+        object: organization:frozen_org
+        assertions:
+          can_inspect: true
+          can_freeze: true
+      - user: user:frozen_owner
+        object: project:frozen_proj
+        assertions:
+          admin: true
+          editor: true
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+      - user: user:frozen_editor
+        object: project:frozen_proj
+        assertions:
+          editor: true
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+      - user: service_account:sa_frozen_bot
+        object: project:frozen_proj
+        assertions:
+          admin: true
+          editor: true
+          viewer: true
+          can_view: true
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+
+  - name: project deleted wildcard tuples block downstream can_view and write permissions while preserving underlying roles, can_inspect, and sibling active projects
+    check:
+      - user: user:acme_owner
+        object: project:acme_deleted
+        assertions:
+          admin: true
+          viewer: true
+          can_view: false
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+      - user: user:proj_admin
+        object: project:acme_deleted
+        assertions:
+          admin: true
+          can_view: false
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+          can_manage_members: false
+          can_delete: false
+      - user: user:proj_viewer
+        object: project:acme_deleted
+        assertions:
+          viewer: true
+          can_view: false
+          can_inspect: true
+          can_edit: false
+      - user: service_account:sa_deployer
+        object: project:acme_deleted
+        assertions:
+          editor: true
+          viewer: true
+          can_view: false
+          can_inspect: true
+          can_edit: false
+          can_admin: false
+      - user: user:platform_ops
+        object: project:acme_deleted
+        assertions:
+          can_view: false
+          can_inspect: true
+          can_edit: false
+      - user: service_account:sa_deployer
+        object: project:acme_app
+        assertions:
+          can_view: true
+          can_edit: true

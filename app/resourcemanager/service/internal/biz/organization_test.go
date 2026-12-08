@@ -156,4 +156,49 @@ func TestOrganizationCompensationRollbacks(t *testing.T) {
 			t.Fatalf("existing personal org should remain untouched: deleted=%v", orgRepo.hardDeletedOrgIDs)
 		}
 	})
+
+	t.Run("FreezeOrganization and UnfreezeOrganization roll back DB state and freeze_reason on OpenFGA failure", func(t *testing.T) {
+		ops := security.Actor{Type: security.ActorTypeHuman, ID: "ops"}
+		orgRepo := newFakeOrgRepo()
+		orgRepo.orgs["org-freeze"] = &resourcemanagerv1.Organization{
+			Name:           resourcemanagerv1.NewOrganizationName("org-freeze").MustFormat(),
+			OrganizationId: "org-freeze",
+			Kind:           resourcemanagerv1.OrganizationKind_ORGANIZATION_KIND_TEAM,
+			State:          resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE,
+			Etag:           `W/"v1"`,
+		}
+		authzRepo := &failingAuthzRepo{setOrgFrozenErr: fgaErr}
+		uc, err := biz.NewOrganizationUsecase(orgRepo, authzRepo, authorizer)
+		if err != nil {
+			t.Fatal(err)
+		}
+
+		orgName := resourcemanagerv1.NewOrganizationName("org-freeze")
+		if _, err := uc.FreezeOrganization(ctx, ops, orgName, "billing overdue", ""); !errors.Is(err, biz.ErrDownstreamUnavailable) {
+			t.Fatalf("FreezeOrganization() err = %v, want ErrDownstreamUnavailable", err)
+		}
+		afterFailedFreeze := orgRepo.orgs["org-freeze"]
+		if afterFailedFreeze.GetState() != resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE || afterFailedFreeze.GetFreezeReason() != "" {
+			t.Fatalf("FreezeOrganization rollback left unexpected org state: %+v", afterFailedFreeze)
+		}
+
+		authzRepo.setOrgFrozenErr = nil
+		frozen, err := uc.FreezeOrganization(ctx, ops, orgName, "compliance hold", "")
+		if err != nil {
+			t.Fatalf("FreezeOrganization() error = %v", err)
+		}
+		if !authzRepo.orgFrozen["org-freeze"] {
+			t.Fatal("expected orgFrozen[org-freeze] = true")
+		}
+
+		authzRepo.setOrgFrozenErr = fgaErr
+		if _, err := uc.UnfreezeOrganization(ctx, ops, orgName, frozen.GetEtag()); !errors.Is(err, biz.ErrDownstreamUnavailable) {
+			t.Fatalf("UnfreezeOrganization() err = %v, want ErrDownstreamUnavailable", err)
+		}
+		afterFailedUnfreeze := orgRepo.orgs["org-freeze"]
+		if afterFailedUnfreeze.GetState() != resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_FROZEN ||
+			afterFailedUnfreeze.GetFreezeReason() != "compliance hold" {
+			t.Fatalf("UnfreezeOrganization failed to restore original frozen state and freeze_reason: %+v", afterFailedUnfreeze)
+		}
+	})
 }

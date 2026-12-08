@@ -68,7 +68,7 @@ func (uc *ProjectUsecase) CreateProject(
 ) (*resourcemanagerv1.Project, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanCreateProject, OrganizationResourceType, orgName.Organization,
+		RelationAdmin, OrganizationResourceType, orgName.Organization,
 		"",
 	); err != nil {
 		return nil, err
@@ -186,7 +186,7 @@ func (uc *ProjectUsecase) ListProjects(
 	}
 	var deletedIDs []string
 	if showDeleted {
-		deletedIDs, err = listAllowedIDs(ctx, uc.authorizer, actor, RelationCanDelete, ProjectResourceType)
+		deletedIDs, err = listAllowedIDs(ctx, uc.authorizer, actor, RelationAdmin, ProjectResourceType)
 		if err != nil {
 			return corecrud.ListResult[*resourcemanagerv1.Project]{}, err
 		}
@@ -239,7 +239,7 @@ func (uc *ProjectUsecase) UpdateProject(
 ) (*resourcemanagerv1.Project, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanAdmin, ProjectResourceType, name.Project,
+		RelationAdmin, ProjectResourceType, name.Project,
 		"",
 	); err != nil {
 		return nil, err
@@ -270,7 +270,7 @@ func (uc *ProjectUsecase) UpdateProject(
 }
 
 // DeleteProject soft-deletes a project when its parent organization is not frozen,
-// suspending OAuth2 token issuance for all desired-ACTIVE service accounts under the project.
+// synchronizing OpenFGA deleted wildcard tuples and suspending OAuth2 token issuance for all desired-ACTIVE service accounts under the project.
 func (uc *ProjectUsecase) DeleteProject(
 	ctx context.Context,
 	actor security.Actor,
@@ -279,7 +279,7 @@ func (uc *ProjectUsecase) DeleteProject(
 ) (*resourcemanagerv1.Project, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanDelete, ProjectResourceType, name.Project,
+		RelationAdmin, ProjectResourceType, name.Project,
 		"",
 	); err != nil {
 		return nil, err
@@ -299,6 +299,12 @@ func (uc *ProjectUsecase) DeleteProject(
 	if err != nil {
 		return nil, err
 	}
+	if syncErr := uc.authz.SetProjectDeleted(ctx, name.Project, true); syncErr != nil {
+		if rollbackEtag, etagErr := NewETag(); etagErr == nil {
+			_, _ = uc.projects.Undelete(context.WithoutCancel(ctx), name.Project, deleted.GetEtag(), rollbackEtag)
+		}
+		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
+	}
 	pausedClientNames := make([]string, 0, len(activeSAs))
 	for _, sa := range activeSAs {
 		clientName := identityv1.NewOAuthClientName(sa.GetOauth2ClientId()).MustFormat()
@@ -309,6 +315,7 @@ func (uc *ProjectUsecase) DeleteProject(
 			for _, paused := range pausedClientNames {
 				_, _ = uc.identityClients.EnableOAuthClient(cleanupCtx, &identityv1.EnableOAuthClientRequest{Name: paused})
 			}
+			_ = uc.authz.SetProjectDeleted(cleanupCtx, name.Project, false)
 			if rollbackEtag, etagErr := NewETag(); etagErr == nil {
 				_, _ = uc.projects.Undelete(cleanupCtx, name.Project, deleted.GetEtag(), rollbackEtag)
 			}
@@ -320,7 +327,7 @@ func (uc *ProjectUsecase) DeleteProject(
 }
 
 // UndeleteProject restores a soft-deleted project when its parent organization is active and unfrozen,
-// re-enabling OAuth2 token issuance only for service accounts whose desired state is ACTIVE.
+// clearing OpenFGA deleted wildcard tuples and re-enabling OAuth2 token issuance only for service accounts whose desired state is ACTIVE.
 func (uc *ProjectUsecase) UndeleteProject(
 	ctx context.Context,
 	actor security.Actor,
@@ -329,7 +336,7 @@ func (uc *ProjectUsecase) UndeleteProject(
 ) (*resourcemanagerv1.Project, error) {
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
-		RelationCanDelete, ProjectResourceType, name.Project,
+		RelationAdmin, ProjectResourceType, name.Project,
 		"",
 	); err != nil {
 		return nil, err
@@ -349,6 +356,12 @@ func (uc *ProjectUsecase) UndeleteProject(
 	if err != nil {
 		return nil, err
 	}
+	if syncErr := uc.authz.SetProjectDeleted(ctx, name.Project, false); syncErr != nil {
+		if rollbackEtag, etagErr := NewETag(); etagErr == nil {
+			_, _ = uc.projects.SoftDelete(context.WithoutCancel(ctx), name.Project, restored.GetEtag(), rollbackEtag)
+		}
+		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
+	}
 	resumedClientNames := make([]string, 0, len(activeSAs))
 	for _, sa := range activeSAs {
 		clientName := identityv1.NewOAuthClientName(sa.GetOauth2ClientId()).MustFormat()
@@ -359,6 +372,7 @@ func (uc *ProjectUsecase) UndeleteProject(
 			for _, resumed := range resumedClientNames {
 				_, _ = uc.identityClients.DisableOAuthClient(cleanupCtx, &identityv1.DisableOAuthClientRequest{Name: resumed})
 			}
+			_ = uc.authz.SetProjectDeleted(cleanupCtx, name.Project, true)
 			if rollbackEtag, etagErr := NewETag(); etagErr == nil {
 				_, _ = uc.projects.SoftDelete(cleanupCtx, name.Project, restored.GetEtag(), rollbackEtag)
 			}
@@ -421,7 +435,7 @@ func canSeeDeletedProject(
 	projectID, orgID string,
 ) (bool, error) {
 	checks, err := authorizer.BatchCheck(ctx, []openfga.Request{
-		{Actor: actor, Action: RelationCanDelete, ResourceType: ProjectResourceType, ResourceID: projectID},
+		{Actor: actor, Action: RelationAdmin, ResourceType: ProjectResourceType, ResourceID: projectID},
 		{Actor: actor, Action: RelationCanFreeze, ResourceType: OrganizationResourceType, ResourceID: orgID},
 	})
 	if err != nil {

@@ -11,8 +11,9 @@ import (
 )
 
 var (
-	allOrgRoles     = []string{biz.OrgRoleOwner, biz.OrgRoleAdmin, biz.OrgRoleMember}
-	allProjectRoles = []string{biz.ProjectRoleAdmin, biz.ProjectRoleEditor, biz.ProjectRoleViewer}
+	allOrgRoles            = []string{biz.OrgRoleOwner, biz.OrgRoleAdmin, biz.OrgRoleMember}
+	allProjectRoles        = []string{biz.ProjectRoleAdmin, biz.ProjectRoleEditor, biz.ProjectRoleViewer}
+	wildcardTenantSubjects = []string{"user:*", "service_account:*"}
 
 	idempotentWriteOpts = fgaclient.ClientWriteOptions{
 		Conflict: fgaclient.ClientWriteConflictOptions{
@@ -148,6 +149,29 @@ func (r *openFGAAuthzRepo) RemoveProjectRoles(
 	deletes := make([]fgaclient.ClientTupleKeyWithoutCondition, 0, len(projectIDs)*len(allProjectRoles))
 	for _, projectID := range projectIDs {
 		deletes = appendRoleDeletes(deletes, subject, biz.ProjectResourceType+":"+projectID, nil, allProjectRoles)
+	}
+	return r.write(ctx, fgaclient.ClientWriteRequest{Deletes: deletes})
+}
+
+func (r *openFGAAuthzRepo) SetOrganizationFrozen(ctx context.Context, orgID string, frozen bool) error {
+	return r.setWildcardState(ctx, biz.OrganizationResourceType+":"+orgID, biz.RelationFrozen, frozen)
+}
+
+func (r *openFGAAuthzRepo) SetProjectDeleted(ctx context.Context, projectID string, deleted bool) error {
+	return r.setWildcardState(ctx, biz.ProjectResourceType+":"+projectID, biz.RelationDeleted, deleted)
+}
+
+func (r *openFGAAuthzRepo) setWildcardState(ctx context.Context, object, relation string, active bool) error {
+	if active {
+		writes := make([]fgaclient.ClientTupleKey, len(wildcardTenantSubjects))
+		for i, subject := range wildcardTenantSubjects {
+			writes[i] = fgaclient.ClientTupleKey{User: subject, Relation: relation, Object: object}
+		}
+		return r.write(ctx, fgaclient.ClientWriteRequest{Writes: writes})
+	}
+	deletes := make([]fgaclient.ClientTupleKeyWithoutCondition, len(wildcardTenantSubjects))
+	for i, subject := range wildcardTenantSubjects {
+		deletes[i] = fgaclient.ClientTupleKeyWithoutCondition{User: subject, Relation: relation, Object: object}
 	}
 	return r.write(ctx, fgaclient.ClientWriteRequest{Deletes: deletes})
 }

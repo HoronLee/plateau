@@ -84,16 +84,28 @@ func TestProjectCompensationRollbacks(t *testing.T) {
 		idRepo.clientStatuses["oauthClients/sa_sa-2"] = identityv1.ClientStatus_CLIENT_STATUS_ACTIVE
 		idRepo.failDisableName = "oauthClients/sa_sa-2"
 
-		uc, err := biz.NewProjectUsecase(projRepo, orgRepo, saRepo, idRepo, &failingAuthzRepo{}, authorizer)
+		authzRepo := &failingAuthzRepo{setProjectDeletedErr: fgaErr}
+		uc, err := biz.NewProjectUsecase(projRepo, orgRepo, saRepo, idRepo, authzRepo, authorizer)
 		if err != nil {
 			t.Fatal(err)
 		}
 
 		if _, err := uc.DeleteProject(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), ""); !errors.Is(err, biz.ErrDownstreamUnavailable) {
+			t.Fatalf("DeleteProject(fga fail) err = %v, want ErrDownstreamUnavailable", err)
+		}
+		if projRepo.projects["proj-1"].GetDeleteTime() != nil {
+			t.Fatal("DeleteProject failed to restore active project state after OpenFGA failure")
+		}
+
+		authzRepo.setProjectDeletedErr = nil
+		if _, err := uc.DeleteProject(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), ""); !errors.Is(err, biz.ErrDownstreamUnavailable) {
 			t.Fatalf("DeleteProject() err = %v, want ErrDownstreamUnavailable", err)
 		}
 		if projRepo.projects["proj-1"].GetDeleteTime() != nil {
 			t.Fatal("DeleteProject failed to restore active project state after Identity failure")
+		}
+		if authzRepo.projectDeleted["proj-1"] {
+			t.Fatal("DeleteProject failed to clear OpenFGA deleted tuple after Identity failure")
 		}
 		if idRepo.clientStatuses["oauthClients/sa_sa-1"] != identityv1.ClientStatus_CLIENT_STATUS_ACTIVE {
 			t.Fatal("DeleteProject failed to re-enable previously paused sa-1")
@@ -104,12 +116,29 @@ func TestProjectCompensationRollbacks(t *testing.T) {
 		if err != nil {
 			t.Fatalf("DeleteProject() error = %v", err)
 		}
-		idRepo.failEnableName = "oauthClients/sa_sa-2"
+		if !authzRepo.projectDeleted["proj-1"] {
+			t.Fatal("expected projectDeleted[proj-1] = true after DeleteProject")
+		}
+
+		authzRepo.setProjectDeletedErr = fgaErr
 		if _, err := uc.UndeleteProject(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), deleted.GetEtag()); !errors.Is(err, biz.ErrDownstreamUnavailable) {
+			t.Fatalf("UndeleteProject(fga fail) err = %v, want ErrDownstreamUnavailable", err)
+		}
+		if projRepo.projects["proj-1"].GetDeleteTime() == nil {
+			t.Fatal("UndeleteProject failed to soft-delete project back after OpenFGA failure")
+		}
+		deletedEtag := projRepo.projects["proj-1"].GetEtag()
+
+		authzRepo.setProjectDeletedErr = nil
+		idRepo.failEnableName = "oauthClients/sa_sa-2"
+		if _, err := uc.UndeleteProject(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), deletedEtag); !errors.Is(err, biz.ErrDownstreamUnavailable) {
 			t.Fatalf("UndeleteProject() err = %v, want ErrDownstreamUnavailable", err)
 		}
 		if projRepo.projects["proj-1"].GetDeleteTime() == nil {
 			t.Fatal("UndeleteProject failed to soft-delete project back after Identity failure")
+		}
+		if !authzRepo.projectDeleted["proj-1"] {
+			t.Fatal("UndeleteProject failed to restore OpenFGA deleted tuple after Identity failure")
 		}
 		if idRepo.clientStatuses["oauthClients/sa_sa-1"] != identityv1.ClientStatus_CLIENT_STATUS_DISABLED {
 			t.Fatal("UndeleteProject failed to re-disable previously resumed sa-1")

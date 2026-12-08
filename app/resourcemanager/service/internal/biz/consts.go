@@ -8,6 +8,8 @@ const (
 
 	RelationPlatform                   = "platform"
 	RelationOrganization               = "organization"
+	RelationFrozen                     = "frozen"
+	RelationDeleted                    = "deleted"
 	RelationOwner                      = "owner"
 	RelationAdmin                      = "admin"
 	RelationMember                     = "member"
