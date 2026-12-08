@@ -2,6 +2,7 @@ package openfga
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"net"
 	"net/http"
@@ -162,5 +163,111 @@ func TestServerRejectsIntermediateOneof(t *testing.T) {
 	request := &structpb.Value{Kind: &structpb.Value_StructValue{StructValue: &structpb.Struct{Fields: map[string]*structpb.Value{}}}}
 	if _, err := invokeAuthzMiddleware(t, Server(authorizer, authzMiddlewareRules(fieldRule("struct_value.fields"))), ctx, request); !securityerrorspb.IsSecurityErrorReasonInvalidArgument(err) || calls.Load() != 0 {
 		t.Fatalf("intermediate oneof error=%v calls=%d", err, calls.Load())
+	}
+}
+
+func resourceNameTargetRule(field, pattern, variable string) *authzpb.AuthzRule {
+	return &authzpb.AuthzRule{
+		Mode:         authzpb.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_edit",
+		ResourceType: "project",
+		Target: &authzpb.AuthzRule_ResourceName{
+			ResourceName: &authzpb.ResourceNameTarget{
+				Field:    field,
+				Pattern:  pattern,
+				Variable: variable,
+			},
+		},
+	}
+}
+
+func TestServerExtractsBareIDFromResourceNameAndAllowsNonTargetWildcard(t *testing.T) {
+	var seenObjects []string
+	client, calls := sdkClient(t, func(w http.ResponseWriter, r *http.Request) {
+		var body struct {
+			TupleKey struct {
+				Object   string `json:"object"`
+				Relation string `json:"relation"`
+			} `json:"tuple_key"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			t.Fatalf("decode check request: %v", err)
+		}
+		seenObjects = append(seenObjects, body.TupleKey.Object)
+		w.Header().Set("Content-Type", "application/json")
+		_, _ = w.Write([]byte(`{"allowed":true}`))
+	})
+	authorizer, err := New(client, directSubject)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ctx := security.WithActor(authzMiddlewareContext(), security.Actor{Type: security.ActorTypeHuman, ID: "user-1"})
+
+	multiRule := resourceNameTargetRule("value", "projects/{project}/locations/{location}/services/{service}", "project")
+	result, err := invokeAuthzMiddleware(t, Server(authorizer, authzMiddlewareRules(multiRule)), ctx, &wrapperspb.StringValue{
+		Value: "projects/my-proj/locations/us-east1/services/orders",
+	})
+	if err != nil || result != "ok" {
+		t.Fatalf("multi-segment result=%v error=%v", result, err)
+	}
+
+	parentRule := resourceNameTargetRule("value", "projects/{project}/locations/{location}", "project")
+	result, err = invokeAuthzMiddleware(t, Server(authorizer, authzMiddlewareRules(parentRule)), ctx, &wrapperspb.StringValue{
+		Value: "projects/my-proj/locations/-",
+	})
+	if err != nil || result != "ok" {
+		t.Fatalf("non-target wildcard result=%v error=%v", result, err)
+	}
+
+	singleOmittedVarRule := resourceNameTargetRule("value", "projects/{project}", "")
+	result, err = invokeAuthzMiddleware(t, Server(authorizer, authzMiddlewareRules(singleOmittedVarRule)), ctx, &wrapperspb.StringValue{
+		Value: "projects/proj-single",
+	})
+	if err != nil || result != "ok" {
+		t.Fatalf("single-var result=%v error=%v", result, err)
+	}
+
+	if calls.Load() != 3 || len(seenObjects) != 3 ||
+		seenObjects[0] != "project:my-proj" ||
+		seenObjects[1] != "project:my-proj" ||
+		seenObjects[2] != "project:proj-single" {
+		t.Fatalf("calls=%d seenObjects=%v", calls.Load(), seenObjects)
+	}
+}
+
+func TestServerRejectsInvalidResourceNamePayloadsAndMisconfiguredRule(t *testing.T) {
+	authorizer, calls := middlewareAuthorizer(t, 0, `{"allowed":true}`)
+	ctx := security.WithActor(authzMiddlewareContext(), security.Actor{Type: security.ActorTypeHuman, ID: "user-1"})
+	server := Server(authorizer, authzMiddlewareRules(
+		resourceNameTargetRule("value", "projects/{project}/locations/{location}/services/{service}", "project"),
+	))
+
+	invalidValues := []string{
+		"",
+		"/projects/my-proj/locations/us-east1/services/orders",
+		"projects/my-proj/locations/us-east1/services/orders/",
+		"//cloud.plateau.dev/projects/my-proj/locations/us-east1/services/orders",
+		"organizations/org-1/locations/us-east1/services/orders",
+		"projects/my-proj/locations/us-east1",
+		"projects/my-proj/locations/us-east1/services/orders/extra",
+		"projects//locations/us-east1/services/orders",
+		"projects/{project}/locations/us-east1/services/orders",
+		"projects/-/locations/us-east1/services/orders",
+	}
+	for _, val := range invalidValues {
+		if _, err := invokeAuthzMiddleware(t, server, ctx, &wrapperspb.StringValue{Value: val}); !securityerrorspb.IsSecurityErrorReasonInvalidArgument(err) {
+			t.Fatalf("value %q error=%v, want INVALID_ARGUMENT", val, err)
+		}
+	}
+	if _, err := invokeAuthzMiddleware(t, server, ctx, &wrapperspb.Int64Value{Value: 42}); !securityerrorspb.IsSecurityErrorReasonInvalidArgument(err) {
+		t.Fatalf("non-string field error=%v, want INVALID_ARGUMENT", err)
+	}
+
+	ambiguousRule := resourceNameTargetRule("value", "projects/{project}/locations/{location}", "")
+	if _, err := invokeAuthzMiddleware(t, Server(authorizer, authzMiddlewareRules(ambiguousRule)), ctx, &wrapperspb.StringValue{Value: "projects/p1/locations/us"}); !securityerrorspb.IsSecurityErrorReasonInternal(err) {
+		t.Fatalf("misconfigured rule error=%v, want INTERNAL", err)
+	}
+	if calls.Load() != 0 {
+		t.Fatalf("expected 0 OpenFGA calls on rejected inputs, got %d", calls.Load())
 	}
 }

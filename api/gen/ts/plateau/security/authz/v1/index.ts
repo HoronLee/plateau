@@ -6,12 +6,24 @@ export type AuthzMode =
   | 'AUTHZ_MODE_NONE'
   | 'AUTHZ_MODE_REQUIRED'
   | 'AUTHZ_MODE_UNSPECIFIED';
+// ResourceNameTarget extracts a bare OpenFGA resource ID from an AIP-122 resource name request field.
+export type ResourceNameTarget = {
+  // Dot-separated protobuf field path on the RPC request message (terminal field must be singular string).
+  field?: string;
+  // AIP-122 relative resource name pattern (e.g. "projects/{project}/locations/{location}/services/{service}").
+  pattern?: string;
+  // Variable name inside pattern whose segment value is checked as bare OpenFGA resource_id (e.g. "project").
+  // Optional when pattern declares a single variable; required when pattern declares multiple variables.
+  variable?: string;
+};
+
 // AuthzRule declares an RPC authorization policy.
 export type AuthzRule = {
   action?: string;
   mode?: AuthzMode;
   resourceId?: string;
   resourceIdField?: string;
+  resourceName?: ResourceNameTarget;
   resourceType?: string;
 };
 

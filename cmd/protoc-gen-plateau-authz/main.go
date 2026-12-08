@@ -5,10 +5,12 @@ package main
 import (
 	"fmt"
 	"path"
+	"slices"
 	"strings"
 
 	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	"github.com/HoronLee/plateau/internal/codegen/ruleplan"
+	"go.einride.tech/aip/resourcename"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/reflect/protoreflect"
 	"google.golang.org/protobuf/types/pluginpb"
@@ -86,51 +88,146 @@ func validateCheckRule(operation string, rule *authzpb.AuthzRule, input protoref
 	if resourceType != strings.TrimSpace(resourceType) {
 		return fmt.Errorf("authz: operation %q resource_type must not contain leading or trailing whitespace", operation)
 	}
-	resourceID := rule.GetResourceId()
-	fieldPath := rule.GetResourceIdField()
-	if (resourceID == "") == (fieldPath == "") {
-		return fmt.Errorf("authz: operation %q REQUIRED rule requires exactly one non-empty resource target", operation)
-	}
-	if resourceID != "" {
-		if resourceID != strings.TrimSpace(resourceID) {
+	switch target := rule.GetTarget().(type) {
+	case *authzpb.AuthzRule_ResourceId:
+		if target.ResourceId == "" {
+			return fmt.Errorf("authz: operation %q REQUIRED rule requires exactly one non-empty resource target", operation)
+		}
+		if target.ResourceId != strings.TrimSpace(target.ResourceId) {
 			return fmt.Errorf("authz: operation %q resource_id must not contain leading or trailing whitespace", operation)
 		}
 		return nil
+	case *authzpb.AuthzRule_ResourceIdField:
+		if target.ResourceIdField == "" {
+			return fmt.Errorf("authz: operation %q REQUIRED rule requires exactly one non-empty resource target", operation)
+		}
+		return validateRequestFieldPath(operation, "resource_id_field", target.ResourceIdField, input, validResourceIDKind)
+	case *authzpb.AuthzRule_ResourceName:
+		if target.ResourceName == nil {
+			return fmt.Errorf("authz: operation %q REQUIRED rule requires exactly one non-empty resource target", operation)
+		}
+		return validateAndNormalizeResourceNameTarget(operation, target.ResourceName, input)
+	default:
+		return fmt.Errorf("authz: operation %q REQUIRED rule requires exactly one non-empty resource target", operation)
 	}
-	if fieldPath != strings.TrimSpace(fieldPath) {
-		return fmt.Errorf("authz: operation %q resource_id_field must not contain leading or trailing whitespace", operation)
-	}
+}
 
+func validateRequestFieldPath(
+	operation string,
+	attrName string,
+	fieldPath string,
+	input protoreflect.MessageDescriptor,
+	acceptKind func(protoreflect.Kind) bool,
+) error {
+	if fieldPath != strings.TrimSpace(fieldPath) {
+		return fmt.Errorf("authz: operation %q %s must not contain leading or trailing whitespace", operation, attrName)
+	}
 	current := input
 	segments := strings.Split(fieldPath, ".")
 	for index, segment := range segments {
 		if segment == "" {
-			return fmt.Errorf("authz: operation %q resource_id_field %q contains an empty segment", operation, fieldPath)
+			return fmt.Errorf("authz: operation %q %s %q contains an empty segment", operation, attrName, fieldPath)
 		}
 		field := current.Fields().ByName(protoreflect.Name(segment))
 		if field == nil {
-			return fmt.Errorf("authz: operation %q resource_id_field %q: field %q not found in %s", operation, fieldPath, segment, current.FullName())
+			return fmt.Errorf("authz: operation %q %s %q: field %q not found in %s", operation, attrName, fieldPath, segment, current.FullName())
 		}
 		if field.IsList() || field.IsMap() {
-			return fmt.Errorf("authz: operation %q resource_id_field %q: field %q is repeated or map", operation, fieldPath, segment)
+			return fmt.Errorf("authz: operation %q %s %q: field %q is repeated or map", operation, attrName, fieldPath, segment)
 		}
 		if oneof := field.ContainingOneof(); oneof != nil && !oneof.IsSynthetic() {
-			return fmt.Errorf("authz: operation %q resource_id_field %q: field %q belongs to oneof %q", operation, fieldPath, segment, oneof.Name())
+			return fmt.Errorf("authz: operation %q %s %q: field %q belongs to oneof %q", operation, attrName, fieldPath, segment, oneof.Name())
 		}
 
-		last := index == len(segments)-1
-		if !last {
+		if index < len(segments)-1 {
 			if field.Kind() != protoreflect.MessageKind && field.Kind() != protoreflect.GroupKind {
-				return fmt.Errorf("authz: operation %q resource_id_field %q: intermediate field %q is not a message", operation, fieldPath, segment)
+				return fmt.Errorf("authz: operation %q %s %q: intermediate field %q is not a message", operation, attrName, fieldPath, segment)
 			}
 			current = field.Message()
 			continue
 		}
-		if field.Kind() == protoreflect.MessageKind || field.Kind() == protoreflect.GroupKind || !validResourceIDKind(field.Kind()) {
-			return fmt.Errorf("authz: operation %q resource_id_field %q has unsupported terminal kind %s", operation, fieldPath, field.Kind())
+		if !acceptKind(field.Kind()) {
+			return fmt.Errorf("authz: operation %q %s %q has unsupported terminal kind %s", operation, attrName, fieldPath, field.Kind())
 		}
 	}
 	return nil
+}
+
+func validateAndNormalizeResourceNameTarget(
+	operation string,
+	target *authzpb.ResourceNameTarget,
+	input protoreflect.MessageDescriptor,
+) error {
+	fieldPath := target.GetField()
+	if strings.TrimSpace(fieldPath) == "" {
+		return fmt.Errorf("authz: operation %q resource_name.field is required", operation)
+	}
+	if err := validateRequestFieldPath(operation, "resource_name.field", fieldPath, input, func(kind protoreflect.Kind) bool {
+		return kind == protoreflect.StringKind
+	}); err != nil {
+		return err
+	}
+
+	pattern := target.GetPattern()
+	if strings.TrimSpace(pattern) == "" {
+		return fmt.Errorf("authz: operation %q resource_name.pattern is required", operation)
+	}
+	if pattern != strings.TrimSpace(pattern) {
+		return fmt.Errorf("authz: operation %q resource_name.pattern must not contain leading or trailing whitespace", operation)
+	}
+	variables, err := parseResourceNamePatternVariables(pattern)
+	if err != nil {
+		return fmt.Errorf("authz: operation %q invalid resource_name.pattern %q: %w", operation, pattern, err)
+	}
+
+	variable := target.GetVariable()
+	if variable != strings.TrimSpace(variable) {
+		return fmt.Errorf("authz: operation %q resource_name.variable must not contain leading or trailing whitespace", operation)
+	}
+	if variable == "" {
+		if len(variables) != 1 {
+			return fmt.Errorf("authz: operation %q resource_name.variable is required when pattern %q has multiple variables", operation, pattern)
+		}
+		target.Variable = variables[0]
+		return nil
+	}
+	if !slices.Contains(variables, variable) {
+		return fmt.Errorf("authz: operation %q resource_name.variable %q not found in pattern %q", operation, variable, pattern)
+	}
+	return nil
+}
+
+func parseResourceNamePatternVariables(pattern string) ([]string, error) {
+	if pattern == "" || strings.HasPrefix(pattern, "/") || strings.HasSuffix(pattern, "/") {
+		return nil, fmt.Errorf("must be a non-empty relative path")
+	}
+	if err := resourcename.ValidatePattern(pattern); err != nil {
+		return nil, err
+	}
+	var variables []string
+	var sc resourcename.Scanner
+	sc.Init(pattern)
+	for index := 0; sc.Scan(); index++ {
+		seg := sc.Segment()
+		wantVariable := index%2 == 1
+		if seg.IsVariable() != wantVariable {
+			if !wantVariable {
+				return nil, fmt.Errorf("segment %q must be a collection or singleton literal", seg)
+			}
+			return nil, fmt.Errorf("segment %q must be a variable", seg)
+		}
+		if seg.IsVariable() {
+			variable := string(seg.Literal())
+			if slices.Contains(variables, variable) {
+				return nil, fmt.Errorf("variable %q is repeated", variable)
+			}
+			variables = append(variables, variable)
+		}
+	}
+	if len(variables) == 0 {
+		return nil, fmt.Errorf("must declare at least one variable")
+	}
+	return variables, nil
 }
 
 func validResourceIDKind(kind protoreflect.Kind) bool {
@@ -159,6 +256,8 @@ func generateFile(g *protogen.GeneratedFile, packageName protogen.GoPackageName,
 	protoClone := g.QualifiedGoIdent(protogen.GoIdent{GoName: "Clone", GoImportPath: protoPackage})
 	resourceID := g.QualifiedGoIdent(protogen.GoIdent{GoName: "AuthzRule_ResourceId", GoImportPath: authzPackage})
 	resourceIDField := g.QualifiedGoIdent(protogen.GoIdent{GoName: "AuthzRule_ResourceIdField", GoImportPath: authzPackage})
+	resourceName := g.QualifiedGoIdent(protogen.GoIdent{GoName: "AuthzRule_ResourceName", GoImportPath: authzPackage})
+	resourceNameTarget := g.QualifiedGoIdent(protogen.GoIdent{GoName: "ResourceNameTarget", GoImportPath: authzPackage})
 
 	g.P("// _authzRules is the immutable backing store for AuthzRules.")
 	g.P("var _authzRules = map[string]*", authzRule, "{")
@@ -176,11 +275,26 @@ func generateFile(g *protogen.GeneratedFile, packageName protogen.GoPackageName,
 		if rule.GetResourceType() != "" {
 			g.P(fmt.Sprintf("\t\tResourceType: %q,", rule.GetResourceType()))
 		}
-		if rule.GetResourceId() != "" {
-			g.P(fmt.Sprintf("\t\tTarget: &%s{ResourceId: %q},", resourceID, rule.GetResourceId()))
-		}
-		if rule.GetResourceIdField() != "" {
-			g.P(fmt.Sprintf("\t\tTarget: &%s{ResourceIdField: %q},", resourceIDField, rule.GetResourceIdField()))
+		switch target := rule.GetTarget().(type) {
+		case *authzpb.AuthzRule_ResourceId:
+			if target.ResourceId != "" {
+				g.P(fmt.Sprintf("\t\tTarget: &%s{ResourceId: %q},", resourceID, target.ResourceId))
+			}
+		case *authzpb.AuthzRule_ResourceIdField:
+			if target.ResourceIdField != "" {
+				g.P(fmt.Sprintf("\t\tTarget: &%s{ResourceIdField: %q},", resourceIDField, target.ResourceIdField))
+			}
+		case *authzpb.AuthzRule_ResourceName:
+			if rn := target.ResourceName; rn != nil && (rn.GetField() != "" || rn.GetPattern() != "" || rn.GetVariable() != "") {
+				g.P(fmt.Sprintf(
+					"\t\tTarget: &%s{ResourceName: &%s{Field: %q, Pattern: %q, Variable: %q}},",
+					resourceName,
+					resourceNameTarget,
+					rn.GetField(),
+					rn.GetPattern(),
+					rn.GetVariable(),
+				))
+			}
 		}
 		g.P("\t},")
 	}

@@ -18,7 +18,7 @@ var _ annotations.FieldBehavior
 var _ timestamppb.Timestamp
 var _ auditpb.AuditRule
 var _ authnpb.AuthnRule
-var _ authzpb.AuthzRule
+var _ authzpb.ResourceNameTarget
 var _ redactv3.FieldRules
 
 // Redact returns a redacted representation without mutating x.

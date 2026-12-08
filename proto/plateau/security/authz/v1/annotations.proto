@@ -13,6 +13,17 @@ enum AuthzMode {
   AUTHZ_MODE_REQUIRED = 2;
 }
 
+// ResourceNameTarget extracts a bare OpenFGA resource ID from an AIP-122 resource name request field.
+message ResourceNameTarget {
+  // Dot-separated protobuf field path on the RPC request message (terminal field must be singular string).
+  string field = 1;
+  // AIP-122 relative resource name pattern (e.g. "projects/{project}/locations/{location}/services/{service}").
+  string pattern = 2;
+  // Variable name inside pattern whose segment value is checked as bare OpenFGA resource_id (e.g. "project").
+  // Optional when pattern declares a single variable; required when pattern declares multiple variables.
+  string variable = 3;
+}
+
 // AuthzRule declares an RPC authorization policy.
 message AuthzRule {
   AuthzMode mode = 1;
@@ -22,6 +33,7 @@ message AuthzRule {
   oneof target {
     string resource_id = 4;
     string resource_id_field = 5;
+    ResourceNameTarget resource_name = 6;
   }
 }
 

@@ -26,7 +26,7 @@ var _ fieldmaskpb.FieldMask
 var _ identityv1.UserProfile
 var _ auditpb.AuditRule
 var _ authnpb.AuthnRule
-var _ authzpb.AuthzRule
+var _ authzpb.ResourceNameTarget
 var _ mcppb.ToolRule
 var _ redactv3.FieldRules
 

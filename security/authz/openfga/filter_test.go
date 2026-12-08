@@ -67,6 +67,29 @@ func TestNewOperationFilterDeduplicatesStaticRulesAndKeepsDynamic(t *testing.T) 
 			ResourceType: "document",
 			Target:       &authzpb.AuthzRule_ResourceIdField{ResourceIdField: "id"},
 		},
+		"/svc/GetServiceByResourceName": {
+			Mode:         authzpb.AuthzMode_AUTHZ_MODE_REQUIRED,
+			Action:       "can_view",
+			ResourceType: "project",
+			Target: &authzpb.AuthzRule_ResourceName{
+				ResourceName: &authzpb.ResourceNameTarget{
+					Field:    "name",
+					Pattern:  "projects/{project}/locations/{location}/services/{service}",
+					Variable: "project",
+				},
+			},
+		},
+		"/svc/BadResourceName": {
+			Mode:         authzpb.AuthzMode_AUTHZ_MODE_REQUIRED,
+			Action:       "can_view",
+			ResourceType: "project",
+			Target: &authzpb.AuthzRule_ResourceName{
+				ResourceName: &authzpb.ResourceNameTarget{
+					Field:   "name",
+					Pattern: "projects/{project}/locations/{location}",
+				},
+			},
+		},
 	}
 
 	filter := NewOperationFilter(authorizer, security.WithRulesFuncs(func() map[string]*authzpb.AuthzRule { return rules }))
@@ -77,6 +100,8 @@ func TestNewOperationFilterDeduplicatesStaticRulesAndKeepsDynamic(t *testing.T) 
 		"/svc/GetUser",
 		"/svc/DeleteUser",
 		"/svc/GetDocByField",
+		"/svc/GetServiceByResourceName",
+		"/svc/BadResourceName",
 		"/svc/Unconfigured",
 	})
 	if err != nil {
@@ -87,12 +112,14 @@ func TestNewOperationFilterDeduplicatesStaticRulesAndKeepsDynamic(t *testing.T) 
 	}
 
 	want := map[string]bool{
-		"/svc/PublicInfo":    true,
-		"/svc/ListUsers":     true,
-		"/svc/GetUser":       true,
-		"/svc/DeleteUser":    false,
-		"/svc/GetDocByField": true,
-		"/svc/Unconfigured":  false,
+		"/svc/PublicInfo":               true,
+		"/svc/ListUsers":                true,
+		"/svc/GetUser":                  true,
+		"/svc/DeleteUser":               false,
+		"/svc/GetDocByField":            true,
+		"/svc/GetServiceByResourceName": true,
+		"/svc/BadResourceName":          false,
+		"/svc/Unconfigured":             false,
 	}
 	for op, expected := range want {
 		if got[op] != expected {

@@ -183,6 +183,21 @@ func TestAuthzRulesIndependentCopies(t *testing.T) {
 `)
 }
 
+func resourceNameRule(field, pattern, variable string) *authzpb.AuthzRule {
+	return &authzpb.AuthzRule{
+		Mode:         authzpb.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_edit",
+		ResourceType: "project",
+		Target: &authzpb.AuthzRule_ResourceName{
+			ResourceName: &authzpb.ResourceNameTarget{
+				Field:    field,
+				Pattern:  pattern,
+				Variable: variable,
+			},
+		},
+	}
+}
+
 func TestGenerateValidatesCheckRuleAndFieldPath(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -203,6 +218,19 @@ func TestGenerateValidatesCheckRuleAndFieldPath(t *testing.T) {
 		{name: "float field", rule: checkRule("read", "ratio"), match: "unsupported terminal kind"},
 		{name: "bytes field", rule: checkRule("read", "payload"), match: "unsupported terminal kind"},
 		{name: "enum field", rule: checkRule("read", "kind"), match: "unsupported terminal kind"},
+		{name: "resource_name missing field", rule: resourceNameRule("", "projects/{project}", ""), match: "resource_name.field is required"},
+		{name: "resource_name int64 field rejected", rule: resourceNameRule("number", "projects/{project}", ""), match: "unsupported terminal kind int64"},
+		{name: "resource_name oneof field rejected", rule: resourceNameRule("choice", "projects/{project}", ""), match: "belongs to oneof"},
+		{name: "resource_name missing pattern", rule: resourceNameRule("id", "", ""), match: "resource_name.pattern is required"},
+		{name: "resource_name leading slash pattern", rule: resourceNameRule("id", "/projects/{project}", ""), match: "must be a non-empty relative path"},
+		{name: "resource_name trailing slash pattern", rule: resourceNameRule("id", "projects/{project}/", ""), match: "must be a non-empty relative path"},
+		{name: "resource_name camelCase variable", rule: resourceNameRule("id", "projects/{projectId}", ""), match: "invalid resource_name.pattern"},
+		{name: "resource_name adjacent variables", rule: resourceNameRule("id", "projects/{a}/{b}", "a"), match: "must be a collection or singleton literal"},
+		{name: "resource_name duplicate variable", rule: resourceNameRule("id", "projects/{project}/items/{project}", "project"), match: "is repeated"},
+		{name: "resource_name zero variable singleton", rule: resourceNameRule("id", "settings", ""), match: "must declare at least one variable"},
+		{name: "resource_name multi variable missing variable", rule: resourceNameRule("id", "projects/{project}/locations/{location}", ""), match: "resource_name.variable is required"},
+		{name: "resource_name unknown variable", rule: resourceNameRule("id", "projects/{project}/locations/{location}", "service"), match: "not found in pattern"},
+		{name: "resource_name untrimmed variable", rule: resourceNameRule("id", "projects/{project}", " project "), match: "resource_name.variable must not contain leading or trailing whitespace"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -244,6 +272,47 @@ func TestGenerateAcceptsStaticAndIntegerTargets(t *testing.T) {
 	if !strings.Contains(content, `ResourceId: "default"`) || !strings.Contains(content, `ResourceIdField: "number"`) {
 		t.Fatalf("static or integer target missing\n%s", content)
 	}
+}
+
+func TestGenerateNormalizesAndClonesResourceNameTargets(t *testing.T) {
+	plugin, err := runPluginScenario(t, []fileSpec{{
+		name:     "example/v1/resourcename.proto",
+		protoPkg: "example.v1",
+		goPkg:    "example.com/gen/example/v1;examplev1",
+		generate: true,
+		services: []serviceSpec{{name: "CloudService", methods: []methodSpec{
+			{name: "SingleVar", rule: resourceNameRule("id", "projects/{project}", "")},
+			{name: "NestedSingleton", rule: resourceNameRule("id", "projects/{project}/config", "")},
+			{name: "MultiVar", rule: resourceNameRule("nested.id", "projects/{project}/locations/{location}/services/{service}", "project")},
+		}}},
+	}})
+	if err != nil {
+		t.Fatalf("generate: %v", err)
+	}
+	content := plugintest.OnlyGeneratedFile(t, plugintest.ResponseFiles(plugin), "authz_rules.gen.go")
+	if !strings.Contains(content, `Field: "id", Pattern: "projects/{project}", Variable: "project"`) ||
+		!strings.Contains(content, `Field: "id", Pattern: "projects/{project}/config", Variable: "project"`) ||
+		!strings.Contains(content, `Field: "nested.id", Pattern: "projects/{project}/locations/{location}/services/{service}", Variable: "project"`) {
+		t.Fatalf("unexpected generated resource_name targets:\n%s", content)
+	}
+	plugintest.AssertGeneratedGoTests(t, content, "examplev1", `package examplev1
+
+import "testing"
+
+func TestResourceNameTargetCloned(t *testing.T) {
+	const op = "/example.v1.CloudService/SingleVar"
+	first := AuthzRules()
+	rn := first[op].GetResourceName()
+	if rn == nil || rn.GetVariable() != "project" {
+		t.Fatalf("unexpected ResourceNameTarget: %#v", rn)
+	}
+	rn.Variable = "mutated"
+	second := AuthzRules()
+	if second[op].GetResourceName().GetVariable() != "project" {
+		t.Fatalf("AuthzRules shared mutable ResourceNameTarget: %#v", second[op].GetResourceName())
+	}
+}
+`)
 }
 
 func TestGenerateProducesNoFileWithoutRules(t *testing.T) {

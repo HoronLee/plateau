@@ -72,6 +72,71 @@ func (AuthzMode) EnumDescriptor() ([]byte, []int) {
 	return file_plateau_security_authz_v1_annotations_proto_rawDescGZIP(), []int{0}
 }
 
+// ResourceNameTarget extracts a bare OpenFGA resource ID from an AIP-122 resource name request field.
+type ResourceNameTarget struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Dot-separated protobuf field path on the RPC request message (terminal field must be singular string).
+	Field string `protobuf:"bytes,1,opt,name=field,proto3" json:"field,omitempty"`
+	// AIP-122 relative resource name pattern (e.g. "projects/{project}/locations/{location}/services/{service}").
+	Pattern string `protobuf:"bytes,2,opt,name=pattern,proto3" json:"pattern,omitempty"`
+	// Variable name inside pattern whose segment value is checked as bare OpenFGA resource_id (e.g. "project").
+	// Optional when pattern declares a single variable; required when pattern declares multiple variables.
+	Variable      string `protobuf:"bytes,3,opt,name=variable,proto3" json:"variable,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ResourceNameTarget) Reset() {
+	*x = ResourceNameTarget{}
+	mi := &file_plateau_security_authz_v1_annotations_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ResourceNameTarget) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ResourceNameTarget) ProtoMessage() {}
+
+func (x *ResourceNameTarget) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_security_authz_v1_annotations_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ResourceNameTarget.ProtoReflect.Descriptor instead.
+func (*ResourceNameTarget) Descriptor() ([]byte, []int) {
+	return file_plateau_security_authz_v1_annotations_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *ResourceNameTarget) GetField() string {
+	if x != nil {
+		return x.Field
+	}
+	return ""
+}
+
+func (x *ResourceNameTarget) GetPattern() string {
+	if x != nil {
+		return x.Pattern
+	}
+	return ""
+}
+
+func (x *ResourceNameTarget) GetVariable() string {
+	if x != nil {
+		return x.Variable
+	}
+	return ""
+}
+
 // AuthzRule declares an RPC authorization policy.
 type AuthzRule struct {
 	state        protoimpl.MessageState `protogen:"open.v1"`
@@ -82,6 +147,7 @@ type AuthzRule struct {
 	//
 	//	*AuthzRule_ResourceId
 	//	*AuthzRule_ResourceIdField
+	//	*AuthzRule_ResourceName
 	Target        isAuthzRule_Target `protobuf_oneof:"target"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -89,7 +155,7 @@ type AuthzRule struct {
 
 func (x *AuthzRule) Reset() {
 	*x = AuthzRule{}
-	mi := &file_plateau_security_authz_v1_annotations_proto_msgTypes[0]
+	mi := &file_plateau_security_authz_v1_annotations_proto_msgTypes[1]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -101,7 +167,7 @@ func (x *AuthzRule) String() string {
 func (*AuthzRule) ProtoMessage() {}
 
 func (x *AuthzRule) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_security_authz_v1_annotations_proto_msgTypes[0]
+	mi := &file_plateau_security_authz_v1_annotations_proto_msgTypes[1]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -114,7 +180,7 @@ func (x *AuthzRule) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use AuthzRule.ProtoReflect.Descriptor instead.
 func (*AuthzRule) Descriptor() ([]byte, []int) {
-	return file_plateau_security_authz_v1_annotations_proto_rawDescGZIP(), []int{0}
+	return file_plateau_security_authz_v1_annotations_proto_rawDescGZIP(), []int{1}
 }
 
 func (x *AuthzRule) GetMode() AuthzMode {
@@ -163,6 +229,15 @@ func (x *AuthzRule) GetResourceIdField() string {
 	return ""
 }
 
+func (x *AuthzRule) GetResourceName() *ResourceNameTarget {
+	if x != nil {
+		if x, ok := x.Target.(*AuthzRule_ResourceName); ok {
+			return x.ResourceName
+		}
+	}
+	return nil
+}
+
 type isAuthzRule_Target interface {
 	isAuthzRule_Target()
 }
@@ -175,9 +250,15 @@ type AuthzRule_ResourceIdField struct {
 	ResourceIdField string `protobuf:"bytes,5,opt,name=resource_id_field,json=resourceIdField,proto3,oneof"`
 }
 
+type AuthzRule_ResourceName struct {
+	ResourceName *ResourceNameTarget `protobuf:"bytes,6,opt,name=resource_name,json=resourceName,proto3,oneof"`
+}
+
 func (*AuthzRule_ResourceId) isAuthzRule_Target() {}
 
 func (*AuthzRule_ResourceIdField) isAuthzRule_Target() {}
+
+func (*AuthzRule_ResourceName) isAuthzRule_Target() {}
 
 var file_plateau_security_authz_v1_annotations_proto_extTypes = []protoimpl.ExtensionInfo{
 	{
@@ -214,14 +295,19 @@ var File_plateau_security_authz_v1_annotations_proto protoreflect.FileDescriptor
 
 const file_plateau_security_authz_v1_annotations_proto_rawDesc = "" +
 	"\n" +
-	"+plateau/security/authz/v1/annotations.proto\x12\x19plateau.security.authz.v1\x1a google/protobuf/descriptor.proto\"\xdd\x01\n" +
+	"+plateau/security/authz/v1/annotations.proto\x12\x19plateau.security.authz.v1\x1a google/protobuf/descriptor.proto\"`\n" +
+	"\x12ResourceNameTarget\x12\x14\n" +
+	"\x05field\x18\x01 \x01(\tR\x05field\x12\x18\n" +
+	"\apattern\x18\x02 \x01(\tR\apattern\x12\x1a\n" +
+	"\bvariable\x18\x03 \x01(\tR\bvariable\"\xb3\x02\n" +
 	"\tAuthzRule\x128\n" +
 	"\x04mode\x18\x01 \x01(\x0e2$.plateau.security.authz.v1.AuthzModeR\x04mode\x12\x16\n" +
 	"\x06action\x18\x02 \x01(\tR\x06action\x12#\n" +
 	"\rresource_type\x18\x03 \x01(\tR\fresourceType\x12!\n" +
 	"\vresource_id\x18\x04 \x01(\tH\x00R\n" +
 	"resourceId\x12,\n" +
-	"\x11resource_id_field\x18\x05 \x01(\tH\x00R\x0fresourceIdFieldB\b\n" +
+	"\x11resource_id_field\x18\x05 \x01(\tH\x00R\x0fresourceIdField\x12T\n" +
+	"\rresource_name\x18\x06 \x01(\v2-.plateau.security.authz.v1.ResourceNameTargetH\x00R\fresourceNameB\b\n" +
 	"\x06target*U\n" +
 	"\tAuthzMode\x12\x1a\n" +
 	"\x16AUTHZ_MODE_UNSPECIFIED\x10\x00\x12\x13\n" +
@@ -243,24 +329,26 @@ func file_plateau_security_authz_v1_annotations_proto_rawDescGZIP() []byte {
 }
 
 var file_plateau_security_authz_v1_annotations_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
-var file_plateau_security_authz_v1_annotations_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
+var file_plateau_security_authz_v1_annotations_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_plateau_security_authz_v1_annotations_proto_goTypes = []any{
 	(AuthzMode)(0),                      // 0: plateau.security.authz.v1.AuthzMode
-	(*AuthzRule)(nil),                   // 1: plateau.security.authz.v1.AuthzRule
-	(*descriptorpb.MethodOptions)(nil),  // 2: google.protobuf.MethodOptions
-	(*descriptorpb.ServiceOptions)(nil), // 3: google.protobuf.ServiceOptions
+	(*ResourceNameTarget)(nil),          // 1: plateau.security.authz.v1.ResourceNameTarget
+	(*AuthzRule)(nil),                   // 2: plateau.security.authz.v1.AuthzRule
+	(*descriptorpb.MethodOptions)(nil),  // 3: google.protobuf.MethodOptions
+	(*descriptorpb.ServiceOptions)(nil), // 4: google.protobuf.ServiceOptions
 }
 var file_plateau_security_authz_v1_annotations_proto_depIdxs = []int32{
 	0, // 0: plateau.security.authz.v1.AuthzRule.mode:type_name -> plateau.security.authz.v1.AuthzMode
-	2, // 1: plateau.security.authz.v1.rule:extendee -> google.protobuf.MethodOptions
-	3, // 2: plateau.security.authz.v1.service_default:extendee -> google.protobuf.ServiceOptions
-	1, // 3: plateau.security.authz.v1.rule:type_name -> plateau.security.authz.v1.AuthzRule
-	1, // 4: plateau.security.authz.v1.service_default:type_name -> plateau.security.authz.v1.AuthzRule
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	3, // [3:5] is the sub-list for extension type_name
-	1, // [1:3] is the sub-list for extension extendee
-	0, // [0:1] is the sub-list for field type_name
+	1, // 1: plateau.security.authz.v1.AuthzRule.resource_name:type_name -> plateau.security.authz.v1.ResourceNameTarget
+	3, // 2: plateau.security.authz.v1.rule:extendee -> google.protobuf.MethodOptions
+	4, // 3: plateau.security.authz.v1.service_default:extendee -> google.protobuf.ServiceOptions
+	2, // 4: plateau.security.authz.v1.rule:type_name -> plateau.security.authz.v1.AuthzRule
+	2, // 5: plateau.security.authz.v1.service_default:type_name -> plateau.security.authz.v1.AuthzRule
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	4, // [4:6] is the sub-list for extension type_name
+	2, // [2:4] is the sub-list for extension extendee
+	0, // [0:2] is the sub-list for field type_name
 }
 
 func init() { file_plateau_security_authz_v1_annotations_proto_init() }
@@ -268,9 +356,10 @@ func file_plateau_security_authz_v1_annotations_proto_init() {
 	if File_plateau_security_authz_v1_annotations_proto != nil {
 		return
 	}
-	file_plateau_security_authz_v1_annotations_proto_msgTypes[0].OneofWrappers = []any{
+	file_plateau_security_authz_v1_annotations_proto_msgTypes[1].OneofWrappers = []any{
 		(*AuthzRule_ResourceId)(nil),
 		(*AuthzRule_ResourceIdField)(nil),
+		(*AuthzRule_ResourceName)(nil),
 	}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
@@ -278,7 +367,7 @@ func file_plateau_security_authz_v1_annotations_proto_init() {
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_security_authz_v1_annotations_proto_rawDesc), len(file_plateau_security_authz_v1_annotations_proto_rawDesc)),
 			NumEnums:      1,
-			NumMessages:   1,
+			NumMessages:   2,
 			NumExtensions: 2,
 			NumServices:   0,
 		},
