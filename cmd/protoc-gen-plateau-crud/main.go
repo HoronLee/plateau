@@ -1,5 +1,5 @@
-// Package main 实现 protoc-gen-plateau-crud 插件，读取 google.api.resource 与标准 CRUD 方法签名：
-//   - target=go：生成 *_crud.pb.go（资源 descriptor、类型化字段路径与资源名解析器，仅引用 plateau/crud/v1 错误码，不依赖 crud 运行时）。
+// Package main 实现 protoc-gen-plateau-crud 插件，读取 google.api.resource、google.api.resource_definition 与标准 CRUD 方法签名：
+//   - target=go：生成 *_crud.pb.go（资源 descriptor、类型化字段路径与基于 go.einride.tech/aip/resourcename 的资源名解析器）。
 //   - target=ts：生成 *.crud.ts（轻量资源名、字段路径与更新掩码常量，仅引用 @horonlee/plateau-utils/crud）。
 package main
 
@@ -55,6 +55,9 @@ func generate(gen *protogen.Plugin, target string) error {
 
 func buildResourceCatalog(gen *protogen.Plugin) (resourceCatalog, error) {
 	var catalog resourceCatalog
+	generatedImports := make(map[protogen.GoImportPath]map[string]string)
+	var packagePool []*resourceInfo
+
 	for _, file := range gen.Files {
 		if !file.Generate {
 			continue
@@ -66,8 +69,36 @@ func buildResourceCatalog(gen *protogen.Plugin) (resourceCatalog, error) {
 		if len(resources) == 0 {
 			continue
 		}
+		seenNames := generatedImports[file.GoImportPath]
+		if seenNames == nil {
+			seenNames = make(map[string]string, len(resources))
+			generatedImports[file.GoImportPath] = seenNames
+		}
+		for _, res := range resources {
+			if prev, exists := seenNames[res.typeName]; exists {
+				return resourceCatalog{}, fmt.Errorf(
+					"crud: conflicting generated resource symbol %q between %s and %s",
+					res.typeName, prev, res.label,
+				)
+			}
+			seenNames[res.typeName] = res.label
+		}
 		catalog.files = append(catalog.files, fileResources{file: file, resources: resources})
 		catalog.ordered = append(catalog.ordered, resources...)
+		packagePool = append(packagePool, resources...)
 	}
+
+	// Include non-generated sibling files from the same Go package so cross-file parent accessors resolve consistently.
+	for _, file := range gen.Files {
+		if file.Generate || generatedImports[file.GoImportPath] == nil {
+			continue
+		}
+		siblings, err := discoverResources(file)
+		if err == nil {
+			packagePool = append(packagePool, siblings...)
+		}
+	}
+
+	resolveParentAccessors(catalog.ordered, packagePool)
 	return catalog, nil
 }

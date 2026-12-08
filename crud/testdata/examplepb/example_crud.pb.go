@@ -5,6 +5,7 @@ package examplepb
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -103,15 +104,13 @@ func NewUserName(tenant string, user string) UserName {
 
 // ParseUserName parses one canonical resource name.
 func ParseUserName(value string) (UserName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 4 {
-		if parts[0] == "tenants" && parts[2] == "users" {
-			candidate := UserName{
-				Tenant: parts[1],
-				User:   parts[3],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("tenants/{tenant}/users/{user}", value) {
+			var candidate UserName
+			if err := resourcename.Sscan(value, "tenants/{tenant}/users/{user}", &candidate.Tenant, &candidate.User); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -120,13 +119,18 @@ func ParseUserName(value string) (UserName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name UserName) Validate() error {
-	if name.Tenant == "" || strings.Contains(name.Tenant, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("User resource name variable tenant must be non-empty and contain no slash")
+	if name.Tenant == "" || strings.Contains(name.Tenant, "/") || resourcename.Segment(name.Tenant).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("User resource name variable tenant must be a non-empty concrete segment without slash")
 	}
-	if name.User == "" || strings.Contains(name.User, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("User resource name variable user must be non-empty and contain no slash")
+	if name.User == "" || strings.Contains(name.User, "/") || resourcename.Segment(name.User).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("User resource name variable user must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name UserName) String() string {
+	return resourcename.Sprint("tenants/{tenant}/users/{user}", name.Tenant, name.User)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -134,7 +138,7 @@ func (name UserName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"tenants", name.Tenant, "users", name.User}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -144,4 +148,36 @@ func (name UserName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name UserName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name UserName) Type() string { return UserResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name UserName) Pattern() string {
+	return "tenants/{tenant}/users/{user}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name UserName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *UserName) UnmarshalText(text []byte) error {
+	parsed, err := ParseUserName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

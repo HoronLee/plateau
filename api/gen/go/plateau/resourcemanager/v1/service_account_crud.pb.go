@@ -5,6 +5,7 @@ package resourcemanagerv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -99,15 +100,13 @@ func NewServiceAccountName(project string, service_account string) ServiceAccoun
 
 // ParseServiceAccountName parses one canonical resource name.
 func ParseServiceAccountName(value string) (ServiceAccountName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 4 {
-		if parts[0] == "projects" && parts[2] == "serviceAccounts" {
-			candidate := ServiceAccountName{
-				Project:        parts[1],
-				ServiceAccount: parts[3],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("projects/{project}/serviceAccounts/{service_account}", value) {
+			var candidate ServiceAccountName
+			if err := resourcename.Sscan(value, "projects/{project}/serviceAccounts/{service_account}", &candidate.Project, &candidate.ServiceAccount); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -116,13 +115,18 @@ func ParseServiceAccountName(value string) (ServiceAccountName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name ServiceAccountName) Validate() error {
-	if name.Project == "" || strings.Contains(name.Project, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccount resource name variable project must be non-empty and contain no slash")
+	if name.Project == "" || strings.Contains(name.Project, "/") || resourcename.Segment(name.Project).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccount resource name variable project must be a non-empty concrete segment without slash")
 	}
-	if name.ServiceAccount == "" || strings.Contains(name.ServiceAccount, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccount resource name variable service_account must be non-empty and contain no slash")
+	if name.ServiceAccount == "" || strings.Contains(name.ServiceAccount, "/") || resourcename.Segment(name.ServiceAccount).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccount resource name variable service_account must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name ServiceAccountName) String() string {
+	return resourcename.Sprint("projects/{project}/serviceAccounts/{service_account}", name.Project, name.ServiceAccount)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -130,7 +134,7 @@ func (name ServiceAccountName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"projects", name.Project, "serviceAccounts", name.ServiceAccount}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -140,6 +144,43 @@ func (name ServiceAccountName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name ServiceAccountName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name ServiceAccountName) Type() string { return ServiceAccountResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name ServiceAccountName) Pattern() string {
+	return "projects/{project}/serviceAccounts/{service_account}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name ServiceAccountName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *ServiceAccountName) UnmarshalText(text []byte) error {
+	parsed, err := ParseServiceAccountName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
+}
+
+// ProjectName extracts the parent ProjectName from ServiceAccountName.
+func (name ServiceAccountName) ProjectName() ProjectName {
+	return NewProjectName(name.Project)
 }
 
 // ServiceAccountKeyResourceType is the canonical AIP resource type for ServiceAccountKey.
@@ -221,16 +262,13 @@ func NewServiceAccountKeyName(project string, service_account string, key string
 
 // ParseServiceAccountKeyName parses one canonical resource name.
 func ParseServiceAccountKeyName(value string) (ServiceAccountKeyName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 6 {
-		if parts[0] == "projects" && parts[2] == "serviceAccounts" && parts[4] == "keys" {
-			candidate := ServiceAccountKeyName{
-				Project:        parts[1],
-				ServiceAccount: parts[3],
-				Key:            parts[5],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("projects/{project}/serviceAccounts/{service_account}/keys/{key}", value) {
+			var candidate ServiceAccountKeyName
+			if err := resourcename.Sscan(value, "projects/{project}/serviceAccounts/{service_account}/keys/{key}", &candidate.Project, &candidate.ServiceAccount, &candidate.Key); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -239,16 +277,21 @@ func ParseServiceAccountKeyName(value string) (ServiceAccountKeyName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name ServiceAccountKeyName) Validate() error {
-	if name.Project == "" || strings.Contains(name.Project, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccountKey resource name variable project must be non-empty and contain no slash")
+	if name.Project == "" || strings.Contains(name.Project, "/") || resourcename.Segment(name.Project).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccountKey resource name variable project must be a non-empty concrete segment without slash")
 	}
-	if name.ServiceAccount == "" || strings.Contains(name.ServiceAccount, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccountKey resource name variable service_account must be non-empty and contain no slash")
+	if name.ServiceAccount == "" || strings.Contains(name.ServiceAccount, "/") || resourcename.Segment(name.ServiceAccount).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccountKey resource name variable service_account must be a non-empty concrete segment without slash")
 	}
-	if name.Key == "" || strings.Contains(name.Key, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccountKey resource name variable key must be non-empty and contain no slash")
+	if name.Key == "" || strings.Contains(name.Key, "/") || resourcename.Segment(name.Key).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("ServiceAccountKey resource name variable key must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name ServiceAccountKeyName) String() string {
+	return resourcename.Sprint("projects/{project}/serviceAccounts/{service_account}/keys/{key}", name.Project, name.ServiceAccount, name.Key)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -256,7 +299,7 @@ func (name ServiceAccountKeyName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"projects", name.Project, "serviceAccounts", name.ServiceAccount, "keys", name.Key}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -266,4 +309,46 @@ func (name ServiceAccountKeyName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name ServiceAccountKeyName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name ServiceAccountKeyName) Type() string { return ServiceAccountKeyResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name ServiceAccountKeyName) Pattern() string {
+	return "projects/{project}/serviceAccounts/{service_account}/keys/{key}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name ServiceAccountKeyName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *ServiceAccountKeyName) UnmarshalText(text []byte) error {
+	parsed, err := ParseServiceAccountKeyName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
+}
+
+// ProjectName extracts the parent ProjectName from ServiceAccountKeyName.
+func (name ServiceAccountKeyName) ProjectName() ProjectName {
+	return NewProjectName(name.Project)
+}
+
+// ServiceAccountName extracts the parent ServiceAccountName from ServiceAccountKeyName.
+func (name ServiceAccountKeyName) ServiceAccountName() ServiceAccountName {
+	return NewServiceAccountName(name.Project, name.ServiceAccount)
 }

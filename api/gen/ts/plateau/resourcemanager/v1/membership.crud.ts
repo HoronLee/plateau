@@ -3,8 +3,8 @@
 import { ResourceNameError } from "@horonlee/plateau-utils/crud";
 
 function assertResourceSegment(resource: string, variable: string, value: string): void {
-  if (value.length === 0 || value.includes("/")) {
-    throw new ResourceNameError(`${resource} variable ${variable} must be non-empty and contain no slash`);
+  if (value.length === 0 || value.includes("/") || (value.length > 2 && value.startsWith("{") && value.endsWith("}"))) {
+    throw new ResourceNameError(`${resource} variable ${variable} must be a non-empty concrete segment without slash`);
   }
 }
 
@@ -23,14 +23,16 @@ export const OrganizationMemberName = {
     return ["organizations", parts.organization, "members", parts.user].join("/");
   },
   parse(value: string): OrganizationMemberNameParts {
-    const segments = value.split("/");
-    if (segments.length === 4 && segments[0] === "organizations" && segments[2] === "members") {
-      assertResourceSegment("OrganizationMember", "organization", segments[1]!);
-      assertResourceSegment("OrganizationMember", "user", segments[3]!);
-      return {
-        organization: segments[1]!,
-        user: segments[3]!,
-      };
+    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {
+      const segments = value.split("/");
+      if (segments.length === 4 && segments[0] === "organizations" && segments[2] === "members") {
+        assertResourceSegment("OrganizationMember", "organization", segments[1]!);
+        assertResourceSegment("OrganizationMember", "user", segments[3]!);
+        return {
+          organization: segments[1]!,
+          user: segments[3]!,
+        };
+      }
     }
     throw new ResourceNameError(`invalid OrganizationMember resource name ${value}`);
   },
@@ -40,6 +42,9 @@ export const OrganizationMemberName = {
     } catch {
       return null;
     }
+  },
+  containsWildcard(parts: OrganizationMemberNameParts): boolean {
+    return parts.organization === "-" || parts.user === "-";
   },
 } as const;
 
@@ -74,14 +79,16 @@ export const ProjectMemberName = {
     return ["projects", parts.project, "members", parts.member].join("/");
   },
   parse(value: string): ProjectMemberNameParts {
-    const segments = value.split("/");
-    if (segments.length === 4 && segments[0] === "projects" && segments[2] === "members") {
-      assertResourceSegment("ProjectMember", "project", segments[1]!);
-      assertResourceSegment("ProjectMember", "member", segments[3]!);
-      return {
-        project: segments[1]!,
-        member: segments[3]!,
-      };
+    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {
+      const segments = value.split("/");
+      if (segments.length === 4 && segments[0] === "projects" && segments[2] === "members") {
+        assertResourceSegment("ProjectMember", "project", segments[1]!);
+        assertResourceSegment("ProjectMember", "member", segments[3]!);
+        return {
+          project: segments[1]!,
+          member: segments[3]!,
+        };
+      }
     }
     throw new ResourceNameError(`invalid ProjectMember resource name ${value}`);
   },
@@ -91,6 +98,9 @@ export const ProjectMemberName = {
     } catch {
       return null;
     }
+  },
+  containsWildcard(parts: ProjectMemberNameParts): boolean {
+    return parts.project === "-" || parts.member === "-";
   },
 } as const;
 

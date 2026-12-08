@@ -9,10 +9,10 @@ import (
 	"slices"
 	"sort"
 	"strings"
-	"unicode"
 
 	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	kratoserrors "github.com/go-kratos/kratos/v3/errors"
+	"go.einride.tech/aip/resourcename"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/reflect/protoreflect"
@@ -1064,13 +1064,7 @@ func singularFieldValuesEqual(
 
 type compiledNamePattern struct {
 	raw      string
-	segments []compiledNameSegment
 	skeleton string
-}
-
-type compiledNameSegment struct {
-	literal  string
-	variable bool
 }
 
 func compileNamePatterns(patterns ...string) ([]compiledNamePattern, error) {
@@ -1096,54 +1090,46 @@ func compileNamePatterns(patterns ...string) ([]compiledNamePattern, error) {
 }
 
 func compileSingleNamePattern(raw string) (compiledNamePattern, error) {
-	if raw == "" {
-		return compiledNamePattern{}, fmt.Errorf("resource name pattern is empty")
+	if raw == "" || strings.HasPrefix(raw, "/") || strings.HasSuffix(raw, "/") {
+		return compiledNamePattern{}, fmt.Errorf("resource name pattern %q must be a non-empty relative path", raw)
 	}
-	parts := strings.Split(raw, "/")
-	segments := make([]compiledNameSegment, 0, len(parts))
+	if err := resourcename.ValidatePattern(raw); err != nil {
+		return compiledNamePattern{}, fmt.Errorf("resource name pattern %q: %w", raw, err)
+	}
 	variables := make(map[string]struct{})
-	skeleton := make([]string, 0, len(parts))
-	for _, part := range parts {
-		if part == "" {
-			return compiledNamePattern{}, fmt.Errorf("resource name pattern %q contains an empty segment", raw)
+	var skeleton []string
+	var sc resourcename.Scanner
+	sc.Init(raw)
+	for index := 0; sc.Scan(); index++ {
+		seg := sc.Segment()
+		wantVariable := index%2 == 1
+		if seg.IsVariable() != wantVariable {
+			return compiledNamePattern{}, fmt.Errorf("resource name pattern %q has invalid segment order at %q", raw, seg)
 		}
-		if strings.HasPrefix(part, "{") || strings.HasSuffix(part, "}") {
-			if len(part) < 3 || part[0] != '{' || part[len(part)-1] != '}' || strings.Count(part, "{") != 1 || strings.Count(part, "}") != 1 {
-				return compiledNamePattern{}, fmt.Errorf("resource name pattern %q has invalid variable segment %q", raw, part)
-			}
-			variable := part[1 : len(part)-1]
-			if !validPatternVariable(variable) {
-				return compiledNamePattern{}, fmt.Errorf("resource name pattern %q has invalid variable %q", raw, variable)
-			}
+		if seg.IsVariable() {
+			variable := string(seg.Literal())
 			if _, duplicate := variables[variable]; duplicate {
 				return compiledNamePattern{}, fmt.Errorf("resource name pattern %q repeats variable %q", raw, variable)
 			}
 			variables[variable] = struct{}{}
-			segments = append(segments, compiledNameSegment{variable: true})
 			skeleton = append(skeleton, "{}")
-			continue
+		} else {
+			skeleton = append(skeleton, string(seg.Literal()))
 		}
-		if strings.ContainsAny(part, "{}") {
-			return compiledNamePattern{}, fmt.Errorf("resource name pattern %q has invalid literal segment %q", raw, part)
-		}
-		segments = append(segments, compiledNameSegment{literal: part})
-		skeleton = append(skeleton, part)
 	}
 	return compiledNamePattern{
 		raw:      raw,
-		segments: segments,
 		skeleton: strings.Join(skeleton, "/"),
 	}, nil
 }
 
 func matchNamePatterns(patterns []compiledNamePattern, value string) error {
-	if value == "" {
-		return fmt.Errorf("resource name is empty")
+	if value == "" || strings.HasPrefix(value, "/") || strings.HasSuffix(value, "/") {
+		return fmt.Errorf("resource name %q must be a non-empty relative path", value)
 	}
-	parts := strings.Split(value, "/")
 	matched := ""
 	for _, pattern := range patterns {
-		if !pattern.matches(parts) {
+		if !resourcename.Match(pattern.raw, value) {
 			continue
 		}
 		if matched != "" {
@@ -1155,37 +1141,4 @@ func matchNamePatterns(patterns []compiledNamePattern, value string) error {
 		return fmt.Errorf("resource name %q does not match a declared pattern", value)
 	}
 	return nil
-}
-
-func (pattern compiledNamePattern) matches(parts []string) bool {
-	if len(parts) != len(pattern.segments) {
-		return false
-	}
-	for index, segment := range pattern.segments {
-		if segment.variable {
-			if parts[index] == "" {
-				return false
-			}
-			continue
-		}
-		if parts[index] != segment.literal {
-			return false
-		}
-	}
-	return true
-}
-
-func validPatternVariable(value string) bool {
-	for index, r := range value {
-		if index == 0 {
-			if r != '_' && !unicode.IsLetter(r) {
-				return false
-			}
-			continue
-		}
-		if r != '_' && !unicode.IsLetter(r) && !unicode.IsDigit(r) {
-			return false
-		}
-	}
-	return value != ""
 }

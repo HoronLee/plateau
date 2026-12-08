@@ -3,8 +3,8 @@
 import { ResourceNameError } from "@horonlee/plateau-utils/crud";
 
 function assertResourceSegment(resource: string, variable: string, value: string): void {
-  if (value.length === 0 || value.includes("/")) {
-    throw new ResourceNameError(`${resource} variable ${variable} must be non-empty and contain no slash`);
+  if (value.length === 0 || value.includes("/") || (value.length > 2 && value.startsWith("{") && value.endsWith("}"))) {
+    throw new ResourceNameError(`${resource} variable ${variable} must be a non-empty concrete segment without slash`);
   }
 }
 
@@ -21,12 +21,14 @@ export const EventName = {
     return ["events", parts.event].join("/");
   },
   parse(value: string): EventNameParts {
-    const segments = value.split("/");
-    if (segments.length === 2 && segments[0] === "events") {
-      assertResourceSegment("Event", "event", segments[1]!);
-      return {
-        event: segments[1]!,
-      };
+    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {
+      const segments = value.split("/");
+      if (segments.length === 2 && segments[0] === "events") {
+        assertResourceSegment("Event", "event", segments[1]!);
+        return {
+          event: segments[1]!,
+        };
+      }
     }
     throw new ResourceNameError(`invalid Event resource name ${value}`);
   },
@@ -36,6 +38,9 @@ export const EventName = {
     } catch {
       return null;
     }
+  },
+  containsWildcard(parts: EventNameParts): boolean {
+    return parts.event === "-";
   },
 } as const;
 

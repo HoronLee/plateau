@@ -3,8 +3,8 @@
 import { ResourceNameError } from "@horonlee/plateau-utils/crud";
 
 function assertResourceSegment(resource: string, variable: string, value: string): void {
-  if (value.length === 0 || value.includes("/")) {
-    throw new ResourceNameError(`${resource} variable ${variable} must be non-empty and contain no slash`);
+  if (value.length === 0 || value.includes("/") || (value.length > 2 && value.startsWith("{") && value.endsWith("}"))) {
+    throw new ResourceNameError(`${resource} variable ${variable} must be a non-empty concrete segment without slash`);
   }
 }
 
@@ -23,14 +23,16 @@ export const UserName = {
     return ["tenants", parts.tenant, "users", parts.user].join("/");
   },
   parse(value: string): UserNameParts {
-    const segments = value.split("/");
-    if (segments.length === 4 && segments[0] === "tenants" && segments[2] === "users") {
-      assertResourceSegment("User", "tenant", segments[1]!);
-      assertResourceSegment("User", "user", segments[3]!);
-      return {
-        tenant: segments[1]!,
-        user: segments[3]!,
-      };
+    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {
+      const segments = value.split("/");
+      if (segments.length === 4 && segments[0] === "tenants" && segments[2] === "users") {
+        assertResourceSegment("User", "tenant", segments[1]!);
+        assertResourceSegment("User", "user", segments[3]!);
+        return {
+          tenant: segments[1]!,
+          user: segments[3]!,
+        };
+      }
     }
     throw new ResourceNameError(`invalid User resource name ${value}`);
   },
@@ -40,6 +42,9 @@ export const UserName = {
     } catch {
       return null;
     }
+  },
+  containsWildcard(parts: UserNameParts): boolean {
+    return parts.tenant === "-" || parts.user === "-";
   },
 } as const;
 

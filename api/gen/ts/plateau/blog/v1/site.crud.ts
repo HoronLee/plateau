@@ -3,8 +3,8 @@
 import { ResourceNameError } from "@horonlee/plateau-utils/crud";
 
 function assertResourceSegment(resource: string, variable: string, value: string): void {
-  if (value.length === 0 || value.includes("/")) {
-    throw new ResourceNameError(`${resource} variable ${variable} must be non-empty and contain no slash`);
+  if (value.length === 0 || value.includes("/") || (value.length > 2 && value.startsWith("{") && value.endsWith("}"))) {
+    throw new ResourceNameError(`${resource} variable ${variable} must be a non-empty concrete segment without slash`);
   }
 }
 
@@ -21,12 +21,14 @@ export const SiteName = {
     return ["sites", parts.site].join("/");
   },
   parse(value: string): SiteNameParts {
-    const segments = value.split("/");
-    if (segments.length === 2 && segments[0] === "sites") {
-      assertResourceSegment("Site", "site", segments[1]!);
-      return {
-        site: segments[1]!,
-      };
+    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {
+      const segments = value.split("/");
+      if (segments.length === 2 && segments[0] === "sites") {
+        assertResourceSegment("Site", "site", segments[1]!);
+        return {
+          site: segments[1]!,
+        };
+      }
     }
     throw new ResourceNameError(`invalid Site resource name ${value}`);
   },
@@ -36,6 +38,9 @@ export const SiteName = {
     } catch {
       return null;
     }
+  },
+  containsWildcard(parts: SiteNameParts): boolean {
+    return parts.site === "-";
   },
 } as const;
 

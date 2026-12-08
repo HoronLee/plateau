@@ -5,6 +5,7 @@ package resourcemanagerv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -93,15 +94,13 @@ func NewOrganizationMemberName(organization string, user string) OrganizationMem
 
 // ParseOrganizationMemberName parses one canonical resource name.
 func ParseOrganizationMemberName(value string) (OrganizationMemberName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 4 {
-		if parts[0] == "organizations" && parts[2] == "members" {
-			candidate := OrganizationMemberName{
-				Organization: parts[1],
-				User:         parts[3],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("organizations/{organization}/members/{user}", value) {
+			var candidate OrganizationMemberName
+			if err := resourcename.Sscan(value, "organizations/{organization}/members/{user}", &candidate.Organization, &candidate.User); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -110,13 +109,18 @@ func ParseOrganizationMemberName(value string) (OrganizationMemberName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name OrganizationMemberName) Validate() error {
-	if name.Organization == "" || strings.Contains(name.Organization, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("OrganizationMember resource name variable organization must be non-empty and contain no slash")
+	if name.Organization == "" || strings.Contains(name.Organization, "/") || resourcename.Segment(name.Organization).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("OrganizationMember resource name variable organization must be a non-empty concrete segment without slash")
 	}
-	if name.User == "" || strings.Contains(name.User, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("OrganizationMember resource name variable user must be non-empty and contain no slash")
+	if name.User == "" || strings.Contains(name.User, "/") || resourcename.Segment(name.User).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("OrganizationMember resource name variable user must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name OrganizationMemberName) String() string {
+	return resourcename.Sprint("organizations/{organization}/members/{user}", name.Organization, name.User)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -124,7 +128,7 @@ func (name OrganizationMemberName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"organizations", name.Organization, "members", name.User}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -134,6 +138,43 @@ func (name OrganizationMemberName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name OrganizationMemberName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name OrganizationMemberName) Type() string { return OrganizationMemberResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name OrganizationMemberName) Pattern() string {
+	return "organizations/{organization}/members/{user}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name OrganizationMemberName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *OrganizationMemberName) UnmarshalText(text []byte) error {
+	parsed, err := ParseOrganizationMemberName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
+}
+
+// OrganizationName extracts the parent OrganizationName from OrganizationMemberName.
+func (name OrganizationMemberName) OrganizationName() OrganizationName {
+	return NewOrganizationName(name.Organization)
 }
 
 // ProjectMemberResourceType is the canonical AIP resource type for ProjectMember.
@@ -224,15 +265,13 @@ func NewProjectMemberName(project string, member string) ProjectMemberName {
 
 // ParseProjectMemberName parses one canonical resource name.
 func ParseProjectMemberName(value string) (ProjectMemberName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 4 {
-		if parts[0] == "projects" && parts[2] == "members" {
-			candidate := ProjectMemberName{
-				Project: parts[1],
-				Member:  parts[3],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("projects/{project}/members/{member}", value) {
+			var candidate ProjectMemberName
+			if err := resourcename.Sscan(value, "projects/{project}/members/{member}", &candidate.Project, &candidate.Member); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -241,13 +280,18 @@ func ParseProjectMemberName(value string) (ProjectMemberName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name ProjectMemberName) Validate() error {
-	if name.Project == "" || strings.Contains(name.Project, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("ProjectMember resource name variable project must be non-empty and contain no slash")
+	if name.Project == "" || strings.Contains(name.Project, "/") || resourcename.Segment(name.Project).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("ProjectMember resource name variable project must be a non-empty concrete segment without slash")
 	}
-	if name.Member == "" || strings.Contains(name.Member, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("ProjectMember resource name variable member must be non-empty and contain no slash")
+	if name.Member == "" || strings.Contains(name.Member, "/") || resourcename.Segment(name.Member).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("ProjectMember resource name variable member must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name ProjectMemberName) String() string {
+	return resourcename.Sprint("projects/{project}/members/{member}", name.Project, name.Member)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -255,7 +299,7 @@ func (name ProjectMemberName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"projects", name.Project, "members", name.Member}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -265,4 +309,41 @@ func (name ProjectMemberName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name ProjectMemberName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name ProjectMemberName) Type() string { return ProjectMemberResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name ProjectMemberName) Pattern() string {
+	return "projects/{project}/members/{member}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name ProjectMemberName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *ProjectMemberName) UnmarshalText(text []byte) error {
+	parsed, err := ParseProjectMemberName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
+}
+
+// ProjectName extracts the parent ProjectName from ProjectMemberName.
+func (name ProjectMemberName) ProjectName() ProjectName {
+	return NewProjectName(name.Project)
 }

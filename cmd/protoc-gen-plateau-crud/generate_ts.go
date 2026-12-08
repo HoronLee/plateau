@@ -15,12 +15,14 @@ func generateTypeScriptFile(gen *protogen.Plugin, file *protogen.File, resources
 	generated.P()
 	generated.P(`import { ResourceNameError } from "@horonlee/plateau-utils/crud";`)
 	generated.P()
-	generated.P("function assertResourceSegment(resource: string, variable: string, value: string): void {")
-	generated.P(`  if (value.length === 0 || value.includes("/")) {`)
-	generated.P("    throw new ResourceNameError(`${resource} variable ${variable} must be non-empty and contain no slash`);")
-	generated.P("  }")
-	generated.P("}")
-	generated.P()
+	if fileHasPatternVariables(resources) {
+		generated.P("function assertResourceSegment(resource: string, variable: string, value: string): void {")
+		generated.P(`  if (value.length === 0 || value.includes("/") || (value.length > 2 && value.startsWith("{") && value.endsWith("}"))) {`)
+		generated.P("    throw new ResourceNameError(`${resource} variable ${variable} must be a non-empty concrete segment without slash`);")
+		generated.P("  }")
+		generated.P("}")
+		generated.P()
+	}
 	for index, resource := range resources {
 		if index > 0 {
 			generated.P()
@@ -29,50 +31,72 @@ func generateTypeScriptFile(gen *protogen.Plugin, file *protogen.File, resources
 	}
 }
 
+func fileHasPatternVariables(resources []*resourceInfo) bool {
+	for _, r := range resources {
+		if len(r.variables) > 0 {
+			return true
+		}
+	}
+	return false
+}
+
 func generateTypeScriptResource(g *protogen.GeneratedFile, resource *resourceInfo) {
-	name := resource.message.GoIdent.GoName
+	name := resource.typeName
 	partsType := name + "NameParts"
 	multiPattern := len(resource.patterns) > 1
+	zeroVarSingle := !multiPattern && len(resource.patterns[0].variables) == 0
+
 	g.P("export const ", name, "ResourceType = ", strconv.Quote(resource.descriptor.GetType()), " as const;")
 	g.P()
-	g.P("export type ", partsType, " =")
-	for index, pattern := range resource.patterns {
-		if !multiPattern && index > 0 {
-			break
+	if zeroVarSingle {
+		g.P("export type ", partsType, " = Record<string, never>;")
+	} else {
+		g.P("export type ", partsType, " =")
+		for index, pattern := range resource.patterns {
+			if !multiPattern && index > 0 {
+				break
+			}
+			g.P("  ", mapStart(index), "{")
+			if multiPattern {
+				g.P("    readonly pattern: ", strconv.Quote(pattern.raw), ";")
+			}
+			for _, variable := range pattern.variables {
+				g.P("    readonly ", variable, ": string;")
+			}
+			suffix := ""
+			if index == len(resource.patterns)-1 {
+				suffix = ";"
+			}
+			g.P("  }", suffix)
 		}
-		g.P("  ", mapStart(index), "{")
-		if multiPattern {
-			g.P("    readonly pattern: ", strconv.Quote(pattern.raw), ";")
-		}
-		for _, variable := range pattern.variables {
-			g.P("    readonly ", variable, ": string;")
-		}
-		suffix := ""
-		if index == len(resource.patterns)-1 {
-			suffix = ";"
-		}
-		g.P("  }", suffix)
 	}
 	g.P()
 	g.P("export const ", name, "Name = {")
-	g.P("  format(parts: ", partsType, "): string {")
-	if multiPattern {
-		g.P("    switch (parts.pattern) {")
-		for _, pattern := range resource.patterns {
-			g.P("      case ", strconv.Quote(pattern.raw), ":")
-			generateTypeScriptNameValidation(g, name, pattern, "        ")
-			g.P("        return ", tsPatternArray(pattern, "parts"), `.join("/");`)
-		}
-		g.P("      default:")
-		g.P("        throw new ResourceNameError(\"", name, " resource name pattern is not selected\");")
-		g.P("    }")
+	if zeroVarSingle {
+		g.P("  format(_parts: ", partsType, " = {}): string {")
+		g.P("    return ", strconv.Quote(resource.patterns[0].raw), ";")
+		g.P("  },")
 	} else {
-		generateTypeScriptNameValidation(g, name, resource.patterns[0], "    ")
-		g.P("    return ", tsPatternArray(resource.patterns[0], "parts"), `.join("/");`)
+		g.P("  format(parts: ", partsType, "): string {")
+		if multiPattern {
+			g.P("    switch (parts.pattern) {")
+			for _, pattern := range resource.patterns {
+				g.P("      case ", strconv.Quote(pattern.raw), ":")
+				generateTypeScriptNameValidation(g, name, pattern, "        ")
+				g.P("        return ", tsPatternArray(pattern, "parts"), `.join("/");`)
+			}
+			g.P("      default:")
+			g.P("        throw new ResourceNameError(\"", name, " resource name pattern is not selected\");")
+			g.P("    }")
+		} else {
+			generateTypeScriptNameValidation(g, name, resource.patterns[0], "    ")
+			g.P("    return ", tsPatternArray(resource.patterns[0], "parts"), `.join("/");`)
+		}
+		g.P("  },")
 	}
-	g.P("  },")
 	g.P("  parse(value: string): ", partsType, " {")
-	g.P(`    const segments = value.split("/");`)
+	g.P(`    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {`)
+	g.P(`      const segments = value.split("/");`)
 	for _, pattern := range resource.patterns {
 		conditions := []string{fmt.Sprintf("segments.length === %d", len(pattern.segments))}
 		for index, segment := range pattern.segments {
@@ -80,24 +104,29 @@ func generateTypeScriptResource(g *protogen.GeneratedFile, resource *resourceInf
 				conditions = append(conditions, fmt.Sprintf("segments[%d] === %s", index, strconv.Quote(segment.literal)))
 			}
 		}
-		g.P("    if (", strings.Join(conditions, " && "), ") {")
+		g.P("      if (", strings.Join(conditions, " && "), ") {")
 		for index, segment := range pattern.segments {
 			if segment.variable != "" {
-				g.P("      assertResourceSegment(", strconv.Quote(name), ", ", strconv.Quote(segment.variable), ", segments[", index, "]!);")
+				g.P("        assertResourceSegment(", strconv.Quote(name), ", ", strconv.Quote(segment.variable), ", segments[", index, "]!);")
 			}
 		}
-		g.P("      return {")
-		if multiPattern {
-			g.P("        pattern: ", strconv.Quote(pattern.raw), ",")
-		}
-		for index, segment := range pattern.segments {
-			if segment.variable != "" {
-				g.P("        ", segment.variable, ": segments[", index, "]!,")
+		if zeroVarSingle {
+			g.P("        return {};")
+		} else {
+			g.P("        return {")
+			if multiPattern {
+				g.P("          pattern: ", strconv.Quote(pattern.raw), ",")
 			}
+			for index, segment := range pattern.segments {
+				if segment.variable != "" {
+					g.P("          ", segment.variable, ": segments[", index, "]!,")
+				}
+			}
+			g.P("        };")
 		}
-		g.P("      };")
-		g.P("    }")
+		g.P("      }")
 	}
+	g.P("    }")
 	g.P("    throw new ResourceNameError(`invalid ", name, " resource name ${value}`);")
 	g.P("  },")
 	g.P("  tryParse(value: string): ", partsType, " | null {")
@@ -107,7 +136,31 @@ func generateTypeScriptResource(g *protogen.GeneratedFile, resource *resourceInf
 	g.P("      return null;")
 	g.P("    }")
 	g.P("  },")
+	if zeroVarSingle {
+		g.P("  containsWildcard(_parts: ", partsType, " = {}): boolean {")
+		g.P("    return false;")
+		g.P("  },")
+	} else {
+		g.P("  containsWildcard(parts: ", partsType, "): boolean {")
+		if multiPattern {
+			g.P("    switch (parts.pattern) {")
+			for _, pattern := range resource.patterns {
+				g.P("      case ", strconv.Quote(pattern.raw), ":")
+				g.P("        return ", tsWildcardExpr(pattern, "parts"), ";")
+			}
+			g.P("      default:")
+			g.P("        return false;")
+			g.P("    }")
+		} else {
+			g.P("    return ", tsWildcardExpr(resource.patterns[0], "parts"), ";")
+		}
+		g.P("  },")
+	}
 	g.P("} as const;")
+
+	if resource.nameOnly() {
+		return
+	}
 	g.P()
 	g.P("export const ", name, "Fields = {")
 	for _, field := range resource.fields {
@@ -138,6 +191,17 @@ func tsPatternArray(pattern namePattern, value string) string {
 		}
 	}
 	return "[" + strings.Join(parts, ", ") + "]"
+}
+
+func tsWildcardExpr(pattern namePattern, value string) string {
+	if len(pattern.variables) == 0 {
+		return "false"
+	}
+	checks := make([]string, len(pattern.variables))
+	for i, variable := range pattern.variables {
+		checks[i] = value + "." + variable + ` === "-"`
+	}
+	return strings.Join(checks, " || ")
 }
 
 func mapStart(index int) string {

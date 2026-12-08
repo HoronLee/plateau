@@ -5,6 +5,7 @@ package nestedpb
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -125,14 +126,13 @@ func NewAccountName(account string) AccountName {
 
 // ParseAccountName parses one canonical resource name.
 func ParseAccountName(value string) (AccountName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "accounts" {
-			candidate := AccountName{
-				Account: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("accounts/{account}", value) {
+			var candidate AccountName
+			if err := resourcename.Sscan(value, "accounts/{account}", &candidate.Account); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -141,10 +141,15 @@ func ParseAccountName(value string) (AccountName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name AccountName) Validate() error {
-	if name.Account == "" || strings.Contains(name.Account, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("Account resource name variable account must be non-empty and contain no slash")
+	if name.Account == "" || strings.Contains(name.Account, "/") || resourcename.Segment(name.Account).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("Account resource name variable account must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name AccountName) String() string {
+	return resourcename.Sprint("accounts/{account}", name.Account)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -152,7 +157,7 @@ func (name AccountName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"accounts", name.Account}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -162,4 +167,36 @@ func (name AccountName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name AccountName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name AccountName) Type() string { return AccountResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name AccountName) Pattern() string {
+	return "accounts/{account}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name AccountName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *AccountName) UnmarshalText(text []byte) error {
+	parsed, err := ParseAccountName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

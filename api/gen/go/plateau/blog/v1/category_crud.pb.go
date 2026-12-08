@@ -5,6 +5,7 @@ package blogv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -99,14 +100,13 @@ func NewCategoryName(category string) CategoryName {
 
 // ParseCategoryName parses one canonical resource name.
 func ParseCategoryName(value string) (CategoryName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "categories" {
-			candidate := CategoryName{
-				Category: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("categories/{category}", value) {
+			var candidate CategoryName
+			if err := resourcename.Sscan(value, "categories/{category}", &candidate.Category); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -115,10 +115,15 @@ func ParseCategoryName(value string) (CategoryName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name CategoryName) Validate() error {
-	if name.Category == "" || strings.Contains(name.Category, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("Category resource name variable category must be non-empty and contain no slash")
+	if name.Category == "" || strings.Contains(name.Category, "/") || resourcename.Segment(name.Category).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("Category resource name variable category must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name CategoryName) String() string {
+	return resourcename.Sprint("categories/{category}", name.Category)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -126,7 +131,7 @@ func (name CategoryName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"categories", name.Category}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -136,4 +141,36 @@ func (name CategoryName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name CategoryName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name CategoryName) Type() string { return CategoryResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name CategoryName) Pattern() string {
+	return "categories/{category}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name CategoryName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *CategoryName) UnmarshalText(text []byte) error {
+	parsed, err := ParseCategoryName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

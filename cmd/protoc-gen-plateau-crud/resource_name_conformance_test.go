@@ -50,6 +50,27 @@ func TestGeneratedUserNameConformance(t *testing.T) {
 		if mustFormatted := parsed.MustFormat(); mustFormatted != vector.Name {
 			t.Errorf("MustFormat(%#v) = %q, want %q", parsed, mustFormatted, vector.Name)
 		}
+		if parsed.String() != vector.Name {
+			t.Errorf("String(%#v) = %q, want %q", parsed, parsed.String(), vector.Name)
+		}
+		if parsed.Type() != examplev1.UserResourceType {
+			t.Errorf("Type(%#v) = %q, want %q", parsed, parsed.Type(), examplev1.UserResourceType)
+		}
+		if parsed.Pattern() != "tenants/{tenant}/users/{user}" {
+			t.Errorf("Pattern(%#v) = %q", parsed, parsed.Pattern())
+		}
+		wantWildcard := vector.Tenant == "-" || vector.User == "-"
+		if parsed.ContainsWildcard() != wantWildcard {
+			t.Errorf("ContainsWildcard(%#v) = %v, want %v", parsed, parsed.ContainsWildcard(), wantWildcard)
+		}
+		marshaled, err := parsed.MarshalText()
+		if err != nil || string(marshaled) != vector.Name {
+			t.Errorf("MarshalText(%#v) = %q, %v", parsed, marshaled, err)
+		}
+		var unmarshaled examplev1.UserName
+		if err := unmarshaled.UnmarshalText(marshaled); err != nil || unmarshaled != parsed {
+			t.Errorf("UnmarshalText(%q) = %#v, %v", marshaled, unmarshaled, err)
+		}
 	}
 	for _, name := range vectors.InvalidNames {
 		if _, err := examplev1.ParseUserName(name); !crudv1.IsCrudErrorReasonInvalidResourceName(err) {

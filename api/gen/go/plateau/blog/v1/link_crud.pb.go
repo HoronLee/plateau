@@ -5,6 +5,7 @@ package blogv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -137,14 +138,13 @@ func NewFriendLinkName(friend_link string) FriendLinkName {
 
 // ParseFriendLinkName parses one canonical resource name.
 func ParseFriendLinkName(value string) (FriendLinkName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "friendLinks" {
-			candidate := FriendLinkName{
-				FriendLink: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("friendLinks/{friend_link}", value) {
+			var candidate FriendLinkName
+			if err := resourcename.Sscan(value, "friendLinks/{friend_link}", &candidate.FriendLink); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -153,10 +153,15 @@ func ParseFriendLinkName(value string) (FriendLinkName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name FriendLinkName) Validate() error {
-	if name.FriendLink == "" || strings.Contains(name.FriendLink, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("FriendLink resource name variable friend_link must be non-empty and contain no slash")
+	if name.FriendLink == "" || strings.Contains(name.FriendLink, "/") || resourcename.Segment(name.FriendLink).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("FriendLink resource name variable friend_link must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name FriendLinkName) String() string {
+	return resourcename.Sprint("friendLinks/{friend_link}", name.FriendLink)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -164,7 +169,7 @@ func (name FriendLinkName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"friendLinks", name.FriendLink}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -174,6 +179,38 @@ func (name FriendLinkName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name FriendLinkName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name FriendLinkName) Type() string { return FriendLinkResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name FriendLinkName) Pattern() string {
+	return "friendLinks/{friend_link}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name FriendLinkName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *FriendLinkName) UnmarshalText(text []byte) error {
+	parsed, err := ParseFriendLinkName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }
 
 // LinkGroupResourceType is the canonical AIP resource type for LinkGroup.
@@ -266,14 +303,13 @@ func NewLinkGroupName(link_group string) LinkGroupName {
 
 // ParseLinkGroupName parses one canonical resource name.
 func ParseLinkGroupName(value string) (LinkGroupName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "linkGroups" {
-			candidate := LinkGroupName{
-				LinkGroup: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("linkGroups/{link_group}", value) {
+			var candidate LinkGroupName
+			if err := resourcename.Sscan(value, "linkGroups/{link_group}", &candidate.LinkGroup); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -282,10 +318,15 @@ func ParseLinkGroupName(value string) (LinkGroupName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name LinkGroupName) Validate() error {
-	if name.LinkGroup == "" || strings.Contains(name.LinkGroup, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("LinkGroup resource name variable link_group must be non-empty and contain no slash")
+	if name.LinkGroup == "" || strings.Contains(name.LinkGroup, "/") || resourcename.Segment(name.LinkGroup).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("LinkGroup resource name variable link_group must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name LinkGroupName) String() string {
+	return resourcename.Sprint("linkGroups/{link_group}", name.LinkGroup)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -293,7 +334,7 @@ func (name LinkGroupName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"linkGroups", name.LinkGroup}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -303,4 +344,36 @@ func (name LinkGroupName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name LinkGroupName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name LinkGroupName) Type() string { return LinkGroupResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name LinkGroupName) Pattern() string {
+	return "linkGroups/{link_group}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name LinkGroupName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *LinkGroupName) UnmarshalText(text []byte) error {
+	parsed, err := ParseLinkGroupName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

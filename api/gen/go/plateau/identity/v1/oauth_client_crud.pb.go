@@ -5,6 +5,7 @@ package identityv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -135,14 +136,13 @@ func NewOAuthClientName(oauth_client string) OAuthClientName {
 
 // ParseOAuthClientName parses one canonical resource name.
 func ParseOAuthClientName(value string) (OAuthClientName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "oauthClients" {
-			candidate := OAuthClientName{
-				OauthClient: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("oauthClients/{oauth_client}", value) {
+			var candidate OAuthClientName
+			if err := resourcename.Sscan(value, "oauthClients/{oauth_client}", &candidate.OauthClient); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -151,10 +151,15 @@ func ParseOAuthClientName(value string) (OAuthClientName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name OAuthClientName) Validate() error {
-	if name.OauthClient == "" || strings.Contains(name.OauthClient, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("OAuthClient resource name variable oauth_client must be non-empty and contain no slash")
+	if name.OauthClient == "" || strings.Contains(name.OauthClient, "/") || resourcename.Segment(name.OauthClient).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("OAuthClient resource name variable oauth_client must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name OAuthClientName) String() string {
+	return resourcename.Sprint("oauthClients/{oauth_client}", name.OauthClient)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -162,7 +167,7 @@ func (name OAuthClientName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"oauthClients", name.OauthClient}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -172,4 +177,36 @@ func (name OAuthClientName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name OAuthClientName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name OAuthClientName) Type() string { return OAuthClientResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name OAuthClientName) Pattern() string {
+	return "oauthClients/{oauth_client}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name OAuthClientName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *OAuthClientName) UnmarshalText(text []byte) error {
+	parsed, err := ParseOAuthClientName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

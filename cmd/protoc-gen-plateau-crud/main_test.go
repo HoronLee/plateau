@@ -35,6 +35,7 @@ func TestGenerateGoCompanionForValidResource(t *testing.T) {
 	}
 	for _, expected := range []string{
 		`"github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"`,
+		`"go.einride.tech/aip/resourcename"`,
 		`const UserResourceType = "test.dev/User"`,
 		"func UserCRUDDescriptor() protoreflect.MessageDescriptor",
 		"type UserFieldPath struct",
@@ -44,8 +45,14 @@ func TestGenerateGoCompanionForValidResource(t *testing.T) {
 		"ErrorCrudErrorReasonInvalidResourceName",
 		"DisplayName",
 		"func (name UserName) Validate() error",
+		"func (name UserName) String() string",
 		"func (name UserName) Format() (string, error)",
 		"func (name UserName) MustFormat() string",
+		"func (name UserName) ContainsWildcard() bool",
+		"func (name UserName) Type() string",
+		"func (name UserName) Pattern() string",
+		"func (name UserName) MarshalText() ([]byte, error)",
+		"func (name *UserName) UnmarshalText(text []byte) error",
 	} {
 		if !strings.Contains(content, expected) {
 			t.Fatalf("generated Go missing %q:\n%s", expected, content)
@@ -93,7 +100,7 @@ func TestGenerateTypeScriptCompanionIsLightweight(t *testing.T) {
 		t.Fatalf("generate: %v", err)
 	}
 	content := generatedFiles(plugin)["test/v1/user.crud.ts"]
-	for _, expected := range []string{"ResourceNameError", `export const UserResourceType = "test.dev/User" as const;`, "export const UserName", "tryParse", "export const UserFields", "export const UserUpdateFields", "segments[1]!"} {
+	for _, expected := range []string{"ResourceNameError", `export const UserResourceType = "test.dev/User" as const;`, "export const UserName", "tryParse", "containsWildcard", "export const UserFields", "export const UserUpdateFields", "segments[1]!"} {
 		if !strings.Contains(content, expected) {
 			t.Fatalf("generated TypeScript missing %q:\n%s", expected, content)
 		}
@@ -680,12 +687,32 @@ func TestGenerateRejectsUnsafePatternVariables(t *testing.T) {
 		{
 			name:     "non ASCII identifier",
 			patterns: []string{"tenants/{租户}/users/{user}"},
-			want:     `variable "租户" is not a protobuf ASCII identifier`,
+			want:     `must be valid snake case`,
+		},
+		{
+			name:     "camelCase variable rejected by AIP-122 snake_case rule",
+			patterns: []string{"organizations/{fooBar}/users/{user}"},
+			want:     `must be valid snake case`,
+		},
+		{
+			name:     "wildcard in pattern rejected",
+			patterns: []string{"tenants/-/users/{user}"},
+			want:     `wildcards not allowed in patterns`,
+		},
+		{
+			name:     "adjacent variables rejected",
+			patterns: []string{"tenants/{tenant}/{user}"},
+			want:     `must be a collection or singleton literal`,
+		},
+		{
+			name:     "adjacent literals rejected",
+			patterns: []string{"tenants/users/{user}"},
+			want:     `must be a variable following collection "tenants"`,
 		},
 		{
 			name:     "Go exported identifier collision",
-			patterns: []string{"tenants/{foo_bar}/users/{user}", "organizations/{fooBar}/users/{user}"},
-			want:     `resource test.v1.User patterns "tenants/{foo_bar}/users/{user}" and "organizations/{fooBar}/users/{user}" use variables "foo_bar" and "fooBar" both generate Go identifier "FooBar"`,
+			patterns: []string{"tenants/{foo_1}/users/{user}", "organizations/{foo1}/users/{user}"},
+			want:     `resource test.v1.User patterns "tenants/{foo_1}/users/{user}" and "organizations/{foo1}/users/{user}" use variables "foo_1" and "foo1" both generate Go identifier "Foo1"`,
 		},
 	}
 	for _, test := range tests {
@@ -696,6 +723,100 @@ func TestGenerateRejectsUnsafePatternVariables(t *testing.T) {
 			_, err := runGenerator(t, file, "go")
 			if err == nil || !strings.Contains(err.Error(), test.want) {
 				t.Fatalf("generate error = %v, want containing %q", err, test.want)
+			}
+		})
+	}
+}
+
+func TestGenerateSupportsFileResourceDefinitionSingletonAndParentAccessors(t *testing.T) {
+	t.Parallel()
+
+	file := validCRUDFile()
+	file.Service = nil
+	proto.SetExtension(file.Options, annotations.E_ResourceDefinition, []*annotations.ResourceDescriptor{
+		{
+			Type:    "test.dev/Tenant",
+			Pattern: []string{"tenants/{tenant}"},
+		},
+	})
+	configMsg := &descriptorpb.DescriptorProto{Name: new("TenantConfig"), Options: &descriptorpb.MessageOptions{}}
+	proto.SetExtension(configMsg.Options, annotations.E_Resource, &annotations.ResourceDescriptor{
+		Type:     "test.dev/TenantConfig",
+		Pattern:  []string{"tenants/{tenant}/config"},
+		Singular: "tenantConfig",
+		Plural:   "tenantConfigs",
+	})
+	configMsg.Field = append(configMsg.Field, annotatedField("name", 1, descriptorpb.FieldDescriptorProto_TYPE_STRING, "", annotations.FieldBehavior_IDENTIFIER))
+	addProto3Optional(configMsg, annotatedField("theme", 2, descriptorpb.FieldDescriptorProto_TYPE_STRING, "", annotations.FieldBehavior_OPTIONAL))
+
+	settingsMsg := &descriptorpb.DescriptorProto{Name: new("Settings"), Options: &descriptorpb.MessageOptions{}}
+	proto.SetExtension(settingsMsg.Options, annotations.E_Resource, &annotations.ResourceDescriptor{
+		Type:     "test.dev/Settings",
+		Pattern:  []string{"settings"},
+		Singular: "settings",
+		Plural:   "settings",
+	})
+	settingsMsg.Field = append(settingsMsg.Field, annotatedField("name", 1, descriptorpb.FieldDescriptorProto_TYPE_STRING, "", annotations.FieldBehavior_IDENTIFIER))
+	file.MessageType = append(file.MessageType, configMsg, settingsMsg)
+
+	goPlugin, err := runGenerator(t, file, "go")
+	if err != nil {
+		t.Fatalf("generate go: %v", err)
+	}
+	goContent := generatedFiles(goPlugin)["test/v1/user_crud.pb.go"]
+	for _, expected := range []string{
+		`const TenantResourceType = "test.dev/Tenant"`,
+		"func NewTenantName(tenant string) TenantName",
+		"func (name UserName) TenantName() TenantName",
+		"func (name TenantConfigName) TenantName() TenantName",
+		"func NewSettingsName() SettingsName",
+	} {
+		if !strings.Contains(goContent, expected) {
+			t.Fatalf("generated Go missing %q:\n%s", expected, goContent)
+		}
+	}
+	if strings.Contains(goContent, "TenantCRUDDescriptor") || strings.Contains(goContent, "var TenantFields") {
+		t.Fatalf("file-level resource_definition unexpectedly emitted message CRUD descriptors:\n%s", goContent)
+	}
+	if _, err := parser.ParseFile(token.NewFileSet(), "user_crud.pb.go", goContent, parser.AllErrors); err != nil {
+		t.Fatalf("generated Go is invalid: %v\n%s", err, goContent)
+	}
+
+	tsPlugin, err := runGenerator(t, file, "ts")
+	if err != nil {
+		t.Fatalf("generate ts: %v", err)
+	}
+	tsContent := generatedFiles(tsPlugin)["test/v1/user.crud.ts"]
+	for _, expected := range []string{
+		`export const TenantResourceType = "test.dev/Tenant" as const;`,
+		"export const TenantName = {",
+		"export type SettingsNameParts = Record<string, never>;",
+		`return "settings";`,
+		"export const TenantConfigName = {",
+	} {
+		if !strings.Contains(tsContent, expected) {
+			t.Fatalf("generated TS missing %q:\n%s", expected, tsContent)
+		}
+	}
+	if strings.Contains(tsContent, "export const TenantFields") {
+		t.Fatalf("file-level resource_definition unexpectedly emitted TS fields:\n%s", tsContent)
+	}
+}
+
+func TestGenerateRejectsCreateAndDeleteOnSingletonResource(t *testing.T) {
+	t.Parallel()
+
+	for _, methodName := range []string{"CreateUser", "DeleteUser"} {
+		t.Run(methodName, func(t *testing.T) {
+			t.Parallel()
+			file := validCRUDFile()
+			resourceOption(messageByName(file, "User")).Pattern = []string{"tenants/{tenant}/user"}
+			file.Service[0].Method = []*descriptorpb.MethodDescriptorProto{
+				methodByName(file, methodName),
+			}
+			_, err := runGenerator(t, file, "go")
+			if err == nil || !strings.Contains(err.Error(), "singleton resource") {
+				t.Fatalf("expected singleton Create/Delete rejection for %s, got: %v", methodName, err)
 			}
 		})
 	}

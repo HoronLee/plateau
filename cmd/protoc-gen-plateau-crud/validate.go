@@ -12,6 +12,9 @@ import (
 
 func validateStandardMethods(files []*protogen.File, resources []*resourceInfo) error {
 	for _, resource := range resources {
+		if resource.nameOnly() {
+			continue
+		}
 		createList := classifyStandardCreateList(resource.patterns)
 		lifecycle := false
 		for _, file := range files {
@@ -21,7 +24,16 @@ func validateStandardMethods(files []*protogen.File, resources []*resourceInfo) 
 			for _, service := range file.Services {
 				for _, method := range service.Methods {
 					action := standardAction(method.GoName, resource)
-					if action == "" || ((action == "create" || action == "list") && createList == createListUnsupported) {
+					if action == "" {
+						continue
+					}
+					if resource.singleton && (action == "create" || action == "delete") {
+						return fmt.Errorf(
+							"crud: method %s: singleton resource %s cannot declare standard %s method (AIP-156)",
+							method.Desc.FullName(), resource.message.Desc.FullName(), method.GoName,
+						)
+					}
+					if (action == "create" || action == "list") && createList == createListUnsupported {
 						continue
 					}
 					standard, err := validateStandardMethod(action, method, resource, createList)
@@ -44,7 +56,7 @@ func validateStandardMethods(files []*protogen.File, resources []*resourceInfo) 
 }
 
 func standardAction(methodName string, resource *resourceInfo) string {
-	resourceName := resource.message.GoIdent.GoName
+	resourceName := resource.typeName
 	plural := goExportedName(resource.descriptor.GetPlural())
 	if plural == "" {
 		plural = resourceName + "s"
@@ -141,7 +153,7 @@ func validateStandardMethod(action string, method *protogen.Method, resource *re
 		}
 		resourceField := protoFieldName(resource.descriptor.GetSingular())
 		if resourceField == "" {
-			resourceField = protoFieldName(resource.message.GoIdent.GoName)
+			resourceField = protoFieldName(resource.typeName)
 		}
 		if err := validateRequiredMessage(method, resourceField, resourceName); err != nil {
 			return false, err
@@ -304,6 +316,9 @@ const (
 
 func classifyStandardCreateList(patterns []namePattern) createListShape {
 	if len(patterns) == 0 {
+		return createListUnsupported
+	}
+	if patterns[0].singleton && patterns[0].topLevel {
 		return createListUnsupported
 	}
 	if len(patterns) == 1 {

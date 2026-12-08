@@ -5,6 +5,7 @@ package identityv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -129,14 +130,13 @@ func NewIdentityProviderName(identity_provider string) IdentityProviderName {
 
 // ParseIdentityProviderName parses one canonical resource name.
 func ParseIdentityProviderName(value string) (IdentityProviderName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "identityProviders" {
-			candidate := IdentityProviderName{
-				IdentityProvider: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("identityProviders/{identity_provider}", value) {
+			var candidate IdentityProviderName
+			if err := resourcename.Sscan(value, "identityProviders/{identity_provider}", &candidate.IdentityProvider); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -145,10 +145,15 @@ func ParseIdentityProviderName(value string) (IdentityProviderName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name IdentityProviderName) Validate() error {
-	if name.IdentityProvider == "" || strings.Contains(name.IdentityProvider, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("IdentityProvider resource name variable identity_provider must be non-empty and contain no slash")
+	if name.IdentityProvider == "" || strings.Contains(name.IdentityProvider, "/") || resourcename.Segment(name.IdentityProvider).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("IdentityProvider resource name variable identity_provider must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name IdentityProviderName) String() string {
+	return resourcename.Sprint("identityProviders/{identity_provider}", name.IdentityProvider)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -156,7 +161,7 @@ func (name IdentityProviderName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"identityProviders", name.IdentityProvider}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -166,4 +171,36 @@ func (name IdentityProviderName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name IdentityProviderName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name IdentityProviderName) Type() string { return IdentityProviderResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name IdentityProviderName) Pattern() string {
+	return "identityProviders/{identity_provider}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name IdentityProviderName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *IdentityProviderName) UnmarshalText(text []byte) error {
+	parsed, err := ParseIdentityProviderName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

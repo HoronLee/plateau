@@ -3,8 +3,8 @@
 import { ResourceNameError } from "@horonlee/plateau-utils/crud";
 
 function assertResourceSegment(resource: string, variable: string, value: string): void {
-  if (value.length === 0 || value.includes("/")) {
-    throw new ResourceNameError(`${resource} variable ${variable} must be non-empty and contain no slash`);
+  if (value.length === 0 || value.includes("/") || (value.length > 2 && value.startsWith("{") && value.endsWith("}"))) {
+    throw new ResourceNameError(`${resource} variable ${variable} must be a non-empty concrete segment without slash`);
   }
 }
 
@@ -21,12 +21,14 @@ export const OAuthClientName = {
     return ["oauthClients", parts.oauth_client].join("/");
   },
   parse(value: string): OAuthClientNameParts {
-    const segments = value.split("/");
-    if (segments.length === 2 && segments[0] === "oauthClients") {
-      assertResourceSegment("OAuthClient", "oauth_client", segments[1]!);
-      return {
-        oauth_client: segments[1]!,
-      };
+    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {
+      const segments = value.split("/");
+      if (segments.length === 2 && segments[0] === "oauthClients") {
+        assertResourceSegment("OAuthClient", "oauth_client", segments[1]!);
+        return {
+          oauth_client: segments[1]!,
+        };
+      }
     }
     throw new ResourceNameError(`invalid OAuthClient resource name ${value}`);
   },
@@ -36,6 +38,9 @@ export const OAuthClientName = {
     } catch {
       return null;
     }
+  },
+  containsWildcard(parts: OAuthClientNameParts): boolean {
+    return parts.oauth_client === "-";
   },
 } as const;
 

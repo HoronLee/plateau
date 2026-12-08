@@ -5,6 +5,7 @@ package resourcemanagerv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -99,14 +100,13 @@ func NewProjectName(project string) ProjectName {
 
 // ParseProjectName parses one canonical resource name.
 func ParseProjectName(value string) (ProjectName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "projects" {
-			candidate := ProjectName{
-				Project: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("projects/{project}", value) {
+			var candidate ProjectName
+			if err := resourcename.Sscan(value, "projects/{project}", &candidate.Project); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -115,10 +115,15 @@ func ParseProjectName(value string) (ProjectName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name ProjectName) Validate() error {
-	if name.Project == "" || strings.Contains(name.Project, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("Project resource name variable project must be non-empty and contain no slash")
+	if name.Project == "" || strings.Contains(name.Project, "/") || resourcename.Segment(name.Project).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("Project resource name variable project must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name ProjectName) String() string {
+	return resourcename.Sprint("projects/{project}", name.Project)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -126,7 +131,7 @@ func (name ProjectName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"projects", name.Project}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -136,4 +141,36 @@ func (name ProjectName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name ProjectName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name ProjectName) Type() string { return ProjectResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name ProjectName) Pattern() string {
+	return "projects/{project}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name ProjectName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *ProjectName) UnmarshalText(text []byte) error {
+	parsed, err := ParseProjectName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

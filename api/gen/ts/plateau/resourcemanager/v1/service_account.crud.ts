@@ -3,8 +3,8 @@
 import { ResourceNameError } from "@horonlee/plateau-utils/crud";
 
 function assertResourceSegment(resource: string, variable: string, value: string): void {
-  if (value.length === 0 || value.includes("/")) {
-    throw new ResourceNameError(`${resource} variable ${variable} must be non-empty and contain no slash`);
+  if (value.length === 0 || value.includes("/") || (value.length > 2 && value.startsWith("{") && value.endsWith("}"))) {
+    throw new ResourceNameError(`${resource} variable ${variable} must be a non-empty concrete segment without slash`);
   }
 }
 
@@ -23,14 +23,16 @@ export const ServiceAccountName = {
     return ["projects", parts.project, "serviceAccounts", parts.service_account].join("/");
   },
   parse(value: string): ServiceAccountNameParts {
-    const segments = value.split("/");
-    if (segments.length === 4 && segments[0] === "projects" && segments[2] === "serviceAccounts") {
-      assertResourceSegment("ServiceAccount", "project", segments[1]!);
-      assertResourceSegment("ServiceAccount", "service_account", segments[3]!);
-      return {
-        project: segments[1]!,
-        service_account: segments[3]!,
-      };
+    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {
+      const segments = value.split("/");
+      if (segments.length === 4 && segments[0] === "projects" && segments[2] === "serviceAccounts") {
+        assertResourceSegment("ServiceAccount", "project", segments[1]!);
+        assertResourceSegment("ServiceAccount", "service_account", segments[3]!);
+        return {
+          project: segments[1]!,
+          service_account: segments[3]!,
+        };
+      }
     }
     throw new ResourceNameError(`invalid ServiceAccount resource name ${value}`);
   },
@@ -40,6 +42,9 @@ export const ServiceAccountName = {
     } catch {
       return null;
     }
+  },
+  containsWildcard(parts: ServiceAccountNameParts): boolean {
+    return parts.project === "-" || parts.service_account === "-";
   },
 } as const;
 
@@ -79,16 +84,18 @@ export const ServiceAccountKeyName = {
     return ["projects", parts.project, "serviceAccounts", parts.service_account, "keys", parts.key].join("/");
   },
   parse(value: string): ServiceAccountKeyNameParts {
-    const segments = value.split("/");
-    if (segments.length === 6 && segments[0] === "projects" && segments[2] === "serviceAccounts" && segments[4] === "keys") {
-      assertResourceSegment("ServiceAccountKey", "project", segments[1]!);
-      assertResourceSegment("ServiceAccountKey", "service_account", segments[3]!);
-      assertResourceSegment("ServiceAccountKey", "key", segments[5]!);
-      return {
-        project: segments[1]!,
-        service_account: segments[3]!,
-        key: segments[5]!,
-      };
+    if (value.length > 0 && !value.startsWith("/") && !value.endsWith("/")) {
+      const segments = value.split("/");
+      if (segments.length === 6 && segments[0] === "projects" && segments[2] === "serviceAccounts" && segments[4] === "keys") {
+        assertResourceSegment("ServiceAccountKey", "project", segments[1]!);
+        assertResourceSegment("ServiceAccountKey", "service_account", segments[3]!);
+        assertResourceSegment("ServiceAccountKey", "key", segments[5]!);
+        return {
+          project: segments[1]!,
+          service_account: segments[3]!,
+          key: segments[5]!,
+        };
+      }
     }
     throw new ResourceNameError(`invalid ServiceAccountKey resource name ${value}`);
   },
@@ -98,6 +105,9 @@ export const ServiceAccountKeyName = {
     } catch {
       return null;
     }
+  },
+  containsWildcard(parts: ServiceAccountKeyNameParts): boolean {
+    return parts.project === "-" || parts.service_account === "-" || parts.key === "-";
   },
 } as const;
 

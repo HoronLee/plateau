@@ -23,7 +23,8 @@
     "tenants//users/alice",
     "projects/acme/users/alice",
     "tenants/acme/members/alice",
-    "tenants/acme/users/alice/extra"
+    "tenants/acme/users/alice/extra",
+    "tenants/{tenant}/users/alice"
   ],
   "invalidParts": [
     {
@@ -41,6 +42,10 @@
     {
       "tenant": "acme",
       "user": "bad/user"
+    },
+    {
+      "tenant": "{tenant}",
+      "user": "alice"
     }
   ]
 }

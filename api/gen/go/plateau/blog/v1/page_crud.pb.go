@@ -5,6 +5,7 @@ package blogv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -129,14 +130,13 @@ func NewPageName(page string) PageName {
 
 // ParsePageName parses one canonical resource name.
 func ParsePageName(value string) (PageName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "pages" {
-			candidate := PageName{
-				Page: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("pages/{page}", value) {
+			var candidate PageName
+			if err := resourcename.Sscan(value, "pages/{page}", &candidate.Page); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -145,10 +145,15 @@ func ParsePageName(value string) (PageName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name PageName) Validate() error {
-	if name.Page == "" || strings.Contains(name.Page, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("Page resource name variable page must be non-empty and contain no slash")
+	if name.Page == "" || strings.Contains(name.Page, "/") || resourcename.Segment(name.Page).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("Page resource name variable page must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name PageName) String() string {
+	return resourcename.Sprint("pages/{page}", name.Page)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -156,7 +161,7 @@ func (name PageName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"pages", name.Page}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -166,4 +171,36 @@ func (name PageName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name PageName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name PageName) Type() string { return PageResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name PageName) Pattern() string {
+	return "pages/{page}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name PageName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *PageName) UnmarshalText(text []byte) error {
+	parsed, err := ParsePageName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

@@ -5,6 +5,7 @@ package blogv1
 import (
 	fmt "fmt"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	resourcename "go.einride.tech/aip/resourcename"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	strings "strings"
 )
@@ -91,14 +92,13 @@ func NewTagName(tag string) TagName {
 
 // ParseTagName parses one canonical resource name.
 func ParseTagName(value string) (TagName, error) {
-	parts := strings.Split(value, "/")
-	if len(parts) == 2 {
-		if parts[0] == "tags" {
-			candidate := TagName{
-				Tag: parts[1],
-			}
-			if err := candidate.Validate(); err == nil {
-				return candidate, nil
+	if value != "" && !strings.HasPrefix(value, "/") && !strings.HasSuffix(value, "/") {
+		if resourcename.Match("tags/{tag}", value) {
+			var candidate TagName
+			if err := resourcename.Sscan(value, "tags/{tag}", &candidate.Tag); err == nil {
+				if err := candidate.Validate(); err == nil {
+					return candidate, nil
+				}
 			}
 		}
 	}
@@ -107,10 +107,15 @@ func ParseTagName(value string) (TagName, error) {
 
 // Validate checks the selected pattern and all variable segments.
 func (name TagName) Validate() error {
-	if name.Tag == "" || strings.Contains(name.Tag, "/") {
-		return v1.ErrorCrudErrorReasonInvalidResourceName("Tag resource name variable tag must be non-empty and contain no slash")
+	if name.Tag == "" || strings.Contains(name.Tag, "/") || resourcename.Segment(name.Tag).IsVariable() {
+		return v1.ErrorCrudErrorReasonInvalidResourceName("Tag resource name variable tag must be a non-empty concrete segment without slash")
 	}
 	return nil
+}
+
+// String formats the resource name without error (returns empty string if pattern is unselected).
+func (name TagName) String() string {
+	return resourcename.Sprint("tags/{tag}", name.Tag)
 }
 
 // Format validates and formats an unescaped canonical relative resource name.
@@ -118,7 +123,7 @@ func (name TagName) Format() (string, error) {
 	if err := name.Validate(); err != nil {
 		return "", err
 	}
-	return strings.Join([]string{"tags", name.Tag}, "/"), nil
+	return name.String(), nil
 }
 
 // MustFormat validates and formats an unescaped canonical relative resource name, or panics when invalid.
@@ -128,4 +133,36 @@ func (name TagName) MustFormat() string {
 		panic(err)
 	}
 	return formatted
+}
+
+// ContainsWildcard reports whether any variable segment is the AIP-159 wildcard "-".
+func (name TagName) ContainsWildcard() bool {
+	return resourcename.ContainsWildcard(name.String())
+}
+
+// Type returns the canonical AIP resource type name.
+func (name TagName) Type() string { return TagResourceType }
+
+// Pattern returns the selected AIP resource name pattern.
+func (name TagName) Pattern() string {
+	return "tags/{tag}"
+}
+
+// MarshalText implements encoding.TextMarshaler.
+func (name TagName) MarshalText() ([]byte, error) {
+	formatted, err := name.Format()
+	if err != nil {
+		return nil, err
+	}
+	return []byte(formatted), nil
+}
+
+// UnmarshalText implements encoding.TextUnmarshaler.
+func (name *TagName) UnmarshalText(text []byte) error {
+	parsed, err := ParseTagName(string(text))
+	if err != nil {
+		return err
+	}
+	*name = parsed
+	return nil
 }

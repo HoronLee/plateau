@@ -230,13 +230,12 @@ test("pager helpers clone requests and terminate on an empty token", () => {
 test("generated UserName matches the shared Go/TypeScript vectors", () => {
   assert.equal(UserResourceType, "example.servora.dev/User");
   for (const vector of nameVectors.valid) {
-    assert.deepEqual(UserName.parse(vector.name), {
-      tenant: vector.tenant,
-      user: vector.user,
-    });
+    const parts = { tenant: vector.tenant, user: vector.user };
+    assert.deepEqual(UserName.parse(vector.name), parts);
+    assert.equal(UserName.format(parts), vector.name);
     assert.equal(
-      UserName.format({ tenant: vector.tenant, user: vector.user }),
-      vector.name,
+      UserName.containsWildcard(parts),
+      vector.tenant === "-" || vector.user === "-",
     );
   }
   for (const name of nameVectors.invalidNames) {
