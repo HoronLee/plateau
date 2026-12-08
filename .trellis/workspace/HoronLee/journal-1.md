@@ -1004,3 +1004,28 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 35: 多集群连接池、Locations Mixin 与 Knative 数据面网关底座就绪
+<!-- trellis-session: v=2 fp=973565b0dafb3920 -->
+
+**Date**: 2026-12-08
+**Task**: 多集群连接池、Locations Mixin 与 Knative 数据面网关底座就绪
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+交付基于 Labeled Cluster Secret 与 client-go SharedInformer 的多集群动态连接池、pcp-* 20 字符定长租户工作负载 Namespace 幂等初始化器与后端中立的 infra/location 只读处理器；离线集成 Knative Serving 与 net-gateway-api v1.24.1，落地常数级内外 Envoy Gateway 数据面入口、*.run.<domain> 泛域名证书与三层超时策略，并通过本地 OrbStack 集群全链路 E2E 冒烟验证。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4c6b56c2` | feat(infra): 实现多集群动态连接池、工作负载 Namespace 初始化与 Locations 处理器 |
+| `d8c4ce06` | feat(deploy,k8s): 离线集成 Knative Serving 并配置数据面网关与三层超时治理 |
+| `9fd4f607` | docs(spec): 沉淀多集群、工作负载沙箱与数据面网关规范并记录任务 2.4 |
+
+### Status
+
+[OK] **Completed**

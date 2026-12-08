@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 34
+- **Total Sessions**: 35
 - **Last Active**: 2026-12-08
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1006 | Active |
+| `journal-1.md` | ~1031 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 35 | 2026-12-08 | 多集群连接池、Locations Mixin 与 Knative 数据面网关底座就绪 | `4c6b56c2`, `d8c4ce06`, `9fd4f607` | `main` |
 | 34 | 2026-12-08 | Console Catppuccin 设计语言重构 | `4b3291d`, `8b28973` | `main` |
 | 33 | 2026-12-08 | 基于 einride/aip 的资源名统一与 OpenFGA 租户状态排除 | `7b38c35a`, `f535b4a3`, `66527b69`, `7699533f` | `main` |
 | 32 | 2026-12-06 | Plateau Cloud Console 初版搭建、全局网关治理与三端界面打磨 | `0b140f7e`, `8169af72`, `2342ea97`, `9aa02511`, `05b8fce3` | `main` |
