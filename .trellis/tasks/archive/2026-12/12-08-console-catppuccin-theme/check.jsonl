@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/console/index.md", "reason": "云控制台应用规范总索引"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "校验视觉规范文档同步要求"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "校验 DESIGN.md lint/export 与前端检查入口"}
+{"file": ".trellis/spec/guides/index.md", "reason": "通用检查指南索引"}

@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/console/index.md", "reason": "云控制台应用规范总索引"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "控制台定位与视觉设计系统单一事实来源约束"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "控制台前端令牌导出、壳层与质量门禁规范"}
+{"file": ".trellis/spec/guides/index.md", "reason": "通用跨层与代码复用指南索引"}
