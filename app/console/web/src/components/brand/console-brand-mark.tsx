@@ -228,8 +228,8 @@ const THEME_OPTIONS: ReadonlyArray<{
   label: string
   icon: typeof Sun
 }> = [
-  { value: "light", label: "亮色", icon: Sun },
-  { value: "dark", label: "暗色", icon: Moon },
+  { value: "light", label: "亮色（Latte）", icon: Sun },
+  { value: "dark", label: "暗色（Mocha）", icon: Moon },
   { value: "system", label: "跟随浏览器", icon: Monitor },
 ]
 
@@ -250,7 +250,7 @@ export function ThemeModeMenu() {
           <ActiveIcon className="size-4" />
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" className="w-36">
+      <DropdownMenuContent align="end" className="w-44">
         {THEME_OPTIONS.map((opt) => {
           const Icon = opt.icon
           const selected = mode === opt.value

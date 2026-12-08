@@ -253,18 +253,21 @@ export function CommandPalette({
                 <span>创建新团队组织…</span>
               </PaletteItem>
               <PaletteItem
+                value="theme light latte 外观切换为亮色（Latte）"
                 onSelect={() => runAndClose(() => setMode("light"))}
               >
                 <Sun className="size-4 text-muted-foreground" />
-                <span>外观切换为亮色</span>
+                <span>外观切换为亮色（Latte）</span>
               </PaletteItem>
               <PaletteItem
+                value="theme dark mocha 外观切换为暗色（Mocha）"
                 onSelect={() => runAndClose(() => setMode("dark"))}
               >
                 <Moon className="size-4 text-muted-foreground" />
-                <span>外观切换为暗色</span>
+                <span>外观切换为暗色（Mocha）</span>
               </PaletteItem>
               <PaletteItem
+                value="theme system auto 外观跟随浏览器"
                 onSelect={() => runAndClose(() => setMode("system"))}
               >
                 <Monitor className="size-4 text-muted-foreground" />

@@ -160,7 +160,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       {/* 48px Global Context Topbar */}
-      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between border-b border-border bg-card px-3 sm:px-4">
+      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-3 sm:px-4">
         <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
           <Button
             type="button"
@@ -469,7 +469,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                         className={cn(
                           "relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[14px] transition-colors duration-150 ease-out",
                           active
-                            ? "bg-muted font-medium text-brand"
+                            ? "bg-card font-medium text-brand dark:bg-muted"
                             : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
                           sidebarCollapsed && "justify-center px-0"
                         )}
@@ -522,8 +522,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
         {/* Mobile Drawer Navigation */}
         <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-          <SheetContent side="left" className="w-64 p-0">
-            <SheetHeader className="border-b border-border px-4 py-3 text-left">
+          <SheetContent
+            side="left"
+            className="w-64 bg-sidebar p-0 text-sidebar-foreground"
+          >
+            <SheetHeader className="border-b border-sidebar-border px-4 py-3 text-left">
               <SheetTitle>
                 <ConsoleBrandMark />
               </SheetTitle>
@@ -553,7 +556,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                           className={cn(
                             "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[14px]",
                             active
-                              ? "bg-muted font-medium text-brand"
+                              ? "bg-card font-medium text-brand dark:bg-muted"
                               : "text-muted-foreground hover:bg-muted hover:text-foreground"
                           )}
                         >

@@ -106,7 +106,7 @@ function OnboardingPage() {
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
-      <header className="flex h-12 items-center justify-between border-b border-border bg-card px-4 sm:px-6">
+      <header className="flex h-12 items-center justify-between border-b border-sidebar-border bg-sidebar px-4 sm:px-6">
         <ConsoleBrandMark />
         <div className="flex items-center gap-2">
           {userQuery.data?.email && (

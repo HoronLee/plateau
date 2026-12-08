@@ -1,41 +1,43 @@
 ---
 version: alpha
-name: Geist Precision
-description: High-density cloud infrastructure console design system blending crisp 1px monochrome structure with purposeful engineering blue accents across light and dark modes.
+name: Catppuccin Cloud Console
+description: High-density cloud infrastructure console design system pairing Catppuccin Latte (light) and Catppuccin Mocha (dark) tonal surfaces with Catppuccin Blue primary actions and crisp 1px Surface 0 structural hairlines.
 colors:
-  canvas: "#FAFAFA"
-  surface: "#FFFFFF"
-  surface-subtle: "#F4F4F5"
-  border: "#E5E5E5"
-  border-strong: "#D4D4D4"
-  text-primary: "#171717"
-  text-muted: "#525252"
-  primary: "#171717"
+  canvas: "#EFF1F5"
+  chrome: "#E6E9EF"
+  surface: "color-mix(in srgb, #FFFFFF 55%, #EFF1F5)"
+  surface-subtle: "#DCE0E8"
+  hairline: "#CCD0DA"
+  hairline-strong: "#BCC0CC"
+  text-primary: "#4C4F69"
+  text-muted: "#5C5F77"
+  primary: "#1E66F5"
+  brand-primary: "#1E66F5"
   on-primary: "#FFFFFF"
-  accent: "#005FCC"
-  success: "#15803D"
-  success-subtle: "#F0FDF4"
-  warning: "#B45309"
-  warning-subtle: "#FFFBEB"
-  danger: "#B91C1C"
-  danger-subtle: "#FEF2F2"
-  danger-solid: "#DC2626"
-  dark-canvas: "#0A0A0A"
-  dark-surface: "#111111"
-  dark-surface-subtle: "#1A1A1A"
-  dark-border: "#262626"
-  dark-border-strong: "#404040"
-  dark-text-primary: "#EDEDED"
-  dark-text-muted: "#A1A1A1"
-  dark-primary: "#EDEDED"
-  dark-on-primary: "#0A0A0A"
-  dark-accent: "#52A8FF"
-  dark-success: "#4ADE80"
-  dark-success-subtle: "#0D2818"
-  dark-warning: "#FBBF24"
-  dark-warning-subtle: "#291D09"
-  dark-danger: "#F87171"
-  dark-danger-subtle: "#2A1215"
+  success: "color-mix(in srgb, #40A02B 65%, #11111B)"
+  success-subtle: "color-mix(in srgb, #40A02B 10%, #EFF1F5)"
+  warning: "color-mix(in srgb, #DF8E1D 55%, #11111B)"
+  warning-subtle: "color-mix(in srgb, #DF8E1D 12%, #EFF1F5)"
+  danger: "color-mix(in srgb, #D20F39 85%, #11111B)"
+  danger-subtle: "color-mix(in srgb, #D20F39 10%, #EFF1F5)"
+  danger-solid: "#D20F39"
+  dark-canvas: "#1E1E2E"
+  dark-chrome: "#181825"
+  dark-surface: "#1E1E2E"
+  dark-surface-subtle: "#313244"
+  dark-hairline: "#313244"
+  dark-hairline-strong: "#45475A"
+  dark-text-primary: "#CDD6F4"
+  dark-text-muted: "#A6ADC8"
+  dark-primary: "#89B4FA"
+  dark-on-primary: "#11111B"
+  dark-success: "#A6E3A1"
+  dark-success-subtle: "color-mix(in srgb, #A6E3A1 12%, #1E1E2E)"
+  dark-warning: "#F9E2AF"
+  dark-warning-subtle: "color-mix(in srgb, #F9E2AF 12%, #1E1E2E)"
+  dark-danger: "#F38BA8"
+  dark-danger-subtle: "color-mix(in srgb, #F38BA8 12%, #1E1E2E)"
+  dark-danger-solid: "#F38BA8"
 typography:
   headline-lg:
     fontFamily: "Geist Sans, -apple-system, BlinkMacSystemFont, PingFang SC, Microsoft YaHei, sans-serif"
@@ -94,6 +96,14 @@ components:
   app-canvas-dark:
     backgroundColor: "{colors.dark-canvas}"
     textColor: "{colors.dark-text-primary}"
+  shell-chrome:
+    backgroundColor: "{colors.chrome}"
+    textColor: "{colors.text-primary}"
+    height: "{spacing.topbar}"
+  shell-chrome-dark:
+    backgroundColor: "{colors.dark-chrome}"
+    textColor: "{colors.dark-text-primary}"
+    height: "{spacing.topbar}"
   panel-surface:
     backgroundColor: "{colors.surface}"
     textColor: "{colors.text-primary}"
@@ -115,16 +125,16 @@ components:
     typography: "{typography.caption-sm}"
     padding: 10px
   divider-rule:
-    backgroundColor: "{colors.border}"
+    backgroundColor: "{colors.hairline}"
     height: 1px
   divider-rule-strong:
-    backgroundColor: "{colors.border-strong}"
+    backgroundColor: "{colors.hairline-strong}"
     height: 1px
   divider-rule-dark:
-    backgroundColor: "{colors.dark-border}"
+    backgroundColor: "{colors.dark-hairline}"
     height: 1px
   divider-rule-strong-dark:
-    backgroundColor: "{colors.dark-border-strong}"
+    backgroundColor: "{colors.dark-hairline-strong}"
     height: 1px
   button-primary:
     backgroundColor: "{colors.primary}"
@@ -147,15 +157,22 @@ components:
     rounded: "{rounded.md}"
     height: 34px
     padding: 12px
+  button-danger-dark:
+    backgroundColor: "{colors.dark-danger-solid}"
+    textColor: "{colors.dark-on-primary}"
+    typography: "{typography.label-md}"
+    rounded: "{rounded.md}"
+    height: 34px
+    padding: 12px
   nav-link-active:
     backgroundColor: "{colors.surface}"
-    textColor: "{colors.accent}"
+    textColor: "{colors.brand-primary}"
     typography: "{typography.label-md}"
     rounded: "{rounded.md}"
     height: 32px
   nav-link-active-dark:
-    backgroundColor: "{colors.dark-surface}"
-    textColor: "{colors.dark-accent}"
+    backgroundColor: "{colors.dark-surface-subtle}"
+    textColor: "{colors.dark-primary}"
     typography: "{typography.label-md}"
     rounded: "{rounded.md}"
     height: 32px
@@ -201,21 +218,22 @@ components:
 
 ## Overview
 
-Geist Precision is an engineering-first visual system crafted for **Plateau Cloud Console**. Drawing inspiration from Vercel Geist's razor-sharp monochrome structure and Cloudflare Dashboard's operational clarity, the interface prioritizes scannable hierarchy, crisp `1px` rules, compact controls, and zero decorative clutter.
+Catppuccin Cloud Console is an engineering-first visual system crafted for **Plateau Cloud Console**. It combines the soothing, low-fatigue tonal harmony of **Catppuccin Latte** (Light) and **Catppuccin Mocha** (Dark) with crisp `1px` structural rules, tabular typography, compact controls, and zero decorative clutter.
 
-Every view opens directly into the live workspace without marketing banners or ornamental illustrations. Hierarchy comes from deliberate contrast, tabular alignment, and surface separation rather than heavy drop shadows or nested card cages.
+Every view opens directly into the live workspace without marketing banners or ornamental illustrations. Hierarchy comes from Catppuccin's native tonal layering (`Base`, `Mantle`, `Crust`, and `Surface 0`), tabular alignment, and purposeful **Catppuccin Blue** actions rather than heavy drop shadows or nested card cages.
 
 ## Colors
 
-The color system pairs a neutral architectural canvas with high-contrast ink actions and a single purposeful engineering blue accent across both Light and Dark themes.
+The color system adopts the official **Catppuccin Latte** (Light) and **Catppuccin Mocha** (Dark) palettes, pairing calm architectural surfaces with **Catppuccin Blue** primary actions and WCAG AA verified semantic states.
 
-- **Canvas (`#FAFAFA` / `#0A0A0A`):** Subtle off-white and deep obsidian backdrop beneath workspace surfaces.
-- **Surface (`#FFFFFF` / `#111111`):** Clean primary workspace tables, sidebars, topbar, modals, and drawers.
-- **Surface Subtle (`#F4F4F5` / `#1A1A1A`):** Table headers, hover rows, command palette highlights, and inline code blocks.
-- **Borders (`#E5E5E5` & `#D4D4D4` / `#262626` & `#404040`):** Crisp `1px` structural hairlines and input hover boundaries.
-- **Primary Action (`#171717` on `#FFFFFF` / `#EDEDED` on `#0A0A0A`):** High-contrast monochrome primary CTA buttons.
-- **Engineering Accent (`#005FCC` / `#52A8FF`):** Reserved strictly for active navigation indicators, interactive links, and keyboard focus rings.
-- **Semantic States:** WCAG AA verified pairs for active status (`success`), frozen/expiring alerts (`warning`), and destructive revocation (`danger`).
+- **Workspace Canvas (`#EFF1F5` Latte Base / `#1E1E2E` Mocha Base):** Primary workspace stage beneath resource views and forms.
+- **Shell Chrome (`#E6E9EF` Latte Mantle / `#181825` Mocha Mantle):** Dedicated perimeter surface for the `48px` global context topbar and collapsible navigation sidebar.
+- **Panel & Floating Surface (`color-mix(in srgb, #FFFFFF 55%, #EFF1F5)` / `#1E1E2E` Mocha Base):** Crisp workspace tables, panels, modals, dropdowns, and drawers framed by `1px` `Surface 0` rules.
+- **Surface Subtle (`#DCE0E8` Latte Crust / `#313244` Mocha Surface 0):** Table headers, hover highlights, command palette selection, active dark navigation pills, and inline monospace chips.
+- **Structural Hairlines (`#CCD0DA` & `#BCC0CC` Latte Surface 0–1 / `#313244` & `#45475A` Mocha Surface 0–1):** Crisp `1px` structural dividers and form control outlines.
+- **Typography Ink (`#4C4F69` & `#5C5F77` Latte Text–Subtext 1 / `#CDD6F4` & `#A6ADC8` Mocha Text–Subtext 0):** High-legibility primary copy and calm secondary metadata.
+- **Catppuccin Blue Primary & Accent (`#1E66F5` on `#FFFFFF` / `#89B4FA` on `#11111B` Mocha Crust):** Drives primary CTA buttons, `<ConsoleBrandMark />` badge fill, active navigation indicators, interactive links, and keyboard focus rings.
+- **Semantic States:** Derived from official Catppuccin `Green` (`#40A02B` / `#A6E3A1`), `Yellow` (`#DF8E1D` / `#F9E2AF`), and `Red` (`#D20F39` / `#F38BA8`) with `color-mix` tonal washes so every badge and alert banner meets WCAG AA (`>= 4.5:1`).
 
 ## Typography
 
@@ -228,11 +246,11 @@ Body views lock to four disciplined console steps (`24px` page title, `18px` sec
 
 ## Layout
 
-The console shell uses a fixed `48px` global context topbar (`<ConsoleBrandMark /> / [Organization] / [Project]`, `⌘K` command trigger, theme toggle, user menu) above a single-column collapsible sidebar (`224px` expanded, `56px` icon rail collapsed) and a fluid workspace canvas (`max-width: 1360px` centered with `24px–32px` horizontal padding).
+The console shell uses a fixed `48px` global context topbar (`<ConsoleBrandMark /> / [Organization] / [Project]`, `⌘K` command trigger, Latte/Mocha theme menu, user menu) above a single-column collapsible sidebar (`224px` expanded, `56px` icon rail collapsed) and a fluid workspace canvas (`max-width: 1320px` centered with `16px–32px` horizontal padding).
 
 ## Elevation & Depth
 
-Depth is expressed through `1px` structural borders and tonal surface contrast (`canvas` vs `surface` vs `surface-subtle`) instead of diffuse card shadows. Floating overlays (dropdowns, command palette, dialogs, drawers) use a crisp `1px` border paired with a subtle ambient shadow.
+Depth is expressed through Catppuccin's native tonal planes (`Mantle` shell chrome framing `Base` workspace canvas and `Surface 0` `1px` structural hairlines) instead of diffuse card shadows. Floating overlays (dropdowns, command palette, dialogs, drawers) pair a `1px` structural rule with a subtle ambient shadow.
 
 ## Shapes
 
@@ -240,8 +258,8 @@ Controls, inputs, buttons, and menu items use a sharp `6px` (`rounded.md`) corne
 
 ## Components
 
-- **Buttons:** Primary actions use solid monochrome contrast (`34px` default height); secondary actions use `1px` bordered `surface` buttons; destructive confirmations use `danger-solid`.
-- **Tables:** Single outer `1px` border on `surface` with `surface-subtle` header row, `1px` row dividers, and right-aligned row action menus—never wrap a bordered table inside another bordered card.
+- **Buttons:** Primary actions use solid Catppuccin Blue contrast (`34px` default height); secondary actions use `1px` bordered surface buttons; destructive confirmations use Catppuccin Red (`danger-solid`).
+- **Tables:** Single outer `1px` `Surface 0` rule on `surface` with `surface-subtle` header row, `1px` row dividers, and right-aligned row action menus—never wrap a bordered table inside another bordered card.
 - **Forms & Drawers:** Explicit sentence-case labels, inline validation messages, and one-time secret modals that purge sensitive plaintext on close.
 
 ## Do's and Don'ts
@@ -249,5 +267,6 @@ Controls, inputs, buttons, and menu items use a sharp `6px` (`rounded.md`) corne
 - Do open every route directly with the `<h1>` page title, concise description, and at most one primary CTA button in the header row.
 - Don't nest bordered cards inside bordered cards; separate sections with whitespace and `1px` horizontal dividers.
 - Do render resource IDs, `oauth2_client_id`, and `secret_prefix` in `Geist Mono` with one-click copy feedback.
+- Don't hardcode raw Hex colors in components or `globals.css`; consume semantic tokens exported from `DESIGN.md`.
 - Don't use decorative non-interactive badges, `ALL CAPS` micro-kickers, or unprompted marketing hero banners.
 - Do respect `@media (prefers-reduced-motion: reduce)` and scope CSS transitions to explicit `opacity`, `transform`, and `color` properties (`150ms–200ms` ease-out).
