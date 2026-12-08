@@ -14,7 +14,7 @@
 - `crud/`：AIP CRUD 运行时、`crud/mapper` 读投影及 `crud/testdata/` 跨 Go/TS 一致性向量与 `examplepb` 测试夹具。
 - `internal/codegen/`：`optionmerge`、`ruleplan`、`plugintest`、`protoreach` 共享实现；命令入口和校验见 [codegen](../codegen/index.md)。
 - `security/`：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/`、`authz/`、`audit/`、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`。公共安全错误源在 `proto/plateau/security/errors/v1/`，当前没有手写 `security/errors/`。
-- `infra/`：共享基础设施（`openfga/`、`clickhouse/`、`kafka/`、`redis/`、`cache/`、`entgo/` 通用 driver/tracing/crud/mixin、`gorm/`）。
+- `infra/`：共享基础设施（`k8s/`、`location/`、`openfga/`、`clickhouse/`、`kafka/`、`redis/`、`meilisearch/`、`s3/`、`cache/`、`entgo/` 通用 driver/tracing/crud/mixin、`gorm/`）。
 - `transport/errors/`、`transport/server/kafka/`、`transport/server/mcp/`：分别为跨服务下游错误映射与 503 故障隔离辅助包、非泛型 Kafka 入站批消费 `transport.Server` 与无状态 Streamable HTTP MCP 服务端适配（仅依赖 `go-sdk`、Kratos、Protobuf 与基础 `security`）。
 - `web/packages/plateau-utils/`：单一公开前端工具包 `@horonlee/plateau-utils`（`client`、`crud`、`error-reasons/*`），规则见 [plateau-utils](../../web/plateau-utils/index.md)。
 - `just/`：共享 Just settings、应用注册、service/web 与 `k8s` 模块命令实现；根 `justfile` 是项目入口。
@@ -23,7 +23,7 @@
 - `pnpm-workspace.yaml`、`pnpm-lock.yaml`：根依赖 workspace 和共享锁文件；独立第三方 workspace 保留自己的依赖隔离。
 - `buf.yaml`：Buf v2 多模块 Workspace（具名公开模块 `proto` -> `buf.build/plateau/plateau` 与各服务无名私有配置模块 `app/*/service/internal/conf`）、依赖、lint 和 breaking 配置；`buf.go.gen.yaml`、`buf.conf.gen.yaml`、`buf.typescript.gen.yaml`、`buf.openapi.gen.yaml`：仓库根级统一生成模板（公开 Go、服务私有配置、公开 TS 与按 `OPENAPI_PROTO_PATHS` 筛选的各服务 OpenAPI）。`buf.es.gen.yaml` 当前停用，只作参考。
 - `go.mod`、`go.sum`：统一管理共享代码与所有服务后端；父级 `go.work` 仅用于本机跨仓联调，仓库不跟踪它。
-- `deploy/`：容器化构建与 Kubernetes 部署资源（`docker/` 按框架参数化的多阶段 Dockerfile；`k8s/` 原生 Kustomize 清单，含离线固化的 `vendor/` 控制器清单、单节点开发 `infra/`、`apps/`、Envoy Gateway `gateway/` 以及通用 `overlays/{local,prod}/`）。
+- `deploy/`：容器化构建与 Kubernetes 部署资源（`docker/` 按框架参数化的多阶段 Dockerfile；`k8s/` 原生 Kustomize 清单，含离线固化的 `vendor/` 控制器清单、单节点开发 `infra/`、`apps/`、Envoy Gateway `gateway/`、本地开发 `knative/` 配置以及通用 `overlays/{local,prod}/`）。
 - `Tiltfile`：Kubernetes 全栈开发编排入口（宿主机 `local_resource` 增量交叉编译 + `docker_build_with_restart` 容器内秒级进程热重启，可选读取本地未跟踪的 `tilt_config.json`）；项目级 MCP 客户端配置位于 `.mcp.json`。
 - `.trellis/`：规范、任务和工作记录；应用 spec 按 `spec/<应用>/{index,architecture,frontend,backend}.md` 及实际专题组织，文件按需建立，规则见 [规范索引](../../index.md)。一个应用 package 可以同时包含 Go 与前端源码，不要求等同单个 Go/Node 包。
 

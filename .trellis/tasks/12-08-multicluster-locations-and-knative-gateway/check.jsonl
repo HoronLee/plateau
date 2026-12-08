@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "审查配置 Proto、infra/k8s、Kustomize 双环境 overlay、Tiltfile 与网关策略的跨层一致性"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "检查是否复用标准生成结构体与内置解析函数，清理无意义判空和重复私有函数"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "核对新增目录、离线 vendor 清单、Kustomize 分层与文档登记"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "核对 infra/k8s 配置校验、故障隔离、全局对象隔离、日志归属与优雅关闭"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "核对 Locations 处理器路径校验、分页/过滤确定性子集与 400/404 错误语义"}
+{"file": ".trellis/spec/api/proto/generation.md", "reason": "核对 just gen-check、fmt-proto-check、lint-proto 与 api-ts-check 门禁结果"}
+{"file": ".trellis/tasks/12-04-cloud-platform-roadmap/design.md", "reason": "核对网关安全隔离、Namespace 标签放行、三层超时治理与路线图架构一致性"}
+{"file": ".trellis/tasks/12-04-cloud-platform-roadmap/research/knative-cloudrun.md", "reason": "对照任务 2.4 目标集群验收清单逐项核查实测记录与临时资源清理"}

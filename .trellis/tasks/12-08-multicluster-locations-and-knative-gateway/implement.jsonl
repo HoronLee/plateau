@@ -1,0 +1,12 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层契约与公共能力复用思考指南入口"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核对配置 Proto、infra/k8s 公共包、Kustomize 网关清单与下游云产品消费契约一致性"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "确保复用 client-go、einride/aip 与 google.cloud.location 标准能力，避免重复造轮子与过度防御代码"}
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "平台总体目录与职责划分规范入口"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "核对 proto/plateau/infra、infra/k8s、deploy/k8s 与 just/k8s.just 的文件归属"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "核对 Plateau infra 与 Servora contrib/k8s 的职责分工"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "平台基础设施适配层配置校验、构造约定、资源关闭与测试入口规范"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "公开源 Proto 契约与生成规范入口"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP 资源路径、确定性 filter/page_token 子集与错误分类规范"}
+{"file": ".trellis/spec/api/proto/generation.md", "reason": "Buf 代码生成链路与 just gen-check 零漂移门禁"}
+{"file": ".trellis/tasks/12-04-cloud-platform-roadmap/design.md", "reason": "跨阶段南北向网关拓扑、Locations Mixin、多集群连接池与 Knative 裁剪范围约定"}
+{"file": ".trellis/tasks/12-04-cloud-platform-roadmap/research/knative-cloudrun.md", "reason": "Knative Serving v1.24.1、net-gateway-api v1.24.1 与 Envoy Gateway v1.10.0 对接细节、超时优先级及验收清单"}

@@ -19,7 +19,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `just init` | 依次执行 `mise install`、`prek install`、根 `pnpm install --frozen-lockfile` 与 `just web::install`（`app/admin/web`），完成工具链、Git 钩子及全部前端依赖准备 |
-| `just k8s::bootstrap`／`vendor`／`validate`／`trust-ca` | 从 `deploy/k8s/vendor/` 离线幂等安装 `cert-manager` 与 `Envoy Gateway`、拉取更新上游控制器清单、渲染校验 `overlays/{local,prod}`、导出本地根 CA 至系统信任库 |
+| `just k8s::bootstrap`／`vendor`／`validate`／`trust-ca` | 从 `deploy/k8s/vendor/` 离线幂等安装 `cert-manager`、`Envoy Gateway` 与 `Knative Serving + net-gateway-api`、拉取更新上游控制器清单、渲染校验 `overlays/{local,prod}`、导出本地根 CA 至系统信任库 |
 | `just dev`／`dev-down`／`dev-reset` | 通过 `Tiltfile`（`tilt up` / `tilt down` / `tilt down -- --purge-data`，同时提供终端 TUI 与 `:10350` Web UI）编排 `deploy/k8s/overlays/local`，Go 后端走宿主机 `local_resource` 增量交叉编译 + `docker_build_with_restart` 容器内原地热重启；默认过滤跳过暂停维护的 `blog`（`blog-service`、`blog-web`、`blog-route`）与 `meilisearch`（保留 `rustfs` 与 `s3-route` 常驻），可通过 `just dev -- --blog`（停服对应 `just dev-down -- --blog`）或 `tilt_config.json` `enable_blog: true` 按需开启；`dev-down` 经由 `tilt.dev/down-policy: keep` 停止全部运行态负载并保留 PVC 与本地根 CA，`dev-reset` 额外删除持久化 PVC（仍保留本地根 CA；连同 Namespace 一并销毁使用 `just k8s::delete`）；Kustomize `overlays/{local,prod}` 部署与根级构建/CI 检查仍完整包含 `blog` |
 | `just gen` | 公开 API 生成后执行各服务 `gen-conf`、OpenAPI、Wire、Ent；修改 Proto 后使用（沿用当前 Go 环境，支持父级 `go.work` 联调） |
 | `just conf` | 仅针对各服务 `internal/conf/*.proto` 执行 `buf.conf.gen.yaml` 配置代码生成 |
@@ -44,7 +44,7 @@
 - 依赖与工具版本由 Renovate 跟踪更新。
 - 根 justfile 启用了 `set export` 与 `set dotenv-override`：所有 Just 变量都会导出给 recipe 及其子进程，读取外部环境变量的 Just 变量不能与服务配置、测试使用的环境变量同名，否则空默认值会覆盖配置里的 `${VAR:默认值}`；支持自定义 `ENV_FILE` 的 recipe 在嵌套调用 `just` 时须显式透传 `--dotenv-path "{{ ENV_FILE }}"`，防止子 `just` 重新加载默认 `.env` 覆盖目标文件变量。
 - Kratos `WithResolveActualTypes(true)` 在展开字符串中的 `${VAR:default}` 时，若结果可解析为 bool/int 会替换整个标量类型；因此 YAML 字符串数组不得使用默认值为 bool/int 的子串占位符。
-- Kustomize 分层：`deploy/k8s/{infra,apps,gateway}` 按职责拆分，仅维护两个不含任何个人机器名的通用环境层：`overlays/local`（聚合 `infra + apps + gateway + mailpit`、自签本地根 CA 与开发测试凭据）与 `overlays/prod`（仅含 `apps + gateway` 与外部 `ClusterIssuer` 证书声明）。控制器清单离线固化在 `deploy/k8s/vendor/`，并在 `prek.toml` 与 `.gitattributes` 登记豁免。
+- Kustomize 分层：`deploy/k8s/{infra,apps,gateway,knative}` 按职责拆分，仅维护两个不含任何个人机器名的通用环境层：`overlays/local`（聚合 `infra + apps + gateway + knative + mailpit`、自签本地根 CA 与开发测试凭据）与 `overlays/prod`（仅含 `apps + gateway`、外部 `ClusterIssuer` 证书声明及 `knative-serving.example.yaml` 生产 Operator 参考）。控制器清单离线固化在 `deploy/k8s/vendor/`，并在 `prek.toml` 与 `.gitattributes` 登记豁免。
 
 ## 本地钩子分层（prek）
 

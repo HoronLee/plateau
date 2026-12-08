@@ -14,7 +14,7 @@
   - 全平台控制面 `SecurityPolicy` 维持常数级（2 条控制台 `oidc` + 1 条云 API `jwt`），新增云产品微服务仅在 `cloud-api-route`、`cloud-api-docs-route` 与 `console-app-route` 追加路由规则，不随服务数线性膨胀策略文件。
 - **租户容器数据面域名与静态跨 Namespace 网关挂载**：
   - **二级子域空间隔离（免购第二根域名）**：租户托管工作负载的默认访问入口统一收敛在同一根域名下的 `*.run.<domain>`（本地开发 `*.run.plateau.localhost`，多地域集群可按需采用 `*.<region>.run.<domain>`），与控制面官方子域物理隔离，防止保留前缀抢占与主域 Cookie 污染；采用单层连字符扁平模板（`{{.Name}}-{{.Namespace}}.run.<domain>` 及灰度预览 `{{.Tag}}---...`），使单张 `*.run.<domain>` 通配符 TLS 证书即可覆盖全部服务与流量标签。
-  - **静态基础设施放行**：数据面 `Gateway` / Listener 与泛域名 `Certificate` 统一由 `deploy/k8s/` 清单静态声明，通过 `allowedRoutes.namespaces.from: Selector` 仅放行带有 `plateau.dev/workload-namespace: "true"` 标签的租户工作负载 Namespace 挂载 `HTTPRoute`；严禁控制面微服务在运行时动态修改集群 `Gateway` 或 TLS 证书资源。
+  - **静态基础设施放行（常数级「1 外 + 1 内」网关）**：全集群对外仅单 `Gateway/plateau-gateway` 对接唯一上游 LB（控制面 `https` 窗口保持 `from: Same`，数据面 `run-https` 窗口绑定独立泛域名 `Certificate` 并通过 `allowedRoutes.namespaces.from: Selector` 仅放行带有 `plateau.dev/workload-namespace: "true"` 标签的租户工作负载 Namespace 自动挂载 `HTTPRoute`），另设纯内网 `ClusterIP` `Gateway/plateau-internal-gateway` 承接 Knative `local-gateways`（`cluster-local` 私有流量）；严禁控制面微服务在运行时动态修改集群 `Gateway` 或 TLS 证书资源。
 - **MCP 路由与边缘流量治理（`BackendTrafficPolicy`）**：
   - MCP 入口独立于浏览器 OIDC 策略之外，由共享层 `transport/server/mcp` 处理 RFC 8707 受众令牌与 RFC 9728 `WWW-Authenticate` 元数据响应头。
   - 全局 `BackendTrafficPolicy` 统一维护连接/请求默认超时、本地限流以及网关本地 `401`/`429` 标准 JSON 错误覆写（限定 `source: Local`，不触碰后端业务错误响应）；对容器实时日志流（SSE）等长连接子路由，通过路由级 `BackendTrafficPolicy` 单独豁免全局 30s 请求总超时。
@@ -58,8 +58,8 @@
 - **`Locations` Mixin 与 Argo CD 式 Labeled Cluster Secret 连接池**：
   - `Organization` 与 `Project` 为纯逻辑多租户归属与权限单位，与地理位置完全解耦；`Location` 路径段承载 `Region`（`1 Region = 1 独立 K8s 集群 / *rest.Config`）或 `Zone`（集群内带 `topology.kubernetes.io/zone` 标签的物理节点组）。
   - **不设独立 Location 微服务，不引入 Rancher 等重型多集群管理平台**（避免重叠的身份/RBAC 体系与代理转发开销）：
-    - **对外 API**：对齐 `googleapis` `google.cloud.location.Locations`（`ListLocations` / `GetLocation`）Mixin，通过平台共享只读处理器内嵌至各地域化云产品服务，按产品过滤返回可用地域及产品专属元数据。
-    - **底层连接池**：参照 Argo CD / Cluster API 工业实践，在管理集群通过带 `plateau.dev/secret-type: cluster` 标签的原生 K8s `Secret` 声明各工作负载集群凭据与地域元数据，由公共包基于 `k8s.io/client-go` `SharedInformer` 动态热加载 `*rest.Config` 路由池（本地单集群开发默认零配置回退 `rest.InClusterConfig()`）；每个租户 Project 在目标集群对应独立受控的工作负载 Namespace（如 `pcp-proj-<id>`，自动打上 `plateau.dev/workload-namespace: "true"` 等归属标签）。
+    - **对外 API**：对齐 `googleapis` `google.cloud.location.Locations`（`ListLocations` / `GetLocation`）Mixin，通过平台后端中立包 `infra/location` 的共享只读处理器内嵌至各地域化云产品服务（统一采用项目级路径 `projects/{project}/locations/{location}`），按产品过滤返回可用地域及产品专属元数据。
+    - **底层连接池与工作负载沙箱**：参照 Argo CD / Cluster API 工业实践，在管理集群通过带 `plateau.dev/secret-type: cluster` 标签与 `capability.plateau.dev/<product>: "true"` 产品白名单的原生 K8s `Secret`（标准 `kubeconfig` / `value` YAML）声明各工作负载集群凭据与地域元数据，由 `infra/k8s` 基于 `k8s.io/client-go` `SharedInformer` 动态热加载 `*rest.Config` 路由池（本地单集群开发默认零配置回退 `rest.InClusterConfig()` 暴露 `"local"`）；每个租户 Project 在目标地域集群按需幂等初始化唯一共享的 20 字符定长工作负载 Namespace（`pcp-<16位小写base32(sha256(project_id)[:10])>`，打上 `plateau.dev/workload-namespace: "true"` 标签并在 `plateau.dev/project-id` 注解固化归属）。
 - **免套娃自造 CRD 与声明式状态调谐优先（免双状态机）**：
   - 业务元数据的唯一真相源保存在各云微服务自身的 PostgreSQL 库中（向底层 K8s 提交资源时通过 `plateau.dev/*` Labels/Annotations 打标关联）。
   - 凡底层已有成熟开源 Operator（Knative Serving、CNPG、KubeVirt、CAPI）的产品，控制面在自身 `internal/data/` 薄封装官方 Typed Client 与 Informer 直接编排原生 CR，**不用 `kubebuilder` 重复包裹二层业务 CRD**。

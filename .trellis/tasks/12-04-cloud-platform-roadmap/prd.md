@@ -83,9 +83,9 @@
   - [x] 扩展 `protoc-gen-plateau-authz` 与 `security/authz/openfga` 路由中间件，基于 `resourcename` 支持从多段 AIP 资源路径按模板提取目标裸 ID
   - [x] 在 `manifests/openfga/resourcemanager.fga` 增加组织 `frozen` 与项目 `deleted` 的 `but not` 排除关系，并在 `resourcemanager` 冻结/解冻、软删/恢复链路同步关系元组
 - **任务 2.4：多集群连接池、`Locations` Mixin 与 Knative 数据面网关底座就绪**
-  - [ ] 实现基于 Labeled Cluster Secret + `client-go` Informer 的公共多集群连接池（本地默认 `InClusterConfig`）、租户项目工作负载 Namespace 幂等初始化及对齐 `google.cloud.location` 的共享只读 `Locations` 处理器
-  - [ ] 在 `deploy/k8s/vendor/` 离线集成 `Knative Serving + net-gateway-api` 对接 Envoy Gateway
-  - [ ] 在 `deploy/k8s/` 静态配置 `*.run.<domain>`（本地 `*.run.plateau.localhost`）泛域名证书、基于 Namespace Label Selector 跨命名空间放行的数据面网关入口及流式路由超时豁免策略
+  - [x] 实现基于 Labeled Cluster Secret + `client-go` Informer 的公共多集群连接池（本地默认 `InClusterConfig`）、租户项目工作负载 Namespace 幂等初始化及对齐 `google.cloud.location` 的共享只读 `Locations` 处理器
+  - [x] 在 `deploy/k8s/vendor/` 离线集成 `Knative Serving + net-gateway-api` 对接 Envoy Gateway
+  - [x] 在 `deploy/k8s/` 静态配置 `*.run.<domain>`（本地 `*.run.plateau.localhost`）泛域名证书、基于 Namespace Label Selector 跨命名空间放行的数据面网关入口及流式路由超时豁免策略
 
 ### 阶段三：PCR — Plateau Cloud Run（`cloudrun`）
 - **任务 3.1：`app/cloudrun` `Service` 核心控制面与实时排障闭环（v1）**

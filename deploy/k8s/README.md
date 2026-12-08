@@ -6,13 +6,14 @@
 
 ```text
 deploy/k8s/
-├── vendor/                   # 离线固化的上游控制器清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0）
+├── vendor/                   # 离线固化的上游控制器清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0 / Knative Serving & net-gateway-api v1.24.1）
 ├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / Kafka / CH / Meili / RustFS / OO / OTel）
 ├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 5 Go + 4 Web 工作负载
-├── gateway/                  # GatewayClass、Gateway(:80/:443)、HTTPRoute、SecurityPolicy 与全局 BackendTrafficPolicy
+├── gateway/                  # 常数级内外网关（单外部 plateau-gateway + 内网 ClusterIP plateau-internal-gateway）、HTTPRoute、SecurityPolicy 与三层 BackendTrafficPolicy
+├── knative/                  # 本地开发 knative-serving ConfigMap（config-network / config-domain / config-gateway）
 └── overlays/
-    ├── local/                # 本地开发开箱即用层（含 infra + apps + gateway + Mailpit + 自签根 CA + 开发测试凭据）
-    └── prod/                 # 标准生产集群补丁层（仅含 apps + gateway + ACME Certificate，外接生产数据库与机密管理）
+    ├── local/                # 本地开发开箱即用层（含 infra + apps + gateway + knative + Mailpit + 自签根 CA + *.plateau.localhost / *.run.plateau.localhost 证书）
+    └── prod/                 # 标准生产集群补丁层（仅含 apps + gateway + ACME 双通配 Certificate + knative-serving.example.yaml Operator 参考）
 ```
 
 ## 核心设计要点
@@ -22,8 +23,9 @@ deploy/k8s/
    - `admin-app-route` 在同一 `HTTPRoute` 上聚合 `/v1/admin`、`/docs`（`admin-service:20020`）与 `/`（`admin-web:20022`），挂载 `admin-oidc-policy` 完成 OIDC 登录卸载（回调 `/oauth2/callback`、登出 `/oauth2/logout`）、自动续期并向后端转发 Bearer Access Token（`aud="admin"`，由 `AccessService.GetAccess` / `GET /v1/admin/access` 完成实时授权校验）；
    - `admin-mcp-route` 独立暴露 `/mcp` 与 `/.well-known/oauth-protected-resource`，不挂载浏览器 OIDC 策略，供 AI Agent 携带 RFC 8707 受众限定令牌直连；
    - `console-app-route`（`console.plateau.localhost`）在同一 `HTTPRoute` 上聚合 `/v1/resourcemanager`（`resourcemanager-service:20030`）、同源 `Exact /userinfo`（`identity-service:20000`）与 `/`（`console-web:20042`），挂载 `console-oidc-policy` 完成租户控制台 OIDC 登录卸载与受众限定令牌透传；
-   - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发；`traffic-policy.yaml` 在 `Gateway` HTTPS 监听器统一挂载超时、本地速率限制与 Envoy 本地 `401`/`429` JSON 响应覆写（`source: Local`）。
-3. **控制器离线安装**：`vendor/` 内置固定版本的 `cert-manager.yaml` 与 `envoy-gateway.yaml`，新集群执行 `just k8s::bootstrap` 无需访问 GitHub 即可完成控制器与 Gateway API CRD 安装。
+   - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发；`traffic-policy.yaml` 按三层治理超时——控制面常规 `https` 监听器挂载 `30s` 默认超时、本地速率限制与 Envoy 本地 `401`/`429` JSON 响应覆写（`source: Local`），控制面流式路由（如 `admin-mcp-route`）通过路由级 `plateau-streaming-traffic-policy` 豁免请求总超时（`0s` + `300s` 空闲回收），租户容器数据面 `run-https`（`*.run.<domain>`，按 `plateau.dev/workload-namespace: "true"` Namespace Selector 自动放行）通过 Knative `HTTPRouteRequestTimeout` 将网关层超时置为 `0s` 并交由 Knative Revision `timeoutSeconds` 管控；
+   - `plateau-internal-gateway` 以 `ClusterIP` 形态承接 Knative `local-gateways`（`cluster-local` 集群内私有服务流量），不占用宿主机 `:80/:443` 端口。
+3. **控制器离线安装**：`vendor/` 内置固定版本的 `cert-manager.yaml`、`envoy-gateway.yaml` 以及 `knative-serving-{crds,core}.yaml`、`knative-net-gateway-api.yaml`，新集群执行 `just k8s::bootstrap` 无需访问 GitHub 即可完成控制器与 CRD 安装。
 
 ## 本地集群快速启动（`overlays/local`）
 

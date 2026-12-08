@@ -1,11 +1,12 @@
 # 平台基础设施适配规范
 
-适用于 `infra/` 下的 OpenFGA、ClickHouse、Kafka、Redis、Meilisearch、S3 对象存储、通用缓存（`cache` / `cache/redis`）、Ent（`driver.go`、`tracing.go`、`crud/`、`mixin/`）与 GORM（`slog.go`、`crud/`），以及 `transport/server/kafka` 消费传输层。
+适用于 `infra/` 下的 Kubernetes 多集群连接池（`k8s/`）、地域只读处理器（`location/`）、OpenFGA、ClickHouse、Kafka、Redis、Meilisearch、S3 对象存储、通用缓存（`cache` / `cache/redis`）、Ent（`driver.go`、`tracing.go`、`crud/`、`mixin/`）与 GORM（`slog.go`、`crud/`），以及 `transport/server/kafka` 消费传输层。
 
 Mail 仅提供平台共享配置 schema，见 [API 注解](../../api/proto/annotations.md)；发送行为由消费应用拥有，不在平台 infra 下扩张运行时职责。ClickHouse 连接适配由 Plateau 维护。
 
 | 主题 | 何时读取 |
 | --- | --- |
+| [Kubernetes 多集群与 Locations](k8s.md) | `plateau.infra.k8s.v1.Cluster` 连接池、Cluster Secret 白名单契约、`pcp-*` 定长工作负载 Namespace 与 `infra/location` 共享只读处理器 |
 | [OpenFGA](openfga.md) | 配置到官方 SDK client 的映射 |
 | [ClickHouse](clickhouse.md) | 可选连接、TLS 与清理责任 |
 | [Kafka](kafka.md) | 可选客户端连接、SASL/TLS 与非泛型批消费 `transport.Server` |
