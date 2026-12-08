@@ -50,6 +50,7 @@ KEEP_LOCAL_TLS_OBJECTS = [
     ('Certificate', 'plateau-local-root-ca'),
     ('Issuer', 'plateau-local-ca-issuer'),
     ('Certificate', 'plateau-wildcard-tls'),
+    ('Certificate', 'plateau-run-wildcard-tls'),
 ]
 
 rendered_objects = []
@@ -57,12 +58,15 @@ for obj in decode_yaml_stream(kustomize('deploy/k8s/overlays/' + overlay)):
     if not obj:
         continue
     kind = obj.get('kind')
-    name = obj.get('metadata', {}).get('name')
+    meta = obj.get('metadata', {})
+    name = meta.get('name')
+    ns = meta.get('namespace')
     if not enable_blog and name in BLOG_DISABLED_K8S_NAMES:
         continue
     keep_pvc = kind == 'PersistentVolumeClaim' and not purge_data
     keep_tls = overlay == 'local' and (kind, name) in KEEP_LOCAL_TLS_OBJECTS
-    if keep_pvc or keep_tls:
+    keep_knative_cm = ns == 'knative-serving' and kind == 'ConfigMap'
+    if keep_pvc or keep_tls or keep_knative_cm:
         obj['metadata'].setdefault('annotations', {})['tilt.dev/down-policy'] = 'keep'
     rendered_objects.append(obj)
 k8s_yaml(encode_yaml_stream(rendered_objects))
@@ -209,8 +213,12 @@ if enable_blog:
 # 资源分组、依赖拓扑与本地运维端口转发
 # ------------------------------------------------------------------------------
 gateway_objects = [
+    'plateau-envoy-proxy:envoyproxy',
     'plateau-envoy:gatewayclass',
     'plateau-gateway:gateway',
+    'plateau-envoy-internal-proxy:envoyproxy',
+    'plateau-envoy-internal:gatewayclass',
+    'plateau-internal-gateway:gateway',
     'http-to-https-redirect:httproute',
     'id-route:httproute',
     'admin-mcp-route:httproute',
@@ -223,7 +231,9 @@ gateway_objects = [
     'console-oidc-policy:securitypolicy',
     'cloud-api-jwt-policy:securitypolicy',
     'plateau-gateway-traffic-policy:backendtrafficpolicy',
+    'plateau-streaming-traffic-policy:backendtrafficpolicy',
     'plateau-wildcard-tls:certificate',
+    'plateau-run-wildcard-tls:certificate',
 ]
 if enable_blog:
     gateway_objects.append('blog-route:httproute')
@@ -232,6 +242,9 @@ if overlay == 'local':
         'plateau-selfsigned-issuer:issuer',
         'plateau-local-root-ca:certificate',
         'plateau-local-ca-issuer:issuer',
+        'config-network:configmap',
+        'config-domain:configmap',
+        'config-gateway:configmap',
     ]
 
 k8s_resource(

@@ -1,0 +1,44 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-network
+  namespace: knative-serving
+  labels:
+    app.kubernetes.io/part-of: plateau
+data:
+  ingress-class: "gateway-api.ingress.networking.knative.dev"
+  domain-template: "{{.Name}}-{{.Namespace}}.{{.Domain}}"
+  tag-template: "{{.Tag}}---{{.Name}}"
+  default-external-scheme: "https"
+  external-domain-tls: "Disabled"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-domain
+  namespace: knative-serving
+  labels:
+    app.kubernetes.io/part-of: plateau
+data:
+  run.plateau.localhost: ""
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-gateway
+  namespace: knative-serving
+  labels:
+    app.kubernetes.io/part-of: plateau
+data:
+  external-gateways: |
+    - class: plateau-envoy
+      gateway: plateau/plateau-gateway
+      service: envoy-gateway-system/envoy-plateau-gateway
+      supported-features:
+        - HTTPRouteRequestTimeout
+  local-gateways: |
+    - class: plateau-envoy-internal
+      gateway: plateau/plateau-internal-gateway
+      service: envoy-gateway-system/envoy-plateau-internal
+      supported-features:
+        - HTTPRouteRequestTimeout

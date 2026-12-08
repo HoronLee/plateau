@@ -1,3 +1,18 @@
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: plateau-envoy-proxy
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        name: envoy-plateau-gateway
+        type: LoadBalancer
+---
 apiVersion: gateway.networking.k8s.io/v1
 kind: GatewayClass
 metadata:
@@ -6,7 +21,15 @@ metadata:
     app.kubernetes.io/part-of: plateau
 spec:
   controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: plateau-envoy-proxy
+    namespace: plateau
 ---
+# 全集群唯一对接外部上游 LB 的南北向公网网关：
+# - http(:80) / https(:443, *.plateau.<domain>) 仅放行同命名空间控制面路由；
+# - run-https(:443, *.run.plateau.<domain>) 挂载独立泛域名证书，按 Namespace Label Selector 自动放行受管租户工作负载 Namespace 中的 HTTPRoute。
 apiVersion: gateway.networking.k8s.io/v1
 kind: Gateway
 metadata:
@@ -26,6 +49,7 @@ spec:
     - name: https
       protocol: HTTPS
       port: 443
+      hostname: "*.plateau.localhost"
       tls:
         mode: Terminate
         certificateRefs:
@@ -35,6 +59,72 @@ spec:
       allowedRoutes:
         namespaces:
           from: Same
+    - name: run-https
+      protocol: HTTPS
+      port: 443
+      hostname: "*.run.plateau.localhost"
+      tls:
+        mode: Terminate
+        certificateRefs:
+          - group: ""
+            kind: Secret
+            name: plateau-run-wildcard-tls
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              plateau.dev/workload-namespace: "true"
+---
+# 纯集群内部 ClusterIP 网关（不接外部上游 LB、不占宿主机 80/443 端口），专供 Knative local-gateways (cluster-local) 东西向流量使用。
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: EnvoyProxy
+metadata:
+  name: plateau-envoy-internal-proxy
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  provider:
+    type: Kubernetes
+    kubernetes:
+      envoyService:
+        name: envoy-plateau-internal
+        type: ClusterIP
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: GatewayClass
+metadata:
+  name: plateau-envoy-internal
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  controllerName: gateway.envoyproxy.io/gatewayclass-controller
+  parametersRef:
+    group: gateway.envoyproxy.io
+    kind: EnvoyProxy
+    name: plateau-envoy-internal-proxy
+    namespace: plateau
+---
+apiVersion: gateway.networking.k8s.io/v1
+kind: Gateway
+metadata:
+  name: plateau-internal-gateway
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  gatewayClassName: plateau-envoy-internal
+  listeners:
+    - name: http
+      protocol: HTTP
+      port: 80
+      allowedRoutes:
+        namespaces:
+          from: Selector
+          selector:
+            matchLabels:
+              plateau.dev/workload-namespace: "true"
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

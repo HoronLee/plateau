@@ -5,6 +5,7 @@ resources:
   - ../../infra
   - ../../apps
   - ../../gateway
+  - ../../knative
   - mailpit.yaml
   - tls.yaml
   - secrets.yaml

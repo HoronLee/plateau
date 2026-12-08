@@ -1,0 +1,33 @@
+# 生产集群由 Knative Operator 托管 Knative Serving 与 net-gateway-api（请将 example.com 替换为实际生产根域名）。
+apiVersion: operator.knative.dev/v1beta1
+kind: KnativeServing
+metadata:
+  name: knative-serving
+  namespace: knative-serving
+spec:
+  version: "1.24.1"
+  ingress:
+    gateway-api:
+      enabled: true
+  config:
+    network:
+      ingress-class: "gateway-api.ingress.networking.knative.dev"
+      domain-template: "{{.Name}}-{{.Namespace}}.{{.Domain}}"
+      tag-template: "{{.Tag}}---{{.Name}}"
+      default-external-scheme: "https"
+      external-domain-tls: "Disabled"
+    domain:
+      run.example.com: ""
+    gateway:
+      external-gateways: |
+        - class: plateau-envoy
+          gateway: plateau/plateau-gateway
+          service: envoy-gateway-system/envoy-plateau-gateway
+          supported-features:
+            - HTTPRouteRequestTimeout
+      local-gateways: |
+        - class: plateau-envoy-internal
+          gateway: plateau/plateau-internal-gateway
+          service: envoy-gateway-system/envoy-plateau-internal
+          supported-features:
+            - HTTPRouteRequestTimeout

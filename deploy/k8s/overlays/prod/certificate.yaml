@@ -14,3 +14,19 @@ spec:
     name: letsencrypt-dns01
     kind: ClusterIssuer
     group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: plateau-run-wildcard-tls
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  secretName: plateau-run-wildcard-tls
+  dnsNames:
+    - "*.run.example.com"
+  issuerRef:
+    name: letsencrypt-dns01
+    kind: ClusterIssuer
+    group: cert-manager.io

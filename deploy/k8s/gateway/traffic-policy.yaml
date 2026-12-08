@@ -1,5 +1,5 @@
-# 全局边缘流量治理策略（挂载于 Gateway HTTPS 监听器）：
-# 1. 默认上游连接与请求超时保护；
+# 控制面全局边缘流量治理策略（仅挂载于 Gateway 控制面 https 监听器，不影响数据面 run-https）：
+# 1. 默认上游连接与请求超时保护（30s）；
 # 2. 按 HTTPRoute 维度的本地令牌桶速率限制兜底；
 # 3. 仅针对 Envoy 本地直接生成的 401/429 纯文本响应（source: Local）覆写为平台标准 Kratos JSON 错误体，绝不覆盖后端服务返回的业务错误。
 apiVersion: gateway.envoyproxy.io/v1alpha1
@@ -47,3 +47,22 @@ spec:
         body:
           type: Inline
           inline: '{"code":429,"reason":"RATE_LIMITED","message":"too many requests"}'
+---
+# 控制面长连接流式路由超时豁免策略（覆盖全局 30s 与 Envoy 默认 15s 请求总超时，供 MCP Streamable HTTP SSE 及后续容器日志 SSE 路由复用）
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: BackendTrafficPolicy
+metadata:
+  name: plateau-streaming-traffic-policy
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: admin-mcp-route
+  timeout:
+    http:
+      requestTimeout: 0s
+      maxStreamDuration: 0s
+      streamIdleTimeout: 300s

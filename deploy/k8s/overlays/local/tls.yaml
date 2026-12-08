@@ -58,3 +58,21 @@ spec:
     name: plateau-local-ca-issuer
     kind: Issuer
     group: cert-manager.io
+---
+apiVersion: cert-manager.io/v1
+kind: Certificate
+metadata:
+  name: plateau-run-wildcard-tls
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  secretName: plateau-run-wildcard-tls
+  duration: 2160h
+  renewBefore: 360h
+  dnsNames:
+    - "*.run.plateau.localhost"
+  issuerRef:
+    name: plateau-local-ca-issuer
+    kind: Issuer
+    group: cert-manager.io

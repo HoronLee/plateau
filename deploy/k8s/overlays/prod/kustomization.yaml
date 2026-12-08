@@ -42,6 +42,18 @@ patches:
   - target:
       group: gateway.networking.k8s.io
       version: v1
+      kind: Gateway
+      name: plateau-gateway
+    patch: |-
+      - op: replace
+        path: /spec/listeners/1/hostname
+        value: "*.example.com"
+      - op: replace
+        path: /spec/listeners/2/hostname
+        value: "*.run.example.com"
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
       kind: HTTPRoute
       name: id-route
     patch: |-
