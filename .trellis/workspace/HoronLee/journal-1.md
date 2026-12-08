@@ -980,3 +980,27 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 34: Console Catppuccin 设计语言重构
+<!-- trellis-session: v=2 fp=ad1163a8d6c5d77d -->
+
+**Date**: 2026-12-08
+**Task**: Console Catppuccin 设计语言重构
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+将 Plateau Cloud Console 设计系统重构为 Catppuccin Latte 亮色与 Mocha 暗色双主题，采用 Catppuccin Blue 主操作色与 Mantle/Base 原生表面层次，消除 globals.css 重复色值并在 Alma 应用内浏览器完成双主题与切换验证
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4b3291d` | feat(console): 重构设计语言为 Catppuccin Latte 与 Mocha 双主题 |
+| `8b28973` | docs(spec): 同步控制台 Catppuccin 双主题与令牌映射规范 |
+
+### Status
+
+[OK] **Completed**

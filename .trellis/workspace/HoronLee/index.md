@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 33
+- **Total Sessions**: 34
 - **Last Active**: 2026-12-08
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~982 | Active |
+| `journal-1.md` | ~1006 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 34 | 2026-12-08 | Console Catppuccin 设计语言重构 | `4b3291d`, `8b28973` | `main` |
 | 33 | 2026-12-08 | 基于 einride/aip 的资源名统一与 OpenFGA 租户状态排除 | `7b38c35a`, `f535b4a3`, `66527b69`, `7699533f` | `main` |
 | 32 | 2026-12-06 | Plateau Cloud Console 初版搭建、全局网关治理与三端界面打磨 | `0b140f7e`, `8169af72`, `2342ea97`, `9aa02511`, `05b8fce3` | `main` |
 | 31 | 2026-12-06 | 项目级机器身份与单一控制面网关对齐 | `957975ce`, `573586ba`, `a73cedbf`, `7c15f42c`, `6f1534e9` | `main` |
