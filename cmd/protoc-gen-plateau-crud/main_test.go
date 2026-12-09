@@ -151,11 +151,11 @@ func TestGenerateRejectsInvalidCRUDContracts(t *testing.T) {
 			want: "requires explicit presence",
 		},
 		{
-			name: "create missing id",
+			name: "create id without required or optional behavior",
 			mutate: func(file *descriptorpb.FileDescriptorProto) {
-				removeField(messageByName(file, "CreateUserRequest"), "user_id")
+				fieldByName(messageByName(file, "CreateUserRequest"), "user_id").Options = nil
 			},
-			want: "request field user_id is required",
+			want: "request field user_id must declare REQUIRED or OPTIONAL",
 		},
 		{
 			name: "delete wrong response",
@@ -234,11 +234,17 @@ func TestGenerateValidatesTopLevelContractsWithoutParent(t *testing.T) {
 	}{
 		{name: "valid top-level Create and List"},
 		{
-			name: "Create still validates resource ID",
+			name: "Create allows omitting resource ID for server-assigned IDs (AIP-133)",
 			mutate: func(file *descriptorpb.FileDescriptorProto) {
 				removeField(messageByName(file, "CreateUserRequest"), "user_id")
 			},
-			want: "request field user_id is required",
+		},
+		{
+			name: "Create still validates resource ID type when present",
+			mutate: func(file *descriptorpb.FileDescriptorProto) {
+				fieldByName(messageByName(file, "CreateUserRequest"), "user_id").Type = descriptorpb.FieldDescriptorProto_TYPE_INT64.Enum()
+			},
+			want: "request field user_id must be a singular string outside oneof",
 		},
 		{
 			name: "List still validates pagination fields",

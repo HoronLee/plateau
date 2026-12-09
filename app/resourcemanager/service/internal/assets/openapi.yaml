@@ -693,7 +693,7 @@ paths:
                   required: true
                   schema:
                     type: string
-                - name: serviceAccountId
+                - name: accountId
                   in: query
                   description: Project-unique readable identifier (2-63 chars, starting with a lowercase ASCII letter).
                   schema:
@@ -1323,7 +1323,7 @@ components:
                 avatarUri:
                     readOnly: true
                     type: string
-                serviceAccountId:
+                accountId:
                     readOnly: true
                     type: string
             description: ProjectMember represents an actor's direct role bindings within a project.

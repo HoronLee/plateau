@@ -389,7 +389,7 @@ func TestMembershipEmailLookupAndDisplayEnrichment(t *testing.T) {
 	if err != nil {
 		t.Fatalf("AddProjectMember(sa) err = %v", err)
 	}
-	if saMember.GetServiceAccountId() != "ci-deployer" || saMember.GetDisplayName() != "CI Deployer" {
+	if saMember.GetAccountId() != "ci-deployer" || saMember.GetDisplayName() != "CI Deployer" {
 		t.Fatalf("saMember display = %+v", saMember)
 	}
 

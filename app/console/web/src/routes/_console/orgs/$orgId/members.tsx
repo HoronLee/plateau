@@ -51,8 +51,9 @@ import {
   formatDateTime,
   formatOrgRole,
   ORGANIZATION_ROLE_OPTIONS,
-  orgResourceName,
 } from "@/lib/resource-names"
+import { OrganizationMemberUpdateFields } from "@plateau/api/plateau/resourcemanager/v1/membership.crud"
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 
 export const Route = createFileRoute("/_console/orgs/$orgId/members")({
   component: OrganizationMembersPage,
@@ -109,7 +110,7 @@ function OrganizationMembersPage() {
       const added =
         await createResourceManagerApi().membershipService.AddOrganizationMember(
           {
-            parent: orgResourceName(orgId),
+            parent: OrganizationName.format({ organization: orgId }),
             email: cleanEmail,
             organizationMember: {
               role: inviteRole,
@@ -145,7 +146,7 @@ function OrganizationMembersPage() {
             name: member.name,
             role: nextRole,
           },
-          updateMask: "role",
+          updateMask: OrganizationMemberUpdateFields.role,
         }
       )
       await queryClient.invalidateQueries({

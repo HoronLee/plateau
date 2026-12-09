@@ -5,16 +5,15 @@ import type {
   ServiceAccount,
 } from "@plateau/api/plateau/resourcemanager/v1"
 
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
+import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
+
 import {
   clearReauthState,
   createResourceManagerApi,
   fetchCurrentUserInfo,
   handleIfUnauthenticated,
 } from "@/api/client"
-import {
-  orgResourceName,
-  projectResourceName,
-} from "@/lib/resource-names"
 
 export const consoleQueryKeys = {
   currentUser: ["currentUser"] as const,
@@ -83,7 +82,7 @@ export function useOrganizationQuery(orgId?: string) {
         return await createResourceManagerApi(
           signal
         ).organizationService.GetOrganization({
-          name: orgResourceName(orgId!),
+          name: OrganizationName.format({ organization: orgId! }),
         })
       } catch (err) {
         handleIfUnauthenticated(err)
@@ -103,7 +102,7 @@ export function useProjectsQuery(orgId?: string, showDeleted = false) {
         const res = await createResourceManagerApi(
           signal
         ).projectService.ListProjects({
-          parent: orgResourceName(orgId!),
+          parent: OrganizationName.format({ organization: orgId! }),
           pageSize: 200,
           showDeleted,
         })
@@ -126,7 +125,7 @@ export function useProjectQuery(projectId?: string) {
         return await createResourceManagerApi(
           signal
         ).projectService.GetProject({
-          name: projectResourceName(projectId!),
+          name: ProjectName.format({ project: projectId! }),
         })
       } catch (err) {
         handleIfUnauthenticated(err)
@@ -146,7 +145,7 @@ export function useOrganizationMembersQuery(orgId?: string) {
         const res = await createResourceManagerApi(
           signal
         ).membershipService.ListOrganizationMembers({
-          parent: orgResourceName(orgId!),
+          parent: OrganizationName.format({ organization: orgId! }),
           pageSize: 200,
         })
         return res.organizationMembers ?? []
@@ -167,7 +166,7 @@ export function useProjectMembersQuery(projectId?: string) {
         const res = await createResourceManagerApi(
           signal
         ).membershipService.ListProjectMembers({
-          parent: projectResourceName(projectId!),
+          parent: ProjectName.format({ project: projectId! }),
           pageSize: 200,
         })
         return res.projectMembers ?? []
@@ -188,7 +187,7 @@ export function useServiceAccountsQuery(projectId?: string) {
         const res = await createResourceManagerApi(
           signal
         ).serviceAccountService.ListServiceAccounts({
-          parent: projectResourceName(projectId!),
+          parent: ProjectName.format({ project: projectId! }),
           pageSize: 200,
         })
         return res.serviceAccounts ?? []
@@ -217,7 +216,7 @@ export function useOrgServiceAccountsQuery(
         activeProjectIds.map(async (pid) => {
           try {
             const res = await api.serviceAccountService.ListServiceAccounts({
-              parent: projectResourceName(pid),
+              parent: ProjectName.format({ project: pid }),
               pageSize: 200,
             })
             return (res.serviceAccounts ?? []).map((sa) => ({

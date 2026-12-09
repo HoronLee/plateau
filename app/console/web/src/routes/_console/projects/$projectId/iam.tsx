@@ -53,12 +53,14 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
+import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
+import { ProjectMemberUpdateFields } from "@plateau/api/plateau/resourcemanager/v1/membership.crud"
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
+import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
 import {
-  extractOrgId,
   formatDateTime,
   formatProjectRole,
   PROJECT_ROLE_OPTIONS,
-  projectResourceName,
 } from "@/lib/resource-names"
 import { cn } from "@/lib/utils"
 
@@ -71,14 +73,16 @@ function ProjectIamPage() {
   const queryClient = useQueryClient()
 
   const projectQuery = useProjectQuery(projectId)
-  const parentOrgId = extractOrgId(projectQuery.data?.parent)
-  const orgQuery = useOrganizationQuery(parentOrgId || undefined)
+  const parentOrgId = projectQuery.data?.parent
+    ? OrganizationName.tryParse(projectQuery.data.parent)?.organization
+    : undefined
+  const orgQuery = useOrganizationQuery(parentOrgId)
   const membersQuery = useProjectMembersQuery(projectId)
 
-  const orgMembersQuery = useOrganizationMembersQuery(parentOrgId || undefined)
-  const orgProjectsQuery = useProjectsQuery(parentOrgId || undefined, false)
+  const orgMembersQuery = useOrganizationMembersQuery(parentOrgId)
+  const orgProjectsQuery = useProjectsQuery(parentOrgId, false)
   const orgServiceAccountsQuery = useOrgServiceAccountsQuery(
-    parentOrgId || undefined,
+    parentOrgId,
     orgProjectsQuery.data
   )
 
@@ -154,7 +158,7 @@ function ProjectIamPage() {
       (m) =>
         (m.displayName ?? "").toLowerCase().includes(q) ||
         (m.email ?? "").toLowerCase().includes(q) ||
-        (m.serviceAccountId ?? "").toLowerCase().includes(q) ||
+        (m.accountId ?? "").toLowerCase().includes(q) ||
         (m.actorId ?? "").toLowerCase().includes(q)
     )
   }, [membersQuery.data, actorFilter, keyword])
@@ -191,7 +195,7 @@ function ProjectIamPage() {
     setGrantError(null)
     try {
       await createResourceManagerApi().membershipService.AddProjectMember({
-        parent: projectResourceName(projectId),
+        parent: ProjectName.format({ project: projectId }),
         projectMember: {
           actorType: grantActorType,
           actorId,
@@ -220,6 +224,15 @@ function ProjectIamPage() {
       setEditError("至少需要保留一个项目角色；如需撤销全部权限请直接移除成员。")
       return
     }
+    const patch = buildUpdatePatch(
+      ProjectMemberUpdateFields,
+      { roles: editingMember.roles ?? [] },
+      { roles: editingRoles }
+    )
+    if (!patch.hasChanges) {
+      setEditingMember(null)
+      return
+    }
     setSavingEdit(true)
     setEditError(null)
     try {
@@ -228,9 +241,9 @@ function ProjectIamPage() {
           name: editingMember.name,
           actorType: editingMember.actorType,
           actorId: editingMember.actorId,
-          roles: editingRoles,
+          ...patch.body,
         },
-        updateMask: "roles",
+        updateMask: patch.updateMask,
       })
       await queryClient.invalidateQueries({
         queryKey: consoleQueryKeys.projectMembers(projectId),
@@ -347,10 +360,10 @@ function ProjectIamPage() {
                   member.actorType === "MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT"
                 const aid = member.actorId ?? ""
                 const title = isSa
-                  ? member.displayName || member.serviceAccountId || aid
+                  ? member.displayName || member.accountId || aid
                   : member.displayName || member.email || aid
                 const subtitle = isSa
-                  ? member.serviceAccountId
+                  ? member.accountId
                     ? `sa_${aid}`
                     : undefined
                   : member.displayName && member.email
@@ -396,8 +409,8 @@ function ProjectIamPage() {
                       <CopyableCode
                         value={aid}
                         displayValue={
-                          isSa && member.serviceAccountId
-                            ? member.serviceAccountId
+                          isSa && member.accountId
+                            ? member.accountId
                             : aid
                         }
                       />
@@ -633,7 +646,7 @@ function ProjectIamPage() {
               调整「
               {editingMember?.displayName ||
                 editingMember?.email ||
-                editingMember?.serviceAccountId ||
+                editingMember?.accountId ||
                 editingMember?.actorId}
               」在当前项目中的角色集合。
             </DialogDescription>
@@ -709,7 +722,7 @@ function ProjectIamPage() {
               确认移除「
               {removingMember?.displayName ||
                 removingMember?.email ||
-                removingMember?.serviceAccountId ||
+                removingMember?.accountId ||
                 removingMember?.actorId}
               」在此项目的直接角色绑定吗？
             </DialogDescription>

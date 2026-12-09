@@ -1851,7 +1851,7 @@ components:
                 avatarUri:
                     readOnly: true
                     type: string
-                serviceAccountId:
+                accountId:
                     readOnly: true
                     type: string
             description: ProjectMember represents an actor's direct role bindings within a project.

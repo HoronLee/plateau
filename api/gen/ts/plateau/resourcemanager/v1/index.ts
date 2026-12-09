@@ -76,6 +76,9 @@ type wellKnownTimestamp = string;
 // ProjectMember represents an actor's direct role bindings within a project.
 export type ProjectMember = {
   //
+  // Behaviors: OUTPUT_ONLY
+  accountId?: string;
+  //
   // Behaviors: REQUIRED, IMMUTABLE
   actorId?: string;
   //
@@ -102,9 +105,6 @@ export type ProjectMember = {
   //
   // Behaviors: REQUIRED
   roles?: ProjectRole[];
-  //
-  // Behaviors: OUTPUT_ONLY
-  serviceAccountId?: string;
   //
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;
@@ -1244,16 +1244,16 @@ export type ServiceAccountKey = {
 };
 
 export type CreateServiceAccountRequest = {
+  // Project-unique readable identifier (2-63 chars, starting with a lowercase ASCII letter).
+  //
+  // Behaviors: REQUIRED
+  accountId?: string;
   //
   // Behaviors: REQUIRED
   parent?: string;
   //
   // Behaviors: REQUIRED
   serviceAccount?: ServiceAccount;
-  // Project-unique readable identifier (2-63 chars, starting with a lowercase ASCII letter).
-  //
-  // Behaviors: REQUIRED
-  serviceAccountId?: string;
 };
 
 export type GetServiceAccountRequest = {
@@ -1425,8 +1425,8 @@ export function createServiceAccountServiceClient(
 ): ServiceAccountService {
   return {
     CreateServiceAccount(request) {
-      if (request.serviceAccountId === undefined || request.serviceAccountId === null || request.serviceAccountId === '') {
-        throw new Error('missing required field request.service_account_id');
+      if (request.accountId === undefined || request.accountId === null || request.accountId === '') {
+        throw new Error('missing required field request.account_id');
       }
       if (request.serviceAccount === undefined || request.serviceAccount === null) {
         throw new Error('missing required field request.service_account');
@@ -1437,9 +1437,9 @@ export function createServiceAccountServiceClient(
       const path = `v1/resourcemanager/${encodeMultiSegmentPath(request.parent)}/serviceAccounts`;
       const body = JSON.stringify(request?.serviceAccount ?? {});
       const queryParams: string[] = [];
-      if (request.serviceAccountId !== undefined && request.serviceAccountId !== null) {
+      if (request.accountId !== undefined && request.accountId !== null) {
         queryParams.push(
-          `serviceAccountId=${encodeURIComponent(request.serviceAccountId.toString())}`,
+          `accountId=${encodeURIComponent(request.accountId.toString())}`,
         );
       }
       let uri = path;

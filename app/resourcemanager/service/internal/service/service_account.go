@@ -49,7 +49,7 @@ func (s *ServiceAccountService) CreateServiceAccount(ctx context.Context, req *r
 	if err != nil {
 		return nil, err
 	}
-	created, err := s.uc.CreateServiceAccount(ctx, actor, projName, req.GetServiceAccountId(), prepared)
+	created, err := s.uc.CreateServiceAccount(ctx, actor, projName, req.GetAccountId(), prepared)
 	if err != nil {
 		return nil, serviceAccountError(ctx, err)
 	}

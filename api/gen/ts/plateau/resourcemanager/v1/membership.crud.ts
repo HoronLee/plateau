@@ -115,7 +115,7 @@ export const ProjectMemberFields = {
   email: "email",
   displayName: "display_name",
   avatarUri: "avatar_uri",
-  serviceAccountId: "service_account_id",
+  accountId: "account_id",
 } as const;
 
 export const ProjectMemberUpdateFields = {

@@ -1,6 +1,8 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useEffect } from "react"
 
+import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
+
 import {
   clearReauthState,
   createResourceManagerApi,
@@ -9,10 +11,7 @@ import {
 import { resolveConsoleError } from "@/api/errors"
 import { useOrganizationsQuery } from "@/api/queries"
 import { Button } from "@/components/ui/button"
-import {
-  projectResourceName,
-  readRecentContext,
-} from "@/lib/resource-names"
+import { readRecentContext } from "@/lib/resource-names"
 
 export const Route = createFileRoute("/_console/")({
   component: ConsoleEntryRedirect,
@@ -37,7 +36,7 @@ function ConsoleEntryRedirect() {
       if (recent.projectId) {
         try {
           const proj = await createResourceManagerApi().projectService.GetProject(
-            { name: projectResourceName(recent.projectId) }
+            { name: ProjectName.format({ project: recent.projectId }) }
           )
           if (!cancelled && proj.state === "PROJECT_STATE_ACTIVE") {
             await navigate({

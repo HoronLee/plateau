@@ -4,6 +4,8 @@ import { Building2, LogOut, UserRound } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
 
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
+
 import {
   createResourceManagerApi,
   GATEWAY_LOGOUT_PATH,
@@ -22,7 +24,6 @@ import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import {
   defaultPersonalOrgName,
-  extractOrgId,
   saveRecentContext,
 } from "@/lib/resource-names"
 import { cn } from "@/lib/utils"
@@ -87,7 +88,10 @@ function OnboardingPage() {
                 displayName: finalName,
               },
             })
-      const orgId = org.organizationId || extractOrgId(org.name)
+      const orgId =
+        org.organizationId ||
+        (org.name ? OrganizationName.tryParse(org.name)?.organization : undefined) ||
+        ""
       saveRecentContext({ orgId, projectId: undefined })
       await queryClient.invalidateQueries({ queryKey: ["organizations"] })
       toast.success(`欢迎进入「${org.displayName ?? finalName}」`)

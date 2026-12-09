@@ -377,10 +377,10 @@ type CreateServiceAccountRequest struct {
 	state  protoimpl.MessageState `protogen:"open.v1"`
 	Parent string                 `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
 	// Project-unique readable identifier (2-63 chars, starting with a lowercase ASCII letter).
-	ServiceAccountId string          `protobuf:"bytes,2,opt,name=service_account_id,json=serviceAccountId,proto3" json:"service_account_id,omitempty"`
-	ServiceAccount   *ServiceAccount `protobuf:"bytes,3,opt,name=service_account,json=serviceAccount,proto3" json:"service_account,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	AccountId      string          `protobuf:"bytes,2,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	ServiceAccount *ServiceAccount `protobuf:"bytes,3,opt,name=service_account,json=serviceAccount,proto3" json:"service_account,omitempty"`
+	unknownFields  protoimpl.UnknownFields
+	sizeCache      protoimpl.SizeCache
 }
 
 func (x *CreateServiceAccountRequest) Reset() {
@@ -420,9 +420,9 @@ func (x *CreateServiceAccountRequest) GetParent() string {
 	return ""
 }
 
-func (x *CreateServiceAccountRequest) GetServiceAccountId() string {
+func (x *CreateServiceAccountRequest) GetAccountId() string {
 	if x != nil {
-		return x.ServiceAccountId
+		return x.AccountId
 	}
 	return ""
 }
@@ -1177,11 +1177,12 @@ const file_plateau_resourcemanager_v1_service_account_proto_rawDesc = "" +
 	"\x0elast_used_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\flastUsedTime\x12A\n" +
 	"\vcreate_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
 	"createTime:\x9b\x01\xeaA\x97\x01\n" +
-	"-resourcemanager.plateau.dev/ServiceAccountKey\x12?projects/{project}/serviceAccounts/{service_account}/keys/{key}*\x12serviceAccountKeys2\x11serviceAccountKey\"\xa7\x02\n" +
+	"-resourcemanager.plateau.dev/ServiceAccountKey\x12?projects/{project}/serviceAccounts/{service_account}/keys/{key}*\x12serviceAccountKeys2\x11serviceAccountKey\"\x95\x02\n" +
 	"\x1bCreateServiceAccountRequest\x12K\n" +
 	"\x06parent\x18\x01 \x01(\tB3\xe2A\x01\x02\xfaA%\n" +
-	"#resourcemanager.plateau.dev/Project\xbaH\x04r\x02\x10\x01R\x06parent\x12Z\n" +
-	"\x12service_account_id\x18\x02 \x01(\tB,\xe2A\x01\x02\xbaH%r#2!^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$R\x10serviceAccountId\x12_\n" +
+	"#resourcemanager.plateau.dev/Project\xbaH\x04r\x02\x10\x01R\x06parent\x12H\n" +
+	"\n" +
+	"account_id\x18\x02 \x01(\tB)\xe2A\x01\x02\xbaH\"r 2\x1e^[a-z][a-z0-9-]{0,61}[a-z0-9]$R\taccountId\x12_\n" +
 	"\x0fservice_account\x18\x03 \x01(\v2*.plateau.resourcemanager.v1.ServiceAccountB\n" +
 	"\xe2A\x01\x02\xbaH\x03\xc8\x01\x01R\x0eserviceAccount\"j\n" +
 	"\x18GetServiceAccountRequest\x12N\n" +
@@ -1258,9 +1259,9 @@ const file_plateau_resourcemanager_v1_service_account_proto_rawDesc = "" +
 	"\x13ServiceAccountState\x12%\n" +
 	"!SERVICE_ACCOUNT_STATE_UNSPECIFIED\x10\x00\x12 \n" +
 	"\x1cSERVICE_ACCOUNT_STATE_ACTIVE\x10\x01\x12\"\n" +
-	"\x1eSERVICE_ACCOUNT_STATE_DISABLED\x10\x022\xc6\x13\n" +
-	"\x15ServiceAccountService\x12\xf9\x01\n" +
-	"\x14CreateServiceAccount\x127.plateau.resourcemanager.v1.CreateServiceAccountRequest\x1a*.plateau.resourcemanager.v1.ServiceAccount\"|\xdaA)parent,service_account,service_account_id\x82\xd3\xe4\x93\x02J:\x0fservice_account\"7/v1/resourcemanager/{parent=projects/*}/serviceAccounts\x12\xc3\x01\n" +
+	"\x1eSERVICE_ACCOUNT_STATE_DISABLED\x10\x022\xbe\x13\n" +
+	"\x15ServiceAccountService\x12\xf1\x01\n" +
+	"\x14CreateServiceAccount\x127.plateau.resourcemanager.v1.CreateServiceAccountRequest\x1a*.plateau.resourcemanager.v1.ServiceAccount\"t\xdaA!parent,service_account,account_id\x82\xd3\xe4\x93\x02J:\x0fservice_account\"7/v1/resourcemanager/{parent=projects/*}/serviceAccounts\x12\xc3\x01\n" +
 	"\x11GetServiceAccount\x124.plateau.resourcemanager.v1.GetServiceAccountRequest\x1a*.plateau.resourcemanager.v1.ServiceAccount\"L\xdaA\x04name\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x029\x127/v1/resourcemanager/{name=projects/*/serviceAccounts/*}\x12\xfb\x01\n" +
 	"\x13ListServiceAccounts\x126.plateau.resourcemanager.v1.ListServiceAccountsRequest\x1a7.plateau.resourcemanager.v1.ListServiceAccountsResponse\"s\xdaA+parent,page_size,page_token,filter,order_by\xa2\xbb\x18\x02\b\x01\x82\xd3\xe4\x93\x029\x127/v1/resourcemanager/{parent=projects/*}/serviceAccounts\x12\xfb\x01\n" +
 	"\x14UpdateServiceAccount\x127.plateau.resourcemanager.v1.UpdateServiceAccountRequest\x1a*.plateau.resourcemanager.v1.ServiceAccount\"~\xdaA\x1bservice_account,update_mask\x82\xd3\xe4\x93\x02Z:\x0fservice_account2G/v1/resourcemanager/{service_account.name=projects/*/serviceAccounts/*}\x12\xd0\x01\n" +

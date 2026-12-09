@@ -14,10 +14,14 @@ import {
 } from "lucide-react"
 import { useMemo, useState, type FormEvent } from "react"
 import { toast } from "sonner"
+import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
 import type {
   ServiceAccount,
   ServiceAccountKey,
 } from "@plateau/api/plateau/resourcemanager/v1"
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
+import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
+import { ServiceAccountUpdateFields } from "@plateau/api/plateau/resourcemanager/v1/service_account.crud"
 
 import {
   createResourceManagerApi,
@@ -77,11 +81,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  extractOrgId,
-  formatDateTime,
-  projectResourceName,
-} from "@/lib/resource-names"
+import { formatDateTime } from "@/lib/resource-names"
 
 export const Route = createFileRoute(
   "/_console/projects/$projectId/service-accounts"
@@ -89,15 +89,17 @@ export const Route = createFileRoute(
   component: ProjectServiceAccountsPage,
 })
 
-const ACCOUNT_ID_REGEX = /^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$/
+const ACCOUNT_ID_REGEX = /^[a-z][a-z0-9-]{0,61}[a-z0-9]$/
 
 function ProjectServiceAccountsPage() {
   const { projectId } = Route.useParams()
   const queryClient = useQueryClient()
 
   const projectQuery = useProjectQuery(projectId)
-  const parentOrgId = extractOrgId(projectQuery.data?.parent)
-  const orgQuery = useOrganizationQuery(parentOrgId || undefined)
+  const parentOrgId = projectQuery.data?.parent
+    ? OrganizationName.tryParse(projectQuery.data.parent)?.organization
+    : undefined
+  const orgQuery = useOrganizationQuery(parentOrgId)
   const saListQuery = useServiceAccountsQuery(projectId)
 
   const isFrozen = orgQuery.data?.state === "ORGANIZATION_STATE_FROZEN"
@@ -166,8 +168,8 @@ function ProjectServiceAccountsPage() {
       const created =
         await createResourceManagerApi().serviceAccountService.CreateServiceAccount(
           {
-            parent: projectResourceName(projectId),
-            serviceAccountId: cleanId,
+            parent: ProjectName.format({ project: projectId }),
+            accountId: cleanId,
             serviceAccount: {
               displayName: displayName.trim() || cleanId,
               description: description.trim() || undefined,
@@ -191,17 +193,32 @@ function ProjectServiceAccountsPage() {
   const handleEditSubmit = async (event: FormEvent) => {
     event.preventDefault()
     if (!editingSa?.name) return
+    const patch = buildUpdatePatch(
+      ServiceAccountUpdateFields,
+      {
+        displayName: editingSa.displayName ?? "",
+        description: editingSa.description ?? "",
+      },
+      {
+        displayName: editDisplayName.trim(),
+        description: editDescription.trim(),
+      },
+      { clearableFields: ["displayName", "description"] }
+    )
+    if (!patch.hasChanges) {
+      setEditingSa(null)
+      return
+    }
     setSavingEdit(true)
     try {
       await createResourceManagerApi().serviceAccountService.UpdateServiceAccount(
         {
           serviceAccount: {
             name: editingSa.name,
-            displayName: editDisplayName.trim(),
-            description: editDescription.trim(),
             etag: editingSa.etag,
+            ...patch.body,
           },
-          updateMask: "display_name,description",
+          updateMask: patch.updateMask,
         }
       )
       await invalidateSaCaches()

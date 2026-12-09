@@ -1,5 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { ArrowRight, KeyRound, Settings, ShieldCheck } from "lucide-react"
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 
 import {
   useOrganizationQuery,
@@ -13,7 +14,7 @@ import {
   StatusIndicator,
 } from "@/components/brand/console-brand-mark"
 import { Button } from "@/components/ui/button"
-import { extractOrgId, formatDateTime } from "@/lib/resource-names"
+import { formatDateTime } from "@/lib/resource-names"
 
 export const Route = createFileRoute("/_console/projects/$projectId/")({
   component: ProjectOverviewPage,
@@ -22,8 +23,10 @@ export const Route = createFileRoute("/_console/projects/$projectId/")({
 function ProjectOverviewPage() {
   const { projectId } = Route.useParams()
   const projectQuery = useProjectQuery(projectId)
-  const parentOrgId = extractOrgId(projectQuery.data?.parent)
-  const orgQuery = useOrganizationQuery(parentOrgId || undefined)
+  const parentOrgId = projectQuery.data?.parent
+    ? OrganizationName.tryParse(projectQuery.data.parent)?.organization
+    : undefined
+  const orgQuery = useOrganizationQuery(parentOrgId)
   const membersQuery = useProjectMembersQuery(projectId)
   const serviceAccountsQuery = useServiceAccountsQuery(projectId)
 

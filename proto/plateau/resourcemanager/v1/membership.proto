@@ -209,7 +209,7 @@ message ProjectMember {
   string email = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   string display_name = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
   string avatar_uri = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string service_account_id = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string account_id = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ListOrganizationMembersRequest lists direct members of an organization.

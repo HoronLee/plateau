@@ -3,6 +3,11 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { RotateCcw } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
+import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
+import {
+  OrganizationName,
+  OrganizationUpdateFields,
+} from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 
 import { createResourceManagerApi } from "@/api/client"
 import { resolveConsoleError } from "@/api/errors"
@@ -36,11 +41,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  extractOrgId,
-  formatDateTime,
-  orgResourceName,
-} from "@/lib/resource-names"
+import { formatDateTime } from "@/lib/resource-names"
 
 export const Route = createFileRoute("/_console/orgs/$orgId/settings")({
   component: OrganizationSettingsPage,
@@ -85,16 +86,31 @@ function OrganizationSettingsPage() {
       toast.error("组织名称不能为空。")
       return
     }
+    const patch = buildUpdatePatch(
+      OrganizationUpdateFields,
+      {
+        displayName: org.displayName ?? "",
+        description: org.description ?? "",
+      },
+      {
+        displayName: cleanName,
+        description: description.trim(),
+      },
+      { clearableFields: ["description"] }
+    )
+    if (!patch.hasChanges) {
+      toast.info("没有需要保存的更改")
+      return
+    }
     setSaving(true)
     try {
       await createResourceManagerApi().organizationService.UpdateOrganization({
         organization: {
           name: org.name,
-          displayName: cleanName,
-          description: description.trim(),
           etag: org.etag,
+          ...patch.body,
         },
-        updateMask: "display_name,description",
+        updateMask: patch.updateMask,
       })
       await Promise.all([
         queryClient.invalidateQueries({
@@ -135,12 +151,16 @@ function OrganizationSettingsPage() {
       const restored =
         await createResourceManagerApi().organizationService.UndeleteOrganization(
           {
-            name: orgResourceName(targetOrgId),
+            name: OrganizationName.format({ organization: targetOrgId }),
             etag,
           }
         )
       await queryClient.invalidateQueries({ queryKey: ["organizations"] })
-      const nextId = restored.organizationId || extractOrgId(restored.name)
+      const nextId =
+        restored.organizationId ||
+        (restored.name
+          ? OrganizationName.tryParse(restored.name)?.organization
+          : undefined)
       toast.success(`已恢复组织「${restored.displayName ?? targetOrgId}」`)
       if (nextId) {
         await navigate({

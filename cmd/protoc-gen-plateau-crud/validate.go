@@ -131,15 +131,13 @@ func validateStandardMethod(action string, method *protogen.Method, resource *re
 			return false, err
 		}
 		idFieldName := resourceField + "_id"
-		idField := method.Input.Desc.Fields().ByName(protoreflect.Name(idFieldName))
-		if idField == nil {
-			return false, fmt.Errorf("crud: method %s request field %s is required", methodName, idFieldName)
-		}
-		if idField.Kind() != protoreflect.StringKind || idField.IsList() || idField.IsMap() || idField.ContainingOneof() != nil {
-			return false, fmt.Errorf("crud: method %s request field %s must be a singular string outside oneof", methodName, idFieldName)
-		}
-		if !hasExactlyOneBehavior(idField, annotations.FieldBehavior_REQUIRED, annotations.FieldBehavior_OPTIONAL) {
-			return false, fmt.Errorf("crud: method %s request field %s must declare REQUIRED or OPTIONAL", methodName, idFieldName)
+		if idField := method.Input.Desc.Fields().ByName(protoreflect.Name(idFieldName)); idField != nil {
+			if idField.Kind() != protoreflect.StringKind || idField.IsList() || idField.IsMap() || idField.ContainingOneof() != nil {
+				return false, fmt.Errorf("crud: method %s request field %s must be a singular string outside oneof", methodName, idFieldName)
+			}
+			if !hasExactlyOneBehavior(idField, annotations.FieldBehavior_REQUIRED, annotations.FieldBehavior_OPTIONAL) {
+				return false, fmt.Errorf("crud: method %s request field %s must declare REQUIRED or OPTIONAL", methodName, idFieldName)
+			}
 		}
 		for _, pattern := range resource.patterns {
 			lastVariable := pattern.segments[len(pattern.segments)-1].variable

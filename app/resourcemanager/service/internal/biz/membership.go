@@ -516,7 +516,7 @@ func (uc *MembershipUsecase) enrichProjectMembers(ctx context.Context, items []*
 			}
 		case resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT:
 			if sa, ok := saByID[m.GetActorId()]; ok {
-				m.ServiceAccountId = sa.GetAccountId()
+				m.AccountId = sa.GetAccountId()
 				m.DisplayName = strings.TrimSpace(sa.GetDisplayName())
 			}
 		}

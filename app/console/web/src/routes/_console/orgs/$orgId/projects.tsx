@@ -3,6 +3,7 @@ import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { FolderPlus, RotateCcw, Search } from "lucide-react"
 import { useMemo, useState } from "react"
 import { toast } from "sonner"
+import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
 
 import { createResourceManagerApi } from "@/api/client"
 import { resolveConsoleError } from "@/api/errors"
@@ -28,7 +29,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { formatDateTime, projectResourceName } from "@/lib/resource-names"
+import { formatDateTime } from "@/lib/resource-names"
 
 export const Route = createFileRoute("/_console/orgs/$orgId/projects")({
   component: OrganizationProjectsPage,
@@ -71,7 +72,7 @@ function OrganizationProjectsPage() {
     try {
       const restored =
         await createResourceManagerApi().projectService.UndeleteProject({
-          name: projectResourceName(projectId),
+          name: ProjectName.format({ project: projectId }),
           etag,
         })
       await Promise.all([

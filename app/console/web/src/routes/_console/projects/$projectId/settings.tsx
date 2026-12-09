@@ -2,6 +2,9 @@ import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
+import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
+import { ProjectUpdateFields } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
 
 import { createResourceManagerApi } from "@/api/client"
 import { resolveConsoleError } from "@/api/errors"
@@ -27,7 +30,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import { extractOrgId } from "@/lib/resource-names"
 
 export const Route = createFileRoute("/_console/projects/$projectId/settings")({
   component: ProjectSettingsPage,
@@ -40,8 +42,10 @@ function ProjectSettingsPage() {
 
   const projectQuery = useProjectQuery(projectId)
   const project = projectQuery.data
-  const parentOrgId = extractOrgId(project?.parent)
-  const orgQuery = useOrganizationQuery(parentOrgId || undefined)
+  const parentOrgId = project?.parent
+    ? OrganizationName.tryParse(project.parent)?.organization
+    : undefined
+  const orgQuery = useOrganizationQuery(parentOrgId)
 
   const isFrozen = orgQuery.data?.state === "ORGANIZATION_STATE_FROZEN"
 
@@ -67,16 +71,31 @@ function ProjectSettingsPage() {
       toast.error("项目名称不能为空。")
       return
     }
+    const patch = buildUpdatePatch(
+      ProjectUpdateFields,
+      {
+        displayName: project.displayName ?? "",
+        description: project.description ?? "",
+      },
+      {
+        displayName: cleanName,
+        description: description.trim(),
+      },
+      { clearableFields: ["description"] }
+    )
+    if (!patch.hasChanges) {
+      toast.info("没有需要保存的更改")
+      return
+    }
     setSaving(true)
     try {
       await createResourceManagerApi().projectService.UpdateProject({
         project: {
           name: project.name,
-          displayName: cleanName,
-          description: description.trim(),
           etag: project.etag,
+          ...patch.body,
         },
-        updateMask: "display_name,description",
+        updateMask: patch.updateMask,
       })
       await Promise.all([
         queryClient.invalidateQueries({

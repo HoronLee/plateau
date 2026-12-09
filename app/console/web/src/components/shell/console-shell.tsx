@@ -14,6 +14,7 @@ import {
   Search,
 } from "lucide-react"
 import { useEffect, useState, type ReactNode } from "react"
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 
 import {
   GATEWAY_LOGOUT_PATH,
@@ -56,10 +57,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/components/ui/tooltip"
-import {
-  extractOrgId,
-  saveRecentContext,
-} from "@/lib/resource-names"
+import { saveRecentContext } from "@/lib/resource-names"
 import { cn } from "@/lib/utils"
 import {
   getModulesForScope,
@@ -108,9 +106,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   const orgsQuery = useOrganizationsQuery(false)
   const activeProjectQuery = useProjectQuery(routeProjectId)
 
+  const parentResource = activeProjectQuery.data?.parent
   const resolvedOrgId =
     routeOrgId ||
-    extractOrgId(activeProjectQuery.data?.parent) ||
+    (parentResource
+      ? OrganizationName.tryParse(parentResource)?.organization
+      : undefined) ||
     orgsQuery.data?.[0]?.organizationId
 
   const activeOrgQuery = useOrganizationQuery(resolvedOrgId)

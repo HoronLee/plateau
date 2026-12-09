@@ -2,6 +2,7 @@ package biz_test
 
 import (
 	"errors"
+	"strings"
 	"testing"
 
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
@@ -76,5 +77,60 @@ func TestServiceAccountCompensationRollbacks(t *testing.T) {
 	}
 	if len(saRepo.hardDeletedIDs) != 1 || len(saRepo.accounts) != 0 {
 		t.Fatalf("service account not rolled back: deleted=%v remaining=%d", saRepo.hardDeletedIDs, len(saRepo.accounts))
+	}
+}
+
+func TestServiceAccountAccountIDValidation(t *testing.T) {
+	ctx := t.Context()
+	authorizer := newAllowAllAuthorizer(t)
+	alice := security.Actor{Type: security.ActorTypeHuman, ID: "alice"}
+	saPlan := corecrud.MustBuildResourcePlan[*resourcemanagerv1.ServiceAccount](resourcemanagerv1.ServiceAccountCRUDDescriptor())
+
+	orgRepo := newFakeOrgRepo()
+	orgRepo.orgs["org-1"] = &resourcemanagerv1.Organization{
+		Name:           resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		OrganizationId: "org-1",
+		Kind:           resourcemanagerv1.OrganizationKind_ORGANIZATION_KIND_TEAM,
+		State:          resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE,
+	}
+	projRepo := newFakeProjectRepo()
+	projRepo.projects["proj-1"] = &resourcemanagerv1.Project{
+		Name:      resourcemanagerv1.NewProjectName("proj-1").MustFormat(),
+		ProjectId: "proj-1",
+		Parent:    resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		State:     resourcemanagerv1.ProjectState_PROJECT_STATE_ACTIVE,
+	}
+	saRepo := newFakeServiceAccountRepo()
+	idRepo := newFakeIdentityOAuthRepo()
+	uc, err := biz.NewServiceAccountUsecase(
+		saRepo, projRepo, orgRepo, idRepo, &failingAuthzRepo{}, authorizer,
+		&jwtconfpb.JwtAuthnConfig{Audience: "https://api.plateau.test"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	for _, badID := range []string{"", "a", "1ab", "ab-", "A1", "a" + strings.Repeat("b", 63)} {
+		prepared, prepErr := saPlan.PrepareCreate(&resourcemanagerv1.ServiceAccount{})
+		if prepErr != nil {
+			t.Fatal(prepErr)
+		}
+		if _, err := uc.CreateServiceAccount(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), badID, prepared); !errors.Is(err, biz.ErrInvalidArgument) {
+			t.Fatalf("CreateServiceAccount(%q) err = %v, want ErrInvalidArgument", badID, err)
+		}
+	}
+
+	for _, validID := range []string{"ab", "a1", "ci-bot", "a" + strings.Repeat("b", 62)} {
+		prepared, prepErr := saPlan.PrepareCreate(&resourcemanagerv1.ServiceAccount{})
+		if prepErr != nil {
+			t.Fatal(prepErr)
+		}
+		created, err := uc.CreateServiceAccount(ctx, alice, resourcemanagerv1.NewProjectName("proj-1"), validID, prepared)
+		if err != nil {
+			t.Fatalf("CreateServiceAccount(%q) unexpected err = %v", validID, err)
+		}
+		if created.GetAccountId() != validID || created.GetServiceAccountId() == "" || created.GetServiceAccountId() == validID {
+			t.Fatalf("CreateServiceAccount(%q) = %+v", validID, created)
+		}
 	}
 }

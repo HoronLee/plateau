@@ -303,7 +303,7 @@ func (m *ProjectMember) validate(all bool) error {
 
 	// no validation rules for AvatarUri
 
-	// no validation rules for ServiceAccountId
+	// no validation rules for AccountId
 
 	if m.ActorType != nil {
 		// no validation rules for ActorType

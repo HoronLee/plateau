@@ -10,33 +10,6 @@ export interface RecentConsoleContext {
   projectId?: string
 }
 
-export function orgResourceName(orgId: string): string {
-  return `organizations/${orgId}`
-}
-
-export function extractOrgId(resourceName?: string | null): string {
-  if (!resourceName) return ""
-  const match = /^organizations\/([^/]+)$/.exec(resourceName.trim())
-  return match ? match[1] : ""
-}
-
-export function projectResourceName(projectId: string): string {
-  return `projects/${projectId}`
-}
-
-export function extractProjectId(resourceName?: string | null): string {
-  if (!resourceName) return ""
-  const match = /^projects\/([^/]+)$/.exec(resourceName.trim())
-  return match ? match[1] : ""
-}
-
-export function serviceAccountResourceName(
-  projectId: string,
-  serviceAccountId: string
-): string {
-  return `projects/${projectId}/serviceAccounts/${serviceAccountId}`
-}
-
 export function normalizeSafeAvatarUrl(raw?: string | null): string | null {
   if (!raw) return null
   const trimmed = raw.trim()

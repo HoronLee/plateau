@@ -1510,6 +1510,9 @@ export type ListProjectMembersResponse = {
 // ProjectMember represents an actor's direct role bindings within a project.
 export type plateauresourcemanagerv1_ProjectMember = {
   //
+  // Behaviors: OUTPUT_ONLY
+  accountId?: string;
+  //
   // Behaviors: REQUIRED, IMMUTABLE
   actorId?: string;
   //
@@ -1536,9 +1539,6 @@ export type plateauresourcemanagerv1_ProjectMember = {
   //
   // Behaviors: REQUIRED
   roles?: plateauresourcemanagerv1_ProjectRole[];
-  //
-  // Behaviors: OUTPUT_ONLY
-  serviceAccountId?: string;
   //
   // Behaviors: OUTPUT_ONLY
   updateTime?: wellKnownTimestamp;

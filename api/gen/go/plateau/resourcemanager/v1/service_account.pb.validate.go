@@ -436,7 +436,7 @@ func (m *CreateServiceAccountRequest) validate(all bool) error {
 
 	// no validation rules for Parent
 
-	// no validation rules for ServiceAccountId
+	// no validation rules for AccountId
 
 	if all {
 		switch v := interface{}(m.GetServiceAccount()).(type) {

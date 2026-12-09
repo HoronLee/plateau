@@ -1041,7 +1041,7 @@ func (h *rmTestHarness) createServiceAccount(token, projName, accountID, display
 	out := new(resourcemanagerv1.ServiceAccount)
 	h.mustHTTPProto(
 		http.MethodPost,
-		"/v1/resourcemanager/"+projName+"/serviceAccounts?serviceAccountId="+url.QueryEscape(accountID),
+		"/v1/resourcemanager/"+projName+"/serviceAccounts?accountId="+url.QueryEscape(accountID),
 		token,
 		payload,
 		out,
@@ -1396,7 +1396,7 @@ func TestFreezeUnfreezeHTTPAndGRPCAndOperatorBoundaries(t *testing.T) {
 	}, http.StatusConflict, memFrozenReason)
 	h.expectHTTPError(http.MethodDelete, "/v1/resourcemanager/"+proj.GetName()+"/members/human-bob", aliceTok, nil, http.StatusConflict, memFrozenReason)
 
-	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+proj.GetName()+"/serviceAccounts?serviceAccountId=blocked-sa", aliceTok, &resourcemanagerv1.ServiceAccount{}, http.StatusConflict, saFrozenReason)
+	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+proj.GetName()+"/serviceAccounts?accountId=blocked-sa", aliceTok, &resourcemanagerv1.ServiceAccount{}, http.StatusConflict, saFrozenReason)
 	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+sa.GetName()+":disable", aliceTok, map[string]any{}, http.StatusConflict, saFrozenReason)
 	h.expectHTTPError(http.MethodPost, "/v1/resourcemanager/"+sa.GetName()+"/keys", aliceTok, &resourcemanagerv1.IssueServiceAccountKeyRequest{DisplayName: "blocked"}, http.StatusConflict, saFrozenReason)
 
@@ -1821,15 +1821,21 @@ func TestServiceAccountAndKeyLifecycleAndQuota(t *testing.T) {
 	proj1 := h.createProject(aliceTok, org.GetName(), "app-one", "App One", "")
 	proj2 := h.createProject(aliceTok, org.GetName(), "app-two", "App Two", "")
 
-	// Invalid account_id syntax rejected with 400 VALIDATOR.
-	h.expectHTTPError(
-		http.MethodPost,
-		"/v1/resourcemanager/"+proj1.GetName()+"/serviceAccounts?serviceAccountId=1bad-id",
-		aliceTok,
-		&resourcemanagerv1.ServiceAccount{},
-		http.StatusBadRequest,
-		"VALIDATOR",
-	)
+	// Invalid account_id syntax (non-letter prefix or single-character "a") rejected with 400 VALIDATOR.
+	for _, badAccountID := range []string{"1bad-id", "a", "ab-"} {
+		h.expectHTTPError(
+			http.MethodPost,
+			"/v1/resourcemanager/"+proj1.GetName()+"/serviceAccounts?accountId="+badAccountID,
+			aliceTok,
+			&resourcemanagerv1.ServiceAccount{},
+			http.StatusBadRequest,
+			"VALIDATOR",
+		)
+	}
+	minLenSA := h.createServiceAccount(aliceTok, proj2.GetName(), "ab", "Min Len Bot", "")
+	if minLenSA.GetAccountId() != "ab" {
+		t.Fatalf("expected 2-char account_id 'ab' to succeed, got %+v", minLenSA)
+	}
 
 	sa := h.createServiceAccount(aliceTok, proj1.GetName(), "ci-deployer", "CI Deployer", "GitHub Actions bot")
 	if sa.GetAccountId() != "ci-deployer" ||
@@ -1854,7 +1860,7 @@ func TestServiceAccountAndKeyLifecycleAndQuota(t *testing.T) {
 	// Duplicate account_id in same project fails with ALREADY_EXISTS; identical account_id in proj2 succeeds.
 	h.expectHTTPError(
 		http.MethodPost,
-		"/v1/resourcemanager/"+proj1.GetName()+"/serviceAccounts?serviceAccountId=ci-deployer",
+		"/v1/resourcemanager/"+proj1.GetName()+"/serviceAccounts?accountId=ci-deployer",
 		aliceTok,
 		&resourcemanagerv1.ServiceAccount{},
 		http.StatusConflict,
@@ -2088,7 +2094,9 @@ func TestServiceAccountMultiRoleBindingsCrossOrgIsolationAndProjectCascade(t *te
 		nil,
 		onlySAMembers,
 	)
-	if len(onlySAMembers.GetProjectMembers()) != 1 || onlySAMembers.GetProjectMembers()[0].GetActorId() != saActive.GetServiceAccountId() {
+	if len(onlySAMembers.GetProjectMembers()) != 1 ||
+		onlySAMembers.GetProjectMembers()[0].GetActorId() != saActive.GetServiceAccountId() ||
+		onlySAMembers.GetProjectMembers()[0].GetAccountId() != saActive.GetAccountId() {
 		t.Fatalf("filter actor_type = SERVICE_ACCOUNT got %+v", onlySAMembers.GetProjectMembers())
 	}
 

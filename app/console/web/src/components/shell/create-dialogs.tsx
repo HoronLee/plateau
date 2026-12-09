@@ -1,6 +1,8 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { useState, type FormEvent } from "react"
 import { toast } from "sonner"
+import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
+import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
 
 import { createResourceManagerApi } from "@/api/client"
 import { resolveConsoleError } from "@/api/errors"
@@ -17,11 +19,6 @@ import {
 import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Textarea } from "@/components/ui/textarea"
-import {
-  extractOrgId,
-  extractProjectId,
-  orgResourceName,
-} from "@/lib/resource-names"
 
 export function CreateOrganizationDialog({
   open,
@@ -67,7 +64,12 @@ export function CreateOrganizationDialog({
           },
         })
       await queryClient.invalidateQueries({ queryKey: ["organizations"] })
-      const newOrgId = created.organizationId || extractOrgId(created.name)
+      const newOrgId =
+        created.organizationId ||
+        (created.name
+          ? OrganizationName.tryParse(created.name)?.organization
+          : undefined) ||
+        ""
       toast.success(`已创建组织「${created.displayName ?? cleanName}」`)
       resetForm()
       onOpenChange(false)
@@ -197,7 +199,7 @@ export function CreateProjectDialog({
     try {
       const created =
         await createResourceManagerApi().projectService.CreateProject({
-          parent: orgResourceName(orgId),
+          parent: OrganizationName.format({ organization: orgId }),
           projectId: cleanId || undefined,
           project: {
             displayName: cleanName,
@@ -208,7 +210,12 @@ export function CreateProjectDialog({
       await queryClient.invalidateQueries({
         queryKey: consoleQueryKeys.projects(orgId, false),
       })
-      const newProjectId = created.projectId || extractProjectId(created.name)
+      const newProjectId =
+        created.projectId ||
+        (created.name
+          ? ProjectName.tryParse(created.name)?.project
+          : undefined) ||
+        ""
       toast.success(`已创建项目「${created.displayName ?? cleanName}」`)
       resetForm()
       onOpenChange(false)

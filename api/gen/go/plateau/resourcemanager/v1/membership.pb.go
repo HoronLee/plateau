@@ -380,20 +380,20 @@ func (x *OrganizationMember) GetAvatarUri() string {
 
 // ProjectMember represents an actor's direct role bindings within a project.
 type ProjectMember struct {
-	state            protoimpl.MessageState `protogen:"open.v1"`
-	Name             string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	Project          string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
-	ActorType        *MemberActorType       `protobuf:"varint,3,opt,name=actor_type,json=actorType,proto3,enum=plateau.resourcemanager.v1.MemberActorType,oneof" json:"actor_type,omitempty"`
-	ActorId          *string                `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3,oneof" json:"actor_id,omitempty"`
-	Roles            []ProjectRole          `protobuf:"varint,5,rep,packed,name=roles,proto3,enum=plateau.resourcemanager.v1.ProjectRole" json:"roles,omitempty"`
-	CreateTime       *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	UpdateTime       *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
-	Email            string                 `protobuf:"bytes,8,opt,name=email,proto3" json:"email,omitempty"`
-	DisplayName      string                 `protobuf:"bytes,9,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
-	AvatarUri        string                 `protobuf:"bytes,10,opt,name=avatar_uri,json=avatarUri,proto3" json:"avatar_uri,omitempty"`
-	ServiceAccountId string                 `protobuf:"bytes,11,opt,name=service_account_id,json=serviceAccountId,proto3" json:"service_account_id,omitempty"`
-	unknownFields    protoimpl.UnknownFields
-	sizeCache        protoimpl.SizeCache
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	Project       string                 `protobuf:"bytes,2,opt,name=project,proto3" json:"project,omitempty"`
+	ActorType     *MemberActorType       `protobuf:"varint,3,opt,name=actor_type,json=actorType,proto3,enum=plateau.resourcemanager.v1.MemberActorType,oneof" json:"actor_type,omitempty"`
+	ActorId       *string                `protobuf:"bytes,4,opt,name=actor_id,json=actorId,proto3,oneof" json:"actor_id,omitempty"`
+	Roles         []ProjectRole          `protobuf:"varint,5,rep,packed,name=roles,proto3,enum=plateau.resourcemanager.v1.ProjectRole" json:"roles,omitempty"`
+	CreateTime    *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
+	UpdateTime    *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
+	Email         string                 `protobuf:"bytes,8,opt,name=email,proto3" json:"email,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,9,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	AvatarUri     string                 `protobuf:"bytes,10,opt,name=avatar_uri,json=avatarUri,proto3" json:"avatar_uri,omitempty"`
+	AccountId     string                 `protobuf:"bytes,11,opt,name=account_id,json=accountId,proto3" json:"account_id,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ProjectMember) Reset() {
@@ -496,9 +496,9 @@ func (x *ProjectMember) GetAvatarUri() string {
 	return ""
 }
 
-func (x *ProjectMember) GetServiceAccountId() string {
+func (x *ProjectMember) GetAccountId() string {
 	if x != nil {
-		return x.ServiceAccountId
+		return x.AccountId
 	}
 	return ""
 }
@@ -1128,7 +1128,7 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	".resourcemanager.plateau.dev/OrganizationMember\x12+organizations/{organization}/members/{user}*\x13organizationMembers2\x12organizationMemberB\n" +
 	"\n" +
 	"\b_user_idB\a\n" +
-	"\x05_role\"\x8d\x06\n" +
+	"\x05_role\"\xfe\x05\n" +
 	"\rProjectMember\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12F\n" +
 	"\aproject\x18\x02 \x01(\tB,\xe2A\x01\x03\xfaA%\n" +
@@ -1145,8 +1145,9 @@ const file_plateau_resourcemanager_v1_membership_proto_rawDesc = "" +
 	"\fdisplay_name\x18\t \x01(\tB\x04\xe2A\x01\x03R\vdisplayName\x12#\n" +
 	"\n" +
 	"avatar_uri\x18\n" +
-	" \x01(\tB\x04\xe2A\x01\x03R\tavatarUri\x122\n" +
-	"\x12service_account_id\x18\v \x01(\tB\x04\xe2A\x01\x03R\x10serviceAccountId:r\xeaAo\n" +
+	" \x01(\tB\x04\xe2A\x01\x03R\tavatarUri\x12#\n" +
+	"\n" +
+	"account_id\x18\v \x01(\tB\x04\xe2A\x01\x03R\taccountId:r\xeaAo\n" +
 	")resourcemanager.plateau.dev/ProjectMember\x12#projects/{project}/members/{member}*\x0eprojectMembers2\rprojectMemberB\r\n" +
 	"\v_actor_typeB\v\n" +
 	"\t_actor_id\"\xae\x02\n" +

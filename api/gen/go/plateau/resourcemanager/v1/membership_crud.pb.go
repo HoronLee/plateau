@@ -217,29 +217,29 @@ func resolveProjectMemberFieldPath(path string) protoreflect.FieldDescriptor {
 
 // ProjectMemberFields contains every supported resource field path.
 var ProjectMemberFields = struct {
-	Name             ProjectMemberFieldPath
-	Project          ProjectMemberFieldPath
-	ActorType        ProjectMemberFieldPath
-	ActorId          ProjectMemberFieldPath
-	Roles            ProjectMemberFieldPath
-	CreateTime       ProjectMemberFieldPath
-	UpdateTime       ProjectMemberFieldPath
-	Email            ProjectMemberFieldPath
-	DisplayName      ProjectMemberFieldPath
-	AvatarUri        ProjectMemberFieldPath
-	ServiceAccountId ProjectMemberFieldPath
+	Name        ProjectMemberFieldPath
+	Project     ProjectMemberFieldPath
+	ActorType   ProjectMemberFieldPath
+	ActorId     ProjectMemberFieldPath
+	Roles       ProjectMemberFieldPath
+	CreateTime  ProjectMemberFieldPath
+	UpdateTime  ProjectMemberFieldPath
+	Email       ProjectMemberFieldPath
+	DisplayName ProjectMemberFieldPath
+	AvatarUri   ProjectMemberFieldPath
+	AccountId   ProjectMemberFieldPath
 }{
-	Name:             ProjectMemberFieldPath{path: "name"},
-	Project:          ProjectMemberFieldPath{path: "project"},
-	ActorType:        ProjectMemberFieldPath{path: "actor_type"},
-	ActorId:          ProjectMemberFieldPath{path: "actor_id"},
-	Roles:            ProjectMemberFieldPath{path: "roles"},
-	CreateTime:       ProjectMemberFieldPath{path: "create_time"},
-	UpdateTime:       ProjectMemberFieldPath{path: "update_time"},
-	Email:            ProjectMemberFieldPath{path: "email"},
-	DisplayName:      ProjectMemberFieldPath{path: "display_name"},
-	AvatarUri:        ProjectMemberFieldPath{path: "avatar_uri"},
-	ServiceAccountId: ProjectMemberFieldPath{path: "service_account_id"},
+	Name:        ProjectMemberFieldPath{path: "name"},
+	Project:     ProjectMemberFieldPath{path: "project"},
+	ActorType:   ProjectMemberFieldPath{path: "actor_type"},
+	ActorId:     ProjectMemberFieldPath{path: "actor_id"},
+	Roles:       ProjectMemberFieldPath{path: "roles"},
+	CreateTime:  ProjectMemberFieldPath{path: "create_time"},
+	UpdateTime:  ProjectMemberFieldPath{path: "update_time"},
+	Email:       ProjectMemberFieldPath{path: "email"},
+	DisplayName: ProjectMemberFieldPath{path: "display_name"},
+	AvatarUri:   ProjectMemberFieldPath{path: "avatar_uri"},
+	AccountId:   ProjectMemberFieldPath{path: "account_id"},
 }
 
 // ProjectMemberUpdateFields contains every mutable client-writable resource field path.

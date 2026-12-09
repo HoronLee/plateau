@@ -27,7 +27,7 @@ const (
 	oauthGrantClientCredentials       = "client_credentials"
 )
 
-var serviceAccountAccountIDRe = regexp.MustCompile(`^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$`)
+var serviceAccountAccountIDRe = regexp.MustCompile(`^[a-z][a-z0-9-]{0,61}[a-z0-9]$`)
 
 // ServiceAccountRepo defines persistence operations for project-scoped service accounts.
 type ServiceAccountRepo interface {
@@ -98,7 +98,7 @@ func (uc *ServiceAccountUsecase) CreateServiceAccount(
 	}
 	accountID = strings.TrimSpace(accountID)
 	if !serviceAccountAccountIDRe.MatchString(accountID) {
-		return nil, fmt.Errorf("%w: service_account_id %q must match ^[a-z]([a-z0-9-]{0,61}[a-z0-9])?$", ErrInvalidArgument, accountID)
+		return nil, fmt.Errorf("%w: account_id %q must match ^[a-z][a-z0-9-]{0,61}[a-z0-9]$", ErrInvalidArgument, accountID)
 	}
 	res := prepared.Resource()
 	displayName, err := normalizeOptionalText(res.DisplayName, maxServiceAccountDisplayNameRunes, "display_name")
