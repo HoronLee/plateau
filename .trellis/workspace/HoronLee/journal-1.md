@@ -1029,3 +1029,28 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 36: 平台共享分布式任务队列与零 Any 强类型 LRO 底座交付
+<!-- trellis-session: v=2 fp=d9e61789545513c8 -->
+
+**Date**: 2026-12-09
+**Task**: 平台共享分布式任务队列与零 Any 强类型 LRO 底座交付
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+交付基于 hibiken/asynq 的第一层分布式任务队列（infra/asynq、transport/server/asynq）与第二层零 google.protobuf.Any 强类型 LRO 底座（proto/plateau/lro/v1、17 列 infra/lro/ent OperationMixin、infra/lro Manager/Handler 及 @horonlee/plateau-utils/lro），同步更新 protoc-gen-plateau-crud 异步返回常量与完整请求生命周期校验，完成全仓无 CGO 编译、竞态单测、Web 校验与规范沉淀。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `1d1228d9` | feat(lro,codegen): 定义零 Any 强类型 LRO 契约并支持异步标准 CRUD 校验 |
+| `b4fd658f` | feat(infra,transport,web): 实现 Asynq 任务队列传输层、强类型 LRO 运行时与前端辅助 |
+| `7d617fc8` | docs(spec): 沉淀 Asynq 队列与强类型 LRO 架构规范 |
+
+### Status
+
+[OK] **Completed**
