@@ -1,0 +1,14 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层数据流与代码复用思考指南总入口"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "实现前检查既有模块复用与消除重复辅助函数"}
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "Plateau 仓库分层、端口、命令与构建门禁"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "Plateau 与母框架 Servora 的职责划分约束"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "共享基础设施（redis、entgo、kafka、location）构造与生命周期规范"}
+{"file": ".trellis/spec/plateau/infra/kafka.md", "reason": "对照 infra/kafka 与 transport/server/kafka 的对称设计范式"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "复用 crud.ResourcePlan、entcrud.ListFields 与 mapper.ResourceMapper 实现 ListOperations"}
+{"file": ".trellis/spec/plateau/codegen/cmd.md", "reason": "protoc-gen-plateau-crud 多模式资源名生成与异步返回类型校验规范"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "公开 Proto 模块目录、AIP 资源注解与多模板生成规范"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP 标准消息字段行为、分页过滤与错误枚举契约"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "@horonlee/plateau-utils 导出结构、SSE 流与错误分类规范"}
+{"file": ".trellis/spec/web/plateau-utils/sse.md", "reason": "前端 SSE ServerStream 消费与重连关闭契约"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "确认母框架微内核不引入 go-redis / asynq 依赖的架构红线"}
+{"file": ".trellis/tasks/12-09-asynq-and-typed-lro/research/asynq-v0.26-mechanics.md", "reason": "hibiken/asynq v0.26.0 连接池借用、Snooze 免扣重试、两段式取消与 Kratos v3 SSE 源码核查结论"}

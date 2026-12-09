@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层一致性与代码复用审查指南"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核查 Proto -> Go 存储/传输 -> TypeScript 跨层契约一致性"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "核查私有辅助函数复用性，清理无意义判空与冗余包装"}
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "CGO_ENABLED=0、GOWORK=off gen-check、lint 与 test 门禁标准"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "核查 infra/asynq、transport/server/asynq、infra/lro 生命周期与依赖注入规范"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "核查 ListOperations 游标指纹、scope 隔离与字段白名单合规性"}
+{"file": ".trellis/spec/plateau/codegen/cmd.md", "reason": "核查 protoc-gen-plateau-crud 修改范围与测试覆盖"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "核查新增 Proto 文件零 google.protobuf.Any 与注解规范"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "核查 @horonlee/plateau-utils/lro 导出、零循环依赖与单测门禁"}
+{"file": ".trellis/tasks/12-09-asynq-and-typed-lro/research/asynq-v0.26-mechanics.md", "reason": "核查 Asynq MaxRetry=0 下的 Snooze 保护、DeleteTask/CancelProcessing/RunTask 竞态处理"}
