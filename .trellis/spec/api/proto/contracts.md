@@ -4,7 +4,9 @@
 
 ## 源码与资源
 
-公开源 Proto 集中位于仓库根 `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**/v1`（单一具名 BSR 模块 `buf.build/plateau/plateau`）：全部五个对外业务域（`identity`、`admin`、`audit`、`blog`、`resourcemanager`）统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名（不带 `_service` 后缀），平台共享契约保持 `plateau.{security,crud,infra}.*.v1` 组织；各服务私有运行时配置 `.proto` 归属各自 `app/<service>/service/internal/conf/`（无名私有 Buf 模块，package `plateau.internal.<service>.conf`，不进入公开 BSR、`api/gen/` 与 OpenAPI）。HTTP 路由与 OpenAPI 路径保持 `/v1/...`，公开 Proto 的 `go_package` 指向 `github.com/HoronLee/plateau/api/gen/go/plateau/.../v1`，生成布局见 [generation](generation.md)。
+公开源 Proto 集中位于仓库根 `proto/plateau/{security,crud,infra,lro,identity,admin,audit,blog,resourcemanager}/**/v1`（单一具名 BSR 模块 `buf.build/plateau/plateau`）：全部五个对外业务域（`identity`、`admin`、`audit`、`blog`、`resourcemanager`）统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名（不带 `_service` 后缀），平台共享契约保持 `plateau.{security,crud,infra,lro}.*.v1`（及 `plateau.lro.v1`）组织；各服务私有运行时配置 `.proto` 归属各自 `app/<service>/service/internal/conf/`（无名私有 Buf 模块，package `plateau.internal.<service>.conf`，不进入公开 BSR、`api/gen/` 与 OpenAPI）。HTTP 路由与 OpenAPI 路径保持 `/v1/...`，公开 Proto 的 `go_package` 指向 `github.com/HoronLee/plateau/api/gen/go/plateau/.../v1`，生成布局见 [generation](generation.md)。
+
+异步长耗时操作统一采用零 `google.protobuf.Any` 的 [`plateau.lro.v1.Operation`](../../../../proto/plateau/lro/v1/operation.proto)（支持 `projects/{project}/locations/{location}/operations/{operation}`、`projects/{project}/operations/{operation}`、`operations/{operation}` 三种资源名模式以及 `Get` / `List` / `Cancel` / SSE `Watch` 四种正交操作消息，不声明一元长轮询 `WaitOperation`），公共 LRO 错误原因由 [`LroErrorReason`](../../../../proto/plateau/lro/v1/errors.proto) 定义。
 
 资源名由 Proto resource pattern 定义，不能与数据库 ID 或 URL 编码片段混用；租户与父子资源结构由领域决定，不推广业务实例。
 

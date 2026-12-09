@@ -1,6 +1,6 @@
 # 平台基础设施适配规范
 
-适用于 `infra/` 下的 Kubernetes 多集群连接池（`k8s/`）、地域只读处理器（`location/`）、OpenFGA、ClickHouse、Kafka、Redis、Meilisearch、S3 对象存储、通用缓存（`cache` / `cache/redis`）、Ent（`driver.go`、`tracing.go`、`crud/`、`mixin/`）与 GORM（`slog.go`、`crud/`），以及 `transport/server/kafka` 消费传输层。
+适用于 `infra/` 下的 Kubernetes 多集群连接池（`k8s/`）、地域只读处理器（`location/`）、分布式任务队列（`asynq/`）、零 `Any` 强类型长耗时操作（`lro/`、`lro/ent/`）、OpenFGA、ClickHouse、Kafka、Redis、Meilisearch、S3 对象存储、通用缓存（`cache` / `cache/redis`）、Ent（`driver.go`、`tracing.go`、`crud/`、`mixin/`）与 GORM（`slog.go`、`crud/`），以及 `transport/server/kafka`、`transport/server/asynq` 消费传输层。
 
 Mail 仅提供平台共享配置 schema，见 [API 注解](../../api/proto/annotations.md)；发送行为由消费应用拥有，不在平台 infra 下扩张运行时职责。ClickHouse 连接适配由 Plateau 维护。
 
@@ -10,6 +10,8 @@ Mail 仅提供平台共享配置 schema，见 [API 注解](../../api/proto/annot
 | [OpenFGA](openfga.md) | 配置到官方 SDK client 的映射 |
 | [ClickHouse](clickhouse.md) | 可选连接、TLS 与清理责任 |
 | [Kafka](kafka.md) | 可选客户端连接、SASL/TLS 与非泛型批消费 `transport.Server` |
+| [Asynq 任务队列](asynq.md) | 借用 `infra/redis` 的 `<namespace>:<queue>` 强类型队列客户端、双模编解码、`Snooze`/`Terminal` 与 `transport/server/asynq` |
+| [强类型 LRO](lro.md) | 17 列 `OperationMixin`、`Start`/`CreateTx`、15s 滞留自愈、两段式协作取消、CRUD 列表复用与 SSE `WatchOperation` |
 | [Ent 软删除](../../../../infra/entgo/mixin/soft_delete.go) | tombstone 字段、默认查询过滤、删除改写与显式 bypass |
 | [Redis 客户端与锁](../../../../infra/redis/redis.go) | `plateau.infra.redis.v1.Redis` 官方客户端构造（`New` 必选 / `NewOptional` 可选降级）、TLS 与分布式锁 |
 | [Meilisearch](../../../../infra/meilisearch/meilisearch.go) | `plateau.infra.meilisearch.v1.Meilisearch` 官方客户端构造（`New` 必选 / `NewOptional` 可选降级） |

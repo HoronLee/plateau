@@ -19,7 +19,7 @@
 
 ## 目录结构
 
-- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**/v1`；五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
+- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,lro,identity,admin,audit,blog,resourcemanager}/**/v1`；五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
 - `api/` 平台领域 Proto 生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
   - `gen/go/` 所有微服务的 Go Proto 生成输出目录
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
@@ -30,9 +30,9 @@
 - `crud/` 后端中立的 AIP CRUD 生命周期、FieldMask、List 预处理、分页令牌、`crud/mapper/` 读投影及 `crud/testdata/` 跨语言测试向量（详见 [`docs/crud.md`](docs/crud.md)）
 - `internal/codegen/` 共享代码生成实现（`optionmerge`、`ruleplan`、`plugintest`、`protoreach`）
 - `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `proto/plateau/security/errors/v1/`
-- `infra/` 共享基础设施：`k8s/`（基础客户端、Labeled Cluster Secret 多集群热加载连接池与 `pcp-*` 定长租户项目工作负载 Namespace 按需幂等初始化）、`location/`（后端中立的 `google.cloud.location.Locations` 共享只读处理器）、`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`s3/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
-- `transport/` 平台传输扩展：`client/grpc/` 服务间 OIDC `client_credentials` 出站 gRPC 拨号器与客户端构造辅助，`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
-- `web/packages/plateau-utils/` 平台统一前端工具包 `@horonlee/plateau-utils`（导出 `.` / `./client`、`./crud`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
+- `infra/` 共享基础设施：`k8s/`（基础客户端、Labeled Cluster Secret 多集群热加载连接池与 `pcp-*` 定长租户项目工作负载 Namespace 按需幂等初始化）、`location/`（后端中立的 `google.cloud.location.Locations` 共享只读处理器）、`asynq/`（借用 `infra/redis` 的 `<namespace>:<queue>` 强类型队列客户端与双模编解码）、`lro/`（含 `lro/ent/` 17 列 `OperationMixin`、零 `Any` 强类型 LRO 状态机与 SSE 处理器）、`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`s3/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
+- `transport/` 平台传输扩展：`client/grpc/` 服务间 OIDC `client_credentials` 出站 gRPC 拨号器与客户端构造辅助，`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/asynq/` 基于 `hibiken/asynq` 的声明式任务消费与周期调度 `transport.Server`，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
+- `web/packages/plateau-utils/` 平台统一前端工具包 `@horonlee/plateau-utils`（导出 `.` / `./client`、`./crud`、`./lro`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
 - `just/` 平台共享 Just settings、registry、`k8s` 与 service/web 实现
 - `manifests/` 平台授权模型与通用脚本（`openfga/`、`scripts/{openfga,ci}/`；K8s 中间件初始化脚本与 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`）
 - `deploy/` 容器化构建与 Kubernetes 部署编排（`docker/` 框架级多阶段 Dockerfile、`k8s/` 原生 Kustomize 分层含 `vendor/`、`infra/`、`apps/`、`gateway/`、`knative/` 与 `overlays/{local,prod}/`）

@@ -1,6 +1,6 @@
 # 平台前端工具包 `@horonlee/plateau-utils`
 
-适用于修改 `web/packages/plateau-utils/`，或在应用中接入 `@horonlee/plateau-utils`（`.` / `./client`、`./crud`、`./error-reasons/*`）的任务。这里定义共享浏览器通信、AIP CRUD 查询构建与平台公共错误枚举导出；应用自身的路由、状态和业务错误文案仍由各应用规范负责。
+适用于修改 `web/packages/plateau-utils/`，或在应用中接入 `@horonlee/plateau-utils`（`.` / `./client`、`./crud`、`./lro`、`./error-reasons/*`）的任务。这里定义共享浏览器通信、AIP CRUD 查询构建、强类型 LRO SSE 订阅与平台公共错误枚举导出；应用自身的路由、状态和业务错误文案仍由各应用规范负责。
 
 ## 开发前检查
 
