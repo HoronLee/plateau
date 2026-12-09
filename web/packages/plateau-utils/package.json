@@ -18,6 +18,10 @@
       "types": "./dist/crud/index.d.ts",
       "import": "./dist/crud/index.js"
     },
+    "./lro": {
+      "types": "./dist/lro/index.d.ts",
+      "import": "./dist/lro/index.js"
+    },
     "./error-reasons/*": {
       "types": "./dist/gen/*.errors.d.ts",
       "import": "./dist/gen/*.errors.js"

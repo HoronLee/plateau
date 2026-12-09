@@ -9,6 +9,10 @@ import {
   isCrudErrorReason,
 } from "../gen/plateau/crud/v1/errors.errors.js";
 import {
+  isLroErrorReason,
+  type LroErrorReason,
+} from "../gen/plateau/lro/v1/errors.errors.js";
+import {
   isSecurityErrorReason,
   type SecurityErrorReason,
 } from "../gen/plateau/security/errors/v1/errors.errors.js";
@@ -46,8 +50,10 @@ export type ClassifiedApiError = Readonly<{
   kratos?: KratosErrorBody;
   crudReason?: CrudErrorReason;
   securityReason?: SecurityErrorReason;
+  lroReason?: LroErrorReason;
   isCrudError: boolean;
   isSecurityError: boolean;
+  isLroError: boolean;
   isTimeout: boolean;
   isUnauthenticated: boolean;
   isForbidden: boolean;
@@ -58,7 +64,7 @@ export type ClassifiedApiError = Readonly<{
 /**
  * Classifies an unknown thrown value into a UI-copy-free structured shape combining
  * `ApiError` transport kinds, parsed Kratos error bodies, and generated Plateau
- * CRUD / Security reason guards. Supports cross-workspace / cross-realm `ApiError` instances.
+ * CRUD / Security / LRO reason guards. Supports cross-workspace / cross-realm `ApiError` instances.
  */
 export function classifyApiError(error: unknown): ClassifiedApiError {
   if (!isApiErrorLike(error)) {
@@ -70,6 +76,7 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
           : undefined,
       isCrudError: false,
       isSecurityError: false,
+      isLroError: false,
       isTimeout: false,
       isUnauthenticated: false,
       isForbidden: false,
@@ -83,6 +90,7 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
       method: error.method,
       isCrudError: false,
       isSecurityError: false,
+      isLroError: false,
       isTimeout: error.kind === "timeout",
       isUnauthenticated: false,
       isForbidden: false,
@@ -93,6 +101,7 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
   const reason = kratos?.reason;
   const crudReason = isCrudErrorReason(reason) ? reason : undefined;
   const securityReason = isSecurityErrorReason(reason) ? reason : undefined;
+  const lroReason = isLroErrorReason(reason) ? reason : undefined;
   const serverMessage =
     kratos && kratos.message.trim().length > 0 ? kratos.message : undefined;
 
@@ -105,8 +114,10 @@ export function classifyApiError(error: unknown): ClassifiedApiError {
     kratos,
     crudReason,
     securityReason,
+    lroReason,
     isCrudError: crudReason !== undefined,
     isSecurityError: securityReason !== undefined,
+    isLroError: lroReason !== undefined,
     isTimeout: reason === "GATEWAY_TIMEOUT" || error.httpStatus === 504,
     isUnauthenticated:
       securityReason === "SECURITY_ERROR_REASON_UNAUTHENTICATED" ||

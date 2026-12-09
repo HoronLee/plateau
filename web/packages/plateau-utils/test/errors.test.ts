@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { classifyApiError } from "@horonlee/plateau-utils/client";
 import { CrudErrorReason } from "@horonlee/plateau-utils/error-reasons/plateau/crud/v1/errors";
+import { LroErrorReason } from "@horonlee/plateau-utils/error-reasons/plateau/lro/v1/errors";
 import { SecurityErrorReason } from "@horonlee/plateau-utils/error-reasons/plateau/security/errors/v1/errors";
 import { ApiError } from "@servora/proto-utils/errors";
 
@@ -11,6 +12,7 @@ test("classifyApiError handles non-ApiError values", () => {
   assert.equal(err.serverMessage, "boom");
   assert.equal(err.isCrudError, false);
   assert.equal(err.isSecurityError, false);
+  assert.equal(err.isLroError, false);
 
   const primitive = classifyApiError("oops");
   assert.equal(primitive.kind, "unknown");
@@ -104,6 +106,28 @@ test("classifyApiError extracts Kratos reason and recognizes CRUD & Security enu
     }),
   );
   assert.equal(gatewayTimeout.isTimeout, true);
+
+  const lroErr = classifyApiError(
+    new ApiError({
+      kind: "http",
+      message: "HTTP failed",
+      httpStatus: 409,
+      service: "cloudsql",
+      method: "BackupInstance",
+      responseBody: {
+        code: 409,
+        reason: LroErrorReason.LRO_ERROR_REASON_REQUEST_ID_CONFLICT,
+        message: "request_id already bound to another target_resource",
+      },
+    }),
+  );
+  assert.equal(lroErr.isLroError, true);
+  assert.equal(
+    lroErr.lroReason,
+    LroErrorReason.LRO_ERROR_REASON_REQUEST_ID_CONFLICT,
+  );
+  assert.equal(lroErr.isCrudError, false);
+  assert.equal(lroErr.isSecurityError, false);
 });
 
 test("classifyApiError recognizes cross-workspace structural ApiError instances", () => {
