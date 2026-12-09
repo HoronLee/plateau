@@ -10,6 +10,8 @@ import (
 	"google.golang.org/protobuf/reflect/protoreflect"
 )
 
+const lroOperationFullName protoreflect.FullName = "plateau.lro.v1.Operation"
+
 func validateStandardMethods(files []*protogen.File, resources []*resourceInfo) error {
 	for _, resource := range resources {
 		if resource.nameOnly() {
@@ -77,13 +79,15 @@ func standardAction(methodName string, resource *resourceInfo) string {
 	}
 }
 
-func validateStandardMethod(action string, method *protogen.Method, resource *resourceInfo, createList createListShape) (bool, error) {
+func validateStandardMethod(
+	action string,
+	method *protogen.Method,
+	resource *resourceInfo,
+	createList createListShape,
+) (bool, error) {
 	methodName := method.Desc.FullName()
 	resourceName := resource.message.Desc.FullName()
 	outputName := method.Output.Desc.FullName()
-	if (action == "create" || action == "update" || action == "delete") && outputName == "google.longrunning.Operation" {
-		return false, nil
-	}
 	if (action == "create" || action == "list") && createList == createListNested {
 		if err := validateRequiredString(method, "parent"); err != nil {
 			return false, err
@@ -120,8 +124,8 @@ func validateStandardMethod(action string, method *protogen.Method, resource *re
 			return false, err
 		}
 	case "create":
-		if outputName != resourceName {
-			return false, fmt.Errorf("crud: method %s: Create response must be %s or google.longrunning.Operation", methodName, resourceName)
+		if outputName != resourceName && outputName != lroOperationFullName {
+			return false, fmt.Errorf("crud: method %s: Create response must be %s or %s", methodName, resourceName, lroOperationFullName)
 		}
 		if strings.TrimSpace(resource.descriptor.GetSingular()) == "" {
 			return false, fmt.Errorf("crud: method %s: resource singular is required for standard Create", methodName)
@@ -146,8 +150,8 @@ func validateStandardMethod(action string, method *protogen.Method, resource *re
 			}
 		}
 	case "update":
-		if outputName != resourceName {
-			return false, fmt.Errorf("crud: method %s: Update response must be %s or google.longrunning.Operation", methodName, resourceName)
+		if outputName != resourceName && outputName != lroOperationFullName {
+			return false, fmt.Errorf("crud: method %s: Update response must be %s or %s", methodName, resourceName, lroOperationFullName)
 		}
 		resourceField := protoFieldName(resource.descriptor.GetSingular())
 		if resourceField == "" {
@@ -164,8 +168,8 @@ func validateStandardMethod(action string, method *protogen.Method, resource *re
 			return false, err
 		}
 	case "delete":
-		if outputName != "google.protobuf.Empty" && outputName != resourceName {
-			return false, fmt.Errorf("crud: method %s: Delete response must be google.protobuf.Empty, %s, or google.longrunning.Operation", methodName, resourceName)
+		if outputName != "google.protobuf.Empty" && outputName != resourceName && outputName != lroOperationFullName {
+			return false, fmt.Errorf("crud: method %s: Delete response must be google.protobuf.Empty, %s, or %s", methodName, resourceName, lroOperationFullName)
 		}
 		if err := validateRequiredString(method, "name"); err != nil {
 			return false, err

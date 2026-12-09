@@ -1,0 +1,21 @@
+syntax = "proto3";
+
+package plateau.lro.v1;
+
+import "servora/errors/v1/errors.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/lro/v1;lrov1";
+
+// LroErrorReason classifies client-visible failures returned by shared LRO handlers and managers.
+enum LroErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  LRO_ERROR_REASON_UNSPECIFIED = 0;
+
+  // The requested operation does not exist or falls outside the caller's resource scope.
+  LRO_ERROR_REASON_OPERATION_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  // A non-empty request_id was already bound to a different target_resource within the same (scope, verb).
+  LRO_ERROR_REASON_REQUEST_ID_CONFLICT = 2 [(servora.errors.v1.code) = 409];
+  // The operation resource name or parent collection does not match the service's configured pattern mode.
+  LRO_ERROR_REASON_INVALID_OPERATION_SCOPE = 3 [(servora.errors.v1.code) = 400];
+}

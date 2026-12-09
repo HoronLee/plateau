@@ -8,6 +8,7 @@ import (
 	"testing"
 
 	crudv1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
+	lrov1 "github.com/HoronLee/plateau/api/gen/go/plateau/lro/v1"
 	examplev1 "github.com/HoronLee/plateau/crud/testdata/examplepb"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/compiler/protogen"
@@ -222,6 +223,93 @@ func TestGenerateAcceptsEmptyAndResourceDeleteResponses(t *testing.T) {
 			t.Fatalf("DeleteUser output %s: %v", output, err)
 		}
 	}
+}
+
+func TestGeneratePlateauLROOperationAndAsyncRequestValidation(t *testing.T) {
+	t.Parallel()
+
+	if actual := (&lrov1.Operation{}).ProtoReflect().Descriptor().FullName(); actual != lroOperationFullName {
+		t.Fatalf("lroOperationFullName = %q, want generated descriptor %q", lroOperationFullName, actual)
+	}
+
+	plateauLROFile := &descriptorpb.FileDescriptorProto{
+		Name:        new("plateau/lro/v1/operation.proto"),
+		Package:     new("plateau.lro.v1"),
+		Syntax:      new("proto3"),
+		Options:     &descriptorpb.FileOptions{GoPackage: new("github.com/HoronLee/plateau/api/gen/go/plateau/lro/v1;lrov1")},
+		MessageType: []*descriptorpb.DescriptorProto{message("Operation")},
+	}
+	googleLROFile := &descriptorpb.FileDescriptorProto{
+		Name:        new("google/longrunning/operations.proto"),
+		Package:     new("google.longrunning"),
+		Syntax:      new("proto3"),
+		Options:     &descriptorpb.FileOptions{GoPackage: new("cloud.google.com/go/longrunning/autogen/longrunningpb;longrunningpb")},
+		MessageType: []*descriptorpb.DescriptorProto{message("Operation")},
+	}
+
+	for _, methodName := range []string{"CreateUser", "UpdateUser", "DeleteUser"} {
+		t.Run("accepts plateau.lro.v1.Operation for "+methodName, func(t *testing.T) {
+			t.Parallel()
+			file := validCRUDFile()
+			file.Dependency = append(file.Dependency, plateauLROFile.GetName())
+			methodByName(file, methodName).OutputType = new(".plateau.lro.v1.Operation")
+			if _, err := runGeneratorFiles(t, []*descriptorpb.FileDescriptorProto{plateauLROFile, file}, "go"); err != nil {
+				t.Fatalf("%s returning plateau.lro.v1.Operation failed: %v", methodName, err)
+			}
+		})
+
+		t.Run("rejects google.longrunning.Operation for "+methodName, func(t *testing.T) {
+			t.Parallel()
+			file := validCRUDFile()
+			file.Dependency = append(file.Dependency, googleLROFile.GetName())
+			methodByName(file, methodName).OutputType = new(".google.longrunning.Operation")
+			_, err := runGeneratorFiles(t, []*descriptorpb.FileDescriptorProto{googleLROFile, file}, "go")
+			if err == nil || !strings.Contains(err.Error(), "plateau.lro.v1.Operation") {
+				t.Fatalf("%s returning google.longrunning.Operation error = %v, want plateau.lro.v1.Operation hint", methodName, err)
+			}
+		})
+	}
+
+	t.Run("async CRUD still validates request fields and resource lifecycle behaviors", func(t *testing.T) {
+		t.Parallel()
+
+		missingParent := validCRUDFile()
+		missingParent.Dependency = append(missingParent.Dependency, plateauLROFile.GetName())
+		methodByName(missingParent, "CreateUser").OutputType = new(".plateau.lro.v1.Operation")
+		removeField(messageByName(missingParent, "CreateUserRequest"), "parent")
+		_, err := runGeneratorFiles(t, []*descriptorpb.FileDescriptorProto{plateauLROFile, missingParent}, "go")
+		if err == nil || !strings.Contains(err.Error(), "request field parent must be a REQUIRED singular string") {
+			t.Fatalf("async Create missing parent error = %v", err)
+		}
+
+		missingMask := validCRUDFile()
+		missingMask.Dependency = append(missingMask.Dependency, plateauLROFile.GetName())
+		methodByName(missingMask, "UpdateUser").OutputType = new(".plateau.lro.v1.Operation")
+		removeField(messageByName(missingMask, "UpdateUserRequest"), "update_mask")
+		_, err = runGeneratorFiles(t, []*descriptorpb.FileDescriptorProto{plateauLROFile, missingMask}, "go")
+		if err == nil || !strings.Contains(err.Error(), "request field update_mask must be google.protobuf.FieldMask") {
+			t.Fatalf("async Update missing update_mask error = %v", err)
+		}
+
+		missingDeleteName := validCRUDFile()
+		missingDeleteName.Dependency = append(missingDeleteName.Dependency, plateauLROFile.GetName())
+		methodByName(missingDeleteName, "DeleteUser").OutputType = new(".plateau.lro.v1.Operation")
+		removeField(messageByName(missingDeleteName, "DeleteUserRequest"), "name")
+		_, err = runGeneratorFiles(t, []*descriptorpb.FileDescriptorProto{plateauLROFile, missingDeleteName}, "go")
+		if err == nil || !strings.Contains(err.Error(), "request field name must be a REQUIRED singular string") {
+			t.Fatalf("async Delete missing name error = %v", err)
+		}
+
+		missingPresence := validCRUDFile()
+		missingPresence.Dependency = append(missingPresence.Dependency, plateauLROFile.GetName())
+		methodByName(missingPresence, "CreateUser").OutputType = new(".plateau.lro.v1.Operation")
+		methodByName(missingPresence, "UpdateUser").OutputType = new(".plateau.lro.v1.Operation")
+		removeProto3OptionalPresence(messageByName(missingPresence, "User"), "display_name")
+		_, err = runGeneratorFiles(t, []*descriptorpb.FileDescriptorProto{plateauLROFile, missingPresence}, "go")
+		if err == nil || !strings.Contains(err.Error(), "requires explicit presence") {
+			t.Fatalf("async Create/Update missing scalar presence error = %v", err)
+		}
+	})
 }
 
 func TestGenerateValidatesTopLevelContractsWithoutParent(t *testing.T) {

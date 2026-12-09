@@ -1,0 +1,113 @@
+syntax = "proto3";
+
+package plateau.lro.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/lro/v1;lrov1";
+
+// OperationState describes the lifecycle state of a long-running operation.
+enum OperationState {
+  OPERATION_STATE_UNSPECIFIED = 0;
+  OPERATION_STATE_PENDING = 1;
+  OPERATION_STATE_RUNNING = 2;
+  OPERATION_STATE_SUCCEEDED = 3;
+  OPERATION_STATE_FAILED = 4;
+  OPERATION_STATE_CANCELLED = 5;
+}
+
+// OperationError captures a Kratos-aligned structured terminal failure without google.protobuf.Any.
+message OperationError {
+  int32 code = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  map<string, string> metadata = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// Operation represents a persistent, strongly typed long-running operation without google.protobuf.Any.
+message Operation {
+  option (google.api.resource) = {
+    type: "lro.plateau.dev/Operation"
+    pattern: "projects/{project}/locations/{location}/operations/{operation}"
+    pattern: "projects/{project}/operations/{operation}"
+    pattern: "operations/{operation}"
+    singular: "operation"
+    plural: "operations"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  OperationState state = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string verb = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string target_resource = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int32 progress_percent = 5 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 100
+    }
+  ];
+  string stage = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  map<string, string> attributes = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool cancel_requested = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  OperationError error = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp start_time = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp end_time = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// GetOperationRequest retrieves a single long-running operation by canonical resource name.
+message GetOperationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "lro.plateau.dev/Operation"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListOperationsRequest paginates operations within a parent scope (or global scope when parent is omitted).
+message ListOperationsRequest {
+  string parent = 1 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  int64 skip = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int64.gte = 0
+  ];
+  string filter = 5 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 6 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 7 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListOperationsResponse returns a page of operations.
+message ListOperationsResponse {
+  repeated Operation operations = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+// CancelOperationRequest requests cooperative cancellation of a long-running operation.
+message CancelOperationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "lro.plateau.dev/Operation"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// WatchOperationRequest subscribes to real-time operation updates via Server-Sent Events until terminal state.
+message WatchOperationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "lro.plateau.dev/Operation"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}

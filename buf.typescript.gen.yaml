@@ -16,17 +16,27 @@ plugins:
       - target=ts
       - paths=source_relative
 
-  # Public error-reason sidecars exported by @horonlee/plateau-utils/error-reasons/*
+  # Public error-reason sidecars and shared LRO types for @horonlee/plateau-utils
   - local: ["go", "tool", "protoc-gen-typescript-http"]
     out: web/packages/plateau-utils/src/gen
     types:
       - plateau.crud.v1.CrudErrorReason
       - plateau.security.errors.v1.SecurityErrorReason
+      - plateau.lro.v1.LroErrorReason
+      - plateau.lro.v1.Operation
+      - plateau.lro.v1.OperationState
+      - plateau.lro.v1.OperationError
+      - plateau.lro.v1.GetOperationRequest
+      - plateau.lro.v1.ListOperationsRequest
+      - plateau.lro.v1.ListOperationsResponse
+      - plateau.lro.v1.CancelOperationRequest
+      - plateau.lro.v1.WatchOperationRequest
   - local: ["go", "tool", "protoc-gen-go-errors"]
     out: web/packages/plateau-utils/src/gen
     types:
       - plateau.crud.v1.CrudErrorReason
       - plateau.security.errors.v1.SecurityErrorReason
+      - plateau.lro.v1.LroErrorReason
     opt:
       - target=ts
       - paths=source_relative
