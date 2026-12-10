@@ -1,10 +1,13 @@
 package lro_test
 
 import (
+	"bufio"
 	"context"
 	stdsql "database/sql"
 	"fmt"
+	"net/http"
 	"slices"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"testing"
@@ -22,8 +25,11 @@ import (
 	"github.com/HoronLee/plateau/infra/lro"
 	lroent "github.com/HoronLee/plateau/infra/lro/ent"
 	asynqserver "github.com/HoronLee/plateau/transport/server/asynq"
+	corev1 "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/alicebob/miniredis/v2"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/google/uuid"
 	"github.com/hibiken/asynq"
 	_ "github.com/mattn/go-sqlite3"
@@ -741,4 +747,94 @@ func TestLROInMemoryFallbackWithoutRedis(t *testing.T) {
 	require.NoError(t, <-watchDone)
 	frames := stream.Frames()
 	require.Equal(t, lrov1.OperationState_OPERATION_STATE_CANCELLED, frames[len(frames)-1].GetState())
+}
+
+type kratosSSEWatchStream struct {
+	khttp.ServerStream
+}
+
+func (s *kratosSSEWatchStream) Send(op *lrov1.Operation) error {
+	return s.ServerStream.Send(op)
+}
+
+func TestLROWatchOperationHTTPSSEClientDisconnect(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	db := openSQLiteWithOperationMixin(t)
+	mgr, err := lro.NewManager(db, nil, lro.WithDialect(dialect.SQLite))
+	require.NoError(t, err)
+	handler := mgr.NewHandler(lro.PatternGlobal)
+
+	op, err := lro.Start(ctx, mgr, lro.StartParams[backupPayload]{
+		OperationID:    "op-sse-disconnect",
+		Scope:          lro.GlobalScope,
+		TaskType:       "local.silent",
+		Verb:           "watch",
+		TargetResource: "items/silent",
+		Payload:        backupPayload{Instance: "silent"},
+	})
+	require.NoError(t, err)
+
+	watchExited := make(chan error, 1)
+	hs, err := svrhttp.NewServer(
+		svrhttp.WithConfig(&corev1.Server_HTTP{
+			Listen: &corev1.Server_Listen{Addr: proto.String("127.0.0.1:0")},
+		}),
+		svrhttp.WithServices(func(s *khttp.Server) {
+			s.Route("/").GET("/v1/operations/watch", func(kctx khttp.Context) error {
+				stream := khttp.NewServerSentEventServerStream(kctx)
+				khttp.SetOperation(kctx, "/plateau.lro.v1.OperationService/WatchOperation")
+				h := kctx.Middleware(func(mctx context.Context, _ any) (any, error) {
+					stream.SetContext(mctx)
+					err := handler.WatchOperation(
+						&lrov1.WatchOperationRequest{Name: op.GetName()},
+						&kratosSSEWatchStream{ServerStream: stream},
+					)
+					watchExited <- err
+					return nil, err
+				})
+				_, herr := h(kctx, nil)
+				return stream.Close(herr)
+			})
+		}),
+	)
+	require.NoError(t, err)
+
+	ep, err := hs.Endpoint()
+	require.NoError(t, err)
+	srvCtx, stopSrv := context.WithCancel(context.Background())
+	go func() { _ = hs.Start(srvCtx) }()
+	t.Cleanup(func() {
+		stopSrv()
+		_ = hs.Stop(context.Background())
+	})
+
+	reqCtx, cancelReq := context.WithCancel(ctx)
+	req, err := http.NewRequestWithContext(reqCtx, http.MethodGet, ep.String()+"/v1/operations/watch", nil)
+	require.NoError(t, err)
+	req.Header.Set("Accept", "text/event-stream")
+	resp, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+
+	sc := bufio.NewScanner(resp.Body)
+	gotInitial := false
+	for sc.Scan() {
+		if strings.Contains(sc.Text(), "op-sse-disconnect") {
+			gotInitial = true
+			break
+		}
+	}
+	require.True(t, gotInitial)
+
+	// Disconnect client while operation stays silent (never transitions or emits notifications).
+	_ = resp.Body.Close()
+	cancelReq()
+
+	select {
+	case watchErr := <-watchExited:
+		require.NoError(t, watchErr)
+	case <-time.After(2 * time.Second):
+		t.Fatal("WatchOperation did not release subscription upon HTTP SSE client disconnect")
+	}
 }

@@ -12,6 +12,7 @@ import (
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/go-kratos/kratos/v3/transport"
 	"go.einride.tech/aip/resourcename"
 	"google.golang.org/grpc/metadata"
@@ -90,7 +91,8 @@ func (s *RevisionService) WatchRevisionLogs(
 	req *cloudrunv1.WatchRevisionLogsRequest,
 	stream cloudrunv1.RevisionService_WatchRevisionLogsServer,
 ) error {
-	ctx := stream.Context()
+	ctx, cancel := svrhttp.StreamContext(stream.Context())
+	defer cancel()
 	if actor, ok := security.ActorFrom(ctx); !ok || actor.Type == security.ActorTypeAnonymous || !actor.Valid() {
 		authedCtx, err := s.authorizeGRPCStream(ctx, req.GetName())
 		if err != nil {

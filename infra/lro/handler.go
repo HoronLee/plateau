@@ -2,9 +2,11 @@ package lro
 
 import (
 	"context"
+	"errors"
 	"time"
 
 	lrov1 "github.com/HoronLee/plateau/api/gen/go/plateau/lro/v1"
+	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"google.golang.org/protobuf/proto"
 )
 
@@ -63,7 +65,8 @@ func (h *Handler) CancelOperation(ctx context.Context, req *lrov1.CancelOperatio
 // WatchOperation streams operation state and progress snapshots via Subscribe-before-Check
 // until the operation reaches a terminal state (SUCCEEDED, FAILED, or CANCELLED).
 func (h *Handler) WatchOperation(req *lrov1.WatchOperationRequest, stream WatchStream) error {
-	ctx := stream.Context()
+	ctx, cancel := svrhttp.StreamContext(stream.Context())
+	defer cancel()
 	scope, opID, err := parseScopedOperationName(h.mode, req.GetName())
 	if err != nil {
 		return err
@@ -93,6 +96,9 @@ func (h *Handler) WatchOperation(req *lrov1.WatchOperationRequest, stream WatchS
 	for {
 		select {
 		case <-ctx.Done():
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return nil
+			}
 			return ctx.Err()
 		case <-notifyCh:
 		case <-ticker.C:
@@ -100,6 +106,9 @@ func (h *Handler) WatchOperation(req *lrov1.WatchOperationRequest, stream WatchS
 
 		current, err := h.mgr.getScopedOperation(ctx, scope, opID, req.GetName())
 		if err != nil {
+			if errors.Is(ctx.Err(), context.Canceled) {
+				return nil
+			}
 			return err
 		}
 		if !proto.Equal(lastSent, current) {

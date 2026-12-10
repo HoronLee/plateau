@@ -36,7 +36,7 @@
   - `CancelOperation`：`PENDING` 态先 `DeleteTask` 再条件更新 `WHERE state = 'PENDING'` 为 `CANCELLED`；`RUNNING` 态落库 `cancel_requested = true`，对活跃任务调用 `CancelProcessing(opID)` 打断 `ctx`、对处于 `Snooze`/退避休眠态的任务调用 `RunTask` 立即唤醒执行外部资源清理，待 Worker 退出后落为 `CANCELLED`；终态幂等返回。
 - **CRUD 列表复用与 Subscribe-before-Check SSE**：
   - `ListOperations` 基于 `crud.ResourcePlan[*lrov1.Operation]` + `entcrud.ListFields` + `entcrud.List` + `mapper.ResourceMapper` 实现，开放 `state`、`verb`、`target_resource`、`stage`、`progress_percent`、`cancel_requested`、`create_time`、`start_time`、`end_time` 过滤排序，并将 `scope` 纳入 `page_token` 指纹防跨租户篡改；
-  - `WatchOperation` 先完成 Redis Pub/Sub `SUBSCRIBE` 握手确认（无 Redis 单测自动回退内存广播），再读取数据库快照推送首帧，收到终态帧后正常闭合流。
+  - `WatchOperation` 通过 `svrhttp.StreamContext(stream.Context())` 绑定 HTTP SSE 客户端 TCP 断连取消通知（兼容 gRPC 流），先完成 Redis Pub/Sub `SUBSCRIBE` 握手确认（无 Redis 单测自动回退内存广播），再读取数据库快照推送首帧，收到终态帧或客户端主动断开连接后正常闭合流。
 
 ### 4. Validation & Error Matrix
 

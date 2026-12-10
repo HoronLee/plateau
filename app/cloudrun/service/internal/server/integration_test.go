@@ -16,6 +16,7 @@ import (
 	"net/http/httptest"
 	"strings"
 	"sync"
+	"sync/atomic"
 	"testing"
 	"time"
 
@@ -135,9 +136,10 @@ func (f *fakeCloudRunFGAServer) evalProject(user, rel, obj string) bool {
 }
 
 type minimalK8sBackend struct {
-	mu       sync.Mutex
-	srv      *httptest.Server
-	services map[string]*servingv1.Service
+	mu               sync.Mutex
+	srv              *httptest.Server
+	services         map[string]*servingv1.Service
+	activeLogStreams atomic.Int32
 }
 
 func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
@@ -146,8 +148,25 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 		services: make(map[string]*servingv1.Service),
 	}
 	b.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		w.Header().Set("Content-Type", "application/json")
 		p := r.URL.Path
+		if strings.HasSuffix(p, "/log") {
+			b.activeLogStreams.Add(1)
+			defer b.activeLogStreams.Add(-1)
+
+			w.Header().Set("Content-Type", "text/plain")
+			w.WriteHeader(http.StatusOK)
+			_, _ = fmt.Fprintln(w, "2026-12-10T09:00:00.123456789Z server listening on :8080")
+			_, _ = fmt.Fprintln(w, "2026-12-10T09:00:01.000000000Z request ok")
+			if flusher, ok := w.(http.Flusher); ok {
+				flusher.Flush()
+			}
+			if r.URL.Query().Get("follow") == "true" {
+				<-r.Context().Done()
+			}
+			return
+		}
+
+		w.Header().Set("Content-Type", "application/json")
 		b.mu.Lock()
 		defer b.mu.Unlock()
 
@@ -237,11 +256,6 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 				},
 			})
 
-		case strings.HasSuffix(p, "/log"):
-			w.Header().Set("Content-Type", "text/plain")
-			_, _ = fmt.Fprintln(w, "2026-12-10T09:00:00.123456789Z server listening on :8080")
-			_, _ = fmt.Fprintln(w, "2026-12-10T09:00:01.000000000Z request ok")
-
 		default:
 			w.WriteHeader(http.StatusNotFound)
 		}
@@ -255,6 +269,7 @@ type cloudRunHarness struct {
 	revGRPC  cloudrunv1.RevisionServiceClient
 	svcGRPC  cloudrunv1.ServiceServiceClient
 	signer   *securityjwt.Signer
+	k8s      *minimalK8sBackend
 }
 
 func (h *cloudRunHarness) issueToken(t *testing.T, actorType security.ActorType, subject, clientID string) string {
@@ -427,6 +442,7 @@ users:
 		revGRPC:  cloudrunv1.NewRevisionServiceClient(conn),
 		svcGRPC:  cloudrunv1.NewServiceServiceClient(conn),
 		signer:   signer,
+		k8s:      k8sBackend,
 	}
 }
 
@@ -539,6 +555,32 @@ func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
 	_ = okSSERes.Body.Close()
 	require.Equal(t, http.StatusOK, okSSERes.StatusCode)
 	require.Contains(t, sseBody.String(), "server listening on :8080")
+
+	// Silent follow=true SSE stream must immediately release upstream K8s pod log connection on client disconnect.
+	followSSEURL := h.httpBase + "/v1/cloudrun/projects/proj-alpha/locations/local/services/hello/revisions/hello-00001:watchLogs?follow=true"
+	followCtx, cancelFollowSSE := context.WithCancel(ctx)
+	followReq, err := http.NewRequestWithContext(followCtx, http.MethodGet, followSSEURL, nil)
+	require.NoError(t, err)
+	followReq.Header.Set("Authorization", "Bearer "+editorTok)
+	followReq.Header.Set("Accept", "text/event-stream")
+	followRes, err := http.DefaultClient.Do(followReq)
+	require.NoError(t, err)
+	followScanner := bufio.NewScanner(followRes.Body)
+	gotLiveFrame := false
+	for followScanner.Scan() {
+		if strings.Contains(followScanner.Text(), "server listening on :8080") {
+			gotLiveFrame = true
+			break
+		}
+	}
+	require.True(t, gotLiveFrame)
+	require.Equal(t, int32(1), h.k8s.activeLogStreams.Load())
+
+	_ = followRes.Body.Close()
+	cancelFollowSSE()
+	require.Eventually(t, func() bool {
+		return h.k8s.activeLogStreams.Load() == 0
+	}, 2*time.Second, 10*time.Millisecond)
 
 	// 5. gRPC Stream (:20051) WatchRevisionLogs security guard:
 	// - No token -> codes.Unauthenticated (401)
