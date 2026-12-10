@@ -1,0 +1,15 @@
+{"file": ".trellis/spec/api/proto/index.md", "reason": "公开 Proto 契约、安全注解与生成规范入口"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP-191 单包多 service、字段行为与分页查询契约"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "AuthN、AuthZ 多段 resource_name 提取与 Audit 注解声明规范"}
+{"file": ".trellis/spec/api/proto/generation.md", "reason": "Buf Go/TS/OpenAPI 与服务级生成产物归属"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端四层架构总索引"}
+{"file": ".trellis/spec/service/backend/layout.md", "reason": "后端目录布局、单层平铺 <domain>_<topic>.go 命名与 Kratos 配置整串占位符规范"}
+{"file": ".trellis/spec/service/backend/layers.md", "reason": "service -> biz <- data 依赖方向约束"}
+{"file": ".trellis/spec/service/backend/coding.md", "reason": "依赖注入、context、错误处理与结构化日志规范"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "ResourcePlan、PreparedCreate/Update、entcrud.List 与 ToResponse 消费规范"}
+{"file": ".trellis/spec/service/backend/server.md", "reason": "HTTP 与 gRPC Server 构造与中间件装配规范"}
+{"file": ".trellis/spec/service/backend/bootstrap.md", "reason": "Servora Runtime 扫描、Wire 装配与清理生命周期规范"}
+{"file": ".trellis/spec/service/backend/testing.md", "reason": "后端单元测试与集成验证规范"}
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "infra/k8s 多集群 Pool、pcp-* 20 字符工作负载 Namespace 与 infra/location 共享处理器契约"}
+{"file": ".trellis/spec/plateau/security/authZ.md", "reason": "OpenFGA 模块化授权模型与路由鉴权中间件契约"}
+{"file": ".trellis/spec/resourcemanager/architecture.md", "reason": "参考最新云产品服务 resourcemanager 的网关路由、双端 JWT 与项目权限集成模式"}
