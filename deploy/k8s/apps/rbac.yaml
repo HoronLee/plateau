@@ -33,3 +33,86 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: Role
   name: plateau-kuberegistry
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: cloudrun-service
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: plateau-cloudrun-control
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: plateau-cloudrun-control
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+subjects:
+  - kind: ServiceAccount
+    name: cloudrun-service
+    namespace: plateau
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: plateau-cloudrun-control
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plateau-cloudrun-orchestrator
+  labels:
+    app.kubernetes.io/part-of: plateau
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "create", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "create", "update", "delete"]
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list"]
+  - apiGroups: [""]
+    resources: ["pods/log"]
+    verbs: ["get"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["list"]
+  - apiGroups: ["serving.knative.dev"]
+    resources: ["services"]
+    verbs: ["get", "list", "create", "update", "delete"]
+  - apiGroups: ["serving.knative.dev"]
+    resources: ["revisions", "routes"]
+    verbs: ["get", "list"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: plateau-cloudrun-orchestrator
+  labels:
+    app.kubernetes.io/part-of: plateau
+subjects:
+  - kind: ServiceAccount
+    name: cloudrun-service
+    namespace: plateau
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: plateau-cloudrun-orchestrator

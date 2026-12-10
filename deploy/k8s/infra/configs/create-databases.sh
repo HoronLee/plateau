@@ -1,7 +1,7 @@
 #!/bin/sh
 set -eu
 
-: "${POSTGRES_SERVICE_DATABASES:=openfga,identity,blog,resourcemanager}"
+: "${POSTGRES_SERVICE_DATABASES:=openfga,identity,blog,resourcemanager,cloudrun}"
 
 validate_identifier() {
   case "$1" in

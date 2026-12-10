@@ -61,6 +61,14 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: admin-mcp-route
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: console-app-route
+      sectionName: cloudrun-stream
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: cloud-api-route
+      sectionName: cloudrun-stream
   timeout:
     http:
       requestTimeout: 0s

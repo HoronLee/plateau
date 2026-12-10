@@ -4,12 +4,15 @@
 
 ## 1. 模块布局与职责
 
-- `crud`（4 个核心文件：`plan.go`、`list.go`、`filter.go`、`page_token.go`）：`ResourcePlan` 不可变资源计划、Create/Update/List 预处理、AIP-160 确定性过滤子集、page token 编解码与响应清理。不处理 URL 编码、事务或 repository 查询编排。
+- `crud`（5 个核心文件：`identifier.go`、`plan.go`、`list.go`、`filter.go`、`page_token.go`）：`NewUUIDv7` / `NewETag` 统一资源标识与弱 ETag 生成、`ResourcePlan` 不可变资源计划、Create/Update/List 预处理、AIP-160 确定性过滤子集、page token 编解码与响应清理。不处理 URL 编码、事务或 repository 查询编排。
 - `crud/mapper`：ORM 无关的 PO → 资源 PB 单向读投影（同名字段复制、`WithEnum`、`WithFlatten`、`WithFieldMapping`、`WithConverters`、`WithResourceName`、`WithPostToDTOHook`）。
 - `infra/entgo/crud`：`ListFields` 查询绑定与执行（含 `WithEnum` 字符串存储枚举游标/SQL 转换）以及非泛型 `*ClearHelper` 更新清空契约。
 
 ## 2. 核心签名与契约
 
+- **资源标识与乐观锁令牌生成**：
+  - `NewUUIDv7() (string, error)`：生成时间有序的 RFC 9562 UUIDv7 字符串标识。
+  - `NewETag() (string, error)`：基于 12 字节密码学随机源生成不透明 RFC 9110 弱 ETag 并发控制令牌（`W/"<24位hex>"`）。各微服务统一直接调用，不在各自的 `biz` 层重复定义私有副本或透传包装。
 - **ResourcePlan 构建与读写预处理**：
   - `MustBuildResourcePlan[R proto.Message](descriptor)`：只接受与泛型资源一致、声明非空 `google.api.resource` `type` 与至少一个 `pattern`、且顶层恰有一个 singular `string` `IDENTIFIER` 的消息（嵌套 `OUTPUT_ONLY` / `IMMUTABLE` 子消息内的 `IDENTIFIER` 不计入宿主主键；只读/不可变祖先下的子字段在 `ResourcePlan` 与 `<Resource>UpdateFields` 中统一归为非可写）。保留全部 pattern 进行匹配，不任选首项。
   - `plan.PrepareCreate(resource) (PreparedCreate[R], error)`：校验 `REQUIRED` 非空、克隆并清理客户端传入的 `IDENTIFIER` / `OUTPUT_ONLY`，保留 `INPUT_ONLY`。

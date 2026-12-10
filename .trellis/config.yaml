@@ -231,4 +231,6 @@ packages:
     path: app/blog
   resourcemanager:
     path: app/resourcemanager
+  cloudrun:
+    path: app/cloudrun
 default_package: plateau

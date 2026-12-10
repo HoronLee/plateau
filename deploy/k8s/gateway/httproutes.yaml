@@ -139,6 +139,28 @@ spec:
       backendRefs:
         - name: resourcemanager-service
           port: 20030
+    - name: cloudrun-stream
+      matches:
+        - path:
+            type: PathPrefix
+            value: /v1/cloudrun
+          headers:
+            - type: Exact
+              name: Accept
+              value: text/event-stream
+        - path:
+            type: RegularExpression
+            value: ^/v1/cloudrun/.+:watchLogs$
+      backendRefs:
+        - name: cloudrun-service
+          port: 20050
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/cloudrun
+      backendRefs:
+        - name: cloudrun-service
+          port: 20050
     - matches:
         - path:
             type: Exact
@@ -176,6 +198,28 @@ spec:
       backendRefs:
         - name: resourcemanager-service
           port: 20030
+    - name: cloudrun-stream
+      matches:
+        - path:
+            type: PathPrefix
+            value: /v1/cloudrun
+          headers:
+            - type: Exact
+              name: Accept
+              value: text/event-stream
+        - path:
+            type: RegularExpression
+            value: ^/v1/cloudrun/.+:watchLogs$
+      backendRefs:
+        - name: cloudrun-service
+          port: 20050
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/cloudrun
+      backendRefs:
+        - name: cloudrun-service
+          port: 20050
 ---
 # 公开云控制面免认证 OpenAPI 文档路由（按 /docs/<service> 子路径隔离）
 apiVersion: gateway.networking.k8s.io/v1
@@ -199,6 +243,13 @@ spec:
       backendRefs:
         - name: resourcemanager-service
           port: 20030
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /docs/cloudrun
+      backendRefs:
+        - name: cloudrun-service
+          port: 20050
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute

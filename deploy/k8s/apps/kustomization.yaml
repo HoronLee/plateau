@@ -13,6 +13,7 @@ resources:
   - admin-service.yaml
   - blog-service.yaml
   - resourcemanager-service.yaml
+  - cloudrun-service.yaml
   - identity-web.yaml
   - admin-web.yaml
   - console-web.yaml

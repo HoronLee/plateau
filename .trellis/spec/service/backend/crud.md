@@ -11,7 +11,7 @@
 
 ## 领域校验、查询与持久化映射
 
-- `biz` 通过 `prepared.Has(pb.XxxUpdateFields.SomeField)` 判断可写字段或子路径是否进入本次更新掩码，通过 `prepared.Etag()` 读取乐观锁条件，禁止手写裸字段名字符串或直接传递原始 `req.GetUpdateMask()`。
+- `biz` 生成资源唯一标识与乐观锁令牌时统一调用 `corecrud.NewUUIDv7()` 与 `corecrud.NewETag()`，不在服务内重复编写 UUIDv7 或弱 ETag 生成器；通过 `prepared.Has(pb.XxxUpdateFields.SomeField)` 判断可写叶子字段是否进入本次更新掩码（注意 `ResourcePlan.PrepareUpdate` 会将非 `repeated`/`map`/WKT 的嵌套消息展开为叶子字段路径写入 `writeSet`；若某个 `OPTIONAL` 嵌套子消息支持通过 `update_mask` 置空清除，其内部子字段须在 Proto 声明为 `OPTIONAL` 并由 `biz` 在非空设置时校验必填组合），通过 `prepared.Etag()` 读取乐观锁条件，禁止手写裸字段名字符串或直接传递原始 `req.GetUpdateMask()`。
 - 当持久化存储将 Proto 枚举存为字符串列时，`biz` 统一定义成对的 `<Enum>ToStorage(E) (string, error)` 与 `<Enum>FromStorage(string) (E, error)`，同时供 `entcrud.WithEnum`（过滤 + keyset 游标 + SQL 比较）与 `crudmapper.WithEnum`（PO → DTO 读投影）复用，避免在 `biz` 与 `data` 多处重复编写 `switch`。
 - `data` 在构造期初始化 `*entcrud.ListFields`、`*crudmapper.ResourceMapper` 与非泛型 `*entcrud.ClearHelper`：
   - 列表查询先将业务作用域（如租户、作者过滤、软删除可见性）写入 Ent Query Builder，再调用 `entcrud.List(ctx, q, query, r.listFields, scopeFingerprint)`；投影为 DTO 切片后统一调用 `corecrud.MapListResult(result, items)` 返回 `corecrud.ListResult[*pb.Xxx]`。

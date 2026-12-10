@@ -74,7 +74,7 @@ k8s_yaml(encode_yaml_stream(rendered_objects))
 # ------------------------------------------------------------------------------
 # Go 微服务：宿主机增量交叉编译 + 容器内原地同步二进制并秒级重启进程
 # ------------------------------------------------------------------------------
-GO_SERVICES = ['identity', 'audit', 'admin', 'resourcemanager']
+GO_SERVICES = ['identity', 'audit', 'admin', 'resourcemanager', 'cloudrun']
 if enable_blog:
     GO_SERVICES.append('blog')
 
@@ -234,6 +234,9 @@ gateway_objects = [
     'plateau-streaming-traffic-policy:backendtrafficpolicy',
     'plateau-wildcard-tls:certificate',
     'plateau-run-wildcard-tls:certificate',
+    'config-network:configmap',
+    'config-domain:configmap',
+    'config-gateway:configmap',
 ]
 if enable_blog:
     gateway_objects.append('blog-route:httproute')
@@ -242,9 +245,6 @@ if overlay == 'local':
         'plateau-selfsigned-issuer:issuer',
         'plateau-local-root-ca:certificate',
         'plateau-local-ca-issuer:issuer',
-        'config-network:configmap',
-        'config-domain:configmap',
-        'config-gateway:configmap',
     ]
 
 k8s_resource(
@@ -336,6 +336,14 @@ k8s_resource(
     labels=['backend'],
 )
 
+cloudrun_deps = ['cloudrun-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'kafka-provision'] if overlay == 'local' else [])
+k8s_resource(
+    'cloudrun-service',
+    resource_deps=cloudrun_deps,
+    links=['https://api.plateau.localhost/docs/cloudrun/'],
+    labels=['backend'],
+)
+
 admin_deps = ['admin-compile', 'openfga-setup', 'identity-service', 'audit-service', 'resourcemanager-service'] + (['kafka-provision'] if overlay == 'local' else [])
 k8s_resource(
     'admin-service',
@@ -367,7 +375,7 @@ k8s_resource(
 )
 k8s_resource(
     'console-web',
-    resource_deps=['identity-service', 'resourcemanager-service'],
+    resource_deps=['identity-service', 'resourcemanager-service', 'cloudrun-service'],
     links=['https://console.plateau.localhost'],
     labels=['web'],
 )

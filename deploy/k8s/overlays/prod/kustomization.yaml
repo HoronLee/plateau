@@ -5,6 +5,7 @@ kind: Kustomization
 resources:
   - ../../apps
   - ../../gateway
+  - ../../knative
   - certificate.yaml
 
 # 请在实际生产部署时将 example.com 替换为真实根域名，并按需指定镜像仓库与固定版本标签。
@@ -162,3 +163,13 @@ patches:
       - op: replace
         path: /spec/jwt/providers/0/audiences/0
         value: https://api.example.com
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: config-domain
+      namespace: knative-serving
+    patch: |-
+      - op: replace
+        path: /data
+        value:
+          run.example.com: ""

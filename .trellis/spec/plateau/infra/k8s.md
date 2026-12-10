@@ -1,6 +1,6 @@
 # Kubernetes 多集群连接池、工作负载 Namespace 与 Locations 处理器
 
-适用于平台级 `infra/k8s`（单集群/多集群客户端构造、Labeled Cluster Secret 热加载连接池、租户项目工作负载 Namespace 按需幂等初始化）以及后端中立的 `infra/location`（Google Cloud `google.cloud.location.Locations` 共享只读处理器）。
+适用于平台级 `infra/k8s`（单集群/多集群客户端构造、Labeled Cluster Secret 热加载连接池、租户项目工作负载 Namespace 按需幂等初始化）以及后端中立的 `infra/location`（平台原生零 `Any` 的 `plateau.location.v1` 共享只读地域处理器）。
 
 ## Scenario: 多集群凭据发现、项目工作负载沙箱初始化与地域只读暴露
 
@@ -20,13 +20,16 @@
   - `NewPoolOptional(ctx context.Context, cfg *k8spb.Cluster, logger *slog.Logger, opts ...PoolOption) (*Pool, func(), error)`
   - `(*Pool).ClientFor(locationID, product string) (kubernetes.Interface, error)`
   - `(*Pool).RESTConfigFor(locationID, product string) (*rest.Config, error)`
+  - `NewClientCache[T any](pool *Pool, product string, factory ClientFactory[T]) (*ClientCache[T], error)`
+  - `(*ClientCache[T]).ClientFor(locationID string) (T, error)`
   - `WorkloadNamespaceName(projectID string) (string, error)`
   - `(*Pool).EnsureWorkloadNamespace(ctx context.Context, locationID, product, projectID string) (string, error)`
-- 后端中立地域只读处理器（`infra/location`）：
+- 后端中立地域只读处理器（`infra/location`，契约源 [location.proto](../../../../proto/plateau/location/v1/location.proto)）：
   - `type Provider interface { ListLocations(product string) []Descriptor; GetLocation(locationID, product string) (Descriptor, bool) }`
+  - `type MetadataBuilder func(desc Descriptor) (map[string]string, error)`
   - `NewHandler(provider Provider, product string, opts ...Option) (*Handler, error)`
-  - `(*Handler).ListLocations(ctx context.Context, req *locationpb.ListLocationsRequest) (*locationpb.ListLocationsResponse, error)`
-  - `(*Handler).GetLocation(ctx context.Context, req *locationpb.GetLocationRequest) (*locationpb.Location, error)`
+  - `(*Handler).ListLocations(ctx context.Context, req *locationv1.ListLocationsRequest) (*locationv1.ListLocationsResponse, error)`
+  - `(*Handler).GetLocation(ctx context.Context, req *locationv1.GetLocationRequest) (*locationv1.Location, error)`
 
 ### 3. Contracts
 
@@ -39,11 +42,12 @@
   - `metadata.annotations["plateau.dev/display-name"]` 与可选 `metadata.annotations["plateau.dev/location-labels"]`（JSON `map[string]string`）；
   - `data.kubeconfig`（回退兼容 Cluster API `data.value`）：标准 Kubernetes `kubeconfig` YAML，经 `clientcmd.RESTConfigFromKubeConfig` 解析。
   - 当 `local_fallback=true`（默认）且不存在 `location="local"` 的显式 Secret 时，自动暴露当前管理集群为 `"local"`（`"Local"`，对全产品开放）；独立控制面生产集群设 `local_fallback: false`。
+- **泛型 CRD 客户端热轮换缓存（`ClientCache[T]`）**：地域化云产品需要维护第三方 CRD 客户端（如 `knative.dev/serving`、`CloudNativePG`）时，统一在 `data` 层通过 `k8s.NewClientCache(pool, product, factory)` 绑定连接池与产品白名单；`ClientFor(locationID)` 直接复用 `Pool` 快照中的底层 `*rest.Config` 引用与 Secret `kubeconfig` 指纹做 O(1) 命中校验，在凭据未变化时零深拷贝、零哈希重算复用长连接客户端，在 Cluster Secret 凭据热轮换时自动失效重建并清理已下线地域条目，避免各业务服务重复手写读写锁、缓存字典与 `rest.Config` 指纹函数。
 - **租户工作负载 Namespace 平台规范**（按需同步幂等初始化，无后台 Controller）：
   - 粒度：`1 (Project, 地域集群) = 1 K8s Namespace`（同项目下 `cloudrun`、`cloudsql` 等多产品共享）；
   - 定长命名：`pcp-<16位无填充小写base32(sha256(project_id)[:10])>`（固定 **20 字符**，兼容 36 位 UUIDv7 并为 `<tag>---<service>-<namespace>.run.<domain>` 63 字符 DNS 标签上限预留 42 字符余量）；
   - 受控元数据：强制写入 Labels `plateau.dev/workload-namespace: "true"`（数据面网关跨 Namespace 放行凭证）、`plateau.dev/managed-by: "plateau"`（及当 `project_id` 符合 Label 语法时同步写入 `plateau.dev/project-id`），并在 Annotation `plateau.dev/project-id` 固化权威原始 `project_id`。
-- **地域查询挂载契约**：`infra/location` 与 `infra/k8s` 解耦（`infra/k8s` 零 Kratos / `google.cloud.location` 依赖，`*k8s.Pool` 实现 `location.Provider`）；全平台地域化云产品统一采用项目级路径 `projects/{project}/locations/{location}`，通过在各自 `proto/plateau/<product>/v1/location.proto` 引用 `google.cloud.location` 标准消息并结合 `project#can_view` `AuthzRule.resource_name` 挂载 `*location.Handler`。
+- **地域查询挂载契约**：`infra/location` 与 `infra/k8s` 解耦（`infra/k8s` 零 Kratos 依赖，`*k8s.Pool` 实现 `location.Provider`）；全平台地域化云产品统一采用项目级路径 `projects/{project}/locations/{location}`，通过在各自 `proto/plateau/<product>/v1/location.proto` 引用平台原生零 `Any` 的 `plateau.location.v1` 消息（严禁直接 import 或 vendor `google.cloud.location`）并结合 `project` 级 `AuthzRule.resource_name` 挂载 `*location.Handler`。
 
 ### 4. Validation & Error Matrix
 

@@ -4,7 +4,7 @@
 
 ## 本地端口
 
-- 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager、Console，新增平台核心服务从 `20050` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
+- 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager、Console、CloudRun，新增平台核心服务从 `20060` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
 - 此约定用于本地监听和容器服务端口规划；共享中间件端口和生产公开网关端口不受影响。同一应用的宿主机单跑与本地端口转发不可同时占用相同端口。
 - 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://console.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost`、`https://s3.plateau.localhost` 及租户容器数据面泛域名 `https://*.run.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
 
@@ -15,11 +15,12 @@
 | Admin | 20020–20029 | 20020 | 20021（预留） | 20022 |
 | ResourceManager | 20030–20039 | 20030 | 20031 | 20032（预留） |
 | Console（Plateau Cloud Console） | 20040–20049 | 20040（预留） | 20041（预留） | 20042 |
+| CloudRun | 20050–20059 | 20050 | 20051 | 20052（预留） |
 | Blog（倒排，暂停维护） | 20990–20999 | 20990 | 20991 | 20992 |
 
 ## 目录结构
 
-- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,lro,identity,admin,audit,blog,resourcemanager}/**/v1`；五个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
+- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun}/**/v1`；六个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager`、`cloudrun` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
 - `api/` 平台领域 Proto 生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
   - `gen/go/` 所有微服务的 Go Proto 生成输出目录
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
@@ -30,7 +31,7 @@
 - `crud/` 后端中立的 AIP CRUD 生命周期、FieldMask、List 预处理、分页令牌、`crud/mapper/` 读投影及 `crud/testdata/` 跨语言测试向量（详见 [`docs/crud.md`](docs/crud.md)）
 - `internal/codegen/` 共享代码生成实现（`optionmerge`、`ruleplan`、`plugintest`、`protoreach`）
 - `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `proto/plateau/security/errors/v1/`
-- `infra/` 共享基础设施：`k8s/`（基础客户端、Labeled Cluster Secret 多集群热加载连接池与 `pcp-*` 定长租户项目工作负载 Namespace 按需幂等初始化）、`location/`（后端中立的 `google.cloud.location.Locations` 共享只读处理器）、`asynq/`（借用 `infra/redis` 的 `<namespace>:<queue>` 强类型队列客户端与双模编解码）、`lro/`（含 `lro/ent/` 17 列 `OperationMixin`、零 `Any` 强类型 LRO 状态机与 SSE 处理器）、`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`s3/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
+- `infra/` 共享基础设施：`k8s/`（基础客户端、Labeled Cluster Secret 多集群热加载连接池与 `pcp-*` 定长租户项目工作负载 Namespace 按需幂等初始化）、`location/`（后端中立的零 `Any` `plateau.location.v1` 共享只读地域处理器）、`asynq/`（借用 `infra/redis` 的 `<namespace>:<queue>` 强类型队列客户端与双模编解码）、`lro/`（含 `lro/ent/` 17 列 `OperationMixin`、零 `Any` 强类型 LRO 状态机与 SSE 处理器）、`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`s3/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
 - `transport/` 平台传输扩展：`client/grpc/` 服务间 OIDC `client_credentials` 出站 gRPC 拨号器与客户端构造辅助，`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/asynq/` 基于 `hibiken/asynq` 的声明式任务消费与周期调度 `transport.Server`，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
 - `web/packages/plateau-utils/` 平台统一前端工具包 `@horonlee/plateau-utils`（导出 `.` / `./client`、`./crud`、`./lro`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
 - `just/` 平台共享 Just settings、registry、`k8s` 与 service/web 实现

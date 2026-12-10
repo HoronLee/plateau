@@ -12,11 +12,12 @@
 - `app/audit/service/`：平台控制面审计服务（Kafka CloudEvents 入站消费、ClickHouse `audit.events` 去重存储与受 Service JWT + OpenFGA 保护的只读 gRPC 查询）
 - `app/blog/service/` + `app/blog/web/`：平台博客示例应用（Go service + Nuxt Web；当前暂停功能维护，`just dev` 默认跳过，Kustomize 部署仍默认包含以供展示，本地开发可通过 `just dev -- --blog` 按需启动）
 - `app/resourcemanager/service/`：顶层多租户资源目录服务（维护 `Organization -> Project` 层级、项目级 `ServiceAccount`/`ServiceAccountKey` 与多角色 `Actor` 成员关系，HTTP 挂载于单一控制面网关 `api.plateau.localhost` 及云控制台同源路由并校验 `TenantClaims` JWT、gRPC 校验 `ServiceClaims` JWT，通过 Identity `OAuthClientService` 编排底层机器凭据并通过最小权限 `UserService` 富化成员展示资料与同步 OpenFGA 关系元组）
+- `app/cloudrun/service/`：Serverless 容器托管与实时排障控制面（维护 PostgreSQL `services` 薄目录索引与多地域 Knative Serving `Service`/`Revision` 实时编排、受管 K8s Secret 零明文托管、K8s 事件聚合与 `user-container` 多实例实时日志流 SSE/gRPC，HTTP `:20050` 校验 `TenantClaims` JWT、gRPC `:20051` 校验 `ServiceClaims` JWT 并通过 OpenFGA `project` 级权限统一授权）
 - `app/console/web/`：租户统一云平台控制台（品牌 **Plateau Cloud Console**，纯 CSR Vite + React 19 + TanStack Router/Query + shadcn/ui，无独立后端 BFF，由 Envoy Gateway `console-oidc-policy` 托管 OIDC 登录卸载并同源转发 `/v1/<service>` 与 `/userinfo`）
 
 各服务目录可包含：
 
-- `service/`：后端（有服务私有运行时配置时在 `internal/conf/` 维护 Proto 并在 `internal/conf/gen/` 生成代码，无私有配置的服务如 `resourcemanager` 自动跳过 `gen-conf`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
+- `service/`：后端（有服务私有运行时配置时在 `internal/conf/` 维护 Proto 并在 `internal/conf/gen/` 生成代码，无私有配置的服务如 `resourcemanager`、`cloudrun` 自动跳过 `gen-conf`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
 - `web/`：前端（如有）
 - `manifests/`：服务专属补充资源（如有）
 
@@ -72,6 +73,7 @@ just dev                            # Tilt 全栈集群开发（默认跳过 blo
 just service::identity::run         # 宿主机单独编译运行 Identity 服务
 just service::admin::run            # 宿主机单独编译运行 Admin 服务
 just service::resourcemanager::run  # 宿主机单独编译运行 ResourceManager 服务
+just service::cloudrun::run         # 宿主机单独编译运行 CloudRun 服务
 just web::identity::dev             # Identity 前端开发服务
 just web::admin::dev                # Admin 前端开发服务
 just web::console::dev              # Cloud Console 前端开发服务
