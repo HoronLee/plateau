@@ -79,8 +79,9 @@ func (uc *ServiceUsecase) CreateService(
 	if err != nil {
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackCleanupTimeout)
 		defer cancel()
-		_ = uc.repo.CleanupRuntime(cleanupCtx, name)
-		_ = uc.repo.DeleteCatalog(cleanupCtx, catalog.GetUid())
+		if cleanupErr := uc.repo.CleanupRuntime(cleanupCtx, name); cleanupErr == nil {
+			_ = uc.repo.DeleteCatalog(cleanupCtx, catalog.GetUid())
+		}
 		return nil, err
 	}
 	return deployed, nil
@@ -132,16 +133,23 @@ func (uc *ServiceUsecase) UpdateService(
 
 	runtimeChanged := plan.IngressUpdated || plan.RegistryUpdated || plan.TemplateUpdated || plan.TrafficUpdated
 	var updatedRuntime *cloudrunv1.Service
+	catalogCtx := ctx
 	if runtimeChanged {
 		updatedRuntime, err = uc.repo.UpdateRuntime(ctx, name, catalog, plan)
 		if err != nil {
 			return nil, err
 		}
+		var cancel context.CancelFunc
+		catalogCtx, cancel = context.WithTimeout(context.WithoutCancel(ctx), rollbackCleanupTimeout)
+		defer cancel()
 	} else {
 		updatedRuntime = current
 	}
 
-	updatedCatalog, err := uc.repo.UpdateCatalog(ctx, catalog.GetUid(), plan.DisplayName, plan.Description, newEtag)
+	updatedCatalog, err := uc.repo.UpdateCatalog(catalogCtx, catalog.GetUid(), plan.DisplayName, plan.Description, newEtag)
+	if err != nil && runtimeChanged && !errors.Is(err, ErrNotFound) {
+		updatedCatalog, err = uc.repo.UpdateCatalog(catalogCtx, catalog.GetUid(), plan.DisplayName, plan.Description, newEtag)
+	}
 	if err != nil {
 		return nil, err
 	}

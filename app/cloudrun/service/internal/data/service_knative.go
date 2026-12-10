@@ -145,6 +145,7 @@ func buildKnativeRevisionTemplate(
 
 	concurrency := int64(tmpl.GetMaxInstanceRequestConcurrency())
 	timeoutSec := int64(tmpl.GetTimeoutSeconds())
+	automountSAToken := false
 
 	return servingv1.RevisionTemplateSpec{
 		ObjectMeta: metav1.ObjectMeta{
@@ -159,8 +160,9 @@ func buildKnativeRevisionTemplate(
 			ContainerConcurrency: &concurrency,
 			TimeoutSeconds:       &timeoutSec,
 			PodSpec: corev1.PodSpec{
-				ImagePullSecrets: pullSecrets,
-				Containers:       []corev1.Container{container},
+				AutomountServiceAccountToken: &automountSAToken,
+				ImagePullSecrets:             pullSecrets,
+				Containers:                   []corev1.Container{container},
 			},
 		},
 	}, nil
@@ -264,7 +266,11 @@ func projectKnativeService(
 	return out
 }
 
-func projectUnreachableService(catalog *cloudrunv1.Service) *cloudrunv1.Service {
+func projectCatalogConditionService(
+	catalog *cloudrunv1.Service,
+	status cloudrunv1.ConditionStatus,
+	reason, message string,
+) *cloudrunv1.Service {
 	out := proto.CloneOf(catalog)
 	out.RegistryAuth = nil
 	out.HasRegistryAuth = false
@@ -275,9 +281,9 @@ func projectUnreachableService(catalog *cloudrunv1.Service) *cloudrunv1.Service 
 	out.Conditions = []*cloudrunv1.Condition{
 		{
 			Type:    string(servingv1.ServiceConditionReady),
-			Status:  cloudrunv1.ConditionStatus_CONDITION_STATUS_UNKNOWN,
-			Reason:  "ClusterUnavailable",
-			Message: "regional cluster is temporarily unreachable",
+			Status:  status,
+			Reason:  reason,
+			Message: message,
 		},
 	}
 	return out

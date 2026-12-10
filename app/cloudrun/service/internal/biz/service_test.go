@@ -18,15 +18,17 @@ import (
 )
 
 type fakeServiceRepo struct {
-	mu               sync.Mutex
-	locations        map[string]bool
-	catalog          map[string]*cloudrunv1.Service
-	runtime          map[string]*cloudrunv1.Service
-	deployErr        error
-	deleteRuntimeErr error
-	getRuntimeErr    error
-	lastUpdatePlan   biz.ServiceUpdatePlan
-	cleanedUp        []string
+	mu                     sync.Mutex
+	locations              map[string]bool
+	catalog                map[string]*cloudrunv1.Service
+	runtime                map[string]*cloudrunv1.Service
+	deployErr              error
+	cleanupRuntimeErr      error
+	deleteRuntimeErr       error
+	getRuntimeErr          error
+	updateCatalogFailTimes int
+	lastUpdatePlan         biz.ServiceUpdatePlan
+	cleanedUp              []string
 }
 
 func newFakeServiceRepo(locs ...string) *fakeServiceRepo {
@@ -81,6 +83,10 @@ func (f *fakeServiceRepo) GetCatalog(_ context.Context, name cloudrunv1.ServiceN
 func (f *fakeServiceRepo) UpdateCatalog(_ context.Context, uid, displayName string, description *string, newEtag string) (*cloudrunv1.Service, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
+	if f.updateCatalogFailTimes > 0 {
+		f.updateCatalogFailTimes--
+		return nil, errors.New("transient database write error")
+	}
 	for _, row := range f.catalog {
 		if row.GetUid() == uid {
 			row.DisplayName = &displayName
@@ -188,6 +194,9 @@ func (f *fakeServiceRepo) CleanupRuntime(_ context.Context, name cloudrunv1.Serv
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.cleanedUp = append(f.cleanedUp, name.MustFormat())
+	if f.cleanupRuntimeErr != nil {
+		return f.cleanupRuntimeErr
+	}
 	delete(f.runtime, name.MustFormat())
 	return nil
 }
@@ -300,6 +309,30 @@ func TestServiceUsecaseDefaultsValidationRollbackAndHardDelete(t *testing.T) {
 	recreated, err := uc.CreateService(ctx, svcName, prepared)
 	require.NoError(t, err)
 	require.NotEmpty(t, recreated.GetUid())
+
+	// 7. Transient UpdateCatalog failure after UpdateRuntime succeeds is retried once under detached context.
+	repo.updateCatalogFailTimes = 1
+	updDesc, err := plan.PrepareUpdate(&cloudrunv1.Service{
+		Name:        svcName.MustFormat(),
+		Etag:        recreated.GetEtag(),
+		Description: proto.String("recovered after transient catalog glitch"),
+		Traffic: []*cloudrunv1.TrafficTarget{
+			{Target: &cloudrunv1.TrafficTarget_LatestRevision{LatestRevision: true}, Percent: proto.Int32(100)},
+		},
+	}, &fieldmaskpb.FieldMask{Paths: []string{"description", "traffic"}})
+	require.NoError(t, err)
+	recoveredUpd, err := uc.UpdateService(ctx, svcName, updDesc)
+	require.NoError(t, err)
+	require.Equal(t, "recovered after transient catalog glitch", recoveredUpd.GetDescription())
+
+	// 8. If CleanupRuntime itself fails during CreateService rollback, PG catalog row is retained to prevent untracked K8s orphans.
+	orphanGuardName := cloudrunv1.NewServiceName("proj-1", "local", "orphan-guard")
+	repo.deployErr = biz.ErrQuotaExceeded
+	repo.cleanupRuntimeErr = biz.ErrClusterUnavailable
+	_, err = uc.CreateService(ctx, orphanGuardName, prepared)
+	require.ErrorIs(t, err, biz.ErrQuotaExceeded)
+	_, err = repo.GetCatalog(ctx, orphanGuardName)
+	require.NoError(t, err)
 }
 
 func TestServiceUsecaseSpecGuardrails(t *testing.T) {

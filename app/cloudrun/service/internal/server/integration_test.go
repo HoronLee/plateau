@@ -472,6 +472,8 @@ func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
 	_ = locRes.Body.Close()
 	require.Equal(t, http.StatusOK, locRes.StatusCode)
 	require.Contains(t, string(locBytes), "projects/proj-alpha/locations/local")
+	require.Contains(t, string(locBytes), `"default_cpu":"0.5"`)
+	require.Contains(t, string(locBytes), `"max_instance_count":"100"`)
 
 	createBody := `{"template":{"container":{"image":"ghcr.io/acme/hello:v1","env":[{"name":"DB_PASS","secretValue":"top-secret-db-pass"}]}}}`
 	viewerCreateReq, err := http.NewRequestWithContext(ctx, http.MethodPost, h.httpBase+"/v1/cloudrun/projects/proj-alpha/locations/local/services?serviceId=hello", bytes.NewBufferString(createBody))

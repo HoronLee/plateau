@@ -16,10 +16,10 @@
 
 ### 3. Contracts
 
-- **规格默认值与护栏**：`service_id` 匹配 `^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$`（`1..30` 字符）；流量 `tag` 匹配 `^[a-z0-9]([a-z0-9-]{0,13}[a-z0-9])?$`（`1..15` 字符，禁含 `---`）；默认 `container_port=8080`（`http1`/`h2c`）、`cpu="0.5"`（`0.1..4` 核，兼容毫核 `"500m"`）、`memory="512Mi"`（`128Mi..8Gi`）、`min_instance_count=0`（`0..20`）、`max_instance_count=10`（`1..100` 且 `>= min`，禁止透传 `"0"` 无限扩容）、`max_instance_request_concurrency=80`（`1..1000`）、`timeout_seconds=300`（`1..600`）；拒绝覆盖 `PORT`、`K_SERVICE`、`K_REVISION`、`K_CONFIGURATION`；`traffic` 权重和必须严格等于 `100`。
+- **规格默认值与护栏**：`service_id` 匹配 `^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$`（`1..30` 字符）；流量 `tag` 匹配 `^[a-z0-9]([a-z0-9-]{0,13}[a-z0-9])?$`（`1..15` 字符，禁含 `---`）；默认 `container_port=8080`（`http1`/`h2c`）、`cpu="0.5"`（`0.1..4` 核，兼容毫核 `"500m"`）、`memory="512Mi"`（`128Mi..8Gi`）、`min_instance_count=0`（`0..20`）、`max_instance_count=10`（`1..100` 且 `>= min`，禁止透传 `"0"` 无限扩容）、`max_instance_request_concurrency=80`（`1..1000`）、`timeout_seconds=300`（`1..600`）；拒绝覆盖 `PORT`、`K_SERVICE`、`K_REVISION`、`K_CONFIGURATION`；`traffic` 权重和必须严格等于 `100`；生成 Knative `RevisionSpec.PodSpec` 时默认强制写入 `automountServiceAccountToken: false`；`LocationService` 通过 `location.WithMetadataBuilder` 暴露地域默认规格与上限元数据。
 - **受管密钥与零明文回显**：`EnvVar.secret_value` 与 `RegistryAuth.password` 标注 `INPUT_ONLY` 与 `(servora.redact.v3.value).string = "[REDACTED]"`；读投影仅输出 `has_secret: true` 与 `has_registry_auth: true`；`UpdateService` 支持 `retain_secret: true` 继承既有密钥字节，以及将 `registry_auth` 列入 `update_mask` 并置空以删除拉取凭据；未关联敏感项时自动清理对应 K8s `Secret`。
-- **跨存储一致性**：`CreateService` 先插入 PG `services` 目录行再创建远端 K8s 资源，远端失败时以 `context.WithoutCancel(ctx)` 独立短超时同步清理远端残留并删除 PG 目录行；`DeleteService` 先幂等删除远端 Knative `Service` 与两类受管 `Secret`（`NotFound` 视为成功，集群失联返回 `503` 保留 PG 行供重试），再硬删除 PG `services` 行立即释放同名 `service_id`。
-- **双端流式鉴权与日志合流**：HTTP `:20050` 经 `ctx.Middleware` 执行 `TenantClaims` + OpenFGA；因 Kratos `kgrpc.Server` 仅对一元 RPC 挂载 `Middleware`，`RevisionService.WatchRevisionLogs` 在 `security.ActorFrom(stream.Context())` 缺失时必须显式执行 `jwt.AuthenticateFor[jwt.ServiceClaims]` 与 `authorizer.Check(..., "can_view_cloudrun", "project", projectID)`。日志采集前必须校验 `Revision.Labels["serving.knative.dev/service"] == service_id` 防跨服务越权，固定采集 `Container: "user-container"`，未传 `pod_name` 时按创建时间倒序最多合流 **5 个 Pod**（`bufio.Scanner` 缓冲上限 `256 KiB`），通过单写协程串行调用 `stream.Send`。
+- **跨存储一致性**：`CreateService` 先插入 PG `services` 目录行再创建远端 K8s 资源，远端失败时以 `context.WithoutCancel(ctx)` 独立短超时同步清理远端残留，仅在确认远端清理成功后删除 PG 目录行（若清理期集群失联则保留 PG 目录行，防止遗留失管孤儿 K8s 资源）；`UpdateService` 在远端 K8s 变更成功后以 `context.WithoutCancel(ctx)` 独立短超时提交 PG 目录与 `etag` 更新并支持瞬时重试；`DeleteService` 先幂等删除远端 Knative `Service` 与两类受管 `Secret`（`NotFound` 视为成功，集群失联返回 `503` 保留 PG 行供重试），再硬删除 PG `services` 行立即释放同名 `service_id`。
+- **双端流式鉴权与日志合流**：HTTP `:20050` 经 `ctx.Middleware` 执行 `TenantClaims` + OpenFGA；因 Kratos `kgrpc.Server` 仅对一元 RPC 挂载 `Middleware`，`RevisionService.WatchRevisionLogs` 在 `security.ActorFrom(stream.Context())` 缺失时必须显式执行 `jwt.AuthenticateFor[jwt.ServiceClaims]` 与 `authorizer.Check(..., "can_view_cloudrun", "project", projectID)`。日志采集前必须校验 `Revision.Labels["serving.knative.dev/service"] == service_id` 防跨服务越权，固定采集 `Container: "user-container"`；`follow=true` 且 Revision 处于调谐或期望副本 `> 0` 的冷启动过渡期时，支持短窗口（`5s`）轮询等待 Pod 与容器就绪，而在确认缩零闲置态（`desiredReplicas == 0` 且非调谐中）立即闭合空流；未传 `pod_name` 时按创建时间倒序最多合流 **5 个 Pod**（`bufio.Scanner` 缓冲上限 `256 KiB`），通过单写协程串行调用 `stream.Send`。
 - **环境变量配置**：`CLOUDRUN_DATABASE_SOURCE`、`K8S_KUBECONFIG`、`K8S_CLUSTER_SECRET_NAMESPACE`、`K8S_LOCAL_FALLBACK`、`IDENTITY_PUBLIC_ORIGIN`、`CLOUD_API_AUDIENCE`、`IDENTITY_JWKS_URI`、`FGA_API_URL`、`KAFKA_BROKER_ADDR`、`AUDIT_KAFKA_TOPIC`。
 
 ### 4. Validation & Error Matrix
@@ -34,7 +34,7 @@
 | K8s `ResourceVersion` 冲突或工作负载 Namespace 归属冲突 | `409 SERVICE_ERROR_REASON_CONFLICT` |
 | 规格越界、保留环境变量、流量和不为 100、`retain_secret` 引用不存在密钥 | `400 SERVICE_ERROR_REASON_INVALID_SPEC` |
 | 触发 K8s `ResourceQuota` / `LimitRange` 拒绝 | `429 SERVICE_ERROR_REASON_QUOTA_EXCEEDED` |
-| 单资源读写遇到地域集群失联；`ListServices` 遇到单地域失联 | 单资源返回 `503 SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE`；`ListServices` 降级返回目录项并附加 `Ready=UNKNOWN (ClusterUnavailable)` Condition |
+| 单资源读写遇到地域集群失联；`ListServices` 遇到单地域失联或远端资源漂移缺失 | 单资源返回 `503 SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE`；`ListServices` 遇集群失联附加 `Ready=UNKNOWN (ClusterUnavailable)` Condition，集群正常但远端 Knative `Service` 缺失附加 `Ready=FALSE (ServiceNotFound)` Condition |
 
 ### 5. Good / Base / Bad Cases
 

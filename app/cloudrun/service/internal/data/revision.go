@@ -6,6 +6,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"fmt"
+	"io"
 	"slices"
 	"strconv"
 	"strings"
@@ -27,9 +28,11 @@ import (
 )
 
 const (
-	logScannerInitBuffer = 64 * 1024
-	logScannerMaxBuffer  = 256 * 1024
-	logEntryChanBuffer   = 64
+	logScannerInitBuffer    = 64 * 1024
+	logScannerMaxBuffer     = 256 * 1024
+	logEntryChanBuffer      = 64
+	coldStartLogWaitTimeout = 5 * time.Second
+	coldStartLogPollPeriod  = 200 * time.Millisecond
 )
 
 type revisionCursor struct {
@@ -179,31 +182,35 @@ func (r *revisionRepo) WatchRevisionLogs(
 	opts biz.LogWatchOptions,
 	send func(*cloudrunv1.LogEntry) error,
 ) error {
-	ns, coreClient, _, err := r.loadOwnedRevision(ctx, name)
+	ns, coreClient, rev, err := r.loadOwnedRevision(ctx, name)
 	if err != nil {
 		return err
 	}
 
-	podList, err := coreClient.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{
-		LabelSelector: serving.RevisionLabelKey + "=" + name.Revision,
-	})
-	if apierrors.IsNotFound(err) {
-		return nil
-	}
+	candidates, err := listRevisionCandidatePods(ctx, coreClient, ns, name.Revision, opts.PodName)
 	if err != nil {
-		return translateK8sError(err)
+		return err
 	}
-
-	candidates := make([]*corev1.Pod, 0, len(podList.Items))
-	for i := range podList.Items {
-		pod := &podList.Items[i]
-		if pod.Labels[serving.RevisionLabelKey] != name.Revision {
-			continue
+	if len(candidates) == 0 && opts.Follow && !opts.Previous && revisionExpectsActivePods(rev) {
+		waitCtx, cancelWait := context.WithTimeout(ctx, coldStartLogWaitTimeout)
+		ticker := time.NewTicker(coldStartLogPollPeriod)
+		for len(candidates) == 0 {
+			select {
+			case <-waitCtx.Done():
+				ticker.Stop()
+				cancelWait()
+				return nil
+			case <-ticker.C:
+				candidates, err = listRevisionCandidatePods(ctx, coreClient, ns, name.Revision, opts.PodName)
+				if err != nil {
+					ticker.Stop()
+					cancelWait()
+					return err
+				}
+			}
 		}
-		if opts.PodName != "" && pod.Name != opts.PodName {
-			continue
-		}
-		candidates = append(candidates, pod)
+		ticker.Stop()
+		cancelWait()
 	}
 	if len(candidates) == 0 {
 		return nil
@@ -233,9 +240,7 @@ func (r *revisionRepo) WatchRevisionLogs(
 	var wg sync.WaitGroup
 	for _, pod := range candidates {
 		podName := pod.Name
-		wg.Add(1)
-		go func() {
-			defer wg.Done()
+		wg.Go(func() {
 			tail := opts.TailLines
 			logOpts := &corev1.PodLogOptions{
 				Container:    biz.UserContainerName,
@@ -245,7 +250,7 @@ func (r *revisionRepo) WatchRevisionLogs(
 				TailLines:    &tail,
 				SinceSeconds: opts.SinceSeconds,
 			}
-			rc, streamErr := coreClient.CoreV1().Pods(ns).GetLogs(podName, logOpts).Stream(streamCtx)
+			rc, streamErr := openPodLogStream(streamCtx, coreClient, ns, podName, logOpts)
 			if streamErr != nil {
 				if streamCtx.Err() != nil || apierrors.IsBadRequest(streamErr) || apierrors.IsNotFound(streamErr) {
 					return
@@ -268,7 +273,7 @@ func (r *revisionRepo) WatchRevisionLogs(
 			if scanErr := scanner.Err(); scanErr != nil && streamCtx.Err() == nil {
 				errCh <- translateK8sError(scanErr)
 			}
-		}()
+		})
 	}
 
 	go func() {
@@ -288,6 +293,72 @@ func (r *revisionRepo) WatchRevisionLogs(
 		return streamErr
 	default:
 		return nil
+	}
+}
+
+func listRevisionCandidatePods(
+	ctx context.Context,
+	coreClient kubernetes.Interface,
+	ns, revisionName, podName string,
+) ([]*corev1.Pod, error) {
+	podList, err := coreClient.CoreV1().Pods(ns).List(ctx, metav1.ListOptions{
+		LabelSelector: serving.RevisionLabelKey + "=" + revisionName,
+	})
+	if apierrors.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, translateK8sError(err)
+	}
+	candidates := make([]*corev1.Pod, 0, len(podList.Items))
+	for i := range podList.Items {
+		pod := &podList.Items[i]
+		if pod.Labels[serving.RevisionLabelKey] != revisionName {
+			continue
+		}
+		if podName != "" && pod.Name != podName {
+			continue
+		}
+		candidates = append(candidates, pod)
+	}
+	return candidates, nil
+}
+
+func revisionExpectsActivePods(rev *servingv1.Revision) bool {
+	if isReconciling(rev.Generation, rev.Status.ObservedGeneration, rev.Status.Conditions) {
+		return true
+	}
+	if rev.Status.DesiredReplicas == nil || *rev.Status.DesiredReplicas > 0 {
+		return true
+	}
+	minInst, _ := parseScaleAnnotations(rev.Annotations)
+	return minInst > 0
+}
+
+func openPodLogStream(
+	ctx context.Context,
+	coreClient kubernetes.Interface,
+	ns, podName string,
+	logOpts *corev1.PodLogOptions,
+) (io.ReadCloser, error) {
+	rc, err := coreClient.CoreV1().Pods(ns).GetLogs(podName, logOpts).Stream(ctx)
+	if err == nil || !logOpts.Follow || logOpts.Previous || !apierrors.IsBadRequest(err) {
+		return rc, err
+	}
+	waitCtx, cancel := context.WithTimeout(ctx, coldStartLogWaitTimeout)
+	defer cancel()
+	ticker := time.NewTicker(coldStartLogPollPeriod)
+	defer ticker.Stop()
+	for {
+		select {
+		case <-waitCtx.Done():
+			return nil, err
+		case <-ticker.C:
+			rc, err = coreClient.CoreV1().Pods(ns).GetLogs(podName, logOpts).Stream(ctx)
+			if err == nil || !apierrors.IsBadRequest(err) {
+				return rc, err
+			}
+		}
 	}
 }
 

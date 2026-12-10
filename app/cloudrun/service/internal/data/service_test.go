@@ -628,6 +628,8 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	localCluster.mu.Unlock()
 
 	require.NotNil(t, knSvc)
+	require.NotNil(t, knSvc.Spec.Template.Spec.AutomountServiceAccountToken)
+	require.False(t, *knSvc.Spec.Template.Spec.AutomountServiceAccountToken)
 	require.Equal(t, serving.VisibilityClusterLocal, knSvc.Labels[networking.VisibilityLabelKey])
 	require.Equal(t, autoscaling.KPA, knSvc.Spec.Template.Annotations[autoscaling.ClassAnnotationKey])
 	require.Equal(t, "1", knSvc.Spec.Template.Annotations[autoscaling.MinScaleAnnotationKey])
@@ -787,9 +789,37 @@ func TestDataMultiRegionDegradationEventsAndMultiPodLogStreaming(t *testing.T) {
 	require.True(t, foundDegraded)
 	require.True(t, foundHealthy)
 
-	// Verify ListServiceEvents UID filtering & descending order, plus Revision cross-service guard and 5-pod log fan-in.
+	// Simulate out-of-band Knative Service drift on a healthy reachable cluster:
+	// ListServices must report Ready=FALSE (Reason=ServiceNotFound), distinct from ClusterUnavailable!
+	driftName := cloudrunv1.NewServiceName(projID, "local", "web-drift")
+	driftedCreated, err := svcUC.CreateService(ctx, driftName, prep)
+	require.NoError(t, err)
 	ns, err := k8s.WorkloadNamespaceName(projID)
 	require.NoError(t, err)
+	localCluster.mu.Lock()
+	delete(localCluster.services[ns], "web-drift")
+	localCluster.mu.Unlock()
+
+	localLoc := locationv1.NewLocationName(projID, "local")
+	localListQuery, err := plan.PrepareList(corecrud.ListInput{
+		Collection: localLoc.MustFormat() + "/services",
+	})
+	require.NoError(t, err)
+	localListRes, err := svcUC.ListServices(ctx, localLoc, localListQuery)
+	require.NoError(t, err)
+	foundDrift := false
+	for _, item := range localListRes.Items() {
+		if item.GetName() == driftName.MustFormat() {
+			foundDrift = true
+			require.Len(t, item.GetConditions(), 1)
+			require.Equal(t, "ServiceNotFound", item.GetConditions()[0].GetReason())
+			require.Equal(t, cloudrunv1.ConditionStatus_CONDITION_STATUS_FALSE, item.GetConditions()[0].GetStatus())
+		}
+	}
+	require.True(t, foundDrift)
+	require.NoError(t, svcUC.DeleteService(ctx, driftName, driftedCreated.GetEtag(), false))
+
+	// Verify ListServiceEvents UID filtering & descending order, plus Revision cross-service guard and 5-pod log fan-in.
 	revID := "web-local-00001"
 	now := time.Now().UTC()
 
@@ -907,4 +937,80 @@ func TestDataMultiRegionDegradationEventsAndMultiPodLogStreaming(t *testing.T) {
 	require.Eventually(t, func() bool {
 		return localCluster.activeLogStreams.Load() == 0
 	}, 2*time.Second, 10*time.Millisecond)
+	localCluster.holdFollow.Store(false)
+
+	// Cold-start WatchRevisionLogs (follow=true, desiredReplicas=1, 0 pods initially -> pod arrives shortly after) waits for pod,
+	// whereas idle scale-to-zero (desiredReplicas=0, not reconciling) returns empty stream immediately.
+	zeroReplicas := int32(0)
+	oneReplica := int32(1)
+	localCluster.mu.Lock()
+	localCluster.revisions[ns]["web-local-00002"] = &servingv1.Revision{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "web-local-00002",
+			Namespace:  ns,
+			Generation: 1,
+			Labels:     map[string]string{serving.ServiceLabelKey: "web-local"},
+		},
+		Status: servingv1.RevisionStatus{
+			Status: duckv1.Status{
+				ObservedGeneration: 1,
+				Conditions:         duckv1.Conditions{{Type: servingv1.RevisionConditionReady, Status: corev1.ConditionTrue}},
+			},
+			DesiredReplicas: &zeroReplicas,
+			ActualReplicas:  &zeroReplicas,
+		},
+	}
+	localCluster.revisions[ns]["web-local-00003"] = &servingv1.Revision{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:       "web-local-00003",
+			Namespace:  ns,
+			Generation: 1,
+			Labels:     map[string]string{serving.ServiceLabelKey: "web-local"},
+		},
+		Status: servingv1.RevisionStatus{
+			Status: duckv1.Status{
+				ObservedGeneration: 1,
+				Conditions:         duckv1.Conditions{{Type: servingv1.RevisionConditionReady, Status: corev1.ConditionUnknown}},
+			},
+			DesiredReplicas: &oneReplica,
+			ActualReplicas:  &zeroReplicas,
+		},
+	}
+	localCluster.mu.Unlock()
+
+	var idleEntries []*cloudrunv1.LogEntry
+	err = revUC.WatchRevisionLogs(ctx, cloudrunv1.NewRevisionName(projID, "local", "web-local", "web-local-00002"), "", nil, nil, nil, nil, func(e *cloudrunv1.LogEntry) error {
+		idleEntries = append(idleEntries, e)
+		return nil
+	})
+	require.NoError(t, err)
+	require.Empty(t, idleEntries)
+
+	go func() {
+		time.Sleep(80 * time.Millisecond)
+		localCluster.mu.Lock()
+		coldPod := "web-local-00003-pod-1"
+		localCluster.pods[ns] = append(localCluster.pods[ns], &corev1.Pod{
+			ObjectMeta: metav1.ObjectMeta{
+				Name:              coldPod,
+				Namespace:         ns,
+				CreationTimestamp: metav1.NewTime(time.Now().UTC()),
+				Labels: map[string]string{
+					serving.ServiceLabelKey:  "web-local",
+					serving.RevisionLabelKey: "web-local-00003",
+				},
+			},
+		})
+		localCluster.podLogs[coldPod] = []string{time.Now().UTC().Format(time.RFC3339Nano) + " cold-start-ready"}
+		localCluster.mu.Unlock()
+	}()
+
+	var coldEntries []*cloudrunv1.LogEntry
+	err = revUC.WatchRevisionLogs(ctx, cloudrunv1.NewRevisionName(projID, "local", "web-local", "web-local-00003"), "", nil, nil, nil, nil, func(e *cloudrunv1.LogEntry) error {
+		coldEntries = append(coldEntries, e)
+		return nil
+	})
+	require.NoError(t, err)
+	require.Len(t, coldEntries, 1)
+	require.Equal(t, "cold-start-ready", coldEntries[0].GetMessage())
 }

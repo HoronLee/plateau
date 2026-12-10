@@ -175,14 +175,24 @@ func (r *serviceRepo) ListServices(
 				row := rows[idx]
 				catalog := catalogDTOs[idx]
 				if fetchErr != nil {
-					enriched[idx] = projectUnreachableService(catalog)
+					enriched[idx] = projectCatalogConditionService(
+						catalog,
+						cloudrunv1.ConditionStatus_CONDITION_STATUS_UNKNOWN,
+						"ClusterUnavailable",
+						"regional cluster is temporarily unreachable",
+					)
 					continue
 				}
 				if knSvc, ok := runtimeMap[row.ServiceID]; ok {
 					svcName := cloudrunv1.NewServiceName(row.ProjectID, row.LocationID, row.ServiceID)
 					enriched[idx] = projectKnativeService(svcName, catalog, knSvc)
 				} else {
-					enriched[idx] = projectUnreachableService(catalog)
+					enriched[idx] = projectCatalogConditionService(
+						catalog,
+						cloudrunv1.ConditionStatus_CONDITION_STATUS_FALSE,
+						"ServiceNotFound",
+						"knative service resource is missing in regional cluster",
+					)
 				}
 			}
 			return nil
@@ -245,6 +255,11 @@ func (r *serviceRepo) DeployRuntime(
 		return nil, translateK8sError(err)
 	}
 
+	desired, err := buildKnativeService(ns, name, catalog.GetUid(), spec)
+	if err != nil {
+		return nil, err
+	}
+
 	if _, err := syncEnvSecret(ctx, coreClient, ns, name, spec.GetTemplate().GetContainer().GetEnv()); err != nil {
 		return nil, err
 	}
@@ -254,10 +269,6 @@ func (r *serviceRepo) DeployRuntime(
 		}
 	}
 
-	desired, err := buildKnativeService(ns, name, catalog.GetUid(), spec)
-	if err != nil {
-		return nil, err
-	}
 	created, err := servingClient.ServingV1().Services(ns).Create(ctx, desired, metav1.CreateOptions{})
 	if err != nil {
 		return nil, translateK8sError(err)

@@ -7,6 +7,8 @@ import (
 	"errors"
 	"fmt"
 	"log/slog"
+	"strconv"
+	"strings"
 
 	"entgo.io/ent/dialect"
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
@@ -92,7 +94,25 @@ func NewK8sPool(cfg *k8spb.Cluster, logger *slog.Logger) (*k8s.Pool, func(), err
 
 // NewLocationHandler constructs the shared read-only LocationService handler filtered for CloudRun.
 func NewLocationHandler(pool *k8s.Pool) (*location.Handler, error) {
-	return location.NewHandler(pool, biz.ProductCloudRun)
+	return location.NewHandler(pool, biz.ProductCloudRun, location.WithMetadataBuilder(buildCloudRunLocationMetadata))
+}
+
+func buildCloudRunLocationMetadata(desc location.Descriptor) (map[string]string, error) {
+	md := map[string]string{
+		"default_cpu":         biz.DefaultCPU,
+		"min_cpu_milli":       strconv.FormatInt(biz.MinCPUMilli, 10),
+		"max_cpu_milli":       strconv.FormatInt(biz.MaxCPUMilli, 10),
+		"default_memory":      biz.DefaultMemory,
+		"min_memory_bytes":    strconv.FormatInt(biz.MinMemoryBytes, 10),
+		"max_memory_bytes":    strconv.FormatInt(biz.MaxMemoryBytes, 10),
+		"max_instance_count":  strconv.Itoa(int(biz.MaxMaxInstanceCount)),
+		"max_concurrency":     strconv.Itoa(int(biz.MaxConcurrency)),
+		"max_timeout_seconds": strconv.Itoa(int(biz.MaxTimeoutSeconds)),
+	}
+	if runDomain := strings.TrimSpace(desc.Labels["run_domain"]); runDomain != "" {
+		md["run_domain"] = runDomain
+	}
+	return md, nil
 }
 
 func (d *Data) clientsFor(locationID string) (kubernetes.Interface, servingclientset.Interface, error) {
