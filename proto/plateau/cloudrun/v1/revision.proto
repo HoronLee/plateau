@@ -1,0 +1,165 @@
+syntax = "proto3";
+
+package plateau.cloudrun.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/cloudrun/v1/service.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1;cloudrunv1";
+
+// RevisionService provides read-only access to immutable CloudRun revisions and real-time container log streams.
+service RevisionService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+
+  // WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+  // Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
+  rpc WatchRevisionLogs(WatchRevisionLogsRequest) returns (stream LogEntry) {
+    option (google.api.http) = {get: "/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}:watchLogs"};
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/locations/{location}/services/{service}/revisions/{revision}"
+        variable: "project"
+      }
+    };
+  }
+
+  // GetRevision returns one immutable CloudRun revision snapshot by canonical resource name.
+  rpc GetRevision(GetRevisionRequest) returns (Revision) {
+    option (google.api.http) = {get: "/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/locations/{location}/services/{service}/revisions/{revision}"
+        variable: "project"
+      }
+    };
+  }
+
+  // ListRevisions paginates immutable revisions belonging to a CloudRun service, ordered newest first.
+  rpc ListRevisions(ListRevisionsRequest) returns (ListRevisionsResponse) {
+    option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*/locations/*/services/*}/revisions"};
+    option (google.api.method_signature) = "parent";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}/locations/{location}/services/{service}"
+        variable: "project"
+      }
+    };
+  }
+}
+
+// Revision represents an immutable point-in-time configuration and image snapshot created by a CloudRun Service.
+message Revision {
+  option (google.api.resource) = {
+    type: "cloudrun.plateau.dev/Revision"
+    pattern: "projects/{project}/locations/{location}/services/{service}/revisions/{revision}"
+    singular: "revision"
+    plural: "revisions"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string uid = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 generation = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string image = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string image_digest = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  Container container = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 min_instance_count = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 max_instance_count = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 max_instance_request_concurrency = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 timeout_seconds = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 desired_replicas = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 actual_replicas = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool active = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool reconciling = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated Condition conditions = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// GetRevisionRequest retrieves one immutable CloudRun revision by canonical resource name.
+message GetRevisionRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Revision"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListRevisionsRequest paginates revisions belonging to a CloudRun service.
+message ListRevisionsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Service"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListRevisionsResponse returns a page of immutable CloudRun revisions.
+message ListRevisionsResponse {
+  repeated Revision revisions = 1;
+  string next_page_token = 2;
+}
+
+// WatchRevisionLogsRequest configures a real-time or historical log stream for one revision's user-container pods.
+message WatchRevisionLogsRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Revision"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string pod_name = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 253
+  ];
+  optional int32 tail_lines = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 1
+      lte: 2000
+    }
+  ];
+  optional int32 since_seconds = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 1
+      lte: 86400
+    }
+  ];
+  optional bool follow = 5 [(google.api.field_behavior) = OPTIONAL];
+  optional bool previous = 6 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// LogEntry represents one timestamped log line emitted by a revision's user-container instance.
+message LogEntry {
+  google.protobuf.Timestamp timestamp = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string pod_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}

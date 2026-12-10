@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package plateau.cloudrun.v1;
+
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "plateau/location/v1/location.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1;cloudrunv1";
+
+// LocationService exposes regional Kubernetes clusters enabled for CloudRun under a tenant project.
+service LocationService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+
+  // ListLocations returns CloudRun regional clusters available to a tenant project.
+  rpc ListLocations(plateau.location.v1.ListLocationsRequest) returns (plateau.location.v1.ListLocationsResponse) {
+    option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*}/locations"};
+    option (google.api.method_signature) = "parent";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // GetLocation returns metadata for a single CloudRun regional cluster under a tenant project.
+  rpc GetLocation(plateau.location.v1.GetLocationRequest) returns (plateau.location.v1.Location) {
+    option (google.api.http) = {get: "/v1/cloudrun/{name=projects/*/locations/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/locations/{location}"
+        variable: "project"
+      }
+    };
+  }
+}

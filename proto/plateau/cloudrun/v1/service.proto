@@ -1,0 +1,434 @@
+syntax = "proto3";
+
+package plateau.cloudrun.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/security/audit/v1/annotations.proto";
+import "plateau/security/authn/v1/annotations.proto";
+import "plateau/security/authz/v1/annotations.proto";
+import "servora/errors/v1/errors.proto";
+import "servora/redact/v3/redact.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1;cloudrunv1";
+
+// ServiceService manages serverless stateless container services across regional Knative Serving clusters.
+service ServiceService {
+  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (plateau.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreateService deploys a new CloudRun container service in a project location.
+  rpc CreateService(CreateServiceRequest) returns (Service) {
+    option (google.api.http) = {
+      post: "/v1/cloudrun/{parent=projects/*/locations/*}/services"
+      body: "service"
+    };
+    option (google.api.method_signature) = "parent,service,service_id";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}/locations/{location}"
+        variable: "project"
+      }
+    };
+  }
+
+  // GetService returns one CloudRun container service with live regional reconciliation status.
+  rpc GetService(GetServiceRequest) returns (Service) {
+    option (google.api.http) = {get: "/v1/cloudrun/{name=projects/*/locations/*/services/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/locations/{location}/services/{service}"
+        variable: "project"
+      }
+    };
+  }
+
+  // ListServices paginates CloudRun container services within a concrete location or across all locations ("-").
+  rpc ListServices(ListServicesRequest) returns (ListServicesResponse) {
+    option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*/locations/*}/services"};
+    option (google.api.method_signature) = "parent";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}/locations/{location}"
+        variable: "project"
+      }
+    };
+  }
+
+  // UpdateService applies partial configuration, secret, or traffic changes to an existing CloudRun service.
+  rpc UpdateService(UpdateServiceRequest) returns (Service) {
+    option (google.api.http) = {
+      patch: "/v1/cloudrun/{service.name=projects/*/locations/*/services/*}"
+      body: "service"
+    };
+    option (google.api.method_signature) = "service,update_mask";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "service.name"
+        pattern: "projects/{project}/locations/{location}/services/{service}"
+        variable: "project"
+      }
+    };
+  }
+
+  // DeleteService permanently removes a CloudRun service, its managed secrets, and its catalog entry.
+  rpc DeleteService(DeleteServiceRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/cloudrun/{name=projects/*/locations/*/services/*}"};
+    option (google.api.method_signature) = "name";
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/locations/{location}/services/{service}"
+        variable: "project"
+      }
+    };
+  }
+
+  // ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+  rpc ListServiceEvents(ListServiceEventsRequest) returns (ListServiceEventsResponse) {
+    option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*/locations/*/services/*}/events"};
+    option (google.api.method_signature) = "parent";
+    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (plateau.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}/locations/{location}/services/{service}"
+        variable: "project"
+      }
+    };
+  }
+}
+
+// ServiceErrorReason classifies domain failures returned by CloudRun ServiceService and RevisionService.
+enum ServiceErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  SERVICE_ERROR_REASON_UNSPECIFIED = 0;
+  SERVICE_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  SERVICE_ERROR_REASON_LOCATION_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
+  SERVICE_ERROR_REASON_REVISION_NOT_FOUND = 3 [(servora.errors.v1.code) = 404];
+  SERVICE_ERROR_REASON_ALREADY_EXISTS = 4 [(servora.errors.v1.code) = 409];
+  SERVICE_ERROR_REASON_ETAG_MISMATCH = 5 [(servora.errors.v1.code) = 409];
+  SERVICE_ERROR_REASON_CONFLICT = 6 [(servora.errors.v1.code) = 409];
+  SERVICE_ERROR_REASON_INVALID_SPEC = 7 [(servora.errors.v1.code) = 400];
+  SERVICE_ERROR_REASON_QUOTA_EXCEEDED = 8 [(servora.errors.v1.code) = 429];
+  SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE = 9 [(servora.errors.v1.code) = 503];
+}
+
+// IngressTraffic controls network visibility for a CloudRun service endpoint.
+enum IngressTraffic {
+  INGRESS_TRAFFIC_UNSPECIFIED = 0;
+  INGRESS_TRAFFIC_ALL = 1;
+  INGRESS_TRAFFIC_INTERNAL_ONLY = 2;
+}
+
+// ContainerPortProtocol selects the application protocol spoken by the container port.
+enum ContainerPortProtocol {
+  CONTAINER_PORT_PROTOCOL_UNSPECIFIED = 0;
+  CONTAINER_PORT_PROTOCOL_HTTP1 = 1;
+  CONTAINER_PORT_PROTOCOL_H2C = 2;
+}
+
+// ConditionStatus represents the tri-state evaluation of a reconciliation condition.
+enum ConditionStatus {
+  CONDITION_STATUS_UNSPECIFIED = 0;
+  CONDITION_STATUS_TRUE = 1;
+  CONDITION_STATUS_FALSE = 2;
+  CONDITION_STATUS_UNKNOWN = 3;
+}
+
+// Service represents a serverless stateless container application managed by CloudRun.
+message Service {
+  option (google.api.resource) = {
+    type: "cloudrun.plateau.dev/Service"
+    pattern: "projects/{project}/locations/{location}/services/{service}"
+    singular: "service"
+    plural: "services"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string uid = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string display_name = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 64
+  ];
+  optional string description = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 512
+  ];
+  optional IngressTraffic ingress = 5 [(google.api.field_behavior) = OPTIONAL];
+  RegistryAuth registry_auth = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = INPUT_ONLY
+  ];
+  bool has_registry_auth = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  RevisionTemplate template = 8 [(google.api.field_behavior) = REQUIRED];
+  repeated TrafficTarget traffic = 9 [(google.api.field_behavior) = OPTIONAL];
+  int64 generation = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 observed_generation = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool reconciling = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated Condition conditions = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string latest_ready_revision = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string latest_created_revision = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated TrafficTargetStatus traffic_statuses = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string uri = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp update_time = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 20;
+}
+
+// RegistryAuth provides INPUT_ONLY private container registry credentials managed as a Kubernetes pull Secret.
+message RegistryAuth {
+  optional string server = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 253
+  ];
+  optional string username = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 256
+  ];
+  optional string password = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (servora.redact.v3.value).string = "[REDACTED]"
+  ];
+}
+
+// RevisionTemplate defines the desired container runtime, scaling bounds, and request timeout for new revisions.
+message RevisionTemplate {
+  optional int32 min_instance_count = 1 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 max_instance_count = 2 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 max_instance_request_concurrency = 3 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 timeout_seconds = 4 [(google.api.field_behavior) = OPTIONAL];
+  Container container = 5 [(google.api.field_behavior) = REQUIRED];
+}
+
+// Container specifies the application container image, entrypoint, environment, resources, port, and health probes.
+message Container {
+  optional string image = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.max_len = 1024
+  ];
+  repeated string command = 2 [(google.api.field_behavior) = OPTIONAL];
+  repeated string args = 3 [(google.api.field_behavior) = OPTIONAL];
+  repeated EnvVar env = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional string cpu = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 32
+  ];
+  optional string memory = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 32
+  ];
+  optional int32 container_port = 7 [(google.api.field_behavior) = OPTIONAL];
+  optional ContainerPortProtocol protocol = 8 [(google.api.field_behavior) = OPTIONAL];
+  Probe startup_probe = 9 [(google.api.field_behavior) = OPTIONAL];
+  Probe liveness_probe = 10 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// EnvVar configures a plain or managed-secret environment variable injected into the container.
+message EnvVar {
+  string name = 1 [(buf.validate.field).string = {
+    min_len: 1
+    max_len: 253
+  }];
+  oneof value_source {
+    string value = 2;
+    string secret_value = 3 [
+      (google.api.field_behavior) = INPUT_ONLY,
+      (servora.redact.v3.value).string = "[REDACTED]"
+    ];
+    bool retain_secret = 4;
+  }
+  bool has_secret = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// Probe defines an optional startup or liveness check executed against the user container.
+message Probe {
+  optional int32 initial_delay_seconds = 1 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 timeout_seconds = 2 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 period_seconds = 3 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 failure_threshold = 4 [(google.api.field_behavior) = OPTIONAL];
+  oneof probe_type {
+    HTTPGetAction http_get = 5;
+    TCPSocketAction tcp_socket = 6;
+  }
+}
+
+// HTTPGetAction performs an HTTP GET health check against a path and port on the container.
+message HTTPGetAction {
+  optional string path = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 1024
+  ];
+  optional int32 port = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// TCPSocketAction performs a TCP socket connection check against a container port.
+message TCPSocketAction {
+  optional int32 port = 1 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// TrafficTarget specifies a desired percentage split and optional preview tag for a revision.
+message TrafficTarget {
+  oneof target {
+    bool latest_revision = 1;
+    string revision = 2;
+  }
+  optional int32 percent = 3 [(google.api.field_behavior) = OPTIONAL];
+  optional string tag = 4 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// TrafficTargetStatus reports the observed active traffic allocation and tag preview URL.
+message TrafficTargetStatus {
+  bool latest_revision = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string revision = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 percent = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string tag = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string uri = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// Condition reports one status condition from the regional Knative reconciliation loop or cluster probe.
+message Condition {
+  string type = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ConditionStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp last_transition_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// ServiceEvent projects a Kubernetes Event associated with a CloudRun service, revision, or pod.
+message ServiceEvent {
+  string uid = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string involved_kind = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string involved_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string type = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reason = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 count = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp first_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp last_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// CreateServiceRequest deploys a new CloudRun service under a concrete project location.
+message CreateServiceRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "location.plateau.dev/Location"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  Service service = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  string service_id = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// GetServiceRequest retrieves one CloudRun service by canonical resource name.
+message GetServiceRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Service"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListServicesRequest paginates CloudRun services in a concrete location or across "projects/{project}/locations/-".
+message ListServicesRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "location.plateau.dev/Location"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  int64 skip = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int64.gte = 0
+  ];
+  string filter = 5 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 6 [(google.api.field_behavior) = OPTIONAL];
+  bool include_total = 7 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListServicesResponse returns a page of CloudRun services.
+message ListServicesResponse {
+  repeated Service services = 1;
+  string next_page_token = 2;
+  optional int64 total_size = 3;
+}
+
+// UpdateServiceRequest updates mutable configuration or traffic weights on an existing CloudRun service.
+message UpdateServiceRequest {
+  Service service = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DeleteServiceRequest permanently deletes a CloudRun service and its managed Kubernetes resources.
+message DeleteServiceRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Service"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+  bool allow_missing = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListServiceEventsRequest lists recent troubleshooting events for a CloudRun service.
+message ListServiceEventsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Service"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListServiceEventsResponse returns troubleshooting events ordered by most recent occurrence first.
+message ListServiceEventsResponse {
+  repeated ServiceEvent events = 1;
+}

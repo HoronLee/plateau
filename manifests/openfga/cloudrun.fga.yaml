@@ -1,0 +1,187 @@
+name: CloudRun project-level authorization inheritance, soft-delete, and organization freeze guards
+model_file: fga.mod
+tuples:
+  - user: platform:default
+    relation: platform
+    object: organization:acme
+  - user: user:acme_owner
+    relation: owner
+    object: organization:acme
+  - user: user:acme_admin
+    relation: admin
+    object: organization:acme
+  - user: user:acme_member
+    relation: member
+    object: organization:acme
+
+  - user: organization:acme
+    relation: organization
+    object: project:acme_app
+  - user: user:proj_admin
+    relation: admin
+    object: project:acme_app
+  - user: user:proj_editor
+    relation: editor
+    object: project:acme_app
+  - user: user:proj_viewer
+    relation: viewer
+    object: project:acme_app
+  - user: service_account:sa_deployer
+    relation: editor
+    object: project:acme_app
+  - user: service_account:sa_viewer
+    relation: viewer
+    object: project:acme_app
+
+  - user: platform:default
+    relation: platform
+    object: organization:other
+  - user: user:other_owner
+    relation: owner
+    object: organization:other
+  - user: organization:other
+    relation: organization
+    object: project:other_app
+
+  - user: organization:acme
+    relation: organization
+    object: project:acme_deleted
+  - user: user:proj_admin
+    relation: admin
+    object: project:acme_deleted
+  - user: user:proj_viewer
+    relation: viewer
+    object: project:acme_deleted
+  - user: service_account:sa_deployer
+    relation: editor
+    object: project:acme_deleted
+  - user: user:*
+    relation: deleted
+    object: project:acme_deleted
+  - user: service_account:*
+    relation: deleted
+    object: project:acme_deleted
+
+  - user: platform:default
+    relation: platform
+    object: organization:frozen_org
+  - user: user:frozen_owner
+    relation: owner
+    object: organization:frozen_org
+  - user: user:*
+    relation: frozen
+    object: organization:frozen_org
+  - user: service_account:*
+    relation: frozen
+    object: organization:frozen_org
+  - user: organization:frozen_org
+    relation: organization
+    object: project:frozen_proj
+  - user: user:frozen_editor
+    relation: editor
+    object: project:frozen_proj
+  - user: service_account:sa_frozen_deployer
+    relation: admin
+    object: project:frozen_proj
+
+  - user: user:platform_ops
+    relation: operator
+    object: platform:default
+
+tests:
+  - name: project viewer, editor, admin, and inherited org owner/admin map accurately to CloudRun read/manage permissions
+    check:
+      - user: user:acme_owner
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: true
+      - user: user:acme_admin
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: true
+      - user: user:proj_admin
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: true
+      - user: user:proj_editor
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: true
+      - user: user:proj_viewer
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: false
+      - user: service_account:sa_deployer
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: true
+      - user: service_account:sa_viewer
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: false
+
+  - name: unassigned org members, cross-org principals, and platform operators cannot access tenant CloudRun workloads
+    check:
+      - user: user:acme_member
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: false
+          can_manage_cloudrun: false
+      - user: user:other_owner
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: false
+          can_manage_cloudrun: false
+      - user: user:platform_ops
+        object: project:acme_app
+        assertions:
+          can_view_cloudrun: false
+          can_manage_cloudrun: false
+
+  - name: soft-deleted projects deny both can_view_cloudrun and can_manage_cloudrun for humans and service accounts
+    check:
+      - user: user:acme_owner
+        object: project:acme_deleted
+        assertions:
+          can_view_cloudrun: false
+          can_manage_cloudrun: false
+      - user: user:proj_admin
+        object: project:acme_deleted
+        assertions:
+          can_view_cloudrun: false
+          can_manage_cloudrun: false
+      - user: user:proj_viewer
+        object: project:acme_deleted
+        assertions:
+          can_view_cloudrun: false
+          can_manage_cloudrun: false
+      - user: service_account:sa_deployer
+        object: project:acme_deleted
+        assertions:
+          can_view_cloudrun: false
+          can_manage_cloudrun: false
+
+  - name: frozen organizations preserve read-only can_view_cloudrun while blocking can_manage_cloudrun mutations
+    check:
+      - user: user:frozen_owner
+        object: project:frozen_proj
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: false
+      - user: user:frozen_editor
+        object: project:frozen_proj
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: false
+      - user: service_account:sa_frozen_deployer
+        object: project:frozen_proj
+        assertions:
+          can_view_cloudrun: true
+          can_manage_cloudrun: false

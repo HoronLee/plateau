@@ -1,0 +1,6 @@
+module cloudrun
+
+extend type project
+  relations
+    define can_view_cloudrun: can_view
+    define can_manage_cloudrun: can_edit
