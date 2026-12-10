@@ -528,14 +528,14 @@ func setupDataTestEnv(t *testing.T) (*biz.ServiceUsecase, *biz.RevisionUsecase, 
 	require.NoError(t, err)
 	t.Cleanup(cleanup)
 
-	d, err := data.NewData(entClient, pool)
+	d, err := data.NewData(entClient, pool, nil)
 	require.NoError(t, err)
 	svcRepo, err := data.NewServiceRepo(d)
 	require.NoError(t, err)
 	revRepo, err := data.NewRevisionRepo(d)
 	require.NoError(t, err)
 
-	svcUC, err := biz.NewServiceUsecase(svcRepo)
+	svcUC, err := biz.NewServiceUsecase(svcRepo, nil)
 	require.NoError(t, err)
 	revUC, err := biz.NewRevisionUsecase(svcRepo, revRepo)
 	require.NoError(t, err)

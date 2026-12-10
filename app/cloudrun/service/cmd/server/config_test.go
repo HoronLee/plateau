@@ -10,6 +10,7 @@ import (
 	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/Servora-Kit/servora/core/bootstrap/config"
 	"github.com/stretchr/testify/require"
@@ -37,6 +38,11 @@ func TestConfigScan(t *testing.T) {
 		"FGA_API_TOKEN",
 		"KAFKA_BROKER_ADDR",
 		"AUDIT_KAFKA_TOPIC",
+		"CLOUDRUN_MAX_CPU_MILLI",
+		"CLOUDRUN_MAX_MEMORY",
+		"CLOUDRUN_MAX_INSTANCE_COUNT_LIMIT",
+		"CLOUDRUN_MAX_CONCURRENCY_LIMIT",
+		"CLOUDRUN_MAX_TIMEOUT_SECONDS",
 	} {
 		t.Setenv(key, "")
 		require.NoError(t, os.Unsetenv(key))
@@ -62,12 +68,28 @@ func TestConfigScan(t *testing.T) {
 		require.True(t, bc.GetRegistry().GetKubernetes().GetEnable())
 		require.Nil(t, bc.GetRegistry().GetConsul())
 
+		cloudrunCfg := new(conf.Cloudrun)
 		clusterCfg := new(k8spb.Cluster)
 		jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
 		openFGACfg := new(openfgapb.OpenFGA)
 		kafkaCfg := new(kafkapb.Kafka)
 		auditCfg := new(auditpb.AuditEmitter)
-		require.NoError(t, bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg))
+		require.NoError(t, bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg))
+
+		require.Equal(t, int32(500), cloudrunCfg.GetDefaultCpuMilli())
+		require.Equal(t, int32(100), cloudrunCfg.GetMinCpuMilli())
+		require.Equal(t, int32(4000), cloudrunCfg.GetMaxCpuMilli())
+		require.Equal(t, "512Mi", cloudrunCfg.GetDefaultMemory())
+		require.Equal(t, "128Mi", cloudrunCfg.GetMinMemory())
+		require.Equal(t, "8Gi", cloudrunCfg.GetMaxMemory())
+		require.Equal(t, int32(0), cloudrunCfg.GetDefaultMinInstanceCount())
+		require.Equal(t, int32(20), cloudrunCfg.GetMaxMinInstanceCount())
+		require.Equal(t, int32(10), cloudrunCfg.GetDefaultMaxInstanceCount())
+		require.Equal(t, int32(100), cloudrunCfg.GetMaxInstanceCountLimit())
+		require.Equal(t, int32(80), cloudrunCfg.GetDefaultMaxConcurrency())
+		require.Equal(t, int32(1000), cloudrunCfg.GetMaxConcurrencyLimit())
+		require.Equal(t, int32(300), cloudrunCfg.GetDefaultTimeoutSeconds())
+		require.Equal(t, int32(600), cloudrunCfg.GetMaxTimeoutSeconds())
 
 		require.Empty(t, clusterCfg.GetKubeconfig())
 		require.Equal(t, "plateau", clusterCfg.GetNamespace())
@@ -101,5 +123,26 @@ func TestConfigScan(t *testing.T) {
 		require.Empty(t, openFGACfg.GetStoreId())
 		require.Empty(t, openFGACfg.GetModelId())
 		require.Equal(t, "plateau", openFGACfg.GetStoreName())
+	})
+
+	t.Run("cloudrun_env_overrides", func(t *testing.T) {
+		t.Setenv("CLOUDRUN_MAX_CPU_MILLI", "8000")
+		t.Setenv("CLOUDRUN_MAX_MEMORY", "16Gi")
+		t.Setenv("CLOUDRUN_MAX_INSTANCE_COUNT_LIMIT", "250")
+		t.Setenv("CLOUDRUN_MAX_CONCURRENCY_LIMIT", "2000")
+		t.Setenv("CLOUDRUN_MAX_TIMEOUT_SECONDS", "900")
+
+		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		require.NoError(t, err)
+		t.Cleanup(func() { _ = loaded.Close() })
+
+		cloudrunCfg := new(conf.Cloudrun)
+		require.NoError(t, bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, cloudrunCfg))
+		require.Equal(t, int32(500), cloudrunCfg.GetDefaultCpuMilli())
+		require.Equal(t, int32(8000), cloudrunCfg.GetMaxCpuMilli())
+		require.Equal(t, "16Gi", cloudrunCfg.GetMaxMemory())
+		require.Equal(t, int32(250), cloudrunCfg.GetMaxInstanceCountLimit())
+		require.Equal(t, int32(2000), cloudrunCfg.GetMaxConcurrencyLimit())
+		require.Equal(t, int32(900), cloudrunCfg.GetMaxTimeoutSeconds())
 	})
 }

@@ -1,12 +1,15 @@
 package biz
 
 import (
+	"fmt"
 	"regexp"
 	"slices"
+	"strconv"
 	"strings"
 	"unicode/utf8"
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	corecrud "github.com/HoronLee/plateau/crud"
 	"google.golang.org/protobuf/proto"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -43,6 +46,65 @@ type ServiceUpdatePlan struct {
 	NewEtag           string
 }
 
+// NormalizeConfig clones cfg (or allocates a default instance when nil), applies Servora defaults
+// and protovalidate constraints, and verifies cross-field resource and scaling bounds.
+func NormalizeConfig(in *conf.Cloudrun) (*conf.Cloudrun, error) {
+	var cfg *conf.Cloudrun
+	if in == nil {
+		cfg = &conf.Cloudrun{}
+	} else {
+		cfg = proto.CloneOf(in)
+	}
+	if err := cfg.Apply(); err != nil {
+		return nil, fmt.Errorf("apply cloudrun config: %w", err)
+	}
+	if cfg.GetMinCpuMilli() <= 0 || cfg.GetMinCpuMilli() > cfg.GetDefaultCpuMilli() || cfg.GetDefaultCpuMilli() > cfg.GetMaxCpuMilli() {
+		return nil, fmt.Errorf("cloudrun config: cpu bounds must satisfy 0 < min_cpu_milli (%d) <= default_cpu_milli (%d) <= max_cpu_milli (%d)", cfg.GetMinCpuMilli(), cfg.GetDefaultCpuMilli(), cfg.GetMaxCpuMilli())
+	}
+	minMem, defMem, maxMem, err := ParseConfiguredMemoryBounds(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if minMem <= 0 || minMem > defMem || defMem > maxMem {
+		return nil, fmt.Errorf("cloudrun config: memory bounds must satisfy 0 < min_memory (%s) <= default_memory (%s) <= max_memory (%s)", cfg.GetMinMemory(), cfg.GetDefaultMemory(), cfg.GetMaxMemory())
+	}
+	if cfg.GetDefaultMinInstanceCount() > cfg.GetMaxMinInstanceCount() {
+		return nil, fmt.Errorf("cloudrun config: default_min_instance_count (%d) must not exceed max_min_instance_count (%d)", cfg.GetDefaultMinInstanceCount(), cfg.GetMaxMinInstanceCount())
+	}
+	if cfg.GetDefaultMinInstanceCount() > cfg.GetDefaultMaxInstanceCount() || cfg.GetDefaultMaxInstanceCount() > cfg.GetMaxInstanceCountLimit() || cfg.GetMaxMinInstanceCount() > cfg.GetMaxInstanceCountLimit() {
+		return nil, fmt.Errorf("cloudrun config: instance count bounds are inconsistent (default_min=%d, max_min=%d, default_max=%d, max_limit=%d)", cfg.GetDefaultMinInstanceCount(), cfg.GetMaxMinInstanceCount(), cfg.GetDefaultMaxInstanceCount(), cfg.GetMaxInstanceCountLimit())
+	}
+	if cfg.GetDefaultMaxConcurrency() > cfg.GetMaxConcurrencyLimit() {
+		return nil, fmt.Errorf("cloudrun config: default_max_concurrency (%d) must not exceed max_concurrency_limit (%d)", cfg.GetDefaultMaxConcurrency(), cfg.GetMaxConcurrencyLimit())
+	}
+	if cfg.GetDefaultTimeoutSeconds() > cfg.GetMaxTimeoutSeconds() {
+		return nil, fmt.Errorf("cloudrun config: default_timeout_seconds (%d) must not exceed max_timeout_seconds (%d)", cfg.GetDefaultTimeoutSeconds(), cfg.GetMaxTimeoutSeconds())
+	}
+	return cfg, nil
+}
+
+// FormatCPUMilli formats a millicore CPU quota as a concise Kubernetes core quantity (e.g. 500 -> "0.5", 4000 -> "4").
+func FormatCPUMilli(milli int32) string {
+	return strconv.FormatFloat(float64(milli)/1000, 'f', -1, 64)
+}
+
+// ParseConfiguredMemoryBounds parses memory (bytes) quantities from a normalized Cloudrun config.
+func ParseConfiguredMemoryBounds(cfg *conf.Cloudrun) (minMemBytes, defMemBytes, maxMemBytes int64, err error) {
+	minMemQty, err := resource.ParseQuantity(strings.TrimSpace(cfg.GetMinMemory()))
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("cloudrun config: invalid min_memory %q: %w", cfg.GetMinMemory(), err)
+	}
+	defMemQty, err := resource.ParseQuantity(strings.TrimSpace(cfg.GetDefaultMemory()))
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("cloudrun config: invalid default_memory %q: %w", cfg.GetDefaultMemory(), err)
+	}
+	maxMemQty, err := resource.ParseQuantity(strings.TrimSpace(cfg.GetMaxMemory()))
+	if err != nil {
+		return 0, 0, 0, fmt.Errorf("cloudrun config: invalid max_memory %q: %w", cfg.GetMaxMemory(), err)
+	}
+	return minMemQty.Value(), defMemQty.Value(), maxMemQty.Value(), nil
+}
+
 // ValidateServiceID checks RFC 1035 DNS label syntax and the 30-character CloudRun length ceiling.
 func ValidateServiceID(serviceID string) error {
 	if len(serviceID) == 0 || len(serviceID) > MaxServiceIDLength || !serviceIDPattern.MatchString(serviceID) {
@@ -51,7 +113,7 @@ func ValidateServiceID(serviceID string) error {
 	return nil
 }
 
-func normalizeAndValidateCreateSpec(name cloudrunv1.ServiceName, input *cloudrunv1.Service) (*cloudrunv1.Service, error) {
+func normalizeAndValidateCreateSpec(cfg *conf.Cloudrun, name cloudrunv1.ServiceName, input *cloudrunv1.Service) (*cloudrunv1.Service, error) {
 	out := proto.CloneOf(input)
 	if err := validateMetadataFields(out.DisplayName, out.Description); err != nil {
 		return nil, err
@@ -74,7 +136,7 @@ func normalizeAndValidateCreateSpec(name cloudrunv1.ServiceName, input *cloudrun
 	if out.Template == nil {
 		return nil, InvalidSpecf("template is required")
 	}
-	normTmpl, err := normalizeAndValidateTemplate(out.Template, false)
+	normTmpl, err := normalizeAndValidateTemplate(cfg, out.Template, false)
 	if err != nil {
 		return nil, err
 	}
@@ -89,6 +151,7 @@ func normalizeAndValidateCreateSpec(name cloudrunv1.ServiceName, input *cloudrun
 }
 
 func buildAndValidateUpdatePlan(
+	cfg *conf.Cloudrun,
 	name cloudrunv1.ServiceName,
 	current *cloudrunv1.Service,
 	prepared corecrud.PreparedUpdate[*cloudrunv1.Service],
@@ -158,7 +221,7 @@ func buildAndValidateUpdatePlan(
 		plan.TemplateUpdated = true
 		plan.EnvUpdated = prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerEnv)
 		mergedTmpl := mergeTemplate(current.GetTemplate(), req.GetTemplate(), prepared, paths)
-		normTmpl, err := normalizeAndValidateTemplate(mergedTmpl, true)
+		normTmpl, err := normalizeAndValidateTemplate(cfg, mergedTmpl, true)
 		if err != nil {
 			return ServiceUpdatePlan{}, err
 		}
@@ -370,52 +433,52 @@ func normalizeRegistryAuth(in *cloudrunv1.RegistryAuth) (*cloudrunv1.RegistryAut
 	}, nil
 }
 
-func normalizeAndValidateTemplate(in *cloudrunv1.RevisionTemplate, allowRetainSecret bool) (*cloudrunv1.RevisionTemplate, error) {
+func normalizeAndValidateTemplate(cfg *conf.Cloudrun, in *cloudrunv1.RevisionTemplate, allowRetainSecret bool) (*cloudrunv1.RevisionTemplate, error) {
 	out := proto.CloneOf(in)
 
-	minInst := DefaultMinInstanceCount
+	minInst := cfg.GetDefaultMinInstanceCount()
 	if out.MinInstanceCount != nil {
 		minInst = out.GetMinInstanceCount()
 	}
-	if minInst < 0 || minInst > MaxMinInstanceCount {
-		return nil, InvalidSpecf("min_instance_count must be between 0 and %d", MaxMinInstanceCount)
+	if minInst < 0 || minInst > cfg.GetMaxMinInstanceCount() {
+		return nil, InvalidSpecf("min_instance_count must be between 0 and %d", cfg.GetMaxMinInstanceCount())
 	}
 	out.MinInstanceCount = &minInst
 
-	maxInst := DefaultMaxInstanceCount
+	maxInst := cfg.GetDefaultMaxInstanceCount()
 	if out.MaxInstanceCount != nil {
 		maxInst = out.GetMaxInstanceCount()
 	}
-	if maxInst < MinMaxInstanceCount || maxInst > MaxMaxInstanceCount {
-		return nil, InvalidSpecf("max_instance_count must be between %d and %d", MinMaxInstanceCount, MaxMaxInstanceCount)
+	if maxInst < MinMaxInstanceCount || maxInst > cfg.GetMaxInstanceCountLimit() {
+		return nil, InvalidSpecf("max_instance_count must be between %d and %d", MinMaxInstanceCount, cfg.GetMaxInstanceCountLimit())
 	}
 	if maxInst < minInst {
 		return nil, InvalidSpecf("max_instance_count (%d) must be greater than or equal to min_instance_count (%d)", maxInst, minInst)
 	}
 	out.MaxInstanceCount = &maxInst
 
-	concurrency := DefaultMaxConcurrency
+	concurrency := cfg.GetDefaultMaxConcurrency()
 	if out.MaxInstanceRequestConcurrency != nil {
 		concurrency = out.GetMaxInstanceRequestConcurrency()
 	}
-	if concurrency < MinConcurrency || concurrency > MaxConcurrency {
-		return nil, InvalidSpecf("max_instance_request_concurrency must be between %d and %d", MinConcurrency, MaxConcurrency)
+	if concurrency < MinConcurrency || concurrency > cfg.GetMaxConcurrencyLimit() {
+		return nil, InvalidSpecf("max_instance_request_concurrency must be between %d and %d", MinConcurrency, cfg.GetMaxConcurrencyLimit())
 	}
 	out.MaxInstanceRequestConcurrency = &concurrency
 
-	timeoutSec := DefaultTimeoutSeconds
+	timeoutSec := cfg.GetDefaultTimeoutSeconds()
 	if out.TimeoutSeconds != nil {
 		timeoutSec = out.GetTimeoutSeconds()
 	}
-	if timeoutSec < MinTimeoutSeconds || timeoutSec > MaxTimeoutSeconds {
-		return nil, InvalidSpecf("timeout_seconds must be between %d and %d", MinTimeoutSeconds, MaxTimeoutSeconds)
+	if timeoutSec < MinTimeoutSeconds || timeoutSec > cfg.GetMaxTimeoutSeconds() {
+		return nil, InvalidSpecf("timeout_seconds must be between %d and %d", MinTimeoutSeconds, cfg.GetMaxTimeoutSeconds())
 	}
 	out.TimeoutSeconds = &timeoutSec
 
 	if out.Container == nil {
 		return nil, InvalidSpecf("template.container is required")
 	}
-	normContainer, err := normalizeAndValidateContainer(out.Container, allowRetainSecret)
+	normContainer, err := normalizeAndValidateContainer(cfg, out.Container, allowRetainSecret)
 	if err != nil {
 		return nil, err
 	}
@@ -423,8 +486,12 @@ func normalizeAndValidateTemplate(in *cloudrunv1.RevisionTemplate, allowRetainSe
 	return out, nil
 }
 
-func normalizeAndValidateContainer(in *cloudrunv1.Container, allowRetainSecret bool) (*cloudrunv1.Container, error) {
+func normalizeAndValidateContainer(cfg *conf.Cloudrun, in *cloudrunv1.Container, allowRetainSecret bool) (*cloudrunv1.Container, error) {
 	out := proto.CloneOf(in)
+	minMemBytes, _, maxMemBytes, err := ParseConfiguredMemoryBounds(cfg)
+	if err != nil {
+		return nil, err
+	}
 
 	image := strings.TrimSpace(out.GetImage())
 	if image == "" || strings.ContainsAny(image, " \t\r\n") {
@@ -434,27 +501,27 @@ func normalizeAndValidateContainer(in *cloudrunv1.Container, allowRetainSecret b
 
 	cpuStr := strings.TrimSpace(out.GetCpu())
 	if cpuStr == "" {
-		cpuStr = DefaultCPU
+		cpuStr = FormatCPUMilli(cfg.GetDefaultCpuMilli())
 	}
 	cpuQty, err := resource.ParseQuantity(cpuStr)
 	if err != nil {
 		return nil, InvalidSpecf("invalid container.cpu quantity %q: %v", cpuStr, err)
 	}
-	if milli := cpuQty.MilliValue(); milli < MinCPUMilli || milli > MaxCPUMilli {
-		return nil, InvalidSpecf("container.cpu %q is out of allowed range 0.1..4 cores", cpuStr)
+	if milli := cpuQty.MilliValue(); milli < int64(cfg.GetMinCpuMilli()) || milli > int64(cfg.GetMaxCpuMilli()) {
+		return nil, InvalidSpecf("container.cpu %q is out of allowed range %s..%s", cpuStr, FormatCPUMilli(cfg.GetMinCpuMilli()), FormatCPUMilli(cfg.GetMaxCpuMilli()))
 	}
 	out.Cpu = &cpuStr
 
 	memStr := strings.TrimSpace(out.GetMemory())
 	if memStr == "" {
-		memStr = DefaultMemory
+		memStr = cfg.GetDefaultMemory()
 	}
 	memQty, err := resource.ParseQuantity(memStr)
 	if err != nil {
 		return nil, InvalidSpecf("invalid container.memory quantity %q: %v", memStr, err)
 	}
-	if bytes := memQty.Value(); bytes < MinMemoryBytes || bytes > MaxMemoryBytes {
-		return nil, InvalidSpecf("container.memory %q is out of allowed range 128Mi..8Gi", memStr)
+	if bytes := memQty.Value(); bytes < minMemBytes || bytes > maxMemBytes {
+		return nil, InvalidSpecf("container.memory %q is out of allowed range %s..%s", memStr, cfg.GetMinMemory(), cfg.GetMaxMemory())
 	}
 	out.Memory = &memStr
 

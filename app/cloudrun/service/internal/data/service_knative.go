@@ -8,6 +8,7 @@ import (
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/infra/k8s"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -235,6 +236,7 @@ func projectKnativeService(
 	name cloudrunv1.ServiceName,
 	catalog *cloudrunv1.Service,
 	knSvc *servingv1.Service,
+	cfg *conf.Cloudrun,
 ) *cloudrunv1.Service {
 	out := proto.CloneOf(catalog)
 	out.Name = name.MustFormat()
@@ -246,7 +248,7 @@ func projectKnativeService(
 	out.Ingress = &ingress
 	out.HasRegistryAuth = hasPullSecret(knSvc.Spec.Template.Spec.ImagePullSecrets, registrySecretName(name.Service))
 	out.RegistryAuth = nil
-	out.Template = projectRevisionTemplate(&knSvc.Spec.Template)
+	out.Template = projectRevisionTemplate(&knSvc.Spec.Template, cfg)
 	out.Traffic = projectDesiredTraffic(name, knSvc.Spec.Traffic)
 	out.Generation = knSvc.Generation
 	out.ObservedGeneration = knSvc.Status.ObservedGeneration
@@ -295,38 +297,38 @@ func hasPullSecret(refs []corev1.LocalObjectReference, want string) bool {
 	})
 }
 
-func projectRevisionTemplate(tmpl *servingv1.RevisionTemplateSpec) *cloudrunv1.RevisionTemplate {
-	minInst, maxInst := parseScaleAnnotations(tmpl.Annotations)
-	concurrency, timeoutSec := projectConcurrencyAndTimeout(&tmpl.Spec)
+func projectRevisionTemplate(tmpl *servingv1.RevisionTemplateSpec, cfg *conf.Cloudrun) *cloudrunv1.RevisionTemplate {
+	minInst, maxInst := parseScaleAnnotations(tmpl.Annotations, cfg)
+	concurrency, timeoutSec := projectConcurrencyAndTimeout(&tmpl.Spec, cfg)
 	return &cloudrunv1.RevisionTemplate{
 		MinInstanceCount:              &minInst,
 		MaxInstanceCount:              &maxInst,
 		MaxInstanceRequestConcurrency: &concurrency,
 		TimeoutSeconds:                &timeoutSec,
-		Container:                     projectContainer(tmpl.Spec.Containers),
+		Container:                     projectContainer(tmpl.Spec.Containers, cfg),
 	}
 }
 
-func projectConcurrencyAndTimeout(spec *servingv1.RevisionSpec) (int32, int32) {
-	concurrency := biz.DefaultMaxConcurrency
+func projectConcurrencyAndTimeout(spec *servingv1.RevisionSpec, cfg *conf.Cloudrun) (int32, int32) {
+	concurrency := cfg.GetDefaultMaxConcurrency()
 	if spec.ContainerConcurrency != nil && *spec.ContainerConcurrency > 0 {
 		concurrency = int32(*spec.ContainerConcurrency)
 	}
-	timeoutSec := biz.DefaultTimeoutSeconds
+	timeoutSec := cfg.GetDefaultTimeoutSeconds()
 	if spec.TimeoutSeconds != nil && *spec.TimeoutSeconds > 0 {
 		timeoutSec = int32(*spec.TimeoutSeconds)
 	}
 	return concurrency, timeoutSec
 }
 
-func parseScaleAnnotations(annotations map[string]string) (int32, int32) {
-	minInst := biz.DefaultMinInstanceCount
+func parseScaleAnnotations(annotations map[string]string, cfg *conf.Cloudrun) (int32, int32) {
+	minInst := cfg.GetDefaultMinInstanceCount()
 	if raw := autoscaling.MinScaleAnnotation.Value(annotations); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil {
 			minInst = int32(parsed)
 		}
 	}
-	maxInst := biz.DefaultMaxInstanceCount
+	maxInst := cfg.GetDefaultMaxInstanceCount()
 	if raw := autoscaling.MaxScaleAnnotation.Value(annotations); raw != "" {
 		if parsed, err := strconv.Atoi(raw); err == nil && parsed > 0 {
 			maxInst = int32(parsed)
@@ -335,7 +337,7 @@ func parseScaleAnnotations(annotations map[string]string) (int32, int32) {
 	return minInst, maxInst
 }
 
-func projectContainer(containers []corev1.Container) *cloudrunv1.Container {
+func projectContainer(containers []corev1.Container, cfg *conf.Cloudrun) *cloudrunv1.Container {
 	if len(containers) == 0 {
 		return &cloudrunv1.Container{}
 	}
@@ -348,13 +350,13 @@ func projectContainer(containers []corev1.Container) *cloudrunv1.Container {
 	}
 
 	image := selected.Image
-	cpuStr := biz.DefaultCPU
+	cpuStr := biz.FormatCPUMilli(cfg.GetDefaultCpuMilli())
 	if qty, ok := selected.Resources.Limits[corev1.ResourceCPU]; ok {
 		cpuStr = qty.String()
 	} else if qty, ok := selected.Resources.Requests[corev1.ResourceCPU]; ok {
 		cpuStr = qty.String()
 	}
-	memStr := biz.DefaultMemory
+	memStr := cfg.GetDefaultMemory()
 	if qty, ok := selected.Resources.Limits[corev1.ResourceMemory]; ok {
 		memStr = qty.String()
 	} else if qty, ok := selected.Resources.Requests[corev1.ResourceMemory]; ok {

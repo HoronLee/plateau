@@ -1,0 +1,89 @@
+syntax = "proto3";
+
+package plateau.internal.cloudrun.conf;
+
+import "buf/validate/validate.proto";
+import "servora/conf/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen;conf";
+
+// Cloudrun 配置租户容器工作负载的默认资源规格、扩缩容参数与配额上限。
+message Cloudrun {
+  option (servora.conf.v1.section) = true;
+
+  // 单实例默认 CPU 配额（单位：毫核，500 表示 0.5 核）。
+  optional int32 default_cpu_milli = 1 [
+    (servora.conf.v1.field) = {default: "500"},
+    (buf.validate.field).int32.gte = 1
+  ];
+  // 单实例允许申请的最小 CPU 配额（单位：毫核，100 表示 0.1 核）。
+  optional int32 min_cpu_milli = 2 [
+    (servora.conf.v1.field) = {default: "100"},
+    (buf.validate.field).int32.gte = 1
+  ];
+  // 单实例允许申请的最大 CPU 配额（单位：毫核，4000 表示 4 核）。
+  optional int32 max_cpu_milli = 3 [
+    (servora.conf.v1.field) = {default: "4000"},
+    (buf.validate.field).int32.gte = 1
+  ];
+
+  // 单实例默认内存配额（如 "512Mi"）。
+  optional string default_memory = 4 [
+    (servora.conf.v1.field) = {default: "512Mi"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  // 单实例允许申请的最小内存配额。
+  optional string min_memory = 5 [
+    (servora.conf.v1.field) = {default: "128Mi"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  // 单实例允许申请的最大内存配额。
+  optional string max_memory = 6 [
+    (servora.conf.v1.field) = {default: "8Gi"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // 默认最小常驻实例数（0 表示空闲自动缩容至零）。
+  optional int32 default_min_instance_count = 7 [
+    (servora.conf.v1.field) = {default: "0"},
+    (buf.validate.field).int32.gte = 0
+  ];
+  // 租户单服务允许设置的最小常驻实例数上限。
+  optional int32 max_min_instance_count = 8 [
+    (servora.conf.v1.field) = {default: "20"},
+    (buf.validate.field).int32.gte = 0
+  ];
+
+  // 默认最大扩容实例数。
+  optional int32 default_max_instance_count = 9 [
+    (servora.conf.v1.field) = {default: "10"},
+    (buf.validate.field).int32.gte = 1
+  ];
+  // 租户单服务允许设置的最大扩容实例数硬上限（禁止传 0 无限扩容）。
+  optional int32 max_instance_count_limit = 10 [
+    (servora.conf.v1.field) = {default: "100"},
+    (buf.validate.field).int32.gte = 1
+  ];
+
+  // 单实例默认最大并发请求数。
+  optional int32 default_max_concurrency = 11 [
+    (servora.conf.v1.field) = {default: "80"},
+    (buf.validate.field).int32.gte = 1
+  ];
+  // 单实例允许设置的最大并发请求数上限。
+  optional int32 max_concurrency_limit = 12 [
+    (servora.conf.v1.field) = {default: "1000"},
+    (buf.validate.field).int32.gte = 1
+  ];
+
+  // 单次请求默认超时秒数。
+  optional int32 default_timeout_seconds = 13 [
+    (servora.conf.v1.field) = {default: "300"},
+    (buf.validate.field).int32.gte = 1
+  ];
+  // 单次请求允许设置的最大超时秒数。
+  optional int32 max_timeout_seconds = 14 [
+    (servora.conf.v1.field) = {default: "600"},
+    (buf.validate.field).int32.gte = 1
+  ];
+}

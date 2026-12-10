@@ -11,6 +11,7 @@ import (
 	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
 	"github.com/Servora-Kit/servora/core/bootstrap"
 	"github.com/go-kratos/kratos/v3"
@@ -57,16 +58,17 @@ func run() error {
 		return err
 	}
 
+	cloudrunCfg := &conf.Cloudrun{}
 	clusterCfg := &k8spb.Cluster{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
 	openFGACfg := &openfgapb.OpenFGA{}
 	kafkaCfg := &kafkapb.Kafka{}
 	auditCfg := &auditpb.AuditEmitter{}
-	if err := bootstrap.Scan(rt, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
+	if err := bootstrap.Scan(rt, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan CloudRun configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg)
+		return wireApp(rt, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg)
 	})
 }

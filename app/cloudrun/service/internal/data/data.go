@@ -13,6 +13,7 @@ import (
 	"entgo.io/ent/dialect"
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	entmodel "github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent"
 	_ "github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent/runtime"
 	entdriver "github.com/HoronLee/plateau/infra/entgo"
@@ -41,20 +42,25 @@ var ProviderSet = wire.NewSet(
 	infrakafka.New,
 )
 
-// Data bundles shared Ent PostgreSQL and regional Kubernetes/Knative clients.
+// Data bundles shared Ent PostgreSQL, regional Kubernetes/Knative clients, and service runtime configuration.
 type Data struct {
 	ent     *entmodel.Client
 	pool    *k8s.Pool
 	serving *k8s.ClientCache[servingclientset.Interface]
+	cfg     *conf.Cloudrun
 }
 
 // NewData validates and bundles shared data-layer dependencies.
-func NewData(client *entmodel.Client, pool *k8s.Pool) (*Data, error) {
+func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun) (*Data, error) {
 	if client == nil {
 		return nil, fmt.Errorf("cloudrun data: ent client is nil")
 	}
 	if pool == nil {
 		return nil, fmt.Errorf("cloudrun data: k8s pool is nil")
+	}
+	normCfg, err := biz.NormalizeConfig(cfg)
+	if err != nil {
+		return nil, err
 	}
 	servingCache, err := k8s.NewClientCache(pool, biz.ProductCloudRun, func(rc *rest.Config) (servingclientset.Interface, error) {
 		return servingclientset.NewForConfig(rc)
@@ -66,6 +72,7 @@ func NewData(client *entmodel.Client, pool *k8s.Pool) (*Data, error) {
 		ent:     client,
 		pool:    pool,
 		serving: servingCache,
+		cfg:     normCfg,
 	}, nil
 }
 
@@ -93,26 +100,42 @@ func NewK8sPool(cfg *k8spb.Cluster, logger *slog.Logger) (*k8s.Pool, func(), err
 }
 
 // NewLocationHandler constructs the shared read-only LocationService handler filtered for CloudRun.
-func NewLocationHandler(pool *k8s.Pool) (*location.Handler, error) {
-	return location.NewHandler(pool, biz.ProductCloudRun, location.WithMetadataBuilder(buildCloudRunLocationMetadata))
-}
+func NewLocationHandler(pool *k8s.Pool, cfg *conf.Cloudrun) (*location.Handler, error) {
+	normCfg, err := biz.NormalizeConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	minMemBytes, _, maxMemBytes, err := biz.ParseConfiguredMemoryBounds(normCfg)
+	if err != nil {
+		return nil, err
+	}
+	staticMD := map[string]string{
+		"default_cpu":                biz.FormatCPUMilli(normCfg.GetDefaultCpuMilli()),
+		"min_cpu_milli":              strconv.Itoa(int(normCfg.GetMinCpuMilli())),
+		"max_cpu_milli":              strconv.Itoa(int(normCfg.GetMaxCpuMilli())),
+		"default_memory":             normCfg.GetDefaultMemory(),
+		"min_memory_bytes":           strconv.FormatInt(minMemBytes, 10),
+		"max_memory_bytes":           strconv.FormatInt(maxMemBytes, 10),
+		"default_min_instance_count": strconv.Itoa(int(normCfg.GetDefaultMinInstanceCount())),
+		"max_min_instance_count":     strconv.Itoa(int(normCfg.GetMaxMinInstanceCount())),
+		"default_max_instance_count": strconv.Itoa(int(normCfg.GetDefaultMaxInstanceCount())),
+		"max_instance_count":         strconv.Itoa(int(normCfg.GetMaxInstanceCountLimit())),
+		"default_max_concurrency":    strconv.Itoa(int(normCfg.GetDefaultMaxConcurrency())),
+		"max_concurrency":            strconv.Itoa(int(normCfg.GetMaxConcurrencyLimit())),
+		"default_timeout_seconds":    strconv.Itoa(int(normCfg.GetDefaultTimeoutSeconds())),
+		"max_timeout_seconds":        strconv.Itoa(int(normCfg.GetMaxTimeoutSeconds())),
+	}
 
-func buildCloudRunLocationMetadata(desc location.Descriptor) (map[string]string, error) {
-	md := map[string]string{
-		"default_cpu":         biz.DefaultCPU,
-		"min_cpu_milli":       strconv.FormatInt(biz.MinCPUMilli, 10),
-		"max_cpu_milli":       strconv.FormatInt(biz.MaxCPUMilli, 10),
-		"default_memory":      biz.DefaultMemory,
-		"min_memory_bytes":    strconv.FormatInt(biz.MinMemoryBytes, 10),
-		"max_memory_bytes":    strconv.FormatInt(biz.MaxMemoryBytes, 10),
-		"max_instance_count":  strconv.Itoa(int(biz.MaxMaxInstanceCount)),
-		"max_concurrency":     strconv.Itoa(int(biz.MaxConcurrency)),
-		"max_timeout_seconds": strconv.Itoa(int(biz.MaxTimeoutSeconds)),
-	}
-	if runDomain := strings.TrimSpace(desc.Labels["run_domain"]); runDomain != "" {
-		md["run_domain"] = runDomain
-	}
-	return md, nil
+	return location.NewHandler(pool, biz.ProductCloudRun, location.WithMetadataBuilder(func(desc location.Descriptor) (map[string]string, error) {
+		md := make(map[string]string, len(staticMD)+1)
+		for k, v := range staticMD {
+			md[k] = v
+		}
+		if runDomain := strings.TrimSpace(desc.Labels["run_domain"]); runDomain != "" {
+			md["run_domain"] = runDomain
+		}
+		return md, nil
+	}))
 }
 
 func (d *Data) clientsFor(locationID string) (kubernetes.Interface, servingclientset.Interface, error) {

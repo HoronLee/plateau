@@ -17,7 +17,7 @@
 
 各服务目录可包含：
 
-- `service/`：后端（有服务私有运行时配置时在 `internal/conf/` 维护 Proto 并在 `internal/conf/gen/` 生成代码，无私有配置的服务如 `resourcemanager`、`cloudrun` 自动跳过 `gen-conf`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
+- `service/`：后端（有服务私有运行时配置时在 `internal/conf/` 维护 Proto 并在 `internal/conf/gen/` 生成代码，无私有配置的服务如 `resourcemanager` 自动跳过 `gen-conf`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
 - `web/`：前端（如有）
 - `manifests/`：服务专属补充资源（如有）
 

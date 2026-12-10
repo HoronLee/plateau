@@ -54,8 +54,6 @@ data:
   enable-scale-to-zero: "true"
   scale-to-zero-grace-period: "30s"
   scale-to-zero-pod-retention-period: "30s"
-  max-scale: "10"
-  max-scale-limit: "100"
 ---
 apiVersion: v1
 kind: ConfigMap
@@ -65,11 +63,6 @@ metadata:
   labels:
     app.kubernetes.io/part-of: plateau
 data:
-  revision-timeout-seconds: "300"
-  max-revision-timeout-seconds: "600"
-  container-concurrency: "80"
-  container-concurrency-max-limit: "1000"
-  allow-container-concurrency-zero: "false"
   enable-service-links: "false"
 ---
 apiVersion: v1

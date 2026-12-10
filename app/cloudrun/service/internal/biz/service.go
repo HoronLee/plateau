@@ -4,14 +4,12 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"time"
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	locationv1 "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	corecrud "github.com/HoronLee/plateau/crud"
 )
-
-const rollbackCleanupTimeout = 10 * time.Second
 
 // ServiceRepo abstracts PostgreSQL catalog persistence and regional Knative / Kubernetes Secret orchestration.
 type ServiceRepo interface {
@@ -32,14 +30,19 @@ type ServiceRepo interface {
 // ServiceUsecase coordinates CloudRun Service lifecycle, validation guardrails, and cross-system consistency.
 type ServiceUsecase struct {
 	repo ServiceRepo
+	cfg  *conf.Cloudrun
 }
 
 // NewServiceUsecase constructs ServiceUsecase.
-func NewServiceUsecase(repo ServiceRepo) (*ServiceUsecase, error) {
+func NewServiceUsecase(repo ServiceRepo, cfg *conf.Cloudrun) (*ServiceUsecase, error) {
 	if repo == nil {
 		return nil, fmt.Errorf("cloudrun service usecase: repo is nil")
 	}
-	return &ServiceUsecase{repo: repo}, nil
+	normCfg, err := NormalizeConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	return &ServiceUsecase{repo: repo, cfg: normCfg}, nil
 }
 
 // CreateService validates and provisions a CloudRun Service, rolling back the PG catalog row on remote failure.
@@ -54,7 +57,7 @@ func (uc *ServiceUsecase) CreateService(
 	if !uc.repo.HasLocation(name.Location) {
 		return nil, ErrLocationNotFound
 	}
-	spec, err := normalizeAndValidateCreateSpec(name, prepared.Resource())
+	spec, err := normalizeAndValidateCreateSpec(uc.cfg, name, prepared.Resource())
 	if err != nil {
 		return nil, err
 	}
@@ -126,7 +129,7 @@ func (uc *ServiceUsecase) UpdateService(
 	if err != nil {
 		return nil, err
 	}
-	plan, err := buildAndValidateUpdatePlan(name, current, prepared, newEtag)
+	plan, err := buildAndValidateUpdatePlan(uc.cfg, name, current, prepared, newEtag)
 	if err != nil {
 		return nil, err
 	}

@@ -13,6 +13,7 @@ import (
 	"github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/server"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
@@ -32,7 +33,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, cluster *k8spb.Cluster, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, cloudrun *conf.Cloudrun, cluster *k8spb.Cluster, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
 	corev1Bootstrap := runtime.Bootstrap
 	corev1Registry := corev1Bootstrap.Registry
 	registrar := registry.NewRegistrar(corev1Registry)
@@ -73,7 +74,7 @@ func wireApp(runtime *bootstrap.Runtime, cluster *k8spb.Cluster, jwtAuthnConfig 
 		cleanup()
 		return nil, nil, err
 	}
-	handler, err := data.NewLocationHandler(pool)
+	handler, err := data.NewLocationHandler(pool, cloudrun)
 	if err != nil {
 		cleanup3()
 		cleanup2()
@@ -102,7 +103,7 @@ func wireApp(runtime *bootstrap.Runtime, cluster *k8spb.Cluster, jwtAuthnConfig 
 		cleanup()
 		return nil, nil, err
 	}
-	dataData, err := data.NewData(entClient, pool)
+	dataData, err := data.NewData(entClient, pool, cloudrun)
 	if err != nil {
 		cleanup4()
 		cleanup3()
@@ -118,7 +119,7 @@ func wireApp(runtime *bootstrap.Runtime, cluster *k8spb.Cluster, jwtAuthnConfig 
 		cleanup()
 		return nil, nil, err
 	}
-	serviceUsecase, err := biz.NewServiceUsecase(serviceRepo)
+	serviceUsecase, err := biz.NewServiceUsecase(serviceRepo, cloudrun)
 	if err != nil {
 		cleanup4()
 		cleanup3()

@@ -10,6 +10,7 @@ import (
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	locationv1 "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -227,7 +228,7 @@ func TestServiceUsecaseDefaultsValidationRollbackAndHardDelete(t *testing.T) {
 
 	plan := corecrud.MustBuildResourcePlan[*cloudrunv1.Service](cloudrunv1.ServiceCRUDDescriptor())
 	repo := newFakeServiceRepo("local")
-	uc, err := biz.NewServiceUsecase(repo)
+	uc, err := biz.NewServiceUsecase(repo, nil)
 	require.NoError(t, err)
 	ctx := context.Background()
 
@@ -340,7 +341,7 @@ func TestServiceUsecaseSpecGuardrails(t *testing.T) {
 
 	plan := corecrud.MustBuildResourcePlan[*cloudrunv1.Service](cloudrunv1.ServiceCRUDDescriptor())
 	repo := newFakeServiceRepo("local")
-	uc, err := biz.NewServiceUsecase(repo)
+	uc, err := biz.NewServiceUsecase(repo, nil)
 	require.NoError(t, err)
 	ctx := context.Background()
 
@@ -463,7 +464,7 @@ func TestRevisionUsecaseLogOptionsAndOwnership(t *testing.T) {
 
 	sRepo := newFakeServiceRepo("local")
 	rRepo := &fakeRevisionRepo{}
-	svcUC, err := biz.NewServiceUsecase(sRepo)
+	svcUC, err := biz.NewServiceUsecase(sRepo, nil)
 	require.NoError(t, err)
 	revUC, err := biz.NewRevisionUsecase(sRepo, rRepo)
 	require.NoError(t, err)
@@ -500,4 +501,47 @@ func TestRevisionUsecaseLogOptionsAndOwnership(t *testing.T) {
 	tooLarge := int32(5000)
 	err = revUC.WatchRevisionLogs(ctx, revName, "", &tooLarge, nil, nil, nil, func(*cloudrunv1.LogEntry) error { return nil })
 	require.ErrorIs(t, err, biz.ErrInvalidSpec)
+}
+
+func TestServiceUsecaseCustomConfigOverridesAndValidation(t *testing.T) {
+	t.Parallel()
+
+	repo := newFakeServiceRepo("local")
+
+	// Inconsistent bounds (default_max_instance_count > max_instance_count_limit) fail fast at startup.
+	_, err := biz.NewServiceUsecase(repo, &conf.Cloudrun{
+		DefaultMaxInstanceCount: proto.Int32(50),
+		MaxInstanceCountLimit:   proto.Int32(20),
+	})
+	require.Error(t, err)
+
+	// Custom upper limits allow 8 vCPU / 16Gi / 200 instances without code changes.
+	uc, err := biz.NewServiceUsecase(repo, &conf.Cloudrun{
+		DefaultCpuMilli:         proto.Int32(1000),
+		MaxCpuMilli:             proto.Int32(8000),
+		DefaultMemory:           proto.String("1Gi"),
+		MaxMemory:               proto.String("16Gi"),
+		DefaultMaxInstanceCount: proto.Int32(25),
+		MaxInstanceCountLimit:   proto.Int32(200),
+	})
+	require.NoError(t, err)
+
+	plan := corecrud.MustBuildResourcePlan[*cloudrunv1.Service](cloudrunv1.ServiceCRUDDescriptor())
+	prep, err := plan.PrepareCreate(&cloudrunv1.Service{
+		Template: &cloudrunv1.RevisionTemplate{
+			MaxInstanceCount: proto.Int32(150),
+			Container: &cloudrunv1.Container{
+				Image:  proto.String("ghcr.io/acme/high-scale:v1"),
+				Cpu:    proto.String("6"),
+				Memory: proto.String("12Gi"),
+			},
+		},
+	})
+	require.NoError(t, err)
+
+	created, err := uc.CreateService(context.Background(), cloudrunv1.NewServiceName("proj-1", "local", "high-scale"), prep)
+	require.NoError(t, err)
+	require.Equal(t, "6", created.GetTemplate().GetContainer().GetCpu())
+	require.Equal(t, "12Gi", created.GetTemplate().GetContainer().GetMemory())
+	require.Equal(t, int32(150), created.GetTemplate().GetMaxInstanceCount())
 }

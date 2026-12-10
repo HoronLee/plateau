@@ -185,7 +185,7 @@ func (r *serviceRepo) ListServices(
 				}
 				if knSvc, ok := runtimeMap[row.ServiceID]; ok {
 					svcName := cloudrunv1.NewServiceName(row.ProjectID, row.LocationID, row.ServiceID)
-					enriched[idx] = projectKnativeService(svcName, catalog, knSvc)
+					enriched[idx] = projectKnativeService(svcName, catalog, knSvc, r.data.cfg)
 				} else {
 					enriched[idx] = projectCatalogConditionService(
 						catalog,
@@ -273,7 +273,7 @@ func (r *serviceRepo) DeployRuntime(
 	if err != nil {
 		return nil, translateK8sError(err)
 	}
-	return projectKnativeService(name, catalog, created), nil
+	return projectKnativeService(name, catalog, created, r.data.cfg), nil
 }
 
 func (r *serviceRepo) GetRuntime(
@@ -293,7 +293,7 @@ func (r *serviceRepo) GetRuntime(
 	if err != nil {
 		return nil, translateK8sError(err)
 	}
-	return projectKnativeService(name, catalog, knSvc), nil
+	return projectKnativeService(name, catalog, knSvc, r.data.cfg), nil
 }
 
 func (r *serviceRepo) UpdateRuntime(
@@ -372,7 +372,7 @@ func (r *serviceRepo) UpdateRuntime(
 		_ = deleteSecretIfExists(ctx, coreClient, ns, registrySecretName(name.Service))
 	}
 
-	return projectKnativeService(name, catalog, saved), nil
+	return projectKnativeService(name, catalog, saved, r.data.cfg), nil
 }
 
 func (r *serviceRepo) DeleteRuntime(ctx context.Context, name cloudrunv1.ServiceName) error {

@@ -10,6 +10,7 @@ import (
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/server"
 	internalservice "github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
@@ -20,6 +21,7 @@ import (
 
 func wireApp(
 	*bootstrap.Runtime,
+	*conf.Cloudrun,
 	*k8spb.Cluster,
 	*jwtconfpb.JwtAuthnConfig,
 	*openfgapb.OpenFGA,

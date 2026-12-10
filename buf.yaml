@@ -14,6 +14,7 @@ modules:
   - path: app/admin/service/internal/conf
   - path: app/audit/service/internal/conf
   - path: app/blog/service/internal/conf
+  - path: app/cloudrun/service/internal/conf
   - path: app/identity/service/internal/conf
 
 deps:

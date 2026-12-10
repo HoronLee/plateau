@@ -15,6 +15,7 @@ import (
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
+	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/infra/k8s"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -85,7 +86,7 @@ func (r *revisionRepo) GetRevision(ctx context.Context, name cloudrunv1.Revision
 	if err != nil {
 		return nil, err
 	}
-	return projectKnativeRevision(name, rev), nil
+	return projectKnativeRevision(name, rev, r.data.cfg), nil
 }
 
 func (r *revisionRepo) ListRevisions(
@@ -171,7 +172,7 @@ func (r *revisionRepo) ListRevisions(
 	out := make([]*cloudrunv1.Revision, 0, len(filtered))
 	for _, item := range filtered {
 		revName := cloudrunv1.NewRevisionName(parent.Project, parent.Location, parent.Service, item.Name)
-		out = append(out, projectKnativeRevision(revName, item))
+		out = append(out, projectKnativeRevision(revName, item, r.data.cfg))
 	}
 	return out, nextToken, nil
 }
@@ -191,7 +192,7 @@ func (r *revisionRepo) WatchRevisionLogs(
 	if err != nil {
 		return err
 	}
-	if len(candidates) == 0 && opts.Follow && !opts.Previous && revisionExpectsActivePods(rev) {
+	if len(candidates) == 0 && opts.Follow && !opts.Previous && revisionExpectsActivePods(rev, r.data.cfg) {
 		waitCtx, cancelWait := context.WithTimeout(ctx, coldStartLogWaitTimeout)
 		ticker := time.NewTicker(coldStartLogPollPeriod)
 		for len(candidates) == 0 {
@@ -324,14 +325,14 @@ func listRevisionCandidatePods(
 	return candidates, nil
 }
 
-func revisionExpectsActivePods(rev *servingv1.Revision) bool {
+func revisionExpectsActivePods(rev *servingv1.Revision, cfg *conf.Cloudrun) bool {
 	if isReconciling(rev.Generation, rev.Status.ObservedGeneration, rev.Status.Conditions) {
 		return true
 	}
 	if rev.Status.DesiredReplicas == nil || *rev.Status.DesiredReplicas > 0 {
 		return true
 	}
-	minInst, _ := parseScaleAnnotations(rev.Annotations)
+	minInst, _ := parseScaleAnnotations(rev.Annotations, cfg)
 	return minInst > 0
 }
 
@@ -493,10 +494,10 @@ func extractEventTimestamps(ev *corev1.Event) (time.Time, time.Time) {
 	return first, last
 }
 
-func projectKnativeRevision(name cloudrunv1.RevisionName, rev *servingv1.Revision) *cloudrunv1.Revision {
-	container := projectContainer(rev.Spec.Containers)
-	minInst, maxInst := parseScaleAnnotations(rev.Annotations)
-	concurrency, timeoutSec := projectConcurrencyAndTimeout(&rev.Spec)
+func projectKnativeRevision(name cloudrunv1.RevisionName, rev *servingv1.Revision, cfg *conf.Cloudrun) *cloudrunv1.Revision {
+	container := projectContainer(rev.Spec.Containers, cfg)
+	minInst, maxInst := parseScaleAnnotations(rev.Annotations, cfg)
+	concurrency, timeoutSec := projectConcurrencyAndTimeout(&rev.Spec, cfg)
 
 	gen := rev.Generation
 	if rawGen := rev.Labels[serving.ConfigurationGenerationLabelKey]; rawGen != "" {
