@@ -20,6 +20,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginsession"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
+	corecrud "github.com/HoronLee/plateau/crud"
 	crudmapper "github.com/HoronLee/plateau/crud/mapper"
 	"github.com/HoronLee/plateau/security"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -899,7 +900,7 @@ func insertFederatedIdentityTx(
 	claims biz.ExternalIdentity,
 	now time.Time,
 ) error {
-	id, err := biz.NewID()
+	id, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return err
 	}

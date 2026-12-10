@@ -1,5 +1,5 @@
-// Package location provides a backend-neutral read-only handler for Google Cloud Locations
-// (google.cloud.location.Locations) scoped to tenant projects.
+// Package location provides a backend-neutral read-only handler for Plateau project-scoped locations
+// (plateau.location.v1).
 package location
 
 import (
@@ -13,10 +13,9 @@ import (
 	"strconv"
 	"strings"
 
+	locationv1 "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"go.einride.tech/aip/resourcename"
-	locationpb "google.golang.org/genproto/googleapis/cloud/location"
-	"google.golang.org/protobuf/types/known/anypb"
 )
 
 const (
@@ -44,8 +43,8 @@ type Provider interface {
 	GetLocation(locationID, product string) (Descriptor, bool)
 }
 
-// MetadataBuilder builds optional product-specific metadata packed into Location.metadata.
-type MetadataBuilder func(desc Descriptor) (*anypb.Any, error)
+// MetadataBuilder builds optional product-specific key-value metadata attached to Location.metadata.
+type MetadataBuilder func(desc Descriptor) (map[string]string, error)
 
 // Option configures a Handler.
 type Option func(*Handler)
@@ -86,9 +85,9 @@ func NewHandler(provider Provider, product string, opts ...Option) (*Handler, er
 }
 
 // ListLocations lists locations enabled for the handler's product under projects/{project}.
-func (h *Handler) ListLocations(_ context.Context, req *locationpb.ListLocationsRequest) (*locationpb.ListLocationsResponse, error) {
+func (h *Handler) ListLocations(_ context.Context, req *locationv1.ListLocationsRequest) (*locationv1.ListLocationsResponse, error) {
 	var projectID string
-	if err := scanRelativeResourceName(req.GetName(), projectPattern, &projectID); err != nil {
+	if err := scanRelativeResourceName(req.GetParent(), projectPattern, &projectID); err != nil {
 		return nil, kerrors.BadRequest(reasonInvalidArgument, fmt.Sprintf("invalid parent project name: %v", err))
 	}
 
@@ -146,7 +145,7 @@ func (h *Handler) ListLocations(_ context.Context, req *locationpb.ListLocations
 		}
 	}
 
-	locations := make([]*locationpb.Location, 0, len(filtered))
+	locations := make([]*locationv1.Location, 0, len(filtered))
 	for _, item := range filtered {
 		pb, buildErr := h.toProto(projectID, item)
 		if buildErr != nil {
@@ -155,14 +154,14 @@ func (h *Handler) ListLocations(_ context.Context, req *locationpb.ListLocations
 		locations = append(locations, pb)
 	}
 
-	return &locationpb.ListLocationsResponse{
+	return &locationv1.ListLocationsResponse{
 		Locations:     locations,
 		NextPageToken: nextToken,
 	}, nil
 }
 
 // GetLocation retrieves a single location by canonical resource name projects/{project}/locations/{location}.
-func (h *Handler) GetLocation(_ context.Context, req *locationpb.GetLocationRequest) (*locationpb.Location, error) {
+func (h *Handler) GetLocation(_ context.Context, req *locationv1.GetLocationRequest) (*locationv1.Location, error) {
 	var projectID, locationID string
 	if err := scanRelativeResourceName(req.GetName(), locationPattern, &projectID, &locationID); err != nil {
 		return nil, kerrors.BadRequest(reasonInvalidArgument, fmt.Sprintf("invalid location resource name: %v", err))
@@ -175,15 +174,14 @@ func (h *Handler) GetLocation(_ context.Context, req *locationpb.GetLocationRequ
 	return h.toProto(projectID, desc)
 }
 
-func (h *Handler) toProto(projectID string, desc Descriptor) (*locationpb.Location, error) {
+func (h *Handler) toProto(projectID string, desc Descriptor) (*locationv1.Location, error) {
 	displayName := desc.DisplayName
 	if displayName == "" {
 		displayName = desc.LocationID
 	}
-	var metadata *anypb.Any
+	var metadata map[string]string
 	if h.metadataBuilder != nil {
-		var err error
-		metadata, err = h.metadataBuilder(Descriptor{
+		built, err := h.metadataBuilder(Descriptor{
 			LocationID:  desc.LocationID,
 			DisplayName: displayName,
 			Labels:      maps.Clone(desc.Labels),
@@ -191,9 +189,12 @@ func (h *Handler) toProto(projectID string, desc Descriptor) (*locationpb.Locati
 		if err != nil {
 			return nil, kerrors.InternalServer(reasonInternal, "build location metadata failed")
 		}
+		if len(built) > 0 {
+			metadata = maps.Clone(built)
+		}
 	}
-	return &locationpb.Location{
-		Name:        resourcename.Sprint(locationPattern, projectID, desc.LocationID),
+	return &locationv1.Location{
+		Name:        locationv1.NewLocationName(projectID, desc.LocationID).MustFormat(),
 		LocationId:  desc.LocationID,
 		DisplayName: displayName,
 		Labels:      maps.Clone(desc.Labels),

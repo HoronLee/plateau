@@ -303,7 +303,7 @@ func newClientSecretRecord(
 		}
 		expiresProto = timestamppb.New(exp)
 	}
-	secretID, err := NewID()
+	secretID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, "", "", err
 	}

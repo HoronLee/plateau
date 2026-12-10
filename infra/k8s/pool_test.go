@@ -4,14 +4,15 @@ import (
 	"context"
 	"io"
 	"log/slog"
+	"sync/atomic"
 	"testing"
 	"time"
 
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
+	locationv1 "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1"
 	"github.com/HoronLee/plateau/infra/k8s"
 	"github.com/HoronLee/plateau/infra/location"
 	"github.com/stretchr/testify/require"
-	locationpb "google.golang.org/genproto/googleapis/cloud/location"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes/fake"
@@ -138,7 +139,7 @@ func TestPoolHotReloadCapabilitiesAndFaultIsolation(t *testing.T) {
 	// End-to-end integration with infra/location.Handler.
 	locHandler, err := location.NewHandler(pool, "cloudsql")
 	require.NoError(t, err)
-	resp, err := locHandler.ListLocations(ctx, &locationpb.ListLocationsRequest{Name: "projects/p-demo"})
+	resp, err := locHandler.ListLocations(ctx, &locationv1.ListLocationsRequest{Parent: "projects/p-demo"})
 	require.NoError(t, err)
 	require.Len(t, resp.GetLocations(), 2)
 
@@ -191,5 +192,100 @@ func TestPoolLocalFallbackDisabled(t *testing.T) {
 
 	require.Empty(t, pool.ListLocations("cloudrun"))
 	_, err = pool.ClientFor("local", "cloudrun")
+	require.ErrorIs(t, err, k8s.ErrLocationNotFound)
+}
+
+func TestClientCacheRotationAndCapabilityIsolation(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	disabled := false
+	secretAsia := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "cluster-asia",
+			Namespace: "plateau",
+			Labels: map[string]string{
+				k8s.LabelSecretType:                    k8s.SecretTypeCluster,
+				k8s.LabelLocation:                      "asia-east1",
+				k8s.LabelCapabilityPrefix + "cloudrun": "true",
+			},
+			Annotations: map[string]string{
+				k8s.AnnotationDisplayName: "Asia East v1",
+			},
+		},
+		Data: map[string][]byte{
+			k8s.SecretDataKubeconfig: testKubeconfigYAML("https://asia-v1.example.internal:6443"),
+		},
+	}
+
+	mgmt := fake.NewClientset(secretAsia)
+	pool, cleanup, err := k8s.NewPool(
+		ctx,
+		&k8spb.Cluster{LocalFallback: &disabled},
+		quietLogger(),
+		k8s.WithManagementClient(mgmt),
+	)
+	require.NoError(t, err)
+	defer cleanup()
+
+	type fakeCRDClient struct {
+		host string
+		seq  int32
+	}
+	var builds atomic.Int32
+	cache, err := k8s.NewClientCache(pool, "cloudrun", func(rc *rest.Config) (*fakeCRDClient, error) {
+		n := builds.Add(1)
+		rc.UserAgent = "mutated-by-factory"
+		return &fakeCRDClient{host: rc.Host, seq: n}, nil
+	})
+	require.NoError(t, err)
+
+	// Initial call builds once; subsequent calls hit cache without re-running factory.
+	first, err := cache.ClientFor("asia-east1")
+	require.NoError(t, err)
+	require.Equal(t, "https://asia-v1.example.internal:6443", first.host)
+	require.Equal(t, int32(1), first.seq)
+
+	second, err := cache.ClientFor("asia-east1")
+	require.NoError(t, err)
+	require.Same(t, first, second)
+	require.Equal(t, int32(1), builds.Load())
+
+	// Non-credential metadata update (display name change, identical kubeconfig) preserves cached instance.
+	metaOnly := secretAsia.DeepCopy()
+	metaOnly.Annotations[k8s.AnnotationDisplayName] = "Asia East Renamed"
+	_, err = mgmt.CoreV1().Secrets("plateau").Update(ctx, metaOnly, metav1.UpdateOptions{})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		desc, ok := pool.GetLocation("asia-east1", "cloudrun")
+		return ok && desc.DisplayName == "Asia East Renamed"
+	}, 3*time.Second, 20*time.Millisecond)
+
+	afterMeta, err := cache.ClientFor("asia-east1")
+	require.NoError(t, err)
+	require.Same(t, first, afterMeta)
+	require.Equal(t, int32(1), builds.Load())
+
+	// Credential rotation (new kubeconfig) invalidates cache and constructs a fresh typed client.
+	rotated := metaOnly.DeepCopy()
+	rotated.Data[k8s.SecretDataKubeconfig] = testKubeconfigYAML("https://asia-v2.example.internal:6443")
+	_, err = mgmt.CoreV1().Secrets("plateau").Update(ctx, rotated, metav1.UpdateOptions{})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		c, cErr := cache.ClientFor("asia-east1")
+		return cErr == nil && c.host == "https://asia-v2.example.internal:6443"
+	}, 3*time.Second, 20*time.Millisecond)
+	require.Equal(t, int32(2), builds.Load())
+
+	// Revoking product capability label blocks access immediately.
+	revoked := rotated.DeepCopy()
+	delete(revoked.Labels, k8s.LabelCapabilityPrefix+"cloudrun")
+	_, err = mgmt.CoreV1().Secrets("plateau").Update(ctx, revoked, metav1.UpdateOptions{})
+	require.NoError(t, err)
+	require.Eventually(t, func() bool {
+		_, cErr := cache.ClientFor("asia-east1")
+		return cErr != nil
+	}, 3*time.Second, 20*time.Millisecond)
+	_, err = cache.ClientFor("asia-east1")
 	require.ErrorIs(t, err, k8s.ErrLocationNotFound)
 }

@@ -13,7 +13,6 @@ import (
 	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	"github.com/google/uuid"
 	"github.com/google/wire"
 )
 
@@ -127,24 +126,6 @@ func checkIsSiteAdmin(
 		return false, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, err)
 	}
 	return allowed, nil
-}
-
-// NewID generates a canonical UUIDv7 string identifier.
-func NewID() (string, error) {
-	id, err := uuid.NewV7()
-	if err != nil {
-		return "", fmt.Errorf("generate UUIDv7: %w", err)
-	}
-	return id.String(), nil
-}
-
-// NewETag generates an opaque concurrency control token.
-func NewETag() (string, error) {
-	var raw [12]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		return "", fmt.Errorf("generate etag: %w", err)
-	}
-	return fmt.Sprintf("W/%q", hex.EncodeToString(raw[:])), nil
 }
 
 func shortSuffix() string {

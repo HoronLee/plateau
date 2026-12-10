@@ -8,6 +8,7 @@ import (
 
 	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	terrors "github.com/HoronLee/plateau/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
@@ -25,7 +26,7 @@ func resolveResourceID(requested string) (string, error) {
 	if trimmed := strings.TrimSpace(requested); trimmed != "" {
 		return trimmed, nil
 	}
-	return biz.NewID()
+	return corecrud.NewUUIDv7()
 }
 
 func mapDomainError(ctx context.Context, err error, mapBiz func(error) *kerrors.Error) error {

@@ -171,7 +171,7 @@ func (uc *PostUsecase) CreatePost(ctx context.Context, actor security.Actor, nam
 	}
 
 	meta := DeriveContentMeta(res.GetContentMarkdown(), res.GetSummary())
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -259,7 +259,7 @@ func (uc *PostUsecase) UpdatePost(ctx context.Context, actor security.Actor, nam
 		return nil, err
 	}
 
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -279,7 +279,7 @@ func (uc *PostUsecase) PublishPost(ctx context.Context, actor security.Actor, na
 	if err := uc.ensureCanManage(ctx, actor, name.Post); err != nil {
 		return nil, err
 	}
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -299,7 +299,7 @@ func (uc *PostUsecase) ArchivePost(ctx context.Context, actor security.Actor, na
 	if err := uc.ensureCanManage(ctx, actor, name.Post); err != nil {
 		return nil, err
 	}
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

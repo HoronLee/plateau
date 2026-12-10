@@ -64,7 +64,7 @@ func (r *sqliteOAuthClientRepo) Update(ctx context.Context, id string, res *iden
 	if cur.Etag != etag {
 		return nil, biz.ErrMutationMiss
 	}
-	newEtag, _ := biz.NewID()
+	newEtag, _ := corecrud.NewUUIDv7()
 	upd := r.ent.OAuthClient.UpdateOneID(id).SetEtag(newEtag).SetUpdateTime(now)
 	for _, p := range mask.GetPaths() {
 		if p == identityv1.OAuthClientFields.DisplayName.String() && res.DisplayName != nil {
@@ -89,7 +89,7 @@ func (r *sqliteOAuthClientRepo) UpdateStatus(ctx context.Context, id, etag strin
 	if err != nil {
 		return nil, err
 	}
-	newEtag, _ := biz.NewID()
+	newEtag, _ := corecrud.NewUUIDv7()
 	if _, err := r.ent.OAuthClient.UpdateOneID(id).SetStatus(st).SetEtag(newEtag).SetUpdateTime(now).Save(ctx); err != nil {
 		return nil, err
 	}

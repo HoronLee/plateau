@@ -93,7 +93,7 @@ func (r *organizationRepo) CreateWithOwner(ctx context.Context, org *resourceman
 	if err != nil {
 		return nil, err
 	}
-	memberID, err := biz.NewID()
+	memberID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}

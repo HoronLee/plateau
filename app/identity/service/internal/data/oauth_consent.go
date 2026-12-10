@@ -18,6 +18,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthconsent"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -118,7 +119,7 @@ func (repo *oauthConsentRepository) ApproveConsent(
 			).
 			Only(ctx)
 		if entmodel.IsNotFound(err) {
-			consentID, idErr := biz.NewID()
+			consentID, idErr := corecrud.NewUUIDv7()
 			if idErr != nil {
 				return idErr
 			}

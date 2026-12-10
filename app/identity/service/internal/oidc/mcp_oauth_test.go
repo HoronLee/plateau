@@ -25,6 +25,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthconsent"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	httpsession "github.com/HoronLee/plateau/security/session"
@@ -237,16 +238,16 @@ func TestMCPOAuth21ResourceIndicatorsAndCIMDFlow(t *testing.T) {
 	}
 
 	now := time.Now().UTC()
-	userID, _ := biz.NewID()
+	userID, _ := corecrud.NewUUIDv7()
 	if _, err := entClient.User.Create().SetID(userID).SetStatus(biz.UserStatusActive).SetName("MCP User").SetEtag("etag-1").Save(ctx); err != nil {
 		t.Fatal(err)
 	}
-	identID, _ := biz.NewID()
+	identID, _ := corecrud.NewUUIDv7()
 	if _, err := entClient.LoginIdentifier.Create().SetID(identID).SetUserID(userID).SetType(biz.LoginIdentifierEmail).
 		SetCanonicalValue("mcp@example.com").SetDisplayValue("mcp@example.com").SetVerifiedTime(now).Save(ctx); err != nil {
 		t.Fatal(err)
 	}
-	loginID, _ := biz.NewID()
+	loginID, _ := corecrud.NewUUIDv7()
 	if _, err := entClient.LoginSession.Create().SetID(loginID).SetUserID(userID).SetAmr([]string{"pwd"}).SetCreateTime(now).Save(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -396,7 +397,7 @@ func TestMCPOAuth21ResourceIndicatorsAndCIMDFlow(t *testing.T) {
 	}
 
 	// Persist consent approval (exercising ListAuthorizedApps online/offline as well).
-	consentID, _ := biz.NewID()
+	consentID, _ := corecrud.NewUUIDv7()
 	if _, err := entClient.OAuthConsent.Create().
 		SetID(consentID).
 		SetUserID(userID).

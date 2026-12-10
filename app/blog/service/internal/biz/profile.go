@@ -49,7 +49,7 @@ func (uc *ProfileUsecase) SyncOIDCUser(ctx context.Context, user *identityv1.Use
 		seed = user.GetProfile().GetName()
 	}
 	defaultSlug := NormalizeSlug(seed, "user")
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -74,7 +74,7 @@ func (uc *ProfileUsecase) UpdateMyProfile(ctx context.Context, user *identityv1.
 	if prepared.Has(blogv1.ProfileUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(prepared.Resource().GetSlug(), "user")
 	}
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

@@ -65,7 +65,7 @@ func (uc *LinkUsecase) CreateLinkGroup(
 	if strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title is required", ErrInvalidArgument)
 	}
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -89,7 +89,7 @@ func (uc *LinkUsecase) UpdateLinkGroup(
 	if prepared.Has(blogv1.LinkGroupUpdateFields.Title) && strings.TrimSpace(res.GetTitle()) == "" {
 		return nil, fmt.Errorf("%w: title cannot be empty", ErrInvalidArgument)
 	}
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -124,7 +124,7 @@ func (uc *LinkUsecase) CreateFriendLink(
 	if err != nil {
 		return nil, err
 	}
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -161,7 +161,7 @@ func (uc *LinkUsecase) UpdateFriendLink(
 		groupID = &gid
 	}
 
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

@@ -8,6 +8,7 @@ import (
 
 	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/google/wire"
@@ -31,7 +32,7 @@ func resolveResourceID(explicit string) (string, error) {
 	if id := strings.TrimSpace(explicit); id != "" {
 		return id, nil
 	}
-	id, err := biz.NewID()
+	id, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return "", kerrors.InternalServer("ID_GENERATION_FAILED", "failed to generate resource ID").WithCause(err)
 	}

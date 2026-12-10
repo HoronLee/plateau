@@ -31,6 +31,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	httpsession "github.com/HoronLee/plateau/security/session"
@@ -492,7 +493,7 @@ func newProviderFixture(t *testing.T) *providerFixture {
 		t.Fatalf("create Session usecase: %v", err)
 	}
 
-	userID, err := biz.NewID()
+	userID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		t.Fatalf("generate test User ID: %v", err)
 	}
@@ -505,7 +506,7 @@ func newProviderFixture(t *testing.T) *providerFixture {
 		Save(ctx); err != nil {
 		t.Fatalf("seed active User: %v", err)
 	}
-	identifierID, err := biz.NewID()
+	identifierID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		t.Fatalf("generate Login Identifier ID: %v", err)
 	}
@@ -519,7 +520,7 @@ func newProviderFixture(t *testing.T) *providerFixture {
 		Save(ctx); err != nil {
 		t.Fatalf("seed Login Identifier: %v", err)
 	}
-	authID, err := biz.NewID()
+	authID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		t.Fatalf("generate Authenticator ID: %v", err)
 	}
@@ -531,7 +532,7 @@ func newProviderFixture(t *testing.T) *providerFixture {
 		Save(ctx); err != nil {
 		t.Fatalf("seed Authenticator: %v", err)
 	}
-	passAuthID, err := biz.NewID()
+	passAuthID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		t.Fatalf("generate Password Authenticator ID: %v", err)
 	}
@@ -543,7 +544,7 @@ func newProviderFixture(t *testing.T) *providerFixture {
 		Save(ctx); err != nil {
 		t.Fatalf("seed Password Authenticator: %v", err)
 	}
-	loginID, err := biz.NewID()
+	loginID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		t.Fatalf("generate LoginSession ID: %v", err)
 	}

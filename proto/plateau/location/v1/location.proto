@@ -1,0 +1,57 @@
+syntax = "proto3";
+
+package plateau.location.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1;locationv1";
+
+// Location represents an available regional cluster or deployment region scoped to a tenant project.
+message Location {
+  option (google.api.resource) = {
+    type: "location.plateau.dev/Location"
+    pattern: "projects/{project}/locations/{location}"
+    singular: "location"
+    plural: "locations"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string location_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  map<string, string> labels = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  map<string, string> metadata = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// ListLocationsRequest paginates available locations for a cloud product under a parent project.
+message ListLocationsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 4 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListLocationsResponse returns a page of available locations.
+message ListLocationsResponse {
+  repeated Location locations = 1;
+  string next_page_token = 2;
+}
+
+// GetLocationRequest retrieves one location by canonical resource name.
+message GetLocationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "location.plateau.dev/Location"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}

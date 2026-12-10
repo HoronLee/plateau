@@ -126,19 +126,19 @@ func newSQLiteOIDCFixture(t *testing.T, staticClients []*identityconf.OAuthClien
 	}
 
 	now := time.Now().UTC()
-	userID, err := biz.NewID()
+	userID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := client.User.Create().SetID(userID).SetStatus(biz.UserStatusActive).SetName("Alice").SetEtag("etag-u1").Save(ctx); err != nil {
 		t.Fatal(err)
 	}
-	idRow, _ := biz.NewID()
+	idRow, _ := corecrud.NewUUIDv7()
 	if _, err := client.LoginIdentifier.Create().SetID(idRow).SetUserID(userID).SetType(biz.LoginIdentifierEmail).
 		SetCanonicalValue("alice@example.com").SetDisplayValue("alice@example.com").SetVerifiedTime(now).Save(ctx); err != nil {
 		t.Fatal(err)
 	}
-	loginID, _ := biz.NewID()
+	loginID, _ := corecrud.NewUUIDv7()
 	if _, err := client.LoginSession.Create().SetID(loginID).SetUserID(userID).SetAmr([]string{"pwd"}).SetCreateTime(now).Save(ctx); err != nil {
 		t.Fatal(err)
 	}
@@ -640,17 +640,17 @@ func TestThirdPartyConsentSkipExpandAndPromptConsentNoLoop(t *testing.T) {
 	if _, err := fx.consentRepo.ApproveConsent(ctx, fx.userID, fx.ownerHash, req5, time.Now().UTC()); err != nil {
 		t.Fatal(err)
 	}
-	victimID, _ := biz.NewID()
+	victimID, _ := corecrud.NewUUIDv7()
 	now := time.Now().UTC()
 	if _, err := fx.client.User.Create().SetID(victimID).SetStatus(biz.UserStatusActive).SetName("Bob").SetEtag("etag-u2").Save(ctx); err != nil {
 		t.Fatal(err)
 	}
-	victimIdentID, _ := biz.NewID()
+	victimIdentID, _ := corecrud.NewUUIDv7()
 	if _, err := fx.client.LoginIdentifier.Create().SetID(victimIdentID).SetUserID(victimID).SetType(biz.LoginIdentifierEmail).
 		SetCanonicalValue("bob@example.com").SetDisplayValue("bob@example.com").SetVerifiedTime(now).Save(ctx); err != nil {
 		t.Fatal(err)
 	}
-	victimLoginID, _ := biz.NewID()
+	victimLoginID, _ := corecrud.NewUUIDv7()
 	if _, err := fx.client.LoginSession.Create().SetID(victimLoginID).SetUserID(victimID).SetAmr([]string{"pwd"}).SetCreateTime(now).Save(ctx); err != nil {
 		t.Fatal(err)
 	}

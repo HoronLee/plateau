@@ -101,7 +101,7 @@ func (uc *SiteUsecase) UpdateSite(ctx context.Context, name blogv1.SiteName, pre
 			return nil, fmt.Errorf("%w: site title cannot be empty", ErrInvalidArgument)
 		}
 	}
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

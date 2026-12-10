@@ -43,7 +43,7 @@ func (uc *CategoryUsecase) CreateCategory(ctx context.Context, name blogv1.Categ
 		slugSource = displayName
 	}
 	slug := NormalizeSlug(slugSource, "cat")
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (uc *CategoryUsecase) UpdateCategory(ctx context.Context, name blogv1.Categ
 	if prepared.Has(blogv1.CategoryUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(res.GetSlug(), "cat")
 	}
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

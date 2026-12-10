@@ -178,11 +178,11 @@ func (uc *AttachmentUsecase) CreateUploadTicket(
 		return nil, ErrFileTooLarge
 	}
 
-	id, err := NewID()
+	id, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -250,7 +250,7 @@ func (uc *AttachmentUsecase) CompleteAttachmentUpload(
 		effectiveMime = headMime
 	}
 	normalizedMime, kind := ClassifyAttachment(effectiveMime, current.GetFilename())
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

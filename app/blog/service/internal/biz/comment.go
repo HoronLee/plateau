@@ -9,6 +9,7 @@ import (
 	"time"
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 )
@@ -186,7 +187,7 @@ func (uc *CommentUsecase) SubmitComment(
 		return nil, ErrRateLimited
 	}
 
-	commentID, err := NewID()
+	commentID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +263,7 @@ func (uc *CommentUsecase) SubmitAnonymousComment(
 		return nil, ErrRateLimited
 	}
 
-	commentID, err := NewID()
+	commentID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}

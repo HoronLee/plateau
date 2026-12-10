@@ -61,7 +61,7 @@ func (r *siteRepo) ensureSiteSettings(ctx context.Context, siteID string) (*entm
 	if !entmodel.IsNotFound(err) {
 		return nil, fmt.Errorf("get site settings %s: %w", siteID, err)
 	}
-	etag, err := biz.NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

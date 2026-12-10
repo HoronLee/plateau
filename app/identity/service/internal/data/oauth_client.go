@@ -145,7 +145,7 @@ func (repo *oauthClientRepository) Create(
 	if err != nil {
 		return nil, err
 	}
-	etag, err := biz.NewID()
+	etag, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
@@ -231,7 +231,7 @@ func (repo *oauthClientRepository) Update(
 	now time.Time,
 ) (*identityv1.OAuthClient, error) {
 	now = now.UTC()
-	etag, err := biz.NewID()
+	etag, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
@@ -348,7 +348,7 @@ func (repo *oauthClientRepository) UpdateStatus(
 		return nil, err
 	}
 	now = now.UTC()
-	etag, err := biz.NewID()
+	etag, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}

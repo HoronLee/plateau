@@ -141,7 +141,7 @@ func (uc *PageUsecase) CreatePage(
 	}
 
 	meta := DeriveContentMeta(res.GetContentMarkdown(), res.GetSummary())
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -205,7 +205,7 @@ func (uc *PageUsecase) UpdatePage(
 		}
 	}
 
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

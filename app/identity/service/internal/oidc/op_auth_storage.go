@@ -13,6 +13,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
@@ -75,7 +76,7 @@ func (storage *OIDCStorage) CreateAuthRequest(
 	if scopes == nil {
 		scopes = []string{}
 	}
-	id, err := biz.NewID()
+	id, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
@@ -177,7 +178,7 @@ func (storage *OIDCStorage) AuthRequestByCode(ctx context.Context, code string) 
 	return &authorizationRequest{entity: requestEntity, authorizationCodeID: codeEntity.ID}, nil
 }
 func (storage *OIDCStorage) SaveAuthCode(ctx context.Context, requestID, code string) error {
-	id, err := biz.NewID()
+	id, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return err
 	}
@@ -206,7 +207,7 @@ func (storage *OIDCStorage) CreateAccessToken(ctx context.Context, request op.To
 	if err != nil {
 		return "", time.Time{}, tokenGrantError(err)
 	}
-	id, err := biz.NewID()
+	id, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return "", time.Time{}, err
 	}
@@ -230,11 +231,11 @@ func (storage *OIDCStorage) CreateAccessAndRefreshTokens(ctx context.Context, re
 	if grant.Service {
 		return "", "", time.Time{}, oidc.ErrInvalidGrant()
 	}
-	accessID, err := biz.NewID()
+	accessID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return "", "", time.Time{}, err
 	}
-	refreshID, err := biz.NewID()
+	refreshID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return "", "", time.Time{}, err
 	}

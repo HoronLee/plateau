@@ -43,7 +43,7 @@ func (uc *TagUsecase) CreateTag(ctx context.Context, name blogv1.TagName, prepar
 		slugSource = displayName
 	}
 	slug := NormalizeSlug(slugSource, "tag")
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -67,7 +67,7 @@ func (uc *TagUsecase) UpdateTag(ctx context.Context, name blogv1.TagName, prepar
 	if prepared.Has(blogv1.TagUpdateFields.Slug) {
 		slugOverride = NormalizeSlug(res.GetSlug(), "tag")
 	}
-	newETag, err := NewETag()
+	newETag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

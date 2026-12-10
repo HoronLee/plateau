@@ -68,11 +68,11 @@ func (uc *OrganizationUsecase) EnsurePersonalOrganization(
 		return nil, err
 	}
 
-	orgID, err := NewID()
+	orgID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -137,7 +137,7 @@ func (uc *OrganizationUsecase) CreateOrganization(
 	if err != nil {
 		return nil, err
 	}
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -266,7 +266,7 @@ func (uc *OrganizationUsecase) UpdateOrganization(
 		}
 		res.Slug = &slug
 	}
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -287,7 +287,7 @@ func (uc *OrganizationUsecase) DeleteOrganization(
 	); err != nil {
 		return nil, err
 	}
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -308,7 +308,7 @@ func (uc *OrganizationUsecase) UndeleteOrganization(
 	); err != nil {
 		return nil, err
 	}
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -349,7 +349,7 @@ func (uc *OrganizationUsecase) changeFrozenState(
 	); err != nil {
 		return nil, err
 	}
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -362,7 +362,7 @@ func (uc *OrganizationUsecase) changeFrozenState(
 		if !frozen {
 			rollbackReason = prevReason
 		}
-		if rollbackEtag, etagErr := NewETag(); etagErr == nil {
+		if rollbackEtag, etagErr := corecrud.NewETag(); etagErr == nil {
 			_, _, _ = uc.repo.SetFrozen(context.WithoutCancel(ctx), name.Organization, !frozen, rollbackReason, updated.GetEtag(), rollbackEtag)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)

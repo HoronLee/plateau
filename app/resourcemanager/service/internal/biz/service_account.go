@@ -114,11 +114,11 @@ func (uc *ServiceAccountUsecase) CreateServiceAccount(
 	if err != nil {
 		return nil, err
 	}
-	saID, err := NewID()
+	saID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -245,7 +245,7 @@ func (uc *ServiceAccountUsecase) UpdateServiceAccount(
 		}
 		res.Description = description
 	}
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -322,7 +322,7 @@ func (uc *ServiceAccountUsecase) changeState(
 		}
 	}
 
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}

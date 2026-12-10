@@ -14,6 +14,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
+	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/go-jose/go-jose/v4"
 )
 
@@ -149,7 +150,7 @@ func (initializer *OIDCInitializer) reconcileClient(
 	}
 
 	if existing == nil {
-		etag, err := biz.NewID()
+		etag, err := corecrud.NewUUIDv7()
 		if err != nil {
 			return err
 		}
@@ -178,7 +179,7 @@ func (initializer *OIDCInitializer) reconcileClient(
 			return fmt.Errorf("seed OAuth client %q: %w", clientID, err)
 		}
 	} else if !staticClientMatches(existing, normalized, appType, authMethod, actorType) {
-		etag, err := biz.NewID()
+		etag, err := corecrud.NewUUIDv7()
 		if err != nil {
 			return err
 		}
@@ -262,7 +263,7 @@ func reconcileStaticClientSecret(
 			return fmt.Errorf("replace static OAuth client %q secrets: %w", clientID, err)
 		}
 	}
-	secretID, err := biz.NewID()
+	secretID, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return err
 	}

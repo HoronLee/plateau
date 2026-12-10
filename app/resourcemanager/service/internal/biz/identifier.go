@@ -6,27 +6,7 @@ import (
 	"fmt"
 	"strings"
 	"unicode"
-
-	"github.com/google/uuid"
 )
-
-// NewID generates a canonical UUIDv7 string identifier.
-func NewID() (string, error) {
-	id, err := uuid.NewV7()
-	if err != nil {
-		return "", fmt.Errorf("generate UUIDv7: %w", err)
-	}
-	return id.String(), nil
-}
-
-// NewETag generates an opaque weak ETag token.
-func NewETag() (string, error) {
-	var raw [12]byte
-	if _, err := rand.Read(raw[:]); err != nil {
-		return "", fmt.Errorf("generate etag: %w", err)
-	}
-	return fmt.Sprintf("W/%q", hex.EncodeToString(raw[:])), nil
-}
 
 // NormalizeSlug validates an explicit slug or derives one from fallbackDisplayName.
 func NormalizeSlug(raw, fallbackDisplayName, prefix string) (string, error) {

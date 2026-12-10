@@ -174,7 +174,7 @@ func (r *membershipRepo) AddOrganizationMember(
 	if err != nil {
 		return nil, err
 	}
-	id, err := biz.NewID()
+	id, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
@@ -311,7 +311,7 @@ func (r *membershipRepo) RestoreOrganizationMember(
 	}
 	humanType := string(security.ActorTypeHuman)
 	return entdriver.InTx(ctx, r.ent.Tx, func(tx *entmodel.Tx) error {
-		id, err := biz.NewID()
+		id, err := corecrud.NewUUIDv7()
 		if err != nil {
 			return err
 		}
@@ -328,7 +328,7 @@ func (r *membershipRepo) RestoreOrganizationMember(
 			if err != nil {
 				return err
 			}
-			pid, err := biz.NewID()
+			pid, err := corecrud.NewUUIDv7()
 			if err != nil {
 				return err
 			}
@@ -379,7 +379,7 @@ func (r *membershipRepo) AddProjectMember(
 	if err != nil {
 		return nil, err
 	}
-	id, err := biz.NewID()
+	id, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}

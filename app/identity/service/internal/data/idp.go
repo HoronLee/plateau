@@ -126,7 +126,7 @@ func (repo *identityProviderRepository) Create(
 	if err != nil {
 		return nil, err
 	}
-	etag, err := biz.NewID()
+	etag, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
@@ -224,7 +224,7 @@ func (repo *identityProviderRepository) Update(
 	now time.Time,
 ) (*identityv1.IdentityProvider, error) {
 	now = now.UTC()
-	etag, err := biz.NewID()
+	etag, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}
@@ -317,7 +317,7 @@ func (repo *identityProviderRepository) UpdateStatus(
 		return nil, err
 	}
 	now = now.UTC()
-	etag, err := biz.NewID()
+	etag, err := corecrud.NewUUIDv7()
 	if err != nil {
 		return nil, err
 	}

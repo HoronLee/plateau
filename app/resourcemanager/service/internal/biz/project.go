@@ -85,7 +85,7 @@ func (uc *ProjectUsecase) CreateProject(
 	if err != nil {
 		return nil, err
 	}
-	etag, err := NewETag()
+	etag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -262,7 +262,7 @@ func (uc *ProjectUsecase) UpdateProject(
 		}
 		res.Slug = &slug
 	}
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -291,7 +291,7 @@ func (uc *ProjectUsecase) DeleteProject(
 	if err != nil {
 		return nil, err
 	}
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -300,7 +300,7 @@ func (uc *ProjectUsecase) DeleteProject(
 		return nil, err
 	}
 	if syncErr := uc.authz.SetProjectDeleted(ctx, name.Project, true); syncErr != nil {
-		if rollbackEtag, etagErr := NewETag(); etagErr == nil {
+		if rollbackEtag, etagErr := corecrud.NewETag(); etagErr == nil {
 			_, _ = uc.projects.Undelete(context.WithoutCancel(ctx), name.Project, deleted.GetEtag(), rollbackEtag)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
@@ -316,7 +316,7 @@ func (uc *ProjectUsecase) DeleteProject(
 				_, _ = uc.identityClients.EnableOAuthClient(cleanupCtx, &identityv1.EnableOAuthClientRequest{Name: paused})
 			}
 			_ = uc.authz.SetProjectDeleted(cleanupCtx, name.Project, false)
-			if rollbackEtag, etagErr := NewETag(); etagErr == nil {
+			if rollbackEtag, etagErr := corecrud.NewETag(); etagErr == nil {
 				_, _ = uc.projects.Undelete(cleanupCtx, name.Project, deleted.GetEtag(), rollbackEtag)
 			}
 			return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, disableErr)
@@ -348,7 +348,7 @@ func (uc *ProjectUsecase) UndeleteProject(
 	if err != nil {
 		return nil, err
 	}
-	newEtag, err := NewETag()
+	newEtag, err := corecrud.NewETag()
 	if err != nil {
 		return nil, err
 	}
@@ -357,7 +357,7 @@ func (uc *ProjectUsecase) UndeleteProject(
 		return nil, err
 	}
 	if syncErr := uc.authz.SetProjectDeleted(ctx, name.Project, false); syncErr != nil {
-		if rollbackEtag, etagErr := NewETag(); etagErr == nil {
+		if rollbackEtag, etagErr := corecrud.NewETag(); etagErr == nil {
 			_, _ = uc.projects.SoftDelete(context.WithoutCancel(ctx), name.Project, restored.GetEtag(), rollbackEtag)
 		}
 		return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, syncErr)
@@ -373,7 +373,7 @@ func (uc *ProjectUsecase) UndeleteProject(
 				_, _ = uc.identityClients.DisableOAuthClient(cleanupCtx, &identityv1.DisableOAuthClientRequest{Name: resumed})
 			}
 			_ = uc.authz.SetProjectDeleted(cleanupCtx, name.Project, true)
-			if rollbackEtag, etagErr := NewETag(); etagErr == nil {
+			if rollbackEtag, etagErr := corecrud.NewETag(); etagErr == nil {
 				_, _ = uc.projects.SoftDelete(cleanupCtx, name.Project, restored.GetEtag(), rollbackEtag)
 			}
 			return nil, fmt.Errorf("%w: %w", ErrDownstreamUnavailable, enableErr)
