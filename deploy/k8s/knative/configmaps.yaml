@@ -42,3 +42,61 @@ data:
       service: envoy-gateway-system/envoy-plateau-internal
       supported-features:
         - HTTPRouteRequestTimeout
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-autoscaler
+  namespace: knative-serving
+  labels:
+    app.kubernetes.io/part-of: plateau
+data:
+  enable-scale-to-zero: "true"
+  scale-to-zero-grace-period: "30s"
+  scale-to-zero-pod-retention-period: "30s"
+  max-scale: "10"
+  max-scale-limit: "100"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-defaults
+  namespace: knative-serving
+  labels:
+    app.kubernetes.io/part-of: plateau
+data:
+  revision-timeout-seconds: "300"
+  max-revision-timeout-seconds: "600"
+  container-concurrency: "80"
+  container-concurrency-max-limit: "1000"
+  allow-container-concurrency-zero: "false"
+  enable-service-links: "false"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-gc
+  namespace: knative-serving
+  labels:
+    app.kubernetes.io/part-of: plateau
+data:
+  retain-since-create-time: "48h"
+  retain-since-last-active-time: "15h"
+  min-non-active-revisions: "5"
+  max-non-active-revisions: "50"
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: config-observability
+  namespace: knative-serving
+  labels:
+    app.kubernetes.io/part-of: plateau
+data:
+  metrics-protocol: "http/protobuf"
+  metrics-endpoint: "http://otel-collector.plateau.svc.cluster.local:4318/v1/metrics"
+  request-metrics-protocol: "http/protobuf"
+  request-metrics-endpoint: "http://otel-collector.plateau.svc.cluster.local:4318/v1/metrics"
+  tracing-protocol: "http/protobuf"
+  tracing-endpoint: "http://otel-collector.plateau.svc.cluster.local:4318/v1/traces"
+  tracing-sampling-rate: "0.1"

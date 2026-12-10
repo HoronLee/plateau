@@ -237,6 +237,10 @@ gateway_objects = [
     'config-network:configmap',
     'config-domain:configmap',
     'config-gateway:configmap',
+    'config-autoscaler:configmap',
+    'config-defaults:configmap',
+    'config-gc:configmap',
+    'config-observability:configmap',
 ]
 if enable_blog:
     gateway_objects.append('blog-route:httproute')

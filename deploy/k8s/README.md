@@ -8,12 +8,12 @@
 deploy/k8s/
 ├── vendor/                   # 离线固化的上游控制器清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0 / Knative Serving & net-gateway-api v1.24.1）
 ├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / Kafka / CH / Meili / RustFS / OO / OTel）
-├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 5 Go + 4 Web 工作负载
+├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 6 Go + 4 Web 工作负载
 ├── gateway/                  # 常数级内外网关（单外部 plateau-gateway + 内网 ClusterIP plateau-internal-gateway）、HTTPRoute、SecurityPolicy 与三层 BackendTrafficPolicy
-├── knative/                  # 本地开发 knative-serving ConfigMap（config-network / config-domain / config-gateway）
+├── knative/                  # knative-serving ConfigMap（network / domain / gateway / autoscaler / defaults / gc / observability）
 └── overlays/
     ├── local/                # 本地开发开箱即用层（含 infra + apps + gateway + knative + Mailpit + 自签根 CA + *.plateau.localhost / *.run.plateau.localhost 证书）
-    └── prod/                 # 标准生产集群补丁层（仅含 apps + gateway + ACME 双通配 Certificate + knative-serving.example.yaml Operator 参考）
+    └── prod/                 # 标准生产集群补丁层（含 apps + gateway + knative + ACME 双通配 Certificate + knative-serving.example.yaml Operator 参考）
 ```
 
 ## 核心设计要点
@@ -56,6 +56,7 @@ just dev-reset
 - Plateau Cloud Console（租户云控制台）：`https://console.plateau.localhost`
 - Blog 博客（Kustomize 部署默认包含；Tilt 开发需 `just dev -- --blog` 开启）：`https://blog.plateau.localhost`
 - PCP 云控制面文档（ResourceManager）：`https://api.plateau.localhost/docs/resourcemanager/`
+- PCP 云控制面文档（CloudRun）：`https://api.plateau.localhost/docs/cloudrun/`
 
 ## 生产集群部署（`overlays/prod`）
 
