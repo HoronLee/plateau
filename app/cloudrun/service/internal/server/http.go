@@ -1,0 +1,49 @@
+package server
+
+import (
+	"log/slog"
+
+	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/assets"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/audit"
+	"github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authz/openfga"
+	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	"github.com/Servora-Kit/servora/obs/metrics"
+	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
+	"github.com/Servora-Kit/servora/transport/server/http/health"
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
+)
+
+// NewHTTPServer constructs the CloudRun HTTP server (:20050) protected by Tenant Bearer JWT AuthN (human + service_account).
+func NewHTTPServer(
+	c *corepb.Server,
+	obs *corepb.Observability,
+	m *metrics.Metrics,
+	jwtAuthn *jwt.Authenticator,
+	auditor audit.Auditor,
+	authorizer *openfga.Authorizer,
+	locSvc *service.LocationService,
+	svcSvc *service.ServiceService,
+	revSvc *service.RevisionService,
+	l *slog.Logger,
+) (*khttp.Server, error) {
+	return svrhttp.NewServer(
+		svrhttp.WithConfig(c.GetHttp()),
+		svrhttp.WithObservability(obs, m, l.With("scope", "cloudrun/server/http")),
+		svrhttp.WithHealthCheck(health.NewHandler()),
+		svrhttp.WithAPIDocsData(assets.OpenAPI),
+		svrhttp.WithMiddleware(
+			jwt.ServerFor[jwt.TenantClaims](jwtAuthn, security.WithRulesFuncs(cloudrunv1.AuthnRules)),
+			audit.Server(auditor, security.WithRulesFuncs(cloudrunv1.AuditRules)),
+			openfga.Server(authorizer, security.WithRulesFuncs(cloudrunv1.AuthzRules)),
+		),
+		svrhttp.WithServices(func(s *khttp.Server) {
+			cloudrunv1.RegisterLocationServiceHTTPServer(s, locSvc)
+			cloudrunv1.RegisterServiceServiceHTTPServer(s, svcSvc)
+			cloudrunv1.RegisterRevisionServiceHTTPServer(s, revSvc)
+		}),
+	)
+}

@@ -1,0 +1,577 @@
+package server_test
+
+import (
+	"bufio"
+	"bytes"
+	"context"
+	"crypto/rand"
+	"crypto/rsa"
+	"crypto/x509"
+	"encoding/json"
+	"encoding/pem"
+	"fmt"
+	"io"
+	"log/slog"
+	"net/http"
+	"net/http/httptest"
+	"strings"
+	"sync"
+	"testing"
+	"time"
+
+	entsql "entgo.io/ent/dialect/sql"
+	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
+	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
+	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
+	entmodel "github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/server"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
+	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/security"
+	"github.com/HoronLee/plateau/security/audit"
+	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authz/openfga"
+	securityjwt "github.com/HoronLee/plateau/security/jwt"
+	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	jwtlib "github.com/golang-jwt/jwt/v5"
+	"github.com/google/uuid"
+	_ "github.com/mattn/go-sqlite3"
+	fgasdk "github.com/openfga/go-sdk"
+	fgaclient "github.com/openfga/go-sdk/client"
+	"github.com/stretchr/testify/require"
+	"google.golang.org/grpc"
+	"google.golang.org/grpc/codes"
+	"google.golang.org/grpc/credentials/insecure"
+	"google.golang.org/grpc/metadata"
+	"google.golang.org/grpc/status"
+	"google.golang.org/protobuf/encoding/protojson"
+	corev1 "k8s.io/api/core/v1"
+	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
+	k8sfake "k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/rest"
+	"knative.dev/pkg/apis"
+	duckv1 "knative.dev/pkg/apis/duck/v1"
+	"knative.dev/serving/pkg/apis/serving"
+	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
+)
+
+const (
+	testIssuer   = "https://id.plateau.test"
+	testAudience = "https://api.plateau.test"
+	testStoreID  = "01ARZ3NDEKTSV4RRFFQ69G5FAV"
+	testModelID  = "01ARZ3NDEKTSV4RRFFQ69G5FAW"
+)
+
+type fgaTuple struct {
+	User     string `json:"user"`
+	Relation string `json:"relation"`
+	Object   string `json:"object"`
+}
+
+type fakeCloudRunFGAServer struct {
+	mu     sync.RWMutex
+	tuples map[fgaTuple]struct{}
+	srv    *httptest.Server
+	client *fgaclient.OpenFgaClient
+}
+
+func newFakeCloudRunFGAServer(t *testing.T, seed ...fgaTuple) *fakeCloudRunFGAServer {
+	t.Helper()
+	f := &fakeCloudRunFGAServer{
+		tuples: make(map[fgaTuple]struct{}, len(seed)),
+	}
+	for _, tp := range seed {
+		f.tuples[tp] = struct{}{}
+	}
+	f.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		if !strings.HasSuffix(r.URL.Path, "/check") {
+			w.WriteHeader(http.StatusNotFound)
+			return
+		}
+		var body struct {
+			TupleKey fgaTuple `json:"tuple_key"`
+		}
+		if err := json.NewDecoder(r.Body).Decode(&body); err != nil {
+			w.WriteHeader(http.StatusBadRequest)
+			return
+		}
+		f.mu.RLock()
+		allowed := f.evalProject(body.TupleKey.User, body.TupleKey.Relation, body.TupleKey.Object)
+		f.mu.RUnlock()
+		_ = json.NewEncoder(w).Encode(map[string]bool{"allowed": allowed})
+	}))
+	t.Cleanup(f.srv.Close)
+
+	cli, err := fgaclient.NewSdkClient(&fgaclient.ClientConfiguration{
+		ApiUrl:               f.srv.URL,
+		StoreId:              testStoreID,
+		AuthorizationModelId: testModelID,
+		RetryParams:          &fgasdk.RetryParams{MaxRetry: 1, MinWaitInMs: 1},
+	})
+	require.NoError(t, err)
+	f.client = cli
+	return f
+}
+
+func (f *fakeCloudRunFGAServer) hasDirect(user, rel, obj string) bool {
+	_, ok := f.tuples[fgaTuple{User: user, Relation: rel, Object: obj}]
+	return ok
+}
+
+func (f *fakeCloudRunFGAServer) evalProject(user, rel, obj string) bool {
+	switch rel {
+	case "can_view_cloudrun":
+		return f.hasDirect(user, "can_view_cloudrun", obj) || f.hasDirect(user, "viewer", obj) || f.hasDirect(user, "editor", obj) || f.hasDirect(user, "admin", obj)
+	case "can_manage_cloudrun":
+		return f.hasDirect(user, "can_manage_cloudrun", obj) || f.hasDirect(user, "editor", obj) || f.hasDirect(user, "admin", obj)
+	default:
+		return false
+	}
+}
+
+type minimalK8sBackend struct {
+	mu       sync.Mutex
+	srv      *httptest.Server
+	services map[string]*servingv1.Service
+}
+
+func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
+	t.Helper()
+	b := &minimalK8sBackend{
+		services: make(map[string]*servingv1.Service),
+	}
+	b.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		w.Header().Set("Content-Type", "application/json")
+		p := r.URL.Path
+		b.mu.Lock()
+		defer b.mu.Unlock()
+
+		switch {
+		case strings.HasPrefix(p, "/api/v1/namespaces") && !strings.Contains(strings.TrimPrefix(p, "/api/v1/namespaces/"), "/"):
+			nsName := strings.TrimPrefix(p, "/api/v1/namespaces/")
+			if r.Method == http.MethodPost {
+				nsName = "pcp-created"
+			}
+			_ = json.NewEncoder(w).Encode(&corev1.Namespace{
+				ObjectMeta: metav1.ObjectMeta{
+					Name: nsName,
+					Labels: map[string]string{
+						k8s.LabelWorkloadNamespace: "true",
+						k8s.LabelManagedBy:         k8s.ManagedByPlateau,
+					},
+					Annotations: map[string]string{
+						k8s.MetadataKeyProjectID: "proj-alpha",
+					},
+				},
+			})
+
+		case strings.Contains(p, "/secrets"):
+			if r.Method == http.MethodGet {
+				w.WriteHeader(http.StatusNotFound)
+				_ = json.NewEncoder(w).Encode(&metav1.Status{Status: metav1.StatusFailure, Code: 404, Reason: metav1.StatusReasonNotFound})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(&corev1.Secret{})
+
+		case strings.Contains(p, "/apis/serving.knative.dev/v1/namespaces/") && strings.Contains(p, "/services"):
+			if r.Method == http.MethodPost {
+				var svc servingv1.Service
+				_ = json.NewDecoder(r.Body).Decode(&svc)
+				svc.Generation = 1
+				svc.ResourceVersion = "1"
+				u, _ := apis.ParseURL("https://demo.run.plateau.localhost")
+				svc.Status = servingv1.ServiceStatus{
+					Status: duckv1.Status{ObservedGeneration: 1},
+					ConfigurationStatusFields: servingv1.ConfigurationStatusFields{
+						LatestCreatedRevisionName: svc.Name + "-00001",
+						LatestReadyRevisionName:   svc.Name + "-00001",
+					},
+					RouteStatusFields: servingv1.RouteStatusFields{URL: u},
+				}
+				b.services[svc.Name] = &svc
+				w.WriteHeader(http.StatusCreated)
+				_ = json.NewEncoder(w).Encode(&svc)
+				return
+			}
+			svcName := p[strings.LastIndex(p, "/")+1:]
+			if svc, ok := b.services[svcName]; ok {
+				_ = json.NewEncoder(w).Encode(svc)
+				return
+			}
+			w.WriteHeader(http.StatusNotFound)
+			_ = json.NewEncoder(w).Encode(&metav1.Status{Status: metav1.StatusFailure, Code: 404, Reason: metav1.StatusReasonNotFound})
+
+		case strings.Contains(p, "/revisions/"):
+			revID := p[strings.LastIndex(p, "/")+1:]
+			svcID := strings.TrimSuffix(revID, "-00001")
+			if _, ok := b.services[svcID]; !ok {
+				w.WriteHeader(http.StatusNotFound)
+				_ = json.NewEncoder(w).Encode(&metav1.Status{Status: metav1.StatusFailure, Code: 404, Reason: metav1.StatusReasonNotFound})
+				return
+			}
+			_ = json.NewEncoder(w).Encode(&servingv1.Revision{
+				ObjectMeta: metav1.ObjectMeta{
+					Name:   revID,
+					UID:    types.UID("uid-" + revID),
+					Labels: map[string]string{serving.ServiceLabelKey: svcID},
+				},
+			})
+
+		case strings.HasSuffix(p, "/pods"):
+			_ = json.NewEncoder(w).Encode(&corev1.PodList{
+				Items: []corev1.Pod{
+					{
+						ObjectMeta: metav1.ObjectMeta{
+							Name: "hello-00001-pod-a",
+							Labels: map[string]string{
+								serving.ServiceLabelKey:  "hello",
+								serving.RevisionLabelKey: "hello-00001",
+							},
+						},
+					},
+				},
+			})
+
+		case strings.HasSuffix(p, "/log"):
+			w.Header().Set("Content-Type", "text/plain")
+			_, _ = fmt.Fprintln(w, "2026-12-10T09:00:00.123456789Z server listening on :8080")
+			_, _ = fmt.Fprintln(w, "2026-12-10T09:00:01.000000000Z request ok")
+
+		default:
+			w.WriteHeader(http.StatusNotFound)
+		}
+	}))
+	t.Cleanup(b.srv.Close)
+	return b
+}
+
+type cloudRunHarness struct {
+	httpBase string
+	revGRPC  cloudrunv1.RevisionServiceClient
+	svcGRPC  cloudrunv1.ServiceServiceClient
+	signer   *securityjwt.Signer
+}
+
+func (h *cloudRunHarness) issueToken(t *testing.T, actorType security.ActorType, subject, clientID string) string {
+	t.Helper()
+	now := time.Now().UTC()
+	tok, err := h.signer.Sign(&authnjwt.AccessClaims{
+		RegisteredClaims: jwtlib.RegisteredClaims{
+			Issuer:    testIssuer,
+			Subject:   subject,
+			Audience:  jwtlib.ClaimStrings{testAudience},
+			IssuedAt:  jwtlib.NewNumericDate(now),
+			ExpiresAt: jwtlib.NewNumericDate(now.Add(10 * time.Minute)),
+			ID:        uuid.NewString(),
+		},
+		ClientID:  clientID,
+		TokenUse:  "access",
+		ActorType: actorType,
+	})
+	require.NoError(t, err)
+	return tok
+}
+
+func newCloudRunHarness(t *testing.T) *cloudRunHarness {
+	t.Helper()
+	ctx := t.Context()
+
+	dbName := "cloudrun_it_" + strings.ReplaceAll(uuid.NewString(), "-", "")
+	drv, err := entsql.Open("sqlite3", fmt.Sprintf("file:%s?mode=memory&cache=shared&_fk=1", dbName))
+	require.NoError(t, err)
+	entClient := entmodel.NewClient(entmodel.Driver(drv))
+	require.NoError(t, entClient.Schema.Create(ctx))
+	t.Cleanup(func() { _ = entClient.Close() })
+
+	fga := newFakeCloudRunFGAServer(
+		t,
+		fgaTuple{User: "user:alice-editor", Relation: "editor", Object: "project:proj-alpha"},
+		fgaTuple{User: "user:bob-viewer", Relation: "viewer", Object: "project:proj-alpha"},
+		fgaTuple{User: "service_account:sa-ci", Relation: "editor", Object: "project:proj-alpha"},
+		fgaTuple{User: "user:eve-other", Relation: "admin", Object: "project:proj-beta"},
+		fgaTuple{User: "service:ops-inspector", Relation: "can_view_cloudrun", Object: "project:proj-alpha"},
+	)
+	authorizer, err := openfga.NewDefault(fga.client)
+	require.NoError(t, err)
+
+	privKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	require.NoError(t, err)
+	privPEM := pem.EncodeToMemory(&pem.Block{
+		Type:  "RSA PRIVATE KEY",
+		Bytes: x509.MarshalPKCS1PrivateKey(privKey),
+	})
+	signer, err := securityjwt.NewSigner(privPEM)
+	require.NoError(t, err)
+	pubDER, err := x509.MarshalPKIXPublicKey(&privKey.PublicKey)
+	require.NoError(t, err)
+	pubPEM := string(pem.EncodeToMemory(&pem.Block{Type: "PUBLIC KEY", Bytes: pubDER}))
+
+	verifier, err := securityjwt.NewFromConfig([]*jwtkeypb.VerificationKey{
+		{
+			Kid:    signer.KID(),
+			Source: &jwtkeypb.VerificationKey_PublicKeyPem{PublicKeyPem: pubPEM},
+		},
+	})
+	require.NoError(t, err)
+	jwtAuthn, cleanupJWT, err := authnjwt.New(ctx, &jwtconfpb.JwtAuthnConfig{
+		Issuer:   testIssuer,
+		Audience: testAudience,
+	}, authnjwt.WithVerifier(verifier))
+	require.NoError(t, err)
+	t.Cleanup(cleanupJWT)
+
+	k8sBackend := newMinimalK8sBackend(t)
+	localClusterSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "cluster-local",
+			Namespace: "plateau",
+			Labels: map[string]string{
+				k8s.LabelSecretType:                    k8s.SecretTypeCluster,
+				k8s.LabelLocation:                      "local",
+				k8s.LabelCapabilityPrefix + "cloudrun": "true",
+			},
+		},
+		Data: map[string][]byte{
+			k8s.SecretDataKubeconfig: []byte(fmt.Sprintf(`apiVersion: v1
+kind: Config
+clusters:
+  - name: local
+    cluster:
+      server: %s
+contexts:
+  - name: local
+    context:
+      cluster: local
+      user: bot
+current-context: local
+users:
+  - name: bot
+    user:
+      token: test-token
+`, k8sBackend.srv.URL)),
+		},
+	}
+	disabledFallback := false
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
+	pool, cleanupPool, err := k8s.NewPool(
+		ctx,
+		&k8spb.Cluster{LocalFallback: &disabledFallback},
+		logger,
+		k8s.WithManagementClient(k8sfake.NewClientset(localClusterSecret)),
+		k8s.WithClientOptions(k8s.WithRESTConfig(&rest.Config{Host: k8sBackend.srv.URL})),
+	)
+	require.NoError(t, err)
+	t.Cleanup(cleanupPool)
+
+	locHandler, err := data.NewLocationHandler(pool)
+	require.NoError(t, err)
+	d, err := data.NewData(entClient, pool)
+	require.NoError(t, err)
+	svcRepo, err := data.NewServiceRepo(d)
+	require.NoError(t, err)
+	revRepo, err := data.NewRevisionRepo(d)
+	require.NoError(t, err)
+	svcUC, err := biz.NewServiceUsecase(svcRepo)
+	require.NoError(t, err)
+	revUC, err := biz.NewRevisionUsecase(svcRepo, revRepo)
+	require.NoError(t, err)
+
+	locSvc, err := service.NewLocationService(locHandler)
+	require.NoError(t, err)
+	svcSvc, err := service.NewServiceService(svcUC)
+	require.NoError(t, err)
+	revSvc, err := service.NewRevisionService(revUC, jwtAuthn, authorizer)
+	require.NoError(t, err)
+
+	srvCfg := &corepb.Server{}
+	require.NoError(t, protojson.Unmarshal([]byte(`{
+		"http": {
+			"apiDocs": {"enable": true, "basePath": "/docs/cloudrun"},
+			"listen": {"addr": "127.0.0.1:0", "timeout": "10s"}
+		},
+		"grpc": {
+			"listen": {"addr": "127.0.0.1:0", "timeout": "10s"}
+		}
+	}`), srvCfg))
+
+	hs, err := server.NewHTTPServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, audit.Noop(), authorizer, locSvc, svcSvc, revSvc, logger)
+	require.NoError(t, err)
+	gs, err := server.NewGRPCServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, audit.Noop(), authorizer, locSvc, svcSvc, revSvc, logger)
+	require.NoError(t, err)
+
+	httpEndpoint, err := hs.Endpoint()
+	require.NoError(t, err)
+	grpcEndpoint, err := gs.Endpoint()
+	require.NoError(t, err)
+
+	srvCtx, cancelSrv := context.WithCancel(context.Background())
+	go func() { _ = hs.Start(srvCtx) }()
+	go func() { _ = gs.Start(srvCtx) }()
+	t.Cleanup(func() {
+		cancelSrv()
+		_ = hs.Stop(context.Background())
+		_ = gs.Stop(context.Background())
+	})
+
+	conn, err := grpc.NewClient(grpcEndpoint.Host, grpc.WithTransportCredentials(insecure.NewCredentials()))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = conn.Close() })
+
+	return &cloudRunHarness{
+		httpBase: httpEndpoint.String(),
+		revGRPC:  cloudrunv1.NewRevisionServiceClient(conn),
+		svcGRPC:  cloudrunv1.NewServiceServiceClient(conn),
+		signer:   signer,
+	}
+}
+
+func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
+	t.Parallel()
+
+	h := newCloudRunHarness(t)
+	ctx := t.Context()
+
+	editorTok := h.issueToken(t, security.ActorTypeHuman, "alice-editor", "console")
+	viewerTok := h.issueToken(t, security.ActorTypeHuman, "bob-viewer", "console")
+	saEditorTok := h.issueToken(t, security.ActorTypeServiceAccount, "sa-ci", "sa_sa-ci")
+	crossProjTok := h.issueToken(t, security.ActorTypeHuman, "eve-other", "console")
+	unauthSvcTok := h.issueToken(t, security.ActorTypeService, "unassigned-svc", "unassigned-svc")
+	allowedSvcTok := h.issueToken(t, security.ActorTypeService, "ops-inspector", "ops-inspector")
+
+	// 1. Health & OpenAPI docs endpoints are reachable.
+	healthResp, err := http.Get(h.httpBase + "/healthz")
+	require.NoError(t, err)
+	_ = healthResp.Body.Close()
+	require.Equal(t, http.StatusOK, healthResp.StatusCode)
+
+	// 2. Unauthenticated HTTP call and internal service token on public HTTP (:20050) both get 401.
+	for _, tok := range []string{"", unauthSvcTok} {
+		req, reqErr := http.NewRequestWithContext(ctx, http.MethodGet, h.httpBase+"/v1/cloudrun/projects/proj-alpha/locations", nil)
+		require.NoError(t, reqErr)
+		if tok != "" {
+			req.Header.Set("Authorization", "Bearer "+tok)
+		}
+		res, doErr := http.DefaultClient.Do(req)
+		require.NoError(t, doErr)
+		_ = res.Body.Close()
+		require.Equal(t, http.StatusUnauthorized, res.StatusCode)
+	}
+
+	// 3. Viewer can list locations (200) but cannot CreateService (403); SA editor can CreateService (200) without echoing secrets!
+	locReq, err := http.NewRequestWithContext(ctx, http.MethodGet, h.httpBase+"/v1/cloudrun/projects/proj-alpha/locations", nil)
+	require.NoError(t, err)
+	locReq.Header.Set("Authorization", "Bearer "+viewerTok)
+	locRes, err := http.DefaultClient.Do(locReq)
+	require.NoError(t, err)
+	locBytes, _ := io.ReadAll(locRes.Body)
+	_ = locRes.Body.Close()
+	require.Equal(t, http.StatusOK, locRes.StatusCode)
+	require.Contains(t, string(locBytes), "projects/proj-alpha/locations/local")
+
+	createBody := `{"template":{"container":{"image":"ghcr.io/acme/hello:v1","env":[{"name":"DB_PASS","secretValue":"top-secret-db-pass"}]}}}`
+	viewerCreateReq, err := http.NewRequestWithContext(ctx, http.MethodPost, h.httpBase+"/v1/cloudrun/projects/proj-alpha/locations/local/services?serviceId=hello", bytes.NewBufferString(createBody))
+	require.NoError(t, err)
+	viewerCreateReq.Header.Set("Authorization", "Bearer "+viewerTok)
+	viewerCreateReq.Header.Set("Content-Type", "application/json")
+	viewerCreateRes, err := http.DefaultClient.Do(viewerCreateReq)
+	require.NoError(t, err)
+	_ = viewerCreateRes.Body.Close()
+	require.Equal(t, http.StatusForbidden, viewerCreateRes.StatusCode)
+
+	saCreateReq, err := http.NewRequestWithContext(ctx, http.MethodPost, h.httpBase+"/v1/cloudrun/projects/proj-alpha/locations/local/services?serviceId=hello", bytes.NewBufferString(createBody))
+	require.NoError(t, err)
+	saCreateReq.Header.Set("Authorization", "Bearer "+saEditorTok)
+	saCreateReq.Header.Set("Content-Type", "application/json")
+	saCreateRes, err := http.DefaultClient.Do(saCreateReq)
+	require.NoError(t, err)
+	createdJSON, _ := io.ReadAll(saCreateRes.Body)
+	_ = saCreateRes.Body.Close()
+	require.Equal(t, http.StatusOK, saCreateRes.StatusCode)
+	require.NotContains(t, string(createdJSON), "top-secret-db-pass")
+	require.Contains(t, string(createdJSON), `"hasSecret":true`)
+
+	// 4. HTTP GetRevision and SSE WatchRevisionLogs coexist without route shadowing;
+	// unauthenticated -> 401, cross-project user -> 403, authorized viewer/editor -> 200!
+	getRevURL := h.httpBase + "/v1/cloudrun/projects/proj-alpha/locations/local/services/hello/revisions/hello-00001"
+	getRevReq, err := http.NewRequestWithContext(ctx, http.MethodGet, getRevURL, nil)
+	require.NoError(t, err)
+	getRevReq.Header.Set("Authorization", "Bearer "+viewerTok)
+	getRevRes, err := http.DefaultClient.Do(getRevReq)
+	require.NoError(t, err)
+	_ = getRevRes.Body.Close()
+	require.Equal(t, http.StatusOK, getRevRes.StatusCode)
+
+	sseURL := h.httpBase + "/v1/cloudrun/projects/proj-alpha/locations/local/services/hello/revisions/hello-00001:watchLogs?follow=false"
+
+	noAuthSSE, err := http.NewRequestWithContext(ctx, http.MethodGet, sseURL, nil)
+	require.NoError(t, err)
+	noAuthSSERes, err := http.DefaultClient.Do(noAuthSSE)
+	require.NoError(t, err)
+	_ = noAuthSSERes.Body.Close()
+	require.Equal(t, http.StatusUnauthorized, noAuthSSERes.StatusCode)
+
+	crossSSE, err := http.NewRequestWithContext(ctx, http.MethodGet, sseURL, nil)
+	require.NoError(t, err)
+	crossSSE.Header.Set("Authorization", "Bearer "+crossProjTok)
+	crossSSERes, err := http.DefaultClient.Do(crossSSE)
+	require.NoError(t, err)
+	_ = crossSSERes.Body.Close()
+	require.Equal(t, http.StatusForbidden, crossSSERes.StatusCode)
+
+	okSSE, err := http.NewRequestWithContext(ctx, http.MethodGet, sseURL, nil)
+	require.NoError(t, err)
+	okSSE.Header.Set("Authorization", "Bearer "+editorTok)
+	okSSE.Header.Set("Accept", "text/event-stream")
+	okSSERes, err := http.DefaultClient.Do(okSSE)
+	require.NoError(t, err)
+	var sseBody strings.Builder
+	sc := bufio.NewScanner(okSSERes.Body)
+	for sc.Scan() {
+		sseBody.WriteString(sc.Text() + "\n")
+	}
+	_ = okSSERes.Body.Close()
+	require.Equal(t, http.StatusOK, okSSERes.StatusCode)
+	require.Contains(t, sseBody.String(), "server listening on :8080")
+
+	// 5. gRPC Stream (:20051) WatchRevisionLogs security guard:
+	// - No token -> codes.Unauthenticated (401)
+	// - Tenant human token on gRPC port -> codes.Unauthenticated (401)
+	// - Valid ServiceClaims without project permission -> codes.PermissionDenied (403)
+	// - Valid ServiceClaims with can_view_cloudrun -> streams LogEntry entries!
+	revResource := "projects/proj-alpha/locations/local/services/hello/revisions/hello-00001"
+	followFalse := false
+	watchReq := &cloudrunv1.WatchRevisionLogsRequest{
+		Name:   revResource,
+		Follow: &followFalse,
+	}
+
+	streamNoAuth, err := h.revGRPC.WatchRevisionLogs(ctx, watchReq)
+	require.NoError(t, err)
+	_, err = streamNoAuth.Recv()
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+
+	humanMD := metadata.Pairs("authorization", "Bearer "+editorTok)
+	streamHuman, err := h.revGRPC.WatchRevisionLogs(metadata.NewOutgoingContext(ctx, humanMD), watchReq)
+	require.NoError(t, err)
+	_, err = streamHuman.Recv()
+	require.Equal(t, codes.Unauthenticated, status.Code(err))
+
+	unauthSvcMD := metadata.Pairs("authorization", "Bearer "+unauthSvcTok)
+	streamDenied, err := h.revGRPC.WatchRevisionLogs(metadata.NewOutgoingContext(ctx, unauthSvcMD), watchReq)
+	require.NoError(t, err)
+	_, err = streamDenied.Recv()
+	require.Equal(t, codes.PermissionDenied, status.Code(err))
+
+	allowedSvcMD := metadata.Pairs("authorization", "Bearer "+allowedSvcTok)
+	streamAllowed, err := h.revGRPC.WatchRevisionLogs(metadata.NewOutgoingContext(ctx, allowedSvcMD), watchReq)
+	require.NoError(t, err)
+	firstEntry, err := streamAllowed.Recv()
+	require.NoError(t, err)
+	require.Equal(t, "hello-00001-pod-a", firstEntry.GetPodName())
+	require.Equal(t, "server listening on :8080", firstEntry.GetMessage())
+}

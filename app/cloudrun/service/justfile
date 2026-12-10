@@ -1,0 +1,6 @@
+import "../../../just/service.just"
+
+OPENAPI_PROTO_PATHS := "proto/plateau/cloudrun/v1"
+
+# CloudRun uses the shared service lifecycle; keep an explicit Ent alias at the leaf.
+ent: gen-ent

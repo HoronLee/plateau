@@ -1,0 +1,868 @@
+# Generated with protoc-gen-openapi
+# https://github.com/google/gnostic/tree/master/cmd/protoc-gen-openapi
+
+openapi: 3.0.3
+info:
+    title: ""
+    version: 0.0.1
+paths:
+    /v1/cloudrun/projects/{project}/locations:
+        get:
+            tags:
+                - LocationService
+            description: ListLocations returns CloudRun regional clusters available to a tenant project.
+            operationId: LocationService_ListLocations
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListLocationsResponse'
+    /v1/cloudrun/projects/{project}/locations/{location}:
+        get:
+            tags:
+                - LocationService
+            description: GetLocation returns metadata for a single CloudRun regional cluster under a tenant project.
+            operationId: LocationService_GetLocation
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Location'
+    /v1/cloudrun/projects/{project}/locations/{location}/services:
+        get:
+            tags:
+                - ServiceService
+            description: ListServices paginates CloudRun container services within a concrete location or across all locations ("-").
+            operationId: ServiceService_ListServices
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: skip
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+                - name: includeTotal
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListServicesResponse'
+        post:
+            tags:
+                - ServiceService
+            description: CreateService deploys a new CloudRun container service in a project location.
+            operationId: ServiceService_CreateService
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: serviceId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Service'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Service'
+    /v1/cloudrun/projects/{project}/locations/{location}/services/{service}:
+        get:
+            tags:
+                - ServiceService
+            description: GetService returns one CloudRun container service with live regional reconciliation status.
+            operationId: ServiceService_GetService
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: service
+                  in: path
+                  description: The service id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Service'
+        delete:
+            tags:
+                - ServiceService
+            description: DeleteService permanently removes a CloudRun service, its managed secrets, and its catalog entry.
+            operationId: ServiceService_DeleteService
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: service
+                  in: path
+                  description: The service id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+                - name: allowMissing
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - ServiceService
+            description: UpdateService applies partial configuration, secret, or traffic changes to an existing CloudRun service.
+            operationId: ServiceService_UpdateService
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: service
+                  in: path
+                  description: The service id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Service'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Service'
+    /v1/cloudrun/projects/{project}/locations/{location}/services/{service}/events:
+        get:
+            tags:
+                - ServiceService
+            description: ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+            operationId: ServiceService_ListServiceEvents
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: service
+                  in: path
+                  description: The service id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListServiceEventsResponse'
+    /v1/cloudrun/projects/{project}/locations/{location}/services/{service}/revisions:
+        get:
+            tags:
+                - RevisionService
+            description: ListRevisions paginates immutable revisions belonging to a CloudRun service, ordered newest first.
+            operationId: RevisionService_ListRevisions
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: service
+                  in: path
+                  description: The service id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListRevisionsResponse'
+    /v1/cloudrun/projects/{project}/locations/{location}/services/{service}/revisions/{revision}:
+        get:
+            tags:
+                - RevisionService
+            description: GetRevision returns one immutable CloudRun revision snapshot by canonical resource name.
+            operationId: RevisionService_GetRevision
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: service
+                  in: path
+                  description: The service id.
+                  required: true
+                  schema:
+                    type: string
+                - name: revision
+                  in: path
+                  description: The revision id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Revision'
+    /v1/cloudrun/projects/{project}/locations/{location}/services/{service}/revisions/{revision}:watchLogs:
+        get:
+            tags:
+                - RevisionService
+            description: |-
+                WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+                 Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
+            operationId: RevisionService_WatchRevisionLogs
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: service
+                  in: path
+                  description: The service id.
+                  required: true
+                  schema:
+                    type: string
+                - name: revision
+                  in: path
+                  description: The revision id.
+                  required: true
+                  schema:
+                    type: string
+                - name: podName
+                  in: query
+                  schema:
+                    type: string
+                - name: tailLines
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: sinceSeconds
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: follow
+                  in: query
+                  schema:
+                    type: boolean
+                - name: previous
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/LogEntry'
+components:
+    schemas:
+        Condition:
+            type: object
+            properties:
+                type:
+                    readOnly: true
+                    type: string
+                status:
+                    readOnly: true
+                    enum:
+                        - CONDITION_STATUS_UNSPECIFIED
+                        - CONDITION_STATUS_TRUE
+                        - CONDITION_STATUS_FALSE
+                        - CONDITION_STATUS_UNKNOWN
+                    type: string
+                    format: enum
+                reason:
+                    readOnly: true
+                    type: string
+                message:
+                    readOnly: true
+                    type: string
+                lastTransitionTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Condition reports one status condition from the regional Knative reconciliation loop or cluster probe.
+        Container:
+            required:
+                - image
+            type: object
+            properties:
+                image:
+                    type: string
+                command:
+                    type: array
+                    items:
+                        type: string
+                args:
+                    type: array
+                    items:
+                        type: string
+                env:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/EnvVar'
+                cpu:
+                    type: string
+                memory:
+                    type: string
+                containerPort:
+                    type: integer
+                    format: int32
+                protocol:
+                    enum:
+                        - CONTAINER_PORT_PROTOCOL_UNSPECIFIED
+                        - CONTAINER_PORT_PROTOCOL_HTTP1
+                        - CONTAINER_PORT_PROTOCOL_H2C
+                    type: string
+                    format: enum
+                startupProbe:
+                    $ref: '#/components/schemas/Probe'
+                livenessProbe:
+                    $ref: '#/components/schemas/Probe'
+            description: Container specifies the application container image, entrypoint, environment, resources, port, and health probes.
+        EnvVar:
+            type: object
+            properties:
+                name:
+                    type: string
+                value:
+                    type: string
+                secretValue:
+                    writeOnly: true
+                    type: string
+                retainSecret:
+                    type: boolean
+                hasSecret:
+                    readOnly: true
+                    type: boolean
+            description: EnvVar configures a plain or managed-secret environment variable injected into the container.
+        HTTPGetAction:
+            type: object
+            properties:
+                path:
+                    type: string
+                port:
+                    type: integer
+                    format: int32
+            description: HTTPGetAction performs an HTTP GET health check against a path and port on the container.
+        ListLocationsResponse:
+            type: object
+            properties:
+                locations:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Location'
+                nextPageToken:
+                    type: string
+            description: ListLocationsResponse returns a page of available locations.
+        ListRevisionsResponse:
+            type: object
+            properties:
+                revisions:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Revision'
+                nextPageToken:
+                    type: string
+            description: ListRevisionsResponse returns a page of immutable CloudRun revisions.
+        ListServiceEventsResponse:
+            type: object
+            properties:
+                events:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ServiceEvent'
+            description: ListServiceEventsResponse returns troubleshooting events ordered by most recent occurrence first.
+        ListServicesResponse:
+            type: object
+            properties:
+                services:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Service'
+                nextPageToken:
+                    type: string
+                totalSize:
+                    type: string
+            description: ListServicesResponse returns a page of CloudRun services.
+        Location:
+            type: object
+            properties:
+                name:
+                    type: string
+                locationId:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                labels:
+                    readOnly: true
+                    type: object
+                    additionalProperties:
+                        type: string
+                metadata:
+                    readOnly: true
+                    type: object
+                    additionalProperties:
+                        type: string
+            description: Location represents an available regional cluster or deployment region scoped to a tenant project.
+        LogEntry:
+            type: object
+            properties:
+                timestamp:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                podName:
+                    readOnly: true
+                    type: string
+                message:
+                    readOnly: true
+                    type: string
+            description: LogEntry represents one timestamped log line emitted by a revision's user-container instance.
+        Probe:
+            type: object
+            properties:
+                initialDelaySeconds:
+                    type: integer
+                    format: int32
+                timeoutSeconds:
+                    type: integer
+                    format: int32
+                periodSeconds:
+                    type: integer
+                    format: int32
+                failureThreshold:
+                    type: integer
+                    format: int32
+                httpGet:
+                    $ref: '#/components/schemas/HTTPGetAction'
+                tcpSocket:
+                    $ref: '#/components/schemas/TCPSocketAction'
+            description: Probe defines an optional startup or liveness check executed against the user container.
+        RegistryAuth:
+            type: object
+            properties:
+                server:
+                    type: string
+                username:
+                    type: string
+                password:
+                    type: string
+            description: RegistryAuth provides INPUT_ONLY private container registry credentials managed as a Kubernetes pull Secret.
+        Revision:
+            type: object
+            properties:
+                name:
+                    type: string
+                uid:
+                    readOnly: true
+                    type: string
+                generation:
+                    readOnly: true
+                    type: string
+                image:
+                    readOnly: true
+                    type: string
+                imageDigest:
+                    readOnly: true
+                    type: string
+                container:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/Container'
+                minInstanceCount:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                maxInstanceCount:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                maxInstanceRequestConcurrency:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                timeoutSeconds:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                desiredReplicas:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                actualReplicas:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                active:
+                    readOnly: true
+                    type: boolean
+                reconciling:
+                    readOnly: true
+                    type: boolean
+                conditions:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Condition'
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Revision represents an immutable point-in-time configuration and image snapshot created by a CloudRun Service.
+        RevisionTemplate:
+            required:
+                - container
+            type: object
+            properties:
+                minInstanceCount:
+                    type: integer
+                    format: int32
+                maxInstanceCount:
+                    type: integer
+                    format: int32
+                maxInstanceRequestConcurrency:
+                    type: integer
+                    format: int32
+                timeoutSeconds:
+                    type: integer
+                    format: int32
+                container:
+                    $ref: '#/components/schemas/Container'
+            description: RevisionTemplate defines the desired container runtime, scaling bounds, and request timeout for new revisions.
+        Service:
+            required:
+                - template
+            type: object
+            properties:
+                name:
+                    type: string
+                uid:
+                    readOnly: true
+                    type: string
+                displayName:
+                    type: string
+                description:
+                    type: string
+                ingress:
+                    enum:
+                        - INGRESS_TRAFFIC_UNSPECIFIED
+                        - INGRESS_TRAFFIC_ALL
+                        - INGRESS_TRAFFIC_INTERNAL_ONLY
+                    type: string
+                    format: enum
+                registryAuth:
+                    writeOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/RegistryAuth'
+                hasRegistryAuth:
+                    readOnly: true
+                    type: boolean
+                template:
+                    $ref: '#/components/schemas/RevisionTemplate'
+                traffic:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/TrafficTarget'
+                generation:
+                    readOnly: true
+                    type: string
+                observedGeneration:
+                    readOnly: true
+                    type: string
+                reconciling:
+                    readOnly: true
+                    type: boolean
+                conditions:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Condition'
+                latestReadyRevision:
+                    readOnly: true
+                    type: string
+                latestCreatedRevision:
+                    readOnly: true
+                    type: string
+                trafficStatuses:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/TrafficTargetStatus'
+                uri:
+                    readOnly: true
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                updateTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                etag:
+                    type: string
+            description: Service represents a serverless stateless container application managed by CloudRun.
+        ServiceEvent:
+            type: object
+            properties:
+                uid:
+                    readOnly: true
+                    type: string
+                involvedKind:
+                    readOnly: true
+                    type: string
+                involvedName:
+                    readOnly: true
+                    type: string
+                type:
+                    readOnly: true
+                    type: string
+                reason:
+                    readOnly: true
+                    type: string
+                message:
+                    readOnly: true
+                    type: string
+                count:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                firstTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                lastTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: ServiceEvent projects a Kubernetes Event associated with a CloudRun service, revision, or pod.
+        TCPSocketAction:
+            type: object
+            properties:
+                port:
+                    type: integer
+                    format: int32
+            description: TCPSocketAction performs a TCP socket connection check against a container port.
+        TrafficTarget:
+            type: object
+            properties:
+                latestRevision:
+                    type: boolean
+                revision:
+                    type: string
+                percent:
+                    type: integer
+                    format: int32
+                tag:
+                    type: string
+            description: TrafficTarget specifies a desired percentage split and optional preview tag for a revision.
+        TrafficTargetStatus:
+            type: object
+            properties:
+                latestRevision:
+                    readOnly: true
+                    type: boolean
+                revision:
+                    readOnly: true
+                    type: string
+                percent:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                tag:
+                    readOnly: true
+                    type: string
+                uri:
+                    readOnly: true
+                    type: string
+            description: TrafficTargetStatus reports the observed active traffic allocation and tag preview URL.
+tags:
+    - name: LocationService
+      description: LocationService exposes regional Kubernetes clusters enabled for CloudRun under a tenant project.
+    - name: RevisionService
+      description: RevisionService provides read-only access to immutable CloudRun revisions and real-time container log streams.
+    - name: ServiceService
+      description: ServiceService manages serverless stateless container services across regional Knative Serving clusters.
