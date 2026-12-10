@@ -63,7 +63,10 @@
 - **免套娃自造 CRD 与声明式状态调谐优先（免双状态机）**：
   - 业务元数据的唯一真相源保存在各云微服务自身的 PostgreSQL 库中（向底层 K8s 提交资源时通过 `plateau.dev/*` Labels/Annotations 打标关联）。
   - 凡底层已有成熟开源 Operator（Knative Serving、CNPG、KubeVirt、CAPI）的产品，控制面在自身 `internal/data/` 薄封装官方 Typed Client 与 Informer 直接编排原生 CR，**不用 `kubebuilder` 重复包裹二层业务 CRD**。
-  - **异步模型分层（声明式状态投影 vs AIP-151 LRO）**：单一资源的常规期望态调谐（如 CloudRun v1 部署切流）前期直接通过资源自身的 `reconciling`、`observed_generation` 与 `conditions` 表达异步收敛进度，避免过早引入双状态机；而在阶段四及之后的**动作型/重型基础设施长任务**（如 Cloud SQL 备份导出与 PITR 恢复、Compute 快照/重装系统、PKE 集群供给）中，再按 AIP-151 标准落地 `google.longrunning.Operation` 追踪单次动作的进度、取消与失败错误详情。
+  - **异步模型分层（K8s 声明式状态投影 + Asynq 通用队列传输 + 零 `Any` 强类型 `plateau.lro.v1`）**：
+    - 底层由 K8s Operator 持续调谐的常规资源期望态变更（如 CloudRun `Service` 部署切流），直接通过资源自身的 `reconciling`、`observed_generation` 与 `conditions` 投影收敛进度，避免在 K8s 控制器外叠加数据库双状态机。
+    - **第一层通用任务队列（`infra/asynq` + `transport/server/asynq`）**：采用 100% MIT 开源的 `hibiken/asynq` 直接复用 `infra/redis` `*redis.Client`（保持 `../servora` 微内核零 Redis 依赖，不设多余 YAML 配置段），按代码级 `<namespace>:<queue>` 强制隔离多服务队列，直接透传原生 `asynq.Option` / `Inspector` / `asynq.Config`，支撑即发即忘短任务、多条同类型声明式周期定时任务（Cron）及按需扩展的 `asynq.Group` 批处理聚合。
+    - **第二层可追踪长任务（`plateau.lro.v1.Operation` + `infra/lro`）**：面向备份导出、PITR 恢复、主从切换、快照克隆等租户可感知长耗时操作，摒弃 `google.longrunning.Operation` 的 `google.protobuf.Any`（消除 OpenAPI / TypeScript / MCP 类型擦除）、`google.rpc.Status`（`OperationError` 直接对齐平台 Kratos `{ code, reason, message, metadata }` 契约）及长轮询 `WaitOperation`；各消费服务通过 `infra/lro/ent` `OperationMixin` 在自身 PostgreSQL 库维护 `operations` 持久化真相源（历史记录默认永久保留，Redis 队列临时态完成后快速过期），业务在数据库事务（对齐 Ent `sql/execquery` 与 `database/sql`）内落库后即时以幂等 `asynq.TaskID(opID)` 入队并辅以 15s 兜底补投自愈，同时复用 Redis Pub/Sub 原生提供单/多副本一致的 `Get/List/Cancel/Watch`（SSE 实时流）。
 - **PCR（`cloudrun`）职责聚焦与 Knative 严格裁剪范围**：
   - 集群侧仅启用 **`Knative Serving + net-gateway-api`** 直接驱动现有 `Envoy Gateway`；明确**不引入** `Knative Eventing`、集群侧 `Functions` 组件、`kn` CLI 封装及额外网关（开发经 `deploy/k8s/vendor/` 离线安装，生产交由 `Knative Operator` 托管）；批处理 `Job` 直接映射为 K8s 原生 `batch/v1 Job`。
   - 自动扩缩容与缩容到 0 完全委托 Knative KPA 原生注解；v1 容器实时排障日志直接基于 K8s 原生 `Pods().GetLogs` 流式读取（配合 Knative 缩容 Pod 短暂保留窗口，不前置重型多租户日志采集管线）。

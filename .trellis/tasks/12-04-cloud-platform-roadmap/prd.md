@@ -39,9 +39,10 @@
    - 采用 CNCF **Envoy Gateway** 作为全平台唯一北向入口与数据面流量编排底座（`GatewayClass` / `Gateway` / `HTTPRoute` / `BackendTrafficPolicy`）。
    - 控制面 `SecurityPolicy` 保持常数级规模（`admin` 与 `console` 两套浏览器 OIDC 策略 + 全云产品共用的单条 `cloud-api-jwt-policy`）；租户容器数据面统一隔离至同根域名下的二级子域空间 `*.run.<domain>`（本地 `*.run.plateau.localhost`），通过基础设施静态声明的 Namespace Label Selector 放行跨命名空间 `HTTPRoute`（详见 [`design.md`](design.md)）。
    - 东西向网络隔离与生产 CNI 优先采用 **Cilium eBPF**（执行 `NetworkPolicy` 隔离租户与控制面网络、取代 `kube-proxy` 并按需开启 WireGuard 透明加密），不引入重型 Istio Sidecar 网格；本地开发集群保持 CNI 无关。
-3. **异步模型分层：前期声明式状态调谐抢跑，长耗时动作按需落地 AIP-151 LRO**
-   - **常规资源期望态变更（如 CloudRun v1）**：底层已有 Knative 等 Operator 实时调谐时，前期直接采用声明式资源状态模型（同步落库并提交 CR 后返回携带 `reconciling`、`observed_generation` 与 `conditions` 的资源对象），不把 `riverqueue/river` + `operations` 表作为阶段三前置阻塞项。
-   - **长耗时动作与基础设施编排（阶段四起按需落地 AIP-151 `lro/`）**：针对非幂等动作型长任务（如 Cloud SQL 物理备份与 PITR 时间点恢复、主从切换；Compute 云盘快照、镜像克隆与重装系统；PKE 托管集群创建升级）以及未来 CLI `--wait` 统一异步回执，在阶段四引入标准 AIP-151 `google.longrunning.Operation` 共享能力。
+3. **异步模型分层：声明式状态调谐 + 平台两层异步队列与零 `Any` 强类型 LRO（Asynq + PostgreSQL）**
+   - **常规资源期望态变更（如 CloudRun `Service` 部署切流）**：底层已有 Knative 等 K8s Operator 实时调谐时，直接采用资源自身的声明式状态模型（`reconciling`、`observed_generation` 与 `conditions`），免除双状态机开销。
+   - **第一层 — 通用分布式任务队列（`infra/asynq` + `transport/server/asynq`，100% MIT 开源）**：直接复用集群现有 `infra/redis`（`go-redis/v9`，不新增独立 YAML 配置段）构建无付费锁定的通用队列客户端与 Kratos `transport.Server`（按代码级 `<namespace>:<queue>` 隔离，直接透传原生 `asynq.Option` 与 `WithConfig` 扩展口），支撑即发即忘短任务、周期定时调度（Cron）及按需扩展的 `asynq.Group` 聚合批处理。
+   - **第二层 — 可追踪长耗时操作 LRO（`plateau.lro.v1` + `infra/lro`）**：面向备份导出、PITR 时间点恢复、主从切换、快照克隆等需持久化历史与实时进度的租户长任务，在第一层 Asynq 调度之上叠加各微服务 PostgreSQL `OperationMixin` 台账（默认永久保留历史，标准数据库事务落库后幂等入队 + 15s 兜底补投自愈）；彻底摒弃 `google.longrunning.Operation` 的 `google.protobuf.Any`、`google.rpc.Status` 与别扭的 `WaitOperation` 长轮询，提供零 `Any` 强类型 `Operation` 及正交的 `Get/List/Cancel/Watch`（Redis Pub/Sub 驱动 SSE 实时流）共享 `Handler`。
 4. **地域与多集群连接池：Google `Locations` Mixin + Argo CD 式 Cluster Secret**
    - **不设中心化 Location 微服务，不引入 Rancher 等重型多集群管理平台**。
    - **对外契约**：对齐 `googleapis` 标准 `google.cloud.location.Locations`（`ListLocations` / `GetLocation`）API Mixin，由各地域化云产品在自身路由前缀下内嵌共享只读处理器暴露可用地域与产品元数据。
@@ -68,7 +69,7 @@
   - [x] 落地 Envoy Gateway + `cert-manager` 自签开发根 CA + `admin` 无状态 OIDC 网关保护
   - [x] `identity` 初始管理员密码切换为 K8s `Secret` 声明式注入并消除明文日志
 
-### 阶段二：PCP 控制面公共支撑与控制台启动（进行中）
+### 阶段二：PCP 控制面公共支撑与控制台启动（已完成）
 - **任务 2.1：项目级机器身份与单一控制面网关对齐**（已归档：`12-05-service-account-and-cloud-api-gateway`）
   - [x] 共享认证层新增 `ActorTypeServiceAccount` 与 `TenantClaims`（接纳 `human` + `service_account`，拒绝内部 `service`）
   - [x] `identity` 扩展机器账号凭据管理与 `actor_type="service_account"` 短期 JWT 签发/吊销
@@ -78,14 +79,18 @@
   - [x] 初始化 `app/console/web` 前端工程与网关 `console-oidc-policy`（同源转发 `/v1/*` 消除跨域预检）及全局 `BackendTrafficPolicy`
   - [x] 实现顶栏 `Organization / Project` 上下文切换器、个人/团队组织初始化与项目管理视图
   - [x] 实现项目 IAM 成员授权面板与 `ServiceAccount` 创建、启停及一次性密钥轮换界面
-- **任务 2.3：基于 `einride/aip` 的代码生成资源名统一与 OpenFGA 租户状态排除**
+- **任务 2.3：基于 `einride/aip` 的代码生成资源名统一与 OpenFGA 租户状态排除**（已归档：`12-08-aip-resourcename-and-openfga-state-exclusion`）
   - [x] 将 `protoc-gen-plateau-crud` 中的手写资源名模板解析重构切换至 `go.einride.tech/aip/resourcename`，保持生成契约兼容
   - [x] 扩展 `protoc-gen-plateau-authz` 与 `security/authz/openfga` 路由中间件，基于 `resourcename` 支持从多段 AIP 资源路径按模板提取目标裸 ID
   - [x] 在 `manifests/openfga/resourcemanager.fga` 增加组织 `frozen` 与项目 `deleted` 的 `but not` 排除关系，并在 `resourcemanager` 冻结/解冻、软删/恢复链路同步关系元组
-- **任务 2.4：多集群连接池、`Locations` Mixin 与 Knative 数据面网关底座就绪**
+- **任务 2.4：多集群连接池、`Locations` Mixin 与 Knative 数据面网关底座就绪**（已归档：`12-08-multicluster-locations-and-knative-gateway`）
   - [x] 实现基于 Labeled Cluster Secret + `client-go` Informer 的公共多集群连接池（本地默认 `InClusterConfig`）、租户项目工作负载 Namespace 幂等初始化及对齐 `google.cloud.location` 的共享只读 `Locations` 处理器
   - [x] 在 `deploy/k8s/vendor/` 离线集成 `Knative Serving + net-gateway-api` 对接 Envoy Gateway
   - [x] 在 `deploy/k8s/` 静态配置 `*.run.<domain>`（本地 `*.run.plateau.localhost`）泛域名证书、基于 Namespace Label Selector 跨命名空间放行的数据面网关入口及流式路由超时豁免策略
+- **任务 2.5：平台共享分布式任务队列与零 `Any` 强类型 LRO 底座**（已归档：`12-09-asynq-and-typed-lro`）
+  - [x] 交付基于 `hibiken/asynq`（MIT）与现有 `infra/redis` 的第一层通用任务队列：`infra/asynq` 入队客户端（直接复用原生 `asynq.Option` / `Inspector` 与双模编解码）与 `transport/server/asynq` Kratos `transport.Server`（声明式单任务、周期 Cron 与原生 `asynq.Config` 扩展口）
+  - [x] 交付第二层零 `Any` 强类型 LRO：共享契约 `proto/plateau/lro/v1/{operation,errors}.proto`、`protoc-gen-plateau-crud` 异步返回豁免切换、`infra/lro/ent` `OperationMixin` 及 `infra/lro` `Manager`（PG 持久化真相源 + 15s 幂等补投自愈 + Redis Pub/Sub 驱动的 `Get/List/Cancel/Watch` 共享 `Handler`）
+  - [x] 在 `@horonlee/plateau-utils` 补充前端 `./lro` 终态判定、SSE 进度订阅与错误转换辅助，并同步开发规范
 
 ### 阶段三：PCR — Plateau Cloud Run（`cloudrun`）
 - **任务 3.1：`app/cloudrun` `Service` 核心控制面与实时排障闭环（v1）**
