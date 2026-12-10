@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 36
-- **Last Active**: 2026-12-09
+- **Total Sessions**: 37
+- **Last Active**: 2026-12-10
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1056 | Active |
+| `journal-1.md` | ~1082 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 37 | 2026-12-10 | 交付 CloudRun 容器服务控制面与实时排障 v1 并提炼共享基础设施 | `0322504`, `47f441c`, `fa60e7b`, `24517b1` | `feat/cloudrun-service-control-plane` |
 | 36 | 2026-12-09 | 平台共享分布式任务队列与零 Any 强类型 LRO 底座交付 | `1d1228d9`, `b4fd658f`, `7d617fc8` | `main` |
 | 35 | 2026-12-08 | 多集群连接池、Locations Mixin 与 Knative 数据面网关底座就绪 | `4c6b56c2`, `d8c4ce06`, `9fd4f607` | `main` |
 | 34 | 2026-12-08 | Console Catppuccin 设计语言重构 | `4b3291d`, `8b28973` | `main` |

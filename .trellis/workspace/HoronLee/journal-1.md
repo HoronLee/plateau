@@ -1054,3 +1054,29 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 37: 交付 CloudRun 容器服务控制面与实时排障 v1 并提炼共享基础设施
+<!-- trellis-session: v=2 fp=ebf62cc4ee3d8f22 -->
+
+**Date**: 2026-12-10
+**Task**: 交付 CloudRun 容器服务控制面与实时排障 v1 并提炼共享基础设施
+**Package**: plateau
+**Branch**: `feat/cloudrun-service-control-plane`
+
+### Summary
+
+定义平台原生零 Any 的 plateau.location.v1 与 plateau.cloudrun.v1 契约及 OpenFGA 项目级授权模型；提炼 crud.NewUUIDv7/NewETag 与 infra/k8s.ClientCache 泛型客户端缓存；基于官方 knative.dev/serving 实现 app/cloudrun 四层微服务、受管 K8s Secret 零明文编排、双端流式日志鉴权、最小权限 RBAC、Envoy Gateway 流式超时豁免与规范文档同步。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `0322504` | feat(location,crud,infra): 定义原生 location 契约并提炼 CRUD 标识与 K8s 泛型客户端缓存 |
+| `47f441c` | feat(api,openfga): 新增 plateau.cloudrun.v1 服务契约与项目级授权模型 |
+| `fa60e7b` | feat(cloudrun): 实现容器服务控制面、受管密钥编排与双端实时日志流 |
+| `24517b1` | feat(deploy,docs): 配置 CloudRun 集群清单、网关流式路由与架构规范 |
+
+### Status
+
+[OK] **Completed**
