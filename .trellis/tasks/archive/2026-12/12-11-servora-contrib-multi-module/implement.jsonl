@@ -1,0 +1,16 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层契约与代码复用通用思考指南入口"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "修改 Proto、生成路径与跨仓库调用链路前的跨层检查清单"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "提炼 infra 共享客户端辅助函数与避免重复代码的规范"}
+{"file": ".trellis/spec/servora/framework/index.md", "reason": "Servora 运行时架构、bootstrap、transport、obs、tls 总体规范"}
+{"file": ".trellis/spec/servora/framework/architecture.md", "reason": "Servora 模块职责划分与准入准则"}
+{"file": ".trellis/spec/servora/framework/bootstrap.md", "reason": "NewRuntime 初始化回滚顺序、Scan 语义与 LIFO 关闭契约"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "可选驱动与零 ORM 耦合要求"}
+{"file": ".trellis/spec/servora/cmd/index.md", "reason": "protoc-gen-* 代码生成插件注册与测试要求"}
+{"file": ".trellis/spec/servora/proto/index.md", "reason": "Servora 源 Proto、Buf 配置与生成漂移门禁规范"}
+{"file": ".trellis/spec/servora/proto/generation.md", "reason": "just gen-fresh 引导顺序与 TS/Go 生成目录契约"}
+{"file": ".trellis/spec/servora/web/index.md", "reason": "@servora/proto-utils 构建与 src/gen 生成物约束"}
+{"file": ".trellis/spec/plateau/project/index.md", "reason": "Plateau 平台与母框架协同迭代、GOWORK=off 门禁与目录规范"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "Servora 协同迭代与消费方同步验证规范"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "GOWORK=off、CGO_ENABLED=0、prek 钩子与 CI 门禁要求"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Plateau 微服务 cmd/server、wire、internal/server 与 data 分层装配规范"}
+{"file": ".trellis/tasks/12-11-servora-contrib-multi-module/research/di-neutral-runtime-and-wire-bridge.md", "reason": "去 Wire 后 config/bootstrap 分层设计与 Servora 独立 wire 子模块桥接方案调研"}

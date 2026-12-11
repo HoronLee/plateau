@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核查 Proto、生成物、启动配置与跨仓契约一致性"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "巡检跨模块重复辅助函数与无意义过度防御判空"}
+{"file": ".trellis/spec/servora/framework/bootstrap.md", "reason": "核查 Runtime 初始化失败回滚、LIFO 关闭顺序与 Scan 错误上下文"}
+{"file": ".trellis/spec/servora/proto/generation.md", "reason": "核查 GOWORK=off just gen-check 零差异与 @servora/proto-utils 类型检查"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "核查 Servora 修复与 Plateau 全消费路径闭环验证"}
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "核查 CGO_ENABLED=0 构建门禁、GOWORK=off 独立验证与 prek 钩子"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "核查 Plateau 6 个微服务分层与 Wire 装配合规性"}
+{"file": ".trellis/tasks/12-11-servora-contrib-multi-module/research/di-neutral-runtime-and-wire-bridge.md", "reason": "对照 DI 中立 Runtime 契约与显式 Option Fail-Fast 行为逐项验收"}
