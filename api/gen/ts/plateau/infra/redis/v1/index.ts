@@ -19,10 +19,15 @@ export type Redis = {
 // into nano-seconds precision and the suffix "s" is required.
 type wellKnownDuration = string;
 
+// TLS 定义服务端与客户端共享的传输层证书配置（最低协议版本固定为 TLS 1.2）。
 export type servorasecuritytlsv1_TLS = {
+  // 可选自定义 CA 根证书 PEM 文件路径（服务端开启客户端证书校验，客户端替换信任根）
   caPath?: string;
+  // 证书 PEM 文件路径（服务端必填；客户端启用 mTLS 时与 key_path 成对提供）
   certPath?: string;
+  // 是否启用 TLS 加密传输
   enable?: boolean;
+  // 私钥 PEM 文件路径（服务端必填；客户端启用 mTLS 时与 cert_path 成对提供）
   keyPath?: string;
 };
 
