@@ -132,7 +132,7 @@ spec:
             - name: PGDATABASE
               value: postgres
             - name: POSTGRES_SERVICE_DATABASES
-              value: "openfga,identity,blog,resourcemanager"
+              value: "openfga,identity,blog,resourcemanager,cloudrun"
           volumeMounts:
             - name: provision
               mountPath: /provision

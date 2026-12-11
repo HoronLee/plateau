@@ -48,6 +48,8 @@ just dev-down
 just dev-reset
 ```
 
+建库等初始化配置有变化时，可以先执行 `just dev-reset`，再执行 `just dev` 让初始化 Job 重新运行。`just dev-reset` 会清空本地 PVC 数据。
+
 浏览器直接访问（标准 `:443` 端口，RFC 6761 `*.plateau.localhost` 自动解析至本机）：
 - Identity（Plateau Account Center）：`https://id.plateau.localhost`
 - Admin 管理后台：`https://admin.plateau.localhost`
@@ -62,9 +64,10 @@ just dev-reset
    just k8s::bootstrap
    ```
 2. **配置证书签发器**：参考 `overlays/prod/cluster-issuer.example.yaml` 创建 `ClusterIssuer/letsencrypt-dns01`（或将 `overlays/prod/certificate.yaml` 指向集群现有签发器）。
-3. **注入生产密钥**（切勿提交至 Git）：
+3. **准备 CloudRun 数据库**。先在生产 PostgreSQL 实例上创建 `cloudrun` 数据库，确保服务账号有连接数据库和迁移表结构的权限。部署后，`cloudrun-service` 会在启动时迁移表结构。
+4. **注入生产密钥**（切勿提交至 Git）：
    - 创建 Namespace：`kubectl apply -f deploy/k8s/apps/namespace.yaml`
-   - 参考 `overlays/prod/secret-env.example.yaml` 创建 `Secret/plateau-secrets` 与 `Secret/admin-oidc-client-secret`（确保 `client-secret` 与 `IDENTITY_ADMIN_CLIENT_SECRET` 一致）；
+   - 参考 `overlays/prod/secret-env.example.yaml` 创建 `Secret/plateau-secrets` 与 `Secret/admin-oidc-client-secret`（确保 `client-secret` 与 `IDENTITY_ADMIN_CLIENT_SECRET` 一致）。在 `Secret/plateau-secrets` 中设置 `CLOUDRUN_DATABASE_SOURCE`，指向上一步创建的 `cloudrun` 数据库。
    - 使用 `identity-service` 镜像中的 `/app/bin/keygen` 生成 OIDC 密钥并创建 `Secret/identity-oidc-keys`：
      ```bash
      mkdir -p /tmp/plateau-oidc-keys
@@ -75,7 +78,7 @@ just dev-reset
        --from-file=oidc-crypto.key=/tmp/plateau-oidc-keys/oidc-crypto.key
      rm -rf /tmp/plateau-oidc-keys
      ```
-4. **替换生产域名并应用**：在部署仓库或派生 Overlay 中将 `overlays/prod/` 内的 `example.com` 替换为实际域名与镜像标签，随后执行：
+5. **替换生产域名并应用**：在部署仓库或派生 Overlay 中将 `overlays/prod/` 内的 `example.com` 替换为实际域名与镜像标签，随后执行：
    ```bash
    just k8s::validate
    just k8s::apply prod
