@@ -22,7 +22,8 @@ import (
 	security "github.com/HoronLee/plateau/security"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	platmcp "github.com/HoronLee/plateau/transport/server/mcp"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	"github.com/go-jose/go-jose/v4"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/middleware"
@@ -163,14 +164,14 @@ func TestServerWithAppAndJWTAuthnOptions(t *testing.T) {
 
 	// Audience drift between app.external_url and jwt_authn.audience fails fast.
 	if _, driftErr := platmcp.NewServer(
-		platmcp.WithApp(&corepb.App{Name: "demo.service", Version: "1.2.3", ExternalUrl: "http://127.0.0.1:19999"}),
+		platmcp.WithApp(&bootstrapv1.App{Name: "demo.service", Version: "1.2.3", ExternalUrl: "http://127.0.0.1:19999"}),
 		platmcp.WithJWTAuthn(jwtCfg, jwtAuthn),
 	); driftErr == nil {
 		t.Fatal("expected audience mismatch error")
 	}
 
 	srv, err := platmcp.NewServer(
-		platmcp.WithApp(&corepb.App{Name: "demo.service", Version: "1.2.3", ExternalUrl: httpSrv.URL}),
+		platmcp.WithApp(&bootstrapv1.App{Name: "demo.service", Version: "1.2.3", ExternalUrl: httpSrv.URL}),
 		platmcp.WithJWTAuthn(jwtCfg, jwtAuthn),
 	)
 	if err != nil {
@@ -280,7 +281,7 @@ func TestServerToolsListFilteringAndProtoToolExecution(t *testing.T) {
 			Name:    "plateau-demo",
 			Version: "0.1.0",
 		}),
-		platmcp.WithObservability(&corepb.Observability{}, nil, slog.New(slog.NewTextHandler(io.Discard, nil))),
+		platmcp.WithObservability(&obsv1.Observability{}, nil, slog.New(slog.NewTextHandler(io.Discard, nil))),
 		platmcp.WithoutRateLimit(),
 		platmcp.WithResourceMetadata(&oauthex.ProtectedResourceMetadata{
 			Resource:             httpSrv.URL + "/mcp",

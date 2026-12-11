@@ -13,7 +13,7 @@ import (
 	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
 	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
-	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/errors/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"

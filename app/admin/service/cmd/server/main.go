@@ -14,9 +14,11 @@ import (
 	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/admin/service/internal/data"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
-	"github.com/Servora-Kit/servora/core/bootstrap"
+	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	"github.com/Servora-Kit/servora/bootstrap"
+	k8sreg "github.com/Servora-Kit/servora/registry/k8s"
 	"github.com/go-kratos/kratos/v3"
-	"github.com/go-kratos/kratos/v3/registry"
 	"github.com/go-kratos/kratos/v3/transport/http"
 
 	_ "go.uber.org/automaxprocs"
@@ -32,10 +34,9 @@ func init() {
 	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs")
 }
 
-func newApp(rt *bootstrap.Runtime, reg registry.Registrar, hs *http.Server, initializer *startup.Initializer, _ *data.Data) *kratos.App {
+func newApp(rt *bootstrap.Runtime, hs *http.Server, initializer *startup.Initializer, _ *data.Data) *kratos.App {
 	return rt.NewApp(
 		kratos.Server(hs),
-		kratos.Registrar(reg),
 		kratos.BeforeStart(initializer.Initialize),
 	)
 }
@@ -48,21 +49,28 @@ func main() {
 }
 
 func run() error {
-	rt, err := bootstrap.NewRuntime(flagconf, bootstrap.Name(Name), bootstrap.Version(Version))
+	rt, err := bootstrap.NewRuntime(
+		flagconf,
+		bootstrap.Name(Name),
+		bootstrap.Version(Version),
+		bootstrap.WithRegistry(k8sreg.Driver()),
+	)
 	if err != nil {
 		return err
 	}
+	serverCfg := &serverv1.Server{}
+	clientCfg := &clientv1.Client{}
 	adminCfg := &adminconf.Admin{}
 	oidcClientCfg := &oidcpb.OIDCClient{}
 	openFGACfg := &openfgapb.OpenFGA{}
 	kafkaCfg := &kafkapb.Kafka{}
 	auditCfg := &auditpb.AuditEmitter{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
-	if err := bootstrap.Scan(rt, adminCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan Admin configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, adminCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg, jwtAuthnCfg)
+		return wireApp(rt, serverCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg, jwtAuthnCfg)
 	})
 }

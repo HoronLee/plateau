@@ -9,6 +9,7 @@ import (
 	"runtime"
 	"sort"
 	"strings"
+	"sync"
 	"testing"
 
 	"google.golang.org/protobuf/compiler/protogen"
@@ -76,6 +77,34 @@ func AssertGeneratedGoTests(t testing.TB, source, packageName, testSource string
 	assertGeneratedGo(t, source, packageName, testSource)
 }
 
+var workspaceReplaces = sync.OnceValue(func() string {
+	_, helperFile, _, ok := runtime.Caller(0)
+	if !ok {
+		return ""
+	}
+	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(helperFile), "..", "..", ".."))
+	cmd := exec.Command(
+		"go", "list", "-m",
+		"-f", `{{if and .Main (ne .Path "github.com/HoronLee/plateau")}}replace {{.Path}} => {{.Dir}}{{end}}`,
+		"all",
+	)
+	cmd.Dir = repoRoot
+	out, err := cmd.Output()
+	if err != nil {
+		return ""
+	}
+	var lines []string
+	for _, line := range strings.Split(string(out), "\n") {
+		if trimmed := strings.TrimSpace(line); trimmed != "" {
+			lines = append(lines, trimmed)
+		}
+	}
+	if len(lines) == 0 {
+		return ""
+	}
+	return strings.Join(lines, "\n") + "\n"
+})
+
 func assertGeneratedGo(t testing.TB, source, packageName, testSource string) {
 	t.Helper()
 	dir := t.TempDir()
@@ -84,7 +113,7 @@ func assertGeneratedGo(t testing.TB, source, packageName, testSource string) {
 		t.Fatal("resolve plugintest helper path")
 	}
 	repoRoot := filepath.Clean(filepath.Join(filepath.Dir(helperFile), "..", "..", ".."))
-	goMod := "module sandbox\n\ngo 1.27.1\n\nrequire github.com/HoronLee/plateau v0.0.0\n\nreplace github.com/HoronLee/plateau => " + repoRoot + "\n"
+	goMod := "module sandbox\n\ngo 1.27.1\n\nrequire github.com/HoronLee/plateau v0.0.0\n\nreplace github.com/HoronLee/plateau => " + repoRoot + "\n" + workspaceReplaces()
 	if err := os.WriteFile(filepath.Join(dir, "go.mod"), []byte(goMod), 0o644); err != nil {
 		t.Fatalf("write go.mod: %v", err)
 	}

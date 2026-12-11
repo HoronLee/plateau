@@ -4,8 +4,8 @@
 package s3pb
 
 import (
-	conf "github.com/Servora-Kit/servora/api/gen/go/servora/conf/v1"
-	redactv3 "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
+	conf "github.com/Servora-Kit/servora/api/go/servora/conf/v1"
+	redactv3 "github.com/Servora-Kit/servora/api/go/servora/redact/v3"
 	proto "google.golang.org/protobuf/proto"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 )

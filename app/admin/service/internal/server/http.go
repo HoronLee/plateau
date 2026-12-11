@@ -15,7 +15,8 @@ import (
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	platmcp "github.com/HoronLee/plateau/transport/server/mcp"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/Servora-Kit/servora/transport/server/http/health"
@@ -48,8 +49,8 @@ func NewHTTPJWTAuthenticator(jwtCfg *jwtconfpb.JwtAuthnConfig, oidcCfg *oidcpb.O
 
 // NewHTTPServer creates the stateless Admin HTTP server authenticated by HumanClaims Bearer JWTs.
 func NewHTTPServer(
-	c *corepb.Server,
-	obs *corepb.Observability,
+	c *serverv1.Server,
+	obs *obsv1.Observability,
 	m *metrics.Metrics,
 	httpJWTAuthn *HTTPJWTAuthenticator,
 	auditor audit.Auditor,

@@ -10,8 +10,13 @@ import (
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/bootstrap/config"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
+	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	svrconfig "github.com/Servora-Kit/servora/config"
 )
 
 func TestConfigScan(t *testing.T) {
@@ -47,53 +52,62 @@ func TestConfigScan(t *testing.T) {
 		t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
 		t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
 
-		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		loaded, err := svrconfig.Load("../../configs")
 		if err != nil {
-			t.Fatalf("config.LoadBootstrap error = %v", err)
+			t.Fatalf("config.Load error = %v", err)
 		}
 		t.Cleanup(func() { _ = loaded.Close() })
 
-		if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20030" {
-			t.Fatalf("http listen addr = %q, want 0.0.0.0:20030", got)
-		}
-		if got := bc.GetServer().GetHttp().GetApiDocs().GetBasePath(); got != "/docs/resourcemanager" {
-			t.Fatalf("http api_docs.base_path = %q, want /docs/resourcemanager", got)
-		}
-		if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20031" {
-			t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20031", got)
-		}
-		if got := bc.GetApp().GetName(); got != "resourcemanager.service" {
-			t.Fatalf("app.name = %q, want resourcemanager.service", got)
-		}
-		if got := bc.GetApp().GetExternalUrl(); got != "https://api.plateau.localhost" {
-			t.Fatalf("app.external_url = %q, want https://api.plateau.localhost", got)
-		}
-		if got := bc.GetData().GetDatabase().GetDriver(); got != "postgresql" {
-			t.Fatalf("database.driver = %q, want postgresql", got)
-		}
-		if got := bc.GetData().GetDatabase().GetSource(); got != "postgres://postgres:postgres@postgres:5432/resourcemanager?sslmode=disable" {
-			t.Fatalf("database.source = %q", got)
-		}
-		services := bc.GetData().GetClient().GetServices()
-		if len(services) != 1 || services[0].GetName() != "identity.service" ||
-			len(services[0].GetEndpoints()) != 1 ||
-			services[0].GetEndpoints()[0].GetEndpoint() != "discovery:///identity.service" {
-			t.Fatalf("unexpected data.client.services: %+v", services)
-		}
-		if got := bc.GetObs().GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
-			t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
-		}
-		if !bc.GetRegistry().GetKubernetes().GetEnable() || bc.GetRegistry().GetConsul() != nil {
-			t.Fatalf("unexpected registry config: %+v", bc.GetRegistry())
-		}
-
+		appCfg := new(bootstrapv1.App)
+		obsCfg := new(obsv1.Observability)
+		serverCfg := new(serverv1.Server)
+		dbCfg := new(dbv1.Database)
+		clientCfg := new(clientv1.Client)
+		k8sRegCfg := new(k8sregv1.Registry)
 		jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
 		oidcClientCfg := new(oidcpb.OIDCClient)
 		openFGACfg := new(openfgapb.OpenFGA)
 		kafkaCfg := new(kafkapb.Kafka)
 		auditCfg := new(auditpb.AuditEmitter)
-		if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, jwtAuthnCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
-			t.Fatalf("bootstrap.Scan error = %v", err)
+		if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, clientCfg, jwtAuthnCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
+			t.Fatalf("config.Scan error = %v", err)
+		}
+		if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
+			t.Fatalf("scan registry.k8s error = %v", err)
+		}
+
+		if got := serverCfg.GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20030" {
+			t.Fatalf("http listen addr = %q, want 0.0.0.0:20030", got)
+		}
+		if got := serverCfg.GetHttp().GetApiDocs().GetBasePath(); got != "/docs/resourcemanager" {
+			t.Fatalf("http api_docs.base_path = %q, want /docs/resourcemanager", got)
+		}
+		if got := serverCfg.GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20031" {
+			t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20031", got)
+		}
+		if got := appCfg.GetName(); got != "resourcemanager.service" {
+			t.Fatalf("app.name = %q, want resourcemanager.service", got)
+		}
+		if got := appCfg.GetExternalUrl(); got != "https://api.plateau.localhost" {
+			t.Fatalf("app.external_url = %q, want https://api.plateau.localhost", got)
+		}
+		if got := dbCfg.GetDriver(); got != "postgresql" {
+			t.Fatalf("database.driver = %q, want postgresql", got)
+		}
+		if got := dbCfg.GetSource(); got != "postgres://postgres:postgres@postgres:5432/resourcemanager?sslmode=disable" {
+			t.Fatalf("database.source = %q", got)
+		}
+		services := clientCfg.GetServices()
+		if len(services) != 1 || services[0].GetName() != "identity.service" ||
+			len(services[0].GetEndpoints()) != 1 ||
+			services[0].GetEndpoints()[0].GetEndpoint() != "discovery:///identity.service" {
+			t.Fatalf("unexpected client.services: %+v", services)
+		}
+		if got := obsCfg.GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
+			t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
+		}
+		if !k8sRegCfg.GetEnable() {
+			t.Fatalf("unexpected registry.k8s config: %+v", k8sRegCfg)
 		}
 
 		if jwtAuthnCfg.GetIssuer() != "https://id.plateau.localhost" ||
@@ -126,15 +140,15 @@ func TestConfigScan(t *testing.T) {
 	})
 
 	t.Run("store_name_discovery_without_store_id", func(t *testing.T) {
-		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		loaded, err := svrconfig.Load("../../configs")
 		if err != nil {
-			t.Fatalf("config.LoadBootstrap error = %v", err)
+			t.Fatalf("config.Load error = %v", err)
 		}
 		t.Cleanup(func() { _ = loaded.Close() })
 
 		openFGACfg := new(openfgapb.OpenFGA)
-		if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, openFGACfg); err != nil {
-			t.Fatalf("bootstrap.Scan error = %v", err)
+		if err := svrconfig.Scan(loaded, openFGACfg); err != nil {
+			t.Fatalf("config.Scan error = %v", err)
 		}
 		if openFGACfg.GetStoreId() != "" || openFGACfg.GetModelId() != "" || openFGACfg.GetStoreName() != "plateau" {
 			t.Fatalf("expected empty store/model IDs with store_name=plateau, got %+v", openFGACfg)

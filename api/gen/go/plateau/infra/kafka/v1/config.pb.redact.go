@@ -5,9 +5,9 @@ package kafkapb
 
 import (
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	conf "github.com/Servora-Kit/servora/api/gen/go/servora/conf/v1"
-	redactv3 "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
-	tlspb "github.com/Servora-Kit/servora/api/gen/go/servora/security/tls/v1"
+	conf "github.com/Servora-Kit/servora/api/go/servora/conf/v1"
+	redactv3 "github.com/Servora-Kit/servora/api/go/servora/redact/v3"
+	tlspb "github.com/Servora-Kit/servora/api/go/servora/security/tls/v1"
 	proto "google.golang.org/protobuf/proto"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"
 )

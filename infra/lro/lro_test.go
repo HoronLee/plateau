@@ -25,7 +25,7 @@ import (
 	"github.com/HoronLee/plateau/infra/lro"
 	lroent "github.com/HoronLee/plateau/infra/lro/ent"
 	asynqserver "github.com/HoronLee/plateau/transport/server/asynq"
-	corev1 "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/alicebob/miniredis/v2"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
@@ -778,8 +778,8 @@ func TestLROWatchOperationHTTPSSEClientDisconnect(t *testing.T) {
 
 	watchExited := make(chan error, 1)
 	hs, err := svrhttp.NewServer(
-		svrhttp.WithConfig(&corev1.Server_HTTP{
-			Listen: &corev1.Server_Listen{Addr: proto.String("127.0.0.1:0")},
+		svrhttp.WithConfig(&serverv1.Server_HTTP{
+			Listen: &serverv1.Server_Listen{Addr: proto.String("127.0.0.1:0")},
 		}),
 		svrhttp.WithServices(func(s *khttp.Server) {
 			s.Route("/").GET("/v1/operations/watch", func(kctx khttp.Context) error {

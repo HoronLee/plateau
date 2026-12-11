@@ -17,13 +17,18 @@ import (
 	"github.com/HoronLee/plateau/app/blog/service/internal/data"
 	"github.com/HoronLee/plateau/app/blog/service/internal/server"
 	"github.com/HoronLee/plateau/app/blog/service/internal/service"
-	"github.com/Servora-Kit/servora/core/bootstrap"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	"github.com/Servora-Kit/servora/bootstrap"
+	svrwire "github.com/Servora-Kit/servora/wire"
 	"github.com/go-kratos/kratos/v3"
 	"github.com/google/wire"
 )
 
 func wireApp(
 	*bootstrap.Runtime,
+	*serverv1.Server,
+	*dbv1.Database,
 	*blogconf.Blog,
 	*oidcpb.OIDCClient,
 	*openfgapb.OpenFGA,
@@ -35,7 +40,7 @@ func wireApp(
 	*s3pb.S3,
 ) (*kratos.App, func(), error) {
 	panic(wire.Build(
-		bootstrap.ProviderSet,
+		svrwire.ProviderSet,
 		data.ProviderSet,
 		biz.ProviderSet,
 		service.ProviderSet,

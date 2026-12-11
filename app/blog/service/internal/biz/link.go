@@ -7,7 +7,7 @@ import (
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
 	corecrud "github.com/HoronLee/plateau/crud"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 )
 
 // LinkRepo persists structured friend link groups and cards.
@@ -37,7 +37,7 @@ type LinkUsecase struct {
 
 // NewLinkUsecase constructs LinkUsecase.
 func NewLinkUsecase(
-	appCfg *corepb.App,
+	appCfg *bootstrapv1.App,
 	siteRepo SiteRepo,
 	repo LinkRepo,
 ) (*LinkUsecase, error) {

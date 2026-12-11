@@ -43,7 +43,8 @@ import (
 	"github.com/HoronLee/plateau/security/audit"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/google/uuid"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	fgaclient "github.com/openfga/go-sdk/client"
@@ -508,37 +509,35 @@ func buildAdminInstance(
 	}
 	adminOrigin := "http://" + srv.Listener.Addr().String()
 
-	dialCfg := &corepb.Data{
-		Client: &corepb.Data_Client{
-			Services: []*corepb.Data_Client_Service{
-				{
-					Name: "identity.service",
-					Endpoints: []*corepb.Data_Client_Endpoint{
-						{
-							Protocol: "grpc",
-							Endpoint: identityGRPCAddr,
-							Timeout:  durationpb.New(5 * time.Second),
-						},
+	dialCfg := &clientv1.Client{
+		Services: []*clientv1.Client_Service{
+			{
+				Name: "identity.service",
+				Endpoints: []*clientv1.Client_Endpoint{
+					{
+						Protocol: "grpc",
+						Endpoint: identityGRPCAddr,
+						Timeout:  durationpb.New(5 * time.Second),
 					},
 				},
-				{
-					Name: "audit.service",
-					Endpoints: []*corepb.Data_Client_Endpoint{
-						{
-							Protocol: "grpc",
-							Endpoint: "127.0.0.1:1",
-							Timeout:  durationpb.New(5 * time.Second),
-						},
+			},
+			{
+				Name: "audit.service",
+				Endpoints: []*clientv1.Client_Endpoint{
+					{
+						Protocol: "grpc",
+						Endpoint: "127.0.0.1:1",
+						Timeout:  durationpb.New(5 * time.Second),
 					},
 				},
-				{
-					Name: "resourcemanager.service",
-					Endpoints: []*corepb.Data_Client_Endpoint{
-						{
-							Protocol: "grpc",
-							Endpoint: "127.0.0.1:1",
-							Timeout:  durationpb.New(5 * time.Second),
-						},
+			},
+			{
+				Name: "resourcemanager.service",
+				Endpoints: []*clientv1.Client_Endpoint{
+					{
+						Protocol: "grpc",
+						Endpoint: "127.0.0.1:1",
+						Timeout:  durationpb.New(5 * time.Second),
 					},
 				},
 			},
@@ -662,7 +661,7 @@ func buildAdminInstance(
 	mcpSrv := mustNewTestMCPServer(t, identityOrigin, adminOrigin, nil, auditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, tenantSvc, logger)
 
 	httpServer, err := NewHTTPServer(
-		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
+		&serverv1.Server{Http: &serverv1.Server_HTTP{Listen: &serverv1.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
 		nil,
 		nil,
 		httpJWTAuthn,

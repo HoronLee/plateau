@@ -4,13 +4,11 @@ package server
 import (
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	"github.com/Servora-Kit/servora/core/registry"
 	"github.com/google/wire"
 )
 
 // ProviderSet provides audit server-layer dependencies.
 var ProviderSet = wire.NewSet(
-	registry.NewRegistrar,
 	jwt.NewDefault,
 	openfga.NewDefault,
 	NewGRPCServer,

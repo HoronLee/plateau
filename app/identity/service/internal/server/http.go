@@ -16,7 +16,9 @@ import (
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/HoronLee/plateau/security/cap"
 	httpsession "github.com/HoronLee/plateau/security/session"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/Servora-Kit/servora/transport/server/http/health"
@@ -25,7 +27,7 @@ import (
 )
 
 // NewHTTPServer creates the Identity HTTP server.
-func NewHTTPServer(c *corepb.Server, obs *corepb.Observability, app *corepb.App, m *metrics.Metrics, captcha *cap.Cap, oidcProvider *oidc.Provider, idpHandler *idp.Handler, manager *scs.SessionManager, sessionAuthn *identityauthn.SessionAuthenticator, auditor audit.Auditor, authorizer *openfga.Authorizer, authn *service.AuthnService, sessions *service.SessionService, account *service.AccountService, l *slog.Logger) (*khttp.Server, error) {
+func NewHTTPServer(c *serverv1.Server, obs *obsv1.Observability, app *bootstrapv1.App, m *metrics.Metrics, captcha *cap.Cap, oidcProvider *oidc.Provider, idpHandler *idp.Handler, manager *scs.SessionManager, sessionAuthn *identityauthn.SessionAuthenticator, auditor audit.Auditor, authorizer *openfga.Authorizer, authn *service.AuthnService, sessions *service.SessionService, account *service.AccountService, l *slog.Logger) (*khttp.Server, error) {
 	browserFilter, err := httpsession.NewFilter(manager, httpsession.FilterConfig{
 		PublicOrigin:     app.GetExternalUrl(),
 		JSONPrefixes:     []string{"/v1/identity/"},

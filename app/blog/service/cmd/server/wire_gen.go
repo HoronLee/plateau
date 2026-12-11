@@ -28,8 +28,9 @@ import (
 	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
 	"github.com/HoronLee/plateau/security/authn/session"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/registry"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	"github.com/Servora-Kit/servora/bootstrap"
 	"github.com/go-kratos/kratos/v3"
 )
 
@@ -39,20 +40,15 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, redispbRedis *redispb.Redis, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
-	corev1Bootstrap := runtime.Bootstrap
-	corev1Registry := corev1Bootstrap.Registry
-	registrar := registry.NewRegistrar(corev1Registry)
-	corev1Server := corev1Bootstrap.Server
-	observability := corev1Bootstrap.Obs
-	app := corev1Bootstrap.App
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, blog *conf.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, redispbRedis *redispb.Redis, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
+	observability := runtime.Obs
+	app := runtime.App
 	metrics := runtime.Metrics
-	corev1Data := corev1Bootstrap.Data
-	db, cleanup, err := data.NewSQLDB(corev1Data)
+	db, cleanup, err := data.NewSQLDB(database)
 	if err != nil {
 		return nil, nil, err
 	}
-	driver, err := data.NewEntDriver(corev1Data, db)
+	driver, err := data.NewEntDriver(database, db)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
@@ -486,7 +482,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, commentService, logger)
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, commentService, logger)
 	if err != nil {
 		cleanup7()
 		cleanup6()
@@ -497,7 +493,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metrics, v, auditor, authorizer, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, commentService, logger)
+	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, v, auditor, authorizer, profileService, siteService, categoryService, tagService, postService, attachmentService, pageService, linkService, commentService, logger)
 	if err != nil {
 		cleanup7()
 		cleanup6()
@@ -508,7 +504,7 @@ func wireApp(runtime *bootstrap.Runtime, blog *conf.Blog, oidcClient *oidcv1.OID
 		cleanup()
 		return nil, nil, err
 	}
-	kratosApp := newApp(runtime, registrar, httpServer, grpcServer, dataData)
+	kratosApp := newApp(runtime, httpServer, grpcServer, dataData)
 	return kratosApp, func() {
 		cleanup7()
 		cleanup6()

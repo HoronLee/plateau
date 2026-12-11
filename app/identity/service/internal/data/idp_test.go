@@ -13,7 +13,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/federatedidentity"
 	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security/password"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -22,7 +22,7 @@ func TestIdentityProviderRepositoryCRUDFilteringAndCascade(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
 	d := newTestData(t, client)
-	app := &corepb.App{ExternalUrl: "https://id.plateau.local"}
+	app := &bootstrapv1.App{ExternalUrl: "https://id.plateau.local"}
 
 	idpRepo, err := NewIdentityProviderRepository(d, app)
 	if err != nil {
@@ -245,7 +245,7 @@ func TestFederatedJITAutoLinkPersonalCenterAndPasswordlessLifecycle(t *testing.T
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
 	d := newTestData(t, client)
-	app := &corepb.App{ExternalUrl: "https://id.plateau.local"}
+	app := &bootstrapv1.App{ExternalUrl: "https://id.plateau.local"}
 
 	idpRepo, err := NewIdentityProviderRepository(d, app)
 	if err != nil {

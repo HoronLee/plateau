@@ -7,7 +7,7 @@
 package lrov1
 
 import (
-	_ "github.com/Servora-Kit/servora/api/gen/go/servora/errors/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/errors/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"

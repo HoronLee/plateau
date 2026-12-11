@@ -36,7 +36,8 @@ import (
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	securityjwt "github.com/HoronLee/plateau/security/jwt"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	_ "github.com/mattn/go-sqlite3"
@@ -403,7 +404,7 @@ users:
 	revSvc, err := service.NewRevisionService(revUC, jwtAuthn, authorizer)
 	require.NoError(t, err)
 
-	srvCfg := &corepb.Server{}
+	srvCfg := &serverv1.Server{}
 	require.NoError(t, protojson.Unmarshal([]byte(`{
 		"http": {
 			"apiDocs": {"enable": true, "basePath": "/docs/cloudrun"},
@@ -414,9 +415,9 @@ users:
 		}
 	}`), srvCfg))
 
-	hs, err := server.NewHTTPServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, audit.Noop(), authorizer, locSvc, svcSvc, revSvc, logger)
+	hs, err := server.NewHTTPServer(srvCfg, &obsv1.Observability{}, nil, jwtAuthn, audit.Noop(), authorizer, locSvc, svcSvc, revSvc, logger)
 	require.NoError(t, err)
-	gs, err := server.NewGRPCServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, audit.Noop(), authorizer, locSvc, svcSvc, revSvc, logger)
+	gs, err := server.NewGRPCServer(srvCfg, &obsv1.Observability{}, nil, jwtAuthn, audit.Noop(), authorizer, locSvc, svcSvc, revSvc, logger)
 	require.NoError(t, err)
 
 	httpEndpoint, err := hs.Endpoint()

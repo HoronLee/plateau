@@ -6,7 +6,7 @@ import (
 	"time"
 
 	redispb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
-	tlspb "github.com/Servora-Kit/servora/api/gen/go/servora/security/tls/v1"
+	tlspb "github.com/Servora-Kit/servora/api/go/servora/security/tls/v1"
 	"github.com/alicebob/miniredis/v2"
 	"google.golang.org/protobuf/types/known/durationpb"
 )

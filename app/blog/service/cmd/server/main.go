@@ -16,9 +16,11 @@ import (
 	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	blogconf "github.com/HoronLee/plateau/app/blog/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data"
-	"github.com/Servora-Kit/servora/core/bootstrap"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	"github.com/Servora-Kit/servora/bootstrap"
+	k8sreg "github.com/Servora-Kit/servora/registry/k8s"
 	"github.com/go-kratos/kratos/v3"
-	"github.com/go-kratos/kratos/v3/registry"
 	"github.com/go-kratos/kratos/v3/transport/grpc"
 	"github.com/go-kratos/kratos/v3/transport/http"
 
@@ -35,10 +37,9 @@ func init() {
 	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs")
 }
 
-func newApp(rt *bootstrap.Runtime, reg registry.Registrar, hs *http.Server, gs *grpc.Server, _ *data.Data) *kratos.App {
+func newApp(rt *bootstrap.Runtime, hs *http.Server, gs *grpc.Server, _ *data.Data) *kratos.App {
 	return rt.NewApp(
 		kratos.Server(hs, gs),
-		kratos.Registrar(reg),
 	)
 }
 
@@ -50,10 +51,17 @@ func main() {
 }
 
 func run() error {
-	rt, err := bootstrap.NewRuntime(flagconf, bootstrap.Name(Name), bootstrap.Version(Version))
+	rt, err := bootstrap.NewRuntime(
+		flagconf,
+		bootstrap.Name(Name),
+		bootstrap.Version(Version),
+		bootstrap.WithRegistry(k8sreg.Driver()),
+	)
 	if err != nil {
 		return err
 	}
+	serverCfg := &serverv1.Server{}
+	dbCfg := &dbv1.Database{}
 	blogCfg := &blogconf.Blog{}
 	oidcClientCfg := &oidcpb.OIDCClient{}
 	openFGACfg := &openfgapb.OpenFGA{}
@@ -63,11 +71,11 @@ func run() error {
 	meiliCfg := &meilisearchpb.Meilisearch{}
 	redisCfg := &redispb.Redis{}
 	s3Cfg := &s3pb.S3{}
-	if err := bootstrap.Scan(rt, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg); err != nil {
 		return errors.Join(fmt.Errorf("scan Blog configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg)
+		return wireApp(rt, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg)
 	})
 }

@@ -12,7 +12,7 @@ import (
 
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	httphelper "github.com/zitadel/oidc/v3/pkg/http"
 	"golang.org/x/oauth2"
 )
@@ -50,7 +50,7 @@ type HandshakeManager struct {
 func NewHandshakeManager(
 	config *identityconf.Identity,
 	oidcConfig *identityconf.OIDC,
-	app *corepb.App,
+	app *bootstrapv1.App,
 ) (*HandshakeManager, error) {
 	if config == nil || oidcConfig == nil {
 		return nil, fmt.Errorf("idp handshake: config is nil")

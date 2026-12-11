@@ -21,7 +21,9 @@ import (
 	"github.com/HoronLee/plateau/security/audit"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-jose/go-jose/v4"
 	jwtlib "github.com/golang-jwt/jwt/v5"
@@ -141,8 +143,8 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 	}
 
 	gs, err := NewGRPCServer(
-		&corepb.Server{Grpc: &corepb.Server_GRPC{Listen: &corepb.Server_Listen{Addr: new("127.0.0.1:0")}}},
-		&corepb.Observability{},
+		&serverv1.Server{Grpc: &serverv1.Server_GRPC{Listen: &serverv1.Server_Listen{Addr: new("127.0.0.1:0")}}},
+		&obsv1.Observability{},
 		nil,
 		jwtAuthn,
 		authorizer,
@@ -269,19 +271,19 @@ func TestGRPCServerServiceJWTAndOpenFGAAuthorization(t *testing.T) {
 
 func TestHTTPServerExposesOnlyInternalOpsRoutes(t *testing.T) {
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	mtc, cleanupMtc, err := metrics.New(&corepb.Observability{
-		Metrics: &corepb.Metrics{
-			Prometheus: &corepb.Metrics_Prometheus{Enable: true},
+	mtc, cleanupMtc, err := metrics.New(&obsv1.Observability{
+		Metrics: &obsv1.Metrics{
+			Prometheus: &obsv1.Metrics_Prometheus{Enable: true},
 		},
-	}, &corepb.App{Name: "audit.service"})
+	}, &bootstrapv1.App{Name: "audit.service"})
 	if err != nil {
 		t.Fatalf("metrics.New: %v", err)
 	}
 	t.Cleanup(func() { _ = cleanupMtc(context.Background()) })
 
 	hs, err := NewHTTPServer(
-		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Addr: new("127.0.0.1:0")}}},
-		&corepb.Observability{},
+		&serverv1.Server{Http: &serverv1.Server_HTTP{Listen: &serverv1.Server_Listen{Addr: new("127.0.0.1:0")}}},
+		&obsv1.Observability{},
 		mtc,
 		logger,
 	)

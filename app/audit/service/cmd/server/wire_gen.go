@@ -19,8 +19,8 @@ import (
 	"github.com/HoronLee/plateau/infra/openfga"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/registry"
+	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	"github.com/Servora-Kit/servora/bootstrap"
 	"github.com/go-kratos/kratos/v3"
 )
 
@@ -30,12 +30,8 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, audit *conf.Audit, clickHouse *clickhousepb.ClickHouse, kafka *kafkapb.Kafka, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA) (*kratos.App, func(), error) {
-	corev1Bootstrap := runtime.Bootstrap
-	corev1Registry := corev1Bootstrap.Registry
-	registrar := registry.NewRegistrar(corev1Registry)
-	corev1Server := corev1Bootstrap.Server
-	observability := corev1Bootstrap.Obs
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, audit *conf.Audit, clickHouse *clickhousepb.ClickHouse, kafka *kafkapb.Kafka, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA) (*kratos.App, func(), error) {
+	observability := runtime.Obs
 	metrics := runtime.Metrics
 	authenticator, cleanup, err := jwt.NewDefault(jwtAuthnConfig)
 	if err != nil {
@@ -81,13 +77,13 @@ func wireApp(runtime *bootstrap.Runtime, audit *conf.Audit, clickHouse *clickhou
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metrics, authenticator, authorizer, eventService, logger)
+	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, authorizer, eventService, logger)
 	if err != nil {
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, metrics, logger)
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, logger)
 	if err != nil {
 		cleanup2()
 		cleanup()
@@ -99,7 +95,7 @@ func wireApp(runtime *bootstrap.Runtime, audit *conf.Audit, clickHouse *clickhou
 		cleanup()
 		return nil, nil, err
 	}
-	app := newApp(runtime, registrar, grpcServer, httpServer, kafkaServer, dataData)
+	app := newApp(runtime, grpcServer, httpServer, kafkaServer, dataData)
 	return app, func() {
 		cleanup2()
 		cleanup()

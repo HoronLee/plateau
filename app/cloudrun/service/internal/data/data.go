@@ -21,7 +21,7 @@ import (
 	infrakafka "github.com/HoronLee/plateau/infra/kafka"
 	"github.com/HoronLee/plateau/infra/location"
 	fgapkg "github.com/HoronLee/plateau/infra/openfga"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
 	"k8s.io/client-go/kubernetes"
@@ -77,7 +77,7 @@ func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun) (*Data
 }
 
 // NewEntDriver constructs an Ent SQL driver owning its connection pool via Plateau's shared helper.
-func NewEntDriver(config *corepb.Data) (dialect.Driver, error) {
+func NewEntDriver(config *dbv1.Database) (dialect.Driver, error) {
 	return entdriver.NewDriver(config)
 }
 

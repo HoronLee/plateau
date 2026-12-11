@@ -11,17 +11,17 @@ server:
       addr: "0.0.0.0:20031"
       timeout: 30s
 
-data:
-  database:
-    driver: postgresql
-    source: "${RESOURCEMANAGER_DATABASE_SOURCE:postgres://postgres:postgres@postgres:5432/resourcemanager?sslmode=disable}"
-  client:
-    services:
-      - name: identity.service
-        endpoints:
-          - protocol: grpc
-            endpoint: "${IDENTITY_GRPC_ENDPOINT:discovery:///identity.service}"
-            timeout: 5s
+database:
+  driver: postgresql
+  source: "${RESOURCEMANAGER_DATABASE_SOURCE:postgres://postgres:postgres@postgres:5432/resourcemanager?sslmode=disable}"
+
+client:
+  services:
+    - name: identity.service
+      endpoints:
+        - protocol: grpc
+          endpoint: "${IDENTITY_GRPC_ENDPOINT:discovery:///identity.service}"
+          timeout: 5s
 
 app:
   name: resourcemanager.service
@@ -49,5 +49,5 @@ obs:
       export_interval: 15s
 
 registry:
-  kubernetes:
+  k8s:
     enable: true

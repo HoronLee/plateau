@@ -11,8 +11,10 @@ import (
 	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/bootstrap/config"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	svrconfig "github.com/Servora-Kit/servora/config"
 )
 
 func TestConfigScan(t *testing.T) {
@@ -45,39 +47,47 @@ func TestConfigScan(t *testing.T) {
 	t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
 	t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
 
-	bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+	loaded, err := svrconfig.Load("../../configs")
 	if err != nil {
-		t.Fatalf("LoadBootstrap error = %v", err)
+		t.Fatalf("config.Load error = %v", err)
 	}
 	t.Cleanup(func() { _ = loaded.Close() })
 
-	if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20010" {
-		t.Fatalf("http listen addr = %q, want 0.0.0.0:20010", got)
-	}
-	if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20011" {
-		t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20011", got)
-	}
-	if !bc.GetRegistry().GetKubernetes().GetEnable() || bc.GetRegistry().GetConsul() != nil {
-		t.Fatalf("unexpected registry config: %+v", bc.GetRegistry())
-	}
-	if got := bc.GetObs().GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
-		t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
-	}
-
+	serverCfg := new(serverv1.Server)
+	obsCfg := new(obsv1.Observability)
+	k8sRegCfg := new(k8sregv1.Registry)
 	auditCfg := new(auditconf.Audit)
 	clickHouseCfg := new(clickhousepb.ClickHouse)
 	kafkaCfg := new(kafkapb.Kafka)
 	jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
 	openFGACfg := new(openfgapb.OpenFGA)
-	if err := bootstrap.Scan(
-		&bootstrap.Runtime{Bootstrap: bc, Config: loaded},
+	if err := svrconfig.Scan(
+		loaded,
+		serverCfg,
+		obsCfg,
 		auditCfg,
 		clickHouseCfg,
 		kafkaCfg,
 		jwtAuthnCfg,
 		openFGACfg,
 	); err != nil {
-		t.Fatalf("bootstrap.Scan error = %v", err)
+		t.Fatalf("config.Scan error = %v", err)
+	}
+	if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
+		t.Fatalf("scan registry.k8s error = %v", err)
+	}
+
+	if got := serverCfg.GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20010" {
+		t.Fatalf("http listen addr = %q, want 0.0.0.0:20010", got)
+	}
+	if got := serverCfg.GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20011" {
+		t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20011", got)
+	}
+	if !k8sRegCfg.GetEnable() {
+		t.Fatalf("unexpected registry.k8s config: %+v", k8sRegCfg)
+	}
+	if got := obsCfg.GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
+		t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
 	}
 
 	if auditCfg.GetTopic() != "plateau.audit.events" ||

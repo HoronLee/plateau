@@ -6,7 +6,7 @@ import (
 	"testing"
 
 	plateauent "github.com/HoronLee/plateau/infra/entgo"
-	corev1 "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	_ "github.com/mattn/go-sqlite3"
 	"go.opentelemetry.io/otel/trace"
 	"go.uber.org/zap"
@@ -23,7 +23,7 @@ func TestIntegration_SqliteExecWithTrace(t *testing.T) {
 
 	core, recorded := observer.New(zapcore.DebugLevel)
 	wrapped, err := plateauent.NewDriver(
-		&corev1.Data{Database: &corev1.Data_Database{Driver: "sqlite"}},
+		&dbv1.Database{Driver: "sqlite"},
 		plateauent.WithDB(db),
 		plateauent.WithTracing(zap.New(core)),
 	)

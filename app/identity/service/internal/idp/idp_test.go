@@ -27,7 +27,7 @@ import (
 	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security/audit"
 	httpsession "github.com/HoronLee/plateau/security/session"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
@@ -311,7 +311,7 @@ func TestHandshakeManagerSecureAndUnsecureOneTimeLifecycle(t *testing.T) {
 	keyPath := newCryptoKeyFile(t)
 	oidcCfg := &identityconf.OIDC{CryptoKeyPath: &keyPath}
 
-	httpsMgr, err := NewHandshakeManager(&identityconf.Identity{}, oidcCfg, &corepb.App{ExternalUrl: "https://id.example.com"})
+	httpsMgr, err := NewHandshakeManager(&identityconf.Identity{}, oidcCfg, &bootstrapv1.App{ExternalUrl: "https://id.example.com"})
 	if err != nil {
 		t.Fatalf("NewHandshakeManager(https) error = %v", err)
 	}
@@ -357,7 +357,7 @@ func TestHandshakeManagerSecureAndUnsecureOneTimeLifecycle(t *testing.T) {
 	}
 
 	// HTTP loopback uses unprefixed cookie name without Secure flag.
-	httpMgr, err := NewHandshakeManager(&identityconf.Identity{}, oidcCfg, &corepb.App{ExternalUrl: "http://127.0.0.1:20000"})
+	httpMgr, err := NewHandshakeManager(&identityconf.Identity{}, oidcCfg, &bootstrapv1.App{ExternalUrl: "http://127.0.0.1:20000"})
 	if err != nil || httpMgr.CookieName() != "identity_idp_hs" {
 		t.Fatalf("NewHandshakeManager(http) = (%v, %v)", httpMgr, err)
 	}
@@ -505,7 +505,7 @@ func TestOIDCGoogleGitHubAdaptersAndRegistryCacheEviction(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := newIdpTestMemRepo()
-	app := &corepb.App{ExternalUrl: "http://127.0.0.1:20000"}
+	app := &bootstrapv1.App{ExternalUrl: "http://127.0.0.1:20000"}
 	idpUC, err := biz.NewIdentityProviderUsecase(repo, aead, app)
 	if err != nil {
 		t.Fatal(err)
@@ -917,7 +917,7 @@ func TestHTTPHandlerSecurityBindingsCancellationAndAudit(t *testing.T) {
 		Issuer:        proto.String("http://127.0.0.1:20000"),
 		CryptoKeyPath: &keyPath,
 	}
-	app := &corepb.App{ExternalUrl: "http://127.0.0.1:20000"}
+	app := &bootstrapv1.App{ExternalUrl: "http://127.0.0.1:20000"}
 	aead, err := biz.NewSecretAEAD(oidcCfg)
 	if err != nil {
 		t.Fatal(err)

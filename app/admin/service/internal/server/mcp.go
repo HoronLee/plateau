@@ -12,7 +12,8 @@ import (
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	platmcp "github.com/HoronLee/plateau/transport/server/mcp"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 )
 
@@ -29,8 +30,8 @@ const adminMCPInstructions = `Plateau Admin MCP Calling Conventions:
 
 // NewMCPServer creates the Admin MCP server.
 func NewMCPServer(
-	obs *corepb.Observability,
-	app *corepb.App,
+	obs *obsv1.Observability,
+	app *bootstrapv1.App,
 	jwtCfg *jwtconfpb.JwtAuthnConfig,
 	m *metrics.Metrics,
 	jwtAuthn *jwt.Authenticator,

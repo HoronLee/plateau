@@ -11,7 +11,7 @@ import (
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/password"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 )
 
 const (
@@ -81,7 +81,7 @@ func NewAccountUsecase(
 	federation FederatedIdentityRepo,
 	captcha CAPVerifier,
 	mailer MailSender,
-	app *corepb.App,
+	app *bootstrapv1.App,
 ) (*AccountUsecase, error) {
 	if config == nil || users == nil || credentials == nil || verificationTokens == nil || resetTokens == nil || consents == nil || federation == nil || captcha == nil || mailer == nil {
 		return nil, fmt.Errorf("account: dependency is nil")

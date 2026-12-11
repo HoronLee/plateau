@@ -11,8 +11,12 @@ import (
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/bootstrap/config"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	svrconfig "github.com/Servora-Kit/servora/config"
 	"github.com/stretchr/testify/require"
 )
 
@@ -52,29 +56,35 @@ func TestConfigScan(t *testing.T) {
 		t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
 		t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
 
-		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		loaded, err := svrconfig.Load("../../configs")
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = loaded.Close() })
 
-		require.Equal(t, "0.0.0.0:20050", bc.GetServer().GetHttp().GetListen().GetAddr())
-		require.Equal(t, "/docs/cloudrun", bc.GetServer().GetHttp().GetApiDocs().GetBasePath())
-		require.Equal(t, "0.0.0.0:20051", bc.GetServer().GetGrpc().GetListen().GetAddr())
-		require.Equal(t, "cloudrun.service", bc.GetApp().GetName())
-		require.Equal(t, "https://api.plateau.localhost", bc.GetApp().GetExternalUrl())
-		require.Equal(t, "postgresql", bc.GetData().GetDatabase().GetDriver())
-		require.Equal(t, "postgres://postgres:postgres@postgres:5432/cloudrun?sslmode=disable", bc.GetData().GetDatabase().GetSource())
-		require.Empty(t, bc.GetData().GetClient().GetServices())
-		require.Equal(t, "otel-collector:4317", bc.GetObs().GetOtlp().GetEndpoint())
-		require.True(t, bc.GetRegistry().GetKubernetes().GetEnable())
-		require.Nil(t, bc.GetRegistry().GetConsul())
-
+		appCfg := new(bootstrapv1.App)
+		obsCfg := new(obsv1.Observability)
+		serverCfg := new(serverv1.Server)
+		dbCfg := new(dbv1.Database)
+		k8sRegCfg := new(k8sregv1.Registry)
 		cloudrunCfg := new(conf.Cloudrun)
 		clusterCfg := new(k8spb.Cluster)
 		jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
 		openFGACfg := new(openfgapb.OpenFGA)
 		kafkaCfg := new(kafkapb.Kafka)
 		auditCfg := new(auditpb.AuditEmitter)
-		require.NoError(t, bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg))
+		require.NoError(t, svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg))
+		require.NoError(t, loaded.Value("registry.k8s").Scan(k8sRegCfg))
+		clientMap, _ := loaded.Value("client").Map()
+
+		require.Equal(t, "0.0.0.0:20050", serverCfg.GetHttp().GetListen().GetAddr())
+		require.Equal(t, "/docs/cloudrun", serverCfg.GetHttp().GetApiDocs().GetBasePath())
+		require.Equal(t, "0.0.0.0:20051", serverCfg.GetGrpc().GetListen().GetAddr())
+		require.Equal(t, "cloudrun.service", appCfg.GetName())
+		require.Equal(t, "https://api.plateau.localhost", appCfg.GetExternalUrl())
+		require.Equal(t, "postgresql", dbCfg.GetDriver())
+		require.Equal(t, "postgres://postgres:postgres@postgres:5432/cloudrun?sslmode=disable", dbCfg.GetSource())
+		require.Empty(t, clientMap)
+		require.Equal(t, "otel-collector:4317", obsCfg.GetOtlp().GetEndpoint())
+		require.True(t, k8sRegCfg.GetEnable())
 
 		require.Equal(t, int32(500), cloudrunCfg.GetDefaultCpuMilli())
 		require.Equal(t, int32(100), cloudrunCfg.GetMinCpuMilli())
@@ -114,12 +124,12 @@ func TestConfigScan(t *testing.T) {
 	})
 
 	t.Run("store_name_discovery_without_store_id", func(t *testing.T) {
-		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		loaded, err := svrconfig.Load("../../configs")
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = loaded.Close() })
 
 		openFGACfg := new(openfgapb.OpenFGA)
-		require.NoError(t, bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, openFGACfg))
+		require.NoError(t, svrconfig.Scan(loaded, openFGACfg))
 		require.Empty(t, openFGACfg.GetStoreId())
 		require.Empty(t, openFGACfg.GetModelId())
 		require.Equal(t, "plateau", openFGACfg.GetStoreName())
@@ -132,12 +142,12 @@ func TestConfigScan(t *testing.T) {
 		t.Setenv("CLOUDRUN_MAX_CONCURRENCY_LIMIT", "2000")
 		t.Setenv("CLOUDRUN_MAX_TIMEOUT_SECONDS", "900")
 
-		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		loaded, err := svrconfig.Load("../../configs")
 		require.NoError(t, err)
 		t.Cleanup(func() { _ = loaded.Close() })
 
 		cloudrunCfg := new(conf.Cloudrun)
-		require.NoError(t, bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, cloudrunCfg))
+		require.NoError(t, svrconfig.Scan(loaded, cloudrunCfg))
 		require.Equal(t, int32(500), cloudrunCfg.GetDefaultCpuMilli())
 		require.Equal(t, int32(8000), cloudrunCfg.GetMaxCpuMilli())
 		require.Equal(t, "16Gi", cloudrunCfg.GetMaxMemory())

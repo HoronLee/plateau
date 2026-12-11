@@ -16,10 +16,12 @@ import (
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data"
 	"github.com/HoronLee/plateau/app/identity/service/internal/startup"
-	"github.com/Servora-Kit/servora/core/bootstrap"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	"github.com/Servora-Kit/servora/bootstrap"
+	k8sreg "github.com/Servora-Kit/servora/registry/k8s"
 
 	"github.com/go-kratos/kratos/v3"
-	"github.com/go-kratos/kratos/v3/registry"
 	"github.com/go-kratos/kratos/v3/transport/grpc"
 	"github.com/go-kratos/kratos/v3/transport/http"
 
@@ -36,10 +38,9 @@ func init() {
 	flag.StringVar(&flagconf, "conf", "./configs", "config path, eg: -conf ./configs")
 }
 
-func newApp(rt *bootstrap.Runtime, reg registry.Registrar, gs *grpc.Server, hs *http.Server, initializer *startup.Initializer, _ *data.Data) *kratos.App {
+func newApp(rt *bootstrap.Runtime, gs *grpc.Server, hs *http.Server, initializer *startup.Initializer, _ *data.Data) *kratos.App {
 	return rt.NewApp(
 		kratos.Server(gs, hs),
-		kratos.Registrar(reg),
 		kratos.BeforeStart(initializer.Initialize),
 	)
 }
@@ -52,10 +53,17 @@ func main() {
 }
 
 func run() (err error) {
-	rt, err := bootstrap.NewRuntime(flagconf, bootstrap.Name(Name), bootstrap.Version(Version))
+	rt, err := bootstrap.NewRuntime(
+		flagconf,
+		bootstrap.Name(Name),
+		bootstrap.Version(Version),
+		bootstrap.WithRegistry(k8sreg.Driver()),
+	)
 	if err != nil {
 		return err
 	}
+	serverCfg := &serverv1.Server{}
+	dbCfg := &dbv1.Database{}
 	identityCfg := &identityconf.Identity{}
 	sessionCfg := &sessionpb.Session{}
 	oidcCfg := &identityconf.OIDC{}
@@ -65,11 +73,11 @@ func run() (err error) {
 	openFGACfg := &openfgapb.OpenFGA{}
 	kafkaCfg := &kafkapb.Kafka{}
 	auditCfg := &auditpb.AuditEmitter{}
-	if err := bootstrap.Scan(rt, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan identity configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg)
+		return wireApp(rt, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg)
 	})
 }

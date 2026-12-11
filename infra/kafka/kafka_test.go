@@ -12,7 +12,7 @@ import (
 	"time"
 
 	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
-	tlspb "github.com/Servora-Kit/servora/api/gen/go/servora/security/tls/v1"
+	tlspb "github.com/Servora-Kit/servora/api/go/servora/security/tls/v1"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"github.com/twmb/franz-go/pkg/kmsg"
 	"google.golang.org/protobuf/types/known/durationpb"

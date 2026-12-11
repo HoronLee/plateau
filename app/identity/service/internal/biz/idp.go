@@ -11,7 +11,7 @@ import (
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	corecrud "github.com/HoronLee/plateau/crud"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
@@ -61,7 +61,7 @@ type IdentityProviderUsecase struct {
 func NewIdentityProviderUsecase(
 	providers IdentityProviderRepo,
 	cipher *SecretAEAD,
-	app *corepb.App,
+	app *bootstrapv1.App,
 ) (*IdentityProviderUsecase, error) {
 	if providers == nil || cipher == nil {
 		return nil, fmt.Errorf("identity provider: dependency is nil")

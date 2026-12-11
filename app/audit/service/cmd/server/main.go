@@ -13,9 +13,10 @@ import (
 	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/audit/service/internal/data"
 	svrkafka "github.com/HoronLee/plateau/transport/server/kafka"
-	"github.com/Servora-Kit/servora/core/bootstrap"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	"github.com/Servora-Kit/servora/bootstrap"
+	k8sreg "github.com/Servora-Kit/servora/registry/k8s"
 	"github.com/go-kratos/kratos/v3"
-	"github.com/go-kratos/kratos/v3/registry"
 	"github.com/go-kratos/kratos/v3/transport/grpc"
 	"github.com/go-kratos/kratos/v3/transport/http"
 
@@ -34,7 +35,6 @@ func init() {
 
 func newApp(
 	rt *bootstrap.Runtime,
-	reg registry.Registrar,
 	gs *grpc.Server,
 	hs *http.Server,
 	ks *svrkafka.Server,
@@ -42,7 +42,6 @@ func newApp(
 ) *kratos.App {
 	return rt.NewApp(
 		kratos.Server(gs, hs, ks),
-		kratos.Registrar(reg),
 	)
 }
 
@@ -54,21 +53,27 @@ func main() {
 }
 
 func run() error {
-	rt, err := bootstrap.NewRuntime(flagconf, bootstrap.Name(Name), bootstrap.Version(Version))
+	rt, err := bootstrap.NewRuntime(
+		flagconf,
+		bootstrap.Name(Name),
+		bootstrap.Version(Version),
+		bootstrap.WithRegistry(k8sreg.Driver()),
+	)
 	if err != nil {
 		return err
 	}
 
+	serverCfg := &serverv1.Server{}
 	auditCfg := &auditconf.Audit{}
 	clickHouseCfg := &clickhousepb.ClickHouse{}
 	kafkaCfg := &kafkapb.Kafka{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
 	openFGACfg := &openfgapb.OpenFGA{}
-	if err := bootstrap.Scan(rt, auditCfg, clickHouseCfg, kafkaCfg, jwtAuthnCfg, openFGACfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, auditCfg, clickHouseCfg, kafkaCfg, jwtAuthnCfg, openFGACfg); err != nil {
 		return errors.Join(fmt.Errorf("scan Audit configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, auditCfg, clickHouseCfg, kafkaCfg, jwtAuthnCfg, openFGACfg)
+		return wireApp(rt, serverCfg, auditCfg, clickHouseCfg, kafkaCfg, jwtAuthnCfg, openFGACfg)
 	})
 }

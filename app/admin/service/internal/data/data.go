@@ -9,7 +9,8 @@ import (
 	infrakafka "github.com/HoronLee/plateau/infra/kafka"
 	fgapkg "github.com/HoronLee/plateau/infra/openfga"
 	platgrpc "github.com/HoronLee/plateau/transport/client/grpc"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	grpcclient "github.com/Servora-Kit/servora/transport/client/grpc"
 	"github.com/go-kratos/kratos/v3/registry"
@@ -50,12 +51,12 @@ func NewData(dialer *grpcclient.Dialer, fga *fgaclient.OpenFgaClient) (*Data, er
 
 // NewDialer constructs Servora's shared gRPC Dialer with tracing, metrics, logging, and OAuth2 client_credentials middleware.
 func NewDialer(
-	dataCfg *corepb.Data,
-	obs *corepb.Observability,
+	clientCfg *clientv1.Client,
+	obs *obsv1.Observability,
 	mtc *metrics.Metrics,
 	oidcCfg *oidcpb.OIDCClient,
 	discovery registry.Discovery,
 	l *slog.Logger,
 ) (*grpcclient.Dialer, func(), error) {
-	return platgrpc.NewServiceDialer("admin/client/grpc", dataCfg, obs, mtc, oidcCfg, discovery, l)
+	return platgrpc.NewServiceDialer("admin/client/grpc", clientCfg, obs, mtc, oidcCfg, discovery, l)
 }

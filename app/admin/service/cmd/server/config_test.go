@@ -13,8 +13,10 @@ import (
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
 	securityoidc "github.com/HoronLee/plateau/security/oidc"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/bootstrap/config"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
+	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
+	svrconfig "github.com/Servora-Kit/servora/config"
 )
 
 func TestConfigScan(t *testing.T) {
@@ -70,30 +72,35 @@ func TestConfigScan(t *testing.T) {
 		}
 	}
 
-	bc, loaded, err := config.LoadBootstrap("../../configs", "admin.service", false)
+	loaded, err := svrconfig.Load("../../configs")
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(func() { _ = loaded.Close() })
 
-	if bc.GetData().GetDatabase() != nil {
-		t.Fatalf("stateless admin service must not configure data.database, got %+v", bc.GetData().GetDatabase())
+	if m, _ := loaded.Value("database").Map(); len(m) > 0 {
+		t.Fatalf("stateless admin service must not configure database, got %+v", m)
 	}
-	if !bc.GetRegistry().GetKubernetes().GetEnable() || bc.GetRegistry().GetConsul() != nil {
-		t.Fatalf("expected registry.kubernetes.enable == true and consul == nil, got %+v", bc.GetRegistry())
-	}
-	if bc.GetApp().GetExternalUrl() != "https://admin.plateau.localhost" {
-		t.Fatalf("app.external_url = %q, want https://admin.plateau.localhost", bc.GetApp().GetExternalUrl())
-	}
-
+	appCfg := new(bootstrapv1.App)
+	clientCfg := new(clientv1.Client)
+	k8sRegCfg := new(k8sregv1.Registry)
 	adminCfg := new(adminconf.Admin)
 	oidcCfg := new(oidcpb.OIDCClient)
 	openFGA := new(openfgapb.OpenFGA)
 	kafkaCfg := new(kafkapb.Kafka)
 	auditCfg := new(auditpb.AuditEmitter)
 	jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
-	if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, adminCfg, oidcCfg, openFGA, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
+	if err := svrconfig.Scan(loaded, appCfg, clientCfg, adminCfg, oidcCfg, openFGA, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
 		t.Fatal(err)
+	}
+	if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
+		t.Fatal(err)
+	}
+	if !k8sRegCfg.GetEnable() {
+		t.Fatalf("expected registry.k8s.enable == true, got %+v", k8sRegCfg)
+	}
+	if appCfg.GetExternalUrl() != "https://admin.plateau.localhost" {
+		t.Fatalf("app.external_url = %q, want https://admin.plateau.localhost", appCfg.GetExternalUrl())
 	}
 
 	if oidcCfg.GetClientId() != "admin" ||
@@ -124,8 +131,8 @@ func TestConfigScan(t *testing.T) {
 		jwtAuthnCfg.GetJwks().GetUri() != "http://identity-service:20000/keys" {
 		t.Fatalf("unexpected JwtAuthnConfig: %+v", jwtAuthnCfg)
 	}
-	services := bc.GetData().GetClient().GetServices()
+	services := clientCfg.GetServices()
 	if len(services) < 3 || services[0].GetName() != "identity.service" || services[1].GetName() != "audit.service" || services[2].GetName() != "resourcemanager.service" {
-		t.Fatalf("expected identity.service, audit.service, and resourcemanager.service in data.client.services, got %+v", services)
+		t.Fatalf("expected identity.service, audit.service, and resourcemanager.service in client.services, got %+v", services)
 	}
 }

@@ -13,7 +13,7 @@ import (
 	"entgo.io/ent/dialect"
 	"go.uber.org/zap"
 
-	corev1 "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 )
 
 func TestNewDriverRejectsInvalidConfiguration(t *testing.T) {
@@ -21,16 +21,15 @@ func TestNewDriverRejectsInvalidConfiguration(t *testing.T) {
 
 	tests := []struct {
 		name    string
-		cfg     *corev1.Data
+		cfg     *dbv1.Database
 		options []DriverOption
 		want    string
 	}{
-		{name: "nil data", want: "data configuration is nil"},
-		{name: "nil database", cfg: &corev1.Data{}, want: "database configuration is nil"},
-		{name: "empty driver", cfg: dataConfig("", "source"), want: "database driver is empty"},
-		{name: "unsupported driver", cfg: dataConfig("oracle", "source"), want: "unsupported database driver"},
-		{name: "empty source", cfg: dataConfig("sqlite", ""), want: "database source is empty"},
-		{name: "nil external database", cfg: dataConfig("sqlite", ""), options: []DriverOption{WithDB(nil)}, want: "external sql.DB is nil"},
+		{name: "nil database", want: "database configuration is nil"},
+		{name: "empty driver", cfg: databaseConfig("", "source"), want: "database driver is empty"},
+		{name: "unsupported driver", cfg: databaseConfig("oracle", "source"), want: "unsupported database driver"},
+		{name: "empty source", cfg: databaseConfig("sqlite", ""), want: "database source is empty"},
+		{name: "nil external database", cfg: databaseConfig("sqlite", ""), options: []DriverOption{WithDB(nil)}, want: "external sql.DB is nil"},
 	}
 	for _, test := range tests {
 		t.Run(test.name, func(t *testing.T) {
@@ -53,7 +52,7 @@ func TestNewDriverUsesBorrowedDBWithoutClosingIt(t *testing.T) {
 	}
 
 	drv, err := NewDriver(
-		dataConfig("postgresql", ""),
+		databaseConfig("postgresql", ""),
 		WithDB(db),
 		WithTracing(zap.NewNop()),
 	)
@@ -89,8 +88,8 @@ func TestManagedDriverCloseOwnership(t *testing.T) {
 	}
 }
 
-func dataConfig(driverName, source string) *corev1.Data {
-	return &corev1.Data{Database: &corev1.Data_Database{Driver: driverName, Source: source}}
+func databaseConfig(driverName, source string) *dbv1.Database {
+	return &dbv1.Database{Driver: driverName, Source: source}
 }
 
 type closeTrackingDriver struct {

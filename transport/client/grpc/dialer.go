@@ -8,7 +8,8 @@ import (
 
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	securityoidc "github.com/HoronLee/plateau/security/oidc"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	servoragrpc "github.com/Servora-Kit/servora/transport/client/grpc"
 	"github.com/go-kratos/kratos/v3/registry"
@@ -19,8 +20,8 @@ import (
 // token injection, service discovery, and observability under the given logger scope.
 func NewServiceDialer(
 	scope string,
-	dataCfg *corepb.Data,
-	obs *corepb.Observability,
+	clientCfg *clientv1.Client,
+	obs *obsv1.Observability,
 	mtc *metrics.Metrics,
 	oidcCfg *oidcpb.OIDCClient,
 	discovery registry.Discovery,
@@ -35,7 +36,7 @@ func NewServiceDialer(
 		l = slog.Default()
 	}
 	dialer, dialerCleanup, err := servoragrpc.NewDialer(
-		servoragrpc.WithConfig(dataCfg.GetClient()),
+		servoragrpc.WithConfig(clientCfg),
 		servoragrpc.WithDiscovery(discovery),
 		servoragrpc.WithObservability(obs, mtc, l.With("scope", scope)),
 		servoragrpc.WithoutCircuitBreaker(),

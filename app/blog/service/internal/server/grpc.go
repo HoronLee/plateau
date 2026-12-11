@@ -9,7 +9,8 @@ import (
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
@@ -17,8 +18,8 @@ import (
 
 // NewGRPCServer constructs the Blog gRPC server (:20991).
 func NewGRPCServer(
-	c *corepb.Server,
-	obs *corepb.Observability,
+	c *serverv1.Server,
+	obs *obsv1.Observability,
 	m *metrics.Metrics,
 	sessionAuthn *session.UserAuthenticator,
 	auditor audit.Auditor,

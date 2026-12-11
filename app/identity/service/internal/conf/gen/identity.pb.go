@@ -8,8 +8,8 @@ package conf
 
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
-	_ "github.com/Servora-Kit/servora/api/gen/go/servora/conf/v1"
-	_ "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
+	_ "github.com/Servora-Kit/servora/api/go/servora/conf/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/redact/v3"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"

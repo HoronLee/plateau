@@ -16,8 +16,12 @@ import (
 	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	blogconf "github.com/HoronLee/plateau/app/blog/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/security/session"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/bootstrap/config"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	svrconfig "github.com/Servora-Kit/servora/config"
 	"github.com/alexedwards/scs/v2/memstore"
 )
 
@@ -63,31 +67,17 @@ func TestConfigScan(t *testing.T) {
 	t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
 	t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
 
-	bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+	loaded, err := svrconfig.Load("../../configs")
 	if err != nil {
-		t.Fatalf("LoadBootstrap error = %v", err)
+		t.Fatalf("config.Load error = %v", err)
 	}
 	t.Cleanup(func() { _ = loaded.Close() })
 
-	if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20990" {
-		t.Fatalf("http listen addr = %q, want 0.0.0.0:20990", got)
-	}
-	if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20991" {
-		t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20991", got)
-	}
-	if !bc.GetRegistry().GetKubernetes().GetEnable() || bc.GetRegistry().GetConsul() != nil {
-		t.Fatalf("unexpected registry config: %+v", bc.GetRegistry())
-	}
-	if got := bc.GetData().GetDatabase().GetSource(); got != "postgres://postgres:postgres@postgres:5432/blog?sslmode=disable" {
-		t.Fatalf("database.source = %q", got)
-	}
-	if got := bc.GetApp().GetExternalUrl(); got != "https://blog.plateau.localhost" {
-		t.Fatalf("app.external_url = %q, want https://blog.plateau.localhost", got)
-	}
-	if got := bc.GetObs().GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
-		t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
-	}
-
+	appCfg := new(bootstrapv1.App)
+	obsCfg := new(obsv1.Observability)
+	serverCfg := new(serverv1.Server)
+	dbCfg := new(dbv1.Database)
+	k8sRegCfg := new(k8sregv1.Registry)
 	blogCfg := new(blogconf.Blog)
 	oidcClientCfg := new(oidcpb.OIDCClient)
 	openFGACfg := new(openfgapb.OpenFGA)
@@ -97,8 +87,30 @@ func TestConfigScan(t *testing.T) {
 	meiliCfg := new(meilisearchpb.Meilisearch)
 	redisCfg := new(redispb.Redis)
 	s3Cfg := new(s3pb.S3)
-	if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg); err != nil {
-		t.Fatalf("bootstrap.Scan error = %v", err)
+	if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg); err != nil {
+		t.Fatalf("config.Scan error = %v", err)
+	}
+	if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
+		t.Fatalf("scan registry.k8s error = %v", err)
+	}
+
+	if got := serverCfg.GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20990" {
+		t.Fatalf("http listen addr = %q, want 0.0.0.0:20990", got)
+	}
+	if got := serverCfg.GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20991" {
+		t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20991", got)
+	}
+	if !k8sRegCfg.GetEnable() {
+		t.Fatalf("unexpected registry.k8s config: %+v", k8sRegCfg)
+	}
+	if got := dbCfg.GetSource(); got != "postgres://postgres:postgres@postgres:5432/blog?sslmode=disable" {
+		t.Fatalf("database.source = %q", got)
+	}
+	if got := appCfg.GetExternalUrl(); got != "https://blog.plateau.localhost" {
+		t.Fatalf("app.external_url = %q, want https://blog.plateau.localhost", got)
+	}
+	if got := obsCfg.GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
+		t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
 	}
 
 	if blogCfg.GetMaxUploadBytes() != 209715200 {

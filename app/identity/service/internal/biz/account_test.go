@@ -11,7 +11,7 @@ import (
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security/password"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -296,8 +296,8 @@ func (f *fakeConsents) RevokeAuthorizedApp(_ context.Context, _, clientID string
 	return nil
 }
 
-func accountTestRuntime() *corepb.App {
-	return &corepb.App{ExternalUrl: "https://id.example"}
+func accountTestRuntime() *bootstrapv1.App {
+	return &bootstrapv1.App{ExternalUrl: "https://id.example"}
 }
 
 func newAccountForTest(t *testing.T, users *fakeAccountUsers, tokens *fakeVerificationTokens, resetTokens *fakePasswordResetTokens, mailer *fakeMailSender) *AccountUsecase {

@@ -10,7 +10,7 @@ import (
 	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
 	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	mcppb "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
-	redactv3 "github.com/Servora-Kit/servora/api/gen/go/servora/redact/v3"
+	redactv3 "github.com/Servora-Kit/servora/api/go/servora/redact/v3"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	proto "google.golang.org/protobuf/proto"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"

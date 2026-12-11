@@ -29,7 +29,9 @@ require (
 	entgo.io/ent v0.14.6
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
 	github.com/MicahParks/keyfunc/v3 v3.9.2
-	github.com/Servora-Kit/servora v0.14.3
+	github.com/Servora-Kit/servora v0.15.0
+	github.com/Servora-Kit/servora/registry/k8s v0.15.0
+	github.com/Servora-Kit/servora/wire v0.15.0
 	github.com/alexedwards/argon2id v1.0.0
 	github.com/alexedwards/scs/postgresstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0

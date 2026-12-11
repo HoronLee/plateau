@@ -33,7 +33,9 @@ import (
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/HoronLee/plateau/security/cap"
 	"github.com/HoronLee/plateau/security/password"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/alexedwards/scs/v2"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
@@ -83,7 +85,7 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 		t.Skip("IDENTITY_TEST_POSTGRES_DSN is required")
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	dbConfig := &corepb.Data{Database: &corepb.Data_Database{Driver: "pgx", Source: dsn}}
+	dbConfig := &dbv1.Database{Driver: "pgx", Source: dsn}
 	admin, closeAdmin, err := data.NewSQLDB(dbConfig)
 	check(t, err)
 	schema := "server_" + strings.ReplaceAll(uuid.NewString(), "-", "")
@@ -100,7 +102,7 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 	if strings.Contains(dsn, "?") {
 		separator = "&"
 	}
-	dbConfig.Database.Source += separator + "search_path=" + schema
+	dbConfig.Source += separator + "search_path=" + schema
 	db, closeDB, err := data.NewSQLDB(dbConfig)
 	check(t, err)
 	t.Cleanup(closeDB)
@@ -121,7 +123,7 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 	web := httptest.NewUnstartedServer(nil)
 	t.Cleanup(web.Close)
 	publicOrigin := "http://" + web.Listener.Addr().String()
-	app := &corepb.App{ExternalUrl: publicOrigin}
+	app := &bootstrapv1.App{ExternalUrl: publicOrigin}
 	identityCfg := &identityconf.Identity{}
 	config := newProtocolConfig(t, publicOrigin)
 	cimdResolver, err := oidc.NewCIMDResolver(config)
@@ -204,7 +206,7 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 	serviceAuthn, closeAuthn, err := identityauthn.NewServiceAuthenticator(config, verifier)
 	check(t, err)
 	t.Cleanup(closeAuthn)
-	serverConfig := &corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}, Grpc: &corepb.Server_GRPC{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}}
+	serverConfig := &serverv1.Server{Http: &serverv1.Server_HTTP{Listen: &serverv1.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}, Grpc: &serverv1.Server_GRPC{Listen: &serverv1.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}}
 	auditor := &recordingAuditor{}
 	httpServer, err := NewHTTPServer(serverConfig, nil, app, nil, captcha, provider, idpHandler, manager, sessionAuthn, auditor, authorizer, authnService, sessionService, accountService, logger)
 	check(t, err)

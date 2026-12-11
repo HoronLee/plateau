@@ -20,7 +20,7 @@ import (
 	infraredis "github.com/HoronLee/plateau/infra/redis"
 	"github.com/HoronLee/plateau/security/cap"
 	sessions "github.com/HoronLee/plateau/security/session"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -63,7 +63,7 @@ func NewCAPVerifier(captcha *cap.Cap) biz.CAPVerifier {
 }
 
 // NewEntDriver resolves the configured SQL driver through Plateau's Ent integration.
-func NewEntDriver(config *corepb.Data, db *sql.DB) (dialect.Driver, error) {
+func NewEntDriver(config *dbv1.Database, db *sql.DB) (dialect.Driver, error) {
 	return entdriver.NewDriver(config, entdriver.WithDB(db))
 }
 
@@ -91,16 +91,16 @@ func NewRedisClient(config *redispb.Redis) (*redis.Client, func(), error) {
 }
 
 // NewSQLDB 拥有 Ent 和 SCS 共用的 pgx 连接池。
-func NewSQLDB(config *corepb.Data) (*sql.DB, func(), error) {
-	if config.GetDatabase().GetSource() == "" {
+func NewSQLDB(config *dbv1.Database) (*sql.DB, func(), error) {
+	if config.GetSource() == "" {
 		return nil, nil, fmt.Errorf("identity PostgreSQL configuration is required")
 	}
-	switch config.GetDatabase().GetDriver() {
+	switch config.GetDriver() {
 	case "postgres", "postgresql", "pgx":
 	default:
 		return nil, nil, fmt.Errorf("identity service requires PostgreSQL")
 	}
-	db, err := sql.Open("pgx", config.GetDatabase().GetSource())
+	db, err := sql.Open("pgx", config.GetSource())
 	if err != nil {
 		return nil, nil, fmt.Errorf("open identity database: %w", err)
 	}

@@ -8,7 +8,7 @@ package jwtv1
 
 import (
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
-	_ "github.com/Servora-Kit/servora/api/gen/go/servora/conf/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/conf/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"

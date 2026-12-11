@@ -1,4 +1,4 @@
-// Package ent 提供基于 servora.core.v1.Data 配置的 Ent SQL driver 构造与 OTel 链路关联日志包装；
+// Package ent 提供基于 servora.infra.db.v1.Database 配置的 Ent SQL driver 构造与 OTel 链路关联日志包装；
 // WithDB 仅借用外部连接池，不接管其关闭生命周期。
 package ent
 
@@ -12,7 +12,7 @@ import (
 	entsql "entgo.io/ent/dialect/sql"
 	"go.uber.org/zap"
 
-	corev1 "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 )
 
 // DriverOption configures NewDriver.
@@ -54,18 +54,15 @@ func WithTracing(log *zap.Logger) DriverOption {
 	})
 }
 
-// NewDriver creates an Ent SQL driver from the shared data configuration.
+// NewDriver creates an Ent SQL driver from the shared database configuration.
 // Without WithDB, NewDriver opens and owns a database/sql pool, so Close closes
 // it. WithDB supplies a borrowed pool whose lifecycle remains with the caller.
 // Callers opening an internal pool must blank-import its database/sql driver.
-func NewDriver(cfg *corev1.Data, options ...DriverOption) (dialect.Driver, error) {
+func NewDriver(cfg *dbv1.Database, options ...DriverOption) (dialect.Driver, error) {
 	if cfg == nil {
-		return nil, fmt.Errorf("data configuration is nil")
-	}
-	if cfg.Database == nil {
 		return nil, fmt.Errorf("database configuration is nil")
 	}
-	driverName := strings.ToLower(strings.TrimSpace(cfg.Database.GetDriver()))
+	driverName := strings.ToLower(strings.TrimSpace(cfg.GetDriver()))
 	if driverName == "" {
 		return nil, fmt.Errorf("database driver is empty")
 	}
@@ -84,7 +81,7 @@ func NewDriver(cfg *corev1.Data, options ...DriverOption) (dialect.Driver, error
 		}
 	}
 	if config.db == nil {
-		source := strings.TrimSpace(cfg.Database.GetSource())
+		source := strings.TrimSpace(cfg.GetSource())
 		if source == "" {
 			return nil, fmt.Errorf("database source is empty")
 		}

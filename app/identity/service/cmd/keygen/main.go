@@ -16,8 +16,7 @@ import (
 
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/bootstrap/config"
+	svrconfig "github.com/Servora-Kit/servora/config"
 )
 
 const toolName = "identity.keygen"
@@ -93,14 +92,14 @@ func execute(args []string, stdout, stderr io.Writer) error {
 }
 
 func resolvePathsFromConfig(confPath string) (string, string, error) {
-	_, cfg, err := config.LoadBootstrap(confPath, toolName, false)
+	cfg, err := svrconfig.Load(confPath)
 	if err != nil {
 		return "", "", fmt.Errorf("load config %q: %w", confPath, err)
 	}
 	defer func() { _ = cfg.Close() }()
 
 	oidcCfg := &identityconf.OIDC{}
-	if err := bootstrap.Scan(&bootstrap.Runtime{Config: cfg}, oidcCfg); err != nil {
+	if err := svrconfig.Scan(cfg, oidcCfg); err != nil {
 		return "", "", fmt.Errorf("scan OIDC config from %q: %w", confPath, err)
 	}
 	signingKeyPath := strings.TrimSpace(oidcCfg.GetSigningKeyPath())

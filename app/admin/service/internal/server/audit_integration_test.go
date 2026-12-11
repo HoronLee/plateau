@@ -37,7 +37,9 @@ import (
 	auditkafka "github.com/HoronLee/plateau/security/audit/kafka"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/go-kratos/kratos/v3"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -434,37 +436,35 @@ func buildAuditEnabledAdminInstance(
 	logger := slog.New(slog.NewJSONHandler(logs, &slog.HandlerOptions{Level: slog.LevelDebug}))
 
 	adminOrigin := "http://" + listener.Listener.Addr().String()
-	obsCfg := &corepb.Observability{
-		Otlp: &corepb.Otlp{
+	obsCfg := &obsv1.Observability{
+		Otlp: &obsv1.Otlp{
 			Endpoint: traceEndpoint,
 			Insecure: true,
 		},
-		Trace: &corepb.Trace{
+		Trace: &obsv1.Trace{
 			Enable:        true,
 			SamplingRatio: proto.Float64(1.0),
 		},
 	}
 
-	dialCfg := &corepb.Data{
-		Client: &corepb.Data_Client{
-			Services: []*corepb.Data_Client_Service{
-				{
-					Name: "identity.service",
-					Endpoints: []*corepb.Data_Client_Endpoint{
-						{Protocol: "grpc", Endpoint: iamGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
-					},
+	dialCfg := &clientv1.Client{
+		Services: []*clientv1.Client_Service{
+			{
+				Name: "identity.service",
+				Endpoints: []*clientv1.Client_Endpoint{
+					{Protocol: "grpc", Endpoint: iamGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
 				},
-				{
-					Name: "audit.service",
-					Endpoints: []*corepb.Data_Client_Endpoint{
-						{Protocol: "grpc", Endpoint: auditGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
-					},
+			},
+			{
+				Name: "audit.service",
+				Endpoints: []*clientv1.Client_Endpoint{
+					{Protocol: "grpc", Endpoint: auditGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
 				},
-				{
-					Name: "resourcemanager.service",
-					Endpoints: []*corepb.Data_Client_Endpoint{
-						{Protocol: "grpc", Endpoint: "127.0.0.1:1", Timeout: durationpb.New(5 * time.Second)},
-					},
+			},
+			{
+				Name: "resourcemanager.service",
+				Endpoints: []*clientv1.Client_Endpoint{
+					{Protocol: "grpc", Endpoint: "127.0.0.1:1", Timeout: durationpb.New(5 * time.Second)},
 				},
 			},
 		},
@@ -606,7 +606,7 @@ func buildAuditEnabledAdminInstance(
 	mcpSrv := mustNewTestMCPServer(t, iamOrigin, adminOrigin, obsCfg, realAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, tenantSvc, logger)
 
 	httpServer, err := NewHTTPServer(
-		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
+		&serverv1.Server{Http: &serverv1.Server_HTTP{Listen: &serverv1.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
 		obsCfg,
 		nil,
 		httpJWTAuthn,

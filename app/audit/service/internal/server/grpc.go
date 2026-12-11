@@ -8,7 +8,8 @@ import (
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
@@ -16,8 +17,8 @@ import (
 
 // NewGRPCServer constructs the internal gRPC server protected by Service JWT AuthN and OpenFGA AuthZ.
 func NewGRPCServer(
-	c *corepb.Server,
-	obs *corepb.Observability,
+	c *serverv1.Server,
+	obs *obsv1.Observability,
 	m *metrics.Metrics,
 	jwtAuthn *jwt.Authenticator,
 	authorizer *openfga.Authorizer,

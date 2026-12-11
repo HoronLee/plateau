@@ -19,7 +19,7 @@ import (
 	infraredis "github.com/HoronLee/plateau/infra/redis"
 	infras3 "github.com/HoronLee/plateau/infra/s3"
 	sessions "github.com/HoronLee/plateau/security/session"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -93,16 +93,16 @@ func NewData(
 }
 
 // NewSQLDB opens and pings the PostgreSQL pool shared by Ent and SCS.
-func NewSQLDB(config *corepb.Data) (*sql.DB, func(), error) {
-	if config.GetDatabase().GetSource() == "" {
+func NewSQLDB(config *dbv1.Database) (*sql.DB, func(), error) {
+	if config.GetSource() == "" {
 		return nil, nil, fmt.Errorf("blog PostgreSQL configuration is required")
 	}
-	switch config.GetDatabase().GetDriver() {
+	switch config.GetDriver() {
 	case "postgres", "postgresql", "pgx":
 	default:
 		return nil, nil, fmt.Errorf("blog requires PostgreSQL")
 	}
-	db, err := sql.Open("pgx", config.GetDatabase().GetSource())
+	db, err := sql.Open("pgx", config.GetSource())
 	if err != nil {
 		return nil, nil, fmt.Errorf("open blog database: %w", err)
 	}
@@ -116,7 +116,7 @@ func NewSQLDB(config *corepb.Data) (*sql.DB, func(), error) {
 }
 
 // NewEntDriver resolves the SQL driver through Plateau's Ent integration.
-func NewEntDriver(config *corepb.Data, db *sql.DB) (dialect.Driver, error) {
+func NewEntDriver(config *dbv1.Database, db *sql.DB) (dialect.Driver, error) {
 	return entdriver.NewDriver(config, entdriver.WithDB(db))
 }
 

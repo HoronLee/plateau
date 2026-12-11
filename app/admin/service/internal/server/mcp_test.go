@@ -33,7 +33,9 @@ import (
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	platmcp "github.com/HoronLee/plateau/transport/server/mcp"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -48,7 +50,7 @@ import (
 func mustNewTestMCPServer(
 	t *testing.T,
 	identityOrigin, adminOrigin string,
-	obs *corepb.Observability,
+	obs *obsv1.Observability,
 	auditor audit.Auditor,
 	authorizer *openfga.Authorizer,
 	userSvc *service.UserService,
@@ -72,7 +74,7 @@ func mustNewTestMCPServer(
 
 	mcpSrv, err := NewMCPServer(
 		obs,
-		&corepb.App{Name: "admin.service", Version: "test", ExternalUrl: adminOrigin},
+		&bootstrapv1.App{Name: "admin.service", Version: "test", ExternalUrl: adminOrigin},
 		jwtCfg,
 		nil,
 		jwtAuthn,
@@ -521,7 +523,7 @@ func TestAdminMCPPilotDiscoveryRoleFilteringAuditRedactionAndIsolation(t *testin
 	mcpSrv := mustNewTestMCPServer(t, identitySrv.URL, adminOrigin, nil, recAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, tenantSvc, logger)
 
 	kratosHTTP, err := NewHTTPServer(
-		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(10 * time.Second)}}},
+		&serverv1.Server{Http: &serverv1.Server_HTTP{Listen: &serverv1.Server_Listen{Timeout: durationpb.New(10 * time.Second)}}},
 		nil,
 		nil,
 		httpJWTAuthn,

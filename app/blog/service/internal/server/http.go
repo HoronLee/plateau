@@ -12,7 +12,9 @@ import (
 	"github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	httpsession "github.com/HoronLee/plateau/security/session"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/Servora-Kit/servora/transport/server/http/health"
@@ -22,9 +24,9 @@ import (
 
 // NewHTTPServer constructs the Blog HTTP server (:20990).
 func NewHTTPServer(
-	c *corepb.Server,
-	obs *corepb.Observability,
-	app *corepb.App,
+	c *serverv1.Server,
+	obs *obsv1.Observability,
+	app *bootstrapv1.App,
 	m *metrics.Metrics,
 	manager *scs.SessionManager,
 	sessionAuthn *session.UserAuthenticator,

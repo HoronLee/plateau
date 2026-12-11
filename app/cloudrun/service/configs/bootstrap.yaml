@@ -11,10 +11,9 @@ server:
       addr: "0.0.0.0:20051"
       timeout: 30s
 
-data:
-  database:
-    driver: postgresql
-    source: "${CLOUDRUN_DATABASE_SOURCE:postgres://postgres:postgres@postgres:5432/cloudrun?sslmode=disable}"
+database:
+  driver: postgresql
+  source: "${CLOUDRUN_DATABASE_SOURCE:postgres://postgres:postgres@postgres:5432/cloudrun?sslmode=disable}"
 
 app:
   name: cloudrun.service
@@ -42,5 +41,5 @@ obs:
       export_interval: 15s
 
 registry:
-  kubernetes:
+  k8s:
     enable: true

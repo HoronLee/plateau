@@ -33,5 +33,5 @@ obs:
       export_interval: 15s
 
 registry:
-  kubernetes:
+  k8s:
     enable: true

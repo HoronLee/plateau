@@ -36,7 +36,8 @@ import (
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	securityjwt "github.com/HoronLee/plateau/security/jwt"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	_ "github.com/mattn/go-sqlite3"
@@ -770,7 +771,7 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	auditor := audit.Noop()
-	srvCfg := &corepb.Server{}
+	srvCfg := &serverv1.Server{}
 	if err := protojson.Unmarshal([]byte(`{
 		"http": {
 			"apiDocs": {
@@ -792,7 +793,7 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 		t.Fatalf("unmarshal test Server config: %v", err)
 	}
 
-	hs, err := NewHTTPServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, auditor, authorizer, orgSvc, projSvc, memberSvc, saSvc, logger)
+	hs, err := NewHTTPServer(srvCfg, &obsv1.Observability{}, nil, jwtAuthn, auditor, authorizer, orgSvc, projSvc, memberSvc, saSvc, logger)
 	if err != nil {
 		t.Fatalf("NewHTTPServer: %v", err)
 	}
@@ -801,7 +802,7 @@ func newRMTestHarness(t *testing.T) *rmTestHarness {
 		t.Fatalf("hs.Endpoint: %v", err)
 	}
 
-	gs, err := NewGRPCServer(srvCfg, &corepb.Observability{}, nil, jwtAuthn, auditor, authorizer, orgSvc, projSvc, memberSvc, saSvc, logger)
+	gs, err := NewGRPCServer(srvCfg, &obsv1.Observability{}, nil, jwtAuthn, auditor, authorizer, orgSvc, projSvc, memberSvc, saSvc, logger)
 	if err != nil {
 		t.Fatalf("NewGRPCServer: %v", err)
 	}

@@ -7,7 +7,7 @@
 package mailpb
 
 import (
-	_ "github.com/Servora-Kit/servora/api/gen/go/servora/conf/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/conf/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	durationpb "google.golang.org/protobuf/types/known/durationpb"

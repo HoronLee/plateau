@@ -19,7 +19,7 @@ import (
 	sessionauthn "github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/password"
 	sessions "github.com/HoronLee/plateau/security/session"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -201,7 +201,7 @@ func TestIdentityProviderServiceAllRPCsAndErrorMappings(t *testing.T) {
 		t.Fatal(err)
 	}
 	repo := newMemIdpRepo()
-	uc, err := biz.NewIdentityProviderUsecase(repo, aead, &corepb.App{ExternalUrl: "https://id.example"})
+	uc, err := biz.NewIdentityProviderUsecase(repo, aead, &bootstrapv1.App{ExternalUrl: "https://id.example"})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -353,7 +353,7 @@ func TestAuthnAndAccountFederationServiceRPCs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	accUC, err := biz.NewAccountUsecase(&identityconf.Identity{}, users, creds, stubVerifyRepo{}, stubResetRepo{}, new(stubConsentRepo), fedRepo, stubCAP{}, stubMailer{}, &corepb.App{ExternalUrl: "https://id.example"})
+	accUC, err := biz.NewAccountUsecase(&identityconf.Identity{}, users, creds, stubVerifyRepo{}, stubResetRepo{}, new(stubConsentRepo), fedRepo, stubCAP{}, stubMailer{}, &bootstrapv1.App{ExternalUrl: "https://id.example"})
 	if err != nil {
 		t.Fatal(err)
 	}

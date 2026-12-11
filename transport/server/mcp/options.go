@@ -12,7 +12,8 @@ import (
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	security "github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authn/jwt"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -50,8 +51,8 @@ type Registrar func(*Server)
 type ServerOption func(*serverOptions)
 
 type serverOptions struct {
-	app              *corepb.App
-	obs              *corepb.Observability
+	app              *bootstrapv1.App
+	obs              *obsv1.Observability
 	metrics          *metrics.Metrics
 	logger           *slog.Logger
 	disableRateLimit bool
@@ -71,14 +72,14 @@ type serverOptions struct {
 
 // WithApp derives default MCP implementation metadata (app.name, app.version)
 // and the default RFC 9728 Protected Resource URI (<app.external_url>/mcp).
-func WithApp(app *corepb.App) ServerOption {
+func WithApp(app *bootstrapv1.App) ServerOption {
 	return func(o *serverOptions) {
 		o.app = app
 	}
 }
 
 // WithObservability configures tracing, metrics, and structured logging for the MCP server.
-func WithObservability(obs *corepb.Observability, m *metrics.Metrics, l *slog.Logger) ServerOption {
+func WithObservability(obs *obsv1.Observability, m *metrics.Metrics, l *slog.Logger) ServerOption {
 	return func(o *serverOptions) {
 		o.obs = obs
 		o.metrics = m

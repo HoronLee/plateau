@@ -10,10 +10,9 @@ server:
       addr: "0.0.0.0:20001"
       timeout: 30s
 
-data:
-  database:
-    driver: postgresql
-    source: "${IDENTITY_DATABASE_SOURCE:postgres://postgres:postgres@postgres:5432/identity?sslmode=disable}"
+database:
+  driver: postgresql
+  source: "${IDENTITY_DATABASE_SOURCE:postgres://postgres:postgres@postgres:5432/identity?sslmode=disable}"
 
 app:
   name: identity.service
@@ -41,5 +40,5 @@ obs:
       export_interval: 15s
 
 registry:
-  kubernetes:
+  k8s:
     enable: true

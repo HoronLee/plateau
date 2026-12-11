@@ -5,14 +5,11 @@ import (
 	auditkafka "github.com/HoronLee/plateau/security/audit/kafka"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	"github.com/Servora-Kit/servora/core/registry"
 	"github.com/google/wire"
 )
 
 // ProviderSet provides Admin transport servers and security middleware providers.
 var ProviderSet = wire.NewSet(
-	registry.NewRegistrar,
-	registry.NewDiscovery,
 	NewHTTPJWTAuthenticator,
 	jwt.NewDefault,
 	auditkafka.NewDefault,

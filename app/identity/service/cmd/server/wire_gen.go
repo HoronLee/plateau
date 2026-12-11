@@ -29,8 +29,9 @@ import (
 	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
 	cap2 "github.com/HoronLee/plateau/security/cap"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/registry"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	"github.com/Servora-Kit/servora/bootstrap"
 	"github.com/go-kratos/kratos/v3"
 )
 
@@ -40,19 +41,14 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, identity *conf.Identity, confOIDC *conf.OIDC, capv1CAP *capv1.CAP, redis *redispb.Redis, mailpbMail *mailpb.Mail, openFGA *openfgaconfpb.OpenFGA, session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
-	corev1Bootstrap := runtime.Bootstrap
-	corev1Registry := corev1Bootstrap.Registry
-	registrar := registry.NewRegistrar(corev1Registry)
-	corev1Server := corev1Bootstrap.Server
-	observability := corev1Bootstrap.Obs
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, identity *conf.Identity, confOIDC *conf.OIDC, capv1CAP *capv1.CAP, redis *redispb.Redis, mailpbMail *mailpb.Mail, openFGA *openfgaconfpb.OpenFGA, session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
+	observability := runtime.Obs
 	metrics := runtime.Metrics
-	corev1Data := corev1Bootstrap.Data
-	db, cleanup, err := data.NewSQLDB(corev1Data)
+	db, cleanup, err := data.NewSQLDB(database)
 	if err != nil {
 		return nil, nil, err
 	}
-	driver, err := data.NewEntDriver(corev1Data, db)
+	driver, err := data.NewEntDriver(database, db)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
@@ -245,7 +241,7 @@ func wireApp(runtime *bootstrap.Runtime, identity *conf.Identity, confOIDC *conf
 		return nil, nil, err
 	}
 	mailSender := mail.NewMailSender(mailer)
-	app := corev1Bootstrap.App
+	app := runtime.App
 	accountUsecase, err := biz.NewAccountUsecase(identity, userRepo, credentialRepo, verificationTokenRepo, passwordResetTokenRepo, oAuthConsentRepo, federatedIdentityRepo, capVerifier, mailSender, app)
 	if err != nil {
 		cleanup5()
@@ -345,7 +341,7 @@ func wireApp(runtime *bootstrap.Runtime, identity *conf.Identity, confOIDC *conf
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(corev1Server, observability, metrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, logger)
+	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, logger)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -382,7 +378,7 @@ func wireApp(runtime *bootstrap.Runtime, identity *conf.Identity, confOIDC *conf
 		cleanup()
 		return nil, nil, err
 	}
-	idpRegistry, err := idp.NewDefaultRegistry(identityProviderUsecase)
+	registry, err := idp.NewDefaultRegistry(identityProviderUsecase)
 	if err != nil {
 		cleanup6()
 		cleanup5()
@@ -422,7 +418,7 @@ func wireApp(runtime *bootstrap.Runtime, identity *conf.Identity, confOIDC *conf
 		cleanup()
 		return nil, nil, err
 	}
-	handler, err := idp.NewHandler(idpRegistry, handshakeManager, authenticationUsecase, accountUsecase, sessionUsecase, sessionManager)
+	handler, err := idp.NewHandler(registry, handshakeManager, authenticationUsecase, accountUsecase, sessionUsecase, sessionManager)
 	if err != nil {
 		cleanup6()
 		cleanup5()
@@ -472,7 +468,7 @@ func wireApp(runtime *bootstrap.Runtime, identity *conf.Identity, confOIDC *conf
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(corev1Server, observability, app, metrics, capCap, provider, handler, sessionManager, v, auditor, authorizer, authnService, sessionService, accountService, logger)
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, app, metrics, capCap, provider, handler, sessionManager, v, auditor, authorizer, authnService, sessionService, accountService, logger)
 	if err != nil {
 		cleanup6()
 		cleanup5()
@@ -522,7 +518,7 @@ func wireApp(runtime *bootstrap.Runtime, identity *conf.Identity, confOIDC *conf
 		cleanup()
 		return nil, nil, err
 	}
-	kratosApp := newApp(runtime, registrar, grpcServer, httpServer, initializer, dataData)
+	kratosApp := newApp(runtime, grpcServer, httpServer, initializer, dataData)
 	return kratosApp, func() {
 		cleanup6()
 		cleanup5()

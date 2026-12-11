@@ -15,8 +15,12 @@ import (
 	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/security/session"
-	"github.com/Servora-Kit/servora/core/bootstrap"
-	"github.com/Servora-Kit/servora/core/bootstrap/config"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	svrconfig "github.com/Servora-Kit/servora/config"
 	"github.com/alexedwards/scs/v2/memstore"
 )
 
@@ -71,31 +75,17 @@ func TestConfigScan(t *testing.T) {
 		t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
 		t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
 
-		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		loaded, err := svrconfig.Load("../../configs")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = loaded.Close() })
 
-		if !bc.GetRegistry().GetKubernetes().GetEnable() || bc.GetRegistry().GetConsul() != nil {
-			t.Fatalf("unexpected registry config: %+v", bc.GetRegistry())
-		}
-		if got := bc.GetServer().GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20000" {
-			t.Fatalf("http listen addr = %q, want 0.0.0.0:20000", got)
-		}
-		if got := bc.GetServer().GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20001" {
-			t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20001", got)
-		}
-		if got := bc.GetData().GetDatabase().GetSource(); got != "postgres://postgres:postgres@postgres:5432/identity?sslmode=disable" {
-			t.Fatalf("database.source = %q", got)
-		}
-		if got := bc.GetApp().GetExternalUrl(); got != "https://id.plateau.localhost" {
-			t.Fatalf("app.external_url = %q, want https://id.plateau.localhost", got)
-		}
-		if got := bc.GetObs().GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
-			t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
-		}
-
+		appCfg := new(bootstrapv1.App)
+		obsCfg := new(obsv1.Observability)
+		serverCfg := new(serverv1.Server)
+		dbCfg := new(dbv1.Database)
+		k8sRegCfg := new(k8sregv1.Registry)
 		identityCfg := new(identityconf.Identity)
 		oidcCfg := new(identityconf.OIDC)
 		capCfg := new(capv1.CAP)
@@ -105,8 +95,30 @@ func TestConfigScan(t *testing.T) {
 		httpSession := new(sessionpb.Session)
 		kafkaCfg := new(kafkapb.Kafka)
 		auditCfg := new(auditpb.AuditEmitter)
-		if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGA, httpSession, kafkaCfg, auditCfg); err != nil {
+		if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGA, httpSession, kafkaCfg, auditCfg); err != nil {
 			t.Fatal(err)
+		}
+		if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
+			t.Fatal(err)
+		}
+
+		if !k8sRegCfg.GetEnable() {
+			t.Fatalf("unexpected registry.k8s config: %+v", k8sRegCfg)
+		}
+		if got := serverCfg.GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20000" {
+			t.Fatalf("http listen addr = %q, want 0.0.0.0:20000", got)
+		}
+		if got := serverCfg.GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20001" {
+			t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20001", got)
+		}
+		if got := dbCfg.GetSource(); got != "postgres://postgres:postgres@postgres:5432/identity?sslmode=disable" {
+			t.Fatalf("database.source = %q", got)
+		}
+		if got := appCfg.GetExternalUrl(); got != "https://id.plateau.localhost" {
+			t.Fatalf("app.external_url = %q, want https://id.plateau.localhost", got)
+		}
+		if got := obsCfg.GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
+			t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
 		}
 
 		if mailCfg.GetSmtp().GetHost() != "mailpit" || mailCfg.GetSmtp().GetPort() != 1025 || mailCfg.GetSmtp().GetTls() {
@@ -182,14 +194,14 @@ func TestConfigScan(t *testing.T) {
 	})
 
 	t.Run("store_name_discovery_without_store_id", func(t *testing.T) {
-		bc, loaded, err := config.LoadBootstrap("../../configs", Name, false)
+		loaded, err := svrconfig.Load("../../configs")
 		if err != nil {
 			t.Fatal(err)
 		}
 		t.Cleanup(func() { _ = loaded.Close() })
 
 		openFGA := new(openfgapb.OpenFGA)
-		if err := bootstrap.Scan(&bootstrap.Runtime{Bootstrap: bc, Config: loaded}, openFGA); err != nil {
+		if err := svrconfig.Scan(loaded, openFGA); err != nil {
 			t.Fatal(err)
 		}
 		if openFGA.GetStoreId() != "" || openFGA.GetModelId() != "" || openFGA.GetStoreName() != "plateau" {

@@ -30,7 +30,8 @@ import (
 	"github.com/HoronLee/plateau/security"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
+	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"
 	kgrpc "github.com/go-kratos/kratos/v3/transport/grpc"
 	"github.com/golang-jwt/jwt/v5"
@@ -467,8 +468,8 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 
 	logger := slog.New(slog.DiscardHandler)
 	rmGRPC, err := svrgrpc.NewServer(
-		svrgrpc.WithConfig(&corepb.Server_GRPC{
-			Listen: &corepb.Server_Listen{Addr: proto.String(rmGRPCAddr), Timeout: durationpb.New(5 * time.Second)},
+		svrgrpc.WithConfig(&serverv1.Server_GRPC{
+			Listen: &serverv1.Server_Listen{Addr: proto.String(rmGRPCAddr), Timeout: durationpb.New(5 * time.Second)},
 		}),
 		svrgrpc.WithMiddleware(
 			authnjwt.ServerFor[authnjwt.ServiceClaims](rmAuthn, security.WithRulesFuncs(resourcemanagerv1.AuthnRules)),
@@ -514,14 +515,12 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 		ClientSecret: proto.String(oidcClientSecret),
 		HttpTimeout:  durationpb.New(5 * time.Second),
 	}
-	dialCfg := &corepb.Data{
-		Client: &corepb.Data_Client{
-			Services: []*corepb.Data_Client_Service{
-				{
-					Name: "resourcemanager.service",
-					Endpoints: []*corepb.Data_Client_Endpoint{
-						{Protocol: "grpc", Endpoint: rmGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
-					},
+	dialCfg := &clientv1.Client{
+		Services: []*clientv1.Client_Service{
+			{
+				Name: "resourcemanager.service",
+				Endpoints: []*clientv1.Client_Endpoint{
+					{Protocol: "grpc", Endpoint: rmGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
 				},
 			},
 		},
@@ -598,7 +597,7 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 	recAuditor := &recordingAuditor{}
 	mcpSrv := mustNewTestMCPServer(t, identitySrv.URL, adminOrigin, nil, recAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, tenantSvc, logger)
 	kratosHTTP, err := NewHTTPServer(
-		&corepb.Server{Http: &corepb.Server_HTTP{Listen: &corepb.Server_Listen{Timeout: durationpb.New(10 * time.Second)}}},
+		&serverv1.Server{Http: &serverv1.Server_HTTP{Listen: &serverv1.Server_Listen{Timeout: durationpb.New(10 * time.Second)}}},
 		nil,
 		nil,
 		httpJWTAuthn,

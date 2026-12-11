@@ -27,7 +27,7 @@ import (
 	infras3 "github.com/HoronLee/plateau/infra/s3"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	"github.com/alicebob/miniredis/v2"
 	"github.com/go-kratos/kratos/v3/transport"
 	_ "github.com/mattn/go-sqlite3"
@@ -559,7 +559,7 @@ func TestBlogPhase2AttachmentsPagesAndLinks(t *testing.T) {
 
 	maxBytes := int64(1024)
 	cfg := &blogconf.Blog{MaxUploadBytes: &maxBytes}
-	appCfg := &corepb.App{ExternalUrl: "https://blog.plateau.localhost"}
+	appCfg := &bootstrapv1.App{ExternalUrl: "https://blog.plateau.localhost"}
 
 	profileUC, _ := biz.NewProfileUsecase(profileRepo, roleRepo)
 	authUC, _ := biz.NewAuthUsecase(profileUC, authorizer)

@@ -11,7 +11,7 @@ import (
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	corecrud "github.com/HoronLee/plateau/crud"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
@@ -33,7 +33,7 @@ func TestIdentityProviderUsecaseTemplatesSecretRotationAndLifecycle(t *testing.T
 
 	repo := newFakeIdpRepo()
 	aead := newTestSecretAEAD(t)
-	uc, err := NewIdentityProviderUsecase(repo, aead, &corepb.App{ExternalUrl: "https://id.example.com/"})
+	uc, err := NewIdentityProviderUsecase(repo, aead, &bootstrapv1.App{ExternalUrl: "https://id.example.com/"})
 	if err != nil {
 		t.Fatalf("NewIdentityProviderUsecase() error = %v", err)
 	}

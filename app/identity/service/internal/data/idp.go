@@ -17,7 +17,7 @@ import (
 	corecrud "github.com/HoronLee/plateau/crud"
 	crudmapper "github.com/HoronLee/plateau/crud/mapper"
 	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
-	corepb "github.com/Servora-Kit/servora/api/gen/go/servora/core/v1"
+	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 
@@ -32,7 +32,7 @@ type identityProviderRepository struct {
 }
 
 // NewIdentityProviderRepository constructs the Ent-backed IdentityProviderRepo adapter.
-func NewIdentityProviderRepository(data *Data, app *corepb.App) (biz.IdentityProviderRepo, error) {
+func NewIdentityProviderRepository(data *Data, app *bootstrapv1.App) (biz.IdentityProviderRepo, error) {
 	if data == nil || data.ent == nil {
 		return nil, fmt.Errorf("identity provider repository: data is nil")
 	}
