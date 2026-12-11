@@ -1080,3 +1080,29 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 38: Servora v0.15.0 多模块拆分发版与 Plateau 全仓迁移
+<!-- trellis-session: v=2 fp=8e1e896f0a540e0e -->
+
+**Date**: 2026-12-11
+**Task**: Servora v0.15.0 多模块拆分发版与 Plateau 全仓迁移
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+完成 Servora 协议源与生成产物分家、DI 中立启动运行时重构、12 个独立子模块拆分及 v0.15.0 多模块自动打标发版，并同步完成 Plateau 全仓消费侧适配、锁文件升级、GOWORK=off 独立门禁验证与开发规范更新。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `512412c9` | refactor!: split multi-module governance drivers and DI-neutral bootstrap |
+| `c4a0fdd3` | refactor: 适配 servora v0.15.0 多模块架构与扁平化配置契约 |
+| `4f0b4836` | docs(spec): 更新 servora 多模块与服务启动装配规范 |
+| `92386b27` | chore(deps): 同步 servora v0.15.0 模块依赖与 BSR 锁文件 |
+
+### Status
+
+[OK] **Completed**
