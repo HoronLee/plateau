@@ -17,7 +17,7 @@ Mail 仅提供平台共享配置 schema，见 [API 注解](../../api/proto/annot
 | [Meilisearch](../../../../infra/meilisearch/meilisearch.go) | `plateau.infra.meilisearch.v1.Meilisearch` 官方客户端构造（`New` 必选 / `NewOptional` 可选降级） |
 | [S3 对象存储](../../../../infra/s3/s3.go) | `plateau.infra.s3.v1.S3` 官方 AWS SDK v2 客户端构造（双地址 `endpoint` + `public_endpoint` 预签名与幂等公开桶策略） |
 | [Cache](../../../../infra/cache/doc.go) | 内存与 Redis Cache-aside 适配及 keyspace 隔离 |
-| [Ent Driver & CRUD](../../../../infra/entgo/driver.go) | `NewDriver`（`WithDB` 借用连接池）、SQL tracing、泛型事务助手 [`InTx`](../../../../infra/entgo/tx.go) 与 [CRUD adapter](../crud/index.md) |
+| [Ent Driver & CRUD](../../../../infra/entgo/driver.go) | 基于 `servora.infra.db.v1.Database` 的 `NewDriver`（`WithDB` 借用连接池）、SQL tracing、泛型事务助手 [`InTx`](../../../../infra/entgo/tx.go) 与 [CRUD adapter](../crud/index.md) |
 | [GORM 适配](../../../../infra/gorm/slog.go) | `*slog.Logger` 日志适配与 `infra/gorm/crud` 扩展位 |
 
 开发前检查配置源与消费方，区分未配置、配置错误和运行故障。质量检查覆盖配置校验、输入/全局对象隔离、日志归属和资源关闭。入口：`go test ./infra/...`。

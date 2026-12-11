@@ -1,9 +1,11 @@
-# 框架架构与准入
+# 框架架构与多模块依赖纯度
 
-`core/` 是横切协议和平台能力聚合根。新成员必须同时满足多 capability 复用、清晰协议、不绑定业务语义；否则留在所属 capability 或应用。
+根模块 `github.com/Servora-Kit/servora` 只承载零重型 SDK、DI 框架中立的通用运行时基础能力（`api/go` 生成配置契约、`config`、`bootstrap`、`obs`、`transport`、`security/tls`），彻底取消 `core/` 与 `contrib/` 伞形目录。
 
-core CRUD 只表达资源 descriptor、资源名、列表、FieldMask、page token 与响应清理，不拥有 ORM client，不解析认证上下文或安装权限/租户/事务策略。应用组合方式见 [服务 CRUD 规范](../../service/backend/crud.md)，不在框架重复其流程。
+## 根模块依赖红线
 
-`transport` 负责连接、协议与 middleware 装配；`obs` 负责日志、追踪、指标和 CloudEvents 审计；`contrib` 放可选第三方 client 与 capability adapter；TLS 配置由 `security/tls` 统一构造。
+1. **零重型第三方客户端**：根 `go.mod` 严禁直接或间接引入 `k8s.io/*`、`go.etcd.io/etcd/*`、`github.com/hashicorp/consul/*`、`github.com/nacos-group/*`、`github.com/alibabacloud-go/*`、`github.com/aliyun/*` 或任何数据库/ORM 驱动。
+2. **DI 框架中立**：根 `go.mod` 严禁引入 `github.com/google/wire`、`uber-go/fx`、`samber/do` 等第三方 DI 容器；`bootstrap.Runtime` 通过平铺导出结构体字段供任意手动装配或 DI 容器投影，Google Wire 专用 `ProviderSet` 隔离在独立子模块 `github.com/Servora-Kit/servora/wire`。
+3. **显式 Option 驱动注入（零全局可变注册表）**：`config` 与 `bootstrap` 不使用 `import _ "..."` 隐式 `init()` 全局副作用注册表，而是通过 `config.WithRemoteSource(driver)` / `bootstrap.WithConfigSource(driver)` 与 `bootstrap.WithRegistry(driver)` 显式声明。
 
-避免把业务 handler、领域规则、服务私有 entity、授权 scope 或页面状态提升到框架。新增 core 包时在变更说明中逐条说明准入依据，并运行受影响 package 的 Go 测试。
+`transport` 负责连接、协议与 middleware 装配；`obs` 负责日志、追踪、指标；`infra/<backend>`、`config/<backend>`、`registry/<backend>` 按职责划分为独立 `go.mod` 子模块；TLS 配置由 `security/tls` 统一构造。避免把业务 handler、领域规则、授权 scope 或页面状态提升到框架。

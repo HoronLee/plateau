@@ -1,16 +1,16 @@
 # Servora framework
 
-适用于修改 `../servora/core/`、`transport/`、`obs/`、`contrib/k8s/` 或 `security/tls/` 的微内核框架运行时代码。
+适用于修改 `../servora` 根模块（`config/`、`bootstrap/`、`transport/`、`obs/`、`security/tls/`）以及 12 个独立 `go.mod` 子模块（`wire/`、`infra/{k8s,etcd,consul,nacos}/`、`config/{etcd,consul,nacos}/`、`registry/{k8s,etcd,consul,nacos}/`）的框架运行时代码。
 
-开发前按 [架构准入](architecture.md) 确认复用与协议边界。单一 capability 的工具留在该 capability，不创建 `util`、`helper` 或 `common` 聚合包。
+开发前按 [架构准入](architecture.md) 确认模块职责与依赖隔离。单一 capability 的工具留在该 capability，不创建 `util`、`helper`、`common`、`contrib` 或 `core` 聚合目录。
 
 | 主题 | 读取时机 |
 | --- | --- |
-| [architecture](architecture.md) | 调整 core 边界、依赖或共享协议 |
-| [bootstrap](bootstrap.md) | 启动、扫描、Wire、配置和关闭顺序 |
+| [architecture](architecture.md) | 调整根模块纯度、DI 中立原则或子模块依赖层级 |
+| [bootstrap](bootstrap.md) | `config.Load`/`Scan`、`bootstrap.NewRuntime`、显式驱动 Option、`wire` 桥接与 LIFO 关闭顺序 |
 | [transport](transport.md) | HTTP/gRPC client/server、endpoint 或 middleware |
 | [observability](observability.md) | 日志、trace、metric 运行时 |
-| [providers](providers.md) | `contrib` provider、生命周期或 adapter |
+| [providers](providers.md) | 12 个独立子模块职责、Nacos v2 约束与多模块拓扑脚本 |
 | [tls](tls.md) | TLS Proto 到 `crypto/tls.Config` 的构造 |
 
-按改动包运行 `go test ./<package>/...`；影响 core 时考虑 `go test -short ./...`。涉及公共 Proto、生成器或 Web 契约时，再读取相应分组的检查入口。
+按改动模块运行 `GOWORK=off just test` 或在对应模块下运行 `GOWORK=off go test -race ./...`；跨模块改动须运行 `GOWORK=off just lint` 与 `GOWORK=off just build`。

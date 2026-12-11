@@ -8,7 +8,7 @@ Plateau 承载平台业务、主要参考应用和具体安全生态；Servora �
 | 平台源 Proto、注解声明、共享生成产物 | `api` |
 | 平台前端工具包 `@horonlee/plateau-utils` | `web` |
 | 微服务如何分层和使用 Servora / Plateau 能力 | `service` |
-| 微内核启动、transport、observability、`contrib/k8s`、通用插件与 `@servora/proto-utils` | `servora` |
+| 微内核启动、DI 中立 runtime + `servora/wire`、transport、observability、`infra`/`config`/`registry` 职责化子模块、通用插件与 `@servora/proto-utils` | `servora` |
 | 应用定位、领域模型、业务流程与前后端 | `<应用>/architecture.md`、`backend.md`、`frontend.md` |
 
 ## Servora 协同迭代

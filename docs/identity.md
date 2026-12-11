@@ -4,7 +4,7 @@ Identity HTTP 提供登录、注销、账户与 OIDC 协议入口；`UserService
 
 ## 运行配置
 
-服务统一读取单一参数化配置目录 `app/identity/service/configs/`（启用 Servora 内置 Kubernetes 服务发现 `registry.kubernetes.enable: true`；本地 K8s 默认通过 Envoy Gateway 暴露标准 HTTPS RFC 6761 回环域名 `https://id.plateau.localhost`，免改 `/etc/hosts`），数据库、Redis、邮件（Mailpit）、Kafka 与 OpenFGA 默认指向集群内服务地址并支持环境变量覆盖。非回环生产环境要求公开 HTTPS 入口可从调用方访问，并挂载 OIDC 签名密钥与提供方加密密钥。
+服务统一读取单一参数化配置目录 `app/identity/service/configs/`（启用 Servora `registry/k8s` Kubernetes 服务发现 `registry.k8s.enable: true`；本地 K8s 默认通过 Envoy Gateway 暴露标准 HTTPS RFC 6761 回环域名 `https://id.plateau.localhost`，免改 `/etc/hosts`），数据库、Redis、邮件（Mailpit）、Kafka 与 OpenFGA 默认指向集群内服务地址并支持环境变量覆盖。非回环生产环境要求公开 HTTPS 入口可从调用方访问，并挂载 OIDC 签名密钥与提供方加密密钥。
 
 ```yaml
 identity:

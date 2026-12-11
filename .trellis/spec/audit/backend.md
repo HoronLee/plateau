@@ -53,7 +53,7 @@
 
 ## 6. 必测断言点
 
-- `cmd/server/config_test.go`：单一 `configs/` 配置装载、`registry.kubernetes.enable`、`20010`/`20011` 端口、JWKS URI 与集群内默认地址约束。
+- `cmd/server/config_test.go`：单一 `configs/` 配置装载、`registry.k8s.enable`、`20010`/`20011` 端口、JWKS URI 与集群内默认地址约束。
 - `internal/biz/event_test.go`：`traceparent` 提取、`detail_json` 对象保证、坏事件隔离、修改任一过滤项使旧 `page_token` 失效。
 - `internal/data/event_test.go`：未配置/不可达启动报错、`MODIFY TTL` 按需生效、重复 `event_id` `FINAL` 与 `LIMIT 1` 去重一致。
 - `internal/server/{grpc_test,kafka_test}.go`：JWT/OpenFGA 五类准入断言、`/v1/audit/events` HTTP 404、双模式解码与写失败重试。

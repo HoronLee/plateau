@@ -30,7 +30,7 @@
 ```text
 {ServiceName}/service/         后端（根 Go module 内的独立服务）
 ├── cmd/                       启动入口，一般包含 server/（identity 额外包含 keygen/）
-├── configs/                   单一运行时配置目录（启用 registry.kubernetes.enable: true 与环境变量占位符）
+├── configs/                   单一运行时配置目录（启用 registry.k8s.enable: true 与环境变量占位符）
 ├── internal/                  业务逻辑（可额外按领域增加子包，如 identity 的 oidc/、authn/、authz/、mail/）
 │   ├── assets/                包含根级 buf.openapi.gen.yaml 按 OPENAPI_PROTO_PATHS 生成的 openapi.yaml（纯内部服务跳过）
 │   ├── conf/                  服务私有运行时配置 Proto（<service>.proto），生成代码位于 conf/gen/（buf.conf.gen.yaml）
@@ -86,7 +86,7 @@ just lint                           # 全项目只读质量检查
 
 每个服务维护单一 `configs/` 目录（不再拆分 `local/` 与 `docker/`）：
 
-- 默认启用 Servora 内置 Kubernetes 服务发现（`registry.kubernetes.enable: true`），服务间 gRPC 通过 `discovery:///<service>` 调用；
+- 默认启用 Servora `registry/k8s` 子模块 Kubernetes 服务发现（`registry.k8s.enable: true`），服务间 gRPC 通过 `discovery:///<service>` 调用；
 - 默认值对齐集群内服务 DNS（`postgres:5432`、`redis:6379`、`http://openfga:8080`、`kafka:9092`、`http://identity-service:20000/keys`）与标准 `:443` 域名 `https://*.plateau.localhost`，各环境差异统一通过环境变量（K8s `ConfigMap` / `Secret`）覆盖。
 
 在 `configs/` 中定义的 `.yaml` 在代码中通过配置结构体映射：服务私有运行配置 Proto 统一定义在各自 `app/{ServiceName}/service/internal/conf/` 下（package `plateau.internal.<service>.conf`），平台共享基础设施与安全组件配置定义在根 `proto/plateau/{infra,security}/` 下。
