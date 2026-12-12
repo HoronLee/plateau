@@ -12,3 +12,6 @@
 {"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨前后端契约与字段一致性检查指南"}
 {"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "前端公共辅助函数抽取与防重复指南"}
 {"file": ".trellis/tasks/12-12-console-cloudrun-service/research/gcp-ui-and-web-terminal.md", "reason": "GCP Cloud Run 界面拆解、占位清单与 @wterm/react 只读防回显接入要点"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "受管凭据版本化涉及领域与数据层"}
+{"file": ".trellis/spec/service/backend/data.md", "reason": "并发更新、删除及存储一致性"}
+{"file": ".trellis/spec/service/backend/testing.md", "reason": "Go 与集群验收要求"}

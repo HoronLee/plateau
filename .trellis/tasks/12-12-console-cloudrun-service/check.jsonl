@@ -7,3 +7,5 @@
 {"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层数据流与错误处理审查"}
 {"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "审查可复用私有辅助函数合并与清理过度空值防御"}
 {"file": ".trellis/tasks/12-12-console-cloudrun-service/research/gcp-ui-and-web-terminal.md", "reason": "核对规划占位模块与 @wterm/react 只读配置完整性"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "CloudRun 领域与持久化分层"}
+{"file": ".trellis/spec/service/backend/testing.md", "reason": "核对凭据生命周期测试与真实集群验收"}

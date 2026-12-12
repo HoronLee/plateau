@@ -81,8 +81,8 @@
 - **任务 3.1：`app/cloudrun` `Service` 核心控制面与实时排障闭环（v1）**（已归档：`12-10-cloudrun-service-control-plane`）
   - [x] 配置 `cloudrun-service` 独立 K8s `ServiceAccount` / 最小权限 RBAC、`manifests/openfga/cloudrun.fga`（`extend type project` 零 Tuple 双写）及网关 `/v1/cloudrun` + `cloudrun-stream` 流式超时豁免路由，内嵌暴露 `plateau.location.v1` 地域查询接口
   - [x] 基于 PostgreSQL 薄目录索引表 `services` + 官方 `knative.dev/serving` 实时直读投影（支持 `locations/-` 跨地域列表与局部集群失联优雅降级），交付容器部署、受管 K8s `Secret` 敏感环境变量与私有仓凭据零明文托管、不可变 `Revision`、百分比流量切分、`Tag` 预览域名、KPA 扩缩容护栏映射、K8s 事件聚合及双端鉴权的 `user-container` 多实例实时日志流（SSE / gRPC Stream）
-- **任务 3.2：PCR 控制台 `Service` 工作台**（规划中：`12-12-console-cloudrun-service`）
-  - [ ] 在 `Plateau Cloud Console` 落地项目跨地域/按地域筛选、Cloud Run `Service` 渐进式部署编辑、不可变 `Revision` 百分比切流与 Tag 预览/回滚、状态事件及实时日志界面
+- **任务 3.2：PCR 控制台 `Service` 工作台**（已完成：`12-12-console-cloudrun-service`）
+  - [x] 支持跨地域筛选、部署编辑、按版本固定受管凭据、百分比切流、Tag 预览、回滚、诊断事件与实时日志。
 - **任务 3.3：PCR `Service` 自定义域名绑定**
   - [ ] 联动网关路由与 `cert-manager` 支持 `Service` 自定义域名校验、证书签发与路由挂载
 - **PCR 非主线后置扩展（按需排期，不阻塞阶段四～六核心产品线）**

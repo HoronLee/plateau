@@ -92,13 +92,14 @@ flowchart TD
 
 回归样例：`buildUpdatePatch` 将可清除字段的缺省值和 `null` 视为相同。已有凭据时，从 `true` 比较到 `null` 才会得到 `updateMask: "registry_auth"`、`body: {}`；与其他改动同时提交也要保留该掩码。
 
-敏感输入只放表单临时状态和提交请求，不进入 URL、浏览器存储、Query/Mutation 缓存、日志或错误提示；避免把含明文的请求对象作为缓存的 mutation variables。成功、取消或切换资源时释放。服务级受管密钥并非版本快照；仅轮换密钥可能不产生新版本，已有实例也未必立即重载。
+敏感输入只放表单临时状态和提交请求，不进入 URL、浏览器存储、Query/Mutation 缓存、日志或错误提示；避免把含明文的请求对象作为缓存的 mutation variables。成功、取消或切换资源时释放。移除或替换密钥只影响新部署，不比较不同版本的密钥名称来推断可用性。
 
 ### 2.3 流量、Tag 和回滚
 
 - 抽屉以 `service.traffic` 为期望配置，空配置等价于跟随最新 100%。目标互斥：`latestRevision: true` 或同一服务的完整 `revision` 名称。不得用 `trafficStatuses` 反填，否则会把跟随最新意外改成固定版本。实际流量按 `trafficStatuses` 中的版本汇总，逐一展示已分配的 Tag 地址，未生效时区分期望和实际。
 - 每项 `percent` 为 0–100 的整数，总和 100。非空 Tag 按 CloudRun `service_spec.go` 校验：匹配 `^[a-z0-9]([a-z0-9-]{0,13}[a-z0-9])?$`，唯一且不含 `---`。Knative 对数字开头的 Tag、完整域名长度和保留端口可能有额外限制；由 CloudRun 处理，Console 展示返回的错误或失败状态，不硬编码集群规则或拼接域名。
-- 仅选择本服务 `Ready=True` 且未调谐的历史版本回滚；确认框展示目标、停止跟随最新和保留的 Tag。构造一条固定版本 100% 的无 Tag 目标，加原有带 Tag 的目标（保留指向、占比改为 0），去掉其余无 Tag 目标。回滚只切流，不还原模板、密钥或仓库凭据。普通切流与回滚都用 `makeUpdateMask(ServiceUpdateFields, { traffic: true })`，仅发 `service: { name, etag, traffic }`；无变化不发请求。
+- 仅选择本服务 `Ready=True` 且未调谐的历史版本回滚；确认框展示目标、停止跟随最新和保留的 Tag。构造一条固定版本 100% 的无 Tag 目标，加原有带 Tag 的目标（保留指向、占比改为 0），去掉其余无 Tag 目标。回滚只切流，使用目标版本的配置和凭据，不修改当前部署模板。普通切流与回滚都用 `makeUpdateMask(ServiceUpdateFields, { traffic: true })`，仅发 `service: { name, etag, traffic }`；无变化不发请求。
+- 版本表的状态列只显示状态徽标。配置快照展示版本自身的变量和受管标记，真实启动错误查看诊断事件，保留日志失败引导。
 
 ### 2.4 分页、调谐与缓存（`api.ts`）
 
@@ -143,9 +144,15 @@ sequenceDiagram
 
 ---
 
+### 2.6 CloudRun 不可变凭据
+
+在 `app/cloudrun/service/internal/data` 中由 `service_secret.go` 管理环境和私有仓两类独立快照，`service_knative.go` 将实际引用写入模板，`service.go` 协调创建、更新与删除。每份快照随机命名、标记所属服务 UID、`immutable: true`，不在名称或日志中暴露内容摘要。未变更则复用，`retain_secret` 仅来自当前模板指向的同名键。明文不写入 PG 或模板。切流不读取或重写凭据。
+
+当前快照由 Knative Service 持有；替换后由仍引用它的 Revision 按 UID 持有，最后一个所有者消失时由 Kubernetes GC 回收。只按需读取已知名称和本服务版本，不扩大 Secret RBAC。处理未完成的调谐、并发冲突和提交结果不明的情况；只有确认未被引用的本次新建快照才能被补偿删除。删除按资源实例 UID 隔离。旧固定名模型不做兼容或自动迁移。
+
 ## 3. 界面与验收要求
 
 - **设计系统门禁兼容**：不改动或仅在确有必要时按 `DESIGN.md` 规范扩展令牌；所有面板与表格保持单层 `1px` `border-border` 结构，绝不出现边框卡片套边框卡片；弹窗遵守 `DialogContent` 既有 `grid-cols-[minmax(0,1fr)]` 约束防止长镜像 URL 或日志撑破宽度。
 - **冻结组织只读保护**：从当前项目所属组织查询派生一份可写状态，供操作入口与提交共用。状态未确认或 `ORGANIZATION_STATE_FROZEN` 时禁止写入，查看和排障仍可用。权限最终由服务端裁决。
 - **布局与可访问性**：窄屏取消 Sticky 并将摘要放入单栏文档流，表格与终端仅在自身区域滚动。状态提供文字，图标按钮提供可访问名称和提示，弹窗支持键盘关闭及焦点恢复。校验失败自动展开并聚焦首个错误项。禁用占位不导航、不发请求。
-- **变更范围**：仅改 Console、必要的依赖锁及相关文档。沿用已有同源路由、后端和生成客户端；在已登录网关验证真实的事件流、权限与关闭行为，不能用 Vite 直连结果替代。
+- **变更范围**：Console、CloudRun 受管凭据生命周期及其测试、必要的依赖锁和文档。沿用已有同源路由和生成客户端；在已登录网关验证真实的事件流、权限与关闭行为，不能用 Vite 直连结果替代。
