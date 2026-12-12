@@ -40,7 +40,7 @@
 
 - Go 版本由根 `go.mod` 管理：`go` 指令表示最低支持版本，不为补丁版本抬高，避免强制依赖方和本地 `go.work` 跟着升级；需要标准库安全补丁时用 `toolchain` 指令固定补丁版本，CI 通过 `actions/setup-go` 读取 `go.mod`。
 - `buf`、`golangci-lint`、`just`、`fga`（`aqua:openfga/cli`）、`kubectl`、`tilt`、`prek`、`node`、`pnpm` 由根 `mise.toml` 固定版本；本地通过 `mise install`、CI 通过 `jdx/mise-action` 使用同一份版本。
-- 所有 protoc 插件（含 Plateau AuthN/AuthZ/Audit/CRUD 与 Servora 插件）及 Wire/Ent 均在根 `go.mod` 的 `tool` 块声明并通过 `go tool` 执行；不再使用 `just plugin`/`just cli` 安装，Servora 插件版本随 `go.mod` 中的 `github.com/Servora-Kit/servora` 同步。生成路径与入口详见 [generation](../../api/proto/generation.md)。
+- 所有 protoc 插件（Servora 8 款通用插件与留守实验期插件 `protoc-gen-plateau-mcp`）及 Wire/Ent 均在根 `go.mod` 的 `tool` 块声明并通过 `go tool` 执行；不再使用 `just plugin`/`just cli` 安装，Servora 插件版本随 `go.mod` 中的 `github.com/Servora-Kit/servora` 同步。生成路径与入口详见 [generation](../../api/proto/generation.md)。
 - 依赖与工具版本由 Renovate 跟踪更新。
 - 根 justfile 启用了 `set export` 与 `set dotenv-override`：所有 Just 变量都会导出给 recipe 及其子进程，读取外部环境变量的 Just 变量不能与服务配置、测试使用的环境变量同名，否则空默认值会覆盖配置里的 `${VAR:默认值}`；支持自定义 `ENV_FILE` 的 recipe 在嵌套调用 `just` 时须显式透传 `--dotenv-path "{{ ENV_FILE }}"`，防止子 `just` 重新加载默认 `.env` 覆盖目标文件变量。
 - Kratos `WithResolveActualTypes(true)` 在展开字符串中的 `${VAR:default}` 时，若结果可解析为 bool/int 会替换整个标量类型；因此 YAML 字符串数组不得使用默认值为 bool/int 的子串占位符。

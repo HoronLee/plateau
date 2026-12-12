@@ -1,7 +1,7 @@
 # AGENTS.md - app/
 
 <!-- Parent: ../AGENTS.md -->
-<!-- Generated: 2026-03-15 | Updated: 2026-12-05 -->
+<!-- Generated: 2026-03-15 | Updated: 2026-12-12 -->
 
 ## 目录概览
 
@@ -17,7 +17,7 @@
 
 各服务目录可包含：
 
-- `service/`：后端（有服务私有运行时配置时在 `internal/conf/` 维护 Proto 并在 `internal/conf/gen/` 生成代码，无私有配置的服务如 `resourcemanager` 自动跳过 `gen-conf`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
+- `service/`：后端（有服务私有运行时配置时在 `internal/conf/` 维护 Proto 并在 `internal/conf/gen/` 生成代码，无私有配置的服务如 `resourcemanager`、`cloudrun` 自动跳过 `gen-conf`；对外暴露 HTTP API 的服务按需在 `internal/assets/openapi.yaml` 维护由仓库根级 `buf.openapi.gen.yaml` 生成的 OpenAPI 产物）
 - `web/`：前端（如有）
 - `manifests/`：服务专属补充资源（如有）
 
@@ -89,4 +89,4 @@ just lint                           # 全项目只读质量检查
 - 默认启用 Servora `registry/k8s` 子模块 Kubernetes 服务发现（`registry.k8s.enable: true`），服务间 gRPC 通过 `discovery:///<service>` 调用；
 - 默认值对齐集群内服务 DNS（`postgres:5432`、`redis:6379`、`http://openfga:8080`、`kafka:9092`、`http://identity-service:20000/keys`）与标准 `:443` 域名 `https://*.plateau.localhost`，各环境差异统一通过环境变量（K8s `ConfigMap` / `Secret`）覆盖。
 
-在 `configs/` 中定义的 `.yaml` 在代码中通过配置结构体映射：服务私有运行配置 Proto 统一定义在各自 `app/{ServiceName}/service/internal/conf/` 下（package `plateau.internal.<service>.conf`），平台共享基础设施与安全组件配置定义在根 `proto/plateau/{infra,security}/` 下。
+在 `configs/` 中定义的 `.yaml` 在代码中通过配置结构体映射：服务私有运行配置 Proto 统一定义在各自 `app/{ServiceName}/service/internal/conf/` 下（package `plateau.internal.<service>.conf`），通用中间件与底层安全配置消费 `buf.build/servora/servora`，云平台留守共享基础设施与安全组件配置定义在根 `proto/plateau/{infra,security}/` 下。
