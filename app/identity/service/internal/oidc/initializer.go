@@ -14,7 +14,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclient"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/predicate"
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/go-jose/go-jose/v4"
 )
 

@@ -7,8 +7,8 @@ import (
 
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security/audit"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )

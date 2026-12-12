@@ -10,10 +10,10 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/timestamp.proto";
 import "plateau/blog/v1/profile.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1";
 
@@ -70,14 +70,14 @@ message Attachment {
 
 // AttachmentService manages presigned browser uploads and flat studio attachment listings.
 service AttachmentService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "author"
     resource_type: "blog"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -103,14 +103,14 @@ service AttachmentService {
   rpc GetAttachment(GetAttachmentRequest) returns (Attachment) {
     option (google.api.http) = {get: "/v1/blog/studio/{name=attachments/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListAttachments returns READY attachments (own attachments by default; all when site admin sets all_authors).
   rpc ListAttachments(ListAttachmentsRequest) returns (ListAttachmentsResponse) {
     option (google.api.http) = {get: "/v1/blog/studio/attachments"};
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // DeleteAttachment deletes the object from S3 and removes the attachment metadata and ownership tuple.

@@ -1,4 +1,3 @@
-import type { FilterExpression } from '@horonlee/plateau-utils/crud';
 import type {
   CreateOAuthClientRequest,
   ListOAuthClientsRequest,
@@ -13,10 +12,16 @@ import type {
   OAuthClientSecret,
   TokenEndpointAuthMethod,
 } from '@plateau/api/plateau/identity/v1';
+import type { FilterExpression } from '@servora/proto-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
+import {
+  OAuthClientFields,
+  OAuthClientName,
+  OAuthClientUpdateFields,
+} from '@plateau/api/plateau/identity/v1/oauth_client.crud';
 import {
   applyCursorPage,
   buildFilter,
@@ -28,12 +33,7 @@ import {
   filterContains,
   nextCursorPage,
   prevCursorPage,
-} from '@horonlee/plateau-utils/crud';
-import {
-  OAuthClientFields,
-  OAuthClientName,
-  OAuthClientUpdateFields,
-} from '@plateau/api/plateau/identity/v1/oauth_client.crud';
+} from '@servora/proto-utils/crud';
 
 import { isLoopbackHost, validateLogoUri } from '#/utils/cursor-pagination';
 
@@ -43,7 +43,7 @@ export {
   normalizeSafeHttpImageUrl,
   validateLogoUri,
 } from '#/utils/cursor-pagination';
-export type { CursorPaginationState } from '@horonlee/plateau-utils/crud';
+export type { CursorPaginationState } from '@servora/proto-utils/crud';
 export {
   applyCursorPage,
   createCursorPagination,

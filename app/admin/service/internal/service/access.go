@@ -6,10 +6,10 @@ import (
 	"fmt"
 
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
-	terrors "github.com/HoronLee/plateau/transport/errors"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	terrors "github.com/Servora-Kit/servora/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 

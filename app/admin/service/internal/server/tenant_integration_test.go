@@ -6,6 +6,7 @@ import (
 	"crypto/rsa"
 	"encoding/base64"
 	"encoding/json"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 	"math/big"
 	"net"
@@ -20,8 +21,6 @@ import (
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
-	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
@@ -30,6 +29,8 @@ import (
 	"github.com/HoronLee/plateau/security"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	svrgrpc "github.com/Servora-Kit/servora/transport/server/grpc"
@@ -472,7 +473,7 @@ func TestAdminTenantOrchestrationEndToEndOverGRPC(t *testing.T) {
 			Listen: &serverv1.Server_Listen{Addr: proto.String(rmGRPCAddr), Timeout: durationpb.New(5 * time.Second)},
 		}),
 		svrgrpc.WithMiddleware(
-			authnjwt.ServerFor[authnjwt.ServiceClaims](rmAuthn, security.WithRulesFuncs(resourcemanagerv1.AuthnRules)),
+			authnjwt.ServerFor[authnjwt.ServiceClaims](rmAuthn, rules.WithFuncs(resourcemanagerv1.AuthnRules)),
 		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			resourcemanagerv1.RegisterOrganizationServiceServer(s, rmImpl)

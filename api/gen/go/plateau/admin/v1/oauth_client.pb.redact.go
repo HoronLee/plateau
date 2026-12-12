@@ -6,11 +6,11 @@ package adminv1
 import (
 	validate "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	mcppb "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
 	redactv3 "github.com/Servora-Kit/servora/api/go/servora/redact/v3"
+	auditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	authnpb "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	authzpb "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	annotations "google.golang.org/genproto/googleapis/api/annotations"
 	proto "google.golang.org/protobuf/proto"
 	emptypb "google.golang.org/protobuf/types/known/emptypb"
@@ -26,11 +26,11 @@ var _ emptypb.Empty
 var _ fieldmaskpb.FieldMask
 var _ timestamppb.Timestamp
 var _ identityv1.OAuthClientSecret
+var _ mcppb.ToolRule
+var _ redactv3.FieldRules
 var _ auditpb.AuditRule
 var _ authnpb.AuthnRule
 var _ authzpb.ResourceNameTarget
-var _ mcppb.ToolRule
-var _ redactv3.FieldRules
 
 // Redact returns a redacted representation without mutating x.
 func (x *ListOAuthClientsRequest) Redact() string {

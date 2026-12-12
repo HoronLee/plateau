@@ -10,18 +10,18 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1;resourcemanagerv1";
 
 // MembershipService manages direct organization and project role bindings synchronized with OpenFGA.
 service MembershipService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_AUTHZ
   };
@@ -30,7 +30,7 @@ service MembershipService {
   rpc ListOrganizationMembers(ListOrganizationMembersRequest) returns (ListOrganizationMembersResponse) {
     option (google.api.http) = {get: "/v1/resourcemanager/{parent=organizations/*}/members"};
     option (google.api.method_signature) = "parent,page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // AddOrganizationMember binds a user to a team organization with a predefined role.
@@ -61,7 +61,7 @@ service MembershipService {
   rpc ListProjectMembers(ListProjectMembersRequest) returns (ListProjectMembersResponse) {
     option (google.api.http) = {get: "/v1/resourcemanager/{parent=projects/*}/members"};
     option (google.api.method_signature) = "parent,page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // AddProjectMember binds an eligible human or same-organization service account to a project with one or more roles.

@@ -20,9 +20,9 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginsession"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
 	"github.com/HoronLee/plateau/security"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

@@ -2,20 +2,20 @@ package server
 
 import (
 	"fmt"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/HoronLee/plateau/app/blog/service/internal/assets"
 	"github.com/HoronLee/plateau/app/blog/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/authz/openfga"
-	httpsession "github.com/HoronLee/plateau/security/session"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
+	httpsession "github.com/Servora-Kit/servora/security/session"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/Servora-Kit/servora/transport/server/http/health"
 	"github.com/alexedwards/scs/v2"
@@ -59,9 +59,9 @@ func NewHTTPServer(
 		svrhttp.WithObservability(obs, m, l.With("scope", "blog/server/http")),
 		svrhttp.WithFilter(browserFilter),
 		svrhttp.WithMiddleware(
-			session.Server(sessionAuthn, security.WithRulesFuncs(blogv1.AuthnRules)),
-			audit.Server(auditor, security.WithRulesFuncs(blogv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(blogv1.AuthzRules)),
+			session.Server(sessionAuthn, rules.WithFuncs(blogv1.AuthnRules)),
+			audit.Server(auditor, rules.WithFuncs(blogv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(blogv1.AuthzRules)),
 		),
 		svrhttp.WithHealthCheck(health.NewHandler()),
 		svrhttp.WithServices(func(s *khttp.Server) {

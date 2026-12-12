@@ -7,9 +7,9 @@ import (
 	"testing"
 	"time"
 
-	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	security "github.com/HoronLee/plateau/security"
+	authnpb "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 )
 

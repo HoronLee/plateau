@@ -33,7 +33,6 @@ import (
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
@@ -43,6 +42,7 @@ import (
 	"github.com/HoronLee/plateau/security/audit"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/google/uuid"
@@ -418,7 +418,7 @@ obs:
       allowed_grant_types: [authorization_code, refresh_token, client_credentials]
       audiences: [identity, audit]
 `, identityOrigin, signingPath, cryptoPath, oidcClientSecret, adminCallbackURI),
-		"openfga.yaml": fmt.Sprintf("open_fga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
+		"openfga.yaml": fmt.Sprintf("openfga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
 		"session.yaml": "session:\n  lifetime: 86400s\n  idle_timeout: 3600s\n  cookie:\n    name: identity_session\n    secure: false\n",
 		"redis.yaml":   fmt.Sprintf("redis:\n  network: tcp\n  addr: %q\n  password: %q\n  db: 0\n", defaultRedisAddr, defaultRedisPass),
 		"cap.yaml":     fmt.Sprintf("cap:\n  signing_secret: %q\n  redis_key_prefix: %q\n", "identity-test-cap-secret-at-least-32-bytes", "it_"+uuid.NewString()+":"),

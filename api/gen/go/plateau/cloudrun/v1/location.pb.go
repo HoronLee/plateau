@@ -8,9 +8,9 @@ package cloudrunv1
 
 import (
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -29,7 +29,7 @@ var File_plateau_cloudrun_v1_location_proto protoreflect.FileDescriptor
 
 const file_plateau_cloudrun_v1_location_proto_rawDesc = "" +
 	"\n" +
-	"\"plateau/cloudrun/v1/location.proto\x12\x13plateau.cloudrun.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\"plateau/location/v1/location.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto2\xf5\x03\n" +
+	"\"plateau/cloudrun/v1/location.proto\x12\x13plateau.cloudrun.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\"plateau/location/v1/location.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto2\xf5\x03\n" +
 	"\x0fLocationService\x12\xe3\x01\n" +
 	"\rListLocations\x12).plateau.location.v1.ListLocationsRequest\x1a*.plateau.location.v1.ListLocationsResponse\"{\xdaA\x06parent\xc2\xc1\x18<\b\x02\x12\x11can_view_cloudrun\x1a\aproject2\x1c\n" +
 	"\x06parent\x12\x12projects/{project}\x82\xd3\xe4\x93\x02,\x12*/v1/cloudrun/{parent=projects/*}/locations\x12\xed\x01\n" +

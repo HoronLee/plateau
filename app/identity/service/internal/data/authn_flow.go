@@ -15,7 +15,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

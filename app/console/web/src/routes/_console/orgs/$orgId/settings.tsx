@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { RotateCcw } from "lucide-react"
 import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
+import { buildUpdatePatch } from "@servora/proto-utils/crud"
 import {
   OrganizationName,
   OrganizationUpdateFields,

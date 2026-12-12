@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"net/http"
 	"net/http/httptest"
 	"net/url"
@@ -11,18 +12,17 @@ import (
 	"testing"
 	"time"
 
-	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	identityauthn "github.com/HoronLee/plateau/app/identity/service/internal/authn"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
-	corecrud "github.com/HoronLee/plateau/crud"
-	"github.com/HoronLee/plateau/security"
 	sessionauthn "github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/password"
-	sessions "github.com/HoronLee/plateau/security/session"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	sessions "github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -650,7 +650,7 @@ func TestAuthnAndAccountServiceInitialPasswordAndDeleteFlows(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authnMW := sessionauthn.Server(sessionAuthn, security.WithRulesFuncs(identityv1.AuthnRules))
+	authnMW := sessionauthn.Server(sessionAuthn, rules.WithFuncs(identityv1.AuthnRules))
 	var capturedAuthedCtx context.Context
 	deleteCtx := transport.NewServerContext(ctx, stubServerTransport{op: identityv1.OperationAccountServiceDeleteAccount})
 	if _, err := authnMW(func(authedCtx context.Context, req any) (any, error) {

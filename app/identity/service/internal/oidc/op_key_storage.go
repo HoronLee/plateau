@@ -4,7 +4,7 @@ import (
 	"context"
 	"fmt"
 
-	securityjwt "github.com/HoronLee/plateau/security/jwt"
+	securityjwt "github.com/Servora-Kit/servora/security/jwt"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcsigningkey"

@@ -10,9 +10,9 @@ import (
 	"testing"
 	"time"
 
-	redispb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
 	capv1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/cap/v1"
-	infraredis "github.com/HoronLee/plateau/infra/redis"
+	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
+	infraredis "github.com/Servora-Kit/servora/infra/redis"
 	"github.com/alicebob/miniredis/v2"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"google.golang.org/protobuf/types/known/durationpb"

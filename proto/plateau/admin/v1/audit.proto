@@ -8,24 +8,24 @@ import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/timestamp.proto";
 import "plateau/audit/v1/event.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1";
 
 // AuditService 面向平台管理员提供全平台审计事件的只读查询编排接口。
 service AuditService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "read_audit"
     resource_type: "platform"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+  option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
   option (plateau.security.mcp.v1.service_default) = {mode: MCP_MODE_ENABLED};
 
   // ListEvents 分页检索全平台审计事件。
@@ -67,7 +67,7 @@ message GetEventRequest {
 message ListEventsRequest {
   google.protobuf.Timestamp start_time = 1 [(google.api.field_behavior) = OPTIONAL];
   google.protobuf.Timestamp end_time = 2 [(google.api.field_behavior) = OPTIONAL];
-  plateau.security.audit.v1.AuditCategory category = 3 [(google.api.field_behavior) = OPTIONAL];
+  servora.security.audit.v1.AuditCategory category = 3 [(google.api.field_behavior) = OPTIONAL];
   // Exact producer service identifier (e.g. "//admin.service", "//identity.service").
   string service = 4 [(google.api.field_behavior) = OPTIONAL];
   // Exact CloudEvents type (e.g. "plateau.audit.rpc.v1").

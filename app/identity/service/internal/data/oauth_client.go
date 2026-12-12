@@ -18,10 +18,10 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthconsent"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
 	"github.com/HoronLee/plateau/security"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

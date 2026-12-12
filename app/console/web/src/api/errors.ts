@@ -14,7 +14,7 @@ import {
   isServiceAccountErrorReason,
   ServiceAccountErrorReason,
 } from "@plateau/api/plateau/resourcemanager/v1/service_account.errors"
-import { classifyApiError } from "@horonlee/plateau-utils/client"
+import { classifyApiError } from "@servora/proto-utils/client"
 
 import { isReauthCircuitOpen } from "./reauth.ts"
 

@@ -2,12 +2,12 @@ package server
 
 import (
 	"fmt"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
@@ -44,8 +44,8 @@ func NewMCPServer(
 	tenantSvc *service.TenantService,
 	l *slog.Logger,
 ) (*platmcp.Server, error) {
-	authzRules := security.WithRulesFuncs(adminv1.AuthzRules)
-	auditRules := security.WithRulesFuncs(adminv1.AuditRules)
+	authzRules := rules.WithFuncs(adminv1.AuthzRules)
+	auditRules := rules.WithFuncs(adminv1.AuditRules)
 
 	srv, err := platmcp.NewServer(
 		platmcp.WithApp(app),

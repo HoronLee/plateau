@@ -1,11 +1,11 @@
 package server
 
 import (
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
@@ -33,9 +33,9 @@ func NewGRPCServer(
 		svrgrpc.WithConfig(c.GetGrpc()),
 		svrgrpc.WithObservability(obs, m, l.With("scope", "cloudrun/server/grpc")),
 		svrgrpc.WithMiddleware(
-			jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, security.WithRulesFuncs(cloudrunv1.AuthnRules)),
-			audit.Server(auditor, security.WithRulesFuncs(cloudrunv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(cloudrunv1.AuthzRules)),
+			jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, rules.WithFuncs(cloudrunv1.AuthnRules)),
+			audit.Server(auditor, rules.WithFuncs(cloudrunv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(cloudrunv1.AuthzRules)),
 		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			cloudrunv1.RegisterLocationServiceServer(s, locSvc)

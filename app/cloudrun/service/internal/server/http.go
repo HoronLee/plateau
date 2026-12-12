@@ -1,12 +1,12 @@
 package server
 
 import (
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/assets"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
@@ -37,9 +37,9 @@ func NewHTTPServer(
 		svrhttp.WithHealthCheck(health.NewHandler()),
 		svrhttp.WithAPIDocsData(assets.OpenAPI),
 		svrhttp.WithMiddleware(
-			jwt.ServerFor[jwt.TenantClaims](jwtAuthn, security.WithRulesFuncs(cloudrunv1.AuthnRules)),
-			audit.Server(auditor, security.WithRulesFuncs(cloudrunv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(cloudrunv1.AuthzRules)),
+			jwt.ServerFor[jwt.TenantClaims](jwtAuthn, rules.WithFuncs(cloudrunv1.AuthnRules)),
+			audit.Server(auditor, rules.WithFuncs(cloudrunv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(cloudrunv1.AuthzRules)),
 		),
 		svrhttp.WithServices(func(s *khttp.Server) {
 			cloudrunv1.RegisterLocationServiceHTTPServer(s, locSvc)

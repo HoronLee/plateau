@@ -7,10 +7,10 @@
 package identityv1
 
 import (
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/go/servora/errors/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -149,7 +149,7 @@ var File_plateau_identity_v1_session_proto protoreflect.FileDescriptor
 
 const file_plateau_identity_v1_session_proto_rawDesc = "" +
 	"\n" +
-	"!plateau/identity/v1/session.proto\x12\x13plateau.identity.v1\x1a\x1cgoogle/api/annotations.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\x0f\n" +
+	"!plateau/identity/v1/session.proto\x12\x13plateau.identity.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\x0f\n" +
 	"\rLogoutRequest\"\x10\n" +
 	"\x0eLogoutResponse*j\n" +
 	"\x12SessionErrorReason\x12$\n" +

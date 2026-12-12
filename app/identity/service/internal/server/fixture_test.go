@@ -21,7 +21,6 @@ import (
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	cappb "github.com/HoronLee/plateau/api/gen/go/plateau/security/cap/v1"
-	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	identityauthn "github.com/HoronLee/plateau/app/identity/service/internal/authn"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
@@ -35,6 +34,7 @@ import (
 	"github.com/HoronLee/plateau/security/password"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/alexedwards/scs/v2"
 	cloudevents "github.com/cloudevents/sdk-go/v2"

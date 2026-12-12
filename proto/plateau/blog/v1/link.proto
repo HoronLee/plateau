@@ -9,10 +9,10 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1";
 
@@ -89,14 +89,14 @@ message PublicLinkGroup {
 
 // LinkService manages structured friend link groups and cards for studio admins and public /links.
 service LinkService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "admin"
     resource_type: "blog"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -114,14 +114,14 @@ service LinkService {
   rpc GetLinkGroup(GetLinkGroupRequest) returns (LinkGroup) {
     option (google.api.http) = {get: "/v1/blog/studio/{name=linkGroups/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListLinkGroups lists friend link groups in studio.
   rpc ListLinkGroups(ListLinkGroupsRequest) returns (ListLinkGroupsResponse) {
     option (google.api.http) = {get: "/v1/blog/studio/linkGroups"};
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // UpdateLinkGroup updates a friend link group.
@@ -152,14 +152,14 @@ service LinkService {
   rpc GetFriendLink(GetFriendLinkRequest) returns (FriendLink) {
     option (google.api.http) = {get: "/v1/blog/studio/{name=friendLinks/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListFriendLinks lists friend link cards in studio.
   rpc ListFriendLinks(ListFriendLinksRequest) returns (ListFriendLinksResponse) {
     option (google.api.http) = {get: "/v1/blog/studio/friendLinks"};
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // UpdateFriendLink updates mutable fields on a friend link card.
@@ -180,9 +180,9 @@ service LinkService {
   // ListPublicLinks returns grouped friend links and this blog's own feed metadata for /links.
   rpc ListPublicLinks(ListPublicLinksRequest) returns (ListPublicLinksResponse) {
     option (google.api.http) = {get: "/v1/blog/public/links"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 }
 

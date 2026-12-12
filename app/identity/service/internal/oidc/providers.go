@@ -2,12 +2,12 @@ package oidc
 
 import (
 	"fmt"
+	"github.com/Servora-Kit/servora/security/loopback"
 	"net/url"
 
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
-	"github.com/HoronLee/plateau/security"
 	"github.com/google/wire"
 )
 
@@ -26,7 +26,7 @@ func NewCIMDResolver(config *identityconf.OIDC) (*cimd.Resolver, error) {
 		return nil, err
 	}
 	localDev := insecure
-	if parsed, parseErr := url.Parse(normalizedIssuer); parseErr == nil && security.IsLoopbackHost(parsed.Hostname()) {
+	if parsed, parseErr := url.Parse(normalizedIssuer); parseErr == nil && loopback.IsLoopbackHost(parsed.Hostname()) {
 		localDev = true
 	}
 	enabled := config.CimdEnabled == nil || config.GetCimdEnabled()

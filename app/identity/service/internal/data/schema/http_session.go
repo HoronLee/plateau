@@ -2,7 +2,7 @@ package schema
 
 import (
 	"entgo.io/ent"
-	entmixin "github.com/HoronLee/plateau/infra/entgo/mixin"
+	entmixin "github.com/Servora-Kit/servora/infra/entgo/mixin"
 )
 
 // HTTPSession 定义官方 SCS PostgreSQL Store 使用的表，运行时由 Store 读写。

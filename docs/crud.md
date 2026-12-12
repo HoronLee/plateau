@@ -1,19 +1,19 @@
 # CRUD 生态
 
-Plateau CRUD 是一组显式组合的资源 API 组件。它从 Proto resource descriptor 生成类型化资源名、全量字段集与可写字段集，在 service 层规范化 List、FieldMask 与字段生命周期，在 data 层把后端中立查询与掩码清空绑定到持久化实现。
+Servora CRUD 是一组显式组合的资源 API 组件（由母框架 `github.com/Servora-Kit/servora` 与 `@servora/proto-utils` 提供，供 Plateau 各微服务统一消费）。它从 Proto resource descriptor 生成类型化资源名、全量字段集与可写字段集，在 service 层规范化 List、FieldMask 与字段生命周期，在 data 层把后端中立查询与掩码清空绑定到持久化实现。
 
 它不是自动生成 repository 的 Active Record 框架，也不接管授权、租户、事务、业务错误或存储模型。
 
 ## 组件与职责
 
-| 组件 | 路径 | 职责 |
+| 组件 | 路径 / 包名 | 职责 |
 |---|---|---|
-| 公共协议 | `proto/plateau/crud/v1` | CRUD 框架错误 reason（`CrudErrorReason`）、服务端 page-token payload |
-| 代码生成器 | `cmd/protoc-gen-plateau-crud` | Go `*_crud.pb.go` 与 TS `*.crud.ts`：资源类型、descriptor、`*Fields`、`*UpdateFields`、资源名 helper |
-| Go runtime | `crud` | `ResourcePlan`（`plan.go`）、`ListQuery`/`ListResult`（`list.go`）、AIP-160 过滤（`filter.go`）、page token（`page_token.go`） |
-| 读映射 | `crud/mapper` | PO → 资源 PB 的同名映射、`WithEnum`、`WithFlatten`、`WithFieldMapping`、`WithConverters`、`WithResourceName`、`WithPostToDTOHook` |
-| Ent adapter | `infra/entgo/crud` | `ListFields`（含 `WithEnum`）、filter/order/keyset/Count、非泛型 `*ClearHelper` |
-| TypeScript runtime | `@horonlee/plateau-utils/crud` | `buildUpdatePatch`、`makeUpdateMask`、`buildFilter`、`enumFilterValue`、`buildOrderBy`、双向游标分页状态机、`ResourceNameError` |
+| 公共协议 | `buf.build/servora/servora`（`servora/crud/v1`） | CRUD 框架错误 reason（`CrudErrorReason`）、服务端 page-token payload |
+| 代码生成器 | `github.com/Servora-Kit/servora/cmd/protoc-gen-servora-crud` | Go `*_crud.pb.go` 与 TS `*.crud.ts`：资源类型、descriptor、`*Fields`、`*UpdateFields`、资源名 helper |
+| Go runtime | `github.com/Servora-Kit/servora/crud` | `ResourcePlan`（`plan.go`）、`ListQuery`/`ListResult`（`list.go`）、AIP-160 过滤（`filter.go`）、page token（`page_token.go`） |
+| 读映射 | `github.com/Servora-Kit/servora/crud/mapper` | PO -> 资源 PB 的同名映射、`WithEnum`、`WithFlatten`、`WithFieldMapping`、`WithConverters`、`WithResourceName`、`WithPostToDTOHook` |
+| Ent adapter | `github.com/Servora-Kit/servora/infra/entgo/crud` | `ListFields`（含 `WithEnum`）、filter/order/keyset/Count、非泛型 `*ClearHelper` |
+| TypeScript runtime | `@servora/proto-utils/crud` | `buildUpdatePatch`、`makeUpdateMask`、`buildFilter`、`enumFilterValue`、`buildOrderBy`、双向游标分页状态机、`ResourceNameError` |
 
 标准数据流：
 
@@ -147,7 +147,7 @@ query, err := s.plan.PrepareList(crud.ListInput{
 
 - **边缘通配符**：字符串字段在 `=` / `!=` 下支持确定性边缘通配（`"foo"` 精确匹配、`"foo*"` 前缀、`"*foo"` 后缀、`"*foo*"` 包含、` "*"` 非空列匹配）；去除边缘 `*` 后仍含未转义 `*` 的内部 glob（如 `"foo*bar"`）返回 `INVALID_FILTER`。字面量 `*` 与 `\` 分别写作 `\*` 与 `\\`。
 - **安全上限**：内置固定安全上限（filter 最大 8 KiB / 128 AST 节点 / 8 层深度 / 64 个 OR 分支；order_by 最大 2 KiB / 8 个排序项；page_size 默认 50、最大 1000）。
-- **游标令牌绑定**：`page_token` 指纹绑定资源类型、`Collection`、规范化过滤 AST、固定过滤配置 `plateau.crud.filter.v1`、最终稳定排序、字段比较配置与业务 `scope`；任一条件变化都会拒绝旧令牌并返回 `INVALID_PAGE_TOKEN`。
+- **游标令牌绑定**：`page_token` 指纹绑定资源类型、`Collection`、规范化过滤 AST、固定过滤配置 `servora.crud.filter.v1`、最终稳定排序、字段比较配置与业务 `scope`；任一条件变化都会拒绝旧令牌并返回 `INVALID_PAGE_TOKEN`。
 - **总数可选计算**：仅 `IncludeTotal: true` 时执行 `COUNT`；服务层统一通过 `result.TotalSizePtr()` 赋值给 Proto `optional int64 total_size`。
 
 ### Response 清理
@@ -221,11 +221,11 @@ if err := r.clear.Apply(prepared.Resource(), prepared.WriteMask(), upd.Mutation(
 
 ## 框架错误与业务错误
 
-`plateau.crud.v1.CrudErrorReason` 仅用于框架自身的输入与契约校验（`INVALID_RESOURCE_NAME`、`INVALID_PAGE_TOKEN`、`INVALID_FILTER`、`INVALID_ORDER_BY`、`INVALID_FIELD_MASK`、`INVALID_FIELD_VALUE`、`INTERNAL`）。资源不存在、唯一约束冲突、ETag 冲突、软删除状态及权限策略均由各微服务自身的领域错误定义并映射。
+`servora.crud.v1.CrudErrorReason` 仅用于框架自身的输入与契约校验（`INVALID_RESOURCE_NAME`、`INVALID_PAGE_TOKEN`、`INVALID_FILTER`、`INVALID_ORDER_BY`、`INVALID_FIELD_MASK`、`INVALID_FIELD_VALUE`、`INTERNAL`）。资源不存在、唯一约束冲突、ETag 冲突、软删除状态及权限策略均由各微服务自身的领域错误定义并映射。
 
 ## TypeScript 客户端
 
-`protoc-gen-plateau-crud target=ts` 生成 `*.crud.ts`，配合 `@horonlee/plateau-utils/crud` 完成类型安全的筛选、排序、差量更新补丁构建与双向游标分页：
+`protoc-gen-servora-crud target=ts` 生成 `*.crud.ts`，配合 `@servora/proto-utils/crud` 完成类型安全的筛选、排序、差量更新补丁构建与双向游标分页：
 
 ```ts
 import type { UserStatus } from "@plateau/api/plateau/identity/v1"
@@ -240,7 +240,7 @@ import {
   enumFilterValue,
   filterContains,
   nextCursorPage,
-} from "@horonlee/plateau-utils/crud"
+} from "@servora/proto-utils/crud"
 
 const resourceName = UserName.format({ user: "u_01" })
 const filter = buildFilter(UserFields, {
@@ -270,17 +270,15 @@ const page2 = nextCursorPage(page1.state)
 just gen-check
 just lint
 just test
-pnpm --filter @horonlee/plateau-utils test
 just web::lint
 just web::test
 pnpm --dir app/admin/web run check
 pnpm --dir app/admin/web test:unit
 ```
 
-本地 PostgreSQL 方言契约验证：
+框架层 PostgreSQL 方言契约验证（在 `../servora/infra/entgo` 下执行）：
 
 ```bash
-docker compose up -d --wait postgres
-PLATEAU_ENT_POSTGRES_DSN='postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable' \
-  go test -count=1 ./infra/entgo/crud -run '^TestPostgresLiveContract$'
+SERVORA_ENT_POSTGRES_DSN='postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable' \
+  go test -count=1 ./crud -run '^TestPostgresLiveContract$'
 ```

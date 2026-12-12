@@ -1,24 +1,19 @@
 # 平台前端工具包 `@horonlee/plateau-utils`
 
-适用于修改 `web/packages/plateau-utils/`，或在应用中接入 `@horonlee/plateau-utils`（`.` / `./client`、`./crud`、`./lro`、`./error-reasons/*`）的任务。这里定义共享浏览器通信、AIP CRUD 查询构建、强类型 LRO SSE 订阅与平台公共错误枚举导出；应用自身的路由、状态和业务错误文案仍由各应用规范负责。
+适用于修改 `web/packages/plateau-utils/`，或在应用中接入 `@horonlee/plateau-utils`（`.` / `./lro`、`./error-reasons/*`）的任务。通用浏览器通信客户端（`.` / `./client`：HTTP/SSE/WebSocket、`classifyApiError`）、AIP CRUD 查询构建（`./crud`）以及通用 `CrudErrorReason` / `SecurityErrorReason` 已归口至 [`@servora/proto-utils`](../../servora/web/index.md)；`@horonlee/plateau-utils`（`0.2.0+`）保留公开包与原有发布流程，专注于承载云平台专属与孵化期前端共享能力（当前为强类型 LRO SSE 订阅与 `plateau/lro/v1/errors` 错误枚举）。
 
 ## 开发前检查
 
-- 接入前确认应用运行时、代理和既有 adapter，不把共享包能力视为所有应用已启用的行为。
-- 读取所改协议对应的 [HTTP](http.md)、[SSE](sse.md) 或 [WebSocket](websocket.md)，并核对生成客户端的 `unary`、`serverStream`、`duplexStream` 调用形态。
-- 浏览器相对地址与服务端绝对地址的约束不同；使用 `createHttpClient` 的服务端代码必须提供绝对 HTTP(S) `baseURL`。
+- 接入 LRO 流式订阅前同步阅读 [架构与导出契约](architecture.md) 及底层 SSE 生命周期规范 [`@servora/proto-utils` SSE](../../servora/web/sse.md)。
+- 应用自身的路由、状态和业务错误文案仍由各应用规范负责。
 
 ## 质量检查
 
 - 修改源码后运行 `pnpm --filter @horonlee/plateau-utils test`、`pnpm --filter @horonlee/plateau-utils typecheck` 与 `pnpm --filter @horonlee/plateau-utils pack --dry-run`。
-- 对外发布通过 Git tag `plateau-utils/v<version>` 触发 `.github/workflows/publish-plateau-utils.yml`：校验提交位于 `origin/main`、已通过 `ci.yml` 且与 `package.json` `version` 一致后，通过 NPM OIDC `--provenance` 发布（`prepublishOnly` 保持 `npm run clean && npm run build`）。
-- 修改应用调用契约时，同时检查消费应用；流式协议须按真实端点进行浏览器或集成验证，HTTP 单测不替代流式端到端检查。
+- 对外发布继续通过 Git tag `plateau-utils/v<version>` 触发 `.github/workflows/publish-plateau-utils.yml`：校验提交位于 `origin/main`、已通过 `ci.yml` 且与 `package.json` `version` 一致后，通过 NPM OIDC `--provenance` 发布（`prepublishOnly` 保持 `npm run clean && npm run build`）。
 
 ## 主题索引
 
 | 主题 | 内容 |
 | --- | --- |
-| [架构与消费边界](architecture.md) | 包导出、装配职责和生成客户端适配 |
-| [HTTP](http.md) | 请求、取消、超时、重试与 `ApiError` 契约 |
-| [SSE](sse.md) | 浏览器服务端流的生命周期与失败分类 |
-| [WebSocket](websocket.md) | 双向流、缓冲和控制帧约束 |
+| [架构与导出契约](architecture.md) | `@horonlee/plateau-utils` 导出范围、`./lro` 三函数契约与 `@servora/proto-utils` 协作分工 |

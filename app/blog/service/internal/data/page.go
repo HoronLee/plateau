@@ -11,10 +11,10 @@ import (
 	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
 	entmodel "github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/page"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entdriver "github.com/HoronLee/plateau/infra/entgo"
-	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entdriver "github.com/Servora-Kit/servora/infra/entgo"
+	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
 )
 
 var listPagesScope = []byte("blog.pages.v1")

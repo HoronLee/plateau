@@ -8,9 +8,9 @@ package adminv1
 
 import (
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -118,7 +118,7 @@ var File_plateau_admin_v1_access_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_v1_access_proto_rawDesc = "" +
 	"\n" +
-	"\x1dplateau/admin/v1/access.proto\x12\x10plateau.admin.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1eplateau/identity/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\"\x12\n" +
+	"\x1dplateau/admin/v1/access.proto\x12\x10plateau.admin.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x1eplateau/identity/v1/user.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\x12\n" +
 	"\x10GetAccessRequest\"d\n" +
 	"\x11GetAccessResponse\x12-\n" +
 	"\x04user\x18\x01 \x01(\v2\x19.plateau.identity.v1.UserR\x04user\x12 \n" +

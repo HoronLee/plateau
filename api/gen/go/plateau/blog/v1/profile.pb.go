@@ -9,10 +9,10 @@ package blogv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/go/servora/errors/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -630,7 +630,7 @@ var File_plateau_blog_v1_profile_proto protoreflect.FileDescriptor
 
 const file_plateau_blog_v1_profile_proto_rawDesc = "" +
 	"\n" +
-	"\x1dplateau/blog/v1/profile.proto\x12\x0fplateau.blog.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eplateau/identity/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"P\n" +
+	"\x1dplateau/blog/v1/profile.proto\x12\x0fplateau.blog.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eplateau/identity/v1/user.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"P\n" +
 	"\n" +
 	"SocialLink\x12\x1a\n" +
 	"\bplatform\x18\x01 \x01(\tR\bplatform\x12\x10\n" +

@@ -3,11 +3,11 @@ package oidc
 import (
 	"context"
 	"fmt"
+	"github.com/Servora-Kit/servora/security/loopback"
 	"net/url"
 	"slices"
 	"strings"
 
-	"github.com/HoronLee/plateau/security"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 )
 
@@ -53,7 +53,7 @@ func NormalizeResourceURI(raw string, allowLoopbackHTTP bool) (string, error) {
 	switch scheme {
 	case "https":
 	case "http":
-		if !allowLoopbackHTTP || !security.IsLoopbackHost(parsed.Hostname()) {
+		if !allowLoopbackHTTP || !loopback.IsLoopbackHost(parsed.Hostname()) {
 			return "", fmt.Errorf("resource URI %q requires HTTPS except on loopback hosts", raw)
 		}
 	default:

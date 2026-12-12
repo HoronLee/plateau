@@ -1,7 +1,7 @@
 import type { User } from '@plateau/api/plateau/identity/v1';
 
-import { buildFilter } from '@horonlee/plateau-utils/crud';
 import { UserFields } from '@plateau/api/plateau/identity/v1/user.crud';
+import { buildFilter } from '@servora/proto-utils/crud';
 
 import { createAdminApi } from '#/api';
 import { resolveUserDisplayName } from '#/store';

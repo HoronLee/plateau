@@ -1,12 +1,12 @@
 package server
 
 import (
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/assets"
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
@@ -38,9 +38,9 @@ func NewHTTPServer(
 		svrhttp.WithHealthCheck(health.NewHandler()),
 		svrhttp.WithAPIDocsData(assets.OpenAPI),
 		svrhttp.WithMiddleware(
-			jwt.ServerFor[jwt.TenantClaims](jwtAuthn, security.WithRulesFuncs(resourcemanagerv1.AuthnRules)),
-			audit.Server(auditor, security.WithRulesFuncs(resourcemanagerv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(resourcemanagerv1.AuthzRules)),
+			jwt.ServerFor[jwt.TenantClaims](jwtAuthn, rules.WithFuncs(resourcemanagerv1.AuthnRules)),
+			audit.Server(auditor, rules.WithFuncs(resourcemanagerv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(resourcemanagerv1.AuthzRules)),
 		),
 		svrhttp.WithServices(func(s *khttp.Server) {
 			resourcemanagerv1.RegisterOrganizationServiceHTTPServer(s, orgSvc)

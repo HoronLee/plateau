@@ -5,7 +5,7 @@ import type { AdminApi } from '#/api/client';
 import { useAccessStore, useUserStore } from '@vben/stores';
 
 import { AdminUserErrorReason } from '@plateau/api/plateau/admin/v1/user.errors';
-import { SecurityErrorReason } from '@plateau/api/plateau/security/errors/v1/errors.errors';
+import { SecurityErrorReason } from '@servora/proto-utils/error-reasons/servora/security/errors/v1/errors';
 import { ApiError } from '@servora/proto-utils/errors';
 import { createPinia, setActivePinia } from 'pinia';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

@@ -5,7 +5,7 @@ import (
 	"fmt"
 
 	security "github.com/HoronLee/plateau/security"
-	sessions "github.com/HoronLee/plateau/security/session"
+	sessions "github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2"
 )
 

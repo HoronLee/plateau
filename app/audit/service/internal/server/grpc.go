@@ -1,11 +1,11 @@
 package server
 
 import (
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
 	"github.com/HoronLee/plateau/app/audit/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
@@ -29,8 +29,8 @@ func NewGRPCServer(
 		svrgrpc.WithConfig(c.GetGrpc()),
 		svrgrpc.WithObservability(obs, m, l.With("scope", "audit/server/grpc")),
 		svrgrpc.WithMiddleware(
-			jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, security.WithRulesFuncs(auditv1.AuthnRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(auditv1.AuthzRules)),
+			jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, rules.WithFuncs(auditv1.AuthnRules)),
+			openfga.Server(authorizer, rules.WithFuncs(auditv1.AuthzRules)),
 		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			auditv1.RegisterEventServiceServer(s, events)

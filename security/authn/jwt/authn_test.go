@@ -13,9 +13,9 @@ import (
 	"time"
 
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	security "github.com/HoronLee/plateau/security"
-	securityjwt "github.com/HoronLee/plateau/security/jwt"
+	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
+	securityjwt "github.com/Servora-Kit/servora/security/jwt"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 )
 

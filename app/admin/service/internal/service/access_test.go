@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"math/big"
 	"net/http"
 	"net/http/httptest"
@@ -18,13 +19,13 @@ import (
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -201,9 +202,9 @@ func TestAccessServiceGetAccessAuthzAuditAndDownstreamIsolation(t *testing.T) {
 	srv := khttp.NewServer(
 		khttp.Timeout(5*time.Second),
 		khttp.Middleware(
-			authnjwt.ServerFor[authnjwt.HumanClaims](jwtEnv.authn, security.WithRulesFuncs(adminv1.AuthnRules)),
-			audit.Server(recAuditor, security.WithRulesFuncs(adminv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(adminv1.AuthzRules)),
+			authnjwt.ServerFor[authnjwt.HumanClaims](jwtEnv.authn, rules.WithFuncs(adminv1.AuthnRules)),
+			audit.Server(recAuditor, rules.WithFuncs(adminv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(adminv1.AuthzRules)),
 		),
 	)
 	adminv1.RegisterAccessServiceHTTPServer(srv, svc)

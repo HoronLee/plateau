@@ -4,15 +4,15 @@
 package main
 
 import (
-	clickhousepb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/clickhouse/v1"
-	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
-	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/HoronLee/plateau/app/audit/service/internal/biz"
 	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/audit/service/internal/data"
 	"github.com/HoronLee/plateau/app/audit/service/internal/server"
 	internalservice "github.com/HoronLee/plateau/app/audit/service/internal/service"
+	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
+	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
 	svrwire "github.com/Servora-Kit/servora/wire"

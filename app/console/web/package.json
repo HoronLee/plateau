@@ -14,7 +14,7 @@
   "dependencies": {
     "@plateau/api": "workspace:*",
     "@horonlee/plateau-utils": "workspace:*",
-    "@servora/proto-utils": "^0.2.0",
+    "@servora/proto-utils": "^0.3.0",
     "@tanstack/react-query": "^5.70.0",
     "@tanstack/react-router": "^1.120.0",
     "class-variance-authority": "^0.7.1",

@@ -10,24 +10,24 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 import "plateau/identity/v1/idp.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1";
 
 // IdentityProviderService 面向平台管理员提供 Identity 外部身份提供商的编排管理接口。
 service IdentityProviderService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "manage_idps"
     resource_type: "platform"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -37,14 +37,14 @@ service IdentityProviderService {
   rpc ListIdentityProviders(ListIdentityProvidersRequest) returns (ListIdentityProvidersResponse) {
     option (google.api.http) = {get: "/v1/admin/identity-providers"};
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // GetIdentityProvider 按规范资源名查询单个外部身份提供商详情。
   rpc GetIdentityProvider(GetIdentityProviderRequest) returns (plateau.identity.v1.IdentityProvider) {
     option (google.api.http) = {get: "/v1/admin/{name=identityProviders/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // CreateIdentityProvider 创建外部身份提供商并加密持久化客户端密钥。

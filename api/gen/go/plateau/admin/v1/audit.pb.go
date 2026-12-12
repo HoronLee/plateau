@@ -8,11 +8,11 @@ package adminv1
 
 import (
 	v11 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/go/servora/errors/v1"
+	v1 "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -133,7 +133,7 @@ type ListEventsRequest struct {
 	state     protoimpl.MessageState `protogen:"open.v1"`
 	StartTime *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime   *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	Category  v1.AuditCategory       `protobuf:"varint,3,opt,name=category,proto3,enum=plateau.security.audit.v1.AuditCategory" json:"category,omitempty"`
+	Category  v1.AuditCategory       `protobuf:"varint,3,opt,name=category,proto3,enum=servora.security.audit.v1.AuditCategory" json:"category,omitempty"`
 	// Exact producer service identifier (e.g. "//admin.service", "//identity.service").
 	Service string `protobuf:"bytes,4,opt,name=service,proto3" json:"service,omitempty"`
 	// Exact CloudEvents type (e.g. "plateau.audit.rpc.v1").
@@ -429,7 +429,7 @@ var File_plateau_admin_v1_audit_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_v1_audit_proto_rawDesc = "" +
 	"\n" +
-	"\x1cplateau/admin/v1/audit.proto\x12\x10plateau.admin.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cplateau/audit/v1/event.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"G\n" +
+	"\x1cplateau/admin/v1/audit.proto\x12\x10plateau.admin.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1cplateau/audit/v1/event.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"G\n" +
 	"\x0fGetEventRequest\x124\n" +
 	"\x04name\x18\x01 \x01(\tB \xe2A\x01\x02\xfaA\x19\n" +
 	"\x17audit.plateau.dev/EventR\x04name\"\x9f\x05\n" +
@@ -437,7 +437,7 @@ const file_plateau_admin_v1_audit_proto_rawDesc = "" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\tstartTime\x12;\n" +
 	"\bend_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\aendTime\x12J\n" +
-	"\bcategory\x18\x03 \x01(\x0e2(.plateau.security.audit.v1.AuditCategoryB\x04\xe2A\x01\x01R\bcategory\x12\x1e\n" +
+	"\bcategory\x18\x03 \x01(\x0e2(.servora.security.audit.v1.AuditCategoryB\x04\xe2A\x01\x01R\bcategory\x12\x1e\n" +
 	"\aservice\x18\x04 \x01(\tB\x04\xe2A\x01\x01R\aservice\x12#\n" +
 	"\n" +
 	"event_type\x18\x05 \x01(\tB\x04\xe2A\x01\x01R\teventType\x12\"\n" +
@@ -497,13 +497,13 @@ var file_plateau_admin_v1_audit_proto_goTypes = []any{
 	(*ListServicesRequest)(nil),   // 4: plateau.admin.v1.ListServicesRequest
 	(*ListServicesResponse)(nil),  // 5: plateau.admin.v1.ListServicesResponse
 	(*timestamppb.Timestamp)(nil), // 6: google.protobuf.Timestamp
-	(v1.AuditCategory)(0),         // 7: plateau.security.audit.v1.AuditCategory
+	(v1.AuditCategory)(0),         // 7: servora.security.audit.v1.AuditCategory
 	(*v11.Event)(nil),             // 8: plateau.audit.v1.Event
 }
 var file_plateau_admin_v1_audit_proto_depIdxs = []int32{
 	6, // 0: plateau.admin.v1.ListEventsRequest.start_time:type_name -> google.protobuf.Timestamp
 	6, // 1: plateau.admin.v1.ListEventsRequest.end_time:type_name -> google.protobuf.Timestamp
-	7, // 2: plateau.admin.v1.ListEventsRequest.category:type_name -> plateau.security.audit.v1.AuditCategory
+	7, // 2: plateau.admin.v1.ListEventsRequest.category:type_name -> servora.security.audit.v1.AuditCategory
 	8, // 3: plateau.admin.v1.ListEventsResponse.events:type_name -> plateau.audit.v1.Event
 	2, // 4: plateau.admin.v1.AuditService.ListEvents:input_type -> plateau.admin.v1.ListEventsRequest
 	1, // 5: plateau.admin.v1.AuditService.GetEvent:input_type -> plateau.admin.v1.GetEventRequest

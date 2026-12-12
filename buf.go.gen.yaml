@@ -39,17 +39,17 @@ plugins:
 
     # ==================== Plateau & Servora custom plugins ====================
     # generate authn rules from Plateau proto annotations
-    - local: ["go", "tool", "protoc-gen-plateau-authn"]
+    - local: ["go", "tool", "protoc-gen-servora-authn"]
       out: api/gen/go
       opt: paths=source_relative
 
     # generate authz rules from Plateau proto annotations
-    - local: ["go", "tool", "protoc-gen-plateau-authz"]
+    - local: ["go", "tool", "protoc-gen-servora-authz"]
       out: api/gen/go
       opt: paths=source_relative
 
     # generate audit rules from Plateau proto annotations
-    - local: ["go", "tool", "protoc-gen-plateau-audit"]
+    - local: ["go", "tool", "protoc-gen-servora-audit"]
       out: api/gen/go
       opt: paths=source_relative
 
@@ -59,7 +59,7 @@ plugins:
       opt: paths=source_relative
 
     # generate typed CRUD descriptors, field paths, and resource-name helpers
-    - local: ["go", "tool", "protoc-gen-plateau-crud"]
+    - local: ["go", "tool", "protoc-gen-servora-crud"]
       out: api/gen/go
       opt: paths=source_relative
 

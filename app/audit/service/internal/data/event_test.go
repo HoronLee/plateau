@@ -15,13 +15,13 @@ import (
 	"time"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	clickhousepb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/clickhouse/v1"
-	securityauditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/HoronLee/plateau/app/audit/service/internal/biz"
 	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/audit/service/internal/data/schema"
-	pkgch "github.com/HoronLee/plateau/infra/clickhouse"
 	"github.com/HoronLee/plateau/security/audit"
+	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
+	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	pkgch "github.com/Servora-Kit/servora/infra/clickhouse"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

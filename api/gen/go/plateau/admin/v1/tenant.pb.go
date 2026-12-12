@@ -9,11 +9,11 @@ package adminv1
 import (
 	_ "buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
 	_ "github.com/Servora-Kit/servora/api/go/servora/errors/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -891,7 +891,7 @@ var File_plateau_admin_v1_tenant_proto protoreflect.FileDescriptor
 
 const file_plateau_admin_v1_tenant_proto_rawDesc = "" +
 	"\n" +
-	"\x1dplateau/admin/v1/tenant.proto\x12\x10plateau.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a+plateau/resourcemanager/v1/membership.proto\x1a-plateau/resourcemanager/v1/organization.proto\x1a(plateau/resourcemanager/v1/project.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xff\x01\n" +
+	"\x1dplateau/admin/v1/tenant.proto\x12\x10plateau.admin.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a+plateau/resourcemanager/v1/membership.proto\x1a-plateau/resourcemanager/v1/organization.proto\x1a(plateau/resourcemanager/v1/project.proto\x1a)plateau/security/mcp/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\xff\x01\n" +
 	"\x18ListOrganizationsRequest\x12+\n" +
 	"\tpage_size\x18\x01 \x01(\x05B\x0e\xe2A\x01\x01\xbaH\a\x1a\x05\x18\xe8\a(\x00R\bpageSize\x12#\n" +
 	"\n" +

@@ -8,9 +8,9 @@ import (
 
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/grpc/codes"

@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
@@ -13,14 +14,14 @@ import (
 	"time"
 
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
-	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	_ "github.com/Servora-Kit/servora/transport/server/http"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
@@ -464,9 +465,9 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 
 	srv := khttp.NewServer(
 		khttp.Middleware(
-			authnjwt.ServerFor[authnjwt.HumanClaims](jwtEnv.authn, security.WithRulesFuncs(adminv1.AuthnRules)),
-			audit.Server(recAuditor, security.WithRulesFuncs(adminv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(adminv1.AuthzRules)),
+			authnjwt.ServerFor[authnjwt.HumanClaims](jwtEnv.authn, rules.WithFuncs(adminv1.AuthnRules)),
+			audit.Server(recAuditor, rules.WithFuncs(adminv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(adminv1.AuthzRules)),
 		),
 	)
 	adminv1.RegisterOAuthClientServiceHTTPServer(srv, svc)

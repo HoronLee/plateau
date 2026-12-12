@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 	"strings"
 
@@ -10,7 +11,6 @@ import (
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/assets"
 	"github.com/HoronLee/plateau/app/admin/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
@@ -73,9 +73,9 @@ func NewHTTPServer(
 		svrhttp.WithAPIDocsData(assets.OpenAPI),
 		svrhttp.WithObservability(obs, m, l.With("scope", "admin/server/http")),
 		svrhttp.WithMiddleware(
-			jwt.ServerFor[jwt.HumanClaims](httpJWTAuthn.Authenticator, security.WithRulesFuncs(adminv1.AuthnRules)),
-			audit.Server(auditor, security.WithRulesFuncs(adminv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(adminv1.AuthzRules)),
+			jwt.ServerFor[jwt.HumanClaims](httpJWTAuthn.Authenticator, rules.WithFuncs(adminv1.AuthnRules)),
+			audit.Server(auditor, rules.WithFuncs(adminv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(adminv1.AuthzRules)),
 		),
 		svrhttp.WithHealthCheck(health.NewHandler()),
 		svrhttp.WithServices(func(s *khttp.Server) {

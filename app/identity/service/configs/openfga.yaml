@@ -1,4 +1,4 @@
-open_fga:
+openfga:
   api_url: "${FGA_API_URL:http://openfga:8080}"
   store_id: "${FGA_STORE_ID:}"
   store_name: "${FGA_STORE_NAME:plateau}"

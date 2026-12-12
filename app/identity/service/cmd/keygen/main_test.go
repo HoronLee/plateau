@@ -14,7 +14,7 @@ import (
 	"testing"
 
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc"
-	"github.com/HoronLee/plateau/security/jwt"
+	"github.com/Servora-Kit/servora/security/jwt"
 )
 
 func TestKeygenGenerateIdempotentCorruptAndForceRotate(t *testing.T) {

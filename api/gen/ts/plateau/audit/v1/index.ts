@@ -18,7 +18,7 @@ export type Event = {
   actorType?: string;
   //
   // Behaviors: OUTPUT_ONLY
-  category?: plateausecurityauditv1_AuditCategory;
+  category?: servorasecurityauditv1_AuditCategory;
   //
   // Behaviors: OUTPUT_ONLY
   clientId?: string;
@@ -73,8 +73,8 @@ export type Event = {
   userAgent?: string;
 };
 
-// AuditCategory classifies control-plane audit events for query filtering.
-export type plateausecurityauditv1_AuditCategory =
+// AuditCategory 对审计事件分类以便检索过滤。
+export type servorasecurityauditv1_AuditCategory =
   | 'AUDIT_CATEGORY_AUTHN'
   | 'AUDIT_CATEGORY_AUTHZ'
   | 'AUDIT_CATEGORY_RESOURCE'
@@ -99,7 +99,7 @@ export type ListEventsRequest = {
   actorType?: string;
   //
   // Behaviors: OPTIONAL
-  category?: plateausecurityauditv1_AuditCategory;
+  category?: servorasecurityauditv1_AuditCategory;
   //
   // Behaviors: OPTIONAL
   clientId?: string;

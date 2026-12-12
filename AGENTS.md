@@ -20,20 +20,18 @@
 
 ## 目录结构
 
-- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,crud,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun}/**/v1`；六个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager`、`cloudrun` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
+- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun}/**/v1`；通用 `crud`、安全注解/错误及通用中间件配置契约由 `buf.build/servora/servora` 提供；六个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager`、`cloudrun` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
 - `api/` 平台领域 Proto 生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
   - `gen/go/` 所有微服务的 Go Proto 生成输出目录
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
   - `gen/package.json` 管理共享 TS 包依赖与 exports
 - `app/` 平台微服务，均在 `app/{ServiceName}/` 下（服务结构见 [app/AGENTS.md](app/AGENTS.md)；各服务私有运行时配置 Proto 位于自身 `app/{ServiceName}/service/internal/conf/`）
 - `cmd/` 平台级命令工具
-  - `protoc-gen-plateau-authz/`、`protoc-gen-plateau-authn/`、`protoc-gen-plateau-audit/`、`protoc-gen-plateau-crud/`、`protoc-gen-plateau-mcp/` 安全、CRUD 与 MCP 代码生成插件；与其余 protoc 插件统一在根 `go.mod` `tool` 声明，由 buf 模板经 `go tool` 调用
-- `crud/` 后端中立的 AIP CRUD 生命周期、FieldMask、List 预处理、分页令牌、`crud/mapper/` 读投影及 `crud/testdata/` 跨语言测试向量（详见 [`docs/crud.md`](docs/crud.md)）
-- `internal/codegen/` 共享代码生成实现（`optionmerge`、`ruleplan`、`plugintest`、`protoreach`）
-- `security/` 共享安全生态：`actor.go`、`identity.go`、`loopback.go`、`rules.go`、`safehttp/`、`authn/<implementation>`、`authz/<engine>`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`、`password/`、`jwt/`、`session/`；共享错误源在 `proto/plateau/security/errors/v1/`
-- `infra/` 共享基础设施：`k8s/`（基础客户端、Labeled Cluster Secret 多集群热加载连接池与 `pcp-*` 定长租户项目工作负载 Namespace 按需幂等初始化）、`location/`（后端中立的零 `Any` `plateau.location.v1` 共享只读地域处理器）、`asynq/`（借用 `infra/redis` 的 `<namespace>:<queue>` 强类型队列客户端与双模编解码）、`lro/`（含 `lro/ent/` 17 列 `OperationMixin`、零 `Any` 强类型 LRO 状态机与 SSE 处理器）、`openfga/`、`clickhouse/`、`kafka/`、`redis/`（客户端与分布式锁）、`meilisearch/`、`s3/`、`cache/`（内存与 `cache/redis/`）、`entgo/`（通用 SQL driver、tracing、`crud/` adapter 与 `mixin/` 软删除便利层）、`gorm/`（slog 适配与 `crud/` 扩展位）
-- `transport/` 平台传输扩展：`client/grpc/` 服务间 OIDC `client_credentials` 出站 gRPC 拨号器与客户端构造辅助，`errors/` 跨服务下游错误映射、400 诊断透传与 503 故障隔离辅助包，`server/asynq/` 基于 `hibiken/asynq` 的声明式任务消费与周期调度 `transport.Server`，`server/kafka/` 非泛型 Kafka 入站批消费 `transport.Server`，`server/mcp/` 无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）
-- `web/packages/plateau-utils/` 平台统一前端工具包 `@horonlee/plateau-utils`（导出 `.` / `./client`、`./crud`、`./lro`、`./error-reasons/*`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
+  - `protoc-gen-plateau-mcp/` 实验期 MCP 代码生成插件（直接复用 `github.com/Servora-Kit/servora/codegen/{optionmerge,ruleplan,plugintest}`）；与 `protoc-gen-servora-{authn,authz,audit,crud}` 等其余 protoc 插件统一在根 `go.mod` `tool` 声明，由 buf 模板经 `go tool` 调用
+- `security/` 云平台安全运行时生态：`actor.go`、`identity.go`、`client_meta.go`、`password/`、`safehttp/`、`authn/<implementation>`、`authz/openfga`、`audit/`（含 `audit/kafka/`）、`oidc/`、`cap/`；零业务身份耦合的底层令牌、会话、回环识别、目标解析与安全错误统一消费 `github.com/Servora-Kit/servora/security/*`
+- `infra/` 云平台与孵化期基础设施：`k8s/`（基础客户端、Labeled Cluster Secret 多集群热加载连接池与 `pcp-*` 定长租户项目工作负载 Namespace 按需幂等初始化）、`location/`（后端中立的零 `Any` `plateau.location.v1` 共享只读地域处理器）、`asynq/`（实验期命名空间任务入队客户端与双模编解码）、`lro/`（含 `lro/ent/` 17 列 `OperationMixin`、零 `Any` 强类型 LRO 状态机与 SSE 处理器）；通用数据库（`entgo`、`gorm`）、缓存、消息队列（`kafka`）、对象存储、搜索引擎、OpenFGA 与 ClickHouse 适配统一按需引入 `github.com/Servora-Kit/servora/infra/*` 独立子模块
+- `transport/` 平台传输扩展：`client/grpc/` 服务间 OIDC `client_credentials` 出站 gRPC 拨号器与客户端构造辅助（委托 `servora/transport/client/grpc.DialClient`），`server/asynq/` 实验期 Asynq 任务消费与周期调度服务端，`server/mcp/` 实验期无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）；跨服务下游错误映射、泛型路由规则合并及 `server/kafka` 统一消费 `github.com/Servora-Kit/servora/transport/*`
+- `web/packages/plateau-utils/` 平台前端工具包 `@horonlee/plateau-utils`（导出 `.` / `./lro`、`./error-reasons/*`，承载孵化期 LRO 等云平台前端共享能力；通用 HTTP/SSE/WebSocket 客户端与 AIP CRUD 统一消费 `@servora/proto-utils`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
 - `just/` 平台共享 Just settings、registry、`k8s` 与 service/web 实现
 - `manifests/` 平台授权模型与通用脚本（`openfga/`、`scripts/{openfga,ci}/`；K8s 中间件初始化脚本与 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`）
 - `deploy/` 容器化构建与 Kubernetes 部署编排（`docker/` 框架级多阶段 Dockerfile、`k8s/` 原生 Kustomize 分层含 `vendor/`、`infra/`、`apps/`、`gateway/`、`knative/` 与 `overlays/{local,prod}/`）
@@ -52,7 +50,7 @@
 - `buf.es.gen.yaml` 已停用并全部注释，仅保留作 Protobuf-ES 配置参考
 - `go.mod`、`go.sum` 统一管理平台根代码、`api/gen/go` 与各服务 Go 后端的依赖
 - 生产构建统一执行 `CGO_ENABLED=0` 门禁（三处一致：`just/service.just` `_build` 默认值、`prek.toml` `pre-push` `go-build-nocgo`、`.github/workflows/ci.yml` `go` 任务）；`just test` 保持默认 CGO 环境以支持 `-race` 与测试专用 `mattn/go-sqlite3`
-- 跨仓源码联调（如与 Servora）可在本地共同父目录自建 `go.work` / `pnpm-workspace.yaml`，不提交到仓库；父级 pnpm workspace 需排除 `plateau/app/admin/web`。仓库门禁以 `GOWORK=off` 的独立检查为准，联调通过不代表门禁通过
+- 跨仓源码联调（如与 Servora）可在本地共同父目录自建 `go.work` / `pnpm-workspace.yaml`，不提交到仓库；父级 pnpm workspace 需排除 `plateau/app/admin/web`。仓库门禁以 `GOWORK=off` 的独立检查为准，联调通过不等同于门禁通过
 - `.mcp.json` 项目级 MCP 服务声明
 
 ## 命令

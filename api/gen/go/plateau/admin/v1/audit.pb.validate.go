@@ -18,7 +18,7 @@ import (
 
 	"google.golang.org/protobuf/types/known/anypb"
 
-	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
+	auditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
 )
 
 // ensure the imports are used

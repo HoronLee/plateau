@@ -2,7 +2,7 @@ import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useEffect, useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
+import { buildUpdatePatch } from "@servora/proto-utils/crud"
 import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 import { ProjectUpdateFields } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
 

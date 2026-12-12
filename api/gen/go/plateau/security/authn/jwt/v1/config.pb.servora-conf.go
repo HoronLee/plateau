@@ -5,7 +5,7 @@ package jwtv1
 
 import (
 	fmt "fmt"
-	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
+	v1 "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
 )
 
 // Apply 检查字段设置状态、补充缺失的默认值并处理实际存在的子配置及本层值约束。
@@ -17,14 +17,14 @@ func (m *JwtAuthnConfig) Apply() error {
 		if v == nil {
 			return fmt.Errorf("%s[%d]: nil message", "verification_keys", i)
 		}
-		if err := _servoraConfCheckNil_af0075de3fac1b4a(v); err != nil {
+		if err := _servoraConfCheckNil_d2adf6f1c9b0811c(v); err != nil {
 			return fmt.Errorf("%s[%d]: %w", "verification_keys", i, err)
 		}
 	}
 	return nil
 }
 
-func _servoraConfCheckNil_af0075de3fac1b4a(v *v1.VerificationKey) error {
+func _servoraConfCheckNil_d2adf6f1c9b0811c(v *v1.VerificationKey) error {
 	if v == nil {
 		return nil
 	}

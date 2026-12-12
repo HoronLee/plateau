@@ -18,7 +18,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthconsent"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthtokensession"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

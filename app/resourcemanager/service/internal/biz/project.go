@@ -8,10 +8,10 @@ import (
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 )
 
 // ProjectRepo defines persistence operations for projects.

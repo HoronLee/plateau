@@ -13,9 +13,7 @@ import (
 	"time"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	securityauditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	"github.com/HoronLee/plateau/app/audit/service/internal/biz"
 	"github.com/HoronLee/plateau/app/audit/service/internal/service"
 	"github.com/HoronLee/plateau/security/audit"
@@ -23,6 +21,8 @@ import (
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
+	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-jose/go-jose/v4"

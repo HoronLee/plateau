@@ -19,7 +19,7 @@
     "@icons-pack/react-simple-icons": "^13.16.0",
     "@plateau/api": "workspace:*",
     "@horonlee/plateau-utils": "workspace:*",
-    "@servora/proto-utils": "^0.2.0",
+    "@servora/proto-utils": "^0.3.0",
     "cap-widget": "0.1.65",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2.1.1",

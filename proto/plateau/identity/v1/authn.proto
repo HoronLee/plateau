@@ -8,18 +8,18 @@ import "google/api/field_behavior.proto";
 import "google/protobuf/timestamp.proto";
 import "plateau/identity/v1/idp.proto";
 import "plateau/identity/v1/user.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 import "servora/redact/v3/redact.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1";
 
 // AuthnService owns server-side browser authentication flows.
 service AuthnService {
-  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_PUBLIC};
+  option (servora.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_PUBLIC};
 
   // CreateAuthFlow initializes one browser-bound authentication flow or short-circuits when already signed in.
   rpc CreateAuthFlow(CreateAuthFlowRequest) returns (CreateAuthFlowResponse) {
@@ -27,14 +27,14 @@ service AuthnService {
       post: "/v1/identity/authn/flows"
       body: "*"
     };
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // GetAuthFlow returns the current state of an owned authentication flow without mutating server state.
   rpc GetAuthFlow(GetAuthFlowRequest) returns (GetAuthFlowResponse) {
     option (google.api.http) = {get: "/v1/identity/authn/flows/{flow_id}"};
     option (google.api.method_signature) = "flow_id";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // SubmitPassword verifies email and password credentials and advances or completes the flow.
@@ -44,7 +44,7 @@ service AuthnService {
       body: "*"
     };
     option (google.api.method_signature) = "flow_id,email,password";
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHN
     };
@@ -57,7 +57,7 @@ service AuthnService {
       body: "*"
     };
     option (google.api.method_signature) = "flow_id,new_password";
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHN
     };
@@ -70,7 +70,7 @@ service AuthnService {
       body: "*"
     };
     option (google.api.method_signature) = "flow_id";
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHN
     };
@@ -83,7 +83,7 @@ service AuthnService {
       body: "*"
     };
     option (google.api.method_signature) = "flow_id";
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHN
     };
@@ -93,8 +93,8 @@ service AuthnService {
   rpc GetConsentView(GetConsentViewRequest) returns (GetConsentViewResponse) {
     option (google.api.http) = {get: "/v1/identity/authn/consents/{request_id}"};
     option (google.api.method_signature) = "request_id";
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // SubmitConsentDecision approves or denies a pending OIDC consent request for the signed-in user.
@@ -104,8 +104,8 @@ service AuthnService {
       body: "*"
     };
     option (google.api.method_signature) = "request_id,approved";
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHN
     };
@@ -114,7 +114,7 @@ service AuthnService {
   // ListPublicIdentityProviders returns active external identity providers for login and registration pages.
   rpc ListPublicIdentityProviders(ListPublicIdentityProvidersRequest) returns (ListPublicIdentityProvidersResponse) {
     option (google.api.http) = {get: "/v1/identity/authn/identity-providers"};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ConfirmIdpLink verifies the local password once to bind a verified external identity and complete login.
@@ -124,7 +124,7 @@ service AuthnService {
       body: "*"
     };
     option (google.api.method_signature) = "flow_id,password";
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHN
     };

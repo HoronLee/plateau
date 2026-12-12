@@ -6,11 +6,11 @@ import (
 	"testing"
 	"time"
 
-	clickhousepb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/clickhouse/v1"
-	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
-	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
+	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
+	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
@@ -110,6 +110,6 @@ func TestConfigScan(t *testing.T) {
 	if openFGACfg.GetApiUrl() != "http://openfga:8080" ||
 		openFGACfg.GetStoreName() != "plateau" ||
 		openFGACfg.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" {
-		t.Fatalf("unexpected open_fga config: %+v", openFGACfg)
+		t.Fatalf("unexpected openfga config: %+v", openFGACfg)
 	}
 }

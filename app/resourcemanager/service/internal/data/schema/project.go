@@ -8,7 +8,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
-	"github.com/HoronLee/plateau/infra/entgo/mixin"
+	"github.com/Servora-Kit/servora/infra/entgo/mixin"
 )
 
 // Project stores tenant projects owned by a single parent organization.

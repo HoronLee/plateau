@@ -9,24 +9,24 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 import "servora/redact/v3/redact.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1";
 
 // IdentityProviderService exposes administrator-facing external identity provider management over gRPC.
 service IdentityProviderService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "service_manage_idps"
     resource_type: "platform"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -39,13 +39,13 @@ service IdentityProviderService {
   // GetIdentityProvider returns one external identity provider by canonical resource name.
   rpc GetIdentityProvider(GetIdentityProviderRequest) returns (IdentityProvider) {
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListIdentityProviders returns a page of external identity providers.
   rpc ListIdentityProviders(ListIdentityProvidersRequest) returns (ListIdentityProvidersResponse) {
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // UpdateIdentityProvider updates mutable configuration and optionally rotates client_secret when masked.

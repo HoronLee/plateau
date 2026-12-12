@@ -11,7 +11,7 @@ import (
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"

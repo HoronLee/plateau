@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Servora-Kit/servora/security/loopback"
 	"log/slog"
 	"net"
 	"net/http"
@@ -394,7 +395,7 @@ func parseEndpointURL(raw string, requireNonRootPath bool) (canonical, host, cle
 		return "", "", "", "", fmt.Errorf("mcp server: resource_url must include an endpoint path such as /mcp")
 	}
 	hostname := strings.ToLower(u.Hostname())
-	if scheme == "http" && !security.IsLoopbackHost(hostname) {
+	if scheme == "http" && !loopback.IsLoopbackHost(hostname) {
 		return "", "", "", "", fmt.Errorf("mcp server: http resource_url is restricted to loopback hosts, got %q", hostname)
 	}
 	u.Scheme = scheme
@@ -408,14 +409,14 @@ func allowedHost(ctx context.Context, reqHost, resourceHost string) bool {
 	if !ok || localAddr == nil {
 		return true
 	}
-	if !security.IsLoopbackHost(hostOnly(localAddr.String())) {
+	if !loopback.IsLoopbackHost(hostOnly(localAddr.String())) {
 		return true
 	}
 	h := hostOnly(reqHost)
 	if h == "" {
 		return false
 	}
-	return security.IsLoopbackHost(h) || strings.EqualFold(h, resourceHost)
+	return loopback.IsLoopbackHost(h) || strings.EqualFold(h, resourceHost)
 }
 
 func hostOnly(hostport string) string {

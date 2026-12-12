@@ -167,15 +167,7 @@ func WithPartitionKey(key string) EventOption {
 func WithHTTPRequest(r *http.Request) EventOption {
 	return func(e *cloudevents.Event) {
 		reqID, ip, ua := security.ClientMetaFromHTTPRequest(r)
-		if reqID != "" {
-			e.SetExtension(ExtRequestID, reqID)
-		}
-		if ua != "" {
-			e.SetExtension(ExtUserAgent, ua)
-		}
-		if ip != "" {
-			e.SetExtension(ExtClientIP, ip)
-		}
+		applyClientMeta(e, reqID, ip, ua)
 	}
 }
 
@@ -223,7 +215,18 @@ func NewEvent(ctx context.Context, opts ...EventOption) cloudevents.Event {
 		}
 	}
 
-	reqID, clientIP, userAgent := extractClientMeta(ctx)
+	reqID, clientIP, userAgent := security.ClientMetaFromContext(ctx)
+	applyClientMeta(&e, reqID, clientIP, userAgent)
+
+	for _, opt := range opts {
+		if opt != nil {
+			opt(&e)
+		}
+	}
+	return e
+}
+
+func applyClientMeta(e *cloudevents.Event, reqID, clientIP, userAgent string) {
 	if reqID != "" {
 		e.SetExtension(ExtRequestID, reqID)
 	}
@@ -233,13 +236,6 @@ func NewEvent(ctx context.Context, opts ...EventOption) cloudevents.Event {
 	if userAgent != "" {
 		e.SetExtension(ExtUserAgent, userAgent)
 	}
-
-	for _, opt := range opts {
-		if opt != nil {
-			opt(&e)
-		}
-	}
-	return e
 }
 
 // SetJSONProtoData clones and redacts msg, then marshals it as canonical
@@ -283,8 +279,4 @@ func extractErrorInfo(err error) (code, safeMsg string) {
 		return code, se.Message
 	}
 	return code, "internal server error"
-}
-
-func extractClientMeta(ctx context.Context) (requestID, clientIP, userAgent string) {
-	return security.ClientMetaFromContext(ctx)
 }

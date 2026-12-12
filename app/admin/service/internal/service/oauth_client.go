@@ -9,7 +9,7 @@ import (
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	"github.com/HoronLee/plateau/security/audit"
-	terrors "github.com/HoronLee/plateau/transport/errors"
+	terrors "github.com/Servora-Kit/servora/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"google.golang.org/protobuf/types/known/emptypb"
 )

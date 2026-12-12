@@ -7,7 +7,7 @@ import (
 	"unicode"
 
 	mcppb "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
-	"github.com/HoronLee/plateau/internal/codegen/ruleplan"
+	"github.com/Servora-Kit/servora/codegen/ruleplan"
 	"google.golang.org/protobuf/compiler/protogen"
 )
 

@@ -6,22 +6,22 @@ import (
 	"testing"
 	"time"
 
-	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
-	meilisearchpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/meilisearch/v1"
-	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
-	redispb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
-	s3pb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/s3/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
-	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	blogconf "github.com/HoronLee/plateau/app/blog/service/internal/conf/gen"
-	"github.com/HoronLee/plateau/security/session"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	meilisearchpb "github.com/Servora-Kit/servora/api/go/servora/infra/meilisearch/v1"
+	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
+	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
+	s3pb "github.com/Servora-Kit/servora/api/go/servora/infra/s3/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
+	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	svrconfig "github.com/Servora-Kit/servora/config"
+	"github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2/memstore"
 )
 
@@ -131,7 +131,7 @@ func TestConfigScan(t *testing.T) {
 		t.Fatalf("unexpected redis config: %+v", redisCfg)
 	}
 	if openFGACfg.GetApiUrl() != "http://openfga:8080" || openFGACfg.GetStoreName() != "plateau" {
-		t.Fatalf("unexpected open_fga config: %+v", openFGACfg)
+		t.Fatalf("unexpected openfga config: %+v", openFGACfg)
 	}
 	if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) || kafkaCfg.GetClientId() != "blog.service" {
 		t.Fatalf("unexpected kafka config: %+v", kafkaCfg)

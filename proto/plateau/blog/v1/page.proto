@@ -10,10 +10,10 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1";
 
@@ -75,14 +75,14 @@ message NavPageItem {
 
 // PageService manages standalone pages for studio admins and public reader routes.
 service PageService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "admin"
     resource_type: "blog"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -100,14 +100,14 @@ service PageService {
   rpc GetPage(GetPageRequest) returns (Page) {
     option (google.api.http) = {get: "/v1/blog/studio/{name=pages/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListPages lists standalone pages in studio.
   rpc ListPages(ListPagesRequest) returns (ListPagesResponse) {
     option (google.api.http) = {get: "/v1/blog/studio/pages"};
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // UpdatePage updates mutable fields on a standalone page.
@@ -128,17 +128,17 @@ service PageService {
   // ListPublicNavPages returns published standalone pages marked with show_in_nav ordered by sort_order.
   rpc ListPublicNavPages(ListPublicNavPagesRequest) returns (ListPublicNavPagesResponse) {
     option (google.api.http) = {get: "/v1/blog/public/pages/nav"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // GetPublicPage returns one published standalone page by current or historical slug.
   rpc GetPublicPage(GetPublicPageRequest) returns (GetPublicPageResponse) {
     option (google.api.http) = {get: "/v1/blog/public/pages/{slug}"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 }
 

@@ -14,7 +14,7 @@ import {
 } from "lucide-react"
 import { useMemo, useState, type FormEvent } from "react"
 import { toast } from "sonner"
-import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
+import { buildUpdatePatch } from "@servora/proto-utils/crud"
 import type {
   ServiceAccount,
   ServiceAccountKey,

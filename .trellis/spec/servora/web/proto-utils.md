@@ -1,11 +1,27 @@
 # `@servora/proto-utils`
 
-包仅公开 `.`、`./transport`、`./errors` 和 `./proto/*` 四项 subpath export（`./crud` 与 `./error-reasons/*` 已迁至 `@horonlee/plateau-utils`）。共享 API 保持小且稳定，不包含页面状态、路由、业务 store、toast/文案、Token、HTTP 重试或 React/Vue adapter。
+`@servora/proto-utils` 开启 `"sideEffects": false`，仅包含轻量运行依赖 `ofetch` 与 `@microsoft/fetch-event-source`。源码按职责清晰拆分，便于下游阅读与定位：
 
-`src/transport.ts` 导出 `TransportMeta`、`ClientTransport`、`ServerStream`、`DuplexStream` 及遵循 RFC 3986 的 `encodePathSegment`、`encodeMultiSegmentPath`，供 `protoc-gen-typescript-http` 生成产物与上层客户端按需导入。
+- `src/index.ts`：包根入口（聚合重导出 `./client`）。
+- `src/transport.ts`：零第三方依赖的生成代码运行时契约层（`ClientTransport`、`ServerStream`、`DuplexStream`、`TransportMeta`、RFC 3986 `encodePathSegment` / `encodeMultiSegmentPath`）。
+- `src/errors/`：错误模型与分类层：
+  - `api-error.ts`：`ApiError`、`ApiErrorKind`（`http` / `network` / `timeout` / `cancelled`）；
+  - `kratos.ts`：`KratosErrorBody`、`parseKratosErrorBody`、`parseKratosError`、`isKratosReason`；
+  - `classify.ts`：`classifyApiError`（支持跨独立 workspace / 跨 Realm 结构化实例识别，聚合传输错误、Kratos 响应体与通用 `CrudErrorReason` / `SecurityErrorReason` 类型守卫）；
+  - `index.ts`：统一导出错误层全部符号。
+- `src/client/`：通信客户端实现层：
+  - `http.ts`：`HttpClient` + `createHttpClient`（`ofetch` 一元请求、超时与 GET 自动重试）；
+  - `stream.ts`：浏览器流式公共基础（`StreamClient` 连接配置视图、`StreamCallbacks` 异步事件/错误观察者队列、`resolveBrowserURL`、`streamApiError`），供 `sse.ts` 与 `websocket.ts` 共用；
+  - `sse.ts`：单向服务端推送流 `createServerStream`（基于 `fetch-event-source` 的 `text/event-stream` 与指数退避重连，见 [SSE](sse.md)）；
+  - `websocket.ts`：双向全双工流 `createDuplexStream`（基于原生 `WebSocket` 的 JSON 数据帧、`\u001eend`/`\u001eerror:` 控制帧与建连前缓冲，见 [WebSocket](websocket.md)）；
+  - `index.ts`：`createTransport`（组装 `unary` + `serverStream` + `duplexStream` 实现 `ClientTransport`）与公开符号重导出。
+- `src/crud/`：AIP CRUD 辅助层：
+  - `resource-name.ts`：`ResourceNameError`（供 `protoc-gen-servora-crud` 生成的 `*.crud.ts` 导入）；
+  - `field-mask.ts`：`FieldCollection`、`makeUpdateMask`、`buildUpdatePatch`（基于 `*UpdateFields` 的表单差量对比与 `clearableFields` 清空掩码，对齐后端 `entcrud.ClearHelper`）；
+  - `filter.ts`：AIP-160 过滤构建（`buildFilter`、`enumFilterValue`、`filterPrefix` / `filterSuffix` / `filterContains`）；
+  - `order-by.ts`：AIP-132 排序构建（`buildOrderBy`）；
+  - `pagination.ts`：单向 `Pager` 与双向游标分页状态机 `CursorPaginationState`、`parseTotalSize`；
+  - `index.ts`：统一导出 CRUD 辅助层全部符号。
+- `src/gen/`：Buf 自动生成的框架 Proto 类型与 `*.errors.ts` 守卫（禁止手改）。
 
-`ApiError` 区分 http、network、timeout、cancelled；`parseKratosErrorBody` 仅接受有效的 `{ code, reason, message, metadata? }` envelope，`isKratosReason` 精确比较 reason。不猜测业务错误或将任意响应强制转换为 Kratos 错误。
-
-包为 ESM。TypeScript 使用 `moduleResolution: bundler`，非 NodeNext；生成器保持 package-relative `.js` type-only import，并由 build/typecheck 检查。HTTP 生成器将全部 64 位整数字段映射为 `string`，保持 ProtoJSON wire 契约。
-
-`src/gen` 由 Buf 写入，禁止手改；业务仓库的 HTTP client、认证和 transport composition root 仍由各业务仓库维护。修改源码后运行 `just web-check`、`just web-typecheck` 与 `just web-test`（含 `just web-build` 与 Node 单元测试）。
+公开七项子路径导出：`.`、`./client`、`./transport`、`./errors`、`./crud`、`./proto/*`、`./error-reasons/*`。修改源码后运行 `just web-check`、`just web-typecheck`、`just web-test` 与 `pnpm --dir web/packages/proto-utils pack --dry-run`。

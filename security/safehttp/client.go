@@ -14,8 +14,7 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/HoronLee/plateau/security"
-	"github.com/HoronLee/plateau/security/internal/loopbackhttp"
+	"github.com/Servora-Kit/servora/security/loopback"
 	"github.com/doyensec/safeurl"
 )
 
@@ -214,7 +213,7 @@ func isAllowedLoopbackHTTP(u *url.URL) bool {
 	if u == nil || !strings.EqualFold(u.Scheme, "http") || u.User != nil {
 		return false
 	}
-	return security.IsLoopbackHost(u.Hostname())
+	return loopback.IsLoopbackHost(u.Hostname())
 }
 
 func newLoopbackTransport() *http.Transport {
@@ -233,7 +232,7 @@ func newLoopbackTransport() *http.Transport {
 		},
 	}
 	return &http.Transport{
-		DialContext: loopbackhttp.NewDialContext(dialer),
+		DialContext: loopback.NewDialContext(dialer),
 	}
 }
 

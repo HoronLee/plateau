@@ -13,9 +13,9 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthauthorizationcode"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthrefreshtoken"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 )

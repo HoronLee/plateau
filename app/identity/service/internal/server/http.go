@@ -2,6 +2,7 @@ package server
 
 import (
 	"fmt"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
@@ -10,16 +11,15 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/idp"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc"
 	"github.com/HoronLee/plateau/app/identity/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/HoronLee/plateau/security/cap"
-	httpsession "github.com/HoronLee/plateau/security/session"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/obs/metrics"
+	httpsession "github.com/Servora-Kit/servora/security/session"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	"github.com/Servora-Kit/servora/transport/server/http/health"
 	"github.com/alexedwards/scs/v2"
@@ -44,9 +44,9 @@ func NewHTTPServer(c *serverv1.Server, obs *obsv1.Observability, app *bootstrapv
 		svrhttp.WithObservability(obs, m, l.With("scope", "identity/server/http")),
 		svrhttp.WithFilter(browserFilter),
 		svrhttp.WithMiddleware(
-			session.Server(sessionAuthn, security.WithRulesFuncs(identityv1.AuthnRules)),
-			audit.Server(auditor, security.WithRulesFuncs(identityv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(identityv1.AuthzRules)),
+			session.Server(sessionAuthn, rules.WithFuncs(identityv1.AuthnRules)),
+			audit.Server(auditor, rules.WithFuncs(identityv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(identityv1.AuthzRules)),
 		),
 		svrhttp.WithHealthCheck(health.NewHandler()),
 		svrhttp.WithServices(func(s *khttp.Server) {

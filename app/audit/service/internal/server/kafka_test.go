@@ -15,12 +15,12 @@ import (
 	"time"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
 	"github.com/HoronLee/plateau/app/audit/service/internal/biz"
 	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/audit/service/internal/service"
 	"github.com/HoronLee/plateau/security/audit"
 	auditkafka "github.com/HoronLee/plateau/security/audit/kafka"
+	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"github.com/twmb/franz-go/pkg/kgo"
 	"google.golang.org/protobuf/types/known/durationpb"

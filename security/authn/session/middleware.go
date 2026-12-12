@@ -4,20 +4,21 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Servora-Kit/servora/transport/rules"
 
-	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	security "github.com/HoronLee/plateau/security"
+	authnpb "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 )
 
 // Server constructs session-specific route authentication middleware.
-func Server[T any](authenticator *Authenticator[T], opts ...security.RulesOption[*authnpb.AuthnRule]) middleware.Middleware {
+func Server[T any](authenticator *Authenticator[T], opts ...rules.Option[*authnpb.AuthnRule]) middleware.Middleware {
 	if !validAuthenticator(authenticator) {
 		panic("session authn: authenticator is invalid")
 	}
-	rules := security.NewRules(opts...)
+	ruleTable := rules.New(opts...)
 	return func(handler middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, request any) (any, error) {
 			if ctx == nil {
@@ -28,7 +29,7 @@ func Server[T any](authenticator *Authenticator[T], opts ...security.RulesOption
 				return nil, apiError(fmt.Errorf("session authn: server transport is missing"))
 			}
 			operation := serverTransport.Operation()
-			rule := rules[operation]
+			rule := ruleTable[operation]
 			if rule == nil {
 				return nil, apiError(fmt.Errorf("session authn: no authentication rule for operation %q", operation))
 			}

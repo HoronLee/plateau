@@ -9,7 +9,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
-	"github.com/HoronLee/plateau/infra/entgo/mixin"
+	"github.com/Servora-Kit/servora/infra/entgo/mixin"
 )
 
 // User stores the global identity user and OIDC standard profile.

@@ -13,7 +13,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
-	httpsession "github.com/HoronLee/plateau/security/session"
+	httpsession "github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )

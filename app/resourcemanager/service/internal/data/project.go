@@ -9,11 +9,11 @@ import (
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
 	entmodel "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/project"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entdriver "github.com/HoronLee/plateau/infra/entgo"
-	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
-	entgomixin "github.com/HoronLee/plateau/infra/entgo/mixin"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entdriver "github.com/Servora-Kit/servora/infra/entgo"
+	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
+	entgomixin "github.com/Servora-Kit/servora/infra/entgo/mixin"
 )
 
 type projectRepo struct {

@@ -5,9 +5,9 @@ package plateau.blog.v1;
 import "google/api/annotations.proto";
 import "plateau/blog/v1/profile.proto";
 import "plateau/identity/v1/user.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1";
 
@@ -21,9 +21,9 @@ enum BlogRole {
 
 // AuthService manages local blog browser sessions.
 service AuthService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
-  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
 
   // GetSession returns the signed-in identity user, active blog role, and merged persona.
   rpc GetSession(GetSessionRequest) returns (GetSessionResponse) {
@@ -36,7 +36,7 @@ service AuthService {
       post: "/v1/blog/auth/logout"
       body: "*"
     };
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHN
     };

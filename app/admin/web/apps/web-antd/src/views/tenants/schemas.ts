@@ -1,4 +1,3 @@
-import type { FilterExpression } from '@horonlee/plateau-utils/crud';
 import type {
   ListOrganizationMembersRequest,
   ListOrganizationsRequest,
@@ -14,21 +13,11 @@ import type {
   ProjectRole,
   ProjectState,
 } from '@plateau/api/plateau/resourcemanager/v1';
+import type { FilterExpression } from '@servora/proto-utils/crud';
 
 import type { VbenFormSchema } from '#/adapter/form';
 import type { VxeTableGridOptions } from '#/adapter/vxe-table';
 
-import {
-  applyCursorPage,
-  buildFilter,
-  buildOrderBy,
-  createCursorPagination,
-  currentCursorToken,
-  enumFilterValue,
-  filterContains,
-  nextCursorPage,
-  prevCursorPage,
-} from '@horonlee/plateau-utils/crud';
 import {
   OrganizationMemberFields,
   ProjectMemberFields,
@@ -41,8 +30,19 @@ import {
   ProjectFields,
   ProjectName,
 } from '@plateau/api/plateau/resourcemanager/v1/project.crud';
+import {
+  applyCursorPage,
+  buildFilter,
+  buildOrderBy,
+  createCursorPagination,
+  currentCursorToken,
+  enumFilterValue,
+  filterContains,
+  nextCursorPage,
+  prevCursorPage,
+} from '@servora/proto-utils/crud';
 
-export type { CursorPaginationState } from '@horonlee/plateau-utils/crud';
+export type { CursorPaginationState } from '@servora/proto-utils/crud';
 export {
   applyCursorPage,
   createCursorPagination,

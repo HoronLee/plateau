@@ -23,7 +23,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oauthclientsecret"
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
 	"github.com/alicebob/miniredis/v2"

@@ -22,8 +22,6 @@ import (
 
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	clickhousepb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/clickhouse/v1"
-	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
@@ -31,15 +29,17 @@ import (
 	"github.com/HoronLee/plateau/app/admin/service/internal/data"
 	"github.com/HoronLee/plateau/app/admin/service/internal/service"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
-	pkgch "github.com/HoronLee/plateau/infra/clickhouse"
-	infrakafka "github.com/HoronLee/plateau/infra/kafka"
 	"github.com/HoronLee/plateau/security"
 	auditkafka "github.com/HoronLee/plateau/security/audit/kafka"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
+	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	pkgch "github.com/Servora-Kit/servora/infra/clickhouse"
+	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
 	"github.com/go-kratos/kratos/v3"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
@@ -258,7 +258,7 @@ obs:
       allowed_grant_types: [authorization_code, refresh_token, client_credentials]
       audiences: [identity, audit]
 `, iamOrigin, signingPath, cryptoPath, oidcClientSecret, adminCallbackURI),
-		"openfga.yaml":       fmt.Sprintf("open_fga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
+		"openfga.yaml":       fmt.Sprintf("openfga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
 		"session.yaml":       "session:\n  lifetime: 86400s\n  idle_timeout: 3600s\n  cookie:\n    name: identity_session\n    secure: false\n",
 		"redis.yaml":         fmt.Sprintf("redis:\n  network: tcp\n  addr: %q\n  password: %q\n  db: 0\n", defaultRedisAddr, defaultRedisPass),
 		"cap.yaml":           fmt.Sprintf("cap:\n  signing_secret: %q\n  redis_key_prefix: %q\n", "identity-test-cap-secret-at-least-32-bytes", "it_aud_"+uuid.NewString()+":"),
@@ -356,7 +356,7 @@ obs:
   consumer_group: %q
   required_acks: -1
 `, kafkaBroker, groupID),
-		"clickhouse.yaml": fmt.Sprintf(`click_house:
+		"clickhouse.yaml": fmt.Sprintf(`clickhouse:
   addrs:
     - %q
   database: %q
@@ -371,7 +371,7 @@ obs:
   jwks:
     uri: %q
 `, iamOrigin, iamOrigin+"/keys"),
-		"openfga.yaml": fmt.Sprintf("open_fga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
+		"openfga.yaml": fmt.Sprintf("openfga:\n  api_url: %q\n  store_id: %q\n  model_id: %q\n", fgaURL, storeID, modelID),
 	}
 	for name, content := range files {
 		if err := os.WriteFile(filepath.Join(confDir, name), []byte(content), 0o600); err != nil {

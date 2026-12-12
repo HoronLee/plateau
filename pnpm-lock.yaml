@@ -8,12 +8,9 @@ importers:
 
   api/gen:
     dependencies:
-      '@horonlee/plateau-utils':
-        specifier: workspace:*
-        version: link:../../web/packages/plateau-utils
       '@servora/proto-utils':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
     devDependencies:
       '@typescript/native':
         specifier: npm:typescript@^7.0.2
@@ -52,8 +49,8 @@ importers:
         specifier: workspace:*
         version: link:../../../api/gen
       '@servora/proto-utils':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       codemirror:
         specifier: ^6.0.1
         version: 6.0.2
@@ -101,8 +98,8 @@ importers:
         specifier: workspace:*
         version: link:../../../api/gen
       '@servora/proto-utils':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       '@tanstack/react-query':
         specifier: ^5.70.0
         version: 5.108.4(@types/react@19.3.3)(react@19.3.1)
@@ -204,8 +201,8 @@ importers:
         specifier: workspace:*
         version: link:../../../api/gen
       '@servora/proto-utils':
-        specifier: ^0.2.0
-        version: 0.2.0
+        specifier: ^0.3.0
+        version: 0.3.0
       cap-widget:
         specifier: 0.1.65
         version: 0.1.65
@@ -279,15 +276,9 @@ importers:
 
   web/packages/plateau-utils:
     dependencies:
-      '@microsoft/fetch-event-source':
-        specifier: ^2.0.1
-        version: 2.0.1
       '@servora/proto-utils':
-        specifier: ^0.2.0
-        version: 0.2.0
-      ofetch:
-        specifier: ^1.5.1
-        version: 1.5.1
+        specifier: ^0.3.0
+        version: 0.3.0
     devDependencies:
       '@types/node':
         specifier: ^26.0.0
@@ -2628,8 +2619,8 @@ packages:
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
 
-  '@servora/proto-utils@0.2.0':
-    resolution: {integrity: sha512-/jfi9Ha1QKiD/liEYkMsh4bewpRQiLbCNF164RkBqihugO6sypn0gOT+VI6niWoFZh0OIPuM1Rxp6nk9TohGUg==}
+  '@servora/proto-utils@0.3.0':
+    resolution: {integrity: sha512-UdJQljlbWAzR9u19ZnpLEiP6/Re8dl87b+mufPP1Zk2dTaabrOa0lS0iQXNYbGLDFv6IODQWjbrn6dy4Z3zQog==}
 
   '@shadcn/registry@0.2.2':
     resolution: {integrity: sha512-7J5mSuvxtmuJ/UcZk6/Bt/i2K/7YZap/b19VBFdlmg7XbfKVRORkuMZxJCv2HYqowJ+PAdSHDDMLQIbcpoYTRA==}
@@ -9744,7 +9735,10 @@ snapshots:
 
   '@sec-ant/readable-stream@0.4.1': {}
 
-  '@servora/proto-utils@0.2.0': {}
+  '@servora/proto-utils@0.3.0':
+    dependencies:
+      '@microsoft/fetch-event-source': 2.0.1
+      ofetch: 1.5.1
 
   '@shadcn/registry@0.2.2(supports-color@10.2.2)':
     dependencies:

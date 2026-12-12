@@ -10,24 +10,24 @@ import "google/api/resource.proto";
 import "plateau/resourcemanager/v1/membership.proto";
 import "plateau/resourcemanager/v1/organization.proto";
 import "plateau/resourcemanager/v1/project.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1";
 
 // TenantService 面向平台运营提供多租户组织、项目与成员的只读巡检及组织冻结解冻治理接口。
 service TenantService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "view_tenants"
     resource_type: "platform"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+  option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
   option (plateau.security.mcp.v1.service_default) = {mode: MCP_MODE_ENABLED};
 
   // ListOrganizations 分页查询全平台租户组织（支持通过 show_deleted 查看已软删除组织）。
@@ -49,13 +49,13 @@ service TenantService {
       body: "*"
     };
     option (google.api.method_signature) = "name,reason";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "manage_tenants"
       resource_type: "platform"
       resource_id: "default"
     };
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_RESOURCE
     };
@@ -72,13 +72,13 @@ service TenantService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "manage_tenants"
       resource_type: "platform"
       resource_id: "default"
     };
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_RESOURCE
     };

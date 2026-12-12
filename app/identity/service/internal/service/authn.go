@@ -6,12 +6,12 @@ import (
 	"fmt"
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	identityauthn "github.com/HoronLee/plateau/app/identity/service/internal/authn"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
-	sessions "github.com/HoronLee/plateau/security/session"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	sessions "github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )

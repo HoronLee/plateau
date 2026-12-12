@@ -53,7 +53,7 @@ import {
   TableRow,
 } from "@/components/ui/table"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs"
-import { buildUpdatePatch } from "@horonlee/plateau-utils/crud"
+import { buildUpdatePatch } from "@servora/proto-utils/crud"
 import { ProjectMemberUpdateFields } from "@plateau/api/plateau/resourcemanager/v1/membership.crud"
 import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"

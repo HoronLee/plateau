@@ -7,7 +7,7 @@ import (
 
 	"buf.build/gen/go/bufbuild/protovalidate/protocolbuffers/go/buf/validate"
 	mcppb "github.com/HoronLee/plateau/api/gen/go/plateau/security/mcp/v1"
-	"github.com/HoronLee/plateau/internal/codegen/plugintest"
+	"github.com/Servora-Kit/servora/codegen/plugintest"
 	"google.golang.org/genproto/googleapis/api/annotations"
 	"google.golang.org/protobuf/compiler/protogen"
 	"google.golang.org/protobuf/proto"

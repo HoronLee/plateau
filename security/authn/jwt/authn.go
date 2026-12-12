@@ -8,10 +8,10 @@ import (
 	"time"
 
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	jwtkeypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	security "github.com/HoronLee/plateau/security"
-	"github.com/HoronLee/plateau/security/internal/loopbackhttp"
-	securityjwt "github.com/HoronLee/plateau/security/jwt"
+	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
+	securityjwt "github.com/Servora-Kit/servora/security/jwt"
+	"github.com/Servora-Kit/servora/security/loopback"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/zitadel/oidc/v3/pkg/client"
 )
@@ -76,7 +76,7 @@ func New(ctx context.Context, config *jwtconfpb.JwtAuthnConfig, opts ...Option) 
 	default:
 		jwks := config.GetJwks()
 		if jwks == nil {
-			metadata, discoveryErr := client.Discover(ctx, issuer, loopbackhttp.NewClient(5*time.Second))
+			metadata, discoveryErr := client.Discover(ctx, issuer, loopback.NewHTTPClient(5*time.Second))
 			if discoveryErr != nil {
 				return nil, nil, fmt.Errorf("jwt authn: discover issuer: %w", discoveryErr)
 			}

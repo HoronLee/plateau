@@ -7,7 +7,7 @@ import (
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 )
 
 // ProfileRepo manages local OIDC snapshots, blog persona overrides, and public author projections.

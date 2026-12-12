@@ -8,19 +8,19 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect"
-	redispb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
-	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
 	_ "github.com/HoronLee/plateau/app/identity/service/internal/data/ent/runtime"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
-	entdriver "github.com/HoronLee/plateau/infra/entgo"
-	infrakafka "github.com/HoronLee/plateau/infra/kafka"
-	fgapkg "github.com/HoronLee/plateau/infra/openfga"
-	infraredis "github.com/HoronLee/plateau/infra/redis"
 	"github.com/HoronLee/plateau/security/cap"
-	sessions "github.com/HoronLee/plateau/security/session"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
+	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
+	entdriver "github.com/Servora-Kit/servora/infra/entgo"
+	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
+	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
+	infraredis "github.com/Servora-Kit/servora/infra/redis"
+	sessionpostgres "github.com/Servora-Kit/servora/security/session/postgres"
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -118,5 +118,5 @@ func NewHTTPSessionManager(config *sessionpb.Session, db *sql.DB, client *entmod
 	if client == nil {
 		return nil, nil, fmt.Errorf("identity session schema client is nil")
 	}
-	return sessions.NewPostgres(config, db)
+	return sessionpostgres.New(config, db)
 }

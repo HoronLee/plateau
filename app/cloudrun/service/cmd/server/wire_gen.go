@@ -8,8 +8,6 @@ package main
 
 import (
 	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
-	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
-	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	"github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
@@ -17,14 +15,16 @@ import (
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/server"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
-	"github.com/HoronLee/plateau/infra/kafka"
-	"github.com/HoronLee/plateau/infra/openfga"
 	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
+	"github.com/Servora-Kit/servora/infra/kafka"
+	"github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/go-kratos/kratos/v3"
 )
 

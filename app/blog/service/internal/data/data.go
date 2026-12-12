@@ -8,18 +8,18 @@ import (
 	"time"
 
 	"entgo.io/ent/dialect"
-	meilisearchpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/meilisearch/v1"
-	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	entmodel "github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
 	_ "github.com/HoronLee/plateau/app/blog/service/internal/data/ent/runtime"
-	entdriver "github.com/HoronLee/plateau/infra/entgo"
-	infrakafka "github.com/HoronLee/plateau/infra/kafka"
-	inframeili "github.com/HoronLee/plateau/infra/meilisearch"
-	fgapkg "github.com/HoronLee/plateau/infra/openfga"
-	infraredis "github.com/HoronLee/plateau/infra/redis"
-	infras3 "github.com/HoronLee/plateau/infra/s3"
-	sessions "github.com/HoronLee/plateau/security/session"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	meilisearchpb "github.com/Servora-Kit/servora/api/go/servora/infra/meilisearch/v1"
+	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
+	entdriver "github.com/Servora-Kit/servora/infra/entgo"
+	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
+	inframeili "github.com/Servora-Kit/servora/infra/meilisearch"
+	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
+	infraredis "github.com/Servora-Kit/servora/infra/redis"
+	infras3 "github.com/Servora-Kit/servora/infra/s3"
+	sessionpostgres "github.com/Servora-Kit/servora/security/session/postgres"
 	"github.com/alexedwards/scs/v2"
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -138,5 +138,5 @@ func NewHTTPSessionManager(config *sessionpb.Session, db *sql.DB, client *entmod
 	if client == nil {
 		return nil, nil, fmt.Errorf("blog session schema client is nil")
 	}
-	return sessions.NewPostgres(config, db)
+	return sessionpostgres.New(config, db)
 }

@@ -4,6 +4,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Servora-Kit/servora/security/loopback"
 	"net/url"
 	"path"
 	"strings"
@@ -78,5 +79,5 @@ func parseOIDCIssuerURL(raw string) (string, *url.URL, error) {
 }
 
 func isHTTPSOrLoopbackHTTP(u *url.URL) bool {
-	return u.Scheme == "https" || (u.Scheme == "http" && security.IsLoopbackHost(u.Hostname()))
+	return u.Scheme == "https" || (u.Scheme == "http" && loopback.IsLoopbackHost(u.Hostname()))
 }

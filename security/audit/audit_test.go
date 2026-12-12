@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 	"net"
 	"net/http"
@@ -14,9 +15,10 @@ import (
 	"testing"
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
+	auditconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	security "github.com/HoronLee/plateau/security"
+	auditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	kratos "github.com/go-kratos/kratos/v3"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
@@ -172,7 +174,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 
 	t.Run("CreateUser extracts resource from response and redacts password without mutating request", func(t *testing.T) {
 		rec := &recordingAuditor{}
-		mw := Server(rec, security.WithRulesFuncs(rulesFn))
+		mw := Server(rec, rules.WithFuncs(rulesFn))
 
 		const rawCreatePwd = "test-create-cred-val"
 		req := &identityv1.CreateUserRequest{
@@ -217,7 +219,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 
 	t.Run("SetUserPassword extracts resource_reference and redacts new_password", func(t *testing.T) {
 		rec := &recordingAuditor{}
-		mw := Server(rec, security.WithRulesFuncs(rulesFn))
+		mw := Server(rec, rules.WithFuncs(rulesFn))
 
 		const rawNewPwd = "test-reset-cred-val"
 		req := &identityv1.SetUserPasswordRequest{
@@ -243,7 +245,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 
 	t.Run("public SubmitPassword enriches Actor and Resource via context slot and redacts password", func(t *testing.T) {
 		rec := &recordingAuditor{}
-		mw := Server(rec, security.WithRulesFuncs(rulesFn))
+		mw := Server(rec, rules.WithFuncs(rulesFn))
 
 		const rawLoginPwd = "test-login-cred-val"
 		req := &identityv1.SubmitPasswordRequest{
@@ -279,7 +281,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 
 	t.Run("Kratos reason, gRPC ErrorInfo reason, and sanitized internal DB error", func(t *testing.T) {
 		rec := &recordingAuditor{}
-		mw := Server(rec, security.WithRulesFuncs(rulesFn))
+		mw := Server(rec, rules.WithFuncs(rulesFn))
 		ctx := serverCtx(disableOp, security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
 		req := &identityv1.DisableUserRequest{Name: "users/u-404"}
 
@@ -328,7 +330,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 
 	t.Run("DISABLED read endpoint skips 200 OK but audits 403 PERMISSION_DENIED", func(t *testing.T) {
 		rec := &recordingAuditor{}
-		mw := Server(rec, security.WithRulesFuncs(rulesFn))
+		mw := Server(rec, rules.WithFuncs(rulesFn))
 		ctx := serverCtx(listOp, security.Actor{Type: security.ActorTypeHuman, ID: "viewer-1"})
 
 		if _, err := mw(func(context.Context, any) (any, error) {
@@ -362,7 +364,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 
 	t.Run("auditor Emit failure never blocks or alters business response", func(t *testing.T) {
 		rec := &recordingAuditor{err: errors.New("kafka broker unreachable")}
-		mw := Server(rec, security.WithRulesFuncs(rulesFn))
+		mw := Server(rec, rules.WithFuncs(rulesFn))
 		ctx := serverCtx(disableOp, security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
 
 		wantResp := &identityv1.DisableUserResponse{User: &identityv1.User{Name: "users/u-1"}}
@@ -391,7 +393,7 @@ func TestNewAndStdlibBackendsNoopStdoutLogMulti(t *testing.T) {
 	// 2. Stdout + Log + Multi fanout
 	var stdoutBuf, logBuf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
-	logAud, err := New(&auditpb.AuditEmitter{Enabled: true, Backend: new("log")}, logger)
+	logAud, err := New(&auditconfpb.AuditEmitter{Enabled: true, Backend: new("log")}, logger)
 	if err != nil {
 		t.Fatalf("New(log) error = %v", err)
 	}
@@ -414,9 +416,9 @@ func TestNewAndStdlibBackendsNoopStdoutLogMulti(t *testing.T) {
 	var gotTopic string
 	var gotLogger *slog.Logger
 	extAud, err := New(
-		&auditpb.AuditEmitter{Enabled: true, Backend: new("custom")},
+		&auditconfpb.AuditEmitter{Enabled: true, Backend: new("custom")},
 		logger,
-		WithBackend("custom", func(cfg *auditpb.AuditEmitter, l *slog.Logger) (Auditor, error) {
+		WithBackend("custom", func(cfg *auditconfpb.AuditEmitter, l *slog.Logger) (Auditor, error) {
 			gotTopic = cfg.GetTopic()
 			gotLogger = l
 			return rec, nil
@@ -435,7 +437,7 @@ func TestNewAndStdlibBackendsNoopStdoutLogMulti(t *testing.T) {
 		t.Fatalf("custom backend Emit err = %v, events = %d", err, len(rec.Events()))
 	}
 
-	if _, err := New(&auditpb.AuditEmitter{Enabled: true, Backend: new("unknown")}, nil); err == nil {
+	if _, err := New(&auditconfpb.AuditEmitter{Enabled: true, Backend: new("unknown")}, nil); err == nil {
 		t.Fatal("New(unknown) error = nil, want error")
 	}
 }

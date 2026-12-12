@@ -7,8 +7,8 @@
 package jwtv1
 
 import (
-	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/jwt/v1"
 	_ "github.com/Servora-Kit/servora/api/go/servora/conf/v1"
+	v1 "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
 	reflect "reflect"
@@ -96,12 +96,12 @@ var File_plateau_security_authn_jwt_v1_config_proto protoreflect.FileDescriptor
 
 const file_plateau_security_authn_jwt_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"*plateau/security/authn/jwt/v1/config.proto\x12\x1dplateau.security.authn.jwt.v1\x1a$plateau/security/jwt/v1/config.proto\x1a!servora/conf/v1/annotations.proto\"\xd4\x01\n" +
+	"*plateau/security/authn/jwt/v1/config.proto\x12\x1dplateau.security.authn.jwt.v1\x1a!servora/conf/v1/annotations.proto\x1a$servora/security/jwt/v1/config.proto\"\xd4\x01\n" +
 	"\x0eJwtAuthnConfig\x12\x16\n" +
 	"\x06issuer\x18\x01 \x01(\tR\x06issuer\x12\x1a\n" +
 	"\baudience\x18\x02 \x01(\tR\baudience\x12U\n" +
-	"\x11verification_keys\x18\x03 \x03(\v2(.plateau.security.jwt.v1.VerificationKeyR\x10verificationKeys\x121\n" +
-	"\x04jwks\x18\x04 \x01(\v2\x1d.plateau.security.jwt.v1.JWKSR\x04jwks:\x04\x80\xce\x18\x01BLZJgithub.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1;jwtv1b\x06proto3"
+	"\x11verification_keys\x18\x03 \x03(\v2(.servora.security.jwt.v1.VerificationKeyR\x10verificationKeys\x121\n" +
+	"\x04jwks\x18\x04 \x01(\v2\x1d.servora.security.jwt.v1.JWKSR\x04jwks:\x04\x80\xce\x18\x01BLZJgithub.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1;jwtv1b\x06proto3"
 
 var (
 	file_plateau_security_authn_jwt_v1_config_proto_rawDescOnce sync.Once
@@ -118,12 +118,12 @@ func file_plateau_security_authn_jwt_v1_config_proto_rawDescGZIP() []byte {
 var file_plateau_security_authn_jwt_v1_config_proto_msgTypes = make([]protoimpl.MessageInfo, 1)
 var file_plateau_security_authn_jwt_v1_config_proto_goTypes = []any{
 	(*JwtAuthnConfig)(nil),     // 0: plateau.security.authn.jwt.v1.JwtAuthnConfig
-	(*v1.VerificationKey)(nil), // 1: plateau.security.jwt.v1.VerificationKey
-	(*v1.JWKS)(nil),            // 2: plateau.security.jwt.v1.JWKS
+	(*v1.VerificationKey)(nil), // 1: servora.security.jwt.v1.VerificationKey
+	(*v1.JWKS)(nil),            // 2: servora.security.jwt.v1.JWKS
 }
 var file_plateau_security_authn_jwt_v1_config_proto_depIdxs = []int32{
-	1, // 0: plateau.security.authn.jwt.v1.JwtAuthnConfig.verification_keys:type_name -> plateau.security.jwt.v1.VerificationKey
-	2, // 1: plateau.security.authn.jwt.v1.JwtAuthnConfig.jwks:type_name -> plateau.security.jwt.v1.JWKS
+	1, // 0: plateau.security.authn.jwt.v1.JwtAuthnConfig.verification_keys:type_name -> servora.security.jwt.v1.VerificationKey
+	2, // 1: plateau.security.authn.jwt.v1.JwtAuthnConfig.jwks:type_name -> servora.security.jwt.v1.JWKS
 	2, // [2:2] is the sub-list for method output_type
 	2, // [2:2] is the sub-list for method input_type
 	2, // [2:2] is the sub-list for extension type_name

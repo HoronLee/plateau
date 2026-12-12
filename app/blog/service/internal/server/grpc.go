@@ -1,11 +1,11 @@
 package server
 
 import (
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/HoronLee/plateau/app/blog/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/authz/openfga"
@@ -39,9 +39,9 @@ func NewGRPCServer(
 		svrgrpc.WithConfig(c.GetGrpc()),
 		svrgrpc.WithObservability(obs, m, l.With("scope", "blog/server/grpc")),
 		svrgrpc.WithMiddleware(
-			session.Server(sessionAuthn, security.WithRulesFuncs(blogv1.AuthnRules)),
-			audit.Server(auditor, security.WithRulesFuncs(blogv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(blogv1.AuthzRules)),
+			session.Server(sessionAuthn, rules.WithFuncs(blogv1.AuthnRules)),
+			audit.Server(auditor, rules.WithFuncs(blogv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(blogv1.AuthzRules)),
 		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			blogv1.RegisterProfileServiceServer(s, profileSvc)

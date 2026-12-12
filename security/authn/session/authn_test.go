@@ -3,14 +3,15 @@ package session
 import (
 	"context"
 	"errors"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 
-	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	securitypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/security"
-	sessions "github.com/HoronLee/plateau/security/session"
+	authnpb "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	securitypb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	sessions "github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2"
 	"github.com/go-kratos/kratos/v3/transport"
 )
@@ -104,14 +105,14 @@ func TestMiddlewareRulesAndFailures(t *testing.T) {
 				ctx = loadedContext(manager)
 			}
 			ctx = transport.NewServerContext(ctx, testTransport{})
-			rules := security.WithRulesFuncs(func() map[string]*authnpb.AuthnRule {
+			ruleOpt := rules.WithFuncs(func() map[string]*authnpb.AuthnRule {
 				if tc.mode == authnpb.AuthnMode_AUTHN_MODE_UNSPECIFIED {
 					return nil
 				}
 				return map[string]*authnpb.AuthnRule{"/test/Get": {Mode: tc.mode}}
 			})
 			called := false
-			_, err = Server(authenticator, rules)(func(ctx context.Context, _ any) (any, error) {
+			_, err = Server(authenticator, ruleOpt)(func(ctx context.Context, _ any) (any, error) {
 				called = true
 				actor, ok := security.ActorFrom(ctx)
 				if !ok || actor.Type != tc.wantActor {

@@ -2,7 +2,7 @@ package schema
 
 import (
 	"entgo.io/ent"
-	entmixin "github.com/HoronLee/plateau/infra/entgo/mixin"
+	entmixin "github.com/Servora-Kit/servora/infra/entgo/mixin"
 )
 
 // HTTPSession defines the table managed by the PostgreSQL SCS session store.

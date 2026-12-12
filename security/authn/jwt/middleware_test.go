@@ -2,11 +2,12 @@ package jwt
 
 import (
 	"context"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"testing"
 
-	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	security "github.com/HoronLee/plateau/security"
+	authnpb "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 )
@@ -52,8 +53,8 @@ func middlewareContext(authorization string) context.Context {
 	return transport.NewServerContext(context.Background(), &middlewareTransport{operation: middlewareOperation, header: header})
 }
 
-func middlewareRules(mode authnpb.AuthnMode) security.RulesOption[*authnpb.AuthnRule] {
-	return security.WithRulesFuncs(func() map[string]*authnpb.AuthnRule {
+func middlewareRules(mode authnpb.AuthnMode) rules.Option[*authnpb.AuthnRule] {
+	return rules.WithFuncs(func() map[string]*authnpb.AuthnRule {
 		return map[string]*authnpb.AuthnRule{middlewareOperation: {Mode: mode}}
 	})
 }

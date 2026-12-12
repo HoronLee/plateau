@@ -7,10 +7,10 @@ import (
 	"time"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	securityauditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/HoronLee/plateau/app/audit/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
+	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

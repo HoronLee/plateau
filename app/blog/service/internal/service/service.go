@@ -6,10 +6,10 @@ import (
 	"errors"
 	"strings"
 
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/google/wire"
 )

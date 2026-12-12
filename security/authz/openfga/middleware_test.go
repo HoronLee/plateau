@@ -4,14 +4,15 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"net"
 	"net/http"
 	"sync/atomic"
 	"testing"
 
-	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	security "github.com/HoronLee/plateau/security"
+	authzpb "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 	"google.golang.org/protobuf/types/known/structpb"
@@ -40,8 +41,8 @@ func authzMiddlewareContext() context.Context {
 	return transport.NewServerContext(context.Background(), &authzMiddlewareTransport{operation: middlewareOperation})
 }
 
-func authzMiddlewareRules(rule *authzpb.AuthzRule) security.RulesOption[*authzpb.AuthzRule] {
-	return security.WithRulesFuncs(func() map[string]*authzpb.AuthzRule {
+func authzMiddlewareRules(rule *authzpb.AuthzRule) rules.Option[*authzpb.AuthzRule] {
+	return rules.WithFuncs(func() map[string]*authzpb.AuthzRule {
 		return map[string]*authzpb.AuthzRule{middlewareOperation: rule}
 	})
 }

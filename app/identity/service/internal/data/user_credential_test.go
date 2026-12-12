@@ -5,7 +5,6 @@ import (
 	"testing"
 	"time"
 
-	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authenticator"
@@ -21,9 +20,10 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/oidcauthorizationrequest"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordresettoken"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
-	corecrud "github.com/HoronLee/plateau/crud"
-	entgomixin "github.com/HoronLee/plateau/infra/entgo/mixin"
 	"github.com/HoronLee/plateau/security/password"
+	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	entgomixin "github.com/Servora-Kit/servora/infra/entgo/mixin"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

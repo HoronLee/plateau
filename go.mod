@@ -6,14 +6,14 @@ toolchain go1.27.5
 
 tool (
 	entgo.io/ent/cmd/ent
-	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-audit
-	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-authn
-	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-authz
-	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-crud
 	github.com/HoronLee/plateau/cmd/protoc-gen-plateau-mcp
 	github.com/Servora-Kit/servora/cmd/protoc-gen-go-errors
 	github.com/Servora-Kit/servora/cmd/protoc-gen-redact
+	github.com/Servora-Kit/servora/cmd/protoc-gen-servora-audit
+	github.com/Servora-Kit/servora/cmd/protoc-gen-servora-authn
+	github.com/Servora-Kit/servora/cmd/protoc-gen-servora-authz
 	github.com/Servora-Kit/servora/cmd/protoc-gen-servora-conf
+	github.com/Servora-Kit/servora/cmd/protoc-gen-servora-crud
 	github.com/Servora-Kit/servora/cmd/protoc-gen-typescript-http
 	github.com/envoyproxy/protoc-gen-validate
 	github.com/go-kratos/kratos/cmd/protoc-gen-go-http/v3
@@ -28,16 +28,25 @@ require (
 	buf.build/go/protovalidate v1.4.1
 	entgo.io/ent v0.14.6
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
-	github.com/MicahParks/keyfunc/v3 v3.9.2
-	github.com/Servora-Kit/servora v0.15.0
-	github.com/Servora-Kit/servora/registry/k8s v0.15.0
-	github.com/Servora-Kit/servora/wire v0.15.0
+	github.com/Servora-Kit/servora v0.16.1
+	github.com/Servora-Kit/servora/infra/clickhouse v0.16.1
+	github.com/Servora-Kit/servora/infra/entgo v0.16.1
+	github.com/Servora-Kit/servora/infra/kafka v0.16.1
+	github.com/Servora-Kit/servora/infra/meilisearch v0.16.1
+	github.com/Servora-Kit/servora/infra/openfga v0.16.1
+	github.com/Servora-Kit/servora/infra/redis v0.16.1
+	github.com/Servora-Kit/servora/infra/s3 v0.16.1
+	github.com/Servora-Kit/servora/registry/k8s v0.16.1
+	github.com/Servora-Kit/servora/security/jwt v0.16.1
+	github.com/Servora-Kit/servora/security/session v0.16.1
+	github.com/Servora-Kit/servora/security/session/postgres v0.16.1
+	github.com/Servora-Kit/servora/transport/server/kafka v0.16.1
+	github.com/Servora-Kit/servora/wire v0.16.1
 	github.com/alexedwards/argon2id v1.0.0
 	github.com/alexedwards/scs/postgresstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
 	github.com/alicebob/miniredis/v2 v2.41.0
 	github.com/aws/aws-sdk-go-v2 v1.49.0
-	github.com/aws/aws-sdk-go-v2/credentials v1.21.7
 	github.com/aws/aws-sdk-go-v2/service/s3 v1.117.1
 	github.com/aws/smithy-go v1.28.13
 	github.com/cloudevents/sdk-go/v2 v2.16.2
@@ -50,7 +59,6 @@ require (
 	github.com/google/wire v0.7.0
 	github.com/hibiken/asynq v0.26.0
 	github.com/jackc/pgx/v5 v5.13.0
-	github.com/jinzhu/copier v0.4.0
 	github.com/mattn/go-sqlite3 v1.14.53
 	github.com/meilisearch/meilisearch-go v0.37.0
 	github.com/modelcontextprotocol/go-sdk v1.9.0
@@ -60,7 +68,6 @@ require (
 	github.com/stretchr/testify v1.12.1
 	github.com/twmb/franz-go v1.22.4
 	github.com/twmb/franz-go/pkg/kmsg v1.15.3
-	github.com/twmb/franz-go/plugin/kotel v1.7.1
 	github.com/wneessen/go-mail v0.8.2
 	github.com/zitadel/oidc/v3 v3.53.2
 	go.einride.tech/aip v0.87.0
@@ -68,7 +75,6 @@ require (
 	go.opentelemetry.io/otel/sdk v1.47.0
 	go.opentelemetry.io/otel/trace v1.47.0
 	go.uber.org/automaxprocs v1.6.0
-	go.uber.org/zap v1.28.0
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.44.0
@@ -76,7 +82,6 @@ require (
 	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
-	gorm.io/gorm v1.31.2
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.3
@@ -92,12 +97,14 @@ require (
 	cloud.google.com/go/compute/metadata v0.9.0 // indirect
 	github.com/ClickHouse/ch-go v0.76.0 // indirect
 	github.com/MicahParks/jwkset v0.11.4 // indirect
-	github.com/Servora-Kit/servora/infra/k8s v0.15.0 // indirect
+	github.com/MicahParks/keyfunc/v3 v3.9.2 // indirect
+	github.com/Servora-Kit/servora/infra/k8s v0.16.1 // indirect
 	github.com/agext/levenshtein v1.2.3 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
 	github.com/apparentlymart/go-textseg/v15 v15.0.0 // indirect
 	github.com/aws/aws-sdk-go-v2/aws/protocol/eventstream v1.7.29 // indirect
+	github.com/aws/aws-sdk-go-v2/credentials v1.21.7 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/configsources v1.5.15 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/endpoints/v2 v2.8.15 // indirect
 	github.com/aws/aws-sdk-go-v2/internal/v4a v1.5.15 // indirect
@@ -164,6 +171,7 @@ require (
 	github.com/jackc/pgpassfile v1.0.0 // indirect
 	github.com/jackc/pgservicefile v0.0.0-20240606120523-5a60cdf6a761 // indirect
 	github.com/jackc/puddle/v2 v2.2.3 // indirect
+	github.com/jinzhu/copier v0.4.0 // indirect
 	github.com/json-iterator/go v1.1.12 // indirect
 	github.com/klauspost/compress v1.20.5 // indirect
 	github.com/lyft/protoc-gen-star/v2 v2.0.4 // indirect
@@ -199,6 +207,7 @@ require (
 	github.com/spf13/cast v1.10.0 // indirect
 	github.com/spf13/cobra v1.10.2 // indirect
 	github.com/spf13/pflag v1.0.10 // indirect
+	github.com/twmb/franz-go/plugin/kotel v1.7.1 // indirect
 	github.com/x448/float16 v0.8.4 // indirect
 	github.com/yosida95/uritemplate/v3 v3.0.2 // indirect
 	github.com/yuin/gopher-lua v1.1.1 // indirect
@@ -223,6 +232,7 @@ require (
 	go.opentelemetry.io/proto/otlp v1.11.1 // indirect
 	go.uber.org/atomic v1.12.0 // indirect
 	go.uber.org/multierr v1.11.0 // indirect
+	go.uber.org/zap v1.28.0 // indirect
 	go.yaml.in/yaml/v2 v2.4.4 // indirect
 	go.yaml.in/yaml/v3 v3.0.5 // indirect
 	golang.org/x/crypto v0.60.0 // indirect

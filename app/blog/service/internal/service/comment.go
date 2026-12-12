@@ -7,8 +7,8 @@ import (
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
 	"github.com/HoronLee/plateau/app/blog/service/internal/biz"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 

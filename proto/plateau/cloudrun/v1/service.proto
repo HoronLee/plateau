@@ -10,18 +10,18 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 import "servora/redact/v3/redact.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1;cloudrunv1";
 
 // ServiceService manages serverless stateless container services across regional Knative Serving clusters.
 service ServiceService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -33,7 +33,7 @@ service ServiceService {
       body: "service"
     };
     option (google.api.method_signature) = "parent,service,service_id";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_manage_cloudrun"
       resource_type: "project"
@@ -49,8 +49,8 @@ service ServiceService {
   rpc GetService(GetServiceRequest) returns (Service) {
     option (google.api.http) = {get: "/v1/cloudrun/{name=projects/*/locations/*/services/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_view_cloudrun"
       resource_type: "project"
@@ -66,8 +66,8 @@ service ServiceService {
   rpc ListServices(ListServicesRequest) returns (ListServicesResponse) {
     option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*/locations/*}/services"};
     option (google.api.method_signature) = "parent";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_view_cloudrun"
       resource_type: "project"
@@ -86,7 +86,7 @@ service ServiceService {
       body: "service"
     };
     option (google.api.method_signature) = "service,update_mask";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_manage_cloudrun"
       resource_type: "project"
@@ -102,7 +102,7 @@ service ServiceService {
   rpc DeleteService(DeleteServiceRequest) returns (google.protobuf.Empty) {
     option (google.api.http) = {delete: "/v1/cloudrun/{name=projects/*/locations/*/services/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_manage_cloudrun"
       resource_type: "project"
@@ -118,8 +118,8 @@ service ServiceService {
   rpc ListServiceEvents(ListServiceEventsRequest) returns (ListServiceEventsResponse) {
     option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*/locations/*/services/*}/events"};
     option (google.api.method_signature) = "parent";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_view_cloudrun"
       resource_type: "project"

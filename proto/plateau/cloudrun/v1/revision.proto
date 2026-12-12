@@ -9,22 +9,22 @@ import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/timestamp.proto";
 import "plateau/cloudrun/v1/service.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1;cloudrunv1";
 
 // RevisionService provides read-only access to immutable CloudRun revisions and real-time container log streams.
 service RevisionService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
 
   // WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
   // Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
   rpc WatchRevisionLogs(WatchRevisionLogsRequest) returns (stream LogEntry) {
     option (google.api.http) = {get: "/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}:watchLogs"};
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_view_cloudrun"
       resource_type: "project"
@@ -40,7 +40,7 @@ service RevisionService {
   rpc GetRevision(GetRevisionRequest) returns (Revision) {
     option (google.api.http) = {get: "/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_view_cloudrun"
       resource_type: "project"
@@ -56,7 +56,7 @@ service RevisionService {
   rpc ListRevisions(ListRevisionsRequest) returns (ListRevisionsResponse) {
     option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*/locations/*/services/*}/revisions"};
     option (google.api.method_signature) = "parent";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "can_view_cloudrun"
       resource_type: "project"

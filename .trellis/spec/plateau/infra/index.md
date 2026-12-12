@@ -1,23 +1,14 @@
-# 平台基础设施适配规范
+# 平台基础设施规范
 
-适用于 `infra/` 下的 Kubernetes 多集群连接池（`k8s/`）、地域只读处理器（`location/`）、分布式任务队列（`asynq/`）、零 `Any` 强类型长耗时操作（`lro/`、`lro/ent/`）、OpenFGA、ClickHouse、Kafka、Redis、Meilisearch、S3 对象存储、通用缓存（`cache` / `cache/redis`）、Ent（`driver.go`、`tracing.go`、`crud/`、`mixin/`）与 GORM（`slog.go`、`crud/`），以及 `transport/server/kafka`、`transport/server/asynq` 消费传输层。
+通用数据库（`entgo`、`gorm`）、内存与 Redis 缓存（`cache`、`cache/redis`）、Redis 客户端与分布式锁（`redis`）、Kafka（`kafka` 与 `transport/server/kafka`）、OpenFGA SDK 客户端（`openfga`）、ClickHouse（`clickhouse`）、Meilisearch（`meilisearch`）、S3 对象存储（`s3`）及邮件配置 Schema（`servora.infra.mail.v1`）均已回沉至母框架 `../servora`，规范详见 [Servora 独立子模块](../../servora/framework/providers.md) 与 [Servora Kafka](../../servora/framework/kafka.md)。
 
-Mail 仅提供平台共享配置 schema，见 [API 注解](../../api/proto/annotations.md)；发送行为由消费应用拥有，不在平台 infra 下扩张运行时职责。ClickHouse 连接适配由 Plateau 维护。
+`plateau/infra/` 仅承载云平台专属控制面与孵化期组件：
 
 | 主题 | 何时读取 |
 | --- | --- |
-| [Kubernetes 多集群与 Locations](k8s.md) | `plateau.infra.k8s.v1.Cluster` 连接池、Cluster Secret 白名单契约、`pcp-*` 定长工作负载 Namespace 与 `infra/location` 共享只读处理器 |
-| [OpenFGA](openfga.md) | 配置到官方 SDK client 的映射 |
-| [ClickHouse](clickhouse.md) | 可选连接、TLS 与清理责任 |
-| [Kafka](kafka.md) | 可选客户端连接、SASL/TLS 与非泛型批消费 `transport.Server` |
-| [Asynq 任务队列](asynq.md) | 借用 `infra/redis` 的 `<namespace>:<queue>` 强类型队列客户端、双模编解码、`Snooze`/`Terminal` 与 `transport/server/asynq` |
-| [强类型 LRO](lro.md) | 17 列 `OperationMixin`、`Start`/`CreateTx`、15s 滞留自愈、两段式协作取消、CRUD 列表复用与 SSE `WatchOperation` |
-| [Ent 软删除](../../../../infra/entgo/mixin/soft_delete.go) | tombstone 字段、默认查询过滤、删除改写与显式 bypass |
-| [Redis 客户端与锁](../../../../infra/redis/redis.go) | `plateau.infra.redis.v1.Redis` 官方客户端构造（`New` 必选 / `NewOptional` 可选降级）、TLS 与分布式锁 |
-| [Meilisearch](../../../../infra/meilisearch/meilisearch.go) | `plateau.infra.meilisearch.v1.Meilisearch` 官方客户端构造（`New` 必选 / `NewOptional` 可选降级） |
-| [S3 对象存储](../../../../infra/s3/s3.go) | `plateau.infra.s3.v1.S3` 官方 AWS SDK v2 客户端构造（双地址 `endpoint` + `public_endpoint` 预签名与幂等公开桶策略） |
-| [Cache](../../../../infra/cache/doc.go) | 内存与 Redis Cache-aside 适配及 keyspace 隔离 |
-| [Ent Driver & CRUD](../../../../infra/entgo/driver.go) | 基于 `servora.infra.db.v1.Database` 的 `NewDriver`（`WithDB` 借用连接池）、SQL tracing、泛型事务助手 [`InTx`](../../../../infra/entgo/tx.go) 与 [CRUD adapter](../crud/index.md) |
-| [GORM 适配](../../../../infra/gorm/slog.go) | `*slog.Logger` 日志适配与 `infra/gorm/crud` 扩展位 |
+| [Kubernetes 多集群与 Locations](k8s.md) | `plateau.infra.k8s.v1.Cluster` 多集群连接池、Cluster Secret 白名单契约、`pcp-*` 定长工作负载 Namespace 与 `infra/location` 共享只读处理器 |
+| [实验期 Asynq 队列与调度](asynq.md) | 命名空间任务入队客户端 `infra/asynq`、双模编解码、`Snooze`/`Terminal` 控制与 `transport/server/asynq` 周期/消费服务 |
+| [强类型 LRO](lro.md) | 实验期 17 列 `OperationMixin`、`Start`/`CreateTx`、15s 滞留自愈、两段式协作取消、CRUD 列表复用与 SSE `WatchOperation` |
+| [OpenFGA 平台授权模型与部署](openfga.md) | `manifests/openfga/*.fga` 平台/多租户授权模型、关系元组分层维护与 `servora/infra/openfga` 接入约定 |
 
-开发前检查配置源与消费方，区分未配置、配置错误和运行故障。质量检查覆盖配置校验、输入/全局对象隔离、日志归属和资源关闭。入口：`go test ./infra/...`。
+检查入口：`GOWORK=off go test -race ./infra/...`。

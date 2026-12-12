@@ -2,8 +2,8 @@ syntax = "proto3";
 
 package plateau.security.authn.jwt.v1;
 
-import "plateau/security/jwt/v1/config.proto";
 import "servora/conf/v1/annotations.proto";
+import "servora/security/jwt/v1/config.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1;jwtv1";
 
@@ -13,6 +13,6 @@ message JwtAuthnConfig {
 
   string issuer = 1;
   string audience = 2;
-  repeated plateau.security.jwt.v1.VerificationKey verification_keys = 3;
-  plateau.security.jwt.v1.JWKS jwks = 4;
+  repeated servora.security.jwt.v1.VerificationKey verification_keys = 3;
+  servora.security.jwt.v1.JWKS jwks = 4;
 }

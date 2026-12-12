@@ -9,10 +9,10 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1";
 
@@ -47,14 +47,14 @@ message Tag {
 
 // TagService manages studio tags and public tag listings.
 service TagService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "admin"
     resource_type: "blog"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -66,7 +66,7 @@ service TagService {
       body: "tag"
     };
     option (google.api.method_signature) = "tag,tag_id";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "author"
       resource_type: "blog"
@@ -78,26 +78,26 @@ service TagService {
   rpc GetTag(GetTagRequest) returns (Tag) {
     option (google.api.http) = {get: "/v1/blog/studio/{name=tags/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "author"
       resource_type: "blog"
       resource_id: "default"
     };
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListTags lists tags for studio editors and admins.
   rpc ListTags(ListTagsRequest) returns (ListTagsResponse) {
     option (google.api.http) = {get: "/v1/blog/studio/tags"};
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "author"
       resource_type: "blog"
       resource_id: "default"
     };
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // UpdateTag updates a tag (site admin only).
@@ -118,9 +118,9 @@ service TagService {
   // ListPublicTags returns all tags ordered by display_name with published post counts.
   rpc ListPublicTags(ListPublicTagsRequest) returns (ListPublicTagsResponse) {
     option (google.api.http) = {get: "/v1/blog/public/tags"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 }
 

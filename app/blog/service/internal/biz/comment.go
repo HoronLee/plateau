@@ -9,9 +9,9 @@ import (
 	"time"
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	corecrud "github.com/Servora-Kit/servora/crud"
 )
 
 const (

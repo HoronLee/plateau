@@ -5,8 +5,6 @@ package main
 
 import (
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
-	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
-	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
@@ -15,6 +13,8 @@ import (
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/server"
 	internalservice "github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
 	svrwire "github.com/Servora-Kit/servora/wire"

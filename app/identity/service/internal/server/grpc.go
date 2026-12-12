@@ -1,11 +1,11 @@
 package server
 
 import (
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/HoronLee/plateau/app/identity/service/internal/service"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
@@ -22,9 +22,9 @@ func NewGRPCServer(c *serverv1.Server, obs *obsv1.Observability, m *metrics.Metr
 		svrgrpc.WithConfig(c.GetGrpc()),
 		svrgrpc.WithObservability(obs, m, l.With("scope", "identity/server/grpc")),
 		svrgrpc.WithMiddleware(
-			jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, security.WithRulesFuncs(identityv1.AuthnRules)),
-			audit.Server(auditor, security.WithRulesFuncs(identityv1.AuditRules)),
-			openfga.Server(authorizer, security.WithRulesFuncs(identityv1.AuthzRules)),
+			jwt.ServerFor[jwt.ServiceClaims](jwtAuthn, rules.WithFuncs(identityv1.AuthnRules)),
+			audit.Server(auditor, rules.WithFuncs(identityv1.AuditRules)),
+			openfga.Server(authorizer, rules.WithFuncs(identityv1.AuthzRules)),
 		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			identityv1.RegisterUserServiceServer(s, users)

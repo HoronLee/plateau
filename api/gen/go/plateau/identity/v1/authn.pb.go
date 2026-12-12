@@ -7,11 +7,11 @@
 package identityv1
 
 import (
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/go/servora/errors/v1"
 	_ "github.com/Servora-Kit/servora/api/go/servora/redact/v3"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -1575,7 +1575,7 @@ var File_plateau_identity_v1_authn_proto protoreflect.FileDescriptor
 
 const file_plateau_identity_v1_authn_proto_rawDesc = "" +
 	"\n" +
-	"\x1fplateau/identity/v1/authn.proto\x12\x13plateau.identity.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dplateau/identity/v1/idp.proto\x1a\x1eplateau/identity/v1/user.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\"\x80\x01\n" +
+	"\x1fplateau/identity/v1/authn.proto\x12\x13plateau.identity.v1\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dplateau/identity/v1/idp.proto\x1a\x1eplateau/identity/v1/user.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\x80\x01\n" +
 	"\x13AuthFlowOidcContext\x12!\n" +
 	"\tclient_id\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\bclientId\x12%\n" +
 	"\vclient_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\n" +

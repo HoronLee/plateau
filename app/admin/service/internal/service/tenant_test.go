@@ -3,16 +3,17 @@ package service
 import (
 	"context"
 	"errors"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"strings"
 	"testing"
 
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
-	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
+	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -246,7 +247,7 @@ func TestTenantServiceErrorMappingAndAuditResource(t *testing.T) {
 	repo.freezeOrgFn = nil
 	repo.unfreezeOrgFn = nil
 	auditor := &captureAuditor{}
-	auditMW := audit.Server(auditor, security.WithRulesFuncs(adminv1.AuditRules))
+	auditMW := audit.Server(auditor, rules.WithFuncs(adminv1.AuditRules))
 
 	freezeCtx := transport.NewServerContext(adminCtx, fakeServerTransport{operation: "/plateau.admin.v1.TenantService/FreezeOrganization"})
 	if _, err := auditMW(func(ctx context.Context, req any) (any, error) {

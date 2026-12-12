@@ -6,7 +6,7 @@ import (
 	"strings"
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 )
 
 // CategoryRepo persists site categories and computes published post counts.

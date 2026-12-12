@@ -1,7 +1,9 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { classifyApiError } from "@horonlee/plateau-utils/client";
-import { LroErrorReason } from "@horonlee/plateau-utils/error-reasons/plateau/lro/v1/errors";
+import {
+  isLroErrorReason,
+  LroErrorReason,
+} from "@horonlee/plateau-utils/error-reasons/plateau/lro/v1/errors";
 import * as lroExports from "@horonlee/plateau-utils/lro";
 import {
   isTerminalOperation,
@@ -9,6 +11,7 @@ import {
   operationErrorToApiError,
   watchOperation,
 } from "@horonlee/plateau-utils/lro";
+import { classifyApiError } from "@servora/proto-utils/client";
 import { ApiError } from "@servora/proto-utils/errors";
 import type { ServerStream } from "@servora/proto-utils/transport";
 
@@ -99,9 +102,9 @@ test("operationErrorToApiError 生成与 classifyApiError 无缝对齐的 ApiErr
   const classified = classifyApiError(apiErr);
   assert.equal(classified.kind, "http");
   assert.equal(classified.httpStatus, 409);
-  assert.equal(classified.isLroError, true);
+  assert.equal(isLroErrorReason(classified.reason), true);
   assert.equal(
-    classified.lroReason,
+    classified.reason,
     LroErrorReason.LRO_ERROR_REASON_REQUEST_ID_CONFLICT,
   );
   assert.equal(classified.serverMessage, "request_id conflict");
@@ -150,7 +153,6 @@ test("watchOperation 推送进度帧并在终态自动关流", async () => {
   });
   assert.equal(stream.closed, true);
 
-  // Subsequent stray frames after close are ignored.
   stream.emit({
     name: "projects/p1/operations/op-1",
     state: "OPERATION_STATE_CANCELLED",

@@ -13,7 +13,7 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/loginsession"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/passwordauthenticator"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/user"
-	entgomixin "github.com/HoronLee/plateau/infra/entgo/mixin"
+	entgomixin "github.com/Servora-Kit/servora/infra/entgo/mixin"
 )
 
 type credentialRepository struct{ ent *entmodel.Client }

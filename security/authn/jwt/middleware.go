@@ -4,22 +4,23 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"github.com/Servora-Kit/servora/transport/rules"
 
-	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	security "github.com/HoronLee/plateau/security"
+	authnpb "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 )
 
 // ServerFor constructs JWT-specific route authentication middleware for a self-mapping ActorClaims struct type T.
-func ServerFor[T any, P ActorClaims[T]](authenticator *Authenticator, opts ...security.RulesOption[*authnpb.AuthnRule]) middleware.Middleware {
+func ServerFor[T any, P ActorClaims[T]](authenticator *Authenticator, opts ...rules.Option[*authnpb.AuthnRule]) middleware.Middleware {
 	return Server(authenticator, func() P { return P(new(T)) }, P.Actor, opts...)
 }
 
 // Server constructs JWT-specific route authentication middleware.
-func Server[T jwtlib.Claims](authenticator *Authenticator, newClaims func() T, mapActor func(T) (security.Actor, error), opts ...security.RulesOption[*authnpb.AuthnRule]) middleware.Middleware {
+func Server[T jwtlib.Claims](authenticator *Authenticator, newClaims func() T, mapActor func(T) (security.Actor, error), opts ...rules.Option[*authnpb.AuthnRule]) middleware.Middleware {
 	if !validAuthenticator(authenticator) {
 		panic("jwt authn: authenticator is invalid")
 	}
@@ -29,7 +30,7 @@ func Server[T jwtlib.Claims](authenticator *Authenticator, newClaims func() T, m
 	if mapActor == nil {
 		panic("jwt authn: actor mapper is nil")
 	}
-	rules := security.NewRules(opts...)
+	ruleTable := rules.New(opts...)
 	return func(handler middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, request any) (any, error) {
 			if ctx == nil {
@@ -40,7 +41,7 @@ func Server[T jwtlib.Claims](authenticator *Authenticator, newClaims func() T, m
 				return nil, apiError(fmt.Errorf("jwt authn: server transport is missing"))
 			}
 			operation := serverTransport.Operation()
-			rule := rules[operation]
+			rule := ruleTable[operation]
 			if rule == nil {
 				return nil, apiError(fmt.Errorf("jwt authn: no authentication rule for operation %q", operation))
 			}

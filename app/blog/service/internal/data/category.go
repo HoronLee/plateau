@@ -10,10 +10,10 @@ import (
 	entmodel "github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/category"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/post"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entdriver "github.com/HoronLee/plateau/infra/entgo"
-	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entdriver "github.com/Servora-Kit/servora/infra/entgo"
+	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
 )
 
 func publishedCountsByCategory(ctx context.Context, client *entmodel.Client) (map[string]int64, error) {

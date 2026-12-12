@@ -10,25 +10,25 @@ import "google/api/resource.proto";
 import "google/protobuf/empty.proto";
 import "google/protobuf/field_mask.proto";
 import "plateau/identity/v1/user.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "plateau/security/mcp/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
 import "servora/redact/v3/redact.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1";
 
 // UserService 面向平台管理员提供 Identity 全局用户的编排管理接口。
 service UserService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "manage_users"
     resource_type: "platform"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -38,14 +38,14 @@ service UserService {
   rpc ListUsers(ListUsersRequest) returns (ListUsersResponse) {
     option (google.api.http) = {get: "/v1/admin/users"};
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // GetUser 按规范资源名查询单个 Identity 用户。
   rpc GetUser(GetUserRequest) returns (plateau.identity.v1.User) {
     option (google.api.http) = {get: "/v1/admin/{name=users/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // CreateUser 创建待验证 Identity 用户并自动触发验证邮件投递。
@@ -161,7 +161,7 @@ service UserService {
       body: "*"
     };
     option (google.api.method_signature) = "name";
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "expunge_users"
       resource_type: "platform"

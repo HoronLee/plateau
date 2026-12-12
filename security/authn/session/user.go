@@ -6,7 +6,7 @@ import (
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	security "github.com/HoronLee/plateau/security"
-	sessions "github.com/HoronLee/plateau/security/session"
+	sessions "github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2"
 	"google.golang.org/protobuf/proto"
 )

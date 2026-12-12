@@ -14,7 +14,7 @@ import (
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	"github.com/HoronLee/plateau/security/audit"
-	httpsession "github.com/HoronLee/plateau/security/session"
+	httpsession "github.com/Servora-Kit/servora/security/session"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
 )

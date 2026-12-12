@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Profile, SocialLink } from '@plateau/api/plateau/blog/v1'
 import { ProfileUpdateFields } from '@plateau/api/plateau/blog/v1/profile.crud'
-import { buildUpdatePatch } from '@horonlee/plateau-utils/crud'
+import { buildUpdatePatch } from '@servora/proto-utils/crud'
 import { resolveBlogApiError } from '~/utils/errors'
 
 definePageMeta({

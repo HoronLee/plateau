@@ -11,13 +11,13 @@ import (
 	"time"
 	"unicode/utf8"
 
-	crudv1 "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/authz/openfga"
+	crudv1 "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

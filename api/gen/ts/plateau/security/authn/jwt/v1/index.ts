@@ -5,19 +5,23 @@
 export type JwtAuthnConfig = {
   audience?: string;
   issuer?: string;
-  jwks?: plateausecurityjwtv1_JWKS;
-  verificationKeys?: plateausecurityjwtv1_VerificationKey[];
+  jwks?: servorasecurityjwtv1_JWKS;
+  verificationKeys?: servorasecurityjwtv1_VerificationKey[];
 };
 
-// VerificationKey describes one public key accepted by a JWT verifier.
-export type plateausecurityjwtv1_VerificationKey = {
+// VerificationKey 定义 JWT 验签器信任的单个静态公钥配置。
+export type servorasecurityjwtv1_VerificationKey = {
+  // 可选密钥标识（kid）；非空时按 JWT Header kid 精确匹配。
   kid?: string;
+  // 本地 PEM 编码公钥文件路径。
   publicKeyPath?: string;
+  // 内联 PEM 编码公钥文本。
   publicKeyPem?: string;
 };
 
-// JWKS selects one trusted remote public-key set.
-export type plateausecurityjwtv1_JWKS = {
+// JWKS 定义受信任的远端 JSON Web Key Set 公钥端点配置。
+export type servorasecurityjwtv1_JWKS = {
+  // 远端 JWKS 文档地址（支持 HTTPS 或本地回环 HTTP 地址）。
   uri?: string;
 };
 

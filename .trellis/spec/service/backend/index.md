@@ -10,8 +10,8 @@
 
 ## 主题
 
-- [布局](layout.md)、[分层](layers.md)：目录职责与依赖边界。
+- [布局](layout.md)、[分层](layers.md)：目录职责与分层依赖关系。
 - [共同编码](coding.md)：注入、context、错误和日志。
-- [CRUD](crud.md)：公共 CRUD 机制的应用消费。
+- [CRUD](crud.md)：Servora CRUD 机制在微服务中的标准消费方式。
 - [transport](server.md)、[接口适配](service.md)、[领域](biz.md)、[持久化](data.md)：各层规范。
-- [启动装配](bootstrap.md)、[测试](testing.md)：生命周期与验证边界。
+- [启动装配](bootstrap.md)、[测试](testing.md)：生命周期与验证范围。

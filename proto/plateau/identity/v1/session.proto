@@ -3,16 +3,16 @@ syntax = "proto3";
 package plateau.identity.v1;
 
 import "google/api/annotations.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1;identityv1";
 
 // SessionService owns Identity Login Session lifecycle commands.
 service SessionService {
-  option (plateau.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
+  option (servora.security.authz.v1.service_default) = {mode: AUTHZ_MODE_NONE};
 
   // Logout revokes the authenticated current browser session and its token sessions.
   rpc Logout(LogoutRequest) returns (LogoutResponse) {
@@ -20,8 +20,8 @@ service SessionService {
       post: "/v1/identity/sessions/current:logout"
       body: "*"
     };
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHN
     };

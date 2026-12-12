@@ -7,10 +7,10 @@
 package auditv1
 
 import (
-	v1 "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	_ "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	_ "github.com/Servora-Kit/servora/api/go/servora/errors/v1"
+	v1 "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	_ "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
 	_ "google.golang.org/genproto/googleapis/api/annotations"
 	protoreflect "google.golang.org/protobuf/reflect/protoreflect"
 	protoimpl "google.golang.org/protobuf/runtime/protoimpl"
@@ -89,7 +89,7 @@ type Event struct {
 	Name         string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
 	EventId      string                 `protobuf:"bytes,2,opt,name=event_id,json=eventId,proto3" json:"event_id,omitempty"`
 	EventType    string                 `protobuf:"bytes,3,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"`
-	Category     v1.AuditCategory       `protobuf:"varint,4,opt,name=category,proto3,enum=plateau.security.audit.v1.AuditCategory" json:"category,omitempty"`
+	Category     v1.AuditCategory       `protobuf:"varint,4,opt,name=category,proto3,enum=servora.security.audit.v1.AuditCategory" json:"category,omitempty"`
 	OccurredTime *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=occurred_time,json=occurredTime,proto3" json:"occurred_time,omitempty"`
 	Service      string                 `protobuf:"bytes,6,opt,name=service,proto3" json:"service,omitempty"`
 	Operation    string                 `protobuf:"bytes,7,opt,name=operation,proto3" json:"operation,omitempty"`
@@ -329,7 +329,7 @@ type ListEventsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	StartTime     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	EndTime       *timestamppb.Timestamp `protobuf:"bytes,2,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
-	Category      v1.AuditCategory       `protobuf:"varint,3,opt,name=category,proto3,enum=plateau.security.audit.v1.AuditCategory" json:"category,omitempty"`
+	Category      v1.AuditCategory       `protobuf:"varint,3,opt,name=category,proto3,enum=servora.security.audit.v1.AuditCategory" json:"category,omitempty"`
 	Service       string                 `protobuf:"bytes,4,opt,name=service,proto3" json:"service,omitempty"`
 	EventType     string                 `protobuf:"bytes,5,opt,name=event_type,json=eventType,proto3" json:"event_type,omitempty"`
 	Operation     string                 `protobuf:"bytes,6,opt,name=operation,proto3" json:"operation,omitempty"`
@@ -617,13 +617,13 @@ var File_plateau_audit_v1_event_proto protoreflect.FileDescriptor
 
 const file_plateau_audit_v1_event_proto_rawDesc = "" +
 	"\n" +
-	"\x1cplateau/audit/v1/event.proto\x12\x10plateau.audit.v1\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a+plateau/security/audit/v1/annotations.proto\x1a+plateau/security/authn/v1/annotations.proto\x1a+plateau/security/authz/v1/annotations.proto\x1a\x1eservora/errors/v1/errors.proto\"\xdf\x06\n" +
+	"\x1cplateau/audit/v1/event.proto\x12\x10plateau.audit.v1\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\xdf\x06\n" +
 	"\x05Event\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x1f\n" +
 	"\bevent_id\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\aeventId\x12#\n" +
 	"\n" +
 	"event_type\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\teventType\x12J\n" +
-	"\bcategory\x18\x04 \x01(\x0e2(.plateau.security.audit.v1.AuditCategoryB\x04\xe2A\x01\x03R\bcategory\x12E\n" +
+	"\bcategory\x18\x04 \x01(\x0e2(.servora.security.audit.v1.AuditCategoryB\x04\xe2A\x01\x03R\bcategory\x12E\n" +
 	"\roccurred_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\foccurredTime\x12\x1e\n" +
 	"\aservice\x18\x06 \x01(\tB\x04\xe2A\x01\x03R\aservice\x12\"\n" +
 	"\toperation\x18\a \x01(\tB\x04\xe2A\x01\x03R\toperation\x12#\n" +
@@ -654,7 +654,7 @@ const file_plateau_audit_v1_event_proto_rawDesc = "" +
 	"\n" +
 	"start_time\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\tstartTime\x12;\n" +
 	"\bend_time\x18\x02 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\aendTime\x12J\n" +
-	"\bcategory\x18\x03 \x01(\x0e2(.plateau.security.audit.v1.AuditCategoryB\x04\xe2A\x01\x01R\bcategory\x12\x1e\n" +
+	"\bcategory\x18\x03 \x01(\x0e2(.servora.security.audit.v1.AuditCategoryB\x04\xe2A\x01\x01R\bcategory\x12\x1e\n" +
 	"\aservice\x18\x04 \x01(\tB\x04\xe2A\x01\x01R\aservice\x12#\n" +
 	"\n" +
 	"event_type\x18\x05 \x01(\tB\x04\xe2A\x01\x01R\teventType\x12\"\n" +
@@ -713,15 +713,15 @@ var file_plateau_audit_v1_event_proto_goTypes = []any{
 	(*ListEventsResponse)(nil),    // 4: plateau.audit.v1.ListEventsResponse
 	(*ListServicesRequest)(nil),   // 5: plateau.audit.v1.ListServicesRequest
 	(*ListServicesResponse)(nil),  // 6: plateau.audit.v1.ListServicesResponse
-	(v1.AuditCategory)(0),         // 7: plateau.security.audit.v1.AuditCategory
+	(v1.AuditCategory)(0),         // 7: servora.security.audit.v1.AuditCategory
 	(*timestamppb.Timestamp)(nil), // 8: google.protobuf.Timestamp
 }
 var file_plateau_audit_v1_event_proto_depIdxs = []int32{
-	7, // 0: plateau.audit.v1.Event.category:type_name -> plateau.security.audit.v1.AuditCategory
+	7, // 0: plateau.audit.v1.Event.category:type_name -> servora.security.audit.v1.AuditCategory
 	8, // 1: plateau.audit.v1.Event.occurred_time:type_name -> google.protobuf.Timestamp
 	8, // 2: plateau.audit.v1.ListEventsRequest.start_time:type_name -> google.protobuf.Timestamp
 	8, // 3: plateau.audit.v1.ListEventsRequest.end_time:type_name -> google.protobuf.Timestamp
-	7, // 4: plateau.audit.v1.ListEventsRequest.category:type_name -> plateau.security.audit.v1.AuditCategory
+	7, // 4: plateau.audit.v1.ListEventsRequest.category:type_name -> servora.security.audit.v1.AuditCategory
 	1, // 5: plateau.audit.v1.ListEventsResponse.events:type_name -> plateau.audit.v1.Event
 	2, // 6: plateau.audit.v1.EventService.GetEvent:input_type -> plateau.audit.v1.GetEventRequest
 	3, // 7: plateau.audit.v1.EventService.ListEvents:input_type -> plateau.audit.v1.ListEventsRequest

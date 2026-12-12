@@ -14,10 +14,10 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authflow"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/federatedidentity"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/identityprovider"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 )
 

@@ -11,10 +11,10 @@ import "google/protobuf/field_mask.proto";
 import "google/protobuf/timestamp.proto";
 import "plateau/blog/v1/auth.proto";
 import "plateau/blog/v1/profile.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1";
 
@@ -64,14 +64,14 @@ message SiteUser {
 
 // SiteService manages global blog configuration, minimal site role assignments, and public site metadata.
 service SiteService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "admin"
     resource_type: "blog"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -83,7 +83,7 @@ service SiteService {
       additional_bindings: {get: "/v1/blog/studio/site"}
     };
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // UpdateSite updates global site configuration.
@@ -102,7 +102,7 @@ service SiteService {
   // ListSiteUsers returns users who have signed into the blog paired with their direct site role.
   rpc ListSiteUsers(ListSiteUsersRequest) returns (ListSiteUsersResponse) {
     option (google.api.http) = {get: "/v1/blog/studio/users"};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // UpdateSiteUserRole sets or clears a user's direct site role (ADMIN, AUTHOR, or READER).
@@ -111,7 +111,7 @@ service SiteService {
       put: "/v1/blog/studio/users/{user_id}/role"
       body: "*"
     };
-    option (plateau.security.audit.v1.rule) = {
+    option (servora.security.audit.v1.rule) = {
       mode: AUDIT_MODE_ENABLED
       category: AUDIT_CATEGORY_AUTHZ
     };
@@ -120,9 +120,9 @@ service SiteService {
   // GetPublicSite returns public site settings and aggregate content counts.
   rpc GetPublicSite(GetPublicSiteRequest) returns (GetPublicSiteResponse) {
     option (google.api.http) = {get: "/v1/blog/public/site"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 }
 

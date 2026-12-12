@@ -15,9 +15,9 @@ import (
 	"time"
 
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
-	"github.com/HoronLee/plateau/infra/cache"
-	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/safehttp"
+	"github.com/Servora-Kit/servora/infra/cache"
+	"github.com/Servora-Kit/servora/security/loopback"
 	"github.com/modelcontextprotocol/go-sdk/oauthex"
 	"golang.org/x/sync/singleflight"
 )
@@ -128,7 +128,7 @@ func IsMetadataURL(raw string, allowLoopbackHTTP bool) bool {
 	switch parsed.Scheme {
 	case "https":
 	case "http":
-		if !allowLoopbackHTTP || !security.IsLoopbackHost(parsed.Hostname()) {
+		if !allowLoopbackHTTP || !loopback.IsLoopbackHost(parsed.Hostname()) {
 			return false
 		}
 	default:

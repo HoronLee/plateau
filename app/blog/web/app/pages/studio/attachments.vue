@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import type { Attachment, AttachmentKind } from '@plateau/api/plateau/blog/v1'
 import { AttachmentFields } from '@plateau/api/plateau/blog/v1/attachment.crud'
-import type { FilterExpression } from '@horonlee/plateau-utils/crud'
+import type { FilterExpression } from '@servora/proto-utils/crud'
 import {
   applyCursorPage,
   buildFilter,
@@ -15,7 +15,7 @@ import {
   nextCursorPage,
   prevCursorPage,
   resetCursorPagination,
-} from '@horonlee/plateau-utils/crud'
+} from '@servora/proto-utils/crud'
 import { DialogContent, DialogDescription, DialogOverlay, DialogPortal, DialogRoot, DialogTitle } from 'reka-ui'
 import { useAttachmentUpload } from '~/composables/useAttachmentUpload'
 import { resolveBlogApiError } from '~/utils/errors'

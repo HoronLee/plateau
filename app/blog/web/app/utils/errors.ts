@@ -34,9 +34,9 @@ import {
   isTagErrorReason,
   TagErrorReason,
 } from '@plateau/api/plateau/blog/v1/tag.errors'
-import { classifyApiError } from '@horonlee/plateau-utils/client'
-import { CrudErrorReason } from '@horonlee/plateau-utils/error-reasons/plateau/crud/v1/errors'
-import { SecurityErrorReason } from '@horonlee/plateau-utils/error-reasons/plateau/security/errors/v1/errors'
+import { classifyApiError } from '@servora/proto-utils/client'
+import { CrudErrorReason } from '@servora/proto-utils/error-reasons/servora/crud/v1/errors'
+import { SecurityErrorReason } from '@servora/proto-utils/error-reasons/servora/security/errors/v1/errors'
 
 export interface ResolvedBlogError {
   status?: number

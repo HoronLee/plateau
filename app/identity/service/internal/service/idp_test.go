@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"crypto/rand"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"net/http"
 	"net/http/httptest"
 	"slices"
@@ -14,12 +15,11 @@ import (
 	identityauthn "github.com/HoronLee/plateau/app/identity/service/internal/authn"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
-	corecrud "github.com/HoronLee/plateau/crud"
-	"github.com/HoronLee/plateau/security"
 	sessionauthn "github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/password"
-	sessions "github.com/HoronLee/plateau/security/session"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	sessions "github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -385,7 +385,7 @@ func TestAuthnAndAccountFederationServiceRPCs(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	authnMW := sessionauthn.Server(sessionAuthn, security.WithRulesFuncs(identityv1.AuthnRules))
+	authnMW := sessionauthn.Server(sessionAuthn, rules.WithFuncs(identityv1.AuthnRules))
 	callAcc := func(op string, fn func(context.Context) (any, error)) (any, error) {
 		trCtx := transport.NewServerContext(baseCtx, stubServerTransport{op: op})
 		return authnMW(func(authedCtx context.Context, _ any) (any, error) {

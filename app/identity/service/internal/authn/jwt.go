@@ -8,7 +8,7 @@ import (
 	jwtpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	jwtAuthn "github.com/HoronLee/plateau/security/authn/jwt"
-	securityjwt "github.com/HoronLee/plateau/security/jwt"
+	securityjwt "github.com/Servora-Kit/servora/security/jwt"
 )
 
 func NewServiceAuthenticator(config *identityconf.OIDC, verifier *securityjwt.Verifier) (*jwtAuthn.Authenticator, func(), error) {

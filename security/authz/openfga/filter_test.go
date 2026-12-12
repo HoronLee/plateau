@@ -6,8 +6,9 @@ import (
 	"net/http"
 	"testing"
 
-	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	security "github.com/HoronLee/plateau/security"
+	authzpb "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
+	"github.com/Servora-Kit/servora/transport/rules"
 )
 
 func TestNewOperationFilterDeduplicatesStaticRulesAndKeepsDynamic(t *testing.T) {
@@ -41,7 +42,7 @@ func TestNewOperationFilterDeduplicatesStaticRulesAndKeepsDynamic(t *testing.T) 
 		t.Fatal(err)
 	}
 
-	rules := map[string]*authzpb.AuthzRule{
+	ruleTable := map[string]*authzpb.AuthzRule{
 		"/svc/PublicInfo": {Mode: authzpb.AuthzMode_AUTHZ_MODE_NONE},
 		"/svc/ListUsers": {
 			Mode:         authzpb.AuthzMode_AUTHZ_MODE_REQUIRED,
@@ -92,7 +93,7 @@ func TestNewOperationFilterDeduplicatesStaticRulesAndKeepsDynamic(t *testing.T) 
 		},
 	}
 
-	filter := NewOperationFilter(authorizer, security.WithRulesFuncs(func() map[string]*authzpb.AuthzRule { return rules }))
+	filter := NewOperationFilter(authorizer, rules.WithFuncs(func() map[string]*authzpb.AuthzRule { return ruleTable }))
 	actor := security.Actor{Type: security.ActorTypeHuman, ID: "u-reader"}
 	got, err := filter(context.Background(), actor, []string{
 		"/svc/PublicInfo",

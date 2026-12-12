@@ -1,6 +1,7 @@
 package oidc
 
 import (
+	"github.com/Servora-Kit/servora/security/loopback"
 	"net/url"
 	"slices"
 	"time"
@@ -8,7 +9,6 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
-	"github.com/HoronLee/plateau/security"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 )
@@ -175,7 +175,7 @@ func hasLoopbackHTTPRedirect(uris []string) bool {
 			return false
 		}
 		if parsed.Scheme == "http" {
-			if !security.IsLoopbackHost(parsed.Hostname()) {
+			if !loopback.IsLoopbackHost(parsed.Hostname()) {
 				return false
 			}
 			hasHTTP = true

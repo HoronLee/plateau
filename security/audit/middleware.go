@@ -2,11 +2,11 @@ package audit
 
 import (
 	"context"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"log/slog"
 
-	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
-	security "github.com/HoronLee/plateau/security"
+	auditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	"github.com/go-kratos/kratos/v3/middleware"
 	"github.com/go-kratos/kratos/v3/transport"
 	"google.golang.org/protobuf/proto"
@@ -20,11 +20,11 @@ import (
 //  1. Verified Actor identity from AuthN is already present in ctx;
 //  2. Downstream AuthZ PERMISSION_DENIED errors are intercepted and audited
 //     even on read-only endpoints whose AuditMode is DISABLED.
-func Server(auditor Auditor, opts ...security.RulesOption[*auditpb.AuditRule]) middleware.Middleware {
+func Server(auditor Auditor, opts ...rules.Option[*auditpb.AuditRule]) middleware.Middleware {
 	if auditor == nil {
 		panic("audit: auditor is nil")
 	}
-	rules := security.NewRules(opts...)
+	ruleTable := rules.New(opts...)
 
 	return func(handler middleware.Handler) middleware.Handler {
 		return func(ctx context.Context, req any) (any, error) {
@@ -33,7 +33,7 @@ func Server(auditor Auditor, opts ...security.RulesOption[*auditpb.AuditRule]) m
 				operation = tr.Operation()
 			}
 
-			rule := rules[operation]
+			rule := ruleTable[operation]
 			if rule == nil || rule.GetMode() != auditpb.AuditMode_AUDIT_MODE_ENABLED {
 				resp, err := handler(ctx, req)
 				if err != nil && securityerrorspb.IsSecurityErrorReasonPermissionDenied(err) {

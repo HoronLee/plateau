@@ -16,8 +16,8 @@ import (
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/comment"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/page"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/post"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entdriver "github.com/HoronLee/plateau/infra/entgo"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entdriver "github.com/Servora-Kit/servora/infra/entgo"
 	goredis "github.com/redis/go-redis/v9"
 )
 

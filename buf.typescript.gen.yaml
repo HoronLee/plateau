@@ -10,7 +10,7 @@ plugins:
     opt:
       - target=ts
       - paths=source_relative
-  - local: ["go", "tool", "protoc-gen-plateau-crud"]
+  - local: ["go", "tool", "protoc-gen-servora-crud"]
     out: api/gen/ts
     opt:
       - target=ts
@@ -20,8 +20,6 @@ plugins:
   - local: ["go", "tool", "protoc-gen-typescript-http"]
     out: web/packages/plateau-utils/src/gen
     types:
-      - plateau.crud.v1.CrudErrorReason
-      - plateau.security.errors.v1.SecurityErrorReason
       - plateau.lro.v1.LroErrorReason
       - plateau.lro.v1.Operation
       - plateau.lro.v1.OperationState
@@ -34,8 +32,6 @@ plugins:
   - local: ["go", "tool", "protoc-gen-go-errors"]
     out: web/packages/plateau-utils/src/gen
     types:
-      - plateau.crud.v1.CrudErrorReason
-      - plateau.security.errors.v1.SecurityErrorReason
       - plateau.lro.v1.LroErrorReason
     opt:
       - target=ts

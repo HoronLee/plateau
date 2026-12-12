@@ -7,8 +7,8 @@ import (
 
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/biz"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"google.golang.org/protobuf/proto"
 )
 

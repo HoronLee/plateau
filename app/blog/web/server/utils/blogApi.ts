@@ -1,6 +1,6 @@
 import type { H3Event } from 'h3'
 import { getHeader } from 'h3'
-import { createHttpClient, createTransport } from '@horonlee/plateau-utils/client'
+import { createHttpClient, createTransport } from '@servora/proto-utils/client'
 import {
   createAttachmentServiceClient,
   createAuthServiceClient,

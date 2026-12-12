@@ -6,11 +6,11 @@ import (
 	"log/slog"
 
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
-	infrakafka "github.com/HoronLee/plateau/infra/kafka"
-	fgapkg "github.com/HoronLee/plateau/infra/openfga"
 	platgrpc "github.com/HoronLee/plateau/transport/client/grpc"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
+	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
+	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	grpcclient "github.com/Servora-Kit/servora/transport/client/grpc"
 	"github.com/go-kratos/kratos/v3/registry"

@@ -7,10 +7,10 @@ import (
 	"time"
 
 	adminv1 "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1"
-	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	securityerrorspb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
+	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
+	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 

@@ -8,7 +8,7 @@ import (
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	locationv1 "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1"
 	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 )
 
 // ServiceRepo abstracts PostgreSQL catalog persistence and regional Knative / Kubernetes Secret orchestration.

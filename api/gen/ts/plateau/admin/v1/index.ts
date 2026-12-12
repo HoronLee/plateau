@@ -145,7 +145,7 @@ export type ListEventsRequest = {
   actorType?: string;
   //
   // Behaviors: OPTIONAL
-  category?: plateausecurityauditv1_AuditCategory;
+  category?: servorasecurityauditv1_AuditCategory;
   // Exact OAuth 2.1 client_id or CIMD metadata URL.
   //
   // Behaviors: OPTIONAL
@@ -190,8 +190,8 @@ export type ListEventsRequest = {
   traceId?: string;
 };
 
-// AuditCategory classifies control-plane audit events for query filtering.
-export type plateausecurityauditv1_AuditCategory =
+// AuditCategory 对审计事件分类以便检索过滤。
+export type servorasecurityauditv1_AuditCategory =
   | 'AUDIT_CATEGORY_AUTHN'
   | 'AUDIT_CATEGORY_AUTHZ'
   | 'AUDIT_CATEGORY_RESOURCE'
@@ -211,7 +211,7 @@ export type plateauauditv1_Event = {
   actorType?: string;
   //
   // Behaviors: OUTPUT_ONLY
-  category?: plateausecurityauditv1_AuditCategory;
+  category?: servorasecurityauditv1_AuditCategory;
   //
   // Behaviors: OUTPUT_ONLY
   clientId?: string;

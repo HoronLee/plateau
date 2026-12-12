@@ -21,8 +21,7 @@
     "typecheck": "tsc --noEmit"
   },
   "dependencies": {
-    "@horonlee/plateau-utils": "workspace:*",
-    "@servora/proto-utils": "^0.2.0"
+    "@servora/proto-utils": "^0.3.0"
   },
   "devDependencies": {
     "@typescript/native": "npm:typescript@^7.0.2",

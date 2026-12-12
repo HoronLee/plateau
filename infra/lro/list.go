@@ -8,10 +8,10 @@ import (
 
 	entsql "entgo.io/ent/dialect/sql"
 	lrov1 "github.com/HoronLee/plateau/api/gen/go/plateau/lro/v1"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
 	lroent "github.com/HoronLee/plateau/infra/lro/ent"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
 	"google.golang.org/protobuf/proto"
 )
 

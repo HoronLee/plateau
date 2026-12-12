@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { buildUpdatePatch, ResourceNameError } from "@horonlee/plateau-utils/crud"
+import { buildUpdatePatch, ResourceNameError } from "@servora/proto-utils/crud"
 import {
   OrganizationName,
   OrganizationUpdateFields,

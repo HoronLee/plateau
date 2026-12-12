@@ -13,10 +13,10 @@ import "google/protobuf/timestamp.proto";
 import "plateau/blog/v1/category.proto";
 import "plateau/blog/v1/profile.proto";
 import "plateau/blog/v1/tag.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1;blogv1";
 
@@ -126,14 +126,14 @@ message SearchPostHit {
 
 // PostService manages studio article lifecycle, search indexing, and public reading feeds.
 service PostService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "author"
     resource_type: "blog"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -151,14 +151,14 @@ service PostService {
   rpc GetPost(GetPostRequest) returns (Post) {
     option (google.api.http) = {get: "/v1/blog/studio/{name=posts/*}"};
     option (google.api.method_signature) = "name";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListPosts returns studio posts (own posts by default; all posts when site admin requests all).
   rpc ListPosts(ListPostsRequest) returns (ListPostsResponse) {
     option (google.api.http) = {get: "/v1/blog/studio/posts"};
     option (google.api.method_signature) = "page_size,page_token,filter,order_by";
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // UpdatePost updates mutable fields on a post with optimistic etag concurrency control.
@@ -200,7 +200,7 @@ service PostService {
       post: "/v1/blog/studio/posts:rebuildIndex"
       body: "*"
     };
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
       action: "admin"
       resource_type: "blog"
@@ -211,33 +211,33 @@ service PostService {
   // ListPublicPosts returns a page of published posts ordered with pinned items first.
   rpc ListPublicPosts(ListPublicPostsRequest) returns (ListPublicPostsResponse) {
     option (google.api.http) = {get: "/v1/blog/public/posts"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // GetPublicPost returns one published post by current or historical SEO slug.
   rpc GetPublicPost(GetPublicPostRequest) returns (GetPublicPostResponse) {
     option (google.api.http) = {get: "/v1/blog/public/posts/{slug}"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // ListArchives returns published posts grouped chronologically by year.
   rpc ListArchives(ListArchivesRequest) returns (ListArchivesResponse) {
     option (google.api.http) = {get: "/v1/blog/public/archives"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 
   // SearchPublicPosts searches published posts through Meilisearch with highlighted snippets.
   rpc SearchPublicPosts(SearchPublicPostsRequest) returns (SearchPublicPostsResponse) {
     option (google.api.http) = {get: "/v1/blog/public/search"};
-    option (plateau.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
-    option (plateau.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
-    option (plateau.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_PUBLIC};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
   }
 }
 

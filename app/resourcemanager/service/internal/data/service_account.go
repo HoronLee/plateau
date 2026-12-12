@@ -10,11 +10,11 @@ import (
 	entmodel "github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent"
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/projectmember"
 	"github.com/HoronLee/plateau/app/resourcemanager/service/internal/data/ent/serviceaccount"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entdriver "github.com/HoronLee/plateau/infra/entgo"
-	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
 	"github.com/HoronLee/plateau/security"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entdriver "github.com/Servora-Kit/servora/infra/entgo"
+	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
 )
 
 type serviceAccountRepo struct {

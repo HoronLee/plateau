@@ -6,8 +6,8 @@ import (
 	"strings"
 
 	blogv1 "github.com/HoronLee/plateau/api/gen/go/plateau/blog/v1"
-	corecrud "github.com/HoronLee/plateau/crud"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 )
 
 // LinkRepo persists structured friend link groups and cards.

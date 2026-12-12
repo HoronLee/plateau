@@ -6,23 +6,23 @@ import "google/api/client.proto";
 import "google/api/field_behavior.proto";
 import "google/api/resource.proto";
 import "google/protobuf/timestamp.proto";
-import "plateau/security/audit/v1/annotations.proto";
-import "plateau/security/authn/v1/annotations.proto";
-import "plateau/security/authz/v1/annotations.proto";
 import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1;auditv1";
 
 // EventService exposes read-only platform audit event retrieval to authorized services.
 service EventService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.authz.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.authz.v1.service_default) = {
     mode: AUTHZ_MODE_REQUIRED
     action: "service_read_audit"
     resource_type: "platform"
     resource_id: "default"
   };
-  option (plateau.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+  option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
 
   // GetEvent returns a single platform audit event by canonical resource name.
   rpc GetEvent(GetEventRequest) returns (Event) {
@@ -61,7 +61,7 @@ message Event {
   string name = 1 [(google.api.field_behavior) = IDENTIFIER];
   string event_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string event_type = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
-  plateau.security.audit.v1.AuditCategory category = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  servora.security.audit.v1.AuditCategory category = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp occurred_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 
   string service = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -98,7 +98,7 @@ message GetEventRequest {
 message ListEventsRequest {
   google.protobuf.Timestamp start_time = 1 [(google.api.field_behavior) = OPTIONAL];
   google.protobuf.Timestamp end_time = 2 [(google.api.field_behavior) = OPTIONAL];
-  plateau.security.audit.v1.AuditCategory category = 3 [(google.api.field_behavior) = OPTIONAL];
+  servora.security.audit.v1.AuditCategory category = 3 [(google.api.field_behavior) = OPTIONAL];
   string service = 4 [(google.api.field_behavior) = OPTIONAL];
   string event_type = 5 [(google.api.field_behavior) = OPTIONAL];
   string operation = 6 [(google.api.field_behavior) = OPTIONAL];

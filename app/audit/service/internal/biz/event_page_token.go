@@ -7,8 +7,8 @@ import (
 	"time"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	crudpb "github.com/HoronLee/plateau/api/gen/go/plateau/crud/v1"
-	"github.com/HoronLee/plateau/crud"
+	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
+	"github.com/Servora-Kit/servora/crud"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

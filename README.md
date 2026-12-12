@@ -34,8 +34,8 @@
 
 ```proto
 service ProjectService {
-  option (plateau.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
-  option (plateau.security.audit.v1.service_default) = {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
@@ -45,11 +45,14 @@ service ProjectService {
       patch: "/v1/resourcemanager/{project.name=projects/*}"
       body: "project"
     };
-    option (plateau.security.authz.v1.rule) = {
+    option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
-      action: "edit"
+      action: "can_edit"
       resource_type: "project"
-      resource_name_field: "project.name"
+      resource_name: {
+        field: "project.name"
+        pattern: "projects/{project}"
+      }
     };
     option (plateau.security.mcp.v1.rule) = {mode: MCP_MODE_ENABLED};
   }
@@ -67,9 +70,9 @@ service ProjectService {
 
 ### 3. AIP 标准 CRUD、服务间通信与全链路审计
 
-- **ORM 无关的 AIP CRUD 运行时**：[`crud/`](./crud) 提供资源名编解码、AST 过滤表达式转译、多字段排序、加密游标分页、`FieldMask` 局部更新与 `ETag` 乐观锁能力，并在 [`infra/entgo/`](./infra/entgo) 与 [`infra/gorm/`](./infra/gorm) 提供开箱即用的数据层适配器（详见 [`docs/crud.md`](./docs/crud.md)）。
-- **零样板服务间调用与故障隔离**：[`transport/client/grpc/`](./transport/client/grpc) 封装基于 Servora 内置 Kubernetes 服务发现与 OIDC `client_credentials` 自动续期的 gRPC 客户端构造器；[`transport/errors/`](./transport/errors) 统一处理跨服务错误透传与下游故障 `503` 隔离。
-- **W3C Trace 串联的异步问责审计**：各服务经 `security/audit` 将脱敏后的变更与认证事件封装为 CloudEvents 异步投递至 Kafka，由 `audit.service` 经 [`transport/server/kafka/`](./transport/server/kafka) 批消费写入 ClickHouse，支持按 `trace_id` 还原跨服务完整调用链。
+- **ORM 无关的 AIP CRUD 运行时**：基于母框架 `servora/crud` 提供资源名编解码、AST 过滤表达式转译、多字段排序、加密游标分页、`FieldMask` 局部更新与 `ETag` 乐观锁能力，并按需接入 `servora/infra/entgo` 与 `servora/infra/gorm` 数据层适配器（详见 [`docs/crud.md`](./docs/crud.md)）。
+- **零样板服务间调用与故障隔离**：[`transport/client/grpc/`](./transport/client/grpc) 封装基于 Servora 内置 Kubernetes 服务发现与 OIDC `client_credentials` 自动续期的 gRPC 客户端构造器；`servora/transport/errors` 统一处理跨服务错误透传与下游故障 `503` 隔离。
+- **W3C Trace 串联的异步问责审计**：各服务经 `security/audit` 将脱敏后的变更与认证事件封装为 CloudEvents 异步投递至 Kafka，由 `audit.service` 经 `servora/transport/server/kafka` 批消费写入 ClickHouse，支持按 `trace_id` 还原跨服务完整调用链。
 
 ### 4. 声明式 MCP 服务端工具包
 
@@ -242,9 +245,9 @@ just k8s::trust-ca
 
 | 产物 | 坐标 | 发布触发 | 核心内容 |
 | --- | --- | --- | --- |
-| **Go 平台公共模块** | `github.com/HoronLee/plateau` | Git tag `v*`（`release.yml`） | `cmd/protoc-gen-plateau-*`、`security`、`crud`、`infra`、`transport` 与 `api/gen/go/**`（支持 `CGO_ENABLED=0`） |
-| **BSR Proto 模块** | `buf.build/plateau/plateau` | `main` 推送与 `v*` tag | `proto/plateau/{security,crud,infra,identity,admin,audit,blog,resourcemanager}/**` 公开契约 |
-| **前端统一工具包** | `@horonlee/plateau-utils` | Git tag `plateau-utils/v*` | 同源/跨域传输客户端、AIP 过滤与分页构造器、跨端错误分类与原因枚举 |
+| **Go 平台公共模块** | `github.com/HoronLee/plateau` | Git tag `v*`（`release.yml`） | `cmd/protoc-gen-plateau-mcp`、`security`（`Actor` 安全运行时）、`infra/{k8s,location,lro}`、`transport` 与 `api/gen/go/**`（支持 `CGO_ENABLED=0`） |
+| **BSR Proto 模块** | `buf.build/plateau/plateau` | `main` 推送与 `v*` tag | `proto/plateau/{security,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun}/**` 公开契约 |
+| **前端平台工具包** | `@horonlee/plateau-utils` | Git tag `plateau-utils/v*` | 强类型长耗时操作（`./lro`）状态监听与 LRO 错误原因守卫（通用客户端与 CRUD 由 `@servora/proto-utils` 提供） |
 
 ### 目录结构
 
@@ -252,19 +255,18 @@ just k8s::trust-ca
 plateau/
 ├── proto/                      # 单一具名 BSR 公开源 Proto（buf.build/plateau/plateau）
 ├── api/                        # 公开契约生成产物（api/gen/{go,ts}，前端包 @plateau/api）
-├── cmd/                        # 自研 protoc 代码生成插件（authn / authz / audit / crud / mcp）
-├── internal/codegen/           # 插件共享选项合并、规则规划与测试辅助
-├── security/                   # 共享安全生态（actor、authn、authz、audit、oidc、session、cap、jwt、password、safehttp）
-├── crud/                       # 后端中立的 AIP CRUD 生命周期、FieldMask、游标分页与读投影
-├── infra/                      # 共享基础设施适配（openfga、clickhouse、kafka、redis、meilisearch、cache、entgo、gorm）
-├── transport/                  # 传输层扩展（服务间 OIDC gRPC 拨号器、Kafka 批消费 Server、Streamable HTTP MCP、跨服务错误映射）
-├── web/packages/plateau-utils/ # 平台统一前端工具包（@horonlee/plateau-utils）
+├── cmd/                        # 实验期 MCP 代码生成插件（protoc-gen-plateau-mcp，复用 servora/codegen）
+├── security/                   # 云平台 Actor 安全运行时（actor、identity、authn、authz/openfga、audit、oidc、cap）
+├── infra/                      # 云平台与孵化期基础设施（多集群 k8s、location 地域处理器、强类型 lro）
+├── transport/                  # 传输层扩展（服务间 OIDC gRPC 拨号器、实验期 Streamable HTTP MCP）
+├── web/packages/plateau-utils/ # 平台前端工具包（@horonlee/plateau-utils：./lro 与 LRO 错误原因）
 ├── app/                        # 平台核心微服务、云控制台与示范业务应用
 │   ├── identity/               # 统一身份与账号中心（Go service + Next.js web）
 │   ├── audit/                  # 全平台问责审计服务（Go service）
 │   ├── admin/                  # 纯无状态平台运维控制面（Go service + Vue Vben web）
 │   ├── resourcemanager/        # 多租户组织、项目、IAM 与服务账号控制面（Go service）
 │   ├── console/                # 租户统一云工作台（React 19 + TanStack Router/Query + shadcn/ui web）
+│   ├── cloudrun/               # 无服务器容器云产品控制面（Go service）
 │   └── blog/                   # 外围示范博客应用（Go service + Nuxt web）
 ├── manifests/                  # OpenFGA 授权模型、元组与通用校验脚本
 ├── deploy/                     # 框架级多阶段 Dockerfile（docker/）与 Kustomize 清单（k8s/）
@@ -296,7 +298,7 @@ plateau/
 - Kubernetes 与 Envoy Gateway 部署编排说明：[`deploy/k8s/README.md`](./deploy/k8s/README.md)
 - 云控制台视觉与组件设计系统（Geist Precision）：[`app/console/web/DESIGN.md`](./app/console/web/DESIGN.md)
 - 声明式 MCP 平台工具包与 `protoc-gen-plateau-mcp`：[`docs/mcp.md`](./docs/mcp.md)
-- AIP 标准 CRUD 生态与 `protoc-gen-plateau-crud`：[`docs/crud.md`](./docs/crud.md)
+- AIP 标准 CRUD 生态与 `protoc-gen-servora-crud`：[`docs/crud.md`](./docs/crud.md)
 - Identity（Plateau Account Center）认证、授权、外部 IdP 与服务调用：[`docs/identity.md`](./docs/identity.md)
 - Identity Web 本地开发与同源转发说明：[`app/identity/web/README.md`](./app/identity/web/README.md)
 

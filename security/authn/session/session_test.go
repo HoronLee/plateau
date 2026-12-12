@@ -2,17 +2,18 @@ package session
 
 import (
 	"context"
+	"github.com/Servora-Kit/servora/transport/rules"
 	"net/http"
 	"net/http/httptest"
 	"testing"
 	"time"
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	authnpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/v1"
-	securitypb "github.com/HoronLee/plateau/api/gen/go/plateau/security/errors/v1"
-	sessionpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/HoronLee/plateau/security"
-	httpsession "github.com/HoronLee/plateau/security/session"
+	authnpb "github.com/Servora-Kit/servora/api/go/servora/security/authn/v1"
+	securitypb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
+	httpsession "github.com/Servora-Kit/servora/security/session"
 	"github.com/alexedwards/scs/v2"
 	"github.com/alexedwards/scs/v2/memstore"
 	"github.com/go-kratos/kratos/v3/transport"
@@ -43,7 +44,7 @@ func TestUserSessionSaveRotationAuthAndDefensiveClone(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requiredRules := security.WithRulesFuncs(func() map[string]*authnpb.AuthnRule {
+	requiredRules := rules.WithFuncs(func() map[string]*authnpb.AuthnRule {
 		return map[string]*authnpb.AuthnRule{"/test/Get": {Mode: authnpb.AuthnMode_AUTHN_MODE_REQUIRED}}
 	})
 	mw := Server(userAuthn, requiredRules)
@@ -156,7 +157,7 @@ func TestUserSessionEdgeCases(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	requiredRules := security.WithRulesFuncs(func() map[string]*authnpb.AuthnRule {
+	requiredRules := rules.WithFuncs(func() map[string]*authnpb.AuthnRule {
 		return map[string]*authnpb.AuthnRule{"/test/Get": {Mode: authnpb.AuthnMode_AUTHN_MODE_REQUIRED}}
 	})
 	mw := Server(userAuthn, requiredRules)

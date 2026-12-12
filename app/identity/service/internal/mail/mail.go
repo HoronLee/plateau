@@ -4,8 +4,8 @@ import (
 	"context"
 	"fmt"
 
-	mailpb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/mail/v1"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
+	mailpb "github.com/Servora-Kit/servora/api/go/servora/infra/mail/v1"
 	"github.com/google/wire"
 )
 

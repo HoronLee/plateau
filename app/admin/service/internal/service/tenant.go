@@ -9,7 +9,7 @@ import (
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	"github.com/HoronLee/plateau/security/audit"
-	terrors "github.com/HoronLee/plateau/transport/errors"
+	terrors "github.com/Servora-Kit/servora/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 

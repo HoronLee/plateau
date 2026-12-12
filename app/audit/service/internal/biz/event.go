@@ -11,8 +11,8 @@ import (
 	"time"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
-	securityauditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/HoronLee/plateau/security/audit"
+	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	cetypes "github.com/cloudevents/sdk-go/v2/types"
 	"go.opentelemetry.io/otel/trace"

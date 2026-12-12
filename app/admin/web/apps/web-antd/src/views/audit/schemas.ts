@@ -1,6 +1,6 @@
 import type { ListEventsRequest } from '@plateau/api/plateau/admin/v1';
 import type { Event } from '@plateau/api/plateau/audit/v1';
-import type { AuditCategory } from '@plateau/api/plateau/security/audit/v1';
+import type { AuditCategory } from '@servora/proto-utils/proto/servora/security/audit/v1';
 import type { Dayjs } from 'dayjs';
 
 import type { VbenFormSchema } from '#/adapter/form';

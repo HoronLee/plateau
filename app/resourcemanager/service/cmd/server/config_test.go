@@ -5,13 +5,13 @@ import (
 	"slices"
 	"testing"
 
-	kafkapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
-	openfgapb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
@@ -125,7 +125,7 @@ func TestConfigScan(t *testing.T) {
 			openFGACfg.GetStoreName() != "plateau" ||
 			openFGACfg.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" ||
 			openFGACfg.GetModelId() != "01M2AZ23CANE94JEQ5K56CS0P3" {
-			t.Fatalf("unexpected open_fga: %+v", openFGACfg)
+			t.Fatalf("unexpected openfga: %+v", openFGACfg)
 		}
 		if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) ||
 			kafkaCfg.GetClientId() != "resourcemanager.service" ||

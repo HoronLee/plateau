@@ -11,9 +11,9 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/authenticator"
 	"github.com/HoronLee/plateau/app/identity/service/internal/data/ent/federatedidentity"
-	corecrud "github.com/HoronLee/plateau/crud"
 	"github.com/HoronLee/plateau/security/password"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )

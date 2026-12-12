@@ -220,8 +220,8 @@ catalogs:
       specifier: ^1000.3.1
       version: 1000.3.1
     '@servora/proto-utils':
-      specifier: ^0.2.0
-      version: 0.2.0
+      specifier: ^0.3.0
+      version: 0.3.0
     '@stylistic/stylelint-plugin':
       specifier: ^6.0.0
       version: 6.0.1
@@ -662,7 +662,7 @@ importers:
         version: link:../../../../../api/gen
       '@servora/proto-utils':
         specifier: 'catalog:'
-        version: 0.2.0
+        version: 0.3.0
       '@vben/access':
         specifier: workspace:*
         version: link:../../packages/effects/access
@@ -2982,6 +2982,9 @@ packages:
     resolution: {integrity: sha512-6QEf6yqFbETdwGITKq57aYoPfX/3K8XFNwsAlx0C1M7o8cb79sv1M3w+tWuWvIcSbNqrLF7OD7YpZMVVz335hQ==}
     engines: {node: '>=20.0.0'}
 
+  '@microsoft/fetch-event-source@2.0.1':
+    resolution: {integrity: sha512-W6CLUJ2eBMw3Rec70qrsEW0jOm/3twwJv21mrmj2yORiaVmVYGS4sSS5yUwvQc1ZlDLYGPnClVWmUUMagKNsfA==}
+
   '@napi-rs/wasm-runtime@1.2.7':
     resolution: {integrity: sha512-zJccwplOAbgfZju95IUHazLnx9RAPtPN2YGJXI6UbrgeaR9QfPjGrQL6ERkSAtnVCA4Q+83ApGyaX5zdpCaKkQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=23.5.0}
@@ -3928,8 +3931,8 @@ packages:
   '@sec-ant/readable-stream@0.4.1':
     resolution: {integrity: sha512-831qok9r2t8AlxLko40y2ebgSDhenenCatLVeW/uBtnHPyhHOvG0C7TvfgecV+wHzIm5KUICgzmVpWS+IMEAeg==}
 
-  '@servora/proto-utils@0.2.0':
-    resolution: {integrity: sha512-/jfi9Ha1QKiD/liEYkMsh4bewpRQiLbCNF164RkBqihugO6sypn0gOT+VI6niWoFZh0OIPuM1Rxp6nk9TohGUg==}
+  '@servora/proto-utils@0.3.0':
+    resolution: {integrity: sha512-UdJQljlbWAzR9u19ZnpLEiP6/Re8dl87b+mufPP1Zk2dTaabrOa0lS0iQXNYbGLDFv6IODQWjbrn6dy4Z3zQog==}
 
   '@simonwep/pickr@1.8.2':
     resolution: {integrity: sha512-/l5w8BIkrpP6n1xsetx9MWPWlU6OblN5YgZZphxan0Tq4BByTCETL6lyIeY8lagalS2Nbt4F2W034KHLIiunKA==}
@@ -6433,6 +6436,9 @@ packages:
   node-cleanup@2.1.2:
     resolution: {integrity: sha512-qN8v/s2PAJwGUtr1/hYTpNKlD6Y9rc4p8KSmJXyGdYGZsDGKXrGThikLFP9OCHFeLeEpQzPwiAtdIvBLqm//Hw==}
 
+  node-fetch-native@1.6.7:
+    resolution: {integrity: sha512-g9yhqoedzIUm0nTnTqAQvueMPVOuIY16bqgAJJC8XOOubYFNwz6IER9qs0Gq2Xd0+CecCKFjtdDTMA4u4xG06Q==}
+
   node-releases@2.0.67:
     resolution: {integrity: sha512-qgSZT38oj+YV4qyFmdPQEGRFQRP1l8a0wccOECrcrdGl9KldZlCXrEz7uOviThiOWR1KyqiQYeLrf7M9xRi1bg==}
     engines: {node: '>=18'}
@@ -6478,6 +6484,9 @@ packages:
   obug@3.0.0:
     resolution: {integrity: sha512-5vvB5+W7ePv+p3uqxi+RcW1XAzLW0/hxt3/4X4Lc4qHudzOhmBiBwOY6DRob4WnanAEGvNcLjF+KNOufrUoEQw==}
     engines: {node: '>=12.20.0'}
+
+  ofetch@1.5.1:
+    resolution: {integrity: sha512-2W4oUZlVaqAPAil6FUg/difl6YhqhUR7x2eZY4bQCko22UXg3hptq9KLQdqFClV+Wu85UX7hNtdGTngi/1BxcA==}
 
   ohash@2.0.12:
     resolution: {integrity: sha512-65S/5gk9YSsaRjcyf7Nfa6h/d3E8/1gslpXfI4W7Dxn/oap8IKRuNT5VXkLQ1YFKIEg4apRY4Pj6aiwFzrDdmw==}
@@ -9675,6 +9684,8 @@ snapshots:
       tinyglobby: 0.2.17
       yaml: 2.9.1
 
+  '@microsoft/fetch-event-source@2.0.1': {}
+
   '@napi-rs/wasm-runtime@1.2.7(@emnapi/core@1.11.2)(@emnapi/runtime@1.11.2)':
     dependencies:
       '@emnapi/core': 1.11.2
@@ -10238,7 +10249,10 @@ snapshots:
 
   '@sec-ant/readable-stream@0.4.1': {}
 
-  '@servora/proto-utils@0.2.0': {}
+  '@servora/proto-utils@0.3.0':
+    dependencies:
+      '@microsoft/fetch-event-source': 2.0.1
+      ofetch: 1.5.1
 
   '@simonwep/pickr@1.8.2':
     dependencies:
@@ -11575,8 +11589,7 @@ snapshots:
 
   defu@6.1.7: {}
 
-  destr@2.0.5:
-    optional: true
+  destr@2.0.5: {}
 
   detect-libc@2.1.2: {}
 
@@ -12860,6 +12873,8 @@ snapshots:
 
   node-cleanup@2.1.2: {}
 
+  node-fetch-native@1.6.7: {}
+
   node-releases@2.0.67: {}
 
   nopt@10.0.1:
@@ -12897,6 +12912,12 @@ snapshots:
   obug@2.2.1: {}
 
   obug@3.0.0: {}
+
+  ofetch@1.5.1:
+    dependencies:
+      destr: 2.0.5
+      node-fetch-native: 1.6.7
+      ufo: 1.6.4
 
   ohash@2.0.12: {}
 

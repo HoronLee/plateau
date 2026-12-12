@@ -11,7 +11,7 @@ import (
 	locationv1 "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
 	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"

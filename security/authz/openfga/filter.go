@@ -3,19 +3,14 @@ package openfga
 import (
 	"context"
 	"fmt"
-	"strings"
 
-	authzpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authz/v1"
 	security "github.com/HoronLee/plateau/security"
+	authzpb "github.com/Servora-Kit/servora/api/go/servora/security/authz/v1"
+	servoraauthz "github.com/Servora-Kit/servora/security/authz"
+	"github.com/Servora-Kit/servora/transport/rules"
 )
 
 const maxBatchCheckItems = 50
-
-type tupleKey struct {
-	action       string
-	resourceType string
-	resourceID   string
-}
 
 // NewOperationFilter builds a batch permission filter for static-target RPC operations
 // (used by MCP tools/list discovery to hide unauthorized static-resource tools).
@@ -26,74 +21,33 @@ type tupleKey struct {
 // Static resource_id operations are deduplicated and checked via Authorizer.BatchCheck.
 func NewOperationFilter(
 	authorizer *Authorizer,
-	opts ...security.RulesOption[*authzpb.AuthzRule],
+	opts ...rules.Option[*authzpb.AuthzRule],
 ) func(ctx context.Context, actor security.Actor, operations []string) (map[string]bool, error) {
 	if !validAuthorizer(authorizer) {
 		panic("openfga authz: authorizer is invalid")
 	}
-	rules := security.NewRules(opts...)
+	ruleTable := rules.New(opts...)
 	return func(ctx context.Context, actor security.Actor, operations []string) (map[string]bool, error) {
 		if !actor.Valid() || actor.Type == security.ActorTypeAnonymous {
 			return nil, fmt.Errorf("%w: authenticated actor is required", ErrUnauthenticated)
 		}
-		allowed := make(map[string]bool, len(operations))
 		if len(operations) == 0 {
+			return map[string]bool{}, nil
+		}
+
+		allowed, pending, pendingOps := servoraauthz.ClassifyStaticOperations(ruleTable, operations)
+		if len(pending) == 0 {
 			return allowed, nil
 		}
 
-		indexByTuple := make(map[tupleKey]int)
-		pendingOps := make(map[string]int)
-		var batch []Request
-
-		for _, op := range operations {
-			rule := rules[op]
-			if rule == nil {
-				allowed[op] = false
-				continue
+		batch := make([]Request, len(pending))
+		for i, item := range pending {
+			batch[i] = Request{
+				Actor:        actor,
+				Action:       item.Action,
+				ResourceType: item.ResourceType,
+				ResourceID:   item.ResourceID,
 			}
-			switch rule.GetMode() {
-			case authzpb.AuthzMode_AUTHZ_MODE_NONE:
-				allowed[op] = true
-			case authzpb.AuthzMode_AUTHZ_MODE_REQUIRED:
-				switch target := rule.GetTarget().(type) {
-				case *authzpb.AuthzRule_ResourceIdField:
-					allowed[op] = strings.TrimSpace(target.ResourceIdField) != "" &&
-						target.ResourceIdField == strings.TrimSpace(target.ResourceIdField)
-				case *authzpb.AuthzRule_ResourceName:
-					_, _, _, err := resolveResourceNameRuleTarget(target.ResourceName)
-					allowed[op] = err == nil
-				case *authzpb.AuthzRule_ResourceId:
-					if strings.TrimSpace(target.ResourceId) == "" || target.ResourceId != strings.TrimSpace(target.ResourceId) {
-						allowed[op] = false
-						continue
-					}
-					key := tupleKey{
-						action:       rule.GetAction(),
-						resourceType: rule.GetResourceType(),
-						resourceID:   target.ResourceId,
-					}
-					idx, exists := indexByTuple[key]
-					if !exists {
-						idx = len(batch)
-						indexByTuple[key] = idx
-						batch = append(batch, Request{
-							Actor:        actor,
-							Action:       key.action,
-							ResourceType: key.resourceType,
-							ResourceID:   key.resourceID,
-						})
-					}
-					pendingOps[op] = idx
-				default:
-					allowed[op] = false
-				}
-			default:
-				allowed[op] = false
-			}
-		}
-
-		if len(batch) == 0 {
-			return allowed, nil
 		}
 
 		results := make([]bool, 0, len(batch))

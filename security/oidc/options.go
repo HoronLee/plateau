@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/HoronLee/plateau/security/internal/loopbackhttp"
+	"github.com/Servora-Kit/servora/security/loopback"
 )
 
 // Option customizes RelyingParty or ServiceTokenMiddleware construction.
@@ -28,7 +28,7 @@ func WithHTTPClient(client *http.Client) Option {
 func resolveHTTPClient(custom *http.Client, timeout time.Duration, issuerURL, internalURL *url.URL) *http.Client {
 	var client *http.Client
 	if custom == nil {
-		client = loopbackhttp.NewClient(timeout)
+		client = loopback.NewHTTPClient(timeout)
 	} else {
 		cloned := *custom
 		if cloned.Timeout <= 0 {

@@ -3,7 +3,7 @@ package biz
 import (
 	"time"
 
-	corecrud "github.com/HoronLee/plateau/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
 )
 
 const (

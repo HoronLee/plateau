@@ -7,13 +7,8 @@
 package main
 
 import (
-	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/kafka/v1"
-	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/mail/v1"
-	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/openfga/v1"
-	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/redis/v1"
 	"github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/HoronLee/plateau/api/gen/go/plateau/security/cap/v1"
-	"github.com/HoronLee/plateau/api/gen/go/plateau/security/session/v1"
 	"github.com/HoronLee/plateau/app/identity/service/internal/authn"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
@@ -24,14 +19,19 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/server"
 	"github.com/HoronLee/plateau/app/identity/service/internal/service"
 	"github.com/HoronLee/plateau/app/identity/service/internal/startup"
-	"github.com/HoronLee/plateau/infra/kafka"
-	"github.com/HoronLee/plateau/infra/openfga"
 	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
 	cap2 "github.com/HoronLee/plateau/security/cap"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/mail/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
+	"github.com/Servora-Kit/servora/infra/kafka"
+	"github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/go-kratos/kratos/v3"
 )
 

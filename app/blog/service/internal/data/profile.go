@@ -13,10 +13,10 @@ import (
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/post"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/ent/profile"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data/schema"
-	corecrud "github.com/HoronLee/plateau/crud"
-	crudmapper "github.com/HoronLee/plateau/crud/mapper"
-	entdriver "github.com/HoronLee/plateau/infra/entgo"
-	entcrud "github.com/HoronLee/plateau/infra/entgo/crud"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	entdriver "github.com/Servora-Kit/servora/infra/entgo"
+	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 

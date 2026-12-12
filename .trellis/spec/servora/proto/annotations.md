@@ -1,10 +1,16 @@
-# 公共 Proto 注解与配置契约
+# 公共 Proto 注解、错误与配置契约
 
-框架源 Proto 统一位于 `proto/servora/<namespace>/v1/`（`redact` 为 `v3`），`option go_package` 指向 `github.com/Servora-Kit/servora/api/go/servora/<namespace>/v1;<alias>`。彻底废弃 `servora.core.v1` 大一统包，所有配置契约按职责就近定义（`bootstrap/v1`、`obs/v1`、`transport/{server,client}/v1`、`transport/http/{apidocs,cors}/v1`、`infra/{db,k8s,etcd,consul,nacos}/v1`、`config/{etcd,consul,nacos}/v1`、`registry/{k8s,etcd,consul,nacos}/v1`、`security/tls/v1`），注释统一采用中文。
+框架源 Proto 统一位于 `proto/servora/<namespace>/v1/`（`redact` 为 `v3`），`option go_package` 指向 `github.com/Servora-Kit/servora/api/go/servora/<namespace>/v1;<alias>`。彻底废弃 `servora.core.v1` 大一统包，所有配置、注解与错误契约按职责就近定义：
 
-`servora.conf.v1.section`（`50400`）标记顶层配置段，可选 `servora.conf.v1.section_key`（`50402`，必须搭配 `section = true`）显式覆写 YAML 顶层键名（例如 `servora.obs.v1.Observability` 映射顶层 `obs:`）；`field`（`50401`）声明互斥的 `default` / `required`；`servora.errors.v1` 为错误枚举声明 HTTP 状态码。
+- **运行时与治理配置**（全部采用中文注释）：`bootstrap/v1`、`obs/v1`、`transport/{server,client}/v1`、`transport/http/{apidocs,cors}/v1`、`infra/{db,k8s,etcd,consul,nacos,redis,kafka,openfga,clickhouse,meilisearch,s3,mail}/v1`、`config/{etcd,consul,nacos}/v1`、`registry/{k8s,etcd,consul,nacos}/v1`、`security/{tls,jwt,session}/v1`。其中 `OpenFGA` 与 `ClickHouse` 显式声明 `option (servora.conf.v1.section_key) = "openfga"` 与 `"clickhouse"`（YAML 顶层键为 `openfga:` 与 `clickhouse:`）。
+- **CRUD 与共享安全错误**：`crud/v1/{errors,page_token}.proto`（`CrudErrorReason`）与 `security/errors/v1/errors.proto`（`SecurityErrorReason`）。
+- **安全路由规则注解**：`security/{authn,authz,audit}/v1/annotations.proto`：
+  - `AuthnRule`（`50100` `rule` / `50101` `service_default`）：`UNSPECIFIED` / `PUBLIC` / `REQUIRED`；
+  - `AuthzRule`（`50100` `rule` / `50101` `service_default`）：`UNSPECIFIED` / `NONE` / `REQUIRED`，`REQUIRED` 必填 `action`、`resource_type` 及唯一 `target`（`resource_id`、`resource_id_field` 或 `resource_name`）；
+  - `AuditRule`（`50100` `rule` / `50101` `service_default`）：`UNSPECIFIED` / `DISABLED` / `ENABLED` 及可选 `AuditCategory`（`AUTHN` / `RESOURCE` / `AUTHZ`）。
+  - 合并规则遵循 `optionmerge` 语义：方法非零 `mode` 整体替换 `service_default`（不跨层局部补齐 `action` 或 `target`），缺失或零 `mode` 继承非零 `service_default`，双侧无非零 `mode` 不生成该方法规则。
 
-配置定义归属各自领域包，`config` 与 `bootstrap` 只负责加载、扫描与生命周期装配。
+`servora.conf.v1.section`（`50400`）标记顶层配置段，可选 `servora.conf.v1.section_key`（`50402`，必须搭配 `section = true`）显式覆写 YAML 顶层键名；`field`（`50401`）声明互斥的 `default` / `required`；`servora.errors.v1` 为错误枚举声明 HTTP 状态码。
 
 ## 配置处理契约
 
@@ -23,4 +29,4 @@
 | 明确空字符串且声明最小长度为 1 | 值校验失败 |
 | 列表或映射中的消息值为 `nil` | 返回元素位置错误 |
 
-入口：`GOWORK=off go test -race ./cmd/protoc-gen-servora-conf/... ./internal/codegen/protoreach/... ./config/... ./bootstrap/...`。
+入口：`GOWORK=off go test -race ./cmd/... ./config/... ./bootstrap/...`。

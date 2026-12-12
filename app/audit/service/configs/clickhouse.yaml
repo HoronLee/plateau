@@ -1,4 +1,4 @@
-click_house:
+clickhouse:
   addrs:
     - "${CLICKHOUSE_ADDR:clickhouse:9000}"
   database: "${CLICKHOUSE_DB:audit}"
