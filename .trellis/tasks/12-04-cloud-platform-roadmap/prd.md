@@ -72,34 +72,19 @@
 
 ### 阶段二：PCP 控制面公共支撑与控制台启动（已完成）
 - **任务 2.1：项目级机器身份与单一控制面网关对齐**（已归档：`12-05-service-account-and-cloud-api-gateway`）
-  - [x] 共享认证层新增 `ActorTypeServiceAccount` 与 `TenantClaims`（接纳 `human` + `service_account`，拒绝内部 `service`）
-  - [x] `identity` 扩展机器账号凭据管理与 `actor_type="service_account"` 短期 JWT 签发/吊销
-  - [x] `resourcemanager` 落地项目下属 `ServiceAccount` 生命周期、多密钥轮换与同组织内跨项目角色授权（OpenFGA `service_account`）
-  - [x] 网关下线 `rm.plateau.*`，一步到位切换至 `api.<domain>`、单条 `cloud-api-jwt-policy` 与按服务子路径隔离的 `/docs/*`
 - **任务 2.2：`Plateau Cloud Console` 初版搭建与全局边缘流量治理**（已归档：`12-06-plateau-cloud-console`）
-  - [x] 初始化 `app/console/web` 前端工程与网关 `console-oidc-policy`（同源转发 `/v1/*` 消除跨域预检）及全局 `BackendTrafficPolicy`
-  - [x] 实现顶栏 `Organization / Project` 上下文切换器、个人/团队组织初始化与项目管理视图
-  - [x] 实现项目 IAM 成员授权面板与 `ServiceAccount` 创建、启停及一次性密钥轮换界面
 - **任务 2.3：基于 `einride/aip` 的代码生成资源名统一与 OpenFGA 租户状态排除**（已归档：`12-08-aip-resourcename-and-openfga-state-exclusion`）
-  - [x] 将 `protoc-gen-plateau-crud` 中的手写资源名模板解析重构切换至 `go.einride.tech/aip/resourcename`，保持生成契约兼容
-  - [x] 扩展 `protoc-gen-plateau-authz` 与 `security/authz/openfga` 路由中间件，基于 `resourcename` 支持从多段 AIP 资源路径按模板提取目标裸 ID
-  - [x] 在 `manifests/openfga/resourcemanager.fga` 增加组织 `frozen` 与项目 `deleted` 的 `but not` 排除关系，并在 `resourcemanager` 冻结/解冻、软删/恢复链路同步关系元组
 - **任务 2.4：多集群连接池、`Locations` Mixin 与 Knative 数据面网关底座就绪**（已归档：`12-08-multicluster-locations-and-knative-gateway`）
-  - [x] 实现基于 Labeled Cluster Secret + `client-go` Informer 的公共多集群连接池（本地默认 `InClusterConfig`，含 `ClientCache[T]` 泛型 CRD 客户端缓存）、租户项目工作负载 Namespace 幂等初始化及零 `Any` `plateau.location.v1` 共享只读 `Locations` 处理器
-  - [x] 在 `deploy/k8s/vendor/` 离线集成 `Knative Serving + net-gateway-api` 对接 Envoy Gateway
-  - [x] 在 `deploy/k8s/` 静态配置 `*.run.<domain>`（本地 `*.run.plateau.localhost`）泛域名证书、基于 Namespace Label Selector 跨命名空间放行的数据面网关入口及流式路由超时豁免策略
 - **任务 2.5：平台共享分布式任务队列与零 `Any` 强类型 LRO 底座**（已归档：`12-09-asynq-and-typed-lro`）
-  - [x] 交付基于 `hibiken/asynq`（MIT）与现有 `infra/redis` 的第一层通用任务队列：`infra/asynq` 入队客户端（直接复用原生 `asynq.Option` / `Inspector` 与双模编解码）与 `transport/server/asynq` Kratos `transport.Server`（声明式单任务、周期 Cron 与原生 `asynq.Config` 扩展口）
-  - [x] 交付第二层零 `Any` 强类型 LRO：共享契约 `proto/plateau/lro/v1/{operation,errors}.proto`、`protoc-gen-plateau-crud` 异步返回豁免切换、`infra/lro/ent` `OperationMixin` 及 `infra/lro` `Manager`（PG 持久化真相源 + 15s 幂等补投自愈 + Redis Pub/Sub 驱动的 `Get/List/Cancel/Watch` 共享 `Handler`）
-  - [x] 在 `@horonlee/plateau-utils` 补充前端 `./lro` 终态判定、SSE 进度订阅与错误转换辅助，并同步开发规范
 
 ### 阶段三：PCR — Plateau Cloud Run（`cloudrun`）（进行中）
 - **任务 3.1：`app/cloudrun` `Service` 核心控制面与实时排障闭环（v1）**（已归档：`12-10-cloudrun-service-control-plane`）
   - [x] 配置 `cloudrun-service` 独立 K8s `ServiceAccount` / 最小权限 RBAC、`manifests/openfga/cloudrun.fga`（`extend type project` 零 Tuple 双写）及网关 `/v1/cloudrun` + `cloudrun-stream` 流式超时豁免路由，内嵌暴露 `plateau.location.v1` 地域查询接口
   - [x] 基于 PostgreSQL 薄目录索引表 `services` + 官方 `knative.dev/serving` 实时直读投影（支持 `locations/-` 跨地域列表与局部集群失联优雅降级），交付容器部署、受管 K8s `Secret` 敏感环境变量与私有仓凭据零明文托管、不可变 `Revision`、百分比流量切分、`Tag` 预览域名、KPA 扩缩容护栏映射、K8s 事件聚合及双端鉴权的 `user-container` 多实例实时日志流（SSE / gRPC Stream）
-- **任务 3.2：PCR 控制台工作台与自定义域名**
-  - [ ] 在 `Plateau Cloud Console` 落地项目地域选择器、Cloud Run `Service` 部署/版本切流/状态事件与实时日志终端界面
-  - [ ] 联动网关路由与 `cert-manager` 支持 `Service` 自定义域名绑定
+- **任务 3.2：PCR 控制台 `Service` 工作台**（规划中：`12-12-console-cloudrun-service`）
+  - [ ] 在 `Plateau Cloud Console` 落地项目跨地域/按地域筛选、Cloud Run `Service` 渐进式部署编辑、不可变 `Revision` 百分比切流与 Tag 预览/回滚、状态事件及实时日志界面
+- **任务 3.3：PCR `Service` 自定义域名绑定**
+  - [ ] 联动网关路由与 `cert-manager` 支持 `Service` 自定义域名校验、证书签发与路由挂载
 - **PCR 非主线后置扩展（按需排期，不阻塞阶段四～六核心产品线）**
   - [ ] 扩展 `Cron` / `Job`（基于 K8s `batch/v1 CronJob` & `Job` + PG 执行历史）与无 HTTP 入站端口的后台常驻 `Worker`（`WorkerPool`）子类型
   - [ ] 扩展在线镜像构建管线：基于 Kubernetes [`moby/buildkit`](https://github.com/moby/buildkit)（评估定型 Rootless 模式）+ BuildKit Client Go SDK + `infra/s3` + `infra/lro` 实现自动化构建与制品推送

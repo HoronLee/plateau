@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/console/index.md", "reason": "云控制台质量门禁索引"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "验证无 BFF 同源架构与 Catppuccin 视觉一致性"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "验证令牌零硬编码 Hex、无卡片套卡片、文案纪律、错误映射与 lint/typecheck/test/build 门禁"}
+{"file": ".trellis/spec/cloudrun/backend.md", "reason": "核对前端校验、Location.metadata 配额消费、retainSecret/registryAuth 掩码与 WatchRevisionLogs 缩零态行为对齐后端契约"}
+{"file": ".trellis/spec/servora/web/sse.md", "reason": "核查 SSE ServerStream 在切页或卸载时严格调用 close() 无连接泄漏"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "核查资源名解析与 updateMask 均复用 *.crud.ts 与 @servora/proto-utils/crud，无手写拼接包装"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层数据流与错误处理审查"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "审查可复用私有辅助函数合并与清理过度空值防御"}
+{"file": ".trellis/tasks/12-12-console-cloudrun-service/research/gcp-ui-and-web-terminal.md", "reason": "核对规划占位模块与 @wterm/react 只读配置完整性"}

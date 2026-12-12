@@ -1,0 +1,14 @@
+{"file": ".trellis/spec/console/index.md", "reason": "云控制台规范入口与检查项"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "云控制台无 BFF 同源网关架构与 Catppuccin DESIGN.md 单一视觉事实来源"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "云控制台壳层、声明式模块注册表、令牌约束、错误映射与质量门禁"}
+{"file": ".trellis/spec/cloudrun/index.md", "reason": "CloudRun 规范入口"}
+{"file": ".trellis/spec/cloudrun/architecture.md", "reason": "CloudRun 领域所有权、同源路由与流式超时豁免拓扑"}
+{"file": ".trellis/spec/cloudrun/backend.md", "reason": "CloudRun 规格默认值、Location.metadata 动态配额键、受管密钥零明文回显、错误枚举矩阵与 WatchRevisionLogs 缩零/合流契约"}
+{"file": ".trellis/spec/servora/web/index.md", "reason": "@servora/proto-utils 前端共享通信与 CRUD 工具索引"}
+{"file": ".trellis/spec/servora/web/proto-utils.md", "reason": "createTransport、classifyApiError、buildUpdatePatch 与 makeUpdateMask 导出契约"}
+{"file": ".trellis/spec/servora/web/http.md", "reason": "createHttpClient 请求、取消与 ApiError 契约"}
+{"file": ".trellis/spec/servora/web/sse.md", "reason": "createServerStream 浏览器 SSE 生命周期与卸载时必须 close() 的强制规范"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "前端消费 *.crud.ts (*Name / *UpdateFields) 与 @servora/proto-utils/crud buildUpdatePatch 的对齐准则"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨前后端契约与字段一致性检查指南"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "前端公共辅助函数抽取与防重复指南"}
+{"file": ".trellis/tasks/12-12-console-cloudrun-service/research/gcp-ui-and-web-terminal.md", "reason": "GCP Cloud Run 界面拆解、占位清单与 @wterm/react 只读防回显接入要点"}
