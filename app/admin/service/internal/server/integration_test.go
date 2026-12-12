@@ -388,10 +388,9 @@ func startRealIdentityProcess(
     listen:
       addr: %q
       timeout: 15s
-data:
-  database:
-    driver: postgresql
-    source: %q
+database:
+  driver: postgresql
+  source: %q
 app:
   name: identity.service
   version: dev

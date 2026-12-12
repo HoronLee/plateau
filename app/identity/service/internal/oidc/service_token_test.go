@@ -228,14 +228,19 @@ func TestServiceTokenProtocolAndClientReload(t *testing.T) {
 	if parsed.Header["kid"] != fixture.storage.signingPrivate.id || parsed.Header["typ"] != "JWT" || claims.ClientID != "admin" || claims.Subject != "admin" || !slices.Equal([]string(claims.Audience), []string{"identity", "service-b"}) {
 		t.Fatalf("machine claims=%+v header=%v", claims, parsed.Header)
 	}
-	if claims.ExpiresAt.Sub(claims.IssuedAt.Time) != 5*time.Minute {
-		t.Fatal("wrong machine TTL")
+	stored := fixture.client.OAuthAccessToken.GetX(t.Context(), claims.ID)
+	// The provider sets JWT iat after persistence, which can cross a second boundary.
+	if ttl := stored.ExpiresTime.Sub(stored.IssuedTime); ttl != 5*time.Minute {
+		t.Fatalf("machine TTL = %v, want 5m", ttl)
+	}
+	if claims.ExpiresAt == nil || claims.IssuedAt == nil || claims.ExpiresAt.Unix() != stored.ExpiresTime.Unix() ||
+		claims.IssuedAt.Unix() < stored.IssuedTime.Unix() || !claims.IssuedAt.Before(claims.ExpiresAt.Time) {
+		t.Fatalf("invalid machine JWT timestamps: iat=%v exp=%v, stored=%v..%v", claims.IssuedAt, claims.ExpiresAt, stored.IssuedTime, stored.ExpiresTime)
 	}
 	actor, err := authnjwt.AuthenticateFor[authnjwt.ServiceClaims](t.Context(), authenticator, "Bearer "+payload.AccessToken)
 	if err != nil || actor.ID != "admin" {
 		t.Fatalf("service actor=%v error=%v", actor, err)
 	}
-	stored := fixture.client.OAuthAccessToken.GetX(t.Context(), claims.ID)
 	if stored.TokenSessionID != "" || string(stored.ActorType) != "service" {
 		t.Fatal("machine token attached to a user session")
 	}
