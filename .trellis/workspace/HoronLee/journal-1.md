@@ -1106,3 +1106,28 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 39: 阶段二：Plateau 通用应用套件回沉 Servora 与消费侧瘦身
+<!-- trellis-session: v=2 fp=bc00bf772e4b36cb -->
+
+**Date**: 2026-12-12
+**Task**: 阶段二：Plateau 通用应用套件回沉 Servora 与消费侧瘦身
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+将 15 个通用 Proto、公开 codegen 插件工具库、4 款 protoc-gen-servora-{crud,authn,authz,audit} 插件、AIP CRUD 核心、13 个独立 go.mod 基础设施与令牌会话子模块以及单职责拆分的 @servora/proto-utils@0.3.0 回沉至 servora v0.16.1（共 26 个 Go 模块）；将 password、safehttp、client_meta 与实验期 asynq 成套保留于 plateau，完成 plateau 全栈切换瘦身、锁文件更新与规范文档同步。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `28fdcc2` | refactor: adopt servora v0.16.1 generic suite |
+| `5fa1488e` | feat: add crud, codegen, infra, and proto-utils |
+| `df1c6a54` | fix(cache): track infra/cache and bump v0.16.1 |
+
+### Status
+
+[OK] **Completed**
