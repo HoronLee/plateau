@@ -1131,3 +1131,42 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 40: Cloud Run 服务工作台与不可变凭据快照
+<!-- trellis-session: v=2 fp=be1fe7b06d9bd312 -->
+
+**Date**: 2026-12-12
+**Task**: Cloud Run 服务工作台与不可变凭据快照
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+完成路线图 3.2，交付 Console Cloud Run 服务工作台，解决轮换或移除凭据后历史版本缩零再启动失败的问题。
+
+### Main Changes
+
+- 按版本固定受管环境密钥与镜像仓拉取凭据；内容不变时复用，按 UID 处理历史引用、失败补偿和回收。
+- Console 支持地域筛选、部署编辑、分流、Tag 预览、回滚、诊断事件及 SSE 实时日志。更新前后端规范与验收记录。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fd5a67ac` | fix(cloudrun): pin managed credentials to immutable revisions |
+| `776d2674` | feat(console): add Cloud Run service workspace |
+| `04b37113` | docs: complete Cloud Run console milestone |
+
+### Testing
+
+- [OK] CloudRun 全量竞态测试、lint 和 CGO_ENABLED=0 构建通过；Console lint、双 TypeScript 类型检查、45 项测试和生产构建通过。
+- [OK] OrbStack 与 Ardia 同源验收：缩零后 100 次分流请求全部成功，命中 51/49；0% Tag、回滚、36.6 秒 SSE、删除回收和同名重建通过。用户恢复应用监听端口后复测成功。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 真实私仓认证、日志终端初始化失败注入和完整下载流程未实测，详见归档实施记录。
