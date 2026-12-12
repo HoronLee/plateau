@@ -1,0 +1,14 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核验跨仓 Proto、YAML section_key、Go 模块与前端包切换无断链"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "核验无重复私有函数、无过度防御 nil 判空及测试专用私有符号"}
+{"file": ".trellis/spec/servora/framework/architecture.md", "reason": "核验 Servora 根 go.mod 零重型 SDK 污染与零业务身份耦合"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "核验 30 个 Go 模块拓扑锁版本、replace 完整性与连接关闭所有权"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "核验迁入配置 Proto 中文注释与 openfga/clickhouse section_key 契约"}
+{"file": ".trellis/spec/servora/proto/generation.md", "reason": "核验 GOWORK=off 下 Servora Go/TS 生成产物零漂移"}
+{"file": ".trellis/spec/servora/cmd/plugins.md", "reason": "核验 protoc-gen-servora-{crud,authn,authz,audit} 编译与输出确定性"}
+{"file": ".trellis/spec/servora/web/index.md", "reason": "核验 @servora/proto-utils Biome、typecheck、单测与 pack 产物"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "核验 CRUD、crud/mapper 与 entgo/crud 跨语言测试向量与 SQLite 契约全绿"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "核验 entgo *slog.Logger 升级去 zap 以及留守 k8s/location/lro 正常工作"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "核验 servora/security/authz 纯函数复用与留守 Actor 安全运行时全绿"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "核验 Plateau GOWORK=off just gen-check 与 api-ts-check"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "核验瘦身后的 @horonlee/plateau-utils 保留 ./lro 与原有发布链路验证通过"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "核验 Plateau 全部 6 个微服务构建、配置扫描、Wire 与竞态测试通过"}

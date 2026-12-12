@@ -1,0 +1,22 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层契约检查与代码复用通用思考指南入口"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨仓 Proto、生成代码、配置段与前后端类型联动检查"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "消除跨包重复私有函数与过度防御判空"}
+{"file": ".trellis/spec/servora/framework/index.md", "reason": "Servora 框架根模块与独立子模块总体规范索引"}
+{"file": ".trellis/spec/servora/framework/architecture.md", "reason": "Servora 根模块依赖纯度红线、DI 中立与零全局状态约束"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "Servora 多模块三层拓扑、连接所有权与 gomod.sh 维护契约"}
+{"file": ".trellis/spec/servora/framework/transport.md", "reason": "Servora HTTP/gRPC Client Dialer 与 Server 传输规范"}
+{"file": ".trellis/spec/servora/proto/index.md", "reason": "Servora 源 Proto 与 api/go 生成归属索引"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "servora.conf.v1 section/section_key/field 与中文配置注释规范"}
+{"file": ".trellis/spec/servora/proto/generation.md", "reason": "Servora buf 生成、go tool 调用与 gen-check 零漂移门禁"}
+{"file": ".trellis/spec/servora/cmd/index.md", "reason": "Servora cmd/protoc-gen-* 插件注册与测试规范"}
+{"file": ".trellis/spec/servora/cmd/plugins.md", "reason": "Servora 代码生成插件输入输出与确定性排序契约"}
+{"file": ".trellis/spec/servora/web/index.md", "reason": "@servora/proto-utils 工作区、Biome、构建测试与 NPM OIDC 发布规范"}
+{"file": ".trellis/spec/servora/web/proto-utils.md", "reason": "@servora/proto-utils ESM 导出契约与错误处理规则"}
+{"file": ".trellis/spec/plateau/codegen/index.md", "reason": "待迁入的 AuthN/AuthZ/Audit/CRUD 生成器规范与共享 ruleplan 约定"}
+{"file": ".trellis/spec/plateau/crud/index.md", "reason": "CRUD 核心运行时、crud/mapper 与 infra/entgo/crud 完整契约"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "待迁入与留守的各 infra 组件职责与可选/必选构造契约"}
+{"file": ".trellis/spec/plateau/security/index.md", "reason": "Security 各子包职责切分、留守 Actor 运行时与底层凭据工具规范"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "Plateau 公开源 Proto、Buf 模板与生成门禁规范"}
+{"file": ".trellis/spec/web/plateau-utils/index.md", "reason": "@horonlee/plateau-utils 现有导出契约、流式测试与瘦身保留发布流程"}
+{"file": ".trellis/spec/web/plateau-utils/architecture.md", "reason": "client、crud、lro 与 error-reasons 子路径架构细节"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Plateau 6 个微服务后端分层、装配、Wire 与配置测试规范"}
