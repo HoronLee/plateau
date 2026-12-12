@@ -1,4 +1,8 @@
 import {
+  isServiceErrorReason,
+  type ServiceErrorReason,
+} from "@plateau/api/plateau/cloudrun/v1/service.errors"
+import {
   isMembershipErrorReason,
   MembershipErrorReason,
 } from "@plateau/api/plateau/resourcemanager/v1/membership.errors"
@@ -115,6 +119,19 @@ const serviceAccountMessages: Partial<
     "凭据签发服务暂时繁忙，请稍后重试。",
 }
 
+const cloudRunMessages: Record<ServiceErrorReason, string | undefined> = {
+  SERVICE_ERROR_REASON_UNSPECIFIED: undefined,
+  SERVICE_ERROR_REASON_NOT_FOUND: "未找到该服务。",
+  SERVICE_ERROR_REASON_LOCATION_NOT_FOUND: "未找到该区域，请重新选择。",
+  SERVICE_ERROR_REASON_REVISION_NOT_FOUND: "未找到该版本，请重新选择。",
+  SERVICE_ERROR_REASON_ALREADY_EXISTS: "该区域已有同名服务，请更换服务 ID。",
+  SERVICE_ERROR_REASON_ETAG_MISMATCH: "服务已被修改，请重新加载后再确认。",
+  SERVICE_ERROR_REASON_CONFLICT: "服务状态发生冲突，请刷新后重试。",
+  SERVICE_ERROR_REASON_INVALID_SPEC: "服务配置无效，请检查输入。",
+  SERVICE_ERROR_REASON_QUOTA_EXCEEDED: "该区域资源配额不足，请调整规格或更换区域。",
+  SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE: "该区域暂时不可用，请稍后重试。",
+}
+
 export function resolveConsoleError(
   error: unknown,
   fallback = "请求未成功，请稍后重试。"
@@ -153,7 +170,16 @@ export function resolveConsoleError(
       reason: classified.reason,
     }
   }
-  if (classified.httpStatus === 429 || classified.reason === "RATE_LIMITED") {
+  const { reason } = classified
+  if (isServiceErrorReason(reason)) {
+    return {
+      message: cloudRunMessages[reason] ?? fallback,
+      isUnauthenticated: false,
+      isForbidden: classified.isForbidden,
+      reason,
+    }
+  }
+  if (classified.httpStatus === 429 || reason === "RATE_LIMITED") {
     return {
       message: "请求过于频繁，请稍候片刻再试。",
       isUnauthenticated: false,
@@ -162,7 +188,6 @@ export function resolveConsoleError(
     }
   }
 
-  const { reason } = classified
   if (isOrganizationErrorReason(reason) && organizationMessages[reason]) {
     return {
       message: organizationMessages[reason],
@@ -204,17 +229,13 @@ export function resolveConsoleError(
       reason,
     }
   }
-  if (classified.isCrudError && classified.serverMessage) {
+  if (
+    classified.service !== "ServiceService" &&
+    classified.serverMessage &&
+    (classified.isCrudError || classified.httpStatus === 400)
+  ) {
     return {
-      message: `输入参数不合法：${classified.serverMessage}`,
-      isUnauthenticated: false,
-      isForbidden: false,
-      reason,
-    }
-  }
-  if (classified.httpStatus === 400 && classified.serverMessage) {
-    return {
-      message: classified.serverMessage,
+      message: classified.isCrudError ? `输入参数不合法：${classified.serverMessage}` : classified.serverMessage,
       isUnauthenticated: false,
       isForbidden: false,
       reason,

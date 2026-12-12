@@ -1,4 +1,5 @@
 import {
+  Cloud,
   FolderKanban,
   KeyRound,
   LayoutDashboard,
@@ -68,6 +69,20 @@ export const CONSOLE_MODULE_REGISTRY: ReadonlyArray<ConsoleModuleGroup> = [
         icon: LayoutDashboard,
         buildHref: (projectId) => `/projects/${projectId}`,
         exact: true,
+      },
+    ],
+  },
+  {
+    id: "project-serverless",
+    title: "无服务器",
+    scope: "project",
+    pinnedByDefault: true,
+    items: [
+      {
+        id: "proj-cloudrun",
+        label: "Cloud Run",
+        icon: Cloud,
+        buildHref: (projectId) => `/projects/${projectId}/cloudrun`,
       },
     ],
   },

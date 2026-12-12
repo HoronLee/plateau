@@ -1,6 +1,7 @@
 import assert from "node:assert/strict"
 import test from "node:test"
 
+import { ServiceErrorReason } from "@plateau/api/plateau/cloudrun/v1/service.errors"
 import { MembershipErrorReason } from "@plateau/api/plateau/resourcemanager/v1/membership.errors"
 import { OrganizationErrorReason } from "@plateau/api/plateau/resourcemanager/v1/organization.errors"
 import { ServiceAccountErrorReason } from "@plateau/api/plateau/resourcemanager/v1/service_account.errors"
@@ -30,7 +31,8 @@ function makeMemoryStorage(): ReauthStorageLike {
 function makeKratosError(
   reason: string,
   httpStatus: number,
-  message = reason
+  message = reason,
+  service = "ResourceManager"
 ): ApiError {
   return new ApiError({
     kind: "http",
@@ -41,7 +43,7 @@ function makeKratosError(
       reason,
       message,
     },
-    service: "ResourceManager",
+    service,
     method: "Test",
   })
 }
@@ -56,6 +58,28 @@ test("resolveConsoleError maps 401 unauthenticated and 429 rate-limit gateway er
   const resolvedRateLimit = resolveConsoleError(rateLimited)
   assert.equal(resolvedRateLimit.isUnauthenticated, false)
   assert.equal(resolvedRateLimit.message, "请求过于频繁，请稍候片刻再试。")
+})
+
+test("Cloud Run reports quota separately from throttling and never echoes a rejected spec", () => {
+  for (const reason of Object.values(ServiceErrorReason)) {
+    const status = reason === ServiceErrorReason.SERVICE_ERROR_REASON_QUOTA_EXCEEDED ? 429 : 400
+    const feedback = resolveConsoleError(makeKratosError(reason, status, "sensitive input", "ServiceService"), "未知错误")
+    if (reason === ServiceErrorReason.SERVICE_ERROR_REASON_UNSPECIFIED) {
+      assert.equal(feedback.message, "未知错误")
+    } else {
+      assert.notEqual(feedback.message, "未知错误")
+      assert.doesNotMatch(feedback.message, /sensitive input/)
+      if (status === 429) assert.match(feedback.message, /配额/)
+    }
+  }
+})
+
+test("Cloud Run hides unrecognized validation messages without changing other products", () => {
+  for (const reason of ["VALIDATION", "CRUD_ERROR_REASON_INVALID_FIELD_VALUE"]) {
+    const error = makeKratosError(reason, 400, "sensitive input", "ServiceService")
+    assert.equal(resolveConsoleError(error, "提交失败").message, "提交失败")
+  }
+  assert.equal(resolveConsoleError(makeKratosError("VALIDATION", 400, "检查项目名称")).message, "检查项目名称")
 })
 
 test("resolveConsoleError maps ResourceManager domain error reasons", () => {

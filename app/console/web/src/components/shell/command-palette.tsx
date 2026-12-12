@@ -3,14 +3,11 @@ import {
   Building2,
   ExternalLink,
   FolderKanban,
-  KeyRound,
-  LayoutDashboard,
   Monitor,
   Moon,
   Plus,
   Search,
   Settings,
-  ShieldCheck,
   Sun,
   Users,
 } from "lucide-react"
@@ -28,6 +25,9 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useTheme } from "@/lib/theme"
+import { getModulesForScope } from "@/modules/registry"
+
+const projectItems = getModulesForScope("project").flatMap((group) => group.items)
 
 export interface CommandPaletteProps {
   open: boolean
@@ -101,46 +101,15 @@ export function CommandPalette({
                 heading="当前项目导航"
                 className="px-1 py-1.5 text-[13px] font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1"
               >
-                <PaletteItem
-                  onSelect={() =>
-                    runAndClose(() => onNavigate(`/projects/${activeProjectId}`))
-                  }
-                >
-                  <LayoutDashboard className="size-4 text-muted-foreground" />
-                  <span>项目概览</span>
-                </PaletteItem>
-                <PaletteItem
-                  onSelect={() =>
-                    runAndClose(() =>
-                      onNavigate(`/projects/${activeProjectId}/iam`)
-                    )
-                  }
-                >
-                  <ShieldCheck className="size-4 text-muted-foreground" />
-                  <span>成员授权</span>
-                </PaletteItem>
-                <PaletteItem
-                  onSelect={() =>
-                    runAndClose(() =>
-                      onNavigate(
-                        `/projects/${activeProjectId}/service-accounts`
-                      )
-                    )
-                  }
-                >
-                  <KeyRound className="size-4 text-muted-foreground" />
-                  <span>服务账号</span>
-                </PaletteItem>
-                <PaletteItem
-                  onSelect={() =>
-                    runAndClose(() =>
-                      onNavigate(`/projects/${activeProjectId}/settings`)
-                    )
-                  }
-                >
-                  <Settings className="size-4 text-muted-foreground" />
-                  <span>项目设置</span>
-                </PaletteItem>
+                {projectItems.map((item) => (
+                  <PaletteItem
+                    key={item.id}
+                    onSelect={() => runAndClose(() => onNavigate(item.buildHref(activeProjectId)))}
+                  >
+                    <item.icon className="size-4 text-muted-foreground" />
+                    <span>{item.id === "proj-overview" ? "项目概览" : item.label}</span>
+                  </PaletteItem>
+                ))}
               </CommandPrimitive.Group>
             )}
 

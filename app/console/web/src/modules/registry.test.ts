@@ -17,9 +17,17 @@ test("getModulesForScope filters groups cleanly by organization vs project scope
   )
 
   const projectGroups = getModulesForScope("project")
-  assert.equal(projectGroups.length, 2)
-  assert.equal(projectGroups[0]?.id, "project-overview")
-  assert.equal(projectGroups[1]?.id, "project-iam")
+  assert.deepEqual(projectGroups.map((group) => group.id), [
+    "project-overview",
+    "project-serverless",
+    "project-iam",
+  ])
+  const serverless = projectGroups[1]
+  assert.equal(serverless.title, "无服务器")
+  const cloudRun = serverless.items[0]
+  assert.equal(cloudRun.label, "Cloud Run")
+  assert.equal(cloudRun.buildHref("demo"), "/projects/demo/cloudrun")
+  assert.ok(isConsoleNavActive("/projects/demo/cloudrun/new", cloudRun.buildHref("demo"), cloudRun.exact))
 })
 
 test("isConsoleNavActive distinguishes exact overview route from prefix child routes", () => {

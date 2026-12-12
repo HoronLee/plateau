@@ -1,5 +1,5 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { ArrowRight, KeyRound, Settings, ShieldCheck } from "lucide-react"
+import { ArrowRight, Cloud, KeyRound, Settings, ShieldCheck } from "lucide-react"
 import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 
 import {
@@ -119,6 +119,18 @@ function ProjectOverviewPage() {
         </h2>
 
         <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
+          <Link
+            to="/projects/$projectId/cloudrun"
+            params={{ projectId }}
+            className="flex items-center gap-3 p-4 transition-colors duration-150 hover:bg-muted/60"
+          >
+            <Cloud className="mt-0.5 size-5 shrink-0 self-start text-brand" aria-hidden="true" />
+            <div className="flex-1 space-y-0.5">
+              <div className="text-sm font-medium">Cloud Run</div>
+              <p className="text-[13px] text-muted-foreground">部署容器、分配流量与查看日志</p>
+            </div>
+            <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+          </Link>
           <Link
             to="/projects/$projectId/iam"
             params={{ projectId }}

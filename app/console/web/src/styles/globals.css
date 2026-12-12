@@ -108,6 +108,25 @@
   --status-danger-bg: var(--color-dark-danger-subtle);
 }
 
+.wterm.cloudrun-log-terminal {
+  --term-bg: var(--card);
+  --term-fg: var(--foreground);
+  --term-cursor: transparent;
+  --term-selection-bg: color-mix(in srgb, var(--primary) 22%, transparent);
+  --term-color-4: var(--primary);
+  --term-font-family: var(--font-mono);
+  --term-font-size: 13px;
+  --term-line-height: 1.45;
+  --term-row-height: 19px;
+  height: clamp(18rem, 52dvh, 42rem);
+  box-shadow: none;
+}
+
+.wterm.cloudrun-log-terminal:focus-within {
+  outline: 2px solid var(--ring);
+  outline-offset: 2px;
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,
