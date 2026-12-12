@@ -8,6 +8,7 @@ import (
 	"log/slog"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strconv"
 	"strings"
 	"sync"
@@ -15,13 +16,12 @@ import (
 	"testing"
 	"time"
 
-	entsql "entgo.io/ent/dialect/sql"
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	locationv1 "github.com/HoronLee/plateau/api/gen/go/plateau/location/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
-	entmodel "github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent/enttest"
 	"github.com/HoronLee/plateau/infra/k8s"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/google/uuid"
@@ -30,18 +30,22 @@ import (
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/fieldmaskpb"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/labels"
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
+	"k8s.io/utils/ptr"
 	"knative.dev/networking/pkg/apis/networking"
 	"knative.dev/pkg/apis"
 	duckv1 "knative.dev/pkg/apis/duck/v1"
 	"knative.dev/serving/pkg/apis/autoscaling"
 	"knative.dev/serving/pkg/apis/serving"
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
+	servingclient "knative.dev/serving/pkg/client/clientset/versioned/typed/serving/v1"
 )
 
 // fakeRegionalCluster simulates a Kubernetes + Knative Serving API server over HTTP,
@@ -51,8 +55,14 @@ type fakeRegionalCluster struct {
 	srv              *httptest.Server
 	unavailable      atomic.Bool
 	quotaReject      atomic.Bool
+	conflictOnUpdate atomic.Bool
+	conflictOnBind   atomic.Bool
+	rejectRegistry   atomic.Bool
+	loseSecretReply  atomic.Bool
+	loseServiceReply atomic.Bool
 	namespaces       map[string]*corev1.Namespace
 	secrets          map[string]map[string]*corev1.Secret
+	secretRequests   []string
 	pods             map[string][]*corev1.Pod
 	events           map[string][]*corev1.Event
 	services         map[string]map[string]*servingv1.Service
@@ -76,7 +86,10 @@ func newFakeRegionalCluster(t *testing.T) *fakeRegionalCluster {
 		podLogs:    make(map[string][]string),
 	}
 	c.srv = httptest.NewServer(http.HandlerFunc(c.serveHTTP))
-	t.Cleanup(c.srv.Close)
+	t.Cleanup(func() {
+		c.srv.Close()
+		require.NotContains(t, c.secretRequests, "LIST")
+	})
 	return c
 }
 
@@ -113,6 +126,34 @@ func writeK8sJSON(w http.ResponseWriter, code int, obj any) {
 	w.Header().Set("Content-Type", "application/json")
 	w.WriteHeader(code)
 	_ = json.NewEncoder(w).Encode(obj)
+}
+
+func checkDeletePreconditions(w http.ResponseWriter, req *http.Request, meta metav1.ObjectMeta) bool {
+	var options metav1.DeleteOptions
+	if err := decodeK8sBody(req, &options); err != nil {
+		writeK8sStatus(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
+		return false
+	}
+	if pre := options.Preconditions; pre != nil && (ptr.Deref(pre.UID, meta.UID) != meta.UID || ptr.Deref(pre.ResourceVersion, meta.ResourceVersion) != meta.ResourceVersion) {
+		writeK8sStatus(w, http.StatusConflict, metav1.StatusReasonConflict, "delete precondition failed")
+		return false
+	}
+	return true
+}
+
+func (c *fakeRegionalCluster) collectSecretsLocked(ns string, owner types.UID) {
+	for name, secret := range c.secrets[ns] {
+		remaining := slices.DeleteFunc(secret.OwnerReferences, func(ref metav1.OwnerReference) bool { return ref.UID == owner })
+		if len(remaining) == len(secret.OwnerReferences) {
+			continue
+		}
+		if len(remaining) == 0 {
+			delete(c.secrets[ns], name)
+			continue
+		}
+		secret.OwnerReferences = remaining
+		secret.ResourceVersion = c.nextResourceVersionLocked()
+	}
 }
 
 func (c *fakeRegionalCluster) serveHTTP(w http.ResponseWriter, r *http.Request) {
@@ -189,6 +230,12 @@ func (c *fakeRegionalCluster) handleCoreV1(w http.ResponseWriter, r *http.Reques
 	case "secrets":
 		c.mu.Lock()
 		defer c.mu.Unlock()
+		if r.Method == http.MethodGet && len(tail) == 0 {
+			c.secretRequests = append(c.secretRequests, "LIST")
+			writeK8sStatus(w, http.StatusForbidden, metav1.StatusReasonForbidden, "cannot list secrets")
+			return
+		}
+		c.secretRequests = append(c.secretRequests, r.Method)
 		if c.secrets[ns] == nil {
 			c.secrets[ns] = make(map[string]*corev1.Secret)
 		}
@@ -206,14 +253,45 @@ func (c *fakeRegionalCluster) handleCoreV1(w http.ResponseWriter, r *http.Reques
 				writeK8sStatus(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
 				return
 			}
+			if _, exists := c.secrets[ns][sec.Name]; exists {
+				writeK8sStatus(w, http.StatusConflict, metav1.StatusReasonAlreadyExists, "secret exists")
+				return
+			}
+			if sec.Type == corev1.SecretTypeDockerConfigJson && c.rejectRegistry.Swap(false) {
+				writeK8sStatus(w, http.StatusUnprocessableEntity, metav1.StatusReasonInvalid, "invalid registry data: "+string(sec.Data[corev1.DockerConfigJsonKey]))
+				return
+			}
 			sec.Namespace = ns
+			sec.UID = types.UID(uuid.NewString())
 			sec.ResourceVersion = c.nextResourceVersionLocked()
 			c.secrets[ns][sec.Name] = &sec
+			if c.loseSecretReply.Swap(false) {
+				writeK8sStatus(w, http.StatusGatewayTimeout, metav1.StatusReasonTimeout, "lost secret response")
+				return
+			}
 			writeK8sJSON(w, http.StatusCreated, &sec)
 		case r.Method == http.MethodPut && len(tail) == 1:
+			existing, ok := c.secrets[ns][tail[0]]
+			if !ok {
+				writeK8sStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "secret not found")
+				return
+			}
 			var sec corev1.Secret
 			if err := decodeK8sBody(r, &sec); err != nil {
 				writeK8sStatus(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
+				return
+			}
+			if c.conflictOnBind.Swap(false) {
+				existing.ResourceVersion = c.nextResourceVersionLocked()
+				existing.Annotations["test.example/updated"] = "true"
+			}
+			if sec.Name != existing.Name || sec.UID != existing.UID || sec.ResourceVersion != existing.ResourceVersion {
+				writeK8sStatus(w, http.StatusConflict, metav1.StatusReasonConflict, "secret has been modified")
+				return
+			}
+			if sec.Type != existing.Type || ptr.Deref(existing.Immutable, false) &&
+				(!ptr.Deref(sec.Immutable, false) || !equality.Semantic.DeepEqual(sec.Data, existing.Data) || len(sec.StringData) > 0) {
+				writeK8sStatus(w, http.StatusUnprocessableEntity, metav1.StatusReasonInvalid, "immutable secret")
 				return
 			}
 			sec.Namespace = ns
@@ -221,12 +299,18 @@ func (c *fakeRegionalCluster) handleCoreV1(w http.ResponseWriter, r *http.Reques
 			c.secrets[ns][tail[0]] = &sec
 			writeK8sJSON(w, http.StatusOK, &sec)
 		case r.Method == http.MethodDelete && len(tail) == 1:
-			if _, ok := c.secrets[ns][tail[0]]; !ok {
+			sec, ok := c.secrets[ns][tail[0]]
+			if !ok {
 				writeK8sStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "secret not found")
+				return
+			}
+			if !checkDeletePreconditions(w, r, sec.ObjectMeta) {
 				return
 			}
 			delete(c.secrets[ns], tail[0])
 			writeK8sJSON(w, http.StatusOK, &metav1.Status{Status: metav1.StatusSuccess})
+		default:
+			writeK8sStatus(w, http.StatusMethodNotAllowed, metav1.StatusReasonMethodNotAllowed, r.Method)
 		}
 
 	case "pods":
@@ -305,8 +389,13 @@ func (c *fakeRegionalCluster) handleServingV1(w http.ResponseWriter, r *http.Req
 				writeK8sStatus(w, http.StatusConflict, metav1.StatusReasonAlreadyExists, "service exists")
 				return
 			}
-			c.stampKnativeServiceStatusLocked(ns, &svc, 1)
+			svc.UID = types.UID(uuid.NewString())
+			c.stampKnativeServiceStatusLocked(ns, &svc)
 			c.services[ns][svc.Name] = &svc
+			if c.loseServiceReply.Swap(false) {
+				writeK8sStatus(w, http.StatusGatewayTimeout, metav1.StatusReasonTimeout, "lost service response")
+				return
+			}
 			writeK8sJSON(w, http.StatusCreated, &svc)
 
 		case r.Method == http.MethodGet && len(tail) == 1:
@@ -335,20 +424,34 @@ func (c *fakeRegionalCluster) handleServingV1(w http.ResponseWriter, r *http.Req
 				writeK8sStatus(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
 				return
 			}
-			if svc.ResourceVersion != existing.ResourceVersion {
+			if c.conflictOnUpdate.Swap(false) {
+				existing.ResourceVersion = c.nextResourceVersionLocked()
+			}
+			if svc.Name != existing.Name || svc.UID != existing.UID || svc.ResourceVersion != existing.ResourceVersion {
 				writeK8sStatus(w, http.StatusConflict, metav1.StatusReasonConflict, "object has been modified")
 				return
 			}
-			c.stampKnativeServiceStatusLocked(ns, &svc, existing.Generation+1)
+			c.stampKnativeServiceStatusLocked(ns, &svc)
 			c.services[ns][tail[0]] = &svc
 			writeK8sJSON(w, http.StatusOK, &svc)
 
 		case r.Method == http.MethodDelete && len(tail) == 1:
-			if _, ok := c.services[ns][tail[0]]; !ok {
+			svc, ok := c.services[ns][tail[0]]
+			if !ok {
 				writeK8sStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "service not found")
 				return
 			}
+			if !checkDeletePreconditions(w, r, svc.ObjectMeta) {
+				return
+			}
 			delete(c.services[ns], tail[0])
+			c.collectSecretsLocked(ns, svc.UID)
+			for name, rev := range c.revisions[ns] {
+				if rev.Labels[serving.ServiceUIDLabelKey] == string(svc.UID) {
+					delete(c.revisions[ns], name)
+					c.collectSecretsLocked(ns, rev.UID)
+				}
+			}
 			writeK8sJSON(w, http.StatusOK, &metav1.Status{Status: metav1.StatusSuccess})
 		}
 
@@ -366,23 +469,51 @@ func (c *fakeRegionalCluster) handleServingV1(w http.ResponseWriter, r *http.Req
 			writeK8sJSON(w, http.StatusOK, rev)
 
 		case r.Method == http.MethodGet && len(tail) == 0:
+			selector, err := labels.Parse(r.URL.Query().Get("labelSelector"))
+			if err != nil {
+				writeK8sStatus(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, err.Error())
+				return
+			}
 			items := make([]servingv1.Revision, 0, len(c.revisions[ns]))
 			for _, rev := range c.revisions[ns] {
-				items = append(items, *rev.DeepCopy())
+				if selector.Matches(labels.Set(rev.Labels)) {
+					items = append(items, *rev.DeepCopy())
+				}
 			}
 			writeK8sJSON(w, http.StatusOK, &servingv1.RevisionList{Items: items})
+		case r.Method == http.MethodDelete && len(tail) == 1:
+			rev, ok := c.revisions[ns][tail[0]]
+			if !ok {
+				writeK8sStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "revision not found")
+				return
+			}
+			if !checkDeletePreconditions(w, r, rev.ObjectMeta) {
+				return
+			}
+			delete(c.revisions[ns], rev.Name)
+			c.collectSecretsLocked(ns, rev.UID)
+			writeK8sJSON(w, http.StatusOK, &metav1.Status{Status: metav1.StatusSuccess})
 		}
 	}
 }
 
-func (c *fakeRegionalCluster) stampKnativeServiceStatusLocked(ns string, svc *servingv1.Service, gen int64) {
+func (c *fakeRegionalCluster) stampKnativeServiceStatusLocked(ns string, svc *servingv1.Service) {
 	svc.Namespace = ns
-	if svc.UID == "" {
-		svc.UID = types.UID("ksvc-uid-" + svc.Name)
+	previous := c.services[ns][svc.Name]
+	gen := int64(1)
+	if previous != nil {
+		gen = previous.Generation
+		if !equality.Semantic.DeepEqual(svc.Spec, previous.Spec) {
+			gen++
+		}
 	}
 	svc.Generation = gen
 	svc.ResourceVersion = c.nextResourceVersionLocked()
+	newRevision := previous == nil || !equality.Semantic.DeepEqual(svc.Spec.Template, previous.Spec.Template)
 	revName := fmt.Sprintf("%s-%05d", svc.Name, gen)
+	if !newRevision {
+		revName = previous.Status.LatestCreatedRevisionName
+	}
 	svcURL, _ := apis.ParseURL(fmt.Sprintf("https://%s-%s.run.plateau.localhost", svc.Name, ns))
 	now := apis.VolatileTime{Inner: metav1.NewTime(time.Now().UTC())}
 	svc.Status = servingv1.ServiceStatus{
@@ -417,25 +548,30 @@ func (c *fakeRegionalCluster) stampKnativeServiceStatusLocked(ns string, svc *se
 		svc.Status.Traffic = append(svc.Status.Traffic, observed)
 	}
 
+	if !newRevision {
+		return
+	}
 	if c.revisions[ns] == nil {
 		c.revisions[ns] = make(map[string]*servingv1.Revision)
 	}
+	template := svc.Spec.Template.DeepCopy()
+	template.Labels[serving.ServiceLabelKey] = svc.Name
+	template.Labels[serving.ServiceUIDLabelKey] = string(svc.UID)
+	template.Labels[serving.ConfigurationGenerationLabelKey] = strconv.FormatInt(gen, 10)
 	desired := int32(1)
 	actual := int32(1)
 	c.revisions[ns][revName] = &servingv1.Revision{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:              revName,
 			Namespace:         ns,
-			UID:               types.UID("rev-uid-" + revName),
+			UID:               types.UID(uuid.NewString()),
+			ResourceVersion:   c.nextResourceVersionLocked(),
 			Generation:        1,
 			CreationTimestamp: metav1.NewTime(time.Now().UTC().Add(time.Duration(gen) * time.Second)),
-			Labels: map[string]string{
-				serving.ServiceLabelKey:                 svc.Name,
-				serving.ConfigurationGenerationLabelKey: strconv.FormatInt(gen, 10),
-			},
-			Annotations: svc.Spec.Template.Annotations,
+			Labels:            template.Labels,
+			Annotations:       template.Annotations,
 		},
-		Spec: svc.Spec.Template.Spec,
+		Spec: template.Spec,
 		Status: servingv1.RevisionStatus{
 			Status: duckv1.Status{
 				ObservedGeneration: 1,
@@ -478,10 +614,7 @@ func setupDataTestEnv(t *testing.T) (*biz.ServiceUsecase, *biz.RevisionUsecase, 
 	ctx := t.Context()
 
 	dbName := "cloudrun_data_" + strings.ReplaceAll(uuid.NewString(), "-", "")
-	drv, err := entsql.Open("sqlite3", fmt.Sprintf("file:%s?mode=memory&cache=shared&_fk=1", dbName))
-	require.NoError(t, err)
-	entClient := entmodel.NewClient(entmodel.Driver(drv))
-	require.NoError(t, entClient.Schema.Create(ctx))
+	entClient := enttest.Open(t, "sqlite3", fmt.Sprintf("file:%s?mode=memory&cache=shared&_fk=1", dbName))
 	t.Cleanup(func() { _ = entClient.Close() })
 
 	localCluster := newFakeRegionalCluster(t)
@@ -518,17 +651,18 @@ func setupDataTestEnv(t *testing.T) (*biz.ServiceUsecase, *biz.RevisionUsecase, 
 
 	disabledFallback := false
 	mgmt := k8sfake.NewClientset(localSecret, remoteSecret)
+	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
 	pool, cleanup, err := k8s.NewPool(
 		ctx,
 		&k8spb.Cluster{LocalFallback: &disabledFallback},
-		slog.New(slog.NewTextHandler(io.Discard, nil)),
+		logger,
 		k8s.WithManagementClient(mgmt),
 		k8s.WithClientOptions(k8s.WithRESTConfig(&rest.Config{Host: localCluster.srv.URL})),
 	)
 	require.NoError(t, err)
 	t.Cleanup(cleanup)
 
-	d, err := data.NewData(entClient, pool, nil)
+	d, err := data.NewData(entClient, pool, nil, logger)
 	require.NoError(t, err)
 	svcRepo, err := data.NewServiceRepo(d)
 	require.NoError(t, err)
@@ -603,6 +737,17 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	preparedCreate, err := plan.PrepareCreate(createInput)
 	require.NoError(t, err)
 
+	localCluster.quotaReject.Store(true)
+	_, err = svcUC.CreateService(ctx, svcName, preparedCreate)
+	require.ErrorIs(t, err, biz.ErrQuotaExceeded)
+	localCluster.quotaReject.Store(false)
+	localCluster.mu.Lock()
+	remaining := len(localCluster.secrets[ns])
+	requests := slices.Clone(localCluster.secretRequests)
+	localCluster.mu.Unlock()
+	require.Zero(t, remaining)
+	require.ElementsMatch(t, []string{http.MethodPost, http.MethodPost, http.MethodDelete, http.MethodDelete}, requests)
+
 	created, err := svcUC.CreateService(ctx, svcName, preparedCreate)
 	require.NoError(t, err)
 	resp, err := plan.ToResponse(created)
@@ -622,9 +767,7 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 
 	// Verify Knative Service & K8s Secrets inside pcp-xxxx Namespace.
 	localCluster.mu.Lock()
-	knSvc := localCluster.services[ns]["pay-worker"]
-	envSec := localCluster.secrets[ns]["pay-worker-env"]
-	regSec := localCluster.secrets[ns]["pay-worker-registry"]
+	knSvc := localCluster.services[ns][svcName.Service]
 	localCluster.mu.Unlock()
 
 	require.NotNil(t, knSvc)
@@ -636,9 +779,22 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	require.Equal(t, "8", knSvc.Spec.Template.Annotations[autoscaling.MaxScaleAnnotationKey])
 	require.Equal(t, biz.UserContainerName, knSvc.Spec.Template.Spec.Containers[0].Name)
 	require.Equal(t, "h2c", knSvc.Spec.Template.Spec.Containers[0].Ports[0].Name)
-	require.NotNil(t, envSec)
+	template := knSvc.Spec.Template.Spec
+	require.Len(t, template.Containers[0].Env, 2)
+	envName := requireEnvSnapshotRef(t, template, "STRIPE_KEY")
+	require.Len(t, template.ImagePullSecrets, 1)
+	localCluster.mu.Lock()
+	envSec := localCluster.secrets[ns][envName]
+	regSec := localCluster.secrets[ns][template.ImagePullSecrets[0].Name]
+	firstRevision := localCluster.revisions[ns][knSvc.Status.LatestCreatedRevisionName]
+	localCluster.mu.Unlock()
+	for _, snapshot := range []*corev1.Secret{envSec, regSec} {
+		requireSnapshotOwners(t, snapshot, knSvc)
+		require.Equal(t, created.GetUid(), snapshot.Annotations["plateau.dev/service-uid"])
+	}
+	require.NotEqual(t, envSec.Name, regSec.Name)
+	require.Equal(t, corev1.SecretTypeOpaque, envSec.Type)
 	require.Equal(t, "sk_live_top_secret", string(envSec.Data["STRIPE_KEY"]))
-	require.NotNil(t, regSec)
 	require.Equal(t, corev1.SecretTypeDockerConfigJson, regSec.Type)
 	require.Contains(t, string(regSec.Data[corev1.DockerConfigJsonKey]), "ghcr.io")
 
@@ -653,7 +809,7 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 				},
 			},
 		},
-	}, &fieldmaskpb.FieldMask{Paths: []string{"template.container.env"}})
+	}, &fieldmaskpb.FieldMask{Paths: []string{cloudrunv1.ServiceUpdateFields.TemplateContainerEnv.String()}})
 	require.NoError(t, err)
 	_, err = svcUC.UpdateService(ctx, svcName, badRetainPatch)
 	require.ErrorIs(t, err, biz.ErrInvalidSpec)
@@ -672,8 +828,26 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 				},
 			},
 		},
-	}, &fieldmaskpb.FieldMask{Paths: []string{"ingress", "registry_auth", "template.container.env"}})
+	}, &fieldmaskpb.FieldMask{Paths: []string{
+		cloudrunv1.ServiceUpdateFields.Ingress.String(),
+		cloudrunv1.ServiceUpdateFields.RegistryAuth.String(),
+		cloudrunv1.ServiceUpdateFields.TemplateContainerEnv.String(),
+	}})
 	require.NoError(t, err)
+
+	localCluster.conflictOnUpdate.Store(true)
+	_, err = svcUC.UpdateService(ctx, svcName, updPatch)
+	require.ErrorIs(t, err, biz.ErrConflict)
+	localCluster.mu.Lock()
+	remaining = len(localCluster.secrets[ns])
+	currentEnv := localCluster.secrets[ns][envSec.Name]
+	currentRegistry := localCluster.secrets[ns][regSec.Name]
+	localCluster.mu.Unlock()
+	require.Equal(t, 2, remaining)
+	requireSnapshotOwners(t, currentEnv, knSvc)
+	requireSnapshotOwners(t, currentRegistry, knSvc)
+	require.Equal(t, envSec.UID, currentEnv.UID)
+	require.Equal(t, regSec.UID, currentRegistry.UID)
 
 	updated, err := svcUC.UpdateService(ctx, svcName, updPatch)
 	require.NoError(t, err)
@@ -681,16 +855,27 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	require.Equal(t, cloudrunv1.IngressTraffic_INGRESS_TRAFFIC_ALL, updated.GetIngress())
 
 	localCluster.mu.Lock()
-	_, regStillExists := localCluster.secrets[ns]["pay-worker-registry"]
-	_, visLabelExists := localCluster.services[ns]["pay-worker"].Labels[networking.VisibilityLabelKey]
-	retainedBytes := string(localCluster.secrets[ns]["pay-worker-env"].Data["STRIPE_KEY"])
-	rotatedBytes := string(localCluster.secrets[ns]["pay-worker-env"].Data["NEW_SECRET"])
+	updatedService := localCluster.services[ns][svcName.Service]
+	oldEnv := localCluster.secrets[ns][envSec.Name]
+	oldRegistry := localCluster.secrets[ns][regSec.Name]
 	localCluster.mu.Unlock()
 
-	require.False(t, regStillExists)
-	require.False(t, visLabelExists)
-	require.Equal(t, "sk_live_top_secret", retainedBytes)
-	require.Equal(t, "rotated-val", rotatedBytes)
+	require.NotContains(t, updatedService.Labels, networking.VisibilityLabelKey)
+	require.Empty(t, updatedService.Spec.Template.Spec.ImagePullSecrets)
+	requireSnapshotOwners(t, oldEnv, firstRevision)
+	requireSnapshotOwners(t, oldRegistry, firstRevision)
+	require.NotContains(t, oldEnv.Data, "NEW_SECRET")
+	require.Equal(t, regSec.Data, oldRegistry.Data)
+	updatedSpec := updatedService.Spec.Template.Spec
+	newName := requireEnvSnapshotRef(t, updatedSpec, "STRIPE_KEY")
+	require.NotEqual(t, envSec.Name, newName)
+	require.Equal(t, newName, requireEnvSnapshotRef(t, updatedSpec, "NEW_SECRET"))
+	localCluster.mu.Lock()
+	newEnv := localCluster.secrets[ns][newName]
+	localCluster.mu.Unlock()
+	requireSnapshotOwners(t, newEnv, updatedService)
+	require.Equal(t, "sk_live_top_secret", string(newEnv.Data["STRIPE_KEY"]))
+	require.Equal(t, "rotated-val", string(newEnv.Data["NEW_SECRET"]))
 
 	// Revision read projection also masks secrets and preserves digest.
 	revs, nextTok, err := revUC.ListRevisions(ctx, svcName, 1, "")
@@ -712,15 +897,40 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	// DeleteService removes Knative Service, managed Secrets, and PG catalog row so same service_id can be recreated immediately.
 	require.NoError(t, svcUC.DeleteService(ctx, svcName, updated.GetEtag(), false))
 	localCluster.mu.Lock()
-	_, svcExists := localCluster.services[ns]["pay-worker"]
-	_, envExists := localCluster.secrets[ns]["pay-worker-env"]
+	_, svcExists := localCluster.services[ns][svcName.Service]
+	remaining = len(localCluster.secrets[ns])
+	revisionCount := len(localCluster.revisions[ns])
 	localCluster.mu.Unlock()
 	require.False(t, svcExists)
-	require.False(t, envExists)
+	require.Zero(t, remaining)
+	require.Zero(t, revisionCount)
+
+	services := servingclient.NewForConfigOrDie(&rest.Config{Host: localCluster.srv.URL}).Services(ns)
+	foreign, err := services.Create(ctx, &servingv1.Service{
+		ObjectMeta: metav1.ObjectMeta{Name: svcName.Service, Annotations: knSvc.Annotations},
+		Spec:       knSvc.Spec,
+	}, metav1.CreateOptions{})
+	require.NoError(t, err)
+	_, err = svcUC.CreateService(ctx, svcName, preparedCreate)
+	require.ErrorIs(t, err, biz.ErrConflict)
+	localCluster.mu.Lock()
+	remaining = len(localCluster.secrets[ns])
+	untouched := localCluster.services[ns][svcName.Service]
+	localCluster.mu.Unlock()
+	require.Zero(t, remaining)
+	require.NotNil(t, untouched)
+	require.Equal(t, foreign.UID, untouched.UID)
+	require.NoError(t, services.Delete(ctx, foreign.Name, *metav1.NewPreconditionDeleteOptions(string(foreign.UID))))
 
 	recreated, err := svcUC.CreateService(ctx, svcName, preparedCreate)
 	require.NoError(t, err)
 	require.NotEqual(t, created.GetUid(), recreated.GetUid())
+	localCluster.mu.Lock()
+	replacement := localCluster.services[ns][svcName.Service]
+	localCluster.mu.Unlock()
+	require.NotEqual(t, knSvc.UID, replacement.UID)
+	require.NotEqual(t, envSec.Name, requireEnvSnapshotRef(t, replacement.Spec.Template.Spec, "STRIPE_KEY"))
+	require.NotEqual(t, regSec.Name, replacement.Spec.Template.Spec.ImagePullSecrets[0].Name)
 }
 
 func TestDataMultiRegionDegradationEventsAndMultiPodLogStreaming(t *testing.T) {
@@ -862,7 +1072,7 @@ func TestDataMultiRegionDegradationEventsAndMultiPodLogStreaming(t *testing.T) {
 	localCluster.events[ns] = []*corev1.Event{
 		{
 			ObjectMeta:     metav1.ObjectMeta{Name: "ev-old", UID: "ev-1"},
-			InvolvedObject: corev1.ObjectReference{Kind: "Revision", Name: revID, UID: types.UID("rev-uid-" + revID)},
+			InvolvedObject: corev1.ObjectReference{Kind: "Revision", Name: revID, UID: localCluster.revisions[ns][revID].UID},
 			Type:           "Normal",
 			Reason:         "Created",
 			Message:        "Revision created",

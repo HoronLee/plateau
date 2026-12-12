@@ -1,20 +1,31 @@
 package data
 
 import (
+	"bytes"
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"fmt"
-	"slices"
+	"maps"
+	"net/http"
+	"time"
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
 	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/google/uuid"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
-	"k8s.io/client-go/kubernetes"
+	coreclient "k8s.io/client-go/kubernetes/typed/core/v1"
+	"k8s.io/client-go/util/retry"
+	"k8s.io/utils/ptr"
+	"knative.dev/pkg/kmeta"
+	"knative.dev/serving/pkg/apis/serving"
+	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
+	servingclient "knative.dev/serving/pkg/client/clientset/versioned/typed/serving/v1"
 )
 
 const labelCloudRunService = "plateau.dev/cloudrun-service"
@@ -29,12 +40,35 @@ type dockerConfigEntry struct {
 	Auth     string `json:"auth"`
 }
 
-func envSecretName(serviceID string) string {
-	return serviceID + "-env"
+type credentialRefs struct {
+	env      string
+	registry string
 }
 
-func registrySecretName(serviceID string) string {
-	return serviceID + "-registry"
+func (refs credentialRefs) pullSecrets() []corev1.LocalObjectReference {
+	if refs.registry == "" {
+		return nil
+	}
+	return []corev1.LocalObjectReference{{Name: refs.registry}}
+}
+
+func revisionCredentials(spec *servingv1.RevisionSpec) credentialRefs {
+	var refs credentialRefs
+	if len(spec.ImagePullSecrets) > 0 {
+		refs.registry = spec.ImagePullSecrets[0].Name
+	}
+	for _, container := range spec.Containers {
+		if container.Name != biz.UserContainerName {
+			continue
+		}
+		for _, variable := range container.Env {
+			if source := variable.ValueFrom; source != nil && source.SecretKeyRef != nil {
+				refs.env = source.SecretKeyRef.Name
+				return refs
+			}
+		}
+	}
+	return refs
 }
 
 func managedObjectLabels(projectID, serviceID string) map[string]string {
@@ -54,68 +88,60 @@ func managedObjectAnnotations(projectID string) map[string]string {
 	}
 }
 
-// syncEnvSecret reconciles <service_id>-env before Knative Service write and returns whether
-// an obsolete <service_id>-env Secret should be deleted after Knative Service update completes.
-func syncEnvSecret(
-	ctx context.Context,
-	coreClient kubernetes.Interface,
-	ns string,
-	name cloudrunv1.ServiceName,
-	envVars []*cloudrunv1.EnvVar,
-) (bool, error) {
-	secName := envSecretName(name.Service)
-	needsExisting := false
+type credentialChange struct {
+	secrets coreclient.SecretInterface
+	name    cloudrunv1.ServiceName
+	uid     string
+	service *servingv1.Service
+	created []*corev1.Secret
+	retired []*corev1.Secret
+}
+
+func (change *credentialChange) current(ctx context.Context, name string, kind corev1.SecretType) (*corev1.Secret, error) {
+	if name == "" {
+		return nil, nil
+	}
+	secret, err := change.secrets.Get(ctx, name, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, k8sErrorKind(err)
+	}
+	if secret.Type != kind || secret.Annotations[annotationServiceUID] != change.uid || !ptr.Deref(secret.Immutable, false) {
+		return nil, biz.ErrConflict
+	}
+	return secret, nil
+}
+
+func (change *credentialChange) environment(ctx context.Context, previous string, variables []*cloudrunv1.EnvVar) (string, error) {
+	current, err := change.current(ctx, previous, corev1.SecretTypeOpaque)
+	if err != nil {
+		return "", err
+	}
 	desired := make(map[string][]byte)
-
-	for _, item := range envVars {
-		if _, ok := item.GetValueSource().(*cloudrunv1.EnvVar_RetainSecret); ok {
-			needsExisting = true
-			break
-		}
-	}
-
-	var existingData map[string][]byte
-	if needsExisting {
-		existing, err := coreClient.CoreV1().Secrets(ns).Get(ctx, secName, metav1.GetOptions{})
-		if apierrors.IsNotFound(err) {
-			return false, biz.InvalidSpecf("no existing secret environment variables found to retain for service %q", name.Service)
-		}
-		if err != nil {
-			return false, translateK8sError(err)
-		}
-		existingData = existing.Data
-	}
-
-	for _, item := range envVars {
+	for _, item := range variables {
 		switch src := item.GetValueSource().(type) {
 		case *cloudrunv1.EnvVar_SecretValue:
 			desired[item.GetName()] = []byte(src.SecretValue)
 		case *cloudrunv1.EnvVar_RetainSecret:
-			raw, ok := existingData[item.GetName()]
-			if !ok {
-				return false, biz.InvalidSpecf("secret environment variable %q does not exist to retain", item.GetName())
+			if current == nil || len(current.Data[item.GetName()]) == 0 {
+				return "", biz.InvalidSpecf("secret environment variable %q does not exist to retain", item.GetName())
 			}
-			desired[item.GetName()] = slices.Clone(raw)
+			desired[item.GetName()] = current.Data[item.GetName()]
 		}
 	}
-
-	if len(desired) == 0 {
-		return true, nil
-	}
-
-	if err := upsertSecret(ctx, coreClient, ns, secName, corev1.SecretTypeOpaque, name, desired); err != nil {
-		return false, err
-	}
-	return false, nil
+	return change.snapshot(ctx, current, corev1.SecretTypeOpaque, desired)
 }
 
-func upsertRegistrySecret(
-	ctx context.Context,
-	coreClient kubernetes.Interface,
-	ns string,
-	name cloudrunv1.ServiceName,
-	auth *cloudrunv1.RegistryAuth,
-) error {
+func (change *credentialChange) registry(ctx context.Context, previous string, auth *cloudrunv1.RegistryAuth) (string, error) {
+	current, err := change.current(ctx, previous, corev1.SecretTypeDockerConfigJson)
+	if err != nil {
+		return "", err
+	}
+	if auth == nil {
+		return change.snapshot(ctx, current, corev1.SecretTypeDockerConfigJson, nil)
+	}
 	token := base64.StdEncoding.EncodeToString([]byte(auth.GetUsername() + ":" + auth.GetPassword()))
 	payload, err := json.Marshal(dockerConfigJSON{
 		Auths: map[string]dockerConfigEntry{
@@ -127,70 +153,174 @@ func upsertRegistrySecret(
 		},
 	})
 	if err != nil {
-		return fmt.Errorf("marshal dockerconfigjson: %w", err)
+		return "", fmt.Errorf("marshal dockerconfigjson: %w", err)
 	}
-	return upsertSecret(
-		ctx,
-		coreClient,
-		ns,
-		registrySecretName(name.Service),
-		corev1.SecretTypeDockerConfigJson,
-		name,
-		map[string][]byte{corev1.DockerConfigJsonKey: payload},
-	)
+	return change.snapshot(ctx, current, corev1.SecretTypeDockerConfigJson, map[string][]byte{corev1.DockerConfigJsonKey: payload})
 }
 
-func upsertSecret(
-	ctx context.Context,
-	coreClient kubernetes.Interface,
-	ns, secName string,
-	secType corev1.SecretType,
-	svcName cloudrunv1.ServiceName,
-	data map[string][]byte,
-) error {
-	secrets := coreClient.CoreV1().Secrets(ns)
-	existing, err := secrets.Get(ctx, secName, metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		sec := &corev1.Secret{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:        secName,
-				Namespace:   ns,
-				Labels:      managedObjectLabels(svcName.Project, svcName.Service),
-				Annotations: managedObjectAnnotations(svcName.Project),
-			},
-			Type: secType,
-			Data: data,
+func credentialOwner(obj kmeta.OwnerRefable) metav1.OwnerReference {
+	ref := kmeta.NewControllerRef(obj)
+	ref.Controller = nil
+	ref.BlockOwnerDeletion = nil
+	return *ref
+}
+
+func (change *credentialChange) snapshot(ctx context.Context, current *corev1.Secret, kind corev1.SecretType, desired map[string][]byte) (string, error) {
+	if current != nil {
+		if maps.EqualFunc(current.Data, desired, bytes.Equal) {
+			return current.Name, nil
 		}
-		_, createErr := secrets.Create(ctx, sec, metav1.CreateOptions{})
-		return translateK8sError(createErr)
+		change.retired = append(change.retired, current)
 	}
+	if len(desired) == 0 {
+		return "", nil
+	}
+	secret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:        change.name.Service + "-" + uuid.NewString(),
+			Labels:      managedObjectLabels(change.name.Project, change.name.Service),
+			Annotations: managedObjectAnnotations(change.name.Project),
+		},
+		Immutable: ptr.To(true),
+		Type:      kind,
+		Data:      desired,
+	}
+	secret.Annotations[annotationServiceUID] = change.uid
+	if change.service != nil {
+		secret.OwnerReferences = []metav1.OwnerReference{credentialOwner(change.service)}
+	}
+	created, err := change.secrets.Create(ctx, secret, metav1.CreateOptions{})
+	if err != nil {
+		if k8sWriteRejected(err) {
+			return "", k8sErrorKind(err)
+		}
+		verify, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+		defer cancel()
+		stored, readErr := change.current(verify, secret.Name, kind)
+		if readErr != nil || stored == nil || !maps.EqualFunc(stored.Data, desired, bytes.Equal) {
+			return "", k8sErrorKind(err)
+		}
+		created = stored
+	}
+	change.created = append(change.created, created)
+	return created.Name, nil
+}
+
+func k8sWriteRejected(err error) bool {
+	var status apierrors.APIStatus
+	if !errors.As(err, &status) {
+		return false
+	}
+	code := status.Status().Code
+	return code >= 400 && code < 500 && code != http.StatusRequestTimeout
+}
+
+func (change *credentialChange) prepareRetirement(ctx context.Context, revisions servingclient.RevisionInterface) error {
+	if len(change.retired) == 0 {
+		return nil
+	}
+	if change.service.Status.ObservedGeneration != change.service.Generation {
+		return biz.ErrConflict
+	}
+	items, err := revisions.List(ctx, metav1.ListOptions{LabelSelector: serving.ServiceUIDLabelKey + "=" + string(change.service.UID)})
 	if err != nil {
 		return translateK8sError(err)
 	}
-
-	updated := existing.DeepCopy()
-	if updated.Labels == nil {
-		updated.Labels = make(map[string]string, 3)
+	for _, secret := range change.retired {
+		secret.OwnerReferences = nil
+		for index := range items.Items {
+			revision := &items.Items[index]
+			refs := revisionCredentials(&revision.Spec)
+			if refs.env == secret.Name || refs.registry == secret.Name {
+				secret.OwnerReferences = append(secret.OwnerReferences, credentialOwner(revision))
+			}
+		}
+		if len(secret.OwnerReferences) == 0 {
+			return biz.ErrConflict
+		}
 	}
-	for k, v := range managedObjectLabels(svcName.Project, svcName.Service) {
-		updated.Labels[k] = v
-	}
-	if updated.Annotations == nil {
-		updated.Annotations = make(map[string]string, 1)
-	}
-	for k, v := range managedObjectAnnotations(svcName.Project) {
-		updated.Annotations[k] = v
-	}
-	updated.Type = secType
-	updated.Data = data
-	_, updateErr := secrets.Update(ctx, updated, metav1.UpdateOptions{})
-	return translateK8sError(updateErr)
+	return nil
 }
 
-func deleteSecretIfExists(ctx context.Context, coreClient kubernetes.Interface, ns, secName string) error {
-	err := coreClient.CoreV1().Secrets(ns).Delete(ctx, secName, metav1.DeleteOptions{})
-	if apierrors.IsNotFound(err) {
-		return nil
+func (change *credentialChange) updateOwners(ctx context.Context, secret *corev1.Secret) error {
+	if _, err := change.secrets.Update(ctx, secret, metav1.UpdateOptions{}); !apierrors.IsConflict(err) {
+		return err
 	}
-	return translateK8sError(err)
+	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
+		latest, err := change.secrets.Get(ctx, secret.Name, metav1.GetOptions{})
+		if err != nil {
+			return err
+		}
+		if latest.UID != secret.UID {
+			return biz.ErrConflict
+		}
+		latest.OwnerReferences = secret.OwnerReferences
+		_, err = change.secrets.Update(ctx, latest, metav1.UpdateOptions{})
+		return err
+	})
+}
+
+func (r *serviceRepo) writeService(ctx context.Context, services servingclient.ServiceInterface, desired *servingv1.Service, change *credentialChange) (*servingv1.Service, error) {
+	if err := ctx.Err(); err != nil {
+		r.discardCredentials(ctx, change)
+		return nil, err
+	}
+	var saved *servingv1.Service
+	var err error
+	if change.service == nil {
+		saved, err = services.Create(ctx, desired, metav1.CreateOptions{})
+	} else {
+		saved, err = services.Update(ctx, desired, metav1.UpdateOptions{})
+	}
+	if len(change.created) == 0 && len(change.retired) == 0 {
+		return saved, translateK8sError(err)
+	}
+
+	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	if err != nil {
+		if k8sWriteRejected(err) {
+			r.discardCredentials(ctx, change)
+			return nil, translateK8sError(err)
+		}
+		stored, readErr := services.Get(finish, desired.Name, metav1.GetOptions{})
+		if readErr != nil || stored.Annotations[annotationServiceUID] != change.uid ||
+			(change.service != nil && stored.UID != change.service.UID) ||
+			revisionCredentials(&stored.Spec.Template.Spec) != revisionCredentials(&desired.Spec.Template.Spec) {
+			return nil, translateK8sError(err)
+		}
+		saved = stored
+	}
+
+	if change.service == nil {
+		for _, secret := range change.created {
+			secret.OwnerReferences = []metav1.OwnerReference{credentialOwner(saved)}
+			if bindErr := change.updateOwners(finish, secret); bindErr != nil {
+				if deleteErr := services.Delete(finish, saved.Name, *metav1.NewPreconditionDeleteOptions(string(saved.UID))); deleteErr == nil || apierrors.IsNotFound(deleteErr) {
+					r.discardCredentials(ctx, change)
+				}
+				return nil, k8sErrorKind(bindErr)
+			}
+		}
+	} else {
+		for _, secret := range change.retired {
+			if bindErr := change.updateOwners(finish, secret); bindErr != nil {
+				r.data.log.WarnContext(finish, "CloudRun credential retained by service after revision handoff failure",
+					"service", change.name.MustFormat(), "secret", secret.Name, "reason", apierrors.ReasonForError(bindErr))
+			}
+		}
+	}
+	return saved, nil
+}
+
+func (r *serviceRepo) discardCredentials(ctx context.Context, change *credentialChange) {
+	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
+	defer cancel()
+	for _, secret := range change.created {
+		opts := *metav1.NewPreconditionDeleteOptions(string(secret.UID))
+		if err := change.secrets.Delete(cleanup, secret.Name, opts); err != nil && !apierrors.IsNotFound(err) {
+			r.data.log.WarnContext(cleanup, "cannot discard unused CloudRun credential",
+				"service", change.name.MustFormat(), "secret", secret.Name, "reason", apierrors.ReasonForError(err))
+		}
+	}
 }

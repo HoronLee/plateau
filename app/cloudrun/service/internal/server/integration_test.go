@@ -54,6 +54,7 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
+	"k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
 	"knative.dev/pkg/apis"
 	duckv1 "knative.dev/pkg/apis/duck/v1"
@@ -191,17 +192,44 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 			})
 
 		case strings.Contains(p, "/secrets"):
-			if r.Method == http.MethodGet {
+			if r.Method != http.MethodPost && r.Method != http.MethodPut {
 				w.WriteHeader(http.StatusNotFound)
 				_ = json.NewEncoder(w).Encode(&metav1.Status{Status: metav1.StatusFailure, Code: 404, Reason: metav1.StatusReasonNotFound})
 				return
 			}
-			_ = json.NewEncoder(w).Encode(&corev1.Secret{})
+			raw, err := io.ReadAll(r.Body)
+			if err != nil {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			var secret corev1.Secret
+			if _, _, err := scheme.Codecs.UniversalDeserializer().Decode(raw, nil, &secret); err != nil || secret.Name == "" {
+				w.WriteHeader(http.StatusBadRequest)
+				return
+			}
+			if r.Method == http.MethodPost {
+				secret.UID = types.UID(uuid.NewString())
+				secret.ResourceVersion = "1"
+				w.WriteHeader(http.StatusCreated)
+			} else {
+				if !strings.HasSuffix(p, "/"+secret.Name) || len(secret.OwnerReferences) != 1 {
+					w.WriteHeader(http.StatusBadRequest)
+					return
+				}
+				owner := secret.OwnerReferences[0]
+				if svc, ok := b.services[owner.Name]; !ok || owner.UID != svc.UID {
+					w.WriteHeader(http.StatusConflict)
+					return
+				}
+				secret.ResourceVersion = "2"
+			}
+			_ = json.NewEncoder(w).Encode(&secret)
 
 		case strings.Contains(p, "/apis/serving.knative.dev/v1/namespaces/") && strings.Contains(p, "/services"):
 			if r.Method == http.MethodPost {
 				var svc servingv1.Service
 				_ = json.NewDecoder(r.Body).Decode(&svc)
+				svc.UID = types.UID(uuid.NewString())
 				svc.Generation = 1
 				svc.ResourceVersion = "1"
 				u, _ := apis.ParseURL("https://demo.run.plateau.localhost")
@@ -386,7 +414,7 @@ users:
 
 	locHandler, err := data.NewLocationHandler(pool, nil)
 	require.NoError(t, err)
-	d, err := data.NewData(entClient, pool, nil)
+	d, err := data.NewData(entClient, pool, nil, logger)
 	require.NoError(t, err)
 	svcRepo, err := data.NewServiceRepo(d)
 	require.NoError(t, err)
@@ -511,6 +539,7 @@ func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
 	createdJSON, _ := io.ReadAll(saCreateRes.Body)
 	_ = saCreateRes.Body.Close()
 	require.Equal(t, http.StatusOK, saCreateRes.StatusCode)
+	require.NotContains(t, string(createdJSON), `"secretValue"`)
 	require.NotContains(t, string(createdJSON), "top-secret-db-pass")
 	require.Contains(t, string(createdJSON), `"hasSecret":true`)
 

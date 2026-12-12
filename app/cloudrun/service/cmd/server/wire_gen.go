@@ -99,7 +99,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	dataData, err := data.NewData(entClient, pool, cloudrun)
+	dataData, err := data.NewData(entClient, pool, cloudrun, logger)
 	if err != nil {
 		cleanup4()
 		cleanup3()

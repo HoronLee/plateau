@@ -32,6 +32,7 @@ func buildKnativeService(
 	name cloudrunv1.ServiceName,
 	catalogUID string,
 	spec *cloudrunv1.Service,
+	refs credentialRefs,
 ) (*servingv1.Service, error) {
 	labels := managedObjectLabels(name.Project, name.Service)
 	applyIngressVisibilityLabel(labels, spec.GetIngress())
@@ -39,7 +40,7 @@ func buildKnativeService(
 	annotations := managedObjectAnnotations(name.Project)
 	annotations[annotationServiceUID] = catalogUID
 
-	tmplSpec, err := buildKnativeRevisionTemplate(name, spec.GetTemplate(), spec.GetRegistryAuth() != nil)
+	tmplSpec, err := buildKnativeRevisionTemplate(name, spec.GetTemplate(), refs)
 	if err != nil {
 		return nil, err
 	}
@@ -73,7 +74,7 @@ func applyIngressVisibilityLabel(labels map[string]string, ingress cloudrunv1.In
 func buildKnativeRevisionTemplate(
 	name cloudrunv1.ServiceName,
 	tmpl *cloudrunv1.RevisionTemplate,
-	hasRegistrySecret bool,
+	refs credentialRefs,
 ) (servingv1.RevisionTemplateSpec, error) {
 	c := tmpl.GetContainer()
 	cpuQty, err := resource.ParseQuantity(c.GetCpu())
@@ -91,7 +92,6 @@ func buildKnativeRevisionTemplate(
 	}
 
 	envList := make([]corev1.EnvVar, 0, len(c.GetEnv()))
-	secName := envSecretName(name.Service)
 	for _, item := range c.GetEnv() {
 		switch src := item.GetValueSource().(type) {
 		case *cloudrunv1.EnvVar_SecretValue, *cloudrunv1.EnvVar_RetainSecret:
@@ -99,7 +99,7 @@ func buildKnativeRevisionTemplate(
 				Name: item.GetName(),
 				ValueFrom: &corev1.EnvVarSource{
 					SecretKeyRef: &corev1.SecretKeySelector{
-						LocalObjectReference: corev1.LocalObjectReference{Name: secName},
+						LocalObjectReference: corev1.LocalObjectReference{Name: refs.env},
 						Key:                  item.GetName(),
 					},
 				},
@@ -139,11 +139,6 @@ func buildKnativeRevisionTemplate(
 		LivenessProbe: buildK8sProbe(c.GetLivenessProbe()),
 	}
 
-	var pullSecrets []corev1.LocalObjectReference
-	if hasRegistrySecret {
-		pullSecrets = []corev1.LocalObjectReference{{Name: registrySecretName(name.Service)}}
-	}
-
 	concurrency := int64(tmpl.GetMaxInstanceRequestConcurrency())
 	timeoutSec := int64(tmpl.GetTimeoutSeconds())
 	automountSAToken := false
@@ -162,7 +157,7 @@ func buildKnativeRevisionTemplate(
 			TimeoutSeconds:       &timeoutSec,
 			PodSpec: corev1.PodSpec{
 				AutomountServiceAccountToken: &automountSAToken,
-				ImagePullSecrets:             pullSecrets,
+				ImagePullSecrets:             refs.pullSecrets(),
 				Containers:                   []corev1.Container{container},
 			},
 		},
@@ -246,7 +241,7 @@ func projectKnativeService(
 		ingress = cloudrunv1.IngressTraffic_INGRESS_TRAFFIC_INTERNAL_ONLY
 	}
 	out.Ingress = &ingress
-	out.HasRegistryAuth = hasPullSecret(knSvc.Spec.Template.Spec.ImagePullSecrets, registrySecretName(name.Service))
+	out.HasRegistryAuth = len(knSvc.Spec.Template.Spec.ImagePullSecrets) > 0
 	out.RegistryAuth = nil
 	out.Template = projectRevisionTemplate(&knSvc.Spec.Template, cfg)
 	out.Traffic = projectDesiredTraffic(name, knSvc.Spec.Traffic)
@@ -289,12 +284,6 @@ func projectCatalogConditionService(
 		},
 	}
 	return out
-}
-
-func hasPullSecret(refs []corev1.LocalObjectReference, want string) bool {
-	return slices.ContainsFunc(refs, func(ref corev1.LocalObjectReference) bool {
-		return ref.Name == want
-	})
 }
 
 func projectRevisionTemplate(tmpl *servingv1.RevisionTemplateSpec, cfg *conf.Cloudrun) *cloudrunv1.RevisionTemplate {
@@ -555,28 +544,34 @@ func translateK8sError(err error) error {
 	if err == nil {
 		return nil
 	}
+	kind := k8sErrorKind(err)
+	if kind == biz.ErrInvalidSpec {
+		return biz.InvalidSpecf("%s", err.Error())
+	}
+	return errors.Join(kind, err)
+}
+
+func k8sErrorKind(err error) error {
 	if errors.Is(err, k8s.ErrNamespaceConflict) {
-		return errors.Join(biz.ErrConflict, err)
+		return biz.ErrConflict
 	}
 	if errors.Is(err, k8s.ErrLocationNotFound) {
-		return errors.Join(biz.ErrClusterUnavailable, err)
+		return biz.ErrClusterUnavailable
 	}
 	switch {
 	case apierrors.IsNotFound(err):
-		return errors.Join(biz.ErrNotFound, err)
+		return biz.ErrNotFound
 	case apierrors.IsAlreadyExists(err), apierrors.IsConflict(err):
-		return errors.Join(biz.ErrConflict, err)
+		return biz.ErrConflict
 	case apierrors.IsInvalid(err), apierrors.IsBadRequest(err):
-		return biz.InvalidSpecf("%s", err.Error())
+		return biz.ErrInvalidSpec
 	case apierrors.IsTooManyRequests(err):
-		return errors.Join(biz.ErrQuotaExceeded, err)
+		return biz.ErrQuotaExceeded
 	case apierrors.IsForbidden(err):
 		lower := strings.ToLower(err.Error())
 		if strings.Contains(lower, "exceeded quota") || strings.Contains(lower, "limitrange") || strings.Contains(lower, "quota") {
-			return errors.Join(biz.ErrQuotaExceeded, err)
+			return biz.ErrQuotaExceeded
 		}
-		return errors.Join(biz.ErrClusterUnavailable, err)
-	default:
-		return errors.Join(biz.ErrClusterUnavailable, err)
 	}
+	return biz.ErrClusterUnavailable
 }

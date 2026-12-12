@@ -30,20 +30,19 @@ var (
 
 // ServiceUpdatePlan carries normalized update intentions resolved from PreparedUpdate.
 type ServiceUpdatePlan struct {
-	CatalogUpdated    bool
-	DisplayName       string
-	Description       *string
-	IngressUpdated    bool
-	Ingress           cloudrunv1.IngressTraffic
-	RegistryUpdated   bool
-	ClearRegistryAuth bool
-	RegistryAuth      *cloudrunv1.RegistryAuth
-	TemplateUpdated   bool
-	EnvUpdated        bool
-	Template          *cloudrunv1.RevisionTemplate
-	TrafficUpdated    bool
-	Traffic           []*cloudrunv1.TrafficTarget
-	NewEtag           string
+	CatalogUpdated  bool
+	DisplayName     string
+	Description     *string
+	IngressUpdated  bool
+	Ingress         cloudrunv1.IngressTraffic
+	RegistryUpdated bool
+	RegistryAuth    *cloudrunv1.RegistryAuth
+	TemplateUpdated bool
+	EnvUpdated      bool
+	Template        *cloudrunv1.RevisionTemplate
+	TrafficUpdated  bool
+	Traffic         []*cloudrunv1.TrafficTarget
+	NewEtag         string
 }
 
 // NormalizeConfig clones cfg (or allocates a default instance when nil), applies Servora defaults
@@ -206,9 +205,7 @@ func buildAndValidateUpdatePlan(
 	if hasMaskPrefix(paths, "registry_auth.") {
 		plan.RegistryUpdated = true
 		ra := req.GetRegistryAuth()
-		if ra == nil || (ra.Server == nil && ra.Username == nil && ra.Password == nil) {
-			plan.ClearRegistryAuth = true
-		} else {
+		if ra != nil && (ra.Server != nil || ra.Username != nil || ra.Password != nil) {
 			normAuth, err := normalizeRegistryAuth(ra)
 			if err != nil {
 				return ServiceUpdatePlan{}, err

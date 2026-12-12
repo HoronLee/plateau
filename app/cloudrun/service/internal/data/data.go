@@ -48,10 +48,11 @@ type Data struct {
 	pool    *k8s.Pool
 	serving *k8s.ClientCache[servingclientset.Interface]
 	cfg     *conf.Cloudrun
+	log     *slog.Logger
 }
 
 // NewData validates and bundles shared data-layer dependencies.
-func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun) (*Data, error) {
+func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun, logger *slog.Logger) (*Data, error) {
 	if client == nil {
 		return nil, fmt.Errorf("cloudrun data: ent client is nil")
 	}
@@ -73,6 +74,7 @@ func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun) (*Data
 		pool:    pool,
 		serving: servingCache,
 		cfg:     normCfg,
+		log:     logger.With("scope", "cloudrun/data"),
 	}, nil
 }
 

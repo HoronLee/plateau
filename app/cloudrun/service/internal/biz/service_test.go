@@ -24,7 +24,6 @@ type fakeServiceRepo struct {
 	catalog                map[string]*cloudrunv1.Service
 	runtime                map[string]*cloudrunv1.Service
 	deployErr              error
-	cleanupRuntimeErr      error
 	deleteRuntimeErr       error
 	getRuntimeErr          error
 	updateCatalogFailTimes int
@@ -169,7 +168,7 @@ func (f *fakeServiceRepo) UpdateRuntime(_ context.Context, name cloudrunv1.Servi
 		rt.Ingress = &plan.Ingress
 	}
 	if plan.RegistryUpdated {
-		rt.HasRegistryAuth = !plan.ClearRegistryAuth && plan.RegistryAuth != nil
+		rt.HasRegistryAuth = plan.RegistryAuth != nil
 	}
 	if plan.TemplateUpdated {
 		rt.Template = proto.CloneOf(plan.Template)
@@ -181,23 +180,16 @@ func (f *fakeServiceRepo) UpdateRuntime(_ context.Context, name cloudrunv1.Servi
 	return proto.CloneOf(rt), nil
 }
 
-func (f *fakeServiceRepo) DeleteRuntime(_ context.Context, name cloudrunv1.ServiceName) error {
+func (f *fakeServiceRepo) DeleteRuntime(_ context.Context, name cloudrunv1.ServiceName, uid string) error {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	if f.deleteRuntimeErr != nil {
 		return f.deleteRuntimeErr
 	}
-	delete(f.runtime, name.MustFormat())
-	return nil
-}
-
-func (f *fakeServiceRepo) CleanupRuntime(_ context.Context, name cloudrunv1.ServiceName) error {
-	f.mu.Lock()
-	defer f.mu.Unlock()
-	f.cleanedUp = append(f.cleanedUp, name.MustFormat())
-	if f.cleanupRuntimeErr != nil {
-		return f.cleanupRuntimeErr
+	if runtime := f.runtime[name.MustFormat()]; runtime != nil && runtime.GetUid() != uid {
+		return biz.ErrConflict
 	}
+	f.cleanedUp = append(f.cleanedUp, name.MustFormat())
 	delete(f.runtime, name.MustFormat())
 	return nil
 }
@@ -326,10 +318,9 @@ func TestServiceUsecaseDefaultsValidationRollbackAndHardDelete(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "recovered after transient catalog glitch", recoveredUpd.GetDescription())
 
-	// 8. If CleanupRuntime itself fails during CreateService rollback, PG catalog row is retained to prevent untracked K8s orphans.
 	orphanGuardName := cloudrunv1.NewServiceName("proj-1", "local", "orphan-guard")
 	repo.deployErr = biz.ErrQuotaExceeded
-	repo.cleanupRuntimeErr = biz.ErrClusterUnavailable
+	repo.deleteRuntimeErr = biz.ErrClusterUnavailable
 	_, err = uc.CreateService(ctx, orphanGuardName, prepared)
 	require.ErrorIs(t, err, biz.ErrQuotaExceeded)
 	_, err = repo.GetCatalog(ctx, orphanGuardName)

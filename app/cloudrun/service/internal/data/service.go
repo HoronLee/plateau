@@ -17,7 +17,6 @@ import (
 	entcrud "github.com/Servora-Kit/servora/infra/entgo/crud"
 	"go.einride.tech/aip/resourcename"
 	"golang.org/x/sync/errgroup"
-	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
@@ -255,23 +254,26 @@ func (r *serviceRepo) DeployRuntime(
 		return nil, translateK8sError(err)
 	}
 
-	desired, err := buildKnativeService(ns, name, catalog.GetUid(), spec)
+	change := credentialChange{secrets: coreClient.CoreV1().Secrets(ns), name: name, uid: catalog.GetUid()}
+	var refs credentialRefs
+	refs.env, err = change.environment(ctx, "", spec.GetTemplate().GetContainer().GetEnv())
 	if err != nil {
 		return nil, err
 	}
-
-	if _, err := syncEnvSecret(ctx, coreClient, ns, name, spec.GetTemplate().GetContainer().GetEnv()); err != nil {
+	refs.registry, err = change.registry(ctx, "", spec.GetRegistryAuth())
+	if err != nil {
+		r.discardCredentials(ctx, &change)
 		return nil, err
 	}
-	if spec.GetRegistryAuth() != nil {
-		if err := upsertRegistrySecret(ctx, coreClient, ns, name, spec.GetRegistryAuth()); err != nil {
-			return nil, err
-		}
+	desired, err := buildKnativeService(ns, name, catalog.GetUid(), spec, refs)
+	if err != nil {
+		r.discardCredentials(ctx, &change)
+		return nil, err
 	}
 
-	created, err := servingClient.ServingV1().Services(ns).Create(ctx, desired, metav1.CreateOptions{})
+	created, err := r.writeService(ctx, servingClient.ServingV1().Services(ns), desired, &change)
 	if err != nil {
-		return nil, translateK8sError(err)
+		return nil, err
 	}
 	return projectKnativeService(name, catalog, created, r.data.cfg), nil
 }
@@ -299,7 +301,7 @@ func (r *serviceRepo) GetRuntime(
 func (r *serviceRepo) UpdateRuntime(
 	ctx context.Context,
 	name cloudrunv1.ServiceName,
-	catalog *cloudrunv1.Service,
+	current *cloudrunv1.Service,
 	plan biz.ServiceUpdatePlan,
 ) (*cloudrunv1.Service, error) {
 	ns, err := k8s.WorkloadNamespaceName(name.Project)
@@ -310,9 +312,13 @@ func (r *serviceRepo) UpdateRuntime(
 	if err != nil {
 		return nil, translateK8sError(err)
 	}
-	existing, err := servingClient.ServingV1().Services(ns).Get(ctx, name.Service, metav1.GetOptions{})
+	services := servingClient.ServingV1().Services(ns)
+	existing, err := services.Get(ctx, name.Service, metav1.GetOptions{})
 	if err != nil {
 		return nil, translateK8sError(err)
+	}
+	if existing.Annotations[annotationServiceUID] != current.GetUid() || existing.Generation != current.GetGeneration() {
+		return nil, biz.ErrConflict
 	}
 
 	patched := existing.DeepCopy()
@@ -323,76 +329,69 @@ func (r *serviceRepo) UpdateRuntime(
 		applyIngressVisibilityLabel(patched.Labels, plan.Ingress)
 	}
 
-	hasRegistry := hasPullSecret(patched.Spec.Template.Spec.ImagePullSecrets, registrySecretName(name.Service))
-	if plan.RegistryUpdated {
-		if plan.ClearRegistryAuth {
-			hasRegistry = false
-		} else {
-			if err := upsertRegistrySecret(ctx, coreClient, ns, name, plan.RegistryAuth); err != nil {
-				return nil, err
-			}
-			hasRegistry = true
+	change := credentialChange{secrets: coreClient.CoreV1().Secrets(ns), name: name, uid: current.GetUid(), service: existing}
+	refs := revisionCredentials(&existing.Spec.Template.Spec)
+	if plan.EnvUpdated {
+		refs.env, err = change.environment(ctx, refs.env, plan.Template.GetContainer().GetEnv())
+		if err != nil {
+			return nil, err
 		}
 	}
-
-	deleteObsoleteEnvSecret := false
+	if plan.RegistryUpdated {
+		refs.registry, err = change.registry(ctx, refs.registry, plan.RegistryAuth)
+		if err != nil {
+			r.discardCredentials(ctx, &change)
+			return nil, err
+		}
+	}
 	if plan.TemplateUpdated {
-		if plan.EnvUpdated {
-			deleteObsoleteEnvSecret, err = syncEnvSecret(ctx, coreClient, ns, name, plan.Template.GetContainer().GetEnv())
-			if err != nil {
-				return nil, err
-			}
+		patched.Spec.Template, err = buildKnativeRevisionTemplate(name, plan.Template, refs)
+		if err != nil {
+			r.discardCredentials(ctx, &change)
+			return nil, err
 		}
-		tmplSpec, tmplErr := buildKnativeRevisionTemplate(name, plan.Template, hasRegistry)
-		if tmplErr != nil {
-			return nil, tmplErr
-		}
-		patched.Spec.Template = tmplSpec
 	} else if plan.RegistryUpdated {
-		if hasRegistry {
-			patched.Spec.Template.Spec.ImagePullSecrets = []corev1.LocalObjectReference{{Name: registrySecretName(name.Service)}}
-		} else {
-			patched.Spec.Template.Spec.ImagePullSecrets = nil
-		}
+		patched.Spec.Template.Spec.ImagePullSecrets = refs.pullSecrets()
 	}
 
 	if plan.TrafficUpdated {
 		patched.Spec.Traffic = buildKnativeTraffic(plan.Traffic)
 	}
 
-	saved, err := servingClient.ServingV1().Services(ns).Update(ctx, patched, metav1.UpdateOptions{})
+	if err := change.prepareRetirement(ctx, servingClient.ServingV1().Revisions(ns)); err != nil {
+		r.discardCredentials(ctx, &change)
+		return nil, err
+	}
+	saved, err := r.writeService(ctx, services, patched, &change)
 	if err != nil {
-		return nil, translateK8sError(err)
+		return nil, err
 	}
-
-	if deleteObsoleteEnvSecret {
-		_ = deleteSecretIfExists(ctx, coreClient, ns, envSecretName(name.Service))
-	}
-	if plan.RegistryUpdated && plan.ClearRegistryAuth {
-		_ = deleteSecretIfExists(ctx, coreClient, ns, registrySecretName(name.Service))
-	}
-
-	return projectKnativeService(name, catalog, saved, r.data.cfg), nil
+	return projectKnativeService(name, current, saved, r.data.cfg), nil
 }
 
-func (r *serviceRepo) DeleteRuntime(ctx context.Context, name cloudrunv1.ServiceName) error {
+func (r *serviceRepo) DeleteRuntime(ctx context.Context, name cloudrunv1.ServiceName, uid string) error {
 	ns, err := k8s.WorkloadNamespaceName(name.Project)
 	if err != nil {
 		return biz.InvalidSpecf("%v", err)
 	}
-	coreClient, servingClient, err := r.data.clientsFor(name.Location)
+	_, servingClient, err := r.data.clientsFor(name.Location)
 	if err != nil {
 		return translateK8sError(err)
 	}
-	if delErr := servingClient.ServingV1().Services(ns).Delete(ctx, name.Service, metav1.DeleteOptions{}); delErr != nil && !apierrors.IsNotFound(delErr) {
-		return translateK8sError(delErr)
+	services := servingClient.ServingV1().Services(ns)
+	existing, err := services.Get(ctx, name.Service, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil
 	}
-	if err := deleteSecretIfExists(ctx, coreClient, ns, envSecretName(name.Service)); err != nil {
-		return err
+	if err != nil {
+		return translateK8sError(err)
 	}
-	return deleteSecretIfExists(ctx, coreClient, ns, registrySecretName(name.Service))
-}
-
-func (r *serviceRepo) CleanupRuntime(ctx context.Context, name cloudrunv1.ServiceName) error {
-	return r.DeleteRuntime(ctx, name)
+	if existing.Annotations[annotationServiceUID] != uid {
+		return nil
+	}
+	err = services.Delete(ctx, name.Service, *metav1.NewPreconditionDeleteOptions(string(existing.UID)))
+	if apierrors.IsNotFound(err) {
+		return nil
+	}
+	return translateK8sError(err)
 }

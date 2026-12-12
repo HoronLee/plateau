@@ -21,9 +21,8 @@ type ServiceRepo interface {
 	ListServices(ctx context.Context, locName locationv1.LocationName, query corecrud.ListQuery) (corecrud.ListResult[*cloudrunv1.Service], error)
 	DeployRuntime(ctx context.Context, name cloudrunv1.ServiceName, catalog, spec *cloudrunv1.Service) (*cloudrunv1.Service, error)
 	GetRuntime(ctx context.Context, name cloudrunv1.ServiceName, catalog *cloudrunv1.Service) (*cloudrunv1.Service, error)
-	UpdateRuntime(ctx context.Context, name cloudrunv1.ServiceName, catalog *cloudrunv1.Service, plan ServiceUpdatePlan) (*cloudrunv1.Service, error)
-	DeleteRuntime(ctx context.Context, name cloudrunv1.ServiceName) error
-	CleanupRuntime(ctx context.Context, name cloudrunv1.ServiceName) error
+	UpdateRuntime(ctx context.Context, name cloudrunv1.ServiceName, current *cloudrunv1.Service, plan ServiceUpdatePlan) (*cloudrunv1.Service, error)
+	DeleteRuntime(ctx context.Context, name cloudrunv1.ServiceName, uid string) error
 	ListServiceEvents(ctx context.Context, name cloudrunv1.ServiceName) ([]*cloudrunv1.ServiceEvent, error)
 }
 
@@ -82,7 +81,7 @@ func (uc *ServiceUsecase) CreateService(
 	if err != nil {
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackCleanupTimeout)
 		defer cancel()
-		if cleanupErr := uc.repo.CleanupRuntime(cleanupCtx, name); cleanupErr == nil {
+		if cleanupErr := uc.repo.DeleteRuntime(cleanupCtx, name, catalog.GetUid()); cleanupErr == nil {
 			_ = uc.repo.DeleteCatalog(cleanupCtx, catalog.GetUid())
 		}
 		return nil, err
@@ -138,7 +137,7 @@ func (uc *ServiceUsecase) UpdateService(
 	var updatedRuntime *cloudrunv1.Service
 	catalogCtx := ctx
 	if runtimeChanged {
-		updatedRuntime, err = uc.repo.UpdateRuntime(ctx, name, catalog, plan)
+		updatedRuntime, err = uc.repo.UpdateRuntime(ctx, name, current, plan)
 		if err != nil {
 			return nil, err
 		}
@@ -180,7 +179,7 @@ func (uc *ServiceUsecase) DeleteService(
 	if etag != "" && catalog.GetEtag() != etag {
 		return ErrEtagMismatch
 	}
-	if err := uc.repo.DeleteRuntime(ctx, name); err != nil {
+	if err := uc.repo.DeleteRuntime(ctx, name, catalog.GetUid()); err != nil {
 		return err
 	}
 	if err := uc.repo.DeleteCatalog(ctx, catalog.GetUid()); err != nil && !errors.Is(err, ErrNotFound) {
