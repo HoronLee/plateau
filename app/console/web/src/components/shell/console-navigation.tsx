@@ -1,0 +1,253 @@
+import { Link } from "@tanstack/react-router"
+import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react"
+import { useState } from "react"
+
+import { ConsoleBrandMark } from "@/components/brand/console-brand-mark"
+import { Button } from "@/components/ui/button"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu"
+import {
+  Sheet,
+  SheetClose,
+  SheetContent,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { cn } from "@/lib/utils"
+import {
+  CONSOLE_MODULE_REGISTRY,
+  getEntryTarget,
+  type ConsoleEntry,
+  type ConsoleModuleGroup,
+  type ConsolePage,
+  type ConsoleScope,
+} from "@/modules/registry"
+
+type ScopeParams = { projectId: string } | { orgId: string }
+
+interface MenuProps {
+  open: boolean
+  onOpenChange: (open: boolean) => void
+}
+
+function navigationClass(active: boolean) {
+  return cn(
+    "relative flex w-full items-center gap-2.5 rounded-md px-2.5 text-sm outline-none transition-colors duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring",
+    active
+      ? "bg-card font-medium text-brand before:absolute before:inset-y-1.5 before:left-0 before:w-0.5 before:rounded-sm before:bg-brand dark:bg-muted"
+      : "text-muted-foreground hover:bg-muted/70 hover:text-foreground"
+  )
+}
+
+export function GlobalNavigation({
+  scope,
+  params,
+  active,
+  ...menu
+}: MenuProps & {
+  scope: ConsoleScope
+  params?: ScopeParams
+  active?: ConsoleEntry
+}) {
+  return (
+    <Sheet {...menu}>
+      <SheetTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" aria-label="打开全局导航菜单">
+          <Menu className="size-4" />
+        </Button>
+      </SheetTrigger>
+      <SheetContent
+        side="left"
+        aria-describedby={undefined}
+        className="max-w-64 gap-0 bg-sidebar p-0 text-sidebar-foreground sm:max-w-64"
+      >
+        <SheetHeader className="border-b border-sidebar-border px-4 py-3">
+          <SheetTitle className="flex items-center">
+            <ConsoleBrandMark />
+            <span className="sr-only">全局导航</span>
+          </SheetTitle>
+        </SheetHeader>
+        <nav aria-label="全局导航" className="space-y-1 overflow-y-auto p-3">
+          {params && CONSOLE_MODULE_REGISTRY[scope].map((entry) => (
+            <SheetClose key={entry.label} asChild>
+              <Link
+                to={getEntryTarget(entry)}
+                params={params}
+                activeOptions={{ exact: true }}
+                aria-current={entry === active ? "location" : undefined}
+                className={cn(navigationClass(entry === active), "h-9")}
+              >
+                <entry.icon className="size-4 shrink-0" aria-hidden="true" />
+                {entry.label}
+              </Link>
+            </SheetClose>
+          ))}
+        </nav>
+      </SheetContent>
+    </Sheet>
+  )
+}
+
+function ModuleItem({
+  item,
+  active,
+  params,
+  mode,
+}: {
+  item: ConsoleModuleGroup["items"][number]
+  active: boolean
+  params: ScopeParams
+  mode: "expanded" | "collapsed" | "mobile"
+}) {
+  const [hintOpen, setHintOpen] = useState(false)
+  const collapsed = mode === "collapsed"
+  const reason = "disabledReason" in item ? item.disabledReason : undefined
+  const label = reason ? `${item.label}，${reason}` : item.label
+  const className = cn(
+    navigationClass(active),
+    mode === "mobile" ? "h-9" : "h-8",
+    collapsed && "justify-center px-0",
+    reason && "cursor-not-allowed text-muted-foreground/70 hover:bg-transparent hover:text-muted-foreground/70"
+  )
+  const content = (
+    <>
+      <item.icon className="size-4 shrink-0" aria-hidden="true" />
+      {!collapsed && <span className="truncate">{item.label}</span>}
+      {!collapsed && reason && (
+        <span className="ml-auto text-[13px] text-muted-foreground">{reason}</span>
+      )}
+    </>
+  )
+  const control = "to" in item ? (
+    <Link
+      to={item.to}
+      params={params}
+      aria-current={active ? "page" : undefined}
+      aria-label={collapsed ? label : undefined}
+      className={className}
+    >
+      {content}
+    </Link>
+  ) : (
+    <button
+      type="button"
+      aria-disabled="true"
+      aria-label={label}
+      className={className}
+      onClick={(event) => {
+        event.preventDefault()
+        if (collapsed) setHintOpen(true)
+      }}
+    >
+      {content}
+    </button>
+  )
+
+  if (mode === "mobile") {
+    return (
+      <DropdownMenuItem asChild disabled={!!reason} className="data-disabled:opacity-100">
+        {control}
+      </DropdownMenuItem>
+    )
+  }
+  if (!collapsed) return control
+  return (
+    <Tooltip open={hintOpen} onOpenChange={setHintOpen}>
+      <TooltipTrigger asChild>{control}</TooltipTrigger>
+      <TooltipContent side="right" sideOffset={6}>{label}</TooltipContent>
+    </Tooltip>
+  )
+}
+
+export function ModuleNavigation({
+  group,
+  page,
+  params,
+  collapsed,
+  onToggle,
+  ...menu
+}: MenuProps & {
+  group: ConsoleModuleGroup
+  page: ConsolePage
+  params: ScopeParams
+  collapsed: boolean
+  onToggle: () => void
+}) {
+  const toggleLabel = collapsed ? "展开侧边栏" : "收起侧边栏"
+  return (
+    <>
+      <aside
+        className={cn(
+          "hidden shrink-0 border-r border-sidebar-border bg-sidebar md:block",
+          collapsed ? "w-14" : "w-56"
+        )}
+      >
+        <div className="sticky top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto">
+          <div className={cn(
+            "flex h-12 items-center border-b border-sidebar-border",
+            collapsed ? "justify-center" : "justify-between pr-2 pl-5"
+          )}>
+            {!collapsed && (
+              <div className="flex min-w-0 items-center gap-2.5 font-medium">
+                <group.icon className="size-4 shrink-0" aria-hidden="true" />
+                <span className="truncate">{group.label}</span>
+              </div>
+            )}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon"
+                  aria-label={toggleLabel}
+                  aria-expanded={!collapsed}
+                  onClick={onToggle}
+                  className="text-muted-foreground aria-expanded:bg-transparent"
+                >
+                  {collapsed ? <PanelLeftOpen /> : <PanelLeftClose />}
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent side="right">{toggleLabel}</TooltipContent>
+            </Tooltip>
+          </div>
+          <nav aria-label={group.label} className="space-y-1 px-2.5 py-3">
+            {group.items.map((item) => (
+              <ModuleItem
+                key={item.label}
+                item={item}
+                active={item === page}
+                params={params}
+                mode={collapsed ? "collapsed" : "expanded"}
+              />
+            ))}
+          </nav>
+        </div>
+      </aside>
+
+      <div className="flex h-11 shrink-0 items-center border-b border-sidebar-border bg-sidebar px-2 md:hidden">
+        <DropdownMenu modal={false} {...menu}>
+          <DropdownMenuTrigger asChild>
+            <Button type="button" variant="ghost" className="gap-2 px-2">
+              <group.icon className="size-4" aria-hidden="true" />
+              {group.label}
+              <ChevronDown className="size-4 text-muted-foreground" />
+            </Button>
+          </DropdownMenuTrigger>
+          <DropdownMenuContent aria-label={group.label} className="w-56 border border-border ring-0 md:hidden">
+            {group.items.map((item) => (
+              <ModuleItem key={item.label} item={item} active={item === page} params={params} mode="mobile" />
+            ))}
+          </DropdownMenuContent>
+        </DropdownMenu>
+        <span className="px-1 text-muted-foreground/60" aria-hidden="true">/</span>
+        <span className="truncate px-2 text-[13px] text-muted-foreground">{page.label}</span>
+      </div>
+    </>
+  )
+}

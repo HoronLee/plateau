@@ -1,6 +1,7 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { RouterProvider } from "@tanstack/react-router"
-import { StrictMode } from "react"
+import { CircleCheck, CircleX, Info, TriangleAlert } from "lucide-react"
+import { StrictMode, type CSSProperties } from "react"
 import { createRoot } from "react-dom/client"
 import { Toaster } from "sonner"
 
@@ -25,8 +26,16 @@ function ThemedToaster() {
       theme={resolvedTheme}
       position="bottom-right"
       richColors={false}
-      toastOptions={{
-        className: "border border-border bg-card text-foreground text-[13px]",
+      style={{
+        "--normal-bg": "var(--popover)",
+        "--normal-text": "var(--popover-foreground)",
+        "--normal-border": "var(--border)",
+      } as CSSProperties}
+      icons={{
+        success: <CircleCheck className="size-4 text-status-success" />,
+        info: <Info className="size-4 text-brand" />,
+        warning: <TriangleAlert className="size-4 text-status-warning" />,
+        error: <CircleX className="size-4 text-status-danger" />,
       }}
     />
   )

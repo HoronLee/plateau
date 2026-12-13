@@ -1,4 +1,4 @@
-import { Link, useLocation, useNavigate } from "@tanstack/react-router"
+import { Link, useMatches, useNavigate } from "@tanstack/react-router"
 import {
   AlertTriangle,
   Building2,
@@ -7,9 +7,6 @@ import {
   ExternalLink,
   FolderKanban,
   LogOut,
-  Menu,
-  PanelLeftClose,
-  PanelLeftOpen,
   Plus,
   Search,
 } from "lucide-react"
@@ -33,6 +30,7 @@ import {
   ThemeModeMenu,
 } from "@/components/brand/console-brand-mark"
 import { CommandPalette } from "@/components/shell/command-palette"
+import { GlobalNavigation, ModuleNavigation } from "@/components/shell/console-navigation"
 import {
   CreateOrganizationDialog,
   CreateProjectDialog,
@@ -46,44 +44,24 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
-import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-} from "@/components/ui/sheet"
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/components/ui/tooltip"
 import { saveRecentContext } from "@/lib/resource-names"
 import { cn } from "@/lib/utils"
 import {
-  getModulesForScope,
-  isConsoleNavActive,
-  type ConsoleScope,
+  matchConsoleNavigation,
+  ORGANIZATION_HOME,
+  PROJECT_HOME,
 } from "@/modules/registry"
 
 const SIDEBAR_COLLAPSED_KEY = "plateau_console_sidebar_collapsed"
 
-function parseActiveIds(pathname: string): {
-  orgId?: string
-  projectId?: string
-} {
-  const orgMatch = /^\/orgs\/([^/]+)/.exec(pathname)
-  if (orgMatch) {
-    return { orgId: decodeURIComponent(orgMatch[1]) }
-  }
-  const projMatch = /^\/projects\/([^/]+)/.exec(pathname)
-  if (projMatch) {
-    return { projectId: decodeURIComponent(projMatch[1]) }
-  }
-  return {}
-}
+type ShellMenu = "global" | "module" | "palette"
 
 export function ConsoleShell({ children }: { children: ReactNode }) {
-  const location = useLocation()
+  const { fullPath, params, pathname } = useMatches({
+    select: (matches) => matches[matches.length - 1],
+  })
+  const routeProjectId = "projectId" in params ? params.projectId : undefined
+  const routeOrgId = "orgId" in params ? params.orgId : undefined
   const navigate = useNavigate()
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -93,26 +71,16 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
       return false
     }
   })
-  const [mobileNavOpen, setMobileNavOpen] = useState(false)
-  const [paletteOpen, setPaletteOpen] = useState(false)
+  const [openMenu, setOpenMenu] = useState<ShellMenu | null>(null)
   const [createOrgOpen, setCreateOrgOpen] = useState(false)
   const [createProjectOpen, setCreateProjectOpen] = useState(false)
-
-  const { orgId: routeOrgId, projectId: routeProjectId } = parseActiveIds(
-    location.pathname
-  )
 
   const userQuery = useCurrentUserQuery()
   const orgsQuery = useOrganizationsQuery(false)
   const activeProjectQuery = useProjectQuery(routeProjectId)
 
-  const parentResource = activeProjectQuery.data?.parent
-  const resolvedOrgId =
-    routeOrgId ||
-    (parentResource
-      ? OrganizationName.tryParse(parentResource)?.organization
-      : undefined) ||
-    orgsQuery.data?.[0]?.organizationId
+  const resolvedOrgId = routeOrgId ??
+    OrganizationName.tryParse(activeProjectQuery.data?.parent ?? "")?.organization
 
   const activeOrgQuery = useOrganizationQuery(resolvedOrgId)
   const projectsQuery = useProjectsQuery(resolvedOrgId, false)
@@ -131,21 +99,41 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
     }
   }, [resolvedOrgId, routeProjectId])
 
+  useEffect(() => {
+    setOpenMenu(null)
+    setCreateProjectOpen(false)
+  }, [pathname])
+
+  useEffect(() => {
+    if (openMenu !== "module") return
+    const desktop = window.matchMedia("(min-width: 48rem)")
+    const closeMenu = () => setOpenMenu(null)
+    desktop.addEventListener("change", closeMenu)
+    return () => desktop.removeEventListener("change", closeMenu)
+  }, [openMenu])
+
   const toggleSidebar = () => {
-    setSidebarCollapsed((prev) => {
-      const next = !prev
-      try {
-        window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0")
-      } catch {
-        // Ignore storage errors.
-      }
-      return next
-    })
+    const next = !sidebarCollapsed
+    setSidebarCollapsed(next)
+    try {
+      window.localStorage.setItem(SIDEBAR_COLLAPSED_KEY, next ? "1" : "0")
+    } catch {
+      // Ignore storage errors.
+    }
   }
 
-  const scope: ConsoleScope = routeProjectId ? "project" : "organization"
-  const scopeTargetId = routeProjectId ?? resolvedOrgId ?? ""
-  const moduleGroups = getModulesForScope(scope)
+  const scope = routeProjectId ? "project" : "organization"
+  const scopeParams = routeProjectId
+    ? { projectId: routeProjectId }
+    : resolvedOrgId ? { orgId: resolvedOrgId } : undefined
+  const navigation = matchConsoleNavigation(scope, fullPath)
+  const menuProps = (menu: ShellMenu) => ({
+    open: openMenu === menu,
+    onOpenChange: (open: boolean) => {
+      if (open) setOpenMenu(menu)
+      else setOpenMenu((current) => current === menu ? null : current)
+    },
+  })
 
   const user = userQuery.data
   const userDisplayName =
@@ -153,64 +141,53 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
   const isOrgFrozen = activeOrg?.state === "ORGANIZATION_STATE_FROZEN"
 
-  const navigateToPath = (to: string) => {
-    setMobileNavOpen(false)
-    void navigate({ to })
+  const selectOrganization = (orgId: string) => {
+    void navigate({ to: ORGANIZATION_HOME, params: { orgId } })
+  }
+  const selectProject = (projectId: string) => {
+    void navigate({ to: PROJECT_HOME, params: { projectId } })
   }
 
   return (
     <div className="flex min-h-dvh flex-col bg-background text-foreground">
       {/* 48px Global Context Topbar */}
-      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center justify-between border-b border-sidebar-border bg-sidebar px-3 sm:px-4">
-        <div className="flex min-w-0 items-center gap-1.5 sm:gap-2">
-          <Button
-            type="button"
-            variant="ghost"
-            size="icon-sm"
-            className="md:hidden"
-            onClick={() => setMobileNavOpen(true)}
-            aria-label="打开导航菜单"
+      <header className="sticky top-0 z-30 flex h-12 shrink-0 items-center gap-1 border-b border-sidebar-border bg-sidebar px-1.5 sm:gap-3 sm:px-4">
+        <div className="flex min-w-0 flex-1 items-center gap-1 sm:gap-2">
+          <GlobalNavigation
+            scope={scope}
+            params={scopeParams}
+            active={navigation?.entry}
+            {...menuProps("global")}
+          />
+
+          <Link
+            {...(resolvedOrgId ? { to: ORGANIZATION_HOME, params: { orgId: resolvedOrgId } } : { to: "/" })}
+            aria-label="Plateau Cloud"
+            className="inline-flex shrink-0 rounded-md py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring sm:px-1"
           >
-            <Menu className="size-4" />
-          </Button>
+            <ConsoleBrandMark compact className="sm:hidden" />
+            <ConsoleBrandMark className="hidden whitespace-nowrap sm:inline-flex" />
+          </Link>
 
-          {resolvedOrgId ? (
-            <Link
-              to="/orgs/$orgId/projects"
-              params={{ orgId: resolvedOrgId }}
-              className="rounded-md px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ConsoleBrandMark compact={false} />
-            </Link>
-          ) : (
-            <Link
-              to="/"
-              className="rounded-md px-1 py-1 outline-none focus-visible:ring-2 focus-visible:ring-ring"
-            >
-              <ConsoleBrandMark compact={false} />
-            </Link>
-          )}
-
-          {/* Vercel-style Slash Context Breadcrumb Switcher */}
           {resolvedOrgId && (
             <nav
               aria-label="资源上下文切换"
-              className="flex min-w-0 items-center gap-1 text-[14px]"
+              className="flex min-w-0 flex-1 items-center gap-0.5 text-sm sm:flex-initial sm:gap-1"
             >
               <span
                 aria-hidden="true"
-                className="px-0.5 text-muted-foreground/60 select-none"
+                className="hidden px-0.5 text-muted-foreground/60 select-none sm:inline"
               >
                 /
               </span>
 
               {/* Organization Switcher */}
-              <div className="flex min-w-0 items-center">
+              <div className="flex min-w-0 flex-1 items-center sm:flex-initial">
                 <Link
-                  to="/orgs/$orgId/projects"
+                  to={ORGANIZATION_HOME}
                   params={{ orgId: resolvedOrgId }}
                   className={cn(
-                    "max-w-[140px] truncate rounded-md px-2 py-1 text-[14px] font-medium transition-colors duration-150 ease-out hover:bg-muted sm:max-w-[200px]",
+                    "min-w-0 truncate rounded-md px-1 py-1 font-medium transition-colors duration-150 ease-out hover:bg-muted sm:max-w-[200px] sm:px-2",
                     !routeProjectId ? "text-foreground" : "text-muted-foreground"
                   )}
                 >
@@ -221,7 +198,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                     <button
                       type="button"
                       aria-label="切换组织"
-                      className="inline-flex size-6 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
+                      className="inline-flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring"
                     >
                       <ChevronsUpDown className="size-3.5" />
                     </button>
@@ -237,14 +214,14 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                       return (
                         <DropdownMenuItem
                           key={oid}
-                          onSelect={() => navigateToPath(`/orgs/${oid}/projects`)}
+                          onSelect={() => selectOrganization(oid)}
                           className="flex items-center gap-2"
                         >
                           <Building2 className="size-4 shrink-0 text-muted-foreground" />
                           <span className="truncate">
                             {org.displayName || oid}
                           </span>
-                          <span className="ml-auto text-[13px] text-muted-foreground">
+                          <span className="ml-auto shrink-0 text-[13px] text-muted-foreground">
                             {org.kind === "ORGANIZATION_KIND_PERSONAL"
                               ? "个人"
                               : "团队"}
@@ -278,11 +255,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                 <DropdownMenuTrigger asChild>
                   <button
                     type="button"
+                    aria-label={routeProjectId ? `切换项目：${activeProject?.displayName || routeProjectId}` : "选择项目"}
                     className={cn(
-                      "inline-flex max-w-[160px] items-center gap-1 rounded-md px-2 py-1 text-[14px] font-medium transition-colors duration-150 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[220px]",
+                      "inline-flex min-w-0 flex-1 items-center gap-1 rounded-md px-1 py-1 font-medium transition-colors duration-150 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring sm:max-w-[220px] sm:flex-initial sm:px-2",
                       routeProjectId
                         ? "text-foreground"
-                        : "text-muted-foreground"
+                        : "max-sm:flex-none text-muted-foreground"
                     )}
                   >
                     <span className="truncate">
@@ -309,7 +287,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                       return (
                         <DropdownMenuItem
                           key={pid}
-                          onSelect={() => navigateToPath(`/projects/${pid}`)}
+                          onSelect={() => selectProject(pid)}
                           className="flex items-center gap-2"
                         >
                           <FolderKanban className="size-4 shrink-0 text-muted-foreground" />
@@ -339,10 +317,10 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         </div>
 
         {/* Right Controls: Command Trigger + Theme + User Menu */}
-        <div className="flex shrink-0 items-center gap-1.5 sm:gap-2">
+        <div className="flex shrink-0 items-center sm:gap-2">
           <button
             type="button"
-            onClick={() => setPaletteOpen(true)}
+            onClick={() => setOpenMenu("palette")}
             className="hidden h-8 w-52 items-center gap-2 rounded-md border border-border bg-background px-2.5 text-[13px] text-muted-foreground transition-colors duration-150 ease-out hover:border-border-strong hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring lg:inline-flex"
           >
             <Search className="size-3.5 shrink-0" aria-hidden="true" />
@@ -357,7 +335,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             variant="ghost"
             size="icon-sm"
             className="lg:hidden"
-            onClick={() => setPaletteOpen(true)}
+            onClick={() => setOpenMenu("palette")}
             aria-label="打开搜索与命令面板"
           >
             <Search className="size-4" />
@@ -424,7 +402,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
           className="flex items-center gap-2.5 border-b border-border bg-status-warning-bg px-4 py-2 text-[13px] text-status-warning"
         >
           <AlertTriangle className="size-4 shrink-0" aria-hidden="true" />
-          <span className="font-medium">
+          <span className="min-w-0 font-medium wrap-anywhere">
             当前组织「{activeOrg?.displayName || resolvedOrgId}」已被平台冻结，全部资源与权限处于只读保护状态。
           </span>
           {activeOrg?.freezeReason && (
@@ -435,143 +413,17 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         </div>
       )}
 
-      {/* Main Layout Body: Single-Column Collapsible Sidebar + Fluid Workspace */}
-      <div className="flex flex-1">
-        {scopeTargetId && (
-          <aside
-            className={cn(
-              "hidden shrink-0 flex-col border-r border-sidebar-border bg-sidebar transition-[width] duration-150 ease-out md:flex",
-              sidebarCollapsed ? "w-14" : "w-56"
-            )}
-          >
-            <nav
-              aria-label="控制台侧边导航"
-              className="flex-1 space-y-5 overflow-y-auto px-2.5 py-4"
-            >
-              {moduleGroups.map((group) => (
-                <div key={group.id} className="space-y-1">
-                  {group.title && !sidebarCollapsed && (
-                    <div className="px-2.5 pb-1 text-[13px] font-medium text-muted-foreground">
-                      {group.title}
-                    </div>
-                  )}
-                  {group.items.map((item) => {
-                    const href = item.buildHref(scopeTargetId)
-                    const active = isConsoleNavActive(
-                      location.pathname,
-                      href,
-                      item.exact
-                    )
-                    const Icon = item.icon
-                    const linkNode = (
-                      <Link
-                        key={item.id}
-                        to={href}
-                        className={cn(
-                          "relative flex h-8 items-center gap-2.5 rounded-md px-2.5 text-[14px] transition-colors duration-150 ease-out",
-                          active
-                            ? "bg-card font-medium text-brand dark:bg-muted"
-                            : "text-muted-foreground hover:bg-muted/70 hover:text-foreground",
-                          sidebarCollapsed && "justify-center px-0"
-                        )}
-                      >
-                        {active && (
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-1.5 bottom-1.5 left-0 w-0.5 rounded-full bg-brand"
-                          />
-                        )}
-                        <Icon className="size-4 shrink-0" aria-hidden="true" />
-                        {!sidebarCollapsed && (
-                          <span className="truncate">{item.label}</span>
-                        )}
-                      </Link>
-                    )
-
-                    if (sidebarCollapsed) {
-                      return (
-                        <Tooltip key={item.id}>
-                          <TooltipTrigger asChild>{linkNode}</TooltipTrigger>
-                          <TooltipContent side="right">
-                            {item.label}
-                          </TooltipContent>
-                        </Tooltip>
-                      )
-                    }
-                    return linkNode
-                  })}
-                </div>
-              ))}
-            </nav>
-
-            <div className="border-t border-sidebar-border p-2">
-              <button
-                type="button"
-                onClick={toggleSidebar}
-                className="inline-flex size-8 items-center justify-center rounded-md text-muted-foreground transition-colors duration-150 ease-out hover:bg-muted hover:text-foreground"
-                aria-label={sidebarCollapsed ? "展开侧边栏" : "收起侧边栏"}
-              >
-                {sidebarCollapsed ? (
-                  <PanelLeftOpen className="size-4 shrink-0" />
-                ) : (
-                  <PanelLeftClose className="size-4 shrink-0" />
-                )}
-              </button>
-            </div>
-          </aside>
+      <div className="flex flex-1 flex-col md:flex-row">
+        {scopeParams && navigation && "items" in navigation.entry && (
+          <ModuleNavigation
+            group={navigation.entry}
+            page={navigation.page}
+            params={scopeParams}
+            collapsed={sidebarCollapsed}
+            onToggle={toggleSidebar}
+            {...menuProps("module")}
+          />
         )}
-
-        {/* Mobile Drawer Navigation */}
-        <Sheet open={mobileNavOpen} onOpenChange={setMobileNavOpen}>
-          <SheetContent
-            side="left"
-            className="w-64 bg-sidebar p-0 text-sidebar-foreground"
-          >
-            <SheetHeader className="border-b border-sidebar-border px-4 py-3 text-left">
-              <SheetTitle>
-                <ConsoleBrandMark />
-              </SheetTitle>
-            </SheetHeader>
-            {scopeTargetId && (
-              <nav className="space-y-4 p-3">
-                {moduleGroups.map((group) => (
-                  <div key={group.id} className="space-y-1">
-                    {group.title && (
-                      <div className="px-2.5 pb-1 text-[13px] font-medium text-muted-foreground">
-                        {group.title}
-                      </div>
-                    )}
-                    {group.items.map((item) => {
-                      const href = item.buildHref(scopeTargetId)
-                      const active = isConsoleNavActive(
-                        location.pathname,
-                        href,
-                        item.exact
-                      )
-                      const Icon = item.icon
-                      return (
-                        <Link
-                          key={item.id}
-                          to={href}
-                          onClick={() => setMobileNavOpen(false)}
-                          className={cn(
-                            "flex h-9 items-center gap-2.5 rounded-md px-2.5 text-[14px]",
-                            active
-                              ? "bg-card font-medium text-brand dark:bg-muted"
-                              : "text-muted-foreground hover:bg-muted hover:text-foreground"
-                          )}
-                        >
-                          <Icon className="size-4 shrink-0" />
-                          <span>{item.label}</span>
-                        </Link>
-                      )
-                    })}
-                  </div>
-                ))}
-              </nav>
-            )}
-          </SheetContent>
-        </Sheet>
 
         {/* Workspace Content Stage */}
         <main className="min-w-0 flex-1 px-4 py-6 sm:px-8 sm:py-7">
@@ -583,29 +435,30 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
       {/* Global Command Palette & Quick Create Modals */}
       <CommandPalette
-        open={paletteOpen}
-        onOpenChange={setPaletteOpen}
+        {...menuProps("palette")}
         organizations={orgsQuery.data ?? []}
         projects={projectsQuery.data ?? []}
         activeOrgId={resolvedOrgId}
         activeProjectId={routeProjectId}
-        onNavigate={navigateToPath}
+        onSelectOrganization={selectOrganization}
+        onSelectProject={selectProject}
         onRequestCreateOrg={() => setCreateOrgOpen(true)}
-        onRequestCreateProject={() => setCreateProjectOpen(true)}
+        onRequestCreateProject={isOrgFrozen ? undefined : () => setCreateProjectOpen(true)}
       />
 
       <CreateOrganizationDialog
         open={createOrgOpen}
         onOpenChange={setCreateOrgOpen}
-        onCreated={(newOrgId) => navigateToPath(`/orgs/${newOrgId}/projects`)}
+        onCreated={selectOrganization}
       />
 
-      {resolvedOrgId && (
+      {resolvedOrgId && !isOrgFrozen && (
         <CreateProjectDialog
+          key={resolvedOrgId}
           orgId={resolvedOrgId}
           open={createProjectOpen}
           onOpenChange={setCreateProjectOpen}
-          onCreated={(newProjId) => navigateToPath(`/projects/${newProjId}`)}
+          onCreated={selectProject}
         />
       )}
     </div>

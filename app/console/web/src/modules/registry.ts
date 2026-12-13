@@ -1,123 +1,110 @@
 import {
+  Box,
+  Boxes,
+  Building2,
   Cloud,
   FolderKanban,
   KeyRound,
   LayoutDashboard,
+  ListChecks,
   Settings,
   ShieldCheck,
   Users,
   type LucideIcon,
 } from "lucide-react"
 
+import type { FileRoutesByTo } from "@/routeTree.gen"
+
 export type ConsoleScope = "organization" | "project"
 
-export interface ConsoleNavItem {
-  id: string
+export const ORGANIZATION_HOME = "/orgs/$orgId/projects"
+export const PROJECT_HOME = "/projects/$projectId"
+
+interface NavLabel {
   label: string
   icon: LucideIcon
-  buildHref: (scopeId: string) => string
-  exact?: boolean
 }
 
-export interface ConsoleModuleGroup {
-  id: string
-  title?: string
-  scope: ConsoleScope
-  pinnedByDefault: boolean
-  items: ReadonlyArray<ConsoleNavItem>
+export interface ConsolePage extends NavLabel {
+  to: Extract<keyof FileRoutesByTo, `/orgs/$orgId${string}` | `/projects/$projectId${string}`>
 }
 
-/**
- * Declarative module registry decoupling the Console App Shell from individual PCP cloud products.
- * Future products (PCR Cloud Run, PCS Cloud SQL, PCE Compute, PCN Network, PKE Kubernetes) register
- * new project-scoped groups here without modifying shell layout or topbar switching logic.
- */
-export const CONSOLE_MODULE_REGISTRY: ReadonlyArray<ConsoleModuleGroup> = [
-  {
-    id: "org-directory",
-    scope: "organization",
-    pinnedByDefault: true,
-    items: [
-      {
-        id: "org-projects",
-        label: "项目",
-        icon: FolderKanban,
-        buildHref: (orgId) => `/orgs/${orgId}/projects`,
-      },
-      {
-        id: "org-members",
-        label: "成员与权限",
-        icon: Users,
-        buildHref: (orgId) => `/orgs/${orgId}/members`,
-      },
-      {
-        id: "org-settings",
-        label: "组织设置",
-        icon: Settings,
-        buildHref: (orgId) => `/orgs/${orgId}/settings`,
-      },
-    ],
-  },
-  {
-    id: "project-overview",
-    scope: "project",
-    pinnedByDefault: true,
-    items: [
-      {
-        id: "proj-overview",
-        label: "概览",
-        icon: LayoutDashboard,
-        buildHref: (projectId) => `/projects/${projectId}`,
-        exact: true,
-      },
-    ],
-  },
-  {
-    id: "project-serverless",
-    title: "无服务器",
-    scope: "project",
-    pinnedByDefault: true,
-    items: [
-      {
-        id: "proj-cloudrun",
-        label: "Cloud Run",
-        icon: Cloud,
-        buildHref: (projectId) => `/projects/${projectId}/cloudrun`,
-      },
-    ],
-  },
-  {
-    id: "project-iam",
-    title: "IAM 与管理",
-    scope: "project",
-    pinnedByDefault: true,
-    items: [
-      {
-        id: "proj-iam-members",
-        label: "成员授权",
-        icon: ShieldCheck,
-        buildHref: (projectId) => `/projects/${projectId}/iam`,
-      },
-      {
-        id: "proj-service-accounts",
-        label: "服务账号",
-        icon: KeyRound,
-        buildHref: (projectId) => `/projects/${projectId}/service-accounts`,
-      },
-      {
-        id: "proj-settings",
-        label: "项目设置",
-        icon: Settings,
-        buildHref: (projectId) => `/projects/${projectId}/settings`,
-      },
-    ],
-  },
-]
+type ConsoleNavItem = ConsolePage | (NavLabel & { disabledReason: string })
 
-export function getModulesForScope(
-  scope: ConsoleScope
-): ReadonlyArray<ConsoleModuleGroup> {
-  return CONSOLE_MODULE_REGISTRY.filter((group) => group.scope === scope)
+export interface ConsoleModuleGroup extends NavLabel {
+  quickAccess?: boolean
+  items: readonly [defaultPage: ConsolePage, ...rest: ConsoleNavItem[]]
+}
+
+export type ConsoleEntry = ConsolePage | ConsoleModuleGroup
+
+export const CONSOLE_MODULE_REGISTRY: Record<ConsoleScope, readonly ConsoleEntry[]> = {
+  organization: [
+    {
+      label: "组织管理",
+      icon: Building2,
+      items: [
+        { label: "项目", icon: FolderKanban, to: ORGANIZATION_HOME },
+        { label: "成员与权限", icon: Users, to: "/orgs/$orgId/members" },
+        { label: "组织设置", icon: Settings, to: "/orgs/$orgId/settings" },
+      ],
+    },
+  ],
+  project: [
+    { label: "概览", icon: LayoutDashboard, to: PROJECT_HOME },
+    {
+      label: "Cloud Run",
+      icon: Cloud,
+      quickAccess: true,
+      items: [
+        { label: "服务", icon: Box, to: "/projects/$projectId/cloudrun" },
+        { label: "作业", icon: ListChecks, disabledReason: "即将支持" },
+        { label: "工作器池", icon: Boxes, disabledReason: "即将支持" },
+      ],
+    },
+    {
+      label: "IAM 与管理",
+      icon: ShieldCheck,
+      quickAccess: true,
+      items: [
+        { label: "成员授权", icon: Users, to: "/projects/$projectId/iam" },
+        { label: "服务账号", icon: KeyRound, to: "/projects/$projectId/service-accounts" },
+        { label: "项目设置", icon: Settings, to: "/projects/$projectId/settings" },
+      ],
+    },
+  ],
+}
+
+export const PROJECT_QUICK_ACCESS = CONSOLE_MODULE_REGISTRY.project.filter(
+  (entry): entry is ConsoleModuleGroup => "items" in entry && !!entry.quickAccess
+)
+
+export function getEntryTarget(entry: ConsoleEntry) {
+  return "items" in entry ? entry.items[0].to : entry.to
+}
+
+export function matchConsoleNavigation(scope: ConsoleScope, fullPath: string) {
+  for (const entry of CONSOLE_MODULE_REGISTRY[scope]) {
+    if ("items" in entry) {
+      const page = entry.items.find(
+        (item): item is ConsolePage => "to" in item && isConsoleNavActive(fullPath, item.to)
+      )
+      if (page) return { entry, page }
+    } else if (isConsoleNavActive(fullPath, entry.to, true)) {
+      return { entry, page: entry }
+    }
+  }
+}
+
+export function getNavigationCommands(scope: ConsoleScope) {
+  return CONSOLE_MODULE_REGISTRY[scope].flatMap<ConsolePage>((entry) => {
+    if ("to" in entry) return [entry]
+    const [first, ...rest] = entry.items
+    return [
+      { label: `${entry.label} · ${first.label}`, icon: entry.icon, to: first.to },
+      ...rest.filter((item) => "to" in item),
+    ]
+  })
 }
 
 export function isConsoleNavActive(

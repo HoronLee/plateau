@@ -1,20 +1,14 @@
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { ArrowRight, Cloud, KeyRound, Settings, ShieldCheck } from "lucide-react"
+import { ArrowRight } from "lucide-react"
 import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 
+import { useOrganizationQuery, useProjectQuery } from "@/api/queries"
+import { CopyableCode } from "@/components/brand/console-brand-mark"
 import {
-  useOrganizationQuery,
-  useProjectMembersQuery,
-  useProjectQuery,
-  useServiceAccountsQuery,
-} from "@/api/queries"
-import {
-  CopyableCode,
-  PageHeader,
-  StatusIndicator,
-} from "@/components/brand/console-brand-mark"
-import { Button } from "@/components/ui/button"
-import { formatDateTime } from "@/lib/resource-names"
+  getEntryTarget,
+  ORGANIZATION_HOME,
+  PROJECT_QUICK_ACCESS,
+} from "@/modules/registry"
 
 export const Route = createFileRoute("/_console/projects/$projectId/")({
   component: ProjectOverviewPage,
@@ -23,189 +17,60 @@ export const Route = createFileRoute("/_console/projects/$projectId/")({
 function ProjectOverviewPage() {
   const { projectId } = Route.useParams()
   const projectQuery = useProjectQuery(projectId)
-  const parentOrgId = projectQuery.data?.parent
-    ? OrganizationName.tryParse(projectQuery.data.parent)?.organization
-    : undefined
+  const parentOrgId = OrganizationName.tryParse(projectQuery.data?.parent ?? "")?.organization
   const orgQuery = useOrganizationQuery(parentOrgId)
-  const membersQuery = useProjectMembersQuery(projectId)
-  const serviceAccountsQuery = useServiceAccountsQuery(projectId)
-
-  const project = projectQuery.data
-
-  if (projectQuery.isLoading) {
-    return (
-      <div className="space-y-4">
-        <div className="h-8 w-56 animate-pulse rounded-md bg-muted" />
-        <div className="h-28 w-full animate-pulse rounded-lg bg-muted" />
-      </div>
-    )
-  }
 
   return (
-    <div className="space-y-6">
-      <PageHeader
-        title={project?.displayName || projectId}
-        description={project?.description || "查看项目概览与快捷入口"}
-        action={
-          <Button asChild variant="outline">
+    <div className="mx-auto max-w-2xl space-y-8 pt-8 sm:space-y-10 sm:pt-16 lg:pt-20">
+      <header className="text-center">
+        <h1 className="text-2xl leading-tight font-semibold text-balance">欢迎使用 Plateau Cloud</h1>
+        <p className="mt-5 text-lg font-medium wrap-anywhere">
+          {projectQuery.data?.displayName || projectId}
+        </p>
+        <dl className="mt-3 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 text-[13px]">
+          <div className="flex min-w-0 items-center gap-2">
+            <dt className="shrink-0 text-muted-foreground">项目 ID</dt>
+            <dd className="min-w-0">
+              <CopyableCode
+                key={projectId}
+                value={projectId}
+                className="align-middle [&>span]:break-all [&>span]:whitespace-normal"
+              />
+            </dd>
+          </div>
+          <div className="flex min-w-0 items-center gap-2">
+            <dt className="shrink-0 text-muted-foreground">所属组织</dt>
+            <dd className="min-w-0 wrap-anywhere">
+              {parentOrgId ? (
+                <Link
+                  to={ORGANIZATION_HOME}
+                  params={{ orgId: parentOrgId }}
+                  className="text-brand underline-offset-4 hover:underline"
+                >
+                  {orgQuery.data?.displayName || parentOrgId}
+                </Link>
+              ) : "—"}
+            </dd>
+          </div>
+        </dl>
+      </header>
+
+      <section aria-labelledby="quick-access" className="space-y-4 border-t border-border pt-6">
+        <h2 id="quick-access" className="text-center text-lg font-semibold">快速访问</h2>
+        <nav aria-labelledby="quick-access" className="grid gap-3 sm:grid-cols-2">
+          {PROJECT_QUICK_ACCESS.map((entry) => (
             <Link
-              to="/projects/$projectId/service-accounts"
+              key={entry.label}
+              to={getEntryTarget(entry)}
               params={{ projectId }}
+              className="group flex items-center gap-3 rounded-lg border border-border bg-card p-4 font-medium transition-colors duration-150 ease-out hover:border-border-strong hover:bg-muted/60 focus-visible:ring-2 focus-visible:ring-ring"
             >
-              管理服务账号
+              <entry.icon className="size-4 shrink-0 text-brand" aria-hidden="true" />
+              {entry.label}
+              <ArrowRight className="ml-auto size-4 text-muted-foreground group-hover:text-brand" aria-hidden="true" />
             </Link>
-          </Button>
-        }
-      />
-
-      {/* Flat 1px Divided Metadata Summary Strip */}
-      <section
-        aria-label="项目基础信息"
-        className="grid grid-cols-1 divide-y divide-border rounded-lg border border-border bg-card sm:grid-cols-2 sm:divide-x sm:divide-y-0 lg:grid-cols-4"
-      >
-        <div className="space-y-1.5 p-4">
-          <div className="text-[13px] text-muted-foreground">项目 ID</div>
-          <div>
-            <CopyableCode value={projectId} />
-          </div>
-        </div>
-
-        <div className="space-y-1.5 p-4">
-          <div className="text-[13px] text-muted-foreground">所属组织</div>
-          <div className="flex items-center gap-2 text-[14px] font-medium">
-            {parentOrgId ? (
-              <Link
-                to="/orgs/$orgId/projects"
-                params={{ orgId: parentOrgId }}
-                className="truncate text-brand underline-offset-4 hover:underline"
-              >
-                {orgQuery.data?.displayName || parentOrgId}
-              </Link>
-            ) : (
-              <span>—</span>
-            )}
-          </div>
-        </div>
-
-        <div className="space-y-1.5 p-4">
-          <div className="text-[13px] text-muted-foreground">运行状态</div>
-          <div className="flex items-center gap-2">
-            {project?.state === "PROJECT_STATE_DELETED" ? (
-              <StatusIndicator tone="warning" label="已停用" />
-            ) : (
-              <StatusIndicator tone="success" label="正常" />
-            )}
-            <span className="text-[13px] text-muted-foreground">
-              创建于 {formatDateTime(project?.createTime)}
-            </span>
-          </div>
-        </div>
-
-        <div className="space-y-1.5 p-4">
-          <div className="text-[13px] text-muted-foreground">
-            直属成员 / 服务账号
-          </div>
-          <div className="text-[18px] font-semibold text-foreground">
-            {membersQuery.data?.length ?? 0} 名成员 ·{" "}
-            {serviceAccountsQuery.data?.length ?? 0} 个服务账号
-          </div>
-        </div>
-      </section>
-
-      {/* Direct Action Rows (No Card-in-Card Nesting) */}
-      <section className="space-y-3">
-        <h2 className="text-[18px] font-semibold tracking-[-0.015em] text-foreground">
-          快捷入口
-        </h2>
-
-        <div className="divide-y divide-border overflow-hidden rounded-lg border border-border bg-card">
-          <Link
-            to="/projects/$projectId/cloudrun"
-            params={{ projectId }}
-            className="flex items-center gap-3 p-4 transition-colors duration-150 hover:bg-muted/60"
-          >
-            <Cloud className="mt-0.5 size-5 shrink-0 self-start text-brand" aria-hidden="true" />
-            <div className="flex-1 space-y-0.5">
-              <div className="text-sm font-medium">Cloud Run</div>
-              <p className="text-[13px] text-muted-foreground">部署容器、分配流量与查看日志</p>
-            </div>
-            <ArrowRight className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
-          </Link>
-          <Link
-            to="/projects/$projectId/iam"
-            params={{ projectId }}
-            className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-muted/60"
-          >
-            <div className="flex items-start gap-3">
-              <ShieldCheck
-                className="mt-0.5 size-5 shrink-0 text-brand"
-                aria-hidden="true"
-              />
-              <div className="space-y-0.5">
-                <div className="text-[14px] font-medium text-foreground">
-                  成员授权
-                </div>
-                <p className="text-[13px] text-muted-foreground">
-                  管理你项目中的成员与服务账号权限
-                </p>
-              </div>
-            </div>
-            <ArrowRight
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </Link>
-
-          <Link
-            to="/projects/$projectId/service-accounts"
-            params={{ projectId }}
-            className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-muted/60"
-          >
-            <div className="flex items-start gap-3">
-              <KeyRound
-                className="mt-0.5 size-5 shrink-0 text-brand"
-                aria-hidden="true"
-              />
-              <div className="space-y-0.5">
-                <div className="text-[14px] font-medium text-foreground">
-                  服务账号
-                </div>
-                <p className="text-[13px] text-muted-foreground">
-                  管理用于自动化调用的服务账号与访问密钥
-                </p>
-              </div>
-            </div>
-            <ArrowRight
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </Link>
-
-          <Link
-            to="/projects/$projectId/settings"
-            params={{ projectId }}
-            className="flex items-center justify-between gap-4 p-4 transition-colors duration-150 ease-out hover:bg-muted/60"
-          >
-            <div className="flex items-start gap-3">
-              <Settings
-                className="mt-0.5 size-5 shrink-0 text-brand"
-                aria-hidden="true"
-              />
-              <div className="space-y-0.5">
-                <div className="text-[14px] font-medium text-foreground">
-                  项目设置
-                </div>
-                <p className="text-[13px] text-muted-foreground">
-                  维护你项目的信息
-                </p>
-              </div>
-            </div>
-            <ArrowRight
-              className="size-4 shrink-0 text-muted-foreground"
-              aria-hidden="true"
-            />
-          </Link>
-        </div>
+          ))}
+        </nav>
       </section>
     </div>
   )

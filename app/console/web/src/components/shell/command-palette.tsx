@@ -1,3 +1,4 @@
+import { useNavigate } from "@tanstack/react-router"
 import { Command as CommandPrimitive } from "cmdk"
 import {
   Building2,
@@ -7,9 +8,7 @@ import {
   Moon,
   Plus,
   Search,
-  Settings,
   Sun,
-  Users,
 } from "lucide-react"
 import { useEffect } from "react"
 import type {
@@ -25,9 +24,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useTheme } from "@/lib/theme"
-import { getModulesForScope } from "@/modules/registry"
+import { getNavigationCommands } from "@/modules/registry"
 
-const projectItems = getModulesForScope("project").flatMap((group) => group.items)
+const projectItems = getNavigationCommands("project")
+const organizationItems = getNavigationCommands("organization")
 
 export interface CommandPaletteProps {
   open: boolean
@@ -36,9 +36,10 @@ export interface CommandPaletteProps {
   projects: Project[]
   activeOrgId?: string
   activeProjectId?: string
-  onNavigate: (to: string) => void
+  onSelectOrganization: (orgId: string) => void
+  onSelectProject: (projectId: string) => void
   onRequestCreateOrg: () => void
-  onRequestCreateProject: () => void
+  onRequestCreateProject?: () => void
 }
 
 export function CommandPalette({
@@ -48,11 +49,27 @@ export function CommandPalette({
   projects,
   activeOrgId,
   activeProjectId,
-  onNavigate,
+  onSelectOrganization,
+  onSelectProject,
   onRequestCreateOrg,
   onRequestCreateProject,
 }: CommandPaletteProps) {
   const { setMode } = useTheme()
+  const navigate = useNavigate()
+  const navigationGroups = [
+    {
+      context: "项目",
+      params: activeProjectId ? { projectId: activeProjectId } : undefined,
+      items: projectItems,
+    },
+    {
+      context: "组织",
+      params: activeOrgId ? { orgId: activeOrgId } : undefined,
+      items: organizationItems,
+    },
+  ]
+  const otherProjects = projects.filter((project) => project.projectId !== activeProjectId)
+  const otherOrganizations = organizations.filter((org) => org.organizationId !== activeOrgId)
 
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -78,7 +95,7 @@ export function CommandPalette({
       >
         <DialogTitle className="sr-only">快速搜索与导航</DialogTitle>
         <DialogDescription className="sr-only">
-          搜索并跳转组织、项目、IAM 与控制台操作
+          搜索组织、项目、模块页面或快捷操作
         </DialogDescription>
         <CommandPrimitive className="flex h-full w-full flex-col overflow-hidden bg-popover text-popover-foreground">
           <div className="flex items-center gap-2 border-b border-border px-3">
@@ -96,61 +113,31 @@ export function CommandPalette({
               未找到匹配的导航项或资源。
             </CommandPrimitive.Empty>
 
-            {activeProjectId && (
+            {navigationGroups.map(({ context, params, items }) => params && (
               <CommandPrimitive.Group
-                heading="当前项目导航"
+                key={context}
+                heading={`当前${context}导航`}
                 className="px-1 py-1.5 text-[13px] font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1"
               >
-                {projectItems.map((item) => (
+                {items.map((item) => (
                   <PaletteItem
-                    key={item.id}
-                    onSelect={() => runAndClose(() => onNavigate(item.buildHref(activeProjectId)))}
+                    key={item.to}
+                    value={`${context}${item.label}`}
+                    onSelect={() => runAndClose(() => void navigate({ to: item.to, params }))}
                   >
-                    <item.icon className="size-4 text-muted-foreground" />
-                    <span>{item.id === "proj-overview" ? "项目概览" : item.label}</span>
+                    <item.icon className="size-4 shrink-0 text-muted-foreground" aria-hidden="true" />
+                    <span>{item.label}</span>
                   </PaletteItem>
                 ))}
               </CommandPrimitive.Group>
-            )}
+            ))}
 
-            {activeOrgId && (
-              <CommandPrimitive.Group
-                heading="当前组织导航"
-                className="px-1 py-1.5 text-[13px] font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1"
-              >
-                <PaletteItem
-                  onSelect={() =>
-                    runAndClose(() => onNavigate(`/orgs/${activeOrgId}/projects`))
-                  }
-                >
-                  <FolderKanban className="size-4 text-muted-foreground" />
-                  <span>组织项目列表</span>
-                </PaletteItem>
-                <PaletteItem
-                  onSelect={() =>
-                    runAndClose(() => onNavigate(`/orgs/${activeOrgId}/members`))
-                  }
-                >
-                  <Users className="size-4 text-muted-foreground" />
-                  <span>组织成员管理</span>
-                </PaletteItem>
-                <PaletteItem
-                  onSelect={() =>
-                    runAndClose(() => onNavigate(`/orgs/${activeOrgId}/settings`))
-                  }
-                >
-                  <Settings className="size-4 text-muted-foreground" />
-                  <span>组织设置</span>
-                </PaletteItem>
-              </CommandPrimitive.Group>
-            )}
-
-            {projects.length > 0 && (
+            {otherProjects.length > 0 && (
               <CommandPrimitive.Group
                 heading="切换项目"
                 className="px-1 py-1.5 text-[13px] font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1"
               >
-                {projects.map((proj) => {
+                {otherProjects.map((proj) => {
                   const pid = proj.projectId ?? ""
                   if (!pid) return null
                   return (
@@ -158,14 +145,14 @@ export function CommandPalette({
                       key={pid}
                       value={`project ${proj.displayName ?? ""} ${pid}`}
                       onSelect={() =>
-                        runAndClose(() => onNavigate(`/projects/${pid}`))
+                        runAndClose(() => onSelectProject(pid))
                       }
                     >
                       <FolderKanban className="size-4 text-muted-foreground" />
                       <span className="truncate">
                         {proj.displayName || pid}
                       </span>
-                      <span className="ml-auto font-mono text-[13px] text-muted-foreground">
+                      <span className="ml-auto max-w-1/2 truncate font-mono text-[13px] text-muted-foreground">
                         {pid}
                       </span>
                     </PaletteItem>
@@ -174,12 +161,12 @@ export function CommandPalette({
               </CommandPrimitive.Group>
             )}
 
-            {organizations.length > 0 && (
+            {otherOrganizations.length > 0 && (
               <CommandPrimitive.Group
                 heading="切换组织"
                 className="px-1 py-1.5 text-[13px] font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1"
               >
-                {organizations.map((org) => {
+                {otherOrganizations.map((org) => {
                   const oid = org.organizationId ?? ""
                   if (!oid) return null
                   return (
@@ -187,7 +174,7 @@ export function CommandPalette({
                       key={oid}
                       value={`organization ${org.displayName ?? ""} ${oid}`}
                       onSelect={() =>
-                        runAndClose(() => onNavigate(`/orgs/${oid}/projects`))
+                        runAndClose(() => onSelectOrganization(oid))
                       }
                     >
                       <Building2 className="size-4 text-muted-foreground" />
@@ -209,7 +196,7 @@ export function CommandPalette({
               heading="快捷操作"
               className="px-1 py-1.5 text-[13px] font-medium text-muted-foreground [&_[cmdk-group-heading]]:px-2 [&_[cmdk-group-heading]]:pb-1"
             >
-              {activeOrgId && (
+              {activeOrgId && onRequestCreateProject && (
                 <PaletteItem
                   onSelect={() => runAndClose(onRequestCreateProject)}
                 >

@@ -227,7 +227,7 @@ Every view opens directly into the live workspace without marketing banners or o
 The color system adopts the official **Catppuccin Latte** (Light) and **Catppuccin Mocha** (Dark) palettes, pairing calm architectural surfaces with **Catppuccin Blue** primary actions and WCAG AA verified semantic states.
 
 - **Workspace Canvas (`#EFF1F5` Latte Base / `#1E1E2E` Mocha Base):** Primary workspace stage beneath resource views and forms.
-- **Shell Chrome (`#E6E9EF` Latte Mantle / `#181825` Mocha Mantle):** Dedicated perimeter surface for the `48px` global context topbar and collapsible navigation sidebar.
+- **Shell Chrome (`#E6E9EF` Latte Mantle / `#181825` Mocha Mantle):** Dedicated surface for the `48px` global context topbar, global navigation drawer, and module sidebar.
 - **Panel & Floating Surface (`color-mix(in srgb, #FFFFFF 55%, #EFF1F5)` / `#1E1E2E` Mocha Base):** Crisp workspace tables, panels, modals, dropdowns, and drawers framed by `1px` `Surface 0` rules.
 - **Surface Subtle (`#DCE0E8` Latte Crust / `#313244` Mocha Surface 0):** Table headers, hover highlights, command palette selection, active dark navigation pills, and inline monospace chips.
 - **Structural Hairlines (`#CCD0DA` & `#BCC0CC` Latte Surface 0–1 / `#313244` & `#45475A` Mocha Surface 0–1):** Crisp `1px` structural dividers and form control outlines.
@@ -246,7 +246,11 @@ Body views lock to four disciplined console steps (`24px` page title, `18px` sec
 
 ## Layout
 
-The console shell uses a fixed `48px` global context topbar (`<ConsoleBrandMark /> / [Organization] / [Project]`, `⌘K` command trigger, Latte/Mocha theme menu, user menu) above a single-column collapsible sidebar (`224px` expanded, `56px` icon rail collapsed) and a fluid workspace canvas (`max-width: 1320px` centered with `16px–32px` horizontal padding).
+The `48px` context topbar keeps the global menu button on the left at every width, alongside `<ConsoleBrandMark />`, organization and project selectors, search, appearance, and account controls. The global drawer overlays the workspace and closes on selection. It lists destinations in the current context, not their subpages.
+
+- **Project overview:** Center the welcome heading, project name, copyable ID, organization, and quick access links on the open canvas. Do not reserve a sidebar column or add a statistics strip.
+- **Module pages:** Show only the current module's navigation next to the workspace. Its header identifies the module and toggles between a `224px` sidebar and a `56px` icon rail. Below `md`, replace the rail with a dropdown beside the module name. Keep this menu distinct from the global drawer.
+- **Content:** Center the fluid workspace within the remaining width (`max-width: 1320px`, `16px–32px` horizontal padding). Use page tabs for views of one resource, such as a service's configuration, revisions, logs, and events, not for switching resource types.
 
 ## Elevation & Depth
 
@@ -258,6 +262,8 @@ Controls, inputs, buttons, and menu items use a sharp `6px` (`rounded.md`) corne
 
 ## Components
 
+- **Navigation icons:** Use `16px` Lucide icons in menus, inheriting the label color. Reuse each destination's icon across surfaces. Give icon-only controls an accessible name and show rail labels on both hover and focus. Disabled items explain their state without requiring hover.
+- **Tooltips & notifications:** Use the same floating surface, primary text, `1px` hairline, and subtle shadow as menus, with text at least `13px`. Match tooltip arrows to the surface. Keep notification text readable and pair semantic icon colors with a shape and message. Never invert the workspace colors to simulate a tooltip.
 - **Buttons:** Primary actions use solid Catppuccin Blue contrast (`34px` default height); secondary actions use `1px` bordered surface buttons; destructive confirmations use Catppuccin Red (`danger-solid`).
 - **Tables:** Single outer `1px` `Surface 0` rule on `surface` with `surface-subtle` header row, `1px` row dividers, and right-aligned row action menus—never wrap a bordered table inside another bordered card.
 - **Forms & Drawers:** Explicit sentence-case labels, inline validation messages, and one-time secret modals that purge sensitive plaintext on close.
