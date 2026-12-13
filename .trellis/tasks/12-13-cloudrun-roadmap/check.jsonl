@@ -1,0 +1,2 @@
+{"file":".trellis/spec/cloudrun/backend.md","reason":"核对 PCR 端口探测、版本就绪条件、事件与容器日志的实际来源。"}
+{"file":".trellis/spec/console/frontend.md","reason":"区分控制台已交付的版本和日志体验与 PCR 路线图中的待办。"}

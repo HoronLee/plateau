@@ -20,7 +20,7 @@
   - 平台 `infra/*` 遵循统一的 `New`（必选）与 `NewOptional`（未配置时安全降级返回 `nil`）构造约定，且仅负责基础设施 SDK 客户端与底层资源操作，不混入上层 Kratos RPC/HTTP 协议处理器（对照 `crud/`、`security/authz/openfga`、`transport/server/kafka` 的分层方式）。
   - 任务 2.3 已在 `protoc-gen-plateau-authz`、`security/authz/openfga` 与 `manifests/openfga/resourcemanager.fga` 落地 `AuthzRule.resource_name` 多段路径裸 ID 提取及 `project#can_view` / `write_blocked` 状态排除。
   - `app/resourcemanager/service/internal/biz/identifier.go` 与 `service/errors.go` 中，`Project.project_id` 默认为 36 字符 UUIDv7，且支持调用方自定义 ID。受 DNS RFC 1123 约束，`.run.<domain>` 前的单层子域标签（`<tag>---<service>-<namespace>`）总长度不得超过 63 字符，且 K8s Namespace 名必须符合 RFC 1123 DNS Label 规范。
-  - `just/k8s.just` 与 `deploy/k8s/vendor/` 已固化最新正式版 `cert-manager v1.21.3` 与 `Envoy Gateway v1.10.0`（内含 Gateway API CRD bundle `v1.6.1`，含 `ReferenceGrant v1beta1`）；上游匹配的 `Knative Serving` 与 `knative-extensions/net-gateway-api` 最新正式版均为 `knative-v1.24.1`（见 [`knative-cloudrun.md`](../12-04-cloud-platform-roadmap/research/knative-cloudrun.md)）。
+  - `just/k8s.just` 与 `deploy/k8s/vendor/` 已固化最新正式版 `cert-manager v1.21.3` 与 `Envoy Gateway v1.10.0`（内含 Gateway API CRD bundle `v1.6.1`，含 `ReferenceGrant v1beta1`）；上游匹配的 `Knative Serving` 与 `knative-extensions/net-gateway-api` 最新正式版均为 `knative-v1.24.1`（见 [`knative-cloudrun.md`](../../../12-13-cloudrun-roadmap/research/knative-cloudrun.md)）。
   - Envoy Proxy / Envoy Gateway 未显式声明超时时的底层默认 HTTP 路由总超时为 `15s`；当前 `deploy/k8s/gateway/traffic-policy.yaml` 在 `plateau-gateway` `sectionName: https` 上设置控制面默认 `requestTimeout: 30s`，`deploy/k8s/gateway/httproutes.yaml` 中的现有流式路由 `admin-mcp-route`（`/mcp` Streamable HTTP SSE）及租户数据面路由均需显式将网关层请求总超时置为 `0s` 才能避免被 15s/30s 截断。
 
 ## Requirements
