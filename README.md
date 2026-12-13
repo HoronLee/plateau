@@ -5,7 +5,7 @@
 <h1 align="center">Plateau</h1>
 
 <p align="center">
-  基于 Servora 构建的云原生微服务参考脚手架与多租户云计算平台底座
+  基于 Servora 构建的云原生微服务参考架构与渐进式多租户云平台
 </p>
 
 <p align="center">
@@ -19,83 +19,81 @@
 
 **Plateau** 同时承担两重角色：
 
-1. **与具体业务解耦的企业级微服务开发脚手架**：沉淀了一整套基于 Servora 的通用全栈工程能力——契约优先代码生成（Buf v2 + Google AIP + 五款自研 `protoc` 插件）、网关边缘认证卸载、三主体正交 JWT 与 OpenFGA 细粒度关系授权、全链路异步问责审计、声明式 MCP 服务端工具包、前后端同构 SDK，以及从本地单机到生产环境一致的 Kubernetes-Native 开发与交付体系。任何团队均可直接复用其公共库与编排模板快速启动新业务系统。
-2. **聚焦云计算领域的真实多租户平台（Plateau Cloud Platform，PCP）**：在上述通用底座之上构建对标现代公有云的控制面与产品体系——目前已落地统一身份通行证（**Plateau Account Center**）、平台无状态运维后台（**Admin**）、全平台合规审计（**Audit**）、多租户资源与机器身份管理（**ResourceManager**）、可插拔租户云工作台（**Plateau Cloud Console**）与单一公开云 API 网关（`api.<domain>`），并向无服务器容器、托管数据库、虚拟机与租户网络等核心云产品持续演进；同时保留独立博客应用（**Blog**）演示外围业务站点如何无侵入接入同一平台底座。
+1. **与具体业务解耦的云原生微服务全栈脚手架**：基于 Servora 多模块生态沉淀一整套企业级工程能力——契约优先代码生成（Buf v2 + Google AIP + Servora 代码生成插件体系与 MCP 插件）、Envoy Gateway 边缘认证卸载、三主体正交 JWT 与 OpenFGA 细粒度关系授权、全链路异步问责审计、Asynq 与零 `Any` 强类型长任务（LRO）双层队列、多集群 Kubernetes 连接池、前后端同构 SDK，以及从本地单机到生产环境同构的 Kubernetes-Native 开发与交付体系。
+2. **兼顾内部工作流与对外大众服务的渐进式云平台（Plateau Cloud Platform，PCP）**：不盲目堆砌重资产大厂基建（，在已落地的公共治理与多租户控制面（**Account Center**、**Admin**、**Audit**、**ResourceManager**、**Cloud Console** 与统一控制面网关 `api.<domain>`）之上，底层聚焦 **无服务器容器与作业（`PCR · Cloud Run`）** 与 **基于 KubeVirt 的轻量云服务器及弹性云盘（`PCE · Compute Engine`）** 两大核心底座，向上在 `Console` 中渐进生长 **应用市场**、**云端开发环境（Dev Container）** 与 **游戏云面板** 等低门槛场景业务，使同一套平台既能服务企业内部研发工作流，又能对外提供轻量云产品；同时保留独立博客应用（**Blog**）演示外围业务站点如何接入同一底座。
 
 ---
 
-## 一、通用微服务开发脚手架（Servora 最佳实践）
+## 一、云原生微服务脚手架与平台工程底座（Servora 最佳实践）
 
-以下能力完全独立于上层云计算业务，封装于根模块公共包（`cmd/`、`security/`、`crud/`、`infra/`、`transport/`、`web/packages/`）与工程编排目录（`deploy/`、`just/`、`Tiltfile`）中，可直接供任意微服务项目消费或裁剪复用：
+以下通用能力独立于上层具体产品，封装在根公共包（`cmd/`、`security/`、`infra/`、`transport/`、`web/packages/`）与编排目录（`deploy/`、`just/`、`Tiltfile`）中，协同母框架 `github.com/Servora-Kit/servora` 与 `@servora/proto-utils` 开箱复用：
 
-### 1. 契约优先与五位一体代码生成
+### 1. 契约优先与全链路代码生成
 
-所有公开接口统一维护在单一具名 BSR 模块 [`proto/`](./proto)（`buf.build/plateau/plateau`，遵循 AIP-191 单包多服务规范），配合 [`cmd/`](./cmd) 下的五款自研 `protoc` 插件，在 `.proto` 中一次性声明接口级认证、OpenFGA 授权、异步审计、AIP 标准 CRUD 规则与 MCP 工具暴露：
+所有公开接口统一维护在单一具名 BSR 模块 [`proto/`](./proto)（`buf.build/plateau/plateau`，遵循 AIP-191 单包多服务规范），结合 `go.mod` `tool` 统一纳管的 Servora 插件（`authn`、`authz`、`audit`、`crud`、`conf`、`errors`、`redact`）与平台 [`protoc-gen-plateau-mcp`](./cmd/protoc-gen-plateau-mcp)，在 `.proto` 中一次性声明接口认证、多段资源路径授权、异步审计、AIP CRUD 与 MCP 工具暴露：
 
 ```proto
-service ProjectService {
+service ServiceService {
   option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
   option (servora.security.audit.v1.service_default) = {
     mode: AUDIT_MODE_ENABLED
     category: AUDIT_CATEGORY_RESOURCE
   };
 
-  rpc UpdateProject(UpdateProjectRequest) returns (Project) {
+  rpc UpdateService(UpdateServiceRequest) returns (Service) {
     option (google.api.http) = {
-      patch: "/v1/resourcemanager/{project.name=projects/*}"
-      body: "project"
+      patch: "/v1/cloudrun/{service.name=projects/*/locations/*/services/*}"
+      body: "service"
     };
     option (servora.security.authz.v1.rule) = {
       mode: AUTHZ_MODE_REQUIRED
-      action: "can_edit"
+      action: "can_manage_cloudrun"
       resource_type: "project"
       resource_name: {
-        field: "project.name"
-        pattern: "projects/{project}"
+        field: "service.name"
+        pattern: "projects/{project}/locations/{location}/services/{service}"
+        variable: "project"
       }
     };
-    option (plateau.security.mcp.v1.rule) = {mode: MCP_MODE_ENABLED};
   }
 }
 ```
 
-- **前后端契约同构**：通过 [`buf.go.gen.yaml`](./buf.go.gen.yaml)、[`buf.typescript.gen.yaml`](./buf.typescript.gen.yaml) 与 [`buf.openapi.gen.yaml`](./buf.openapi.gen.yaml) 一键产出 Go 服务端桩、TypeScript 强类型客户端 `@plateau/api`、领域错误枚举及 Scalar OpenAPI 文档；配合 [`@horonlee/plateau-utils`](./web/packages/plateau-utils) 统一支撑 React、Vue 与 Next.js / Nuxt 等不同技术栈前端。
-- **服务私有配置隔离**：各服务运行时配置独立定义于自身 `internal/conf/`，经 [`buf.conf.gen.yaml`](./buf.conf.gen.yaml) 生成强类型配置加载、校验与敏感字段脱敏代码，不污染公开 API 模块。
+- **前后端契约同构**：通过 [`buf.go.gen.yaml`](./buf.go.gen.yaml)、[`buf.typescript.gen.yaml`](./buf.typescript.gen.yaml) 与 [`buf.openapi.gen.yaml`](./buf.openapi.gen.yaml) 一键产出 Go 服务端桩、TypeScript 强类型客户端 `@plateau/api`、资源名解析器与更新掩码字典、领域错误枚举及 Scalar OpenAPI 文档；配合 `@servora/proto-utils`（HTTP / SSE / WebSocket 与 `buildUpdatePatch` 差量更新）及 [`@horonlee/plateau-utils`](./web/packages/plateau-utils) 统一支撑 React、Vue、Next.js 与 Nuxt 前端。
+- **服务私有配置隔离**：各服务运行时配置独立定义于自身 `internal/conf/`，经 [`buf.conf.gen.yaml`](./buf.conf.gen.yaml) 生成强类型配置加载、默认值填充、参数校验与敏感字段脱敏代码，不污染公开契约。
 
-### 2. 边缘网关安全卸载与三主体正交授权
+### 2. 边缘网关安全卸载、三主体正交身份与状态排除授权
 
-- **Envoy Gateway 边缘策略收敛**：北向流量统一经 CNCF Envoy Gateway（Kubernetes Gateway API）接入——管理台与云工作台通过 `SecurityPolicy.oidc` 在网关层完成浏览器登录跳转、Cookie 加密托管、RFC 8707 `resources` 受众申领与 `/oauth2/logout` 销毁，使后端与纯前端壳层免于维护本地会话表；全局挂载 `BackendTrafficPolicy` 统一管理连接与请求超时、局部限流，并将网关本地生成的 `401` / `429` 覆写为平台标准 JSON 错误体。
-- **三主体正交身份模型**：[`security/`](./security) 在协议与运行时层严格区分自然人用户（`human`）、租户项目级服务账号（`service_account`）与平台内部微服务身份（`service`），杜绝人机凭据混用或内部微服务越权冒充租户。
-- **可测试的 ReBAC 授权模型**：授权策略集中维护于 [`manifests/openfga/`](./manifests/openfga)，支持跨模块组合与离线声明式模型单测（`just openfga-model-test`）。
+- **Envoy Gateway 常数级安全策略与流式豁免**：北向流量统一经 CNCF Envoy Gateway（Kubernetes Gateway API）接入——管理台与云工作台通过 `SecurityPolicy.oidc` 在网关层托管登录跳转、Cookie 加密、RFC 8707 `resources` 受众令牌自动注入与 `/oauth2/logout` 登出；全平台公开云 API 共享单条 `cloud-api-jwt-policy`；全局 `BackendTrafficPolicy` 统一管理超时、限流与本地 `401` / `429` 标准 JSON 错误覆写，并通过具名路由规则对实时日志流（SSE）精确豁免请求总超时。
+- **三主体正交身份模型**：[`security/`](./security) 严格隔离自然人（`human`）、租户项目级服务账号（`service_account`）与平台内部微服务身份（`service`），防止人机凭据混用或内部服务越权访问租户公开接口。
+- **零跨服务查询的 OpenFGA 状态排除**：[`manifests/openfga/`](./manifests/openfga) 通过 `but not` 差集关系在授权模型层直接编码组织冻结（`frozen`）与项目删除（`deleted`）状态，云产品通过 `extend type project` 模块化派生权限，一次鉴权即可阻断冻结组织或已删项目的非法变更（支持 `just openfga-model-test` 离线模型单测）。
 
-### 3. AIP 标准 CRUD、服务间通信与全链路审计
+### 3. 多集群连接池、两层异步任务底座与全链路审计
 
-- **ORM 无关的 AIP CRUD 运行时**：基于母框架 `servora/crud` 提供资源名编解码、AST 过滤表达式转译、多字段排序、加密游标分页、`FieldMask` 局部更新与 `ETag` 乐观锁能力，并按需接入 `servora/infra/entgo` 与 `servora/infra/gorm` 数据层适配器（详见 [`docs/crud.md`](./docs/crud.md)）。
-- **零样板服务间调用与故障隔离**：[`transport/client/grpc/`](./transport/client/grpc) 封装基于 Servora 内置 Kubernetes 服务发现与 OIDC `client_credentials` 自动续期的 gRPC 客户端构造器；`servora/transport/errors` 统一处理跨服务错误透传与下游故障 `503` 隔离。
-- **W3C Trace 串联的异步问责审计**：各服务经 `security/audit` 将脱敏后的变更与认证事件封装为 CloudEvents 异步投递至 Kafka，由 `audit.service` 经 `servora/transport/server/kafka` 批消费写入 ClickHouse，支持按 `trace_id` 还原跨服务完整调用链。
+- **Argo CD 式多集群连接池与原生零 `Any` 地域模型**：[`infra/k8s/`](./infra/k8s) 基于带标签的原生 K8s Cluster Secret 与 `client-go` Informer 动态热加载多地域集群连接池（单集群开发零配置回退 `InClusterConfig`），提供泛型 CRD 客户端缓存 `ClientCache[T]` 与定长租户工作负载 Namespace（`pcp-*`）幂等初始化；[`infra/location/`](./infra/location) 提供消除 `google.protobuf.Any` 的原生 `plateau.location.v1` 共享只读地域处理器。
+- **两层异步队列与零 `Any` 强类型 LRO**：第一层 [`infra/asynq/`](./infra/asynq) 与 [`transport/server/asynq/`](./transport/server/asynq) 复用现有 Redis 构建通用分布式任务与 Cron 调度；第二层 [`infra/lro/`](./infra/lro) 摒弃 `google.longrunning` 的 `Any` 类型擦除与长轮询，基于业务 PostgreSQL `OperationMixin` 台账、15 秒兜底自愈补投与 Redis Pub/Sub 提供强类型 `Get / List / Cancel / Watch`（SSE 实时流）长任务管理。
+- **AIP 标准 CRUD 与异步问责审计**：统一消费 `servora/crud` 实现资源名解析、过滤排序、加密游标分页、`FieldMask` 局部更新与 `ETag` 乐观锁（详见 [`docs/crud.md`](./docs/crud.md)）；变更与认证事件封装为带 W3C Trace 的 CloudEvents 经 Kafka 异步投递至 `audit.service` 批写入 ClickHouse。
 
 ### 4. 声明式 MCP 服务端工具包
 
-- `protoc-gen-plateau-mcp` 编译期自动剔除 `OUTPUT_ONLY` 字段、推导创建与 `FieldMask` 更新必填规则，生成符合 Draft 2020-12 的工具输入 JSON Schema。
-- [`transport/server/mcp/`](./transport/server/mcp) 基于官方 `modelcontextprotocol/go-sdk` 暴露无状态 Streamable HTTP `/mcp` 与 RFC 9728 受保护资源元数据，联动 OAuth 2.1、CIMD 元数据文档拉取（经 [`security/safehttp/`](./security/safehttp) 防护 SSRF）、`tools/list` 按 OpenFGA 权限动态裁剪及 `tools/call` 独立审计（详见 [`docs/mcp.md`](./docs/mcp.md)）。
+- [`cmd/protoc-gen-plateau-mcp/`](./cmd/protoc-gen-plateau-mcp) 编译期自动剔除 `OUTPUT_ONLY` 字段、推导创建与局部更新必填规则，生成符合 Draft 2020-12 的工具输入 JSON Schema。
+- [`transport/server/mcp/`](./transport/server/mcp) 基于官方 `modelcontextprotocol/go-sdk` 暴露无状态 Streamable HTTP `/mcp` 与 RFC 9728 受保护资源元数据，联动 OAuth 2.1、`tools/list` 按 OpenFGA 权限动态裁剪及 `tools/call` 独立审计（详见 [`docs/mcp.md`](./docs/mcp.md)）。
 
 ### 5. Kubernetes-Native 全栈开发与交付体系
 
-- **本地与生产同构的 Kustomize 分层**：[`deploy/k8s/`](./deploy/k8s) 离线纳管 `cert-manager` 与 `Envoy Gateway` 控制器清单（`vendor/`），分层组织中间件（`infra/`）、微服务与前端（`apps/`）、网关路由与安全策略（`gateway/`）及 `local` / `prod` 差异化配置（`overlays/`）。
-- **秒级增量热更新与严苛门禁**：[`Tiltfile`](./Tiltfile) 通过宿主机增量交叉编译加容器内二进制原地同步，使 Go 代码修改在约 1.5 秒内于集群生效；通过 `prek` Git 钩子与 CI 全链路强制执行 `CGO_ENABLED=0` 静态构建、生成产物零漂移校验（`just gen-check`）与前后端类型检查。
+- **本地与生产同构的 Kustomize 分层**：[`deploy/k8s/`](./deploy/k8s) 离线纳管 `cert-manager`、`Envoy Gateway` 与 `Knative Serving + net-gateway-api` 控制器清单（`vendor/`），分层组织中间件（`infra/`）、微服务与前端（`apps/`）、网关与数据面通配证书策略（`gateway/`、`knative/`）及 `local` / `prod` 环境覆盖（`overlays/`）。
+- **秒级增量热更新与静态门禁**：[`Tiltfile`](./Tiltfile) 通过宿主机增量交叉编译加容器内二进制同步，使 Go 代码修改在约 1.5 秒内于集群生效；通过 `prek` Git 钩子与 CI 强制执行 `CGO_ENABLED=0` 静态构建、生成产物零漂移（`just gen-check`）与前后端静态检查。
 
 ---
 
-## 二、Plateau Cloud Platform 云平台架构与产品矩阵
-
-在通用脚手架之上，**Plateau Cloud Platform（PCP）** 按照公有云控制面标准构建多租户资源层级、身份治理与基础设施云服务。
+## 二、Plateau Cloud Platform 架构拓扑与渐进式产品矩阵
 
 ### 系统拓扑
 
 ```mermaid
 flowchart TB
-  subgraph Edge["边缘网关层 (Envoy Gateway · Gateway API)"]
-    envoy["Envoy Gateway (:443 HTTPS · OIDC / JWT SecurityPolicy · BackendTrafficPolicy)"]
+  subgraph Edge["边缘与数据面网关层 (Envoy Gateway · Gateway API)"]
+    envoy["Envoy Gateway (:443 HTTPS · 控制面 OIDC / JWT · 租户数据面 *.run)"]
   end
 
   subgraph Web["交互前端层"]
@@ -105,17 +103,22 @@ flowchart TB
     blogWeb["Plateau Blog Web (Nuxt · :20992)"]
   end
 
-  subgraph Services["控制面与业务微服务 (Servora K8s Discovery)"]
+  subgraph Services["控制面与云产品微服务 (Servora K8s Discovery)"]
     identity["identity.service (:20000 / :20001)"]
     rm["resourcemanager.service (:20030 / :20031)"]
+    cloudrun["cloudrun.service (:20050 / :20051)"]
     admin["admin.service (:20020 · Stateless)"]
     audit["audit.service (:20010 / :20011)"]
     blog["blog.service (:20990 / :20991)"]
   end
 
+  subgraph Workloads["租户受管工作负载平面 (多地域 K8s · pcp-* Namespace)"]
+    knative["Knative Serving 容器实例 (自动扩缩容 / 缩容至 0)"]
+  end
+
   subgraph Infra["共享数据与事件底座"]
     pg[("PostgreSQL 18")]
-    redis[("Redis 8.12")]
+    redis[("Redis 8.12 · Cache / Asynq")]
     fga["OpenFGA (ReBAC)"]
     kafka["Kafka (CloudEvents)"]
     ch[("ClickHouse")]
@@ -123,20 +126,22 @@ flowchart TB
 
   envoy -->|"id.plateau.localhost"| identity
   envoy -->|"id.plateau.localhost 页面"| identityWeb
-  envoy -->|"console.plateau.localhost OIDC 卸载 + 同源 API"| rm
-  envoy -->|"console.plateau.localhost OIDC 卸载页面"| consoleWeb
+  envoy -->|"console.plateau.localhost 页面"| consoleWeb
+  envoy -->|"console.plateau.localhost 同源 /v1/* + SSE"| rm
+  envoy -->|"console.plateau.localhost 同源 /v1/cloudrun + SSE"| cloudrun
   envoy -->|"api.plateau.localhost 统一云控制面 JWT"| rm
-  envoy -->|"admin.plateau.localhost OIDC 卸载 / 独立 /mcp"| admin
-  envoy -->|"admin.plateau.localhost OIDC 卸载页面"| adminWeb
+  envoy -->|"api.plateau.localhost 统一云控制面 JWT"| cloudrun
+  envoy -->|"*.run.plateau.localhost 租户容器流量"| knative
+  envoy -->|"admin.plateau.localhost OIDC / 独立 /mcp"| admin
+  envoy -->|"admin.plateau.localhost 页面"| adminWeb
   envoy -->|"blog.plateau.localhost"| blog
   envoy -->|"blog.plateau.localhost 页面"| blogWeb
 
-  identityWeb -->|"HTTP / OIDC"| identity
-  blogWeb -->|"HTTP"| blog
   admin -->|"gRPC · Service JWT"| identity
   admin -->|"gRPC · Service JWT"| audit
   admin -->|"gRPC · Service JWT"| rm
   rm -->|"gRPC · Service JWT"| identity
+  cloudrun -->|"client-go + Knative Typed Client"| knative
 
   identity --> pg
   identity --> redis
@@ -145,6 +150,9 @@ flowchart TB
   rm --> pg
   rm --> fga
   rm --> kafka
+  cloudrun --> pg
+  cloudrun --> fga
+  cloudrun --> kafka
   admin --> fga
   admin --> kafka
   blog --> pg
@@ -158,28 +166,36 @@ flowchart TB
 
 ### 已交付服务与端口规划
 
-本地监听端口统一规划在 `20000–20999` 区间，每个应用固定分配 10 个端口（`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留）：平台核心服务从 `20000` 起由低到高顺排，外围示范站点应用从 `20990` 起由高到低倒排，互不挤占顺延空间。
+本地监听端口统一落在 `20000–20999` 区间，每个应用固定分配 10 个端口（`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留）：平台核心服务从 `20000` 起由低到高顺排，外围示范应用从 `20990` 起由高到低倒排。
 
 | 分层 | 应用 | 核心职责 | HTTP | gRPC | Web | 专题文档 |
 | --- | --- | --- | --- | --- | --- | --- |
-| **公共治理底座** | **Identity（Plateau Account Center）** | 统一自然人注册登录、外部 IdP 联邦、SCS 会话、CAP 防护、OIDC / OAuth 2.1 Provider、服务与租户机器身份令牌签发 | `20000` | `20001` | `20002` | [`docs/identity.md`](./docs/identity.md) · [`app/identity/web/README.md`](./app/identity/web/README.md) |
-| **公共治理底座** | **Audit** | 全平台 CloudEvents 审计事件批消费入库（ClickHouse）与调用链关联检索服务 | `20010`（运维） | `20011` | `20012`（预留） | 规划中 |
-| **公共治理底座** | **Admin** | 纯无状态平台运营管理面（全局用户、OAuth 客户端、外部身份源、租户巡检与冻结治理、审计查询与 `/mcp` 工具端点） | `20020` | `20021`（预留） | `20022` | 规划中 |
-| **云平台控制面** | **ResourceManager** | 多租户顶层资源目录（个人空间与团队 `Organization`、`Project` 生命周期、组织与项目 IAM 授权、项目级 `ServiceAccount` 与多密钥零停机轮换） | `20030` | `20031` | `20032`（预留） | 规划中 |
-| **云平台控制面** | **Console（Plateau Cloud Console）** | 面向租户的统一云工作台（声明式可插拔云产品宿主壳、`Geist Precision` 设计系统、网关同源 OIDC 卸载、组织/项目切换与凭据管理） | `20040`（预留） | `20041`（预留） | `20042` | [`app/console/web/DESIGN.md`](./app/console/web/DESIGN.md) |
+| **公共治理底座** | **Identity（Plateau Account Center）** | 统一自然人注册登录、外部 IdP 联邦、会话管理、CAP 防护、OIDC / OAuth 2.1 Provider、服务与租户机器身份令牌签发 | `20000` | `20001` | `20002` | [`docs/identity.md`](./docs/identity.md) · [`app/identity/web/README.md`](./app/identity/web/README.md) |
+| **公共治理底座** | **Audit** | 全平台 CloudEvents 审计事件批消费入库（ClickHouse）与调用链关联检索服务 | `20010`（运维） | `20011` | `20012`（预留） | — |
+| **公共治理底座** | **Admin** | 纯无状态平台运营管理面（全局用户、OAuth 客户端、外部身份源、租户巡检与冻结治理、审计查询与 `/mcp` 工具端点） | `20020` | `20021`（预留） | `20022` | — |
+| **云平台控制面** | **ResourceManager** | 多租户顶层资源目录（个人空间与团队 `Organization`、`Project` 生命周期、组织与项目 IAM 授权、项目级 `ServiceAccount` 与多密钥轮换） | `20030` | `20031` | `20032`（预留） | — |
+| **云平台控制面** | **Console（Plateau Cloud Console）** | 面向租户的统一云工作台（声明式可插拔模块宿主、Catppuccin Latte/Mocha 双主题设计系统、网关同源 OIDC 卸载、组织/项目切换、IAM 与各云产品控制台） | `20040`（预留） | `20041`（预留） | `20042` | [`app/console/web/DESIGN.md`](./app/console/web/DESIGN.md) |
+| **云基础设施底座** | **CloudRun（PCR）** | 多地域无服务器容器控制面（Knative Serving 实时投影、受管 K8s `Secret` 敏感变量与私有仓凭据托管、不可变 `Revision` 百分比切流与 Tag 预览、诊断事件与多实例 SSE/gRPC 实时日志流） | `20050` | `20051` | `20052`（预留） | — |
 | **外围接入示范** | **Blog** | 独立业务站点示范应用（暂停功能维护，Kustomize 部署保留用于展示，`just dev` 默认跳过） | `20990` | `20991` | `20992` | 暂停维护 |
 
-### PCP 核心云产品演进矩阵
+### 核心底座与渐进式场景业务矩阵
 
-在统一账号体系、组织/项目权限底座与 `Plateau Cloud Console` 可插拔宿主壳之上，各核心云产品统一挂载于 `projects/{project}/locations/{location}/...` 资源层级下，共享 `api.<domain>` 单一网关 JWT 验签策略（同时支持自然人会话与项目级服务账号自动化调用）及 AIP-151 异步长任务（LRO）机制：
+平台拒绝重资产、低差异化的大厂同质化基建（不做托管关系型数据库 Cloud SQL、托管 Kubernetes 集群 PKE 或自建边缘 CDN），以**双基础设施底座 + 控制台渐进式场景业务**构建同时适用于内部工作流与对外大众服务的云产品体系：
 
-| 产品代号 | 云产品名称 | 领域包名 | 核心定位与底层技术方向 | 当前阶段 |
+#### 1. 核心基础设施底座（挂载于 `projects/{project}/locations/{location}/...`）
+
+| 产品代号 | 云产品名称 | 领域包名 | 核心定位与底层技术方向 | 当前状态 |
 | --- | --- | --- | --- | --- |
-| **PCR** | Plateau Cloud Run | `cloudrun` | 无服务器容器 `Service`（Knative Serving + Envoy Gateway 权重灰度 + 缩容至 0）与批处理 `Job`（K8s `batch/v1`） | 规划中 |
-| **PCS** | Plateau Cloud SQL | `cloudsql` | 托管高可用 PostgreSQL 实例、自动故障切换、物理备份与时间点恢复 PITR（CloudNativePG） | 规划中 |
-| **PCE** | Plateau Compute Engine | `compute` | 租户虚拟私有网络 VPC / 安全组、持久化云盘快照、虚拟机生命周期与 Web 终端 | 规划中 |
-| **PCN** | Plateau Cloud Network | `edge` | 北向公网边缘负载均衡、自定义域名接入、ACME 自动证书签发与边缘缓存加速 | 规划中 |
-| **PKE** | Plateau Kubernetes Engine | `pke` | 托管控制面与租户独占工作节点池的隔离 Kubernetes 集群服务（Cluster API） | 规划中 |
+| **PCR** | Plateau Cloud Run | `cloudrun` | 无服务器容器 `Service`（Knative Serving + Envoy Gateway 百分比切流 + 缩容至 0 + `wterm` 实时日志终端），后续扩展故障诊断、单实例 PVC 持久卷、自定义域名、批处理 `Job`（K8s `batch/v1`）、常驻 `WorkerPool` 与 BuildKit 镜像构建 | `Service` 控制面与 Console 工作台已交付，持续演进 |
+| **PCE** | Plateau Compute Engine | `compute` | 基于 **KubeVirt** 与 Kubernetes **CSI / CDI** 的轻量云服务器、弹性云盘（挂载 / 扩容 / 快照克隆，对接 `infra/lro`）、虚拟网络、端口映射与 Web SSH / VNC 终端 | 规划中 |
+
+#### 2. 渐进式上层场景业务（统一生长于 `Console` 工作台，按部署场景灵活开放）
+
+| 场景模块 | 依托底座 | 核心价值与形态 |
+| --- | --- | --- |
+| **应用市场** | `PCR` / `PCE` | 面向大众用户与内部团队的一键开源应用模板目录，将环境变量表单、镜像与持久化存储卷自动编排下发至底层容器或云主机 |
+| **云端开发环境（Dev Container）** | `PCE` / `PCR` | 一键上云的持久化远程开发工作区，支持停机保盘休眠、本地 IDE 直连与浏览器 Web 终端 |
+| **游戏云面板（如 Minecraft 开服）** | `PCE` | 面向大众娱乐场景的一键游戏开服面板，集成 TCP/UDP 端口映射、弹性云盘存档快照备份与在线交互控制台 |
 
 ---
 
@@ -204,7 +220,7 @@ just init
 ### 2. 安装集群控制器并启动全栈开发环境
 
 ```bash
-# 1. 新集群首次执行：从本地 deploy/k8s/vendor/ 离线幂等安装 cert-manager 与 Envoy Gateway
+# 1. 新集群首次执行：从本地 deploy/k8s/vendor/ 离线幂等安装 cert-manager、Envoy Gateway 与 Knative Serving + net-gateway-api
 just k8s::bootstrap
 
 # 2. 启动 Tilt 全栈开发环境（默认跳过暂停维护的 blog 与 meilisearch，传 -- --blog 可按需开启）
@@ -226,11 +242,12 @@ just k8s::trust-ca
 | 入口 | 默认地址 | 说明 |
 | --- | --- | --- |
 | **Plateau Account Center** | `https://id.plateau.localhost` | 统一登录、个人账号安全设置与 OIDC Provider 入口 |
-| **Plateau Cloud Console** | `https://console.plateau.localhost` | 租户云平台工作台（网关托管 OIDC 登录卸载，同源转发 `/v1/resourcemanager` 与 `/userinfo`） |
-| **PCP Cloud API** | `https://api.plateau.localhost` | 统一公开云控制面 API（网关边缘 JWT 验签，支持人类令牌与 `ServiceAccount` 凭据调用） |
+| **Plateau Cloud Console** | `https://console.plateau.localhost` | 租户云平台工作台（网关托管 OIDC 登录卸载，同源转发 `/v1/resourcemanager`、`/v1/cloudrun` 与 `/userinfo`） |
+| **PCP Cloud API** | `https://api.plateau.localhost` | 统一公开云控制面 API（网关边缘 JWT 验签，支持自然人令牌与项目 `ServiceAccount` 凭据调用） |
+| **Cloud Run 租户数据面** | `https://*.run.plateau.localhost` | 租户部署的 Cloud Run 服务公网 HTTPS 访问入口与 `tag---*` 灰度预览域名 |
 | **Platform Admin** | `https://admin.plateau.localhost` | 平台运维管理后台（网关托管 OIDC 登录卸载，`/mcp` 独立路由） |
 | **Plateau Blog** | `https://blog.plateau.localhost` | 外围示范站点博客前台与创作工作台（Kustomize 部署默认包含；`just dev` 需传 `-- --blog` 开启） |
-| **OpenAPI 文档** | `https://id.plateau.localhost/docs/` · `https://admin.plateau.localhost/docs/` · `https://blog.plateau.localhost/docs/` · `https://api.plateau.localhost/docs/resourcemanager/` | 各服务在线 Scalar 接口文档 |
+| **OpenAPI 文档** | `https://id.plateau.localhost/docs/` · `https://admin.plateau.localhost/docs/` · `https://api.plateau.localhost/docs/resourcemanager/` · `https://api.plateau.localhost/docs/cloudrun/` | 各服务在线 Scalar 接口文档 |
 | **Tilt Web UI** | `http://localhost:10350` | 全栈构建进度、服务拓扑与实时日志面板 |
 | **Mailpit** | `http://localhost:8025` | 本地开发邮件捕获箱（查收注册验证与找回密码邮件） |
 | **OpenObserve** | `http://localhost:5080` | Traces / Logs / Metrics 可观测面板（默认 `root@plateau.local` / `Plateau@2026`） |
@@ -241,13 +258,13 @@ just k8s::trust-ca
 
 ## 四、对外发布产物与仓库结构
 
-外部或独立仓库的微服务可直接按版本引用以下官方发布产物接入同一套脚手架规范：
+外部或独立仓库的微服务可按版本引用以下官方发布产物接入同一工程规范：
 
 | 产物 | 坐标 | 发布触发 | 核心内容 |
 | --- | --- | --- | --- |
-| **Go 平台公共模块** | `github.com/HoronLee/plateau` | Git tag `v*`（`release.yml`） | `cmd/protoc-gen-plateau-mcp`、`security`（`Actor` 安全运行时）、`infra/{k8s,location,lro}`、`transport` 与 `api/gen/go/**`（支持 `CGO_ENABLED=0`） |
+| **Go 平台公共模块** | `github.com/HoronLee/plateau` | Git tag `v*`（`release.yml`） | `cmd/protoc-gen-plateau-mcp`、`security`（云平台 `Actor` 安全运行时）、`infra/{asynq,k8s,location,lro}`、`transport/{client/grpc,server/asynq,server/mcp}` 与 `api/gen/go/**`（支持 `CGO_ENABLED=0`） |
 | **BSR Proto 模块** | `buf.build/plateau/plateau` | `main` 推送与 `v*` tag | `proto/plateau/{security,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun}/**` 公开契约 |
-| **前端平台工具包** | `@horonlee/plateau-utils` | Git tag `plateau-utils/v*` | 强类型长耗时操作（`./lro`）状态监听与 LRO 错误原因守卫（通用客户端与 CRUD 由 `@servora/proto-utils` 提供） |
+| **前端平台工具包** | `@horonlee/plateau-utils` | Git tag `plateau-utils/v*` | 强类型长耗时操作（`./lro`）SSE 进度监听与 LRO 错误原因守卫（通用 HTTP/SSE/WebSocket 客户端与 AIP CRUD 由 `@servora/proto-utils` 提供） |
 
 ### 目录结构
 
@@ -257,16 +274,16 @@ plateau/
 ├── api/                        # 公开契约生成产物（api/gen/{go,ts}，前端包 @plateau/api）
 ├── cmd/                        # 实验期 MCP 代码生成插件（protoc-gen-plateau-mcp，复用 servora/codegen）
 ├── security/                   # 云平台 Actor 安全运行时（actor、identity、authn、authz/openfga、audit、oidc、cap）
-├── infra/                      # 云平台与孵化期基础设施（多集群 k8s、location 地域处理器、强类型 lro）
-├── transport/                  # 传输层扩展（服务间 OIDC gRPC 拨号器、实验期 Streamable HTTP MCP）
+├── infra/                      # 云平台与孵化期基础设施（多集群 k8s、location 地域处理器、asynq 队列、强类型 lro）
+├── transport/                  # 传输层扩展（服务间 OIDC gRPC 拨号器、Asynq 消费/Cron 服务端、Streamable HTTP MCP）
 ├── web/packages/plateau-utils/ # 平台前端工具包（@horonlee/plateau-utils：./lro 与 LRO 错误原因）
 ├── app/                        # 平台核心微服务、云控制台与示范业务应用
 │   ├── identity/               # 统一身份与账号中心（Go service + Next.js web）
 │   ├── audit/                  # 全平台问责审计服务（Go service）
 │   ├── admin/                  # 纯无状态平台运维控制面（Go service + Vue Vben web）
 │   ├── resourcemanager/        # 多租户组织、项目、IAM 与服务账号控制面（Go service）
-│   ├── console/                # 租户统一云工作台（React 19 + TanStack Router/Query + shadcn/ui web）
-│   ├── cloudrun/               # 无服务器容器云产品控制面（Go service）
+│   ├── console/                # 租户统一云工作台（React 19 + TanStack Router/Query + shadcn/ui + wterm web）
+│   ├── cloudrun/               # 无服务器容器云产品控制面（Go service · Knative Serving 多集群编排）
 │   └── blog/                   # 外围示范博客应用（Go service + Nuxt web）
 ├── manifests/                  # OpenFGA 授权模型、元组与通用校验脚本
 ├── deploy/                     # 框架级多阶段 Dockerfile（docker/）与 Kustomize 清单（k8s/）
@@ -284,7 +301,7 @@ plateau/
 | 命令 | 说明 |
 | --- | --- |
 | `just init` | 安装 mise 工具链、Git 钩子与全部工作区前后端依赖 |
-| `just k8s::bootstrap` / `just k8s::vendor` | 离线安装 `cert-manager` 与 `Envoy Gateway` / 拉取更新上游控制器清单 |
+| `just k8s::bootstrap` / `just k8s::vendor` | 离线安装 `cert-manager`、`Envoy Gateway` 与 `Knative Serving + net-gateway-api` / 拉取更新上游控制器清单 |
 | `just k8s::trust-ca` / `just k8s::validate` | 导入本地集群开发根 CA / 渲染校验 `local` 与 `prod` Kustomize 清单 |
 | `just dev` / `just dev-down` / `just dev-reset` | 启动交互式 Tilt 全栈开发环境（默认跳过 `blog` 与 `meilisearch`，支持 `just dev -- --blog`）/ 停止负载并保留持久化数据与根 CA / 停止负载并清空持久化 PVC 数据（保留根 CA） |
 | `just web::<name>::dev` | 单独启动指定前端本地热重载（`identity` / `admin` / `console` / `blog`） |
@@ -296,7 +313,7 @@ plateau/
 ### 文档导航
 
 - Kubernetes 与 Envoy Gateway 部署编排说明：[`deploy/k8s/README.md`](./deploy/k8s/README.md)
-- 云控制台视觉与组件设计系统（Geist Precision）：[`app/console/web/DESIGN.md`](./app/console/web/DESIGN.md)
+- 云控制台视觉与组件设计系统（Catppuccin Cloud Console）：[`app/console/web/DESIGN.md`](./app/console/web/DESIGN.md)
 - 声明式 MCP 平台工具包与 `protoc-gen-plateau-mcp`：[`docs/mcp.md`](./docs/mcp.md)
 - AIP 标准 CRUD 生态与 `protoc-gen-servora-crud`：[`docs/crud.md`](./docs/crud.md)
 - Identity（Plateau Account Center）认证、授权、外部 IdP 与服务调用：[`docs/identity.md`](./docs/identity.md)
@@ -305,7 +322,7 @@ plateau/
 ## 鸣谢
 
 - 感谢 [Servora](https://github.com/Servora-Kit/servora) 与 [go-kratos](https://github.com/go-kratos/kratos) 提供核心微服务框架与传输能力支撑。
-- 感谢 [Envoy Gateway](https://gateway.envoyproxy.io/)、[cert-manager](https://cert-manager.io/)、[OpenFGA](https://openfga.dev/)、[Model Context Protocol Go SDK](https://github.com/modelcontextprotocol/go-sdk)、[TanStack](https://tanstack.com/)、[shadcn/ui](https://ui.shadcn.com/)、[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Next.js](https://nextjs.org/)、[ClickHouse](https://clickhouse.com/) 与开源社区的支持。
+- 感谢 [Envoy Gateway](https://gateway.envoyproxy.io/)、[Knative](https://knative.dev/)、[cert-manager](https://cert-manager.io/)、[OpenFGA](https://openfga.dev/)、[Asynq](https://github.com/hibiken/asynq)、[Model Context Protocol Go SDK](https://github.com/modelcontextprotocol/go-sdk)、[TanStack](https://tanstack.com/)、[shadcn/ui](https://ui.shadcn.com/)、[wterm](https://wterm.dev/)、[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Next.js](https://nextjs.org/)、[ClickHouse](https://clickhouse.com/) 与开源社区的支持。
 
 ## 许可证
 

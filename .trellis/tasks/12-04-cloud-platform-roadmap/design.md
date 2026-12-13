@@ -2,7 +2,7 @@
 
 > [PCP 总路线图](prd.md)列出平台产品。本文记录各产品共同遵守的架构约定。产品有独立设计文档后，在[产品技术选型索引](#6-产品技术选型索引)中只保留选型摘要和链接。
 
-平台统一运行在 Kubernetes 上，使用 Kustomize 管理清单，开发环境通过 Tilt 在 OrbStack 或 k3s 上运行。服务发现使用 Servora 的 Kubernetes 注册中心。Account Center、ResourceManager、Admin、Audit 和 Cloud Console 为各产品提供统一身份、租户治理、审计和访问入口。
+平台统一运行在 Kubernetes 上，使用 Kustomize 管理清单，开发环境通过 Tilt 在 OrbStack 或 k3s 上运行。服务发现使用 Servora 的 Kubernetes 注册中心。Account Center、ResourceManager、Admin、Audit 和 Cloud Console 为各底座产品与上层场景业务提供统一身份、租户治理、审计和可按部署场景灵活裁剪的工作台入口。
 
 ## 1. 南北向网关拓扑：控制面策略收敛与租户数据面隔离
 
@@ -12,7 +12,7 @@
   - `console.plateau.*`：面向租户客户的统一云控制台（`Plateau Cloud Console`，挂载 `console-oidc-policy`；同源转发 `/v1/<service>` 至后端控制面服务，避免浏览器跨域 CORS 预检）。
   - `api.plateau.*`：面向 CLI、SDK、Terraform 与机器身份的统一控制面 API 入口（挂载唯一的 `cloud-api-jwt-policy`）。
 - **单一控制面受众（Audience）与常数级安全策略**：
-  - `resourcemanager`、`cloudrun`、`cloudsql`、`compute` 等所有面向租户的云产品 API 统一使用单一控制面受众（`https://api.plateau.*`），按正交的 `/v1/<service>` 路径前缀（如 `/v1/resourcemanager`、`/v1/cloudrun`）分发到对应微服务。
+  - `resourcemanager`、`cloudrun`、`compute` 等所有面向租户的云产品 API 统一使用单一控制面受众（`https://api.plateau.*`），按正交的 `/v1/<service>` 路径前缀（如 `/v1/resourcemanager`、`/v1/cloudrun`）分发到对应微服务。
   - 全平台控制面 `SecurityPolicy` 维持常数级（2 条控制台 `oidc` + 1 条云 API `jwt`），新增云产品微服务仅在 `cloud-api-route`、`cloud-api-docs-route` 与 `console-app-route` 追加路由规则，不随服务数线性膨胀策略文件。
 - **租户数据面与控制面隔离**：
   - 平台统一管理 Envoy Gateway 和 TLS 证书。`plateau-gateway` 对接唯一的上游负载均衡器，控制面与租户工作负载使用不同的域名、监听器和证书。`plateau-internal-gateway` 仅通过 `ClusterIP` 提供集群内部访问。
@@ -34,12 +34,12 @@
 - **OpenFGA 模块化项目权限扩展与租户状态排除（免跨服务同步查询）**：
   - 在 `manifests/openfga/resourcemanager.fga` 中通过 `frozen`（组织被平台冻结）与 `deleted`（项目被软删除）配合 OpenFGA 原生 `but not` 差集运算定义有效权限（如项目写权限排斥 `deleted or frozen from organization`，常规读权限排斥 `deleted`），由 `resourcemanager` 在冻结/解冻、软删/恢复时幂等同步状态元组。
   - 当云产品以 `Project` 为最小授权单位时，优先在独立模块文件（如 `cloudrun.fga`）中通过 `extend type project` 派生领域动作（如 `can_view_<product>: can_view`、`can_manage_<product>: can_edit`），免除单资源实例级 OpenFGA Tuple 双写；仅在确有单实例独立分享授权需求时再引入子资源 `type`。
-  - 各下游云产品（`cloudrun`、`cloudsql` 等）无需在每次写请求中跨服务 RPC 回调 `resourcemanager` 查询组织/项目状态，仅凭标准 OpenFGA 鉴权检查即可统一阻断不存在项目、已软删除项目与已冻结组织的非法操作（按公有云惯例返回 `403 PERMISSION_DENIED`）。
+  - 各下游云产品（`cloudrun`、`compute` 等）无需在每次写请求中跨服务 RPC 回调 `resourcemanager` 查询组织/项目状态，仅凭标准 OpenFGA 鉴权检查即可统一阻断不存在项目、已软删除项目与已冻结组织的非法操作（按公有云惯例返回 `403 PERMISSION_DENIED`）。
 - **基于 `go.einride.tech/aip/resourcename` 的统一资源名解析与中间件鉴权**：
   - 代码生成插件基于 Go 官方 `google.golang.org/protobuf/compiler/protogen` 构建（不引入已停更的 `protoc-gen-star`）；凡涉及 AIP-122 资源名模板校验、扫描与变量提取，在 `protoc-gen-plateau-crud`、`protoc-gen-plateau-authz` 与 `security/authz/openfga` 运行时中统一复用 `go.einride.tech/aip/resourcename`，消除手写路径解析轮子。
   - `AuthzRule` 支持为多级资源路径字段（如 `projects/{project}/locations/{location}/services/{service}`）声明资源名匹配模板提取目标裸 ID（如 `{project}`，支持非提取段使用 `-` 通配符如 `locations/-`），使下游云产品在路由中间件层一步完成身份提取与 OpenFGA 鉴权，免除 `biz` 层重复鉴权样板；对 Kratos `kgrpc.Server` 一元拦截器未覆盖的内部 gRPC 服务端流 RPC（`returns (stream ...)`），服务端必须在 `ActorFrom(stream.Context())` 缺失时显式补齐 `ServiceClaims` + OpenFGA 校验以防流式端口裸奔。
 - **微服务 Kubernetes RBAC 最小权限隔离**：
-  - 遵循每个微服务独立 K8s `ServiceAccount` 与最小权限原则：凡需操作 Kubernetes API 的云产品服务（如 `cloudrun`、`cloudsql`、`pke`）必须声明专属 K8s `ServiceAccount` 与最小范围 `Role` / `ClusterRole`，绝不与无集群编排职责的控制面服务共享高权限凭据。
+  - 遵循每个微服务独立 K8s `ServiceAccount` 与最小权限原则：凡需操作 Kubernetes API 的云产品服务（如 `cloudrun`、`compute`）必须声明专属 K8s `ServiceAccount` 与最小范围 `Role` / `ClusterRole`，绝不与无集群编排职责的控制面服务共享高权限凭据。
 
 ## 3. 东西向隔离与安全职责分层（Cilium eBPF + 应用层 ReBAC）
 
@@ -69,16 +69,14 @@
   - **异步模型分层（K8s 声明式状态投影 + Asynq 通用队列传输 + 零 `Any` 强类型 `plateau.lro.v1`）**：
     - 对 K8s Operator 持续调谐的常规配置变更，通过资源自身的 `reconciling`、`observed_generation` 与 `conditions` 返回进度，不额外创建长任务。
     - **第一层通用任务队列（`infra/asynq` + `transport/server/asynq`）**：采用 100% MIT 开源的 `hibiken/asynq` 直接复用 `infra/redis` `*redis.Client`（保持 `../servora` 微内核零 Redis 依赖，不设多余 YAML 配置段），按代码级 `<namespace>:<queue>` 强制隔离多服务队列，直接透传原生 `asynq.Option` / `Inspector` / `asynq.Config`，支撑即发即忘短任务、多条同类型声明式周期定时任务（Cron）及按需扩展的 `asynq.Group` 批处理聚合。
-    - **第二层可追踪长任务（`plateau.lro.v1.Operation` + `infra/lro`）**：面向备份导出、PITR 恢复、主从切换、快照克隆等租户可感知长耗时操作，摒弃 `google.longrunning.Operation` 的 `google.protobuf.Any`（消除 OpenAPI / TypeScript / MCP 类型擦除）、`google.rpc.Status`（`OperationError` 直接对齐平台 Kratos `{ code, reason, message, metadata }` 契约）及长轮询 `WaitOperation`；各消费服务通过 `infra/lro/ent` `OperationMixin` 在自身 PostgreSQL 库维护 `operations` 持久化真相源（历史记录默认永久保留，Redis 队列临时态完成后快速过期），业务在数据库事务（对齐 Ent `sql/execquery` 与 `database/sql`）内落库后即时以幂等 `asynq.TaskID(opID)` 入队并辅以 15s 兜底补投自愈，同时复用 Redis Pub/Sub 原生提供单/多副本一致的 `Get/List/Cancel/Watch`（SSE 实时流）。
+    - **第二层可追踪长任务（`plateau.lro.v1.Operation` + `infra/lro`）**：面向系统镜像导入、弹性云盘快照与克隆、云盘扩容、容器镜像构建等租户可感知长耗时操作，摒弃 `google.longrunning.Operation` 的 `google.protobuf.Any`（消除 OpenAPI / TypeScript / MCP 类型擦除）、`google.rpc.Status`（`OperationError` 直接对齐平台 Kratos `{ code, reason, message, metadata }` 契约）及长轮询 `WaitOperation`；各消费服务通过 `infra/lro/ent` `OperationMixin` 在自身 PostgreSQL 库维护 `operations` 持久化真相源（历史记录默认永久保留，Redis 队列临时态完成后快速过期），业务在数据库事务（对齐 Ent `sql/execquery` 与 `database/sql`）内落库后即时以幂等 `asynq.TaskID(opID)` 入队并辅以 15s 兜底补投自愈，同时复用 Redis Pub/Sub 原生提供单/多副本一致的 `Get/List/Cancel/Watch`（SSE 实时流）。
 
 ## 6. 产品技术选型索引
 
-| 产品 | 核心技术选型 |
+| 产品 / 模块 | 核心技术选型 |
 | --- | --- |
-| [PCR](../12-13-cloudrun-roadmap/design.md) | Service 使用 Knative Serving；规划采用 Kubernetes Job / CronJob 执行作业、BuildKit 构建镜像。 |
-| PCS | 以 CloudNativePG 管理 PostgreSQL 实例、规格、高可用切换和数据库账号。物理备份与 WAL 归档使用内部 RustFS，支持时间点恢复（PITR）和运行监控。MySQL 按需评估。 |
-| PCE | 在 KubeVirt 与 Proxmox VE API 之间评估虚拟化方案，统一管理虚拟机生命周期、VPC、子网、安全组、云盘与快照，提供 Web VNC 和 SSH 访问。 |
-| PCN | 公网入口复用 Envoy Gateway 和 ACME 证书签发能力；CDN 支持缓存策略、按路径或标签失效及访问统计。 |
-| PKE | 依赖虚拟化与租户网络，采用 Cluster API，评估 Kamaji 或 vCluster 托管控制面，工作节点池按租户隔离。 |
+| [PCR](../12-13-cloudrun-roadmap/design.md) | `Service` 使用 Knative Serving（复用 Envoy Gateway 与 `cert-manager` 提供默认入口及自定义域名，按需支持单实例挂载 K8s PVC 持久化存储卷）；规划采用 Kubernetes `Job` / `CronJob` 执行作业、BuildKit 构建镜像。 |
+| PCE | 基于 **KubeVirt** 与 Kubernetes **CSI / CDI** 统一管理轻量云服务器生命周期、弹性云盘（挂载、扩容、快照与克隆，长耗时操作复用 `infra/lro`）、虚拟网络与 L4/L7 端口映射，提供 Web SSH（`wterm`）与 Web VNC 访问。 |
+| 上层场景业务（应用市场 / Dev Container / 游戏面板） | 在 `Console` 通过声明式模块注册渐进演进，经公开控制面契约编排 `PCR` 容器或 `PCE` 轻量实例、弹性云盘与端口映射，不绕过控制面直接读写底层集群 CR，同一套底座同时支撑内部研发工作流与对外云服务。 |
 
-RustFS 仅作内部对象存储，不单独提供 Cloud Storage。AI API 中转、企业 API 变现治理及大数据与 BI 不在 PCP 产品范围内。
+RustFS 仅作内部对象存储（供镜像制品、云盘快照与存档备份等内部消费），不单独对外提供 Cloud Storage。托管关系型数据库（Cloud SQL）、托管 Kubernetes 集群（PKE）、边缘 CDN（Edge）、AI API 中转、企业 API 变现治理及大数据与 BI 不在 PCP 产品范围内。

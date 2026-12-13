@@ -1,9 +1,26 @@
 # Plateau Cloud Platform（PCP）产品路线图
 
+面向**企业内部研发工作流**与**对外大众化云服务**的渐进式云平台，通过 `Plateau Cloud Console` 统一交付并支持按部署场景灵活组合功能模块。底层基础设施仅聚焦**容器运行底座（`PCR`）**与**轻量云服务器及弹性云盘底座（`PCE`）**两大基座，在此之上渐进构建低门槛的上层场景业务。
+
+## 核心基础设施底座
+
 | 产品 | 领域 | 产品定位 |
 | --- | --- | --- |
-| PCR · Plateau Cloud Run | `cloudrun` | [无服务器容器托管](../12-13-cloudrun-roadmap/prd.md) |
-| PCS · Plateau Cloud SQL | `cloudsql` | 托管关系型数据库，优先支持 PostgreSQL |
-| PCE · Plateau Compute Engine | `compute` | 虚拟机、块存储与虚拟私有网络 |
-| PCN · Plateau Cloud Network | `edge` | 公网负载均衡与 CDN 内容加速 |
-| PKE · Plateau Kubernetes Engine | `pke` | 托管 Kubernetes 集群 |
+| PCR · Plateau Cloud Run | `cloudrun` | [无服务器容器与作业托管](../12-13-cloudrun-roadmap/prd.md)（HTTP 服务、单实例持久卷挂载、自定义域名、作业与镜像构建） |
+| PCE · Plateau Compute Engine | `compute` | 基于 KubeVirt 的轻量云服务器、弹性云盘（挂载 / 扩容 / 快照）、虚拟网络与端口映射 |
+
+## 渐进式上层场景业务
+
+基于 `PCR` 与 `PCE` 底座能力向上生长，统一集成于 `Console` 工作台：
+
+| 业务模块 | 依托底座 | 场景定位 |
+| --- | --- | --- |
+| 应用市场 | `PCR` / `PCE` | 面向大众与内部团队的一键开源应用模板目录（参数表单化配置 + 自动挂载持久化存储） |
+| 云端开发环境（Dev Container） | `PCE` / `PCR` | 一键上云的持久化远程开发工作区，支持停机保盘、IDE 直连与 Web 终端访问 |
+| 游戏云面板（如 Minecraft 开服） | `PCE` | 面向大众娱乐场景的一键开服、TCP/UDP 端口映射、云盘存档快照备份与在线控制台 |
+
+## 明确不纳入的产品方向
+
+- **不做托管关系型数据库（Cloud SQL）、托管 Kubernetes 集群（PKE）与边缘 CDN 网络产品（Edge / CDN）**：公网入口、自动证书与端口转发直接基于平台现有 Envoy Gateway 与 `cert-manager` 作为容器和云主机的配套网络能力提供，不单独建设依赖海量节点资源的 CDN 产品线。
+- **不单独对外售卖对象存储（Cloud Storage）**：内部 RustFS 仅服务于制品构建、云盘快照与存档备份等平台内部需求。
+- **不做 AI API 中转站、企业 API 变现治理及大数据与 BI 产品**。
