@@ -1,0 +1,3 @@
+{"file":".trellis/spec/console/index.md","reason":"Console 规范入口，区分租户工作台与平台管理"}
+{"file":".trellis/spec/resourcemanager/architecture.md","reason":"组织与项目的归属和权限规则"}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"复用导航注册、路径匹配和菜单定义，避免重复实现"}
