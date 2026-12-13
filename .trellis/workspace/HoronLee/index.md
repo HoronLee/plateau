@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 40
-- **Last Active**: 2026-12-12
+- **Total Sessions**: 41
+- **Last Active**: 2026-12-13
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1172 | Active |
+| `journal-1.md` | ~1207 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 41 | 2026-12-13 | Console 全局导航与产品侧栏重构 | `e5621f83` | `main` |
 | 40 | 2026-12-12 | Cloud Run 服务工作台与不可变凭据快照 | `fd5a67ac`, `776d2674`, `04b37113` | `main` |
 | 39 | 2026-12-12 | 阶段二：Plateau 通用应用套件回沉 Servora 与消费侧瘦身 | `28fdcc2`, `5fa1488e`, `df1c6a54` | `main` |
 | 38 | 2026-12-11 | Servora v0.15.0 多模块拆分发版与 Plateau 全仓迁移 | `512412c9`, `c4a0fdd3`, `4f0b4836`, `92386b27` | `main` |

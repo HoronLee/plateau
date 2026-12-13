@@ -1170,3 +1170,38 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Next Steps
 
 - 真实私仓认证、日志终端初始化失败注入和完整下载流程未实测，详见归档实施记录。
+
+
+## Session 41: Console 全局导航与产品侧栏重构
+<!-- trellis-session: v=2 fp=c0fbdab820abc2f7 -->
+
+**Date**: 2026-12-13
+**Task**: Console 全局导航与产品侧栏重构
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+统一全局抽屉、项目欢迎页和模块导航，沿用 Lucide 并修复 Tooltip 与 Sonner 双主题配色。
+
+### Main Changes
+
+- 由注册表统一提供导航、快速访问和快捷搜索；Cloud Run 默认进入服务列表，保留详情页签及原有 URL。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `e5621f83` | feat(console): introduce global navigation drawer and module sidebars |
+
+### Testing
+
+- [OK] Console 49 个测试、Lint、类型检查、生产构建及模拟接口下的桌面和移动浏览器验证通过。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- 待本地网关启动后核对真实登录、授权和日志长连接。
