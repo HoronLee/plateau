@@ -28,20 +28,20 @@ require (
 	buf.build/go/protovalidate v1.4.1
 	entgo.io/ent v0.14.6
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
-	github.com/Servora-Kit/servora v0.16.1
-	github.com/Servora-Kit/servora/infra/clickhouse v0.16.1
-	github.com/Servora-Kit/servora/infra/entgo v0.16.1
-	github.com/Servora-Kit/servora/infra/kafka v0.16.1
-	github.com/Servora-Kit/servora/infra/meilisearch v0.16.1
-	github.com/Servora-Kit/servora/infra/openfga v0.16.1
-	github.com/Servora-Kit/servora/infra/redis v0.16.1
-	github.com/Servora-Kit/servora/infra/s3 v0.16.1
-	github.com/Servora-Kit/servora/registry/k8s v0.16.1
-	github.com/Servora-Kit/servora/security/jwt v0.16.1
-	github.com/Servora-Kit/servora/security/session v0.16.1
-	github.com/Servora-Kit/servora/security/session/postgres v0.16.1
-	github.com/Servora-Kit/servora/transport/server/kafka v0.16.1
-	github.com/Servora-Kit/servora/wire v0.16.1
+	github.com/Servora-Kit/servora v0.17.0
+	github.com/Servora-Kit/servora/infra/clickhouse v0.17.0
+	github.com/Servora-Kit/servora/infra/entgo v0.17.0
+	github.com/Servora-Kit/servora/infra/kafka v0.17.0
+	github.com/Servora-Kit/servora/infra/meilisearch v0.17.0
+	github.com/Servora-Kit/servora/infra/openfga v0.17.0
+	github.com/Servora-Kit/servora/infra/redis v0.17.0
+	github.com/Servora-Kit/servora/infra/s3 v0.17.0
+	github.com/Servora-Kit/servora/registry/k8s v0.17.0
+	github.com/Servora-Kit/servora/security/jwt v0.17.0
+	github.com/Servora-Kit/servora/security/session v0.17.0
+	github.com/Servora-Kit/servora/security/session/postgres v0.17.0
+	github.com/Servora-Kit/servora/transport/server/kafka v0.17.0
+	github.com/Servora-Kit/servora/wire v0.17.0
 	github.com/alexedwards/argon2id v1.0.0
 	github.com/alexedwards/scs/postgresstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
@@ -85,6 +85,7 @@ require (
 	k8s.io/api v0.37.3
 	k8s.io/apimachinery v0.37.3
 	k8s.io/client-go v0.37.3
+	k8s.io/utils v0.0.0-20260626114624-be93311217bd
 	knative.dev/networking v0.0.0-20261026130131-cfc431598730
 	knative.dev/pkg v0.0.0-20261128164806-08c708b0ca6b
 	knative.dev/serving v0.51.2
@@ -98,7 +99,7 @@ require (
 	github.com/ClickHouse/ch-go v0.76.0 // indirect
 	github.com/MicahParks/jwkset v0.11.4 // indirect
 	github.com/MicahParks/keyfunc/v3 v3.9.2 // indirect
-	github.com/Servora-Kit/servora/infra/k8s v0.16.1 // indirect
+	github.com/Servora-Kit/servora/infra/k8s v0.17.0 // indirect
 	github.com/agext/levenshtein v1.2.3 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
@@ -252,7 +253,6 @@ require (
 	gopkg.in/yaml.v3 v3.0.1 // indirect
 	k8s.io/klog/v2 v2.140.0 // indirect
 	k8s.io/kube-openapi v0.0.0-20260821135717-be32def86098 // indirect
-	k8s.io/utils v0.0.0-20260626114624-be93311217bd // indirect
 	sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
 	sigs.k8s.io/randfill v1.0.0 // indirect
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
