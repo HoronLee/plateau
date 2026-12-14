@@ -1205,3 +1205,29 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Next Steps
 
 - 待本地网关启动后核对真实登录、授权和日志长连接。
+
+
+## Session 42: Servora v0.17.0 配置契约强类型化发版与 Plateau 全仓同步
+<!-- trellis-session: v=2 fp=2e99e95be55d8fa5 -->
+
+**Date**: 2026-12-14
+**Task**: Servora v0.17.0 配置契约强类型化发版与 Plateau 全仓同步
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+将 Servora ClickHouse、Kafka、Consul、Session 配置升级为强类型枚举并修复 Kafka 非 ALL 确认级别幂等写冲突与嵌套凭据脱敏传播，将 Database 合并为单一脱敏 dsn 字段并在 infra/entgo 新增 OpenDB 共享连接池构造，发布 Servora v0.17.0；同步完成 Plateau Identity OIDC 私有配置强类型化、共享连接池复用、K8s 与服务配置切换、锁文件升级及规范文档沉淀。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b7ea8c80` | refactor(proto,infra)!: harden config enums, single-dsn db, and secret redaction |
+| `aa5ffd7e` | refactor(config,data): adopt strong config enums, database.dsn, and entgo.OpenDB |
+| `78b21ef7` | docs(trellis): update servora config/provider specs and task artifacts |
+| `0da71eb0` | chore(deps): bump servora modules to v0.17.0 |
+
+### Status
+
+[OK] **Completed**
