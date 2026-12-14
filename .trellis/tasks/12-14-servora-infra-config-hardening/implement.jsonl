@@ -1,0 +1,12 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层检查与代码复用通用指南索引"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto、生成物、Go 适配层与 YAML 配置的一致性规范"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "消除重复 NewSQLDB 与无复用私有辅助函数的复用规范"}
+{"file": ".trellis/spec/servora/proto/index.md", "reason": "Servora 公开源 Proto 变更与生成校验流程"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "Servora 配置段 section、Apply() error 与注解契约"}
+{"file": ".trellis/spec/servora/proto/generation.md", "reason": "Buf 代码生成与 GOWORK=off gen-check 要求"}
+{"file": ".trellis/spec/servora/framework/index.md", "reason": "Servora 框架根模块与子模块开发与门禁索引"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "25 个独立子模块三态构造、不原地修改输入配置及连接所有权契约"}
+{"file": ".trellis/spec/servora/framework/kafka.md", "reason": "infra/kafka 客户端构造与行为契约"}
+{"file": ".trellis/spec/servora/framework/security.md", "reason": "security/session 会话配置与管理器契约"}
+{"file": ".trellis/spec/plateau/infra/index.md", "reason": "Plateau 对 Servora 基础设施子模块的消费约定"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Plateau 微服务后端 data 层与配置加载规范"}

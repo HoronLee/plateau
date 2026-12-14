@@ -29,4 +29,63 @@
 | 明确空字符串且声明最小长度为 1 | 值校验失败 |
 | 列表或映射中的消息值为 `nil` | 返回元素位置错误 |
 
+## 配置枚举建模与嵌套脱敏（Code-Spec）
+
+### 1. Scope / Trigger
+- 新增或修改 `proto/servora/**/v1/config.proto` 与各服务私有 `app/*/service/internal/conf/*.proto` 时触发。
+
+### 2. Signatures
+- 封闭枚举字段：`MyEnum field = N [(buf.validate.field).enum.defined_only = true];`（必填枚举加 `not_in: [0]`）。
+- 标量敏感凭据字段：`string secret = N [(servora.redact.v3.value).string = ""];`
+- 含敏感字段的单值嵌套子消息：`SubConfig sub = N [(servora.redact.v3.value).message.apply = true];`
+
+### 3. Contracts
+- **封闭选项 vs 开放扩展点**：底层协议或 SDK 选项集合封闭固定时（如 `clickhouse.v1.Compression`、`kafka.v1.{RequiredAcks,Compression,Kafka.SASL.Mechanism}`、`consul.v1.Scheme`、`session.v1.SameSite`、Identity 私有 `conf.{ApplicationType,TokenEndpointAuthMethod}`），必须在包顶层（或紧密归属的子消息内）定义强类型 `enum`（`0` 号保留 `*_UNSPECIFIED` 表示采用默认策略），配合 `defined_only = true` 在解码期直接拦截未知值，禁止在 Go 适配层手写 `strings.ToLower/TrimSpace` 解析。反之，支持运行时通过代码注册自定义实现的开放插件扩展点（如 `AuditEmitter.backend` 配合 `WithBackend(name, fn)`，或透传至 `net.Dial` 的 `Redis.network`）必须保持 `string`，不得改为 `enum`。
+- **嵌套凭据脱敏传播**：`protoc-gen-redact` 不会自动递归未标注的子消息。凡子消息内含 `(servora.redact.v3.value)` 敏感字段（如 `Mail.smtp`、`Kafka.sasl`、`config/{consul,etcd,nacos}.Source.client`、`registry/{consul,etcd,nacos}.Registry.client`），父字段必须声明 `(servora.redact.v3.value).message.apply = true`，确保对顶层配置段调用 `.Redact()` 时递归脱敏。
+
+### 4. Validation & Error Matrix
+- YAML 传入未定义枚举名 -> `protojson` 解码阶段报错拦截。
+- Go 代码构造未定义枚举整数（如 `Compression(99)`） -> `Apply()` 触发 `protovalidate` `enum.defined_only` 报错拦截。
+- 必填子块中的枚举为 `0`（如 `Kafka.SASL.mechanism = MECHANISM_UNSPECIFIED`） -> `Apply()` 触发 `enum.not_in` 报错拦截。
+- 顶层配置段调用 `.Redact()` -> 所有直接敏感字段与标注 `message.apply = true` 的子消息敏感字段均输出为空串或掩码，且原对象不被修改。
+
+### 5. Good/Base/Bad Cases
+- **Good**：`kafka.yaml` 配置 `required_acks: REQUIRED_ACKS_ALL`，`SASL` 字段带 `message.apply = true`，`kafkaCfg.Redact()` 不包含 `sasl.password` 明文。
+- **Base**：省略枚举字段时解码为 `*_UNSPECIFIED (0)`，由构造函数映射为组件安全默认值（如 `SameSite` 默认 `Lax`、`RequiredAcks` 默认 `AllISRAcks`）。
+- **Bad**：在 YAML 中书写旧式魔法数字 `required_acks: -1` 或拼写错误的字符串，或父消息漏加 `message.apply = true` 导致 `mailCfg.Redact()` 泄露 `smtp.password`。
+
+### 6. Tests Required
+- 单测须覆盖：合法枚举值构造（含 `0` 默认分支与显式 `NONE` 分支）、越界整数枚举（如 `99`）被 `Apply()` 拒绝、顶层配置段 `.Redact()` 不含任何子消息明文凭据。
+
+### 7. Wrong vs Correct
+
+#### Wrong
+```proto
+message Mail {
+  option (servora.conf.v1.section) = true;
+  SMTP smtp = 1; // 漏加 message.apply，Mail.Redact() 会泄露 smtp.password
+}
+message ClickHouse {
+  optional string compression = 9; // 封闭选项用了自由字符串，需手写 switch 解析且易漏项
+}
+```
+
+#### Correct
+```proto
+enum Compression {
+  COMPRESSION_UNSPECIFIED = 0;
+  COMPRESSION_NONE = 1;
+  COMPRESSION_LZ4 = 2;
+  COMPRESSION_LZ4HC = 3;
+  COMPRESSION_ZSTD = 4;
+}
+message Mail {
+  option (servora.conf.v1.section) = true;
+  SMTP smtp = 1 [(servora.redact.v3.value).message.apply = true];
+}
+message ClickHouse {
+  Compression compression = 9 [(buf.validate.field).enum.defined_only = true];
+}
+```
+
 入口：`GOWORK=off go test -race ./cmd/... ./config/... ./bootstrap/...`。

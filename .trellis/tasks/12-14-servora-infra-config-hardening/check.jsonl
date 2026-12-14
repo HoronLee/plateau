@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/guides/index.md", "reason": "跨层检查与代码复用通用指南索引"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "核验 Proto 枚举、YAML 配置、K8s 清单与测试无遗漏"}
+{"file": ".trellis/spec/guides/code-reuse-thinking-guide.md", "reason": "核验无冗余结构体、重复私有函数与过度防御判空"}
+{"file": ".trellis/spec/servora/proto/index.md", "reason": "Servora Proto 生成与 lint/gen-check 质量检查"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "核验 Apply() 校验与 redact 脱敏契约"}
+{"file": ".trellis/spec/servora/framework/index.md", "reason": "Servora 多模块 GOWORK=off 编译、静态检查与竞态测试门禁"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "核验子模块入参不变性、连接所有权与版本锁一致性"}
+{"file": ".trellis/spec/servora/framework/kafka.md", "reason": "核验 Kafka 确认级别、压缩与 SASL 选项行为"}
+{"file": ".trellis/spec/servora/framework/security.md", "reason": "核验 Session Cookie SameSite 行为"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "核验 Plateau 服务后端配置与 data 层质量检查"}

@@ -8,7 +8,7 @@
 - 连接构造（`github.com/Servora-Kit/servora/infra/kafka`）：
   - `BuildOpts(cfg *kafkapb.Kafka, extra ...kgo.Opt) ([]kgo.Opt, error)`
   - `NewClient(ctx context.Context, cfg *kafkapb.Kafka, extra ...kgo.Opt) (*kgo.Client, error)`
-  - `NewClientOptional(ctx context.Context, cfg *kafkapb.Kafka, extra ...kgo.Opt) (*kgo.Client, error)`
+  - `NewOptional(ctx context.Context, cfg *kafkapb.Kafka, extra ...kgo.Opt) (*kgo.Client, error)`
   - `WithSlogLogger(l *slog.Logger) kgo.Opt`
   - `New(cfg *kafkapb.Kafka, l *slog.Logger) (*kgo.Client, func(), error)`
 - 入站消费传输层（`github.com/Servora-Kit/servora/transport/server/kafka`）：
@@ -17,9 +17,10 @@
 
 ## 2. 行为契约
 
-- `NewClientOptional` 返回三态语义：`cfg == nil` 或 `brokers` 为空返回 `(nil, nil)`；配置非法或 `Ping` 失败关闭临时客户端并返回 `(nil, err)`；成功返回 `(client, nil)`。
+- `NewOptional` 返回三态语义：`cfg == nil` 或 `brokers` 为空返回 `(nil, nil)`；配置非法或 `Ping` 失败关闭临时客户端并返回 `(nil, err)`；成功返回 `(client, nil)`。
 - `New` 面向 DI 注入：`cfg == nil` 或 `brokers` 为空返回 `(nil, noopCleanup, nil)`；已配置时执行 `Ping` 校验并返回清理函数，清理函数在 `client.Close()` 前以 `DefaultCloseFlushTimeout`（5s）执行 `client.Flush` 刷空缓冲尾批。
-- `BuildOpts` 先深克隆 `cfg` 再执行 `Apply()`，默认注入 `MaxBufferedRecords(4096)` 与 `RecordDeliveryTimeout(max(10s, write_timeout))`，并在 `retry_max > 0` 时同步映射 `RequestRetries`、`RecordRetries` 与 `UnknownTopicRetries`；不默认开启 `AllowAutoTopicCreation()`。SASL `password` 标注 `(servora.redact.v3.value).string = ""`。
+- `BuildOpts` 先深克隆 `cfg` 再执行 `Apply()`，默认注入 `MaxBufferedRecords(4096)` 与 `RecordDeliveryTimeout(max(10s, write_timeout))`，并在 `retry_max > 0` 时同步映射 `RequestRetries`、`RecordRetries` 与 `UnknownTopicRetries`；不默认开启 `AllowAutoTopicCreation()`。
+- **强类型枚举与幂等写联动**：`required_acks`（`RequiredAcks`）、`compression`（`Compression`）与 `sasl.mechanism`（`Kafka.SASL.Mechanism`，配置 `sasl` 时 `not_in: [0]` 必填）均采用强类型枚举。`REQUIRED_ACKS_UNSPECIFIED` 与 `REQUIRED_ACKS_ALL` 保持 `franz-go` 默认 `AllISRAcks` + 幂等生产写入；当显式配置为 `REQUIRED_ACKS_NONE`（`NoAck`）或 `REQUIRED_ACKS_LEADER`（`LeaderAck`）时，`BuildOpts` 自动附加 `kgo.DisableIdempotentWrite()` 以满足 Kafka 幂等协议约束。`Kafka.sasl` 字段标注 `(servora.redact.v3.value).message.apply = true`，连同 `SASL.password` 的 `(servora.redact.v3.value).string = ""` 保证 `Kafka.Redact()` 递归脱敏。
 - `transport/server/kafka.Server` 单实例通过 `WithTopicHandler(topic, handler)` 挂载一个或多个 Topic：
   - 构造期末尾强制注入 `ConsumerGroup`、`ConsumeTopics` 与 `DisableAutoCommit()`（拒绝缺少 `consumer_group`、未注册 `TopicHandler`、空/重复 Topic 或 `AutoCommitMarks`）；
   - 按 Topic 聚合缓冲，达到 `batch_size` 或 `flush_interval` 触发 `BatchHandler(ctx, batch)`；
