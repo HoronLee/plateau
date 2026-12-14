@@ -265,6 +265,10 @@ func (m *OAuthClient) validate(all bool) error {
 
 	// no validation rules for Trusted
 
+	// no validation rules for ApplicationType
+
+	// no validation rules for TokenEndpointAuthMethod
+
 	if m.ClientId != nil {
 		// no validation rules for ClientId
 	}
@@ -283,14 +287,6 @@ func (m *OAuthClient) validate(all bool) error {
 
 	if m.LogoUri != nil {
 		// no validation rules for LogoUri
-	}
-
-	if m.ApplicationType != nil {
-		// no validation rules for ApplicationType
-	}
-
-	if m.TokenEndpointAuthMethod != nil {
-		// no validation rules for TokenEndpointAuthMethod
 	}
 
 	if len(errors) > 0 {

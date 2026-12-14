@@ -22,7 +22,7 @@ import (
 func TestConfigScan(t *testing.T) {
 	for _, key := range []string{
 		"API_DOCS_ENABLE",
-		"RESOURCEMANAGER_DATABASE_SOURCE",
+		"RESOURCEMANAGER_DATABASE_DSN",
 		"IDENTITY_GRPC_ENDPOINT",
 		"APP_VERSION",
 		"APP_ENV",
@@ -91,11 +91,8 @@ func TestConfigScan(t *testing.T) {
 		if got := appCfg.GetExternalUrl(); got != "https://api.plateau.localhost" {
 			t.Fatalf("app.external_url = %q, want https://api.plateau.localhost", got)
 		}
-		if got := dbCfg.GetDriver(); got != "postgresql" {
-			t.Fatalf("database.driver = %q, want postgresql", got)
-		}
-		if got := dbCfg.GetSource(); got != "postgres://postgres:postgres@postgres:5432/resourcemanager?sslmode=disable" {
-			t.Fatalf("database.source = %q", got)
+		if got := dbCfg.GetDsn(); got != "postgres://postgres:postgres@postgres:5432/resourcemanager?sslmode=disable" {
+			t.Fatalf("database.dsn = %q", got)
 		}
 		services := clientCfg.GetServices()
 		if len(services) != 1 || services[0].GetName() != "identity.service" ||
@@ -129,7 +126,7 @@ func TestConfigScan(t *testing.T) {
 		}
 		if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) ||
 			kafkaCfg.GetClientId() != "resourcemanager.service" ||
-			kafkaCfg.GetRequiredAcks() != -1 {
+			kafkaCfg.GetRequiredAcks() != kafkapb.RequiredAcks_REQUIRED_ACKS_ALL {
 			t.Fatalf("unexpected kafka: %+v", kafkaCfg)
 		}
 		if !auditCfg.GetEnabled() ||

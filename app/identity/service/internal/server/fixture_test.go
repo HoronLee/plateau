@@ -85,7 +85,7 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 		t.Skip("IDENTITY_TEST_POSTGRES_DSN is required")
 	}
 	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-	dbConfig := &dbv1.Database{Driver: "pgx", Source: dsn}
+	dbConfig := &dbv1.Database{Dsn: dsn}
 	admin, closeAdmin, err := data.NewSQLDB(dbConfig)
 	check(t, err)
 	schema := "server_" + strings.ReplaceAll(uuid.NewString(), "-", "")
@@ -102,7 +102,7 @@ func newServerFixtureWithIdpOptions(t *testing.T, idpOpts ...idp.Option) *server
 	if strings.Contains(dsn, "?") {
 		separator = "&"
 	}
-	dbConfig.Source += separator + "search_path=" + schema
+	dbConfig.Dsn += separator + "search_path=" + schema
 	db, closeDB, err := data.NewSQLDB(dbConfig)
 	check(t, err)
 	t.Cleanup(closeDB)

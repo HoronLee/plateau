@@ -5,7 +5,6 @@ import (
 	"database/sql"
 	"fmt"
 	"log/slog"
-	"time"
 
 	"entgo.io/ent/dialect"
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
@@ -92,25 +91,7 @@ func NewRedisClient(config *redispb.Redis) (*redis.Client, func(), error) {
 
 // NewSQLDB 拥有 Ent 和 SCS 共用的 pgx 连接池。
 func NewSQLDB(config *dbv1.Database) (*sql.DB, func(), error) {
-	if config.GetSource() == "" {
-		return nil, nil, fmt.Errorf("identity PostgreSQL configuration is required")
-	}
-	switch config.GetDriver() {
-	case "postgres", "postgresql", "pgx":
-	default:
-		return nil, nil, fmt.Errorf("identity service requires PostgreSQL")
-	}
-	db, err := sql.Open("pgx", config.GetSource())
-	if err != nil {
-		return nil, nil, fmt.Errorf("open identity database: %w", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-		return nil, nil, fmt.Errorf("connect identity database: %w", err)
-	}
-	return db, func() { _ = db.Close() }, nil
+	return entdriver.OpenDB(config, entdriver.WithRequiredDialect(dialect.Postgres))
 }
 
 // NewHTTPSessionManager 依赖已初始化的 Ent Schema，再启用 Store 清理流程。

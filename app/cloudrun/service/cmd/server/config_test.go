@@ -23,7 +23,7 @@ import (
 func TestConfigScan(t *testing.T) {
 	for _, key := range []string{
 		"API_DOCS_ENABLE",
-		"CLOUDRUN_DATABASE_SOURCE",
+		"CLOUDRUN_DATABASE_DSN",
 		"APP_VERSION",
 		"APP_ENV",
 		"CLOUD_API_PUBLIC_ORIGIN",
@@ -80,8 +80,7 @@ func TestConfigScan(t *testing.T) {
 		require.Equal(t, "0.0.0.0:20051", serverCfg.GetGrpc().GetListen().GetAddr())
 		require.Equal(t, "cloudrun.service", appCfg.GetName())
 		require.Equal(t, "https://api.plateau.localhost", appCfg.GetExternalUrl())
-		require.Equal(t, "postgresql", dbCfg.GetDriver())
-		require.Equal(t, "postgres://postgres:postgres@postgres:5432/cloudrun?sslmode=disable", dbCfg.GetSource())
+		require.Equal(t, "postgres://postgres:postgres@postgres:5432/cloudrun?sslmode=disable", dbCfg.GetDsn())
 		require.Empty(t, clientMap)
 		require.Equal(t, "otel-collector:4317", obsCfg.GetOtlp().GetEndpoint())
 		require.True(t, k8sRegCfg.GetEnable())
@@ -116,7 +115,7 @@ func TestConfigScan(t *testing.T) {
 
 		require.True(t, slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}))
 		require.Equal(t, "cloudrun.service", kafkaCfg.GetClientId())
-		require.Equal(t, int32(-1), kafkaCfg.GetRequiredAcks())
+		require.Equal(t, kafkapb.RequiredAcks_REQUIRED_ACKS_ALL, kafkaCfg.GetRequiredAcks())
 
 		require.True(t, auditCfg.GetEnabled())
 		require.Equal(t, "kafka", auditCfg.GetBackend())

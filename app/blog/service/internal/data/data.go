@@ -5,7 +5,6 @@ import (
 	"context"
 	"database/sql"
 	"fmt"
-	"time"
 
 	"entgo.io/ent/dialect"
 	entmodel "github.com/HoronLee/plateau/app/blog/service/internal/data/ent"
@@ -94,25 +93,7 @@ func NewData(
 
 // NewSQLDB opens and pings the PostgreSQL pool shared by Ent and SCS.
 func NewSQLDB(config *dbv1.Database) (*sql.DB, func(), error) {
-	if config.GetSource() == "" {
-		return nil, nil, fmt.Errorf("blog PostgreSQL configuration is required")
-	}
-	switch config.GetDriver() {
-	case "postgres", "postgresql", "pgx":
-	default:
-		return nil, nil, fmt.Errorf("blog requires PostgreSQL")
-	}
-	db, err := sql.Open("pgx", config.GetSource())
-	if err != nil {
-		return nil, nil, fmt.Errorf("open blog database: %w", err)
-	}
-	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-	defer cancel()
-	if err := db.PingContext(ctx); err != nil {
-		_ = db.Close()
-		return nil, nil, fmt.Errorf("connect blog database: %w", err)
-	}
-	return db, func() { _ = db.Close() }, nil
+	return entdriver.OpenDB(config, entdriver.WithRequiredDialect(dialect.Postgres))
 }
 
 // NewEntDriver resolves the SQL driver through Plateau's Ent integration.

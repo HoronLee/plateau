@@ -328,26 +328,34 @@ func parseAndValidateConfiguredClient(
 	}
 	seenIDs[clientID] = struct{}{}
 
-	appTypeRaw := strings.TrimSpace(configured.GetApplicationType())
-	if appTypeRaw == "" {
-		appTypeRaw = biz.AppTypeWeb
-	}
-	appType, err := biz.ApplicationTypeFromStorage(appTypeRaw)
-	if err != nil {
-		return nil, "", fmt.Errorf("OIDC client %q: %w", clientID, err)
+	var appType identityv1.ApplicationType
+	switch configured.GetApplicationType() {
+	case identityconf.ApplicationType_APPLICATION_TYPE_UNSPECIFIED,
+		identityconf.ApplicationType_APPLICATION_TYPE_WEB:
+		appType = identityv1.ApplicationType_APPLICATION_TYPE_WEB
+	case identityconf.ApplicationType_APPLICATION_TYPE_USER_AGENT:
+		appType = identityv1.ApplicationType_APPLICATION_TYPE_USER_AGENT
+	case identityconf.ApplicationType_APPLICATION_TYPE_NATIVE:
+		appType = identityv1.ApplicationType_APPLICATION_TYPE_NATIVE
+	default:
+		return nil, "", fmt.Errorf("OIDC client %q: %w: unknown application_type %v", clientID, biz.ErrInvalidClientConfig, configured.GetApplicationType())
 	}
 
-	authMethodRaw := strings.TrimSpace(configured.GetTokenEndpointAuthMethod())
-	if authMethodRaw == "" {
-		authMethodRaw = biz.AuthMethodBasic
-	}
-	authMethod, err := biz.AuthMethodFromStorage(authMethodRaw)
-	if err != nil {
-		return nil, "", fmt.Errorf("OIDC client %q: %w", clientID, err)
+	var authMethod identityv1.TokenEndpointAuthMethod
+	switch configured.GetTokenEndpointAuthMethod() {
+	case identityconf.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED,
+		identityconf.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC:
+		authMethod = identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC
+	case identityconf.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST:
+		authMethod = identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST
+	case identityconf.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE:
+		authMethod = identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE
+	default:
+		return nil, "", fmt.Errorf("OIDC client %q: %w: unknown token_endpoint_auth_method %v", clientID, biz.ErrInvalidClientConfig, configured.GetTokenEndpointAuthMethod())
 	}
 
 	rawSecret := configured.GetClientSecret()
-	if authMethodRaw == biz.AuthMethodNone {
+	if authMethod == identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE {
 		if rawSecret != "" {
 			return nil, "", fmt.Errorf("public OIDC client %q must not configure client_secret", clientID)
 		}

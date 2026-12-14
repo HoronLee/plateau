@@ -25,22 +25,138 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// OIDC configures the Plateau Account Center OpenID Provider.
+// ApplicationType 定义 OAuth 客户端应用运行形态。
+type ApplicationType int32
+
+const (
+	// 未指定（默认采用 Web 应用形态）。
+	ApplicationType_APPLICATION_TYPE_UNSPECIFIED ApplicationType = 0
+	// 服务端 Web 应用。
+	ApplicationType_APPLICATION_TYPE_WEB ApplicationType = 1
+	// 浏览器端单页应用（User-Agent）。
+	ApplicationType_APPLICATION_TYPE_USER_AGENT ApplicationType = 2
+	// 桌面、移动或 CLI 原生应用。
+	ApplicationType_APPLICATION_TYPE_NATIVE ApplicationType = 3
+)
+
+// Enum value maps for ApplicationType.
+var (
+	ApplicationType_name = map[int32]string{
+		0: "APPLICATION_TYPE_UNSPECIFIED",
+		1: "APPLICATION_TYPE_WEB",
+		2: "APPLICATION_TYPE_USER_AGENT",
+		3: "APPLICATION_TYPE_NATIVE",
+	}
+	ApplicationType_value = map[string]int32{
+		"APPLICATION_TYPE_UNSPECIFIED": 0,
+		"APPLICATION_TYPE_WEB":         1,
+		"APPLICATION_TYPE_USER_AGENT":  2,
+		"APPLICATION_TYPE_NATIVE":      3,
+	}
+)
+
+func (x ApplicationType) Enum() *ApplicationType {
+	p := new(ApplicationType)
+	*p = x
+	return p
+}
+
+func (x ApplicationType) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ApplicationType) Descriptor() protoreflect.EnumDescriptor {
+	return file_identity_oidc_proto_enumTypes[0].Descriptor()
+}
+
+func (ApplicationType) Type() protoreflect.EnumType {
+	return &file_identity_oidc_proto_enumTypes[0]
+}
+
+func (x ApplicationType) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ApplicationType.Descriptor instead.
+func (ApplicationType) EnumDescriptor() ([]byte, []int) {
+	return file_identity_oidc_proto_rawDescGZIP(), []int{0}
+}
+
+// TokenEndpointAuthMethod 定义令牌端点客户端认证方式。
+type TokenEndpointAuthMethod int32
+
+const (
+	// 未指定（默认采用 client_secret_basic）。
+	TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED TokenEndpointAuthMethod = 0
+	// HTTP Basic 客户端密钥认证（client_secret_basic）。
+	TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC TokenEndpointAuthMethod = 1
+	// 表单请求体客户端密钥认证（client_secret_post）。
+	TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST TokenEndpointAuthMethod = 2
+	// 无客户端密钥公开应用认证（none，配合 PKCE 使用）。
+	TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE TokenEndpointAuthMethod = 3
+)
+
+// Enum value maps for TokenEndpointAuthMethod.
+var (
+	TokenEndpointAuthMethod_name = map[int32]string{
+		0: "TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED",
+		1: "TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC",
+		2: "TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST",
+		3: "TOKEN_ENDPOINT_AUTH_METHOD_NONE",
+	}
+	TokenEndpointAuthMethod_value = map[string]int32{
+		"TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED":         0,
+		"TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC": 1,
+		"TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST":  2,
+		"TOKEN_ENDPOINT_AUTH_METHOD_NONE":                3,
+	}
+)
+
+func (x TokenEndpointAuthMethod) Enum() *TokenEndpointAuthMethod {
+	p := new(TokenEndpointAuthMethod)
+	*p = x
+	return p
+}
+
+func (x TokenEndpointAuthMethod) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (TokenEndpointAuthMethod) Descriptor() protoreflect.EnumDescriptor {
+	return file_identity_oidc_proto_enumTypes[1].Descriptor()
+}
+
+func (TokenEndpointAuthMethod) Type() protoreflect.EnumType {
+	return &file_identity_oidc_proto_enumTypes[1]
+}
+
+func (x TokenEndpointAuthMethod) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use TokenEndpointAuthMethod.Descriptor instead.
+func (TokenEndpointAuthMethod) EnumDescriptor() ([]byte, []int) {
+	return file_identity_oidc_proto_rawDescGZIP(), []int{1}
+}
+
+// OIDC 配置 Plateau Account Center OpenID Provider。
 type OIDC struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
-	// The single public origin used as issuer, Identity Web origin and mail-link base.
+	// 对外公开根地址，同时作为 issuer、Identity Web 源站与邮件链接根地址。
 	Issuer *string `protobuf:"bytes,1,opt,name=issuer,proto3,oneof" json:"issuer,omitempty"`
-	// Stable RS256 private-key path; this key is distinct from TLS and crypto keys.
+	// 固定 RS256 签名私钥文件路径（独立于 TLS 与加密密钥）。
 	SigningKeyPath *string `protobuf:"bytes,2,opt,name=signing_key_path,json=signingKeyPath,proto3,oneof" json:"signing_key_path,omitempty"`
-	// Stable zitadel/oidc provider crypto-key path, distinct from signing and TLS keys.
+	// 固定 zitadel/oidc 提供方对称加密密钥文件路径（独立于签名与 TLS 密钥）。
 	CryptoKeyPath *string `protobuf:"bytes,3,opt,name=crypto_key_path,json=cryptoKeyPath,proto3,oneof" json:"crypto_key_path,omitempty"`
-	// 静态应用注册；允许的用户或机器流程由各客户端的授权类型决定。
-	Clients               []*OAuthClient       `protobuf:"bytes,4,rep,name=clients,proto3" json:"clients,omitempty"`
+	// 静态应用注册列表；允许的用户或机器授权流程由各客户端的授权类型决定。
+	Clients []*OAuthClient `protobuf:"bytes,4,rep,name=clients,proto3" json:"clients,omitempty"`
+	// 服务间访问令牌有效期（默认 5m）。
 	ServiceAccessTokenTtl *durationpb.Duration `protobuf:"bytes,5,opt,name=service_access_token_ttl,json=serviceAccessTokenTtl,proto3" json:"service_access_token_ttl,omitempty"`
-	AuthRequestTtl        *durationpb.Duration `protobuf:"bytes,6,opt,name=auth_request_ttl,json=authRequestTtl,proto3" json:"auth_request_ttl,omitempty"`
-	// RFC 8707 target resource URIs permitted by this authorization server.
+	// 交互式授权请求有效期（默认 30m）。
+	AuthRequestTtl *durationpb.Duration `protobuf:"bytes,6,opt,name=auth_request_ttl,json=authRequestTtl,proto3" json:"auth_request_ttl,omitempty"`
+	// 授权服务器允许签发的 RFC 8707 目标资源 URI 列表。
 	AllowedResources []string `protobuf:"bytes,7,rep,name=allowed_resources,json=allowedResources,proto3" json:"allowed_resources,omitempty"`
-	// Enables OAuth Client ID Metadata Documents (CIMD) for external public clients.
+	// 是否启用面向外部公开客户端的 OAuth Client ID Metadata Documents（CIMD，默认 true）。
 	CimdEnabled   *bool `protobuf:"varint,8,opt,name=cimd_enabled,json=cimdEnabled,proto3,oneof" json:"cimd_enabled,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -134,26 +250,33 @@ func (x *OIDC) GetCimdEnabled() bool {
 
 // OAuthClient 配置启动期协调的静态引导应用。
 type OAuthClient struct {
-	state    protoimpl.MessageState `protogen:"open.v1"`
-	ClientId *string                `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
-	// Raw secret is configuration input only; required for confidential clients, omitted for public clients.
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 客户端唯一标识。
+	ClientId *string `protobuf:"bytes,1,opt,name=client_id,json=clientId,proto3,oneof" json:"client_id,omitempty"`
+	// 明文客户端密钥（仅作为配置输入并自动脱敏；机密客户端必填，公开客户端留空）。
 	ClientSecret *string `protobuf:"bytes,2,opt,name=client_secret,json=clientSecret,proto3,oneof" json:"client_secret,omitempty"`
-	// Redirect URIs are compared exactly; wildcards are not supported.
+	// 登录回调地址列表（精确匹配，不支持通配符）。
 	RedirectUris []string `protobuf:"bytes,3,rep,name=redirect_uris,json=redirectUris,proto3" json:"redirect_uris,omitempty"`
-	// 请求 scope 必须在允许集合中；用户流程还须符合提供方支持的用户 scope。
+	// 允许请求的 scope 集合；用户流程还须属于提供方支持的用户 scope。
 	AllowedScopes []string `protobuf:"bytes,4,rep,name=allowed_scopes,json=allowedScopes,proto3" json:"allowed_scopes,omitempty"`
 	// 第一方受信应用跳过授权同意页；非受信应用进入第三方 Consent 流程。
-	Trusted                bool     `protobuf:"varint,5,opt,name=trusted,proto3" json:"trusted,omitempty"`
-	AllowedGrantTypes      []string `protobuf:"bytes,6,rep,name=allowed_grant_types,json=allowedGrantTypes,proto3" json:"allowed_grant_types,omitempty"`
-	Audiences              []string `protobuf:"bytes,7,rep,name=audiences,proto3" json:"audiences,omitempty"`
-	DisplayName            *string  `protobuf:"bytes,8,opt,name=display_name,json=displayName,proto3,oneof" json:"display_name,omitempty"`
-	Description            *string  `protobuf:"bytes,9,opt,name=description,proto3,oneof" json:"description,omitempty"`
-	LogoUri                *string  `protobuf:"bytes,10,opt,name=logo_uri,json=logoUri,proto3,oneof" json:"logo_uri,omitempty"`
+	Trusted bool `protobuf:"varint,5,opt,name=trusted,proto3" json:"trusted,omitempty"`
+	// 允许的 OAuth 2.0 授权类型列表（至少 1 项）。
+	AllowedGrantTypes []string `protobuf:"bytes,6,rep,name=allowed_grant_types,json=allowedGrantTypes,proto3" json:"allowed_grant_types,omitempty"`
+	// 允许签发的受众（aud）标识列表。
+	Audiences []string `protobuf:"bytes,7,rep,name=audiences,proto3" json:"audiences,omitempty"`
+	// 客户端展示名称。
+	DisplayName *string `protobuf:"bytes,8,opt,name=display_name,json=displayName,proto3,oneof" json:"display_name,omitempty"`
+	// 客户端说明文案。
+	Description *string `protobuf:"bytes,9,opt,name=description,proto3,oneof" json:"description,omitempty"`
+	// 客户端图标地址。
+	LogoUri *string `protobuf:"bytes,10,opt,name=logo_uri,json=logoUri,proto3,oneof" json:"logo_uri,omitempty"`
+	// 登出后允许跳转的回调地址列表。
 	PostLogoutRedirectUris []string `protobuf:"bytes,11,rep,name=post_logout_redirect_uris,json=postLogoutRedirectUris,proto3" json:"post_logout_redirect_uris,omitempty"`
-	// Application runtime type: "web" (default), "user_agent", or "native".
-	ApplicationType *string `protobuf:"bytes,12,opt,name=application_type,json=applicationType,proto3,oneof" json:"application_type,omitempty"`
-	// Token endpoint auth method: "client_secret_basic" (default), "client_secret_post", or "none".
-	TokenEndpointAuthMethod *string `protobuf:"bytes,13,opt,name=token_endpoint_auth_method,json=tokenEndpointAuthMethod,proto3,oneof" json:"token_endpoint_auth_method,omitempty"`
+	// 应用运行形态（未指定时默认采用 APPLICATION_TYPE_WEB）。
+	ApplicationType ApplicationType `protobuf:"varint,12,opt,name=application_type,json=applicationType,proto3,enum=plateau.internal.identity.conf.ApplicationType" json:"application_type,omitempty"`
+	// 令牌端点客户端认证方式（未指定时默认采用 TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC）。
+	TokenEndpointAuthMethod TokenEndpointAuthMethod `protobuf:"varint,13,opt,name=token_endpoint_auth_method,json=tokenEndpointAuthMethod,proto3,enum=plateau.internal.identity.conf.TokenEndpointAuthMethod" json:"token_endpoint_auth_method,omitempty"`
 	unknownFields           protoimpl.UnknownFields
 	sizeCache               protoimpl.SizeCache
 }
@@ -265,18 +388,18 @@ func (x *OAuthClient) GetPostLogoutRedirectUris() []string {
 	return nil
 }
 
-func (x *OAuthClient) GetApplicationType() string {
-	if x != nil && x.ApplicationType != nil {
-		return *x.ApplicationType
+func (x *OAuthClient) GetApplicationType() ApplicationType {
+	if x != nil {
+		return x.ApplicationType
 	}
-	return ""
+	return ApplicationType_APPLICATION_TYPE_UNSPECIFIED
 }
 
-func (x *OAuthClient) GetTokenEndpointAuthMethod() string {
-	if x != nil && x.TokenEndpointAuthMethod != nil {
-		return *x.TokenEndpointAuthMethod
+func (x *OAuthClient) GetTokenEndpointAuthMethod() TokenEndpointAuthMethod {
+	if x != nil {
+		return x.TokenEndpointAuthMethod
 	}
-	return ""
+	return TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED
 }
 
 var File_identity_oidc_proto protoreflect.FileDescriptor
@@ -300,7 +423,7 @@ const file_identity_oidc_proto_rawDesc = "" +
 	"\a_issuerB\x13\n" +
 	"\x11_signing_key_pathB\x12\n" +
 	"\x10_crypto_key_pathB\x0f\n" +
-	"\r_cimd_enabled\"\xcc\x05\n" +
+	"\r_cimd_enabled\"\x8c\x06\n" +
 	"\vOAuthClient\x12/\n" +
 	"\tclient_id\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\bclientId\x88\x01\x01\x120\n" +
 	"\rclient_secret\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00H\x01R\fclientSecret\x88\x01\x01\x12#\n" +
@@ -313,17 +436,25 @@ const file_identity_oidc_proto_rawDesc = "" +
 	"\vdescription\x18\t \x01(\tH\x03R\vdescription\x88\x01\x01\x12\x1e\n" +
 	"\blogo_uri\x18\n" +
 	" \x01(\tH\x04R\alogoUri\x88\x01\x01\x129\n" +
-	"\x19post_logout_redirect_uris\x18\v \x03(\tR\x16postLogoutRedirectUris\x12.\n" +
-	"\x10application_type\x18\f \x01(\tH\x05R\x0fapplicationType\x88\x01\x01\x12@\n" +
-	"\x1atoken_endpoint_auth_method\x18\r \x01(\tH\x06R\x17tokenEndpointAuthMethod\x88\x01\x01B\f\n" +
+	"\x19post_logout_redirect_uris\x18\v \x03(\tR\x16postLogoutRedirectUris\x12d\n" +
+	"\x10application_type\x18\f \x01(\x0e2/.plateau.internal.identity.conf.ApplicationTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x0fapplicationType\x12~\n" +
+	"\x1atoken_endpoint_auth_method\x18\r \x01(\x0e27.plateau.internal.identity.conf.TokenEndpointAuthMethodB\b\xbaH\x05\x82\x01\x02\x10\x01R\x17tokenEndpointAuthMethodB\f\n" +
 	"\n" +
 	"_client_idB\x10\n" +
 	"\x0e_client_secretB\x0f\n" +
 	"\r_display_nameB\x0e\n" +
 	"\f_descriptionB\v\n" +
-	"\t_logo_uriB\x13\n" +
-	"\x11_application_typeB\x1d\n" +
-	"\x1b_token_endpoint_auth_methodBIZGgithub.com/HoronLee/plateau/app/identity/service/internal/conf/gen;confb\x06proto3"
+	"\t_logo_uri*\x8b\x01\n" +
+	"\x0fApplicationType\x12 \n" +
+	"\x1cAPPLICATION_TYPE_UNSPECIFIED\x10\x00\x12\x18\n" +
+	"\x14APPLICATION_TYPE_WEB\x10\x01\x12\x1f\n" +
+	"\x1bAPPLICATION_TYPE_USER_AGENT\x10\x02\x12\x1b\n" +
+	"\x17APPLICATION_TYPE_NATIVE\x10\x03*\xd1\x01\n" +
+	"\x17TokenEndpointAuthMethod\x12*\n" +
+	"&TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED\x10\x00\x122\n" +
+	".TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC\x10\x01\x121\n" +
+	"-TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_POST\x10\x02\x12#\n" +
+	"\x1fTOKEN_ENDPOINT_AUTH_METHOD_NONE\x10\x03BIZGgithub.com/HoronLee/plateau/app/identity/service/internal/conf/gen;confb\x06proto3"
 
 var (
 	file_identity_oidc_proto_rawDescOnce sync.Once
@@ -337,21 +468,26 @@ func file_identity_oidc_proto_rawDescGZIP() []byte {
 	return file_identity_oidc_proto_rawDescData
 }
 
+var file_identity_oidc_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
 var file_identity_oidc_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
 var file_identity_oidc_proto_goTypes = []any{
-	(*OIDC)(nil),                // 0: plateau.internal.identity.conf.OIDC
-	(*OAuthClient)(nil),         // 1: plateau.internal.identity.conf.OAuthClient
-	(*durationpb.Duration)(nil), // 2: google.protobuf.Duration
+	(ApplicationType)(0),         // 0: plateau.internal.identity.conf.ApplicationType
+	(TokenEndpointAuthMethod)(0), // 1: plateau.internal.identity.conf.TokenEndpointAuthMethod
+	(*OIDC)(nil),                 // 2: plateau.internal.identity.conf.OIDC
+	(*OAuthClient)(nil),          // 3: plateau.internal.identity.conf.OAuthClient
+	(*durationpb.Duration)(nil),  // 4: google.protobuf.Duration
 }
 var file_identity_oidc_proto_depIdxs = []int32{
-	1, // 0: plateau.internal.identity.conf.OIDC.clients:type_name -> plateau.internal.identity.conf.OAuthClient
-	2, // 1: plateau.internal.identity.conf.OIDC.service_access_token_ttl:type_name -> google.protobuf.Duration
-	2, // 2: plateau.internal.identity.conf.OIDC.auth_request_ttl:type_name -> google.protobuf.Duration
-	3, // [3:3] is the sub-list for method output_type
-	3, // [3:3] is the sub-list for method input_type
-	3, // [3:3] is the sub-list for extension type_name
-	3, // [3:3] is the sub-list for extension extendee
-	0, // [0:3] is the sub-list for field type_name
+	3, // 0: plateau.internal.identity.conf.OIDC.clients:type_name -> plateau.internal.identity.conf.OAuthClient
+	4, // 1: plateau.internal.identity.conf.OIDC.service_access_token_ttl:type_name -> google.protobuf.Duration
+	4, // 2: plateau.internal.identity.conf.OIDC.auth_request_ttl:type_name -> google.protobuf.Duration
+	0, // 3: plateau.internal.identity.conf.OAuthClient.application_type:type_name -> plateau.internal.identity.conf.ApplicationType
+	1, // 4: plateau.internal.identity.conf.OAuthClient.token_endpoint_auth_method:type_name -> plateau.internal.identity.conf.TokenEndpointAuthMethod
+	5, // [5:5] is the sub-list for method output_type
+	5, // [5:5] is the sub-list for method input_type
+	5, // [5:5] is the sub-list for extension type_name
+	5, // [5:5] is the sub-list for extension extendee
+	0, // [0:5] is the sub-list for field type_name
 }
 
 func init() { file_identity_oidc_proto_init() }
@@ -366,13 +502,14 @@ func file_identity_oidc_proto_init() {
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_identity_oidc_proto_rawDesc), len(file_identity_oidc_proto_rawDesc)),
-			NumEnums:      0,
+			NumEnums:      2,
 			NumMessages:   2,
 			NumExtensions: 0,
 			NumServices:   0,
 		},
 		GoTypes:           file_identity_oidc_proto_goTypes,
 		DependencyIndexes: file_identity_oidc_proto_depIdxs,
+		EnumInfos:         file_identity_oidc_proto_enumTypes,
 		MessageInfos:      file_identity_oidc_proto_msgTypes,
 	}.Build()
 	File_identity_oidc_proto = out.File

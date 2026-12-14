@@ -68,7 +68,7 @@ just dev-reset
 3. **准备 CloudRun 数据库**。先在生产 PostgreSQL 实例上创建 `cloudrun` 数据库，确保服务账号有连接数据库和迁移表结构的权限。部署后，`cloudrun-service` 会在启动时迁移表结构。
 4. **注入生产密钥**（切勿提交至 Git）：
    - 创建 Namespace：`kubectl apply -f deploy/k8s/apps/namespace.yaml`
-   - 参考 `overlays/prod/secret-env.example.yaml` 创建 `Secret/plateau-secrets` 与 `Secret/admin-oidc-client-secret`（确保 `client-secret` 与 `IDENTITY_ADMIN_CLIENT_SECRET` 一致）。在 `Secret/plateau-secrets` 中设置 `CLOUDRUN_DATABASE_SOURCE`，指向上一步创建的 `cloudrun` 数据库。
+   - 参考 `overlays/prod/secret-env.example.yaml` 创建 `Secret/plateau-secrets` 与 `Secret/admin-oidc-client-secret`（确保 `client-secret` 与 `IDENTITY_ADMIN_CLIENT_SECRET` 一致）。在 `Secret/plateau-secrets` 中设置 `CLOUDRUN_DATABASE_DSN`，指向上一步创建的 `cloudrun` 数据库。
    - 使用 `identity-service` 镜像中的 `/app/bin/keygen` 生成 OIDC 密钥并创建 `Secret/identity-oidc-keys`：
      ```bash
      mkdir -p /tmp/plateau-oidc-keys

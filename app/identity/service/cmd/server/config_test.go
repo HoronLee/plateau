@@ -27,7 +27,7 @@ import (
 func TestConfigScan(t *testing.T) {
 	for _, key := range []string{
 		"API_DOCS_ENABLE",
-		"IDENTITY_DATABASE_SOURCE",
+		"IDENTITY_DATABASE_DSN",
 		"APP_VERSION",
 		"APP_ENV",
 		"IDENTITY_PUBLIC_ORIGIN",
@@ -111,8 +111,8 @@ func TestConfigScan(t *testing.T) {
 		if got := serverCfg.GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20001" {
 			t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20001", got)
 		}
-		if got := dbCfg.GetSource(); got != "postgres://postgres:postgres@postgres:5432/identity?sslmode=disable" {
-			t.Fatalf("database.source = %q", got)
+		if got := dbCfg.GetDsn(); got != "postgres://postgres:postgres@postgres:5432/identity?sslmode=disable" {
+			t.Fatalf("database.dsn = %q", got)
 		}
 		if got := appCfg.GetExternalUrl(); got != "https://id.plateau.localhost" {
 			t.Fatalf("app.external_url = %q, want https://id.plateau.localhost", got)
@@ -146,7 +146,9 @@ func TestConfigScan(t *testing.T) {
 		if openFGA.GetApiUrl() != "http://openfga:8080" || openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetStoreName() != "plateau" {
 			t.Fatalf("unexpected OpenFGA config: %+v", openFGA)
 		}
-		if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) || kafkaCfg.GetClientId() != "identity.service" {
+		if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) ||
+			kafkaCfg.GetClientId() != "identity.service" ||
+			kafkaCfg.GetRequiredAcks() != kafkapb.RequiredAcks_REQUIRED_ACKS_ALL {
 			t.Fatalf("unexpected Kafka config: %+v", kafkaCfg)
 		}
 		if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {

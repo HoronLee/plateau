@@ -222,10 +222,8 @@ func startRealIdentityWithAudit(
     listen:
       addr: %q
       timeout: 15s
-data:
-  database:
-    driver: postgresql
-    source: %q
+database:
+  dsn: %q
 app:
   name: identity.service
   version: dev
@@ -262,7 +260,7 @@ obs:
 		"session.yaml":       "session:\n  lifetime: 86400s\n  idle_timeout: 3600s\n  cookie:\n    name: identity_session\n    secure: false\n",
 		"redis.yaml":         fmt.Sprintf("redis:\n  network: tcp\n  addr: %q\n  password: %q\n  db: 0\n", defaultRedisAddr, defaultRedisPass),
 		"cap.yaml":           fmt.Sprintf("cap:\n  signing_secret: %q\n  redis_key_prefix: %q\n", "identity-test-cap-secret-at-least-32-bytes", "it_aud_"+uuid.NewString()+":"),
-		"kafka.yaml":         fmt.Sprintf("kafka:\n  brokers:\n    - %q\n  client_id: identity.service\n  required_acks: -1\n", kafkaBroker),
+		"kafka.yaml":         fmt.Sprintf("kafka:\n  brokers:\n    - %q\n  client_id: identity.service\n  required_acks: REQUIRED_ACKS_ALL\n", kafkaBroker),
 		"audit_emitter.yaml": fmt.Sprintf("audit_emitter:\n  enabled: true\n  backend: kafka\n  topic: %q\n", auditTopic),
 		"mail.yaml": fmt.Sprintf(`mail:
   smtp:
@@ -354,7 +352,7 @@ obs:
     - %q
   client_id: audit.service
   consumer_group: %q
-  required_acks: -1
+  required_acks: REQUIRED_ACKS_ALL
 `, kafkaBroker, groupID),
 		"clickhouse.yaml": fmt.Sprintf(`clickhouse:
   addrs:
@@ -524,7 +522,7 @@ func buildAuditEnabledAdminInstance(
 	kafkaClient, closeKafka, err := infrakafka.New(&kafkapb.Kafka{
 		Brokers:      []string{kafkaBroker},
 		ClientId:     "admin.service",
-		RequiredAcks: -1,
+		RequiredAcks: kafkapb.RequiredAcks_REQUIRED_ACKS_ALL,
 	}, logger)
 	if err != nil {
 		t.Fatal(err)

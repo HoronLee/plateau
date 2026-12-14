@@ -294,12 +294,29 @@ func TestServiceConfigValidation(t *testing.T) {
 	if _, _, err := parseAndValidateConfiguredClient(valid, map[string]struct{}{}); err != nil {
 		t.Fatal(err)
 	}
+	publicSPA := &identityconf.OAuthClient{
+		ClientId:                proto.String("spa-client"),
+		ApplicationType:         identityconf.ApplicationType_APPLICATION_TYPE_USER_AGENT,
+		TokenEndpointAuthMethod: identityconf.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE,
+		RedirectUris:            []string{"https://console.plateau.localhost/callback"},
+		AllowedGrantTypes:       []string{"authorization_code"},
+		AllowedScopes:           []string{"openid"},
+	}
+	if normalized, secret, err := parseAndValidateConfiguredClient(publicSPA, map[string]struct{}{}); err != nil || secret != "" ||
+		normalized.GetApplicationType() != identityv1.ApplicationType_APPLICATION_TYPE_USER_AGENT ||
+		normalized.GetTokenEndpointAuthMethod() != identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE {
+		t.Fatalf("public SPA client parse = (%+v, %q, %v)", normalized, secret, err)
+	}
 	for _, mutate := range []func(*identityconf.OAuthClient){
 		func(c *identityconf.OAuthClient) { c.AllowedGrantTypes = nil },
 		func(c *identityconf.OAuthClient) { c.AllowedGrantTypes = []string{"password"} },
 		func(c *identityconf.OAuthClient) { c.Audiences = nil },
 		func(c *identityconf.OAuthClient) { c.Audiences = []string{" "} },
 		func(c *identityconf.OAuthClient) { c.AllowedGrantTypes = []string{"refresh_token"} },
+		func(c *identityconf.OAuthClient) { c.ApplicationType = identityconf.ApplicationType(99) },
+		func(c *identityconf.OAuthClient) {
+			c.TokenEndpointAuthMethod = identityconf.TokenEndpointAuthMethod(99)
+		},
 	} {
 		c := proto.Clone(valid).(*identityconf.OAuthClient)
 		mutate(c)

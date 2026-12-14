@@ -3,4 +3,4 @@ kafka:
     - "${KAFKA_BROKER_ADDR:kafka:9092}"
   client_id: audit.service
   consumer_group: "${AUDIT_KAFKA_CONSUMER_GROUP:audit-consumer}"
-  required_acks: -1
+  required_acks: REQUIRED_ACKS_ALL

@@ -28,7 +28,7 @@ import (
 func TestConfigScan(t *testing.T) {
 	for _, key := range []string{
 		"API_DOCS_ENABLE",
-		"BLOG_DATABASE_SOURCE",
+		"BLOG_DATABASE_DSN",
 		"APP_VERSION",
 		"APP_ENV",
 		"BLOG_PUBLIC_ORIGIN",
@@ -103,8 +103,8 @@ func TestConfigScan(t *testing.T) {
 	if !k8sRegCfg.GetEnable() {
 		t.Fatalf("unexpected registry.k8s config: %+v", k8sRegCfg)
 	}
-	if got := dbCfg.GetSource(); got != "postgres://postgres:postgres@postgres:5432/blog?sslmode=disable" {
-		t.Fatalf("database.source = %q", got)
+	if got := dbCfg.GetDsn(); got != "postgres://postgres:postgres@postgres:5432/blog?sslmode=disable" {
+		t.Fatalf("database.dsn = %q", got)
 	}
 	if got := appCfg.GetExternalUrl(); got != "https://blog.plateau.localhost" {
 		t.Fatalf("app.external_url = %q, want https://blog.plateau.localhost", got)
