@@ -18,19 +18,11 @@
 
 CloudRun 保持零出站内部 gRPC 依赖。业务服务可共享日志库配置并按需读写，不强制每个产品独立只读账号。首期只使用一张标准应用日志表，`infra/logging` 负责读取。
 
-本设计扩展[当前单表目录约定](../../spec/cloudrun/architecture.md#L3-L6)：历史记录只描述已经发生的事实，不改 `cloudrun.services` 表结构，不持久化实时实例数或当前分流，不双写期望规格，不让快照参与调谐。控制器跟随上游正式版升级，保持现有路由拓扑，不定制 Knative 控制面或引入 BuildKit。部署与切流仍不用 LRO。
+按[存储分工](../../spec/cloudrun/architecture.md#L3-L6)保留发布事实。`cloudrun.services` 表结构不变，快照不保存实时实例数和当前分流，也不参与调谐。沿用现有控制器和路由拓扑，部署与切流仍不用 LRO。
 
 ### 版本选择与锁定
 
-以[交付约束](prd.md#交付约束)为准。实施和提交前按各自上游发布通道检查 OTel、Kubernetes、客户端及控制器。镜像采用明确版本和对应的多架构索引摘要，检查目标平台可用性。依赖与控制器清单按正式版本锁定。禁止把浮动 `:latest`、候选版或旧文档中的示例当成交付版本。若最新正式版之间不兼容，列出冲突与验证结果，先解决或取得明确取舍，不能静默降级。
-
-下表是规划时核对的上游发布记录，不是长期固定版本。实施时重新查版，包括当前镜像仓库的索引摘要。本次查到的 `otel/opentelemetry-collector-contrib:0.167.0` 索引为 `sha256:f563e1c93442c64c14b6922c9ec92ef611b74af509987e17014e685d64f2b8d0`。
-
-| 对象 | 上游证据 | 落点 |
-|---|---|---|
-| Collector Contrib | [v0.167.0](https://github.com/open-telemetry/opentelemetry-collector-releases/releases/tag/v0.167.0)，[镜像索引](https://hub.docker.com/v2/repositories/otel/opentelemetry-collector-contrib/tags/0.167.0)含 amd64、arm64 | 节点 DaemonSet 和复用的运维 Collector 都查版。按[发行清单](https://github.com/open-telemetry/opentelemetry-collector-releases/blob/v0.167.0/distributions/otelcol-contrib/manifest.yaml)验内置组件。此版的 filelog、ClickHouse exporter 为 v0.167.0，k8sattributes 和 transform 为 v1.6.0，不按镜像版本拼模块号 |
-| Go 依赖和工具 | [OTel Go](https://github.com/open-telemetry/opentelemetry-go/releases/latest)、[Kubernetes 稳定版](https://dl.k8s.io/release/stable.txt)、[client-go](https://proxy.golang.org/k8s.io/client-go/@latest) | 规划时分别为 v1.48.0、v1.37.4、v0.37.4。核对 `go.mod`、`go.sum`、`mise.toml` 和实际集群；`k8s.io/api`、`apimachinery`、`client-go` 对齐同一发布系列。集群升级由运维执行 |
-| 集群控制器与清单 | [Knative Serving](https://github.com/knative/serving/releases/latest) 1.24.2、[net-gateway-api](https://github.com/knative-extensions/net-gateway-api/releases/latest) 1.24.1、[Envoy Gateway](https://github.com/envoyproxy/gateway/releases/latest) 1.10.1、[cert-manager](https://github.com/cert-manager/cert-manager/releases/latest) 1.21.3 | [当前下载配置](../../../just/k8s.just#L7-L14)共用一个 Knative 版本。Serving 与网络适配器分别解析和锁定；Serving CRD、控制器、代理镜像取自同一发布。同步 `deploy/k8s/vendor/` 和部署说明 |
+按[交付约束](prd.md#交付约束)复用平台现有 `otel/opentelemetry-collector-contrib:0.166.0` 和 `clickhouse/clickhouse-server:26.11`。通过 Tilt 在本地 Kubernetes 上验证 [Collector 发行清单](https://github.com/open-telemetry/opentelemetry-collector-releases/blob/v0.166.0/distributions/otelcol-contrib/manifest.yaml)与启用的节点、运维管道。若缺少必要能力，只升级相关组件并重新验证。集群和控制器升级由运维执行。
 
 ## 2. D1 发布观察与端口诊断（已确定）
 
@@ -39,7 +31,7 @@ CloudRun 复用[多集群连接池和现有客户端](../../spec/plateau/infra/k
 ### 2.1 就绪受阻时读取代理日志
 
 1. 应用和代理已运行但就绪检查受阻时，CloudRun 通过 `pods/log` 限量读取 `queue-proxy` 的混合输出。限定行数、字节数和请求时长，关闭 `Follow`，按 [Pod 日志参数约定](https://github.com/kubernetes/api/blob/v0.37.4/core/v1/types.go#L7611-L7639)省略 `Stream`。
-2. 首次没读到明确原因时，对同一 Pod UID 的这次受阻过程最多再延迟读取两次，无需等待新的 Pod 通知。命中、恢复就绪、实例消失或发布结束即停止。补读间隔按实际部署验证，避免依赖特定 Knative 版本的探测周期。
+2. 同一 Pod UID 的一次受阻过程最多读取三次。首读未命中，等待 2 秒补读；仍未命中，再等 10 秒。就绪、实例消失、发布结束或命中时停止。实测第一条聚合拒绝可在启动 10.3 秒后才出现，不能在前 4 秒用完读取次数。调度独立于后续 Pod 通知。
 3. 核实实例归属及当次探测目标，按第 3.2 节判断原因并保存到 PostgreSQL。若 Pod 回收过快，只有检查失败的证据，就提示「就绪检查未通过」。
 
 ### 2.2 验证 D1（AC1、AC2、AC6、AC16）
@@ -106,7 +98,7 @@ CloudRun 每次查询和重连都验证 JWT、OpenFGA `can_view_cloudrun` 和资
 
 ## 5. 应用日志写入与读取
 
-**沿用 OTel 标准表。** 按[版本选择与锁定](design.md#版本选择与锁定)选用最新正式版 `otelcol-contrib` 的内置 ClickHouse exporter，目标为 `logging.otel_logs`。CloudRun 先接入。其他业务可复用查询组件，保留策略不同的业务无需共用同一张表。
+**沿用 OTel 标准表。** 按[版本选择与锁定](design.md#版本选择与锁定)使用 `otelcol-contrib` 内置 ClickHouse exporter，目标为 `logging.otel_logs`。CloudRun 先接入。其他业务可复用查询组件，保留策略不同的业务无需共用同一张表。
 
 - [Exporter 默认配置](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/exporter/clickhouseexporter/README.md#L360-L376) 中 `create_schema` 为 `true`。有建库建表权限时，启动会创建缺失的库和表。`ttl` 默认 `0` 表示不自动过期。Go 包不维护 DDL。
 - [上游表模板](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/exporter/clickhouseexporter/internal/sqltemplates/logs_table.sql) 已有 `Timestamp`、`Body`、`EventName`、`ResourceAttributes`、`LogAttributes` 和常用 Kubernetes 物化列。不增加产品专属列或索引。[生产部署建议](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/exporter/clickhouseexporter/README.md#L456-L462)是由部署流程统一建表，节点端设 `create_schema: false`。
@@ -140,15 +132,15 @@ AC15 记录节点规格、同节点实例数、输出速率、持续时间和磁
 
 #### AC16 首项验证：丢弃后没有下一行
 
-以下是需要用所选发行镜像验证的方案。标准 exporter 能写 [EventName](https://github.com/open-telemetry/opentelemetry-collector-contrib/blob/v0.167.0/exporter/clickhouseexporter/exporter_logs.go#L168-L170)，不会自行产生带实例身份的丢弃证据。[Collector 自身的失败计数](https://opentelemetry.io/docs/collector/internal-telemetry/)不足以独立判定具体实例丢失了几行。
+[节点采集配置](../../../deploy/k8s/infra/configs/otel-application-logs.yaml)使用 Collector Contrib 0.166.0 内置组件，ClickHouse exporter 负责写入 `EventName`。节点总量不能定位具体租户的缺失行。
 
-1. **产生**：在实际执行限流或确认不可恢复丢弃的位置生成缺口摘要，按可信集群、Pod、容器、重启序号和原因定时结算。即使应用停止打印，仍须独立触发发送。优先验证官方发行包能否提供这项信号。不能取得可信归属时停止该方案评审，不能用节点总数、推测或手工插入替代验证。
+1. **产生**。`batch/window` 和 `groupbyattrs` 按实例归集，`transform/quota` 计算窗口内行数和字节数。`routing` 将超量记录送往缺口管道。正文队列可重试时保留数据，拒绝入队时 `failover` 转送缺口管道。`log_dedup` 按实例和原因每秒结算，即使之后没有新输出也会投递。共享队列饱和会影响同节点其他实例，按实际受影响的实例独立计数。
 2. **传递**：通过不受应用限流的独立 exporter 队列写入同一张 `logging.otel_logs`，不增服务或新表。保留 `EventName=plateau.logging.gap` 专用于可信采集路径，正文为空。`ResourceAttributes` 使用与所属应用相同的资源组合，`LogAttributes` 记录缺口 UID、影响时段、原因及可选数量。应用路径清除保留标记，禁止从应用 JSON 生成该事件。
 3. **查询**：`infra/logging.List` 按相同授权目标与保留期单独查询重叠时段的缺口。缺口不参与正文关键词、分页和 `has_previous` 判断。`Watch` 在 `IncludeGaps` 开启时每轮也查缺口，即使正文返回零行。按缺口 UID 合并并独立发送，不用正文回调带出缺口。CloudRun 将其转换为公开的 `LogGap`。证据随所属数据过期或清理。
 
 ### 5.4 D4 共享 Go 包的调用契约（草案）
 
-`*logging.Reader` 仅持有 ClickHouse 连接及保留期和轮询参数。下列 `ReaderAPI` 展示方法签名，调用方按需声明接口。`Resolve` 让业务层在追踪期间更新授权范围。
+`*logging.Reader` 仅持有 ClickHouse 连接及保留期和轮询参数。`Resolve` 让业务层在追踪期间更新授权范围。实际接口见 [reader.go](../../../infra/logging/reader.go)。
 
 ```go
 package logging
@@ -216,7 +208,9 @@ type Reader struct {
 
 type ReaderAPI interface {
     List(context.Context, Scope, ListRequest) (Page, error)
+    Exists(context.Context, Scope, Filter) (bool, error)
     Watch(context.Context, Resolve, WatchRequest, func(Record) error, func(Gap) error) error
+    Delete(context.Context, []Target) error
 }
 ```
 
@@ -235,7 +229,7 @@ type ReaderAPI interface {
 
 ### 5.5 ClickHouse 查询
 
-使用服务端参数，以下为查询的公共部分。`targets` 来自已验证的 `Scope`，按完整元组比较，空列表不执行 SQL。指定重启序号时把 `toUInt32OrNull(ResourceAttributes['k8s.container.restart_count'])` 加入对应元组比较，不把缺失值当作零。仅当关键词非空时附加 `position(Body, {keyword:String}) > 0`，按区分大小写的字面量匹配。保留精确到纳秒的时间，统一使用 UTC `[start, end)`，无上限时去掉上界。
+使用服务端参数，以下为查询的公共部分。`targets` 来自已验证的 `Scope`，按完整元组比较，空列表不执行 SQL。指定重启序号时把 `accurateCastOrNull(ResourceAttributes['k8s.container.restart_count'], 'UInt32')` 加入对应元组比较，缺失或溢出都不能匹配序号零。仅当关键词非空时附加 `position(Body, {keyword:String}) > 0`，按区分大小写的字面量匹配。保留精确到纳秒的时间，统一使用 UTC `[start, end)`，无上限时去掉上界。
 
 ```sql
 SELECT Timestamp, LogAttributes['log.record.uid'] AS record_id,
@@ -258,14 +252,14 @@ WHERE (ResourceAttributes['k8s.cluster.uid'], ResourceAttributes['k8s.pod.uid'],
 
 ## 6. 留存、迁移与清理
 
-- **R9、AC13** 拟在 [Cloudrun 私有配置](../../../app/cloudrun/service/internal/conf/cloudrun.proto#L11-L89) 增加 `optional int32 log_retention_days = 15`，中文说明，Servora 默认 `7`，校验至少 `1`。沿用 [cloudrun.yaml](../../../app/cloudrun/service/configs/cloudrun.yaml#L1-L6) 配置 `CLOUDRUN_LOG_RETENTION_DAYS`，不暴露到租户服务模板。部署从同一个值生成查询窗口和应用表 TTL，7 天对应 exporter 的 `ttl: 168h`。已有表不会因 `CREATE TABLE IF NOT EXISTS` 自动更新 TTL，变更保留期时由部署流程同步[修改表 TTL](https://clickhouse.com/docs/reference/statements/alter/ttl)。查询即时排除过期记录，不等后台清理，也不改动审计或其他产品的保留策略。
+- **R9、AC13** [CloudRun 私有配置](../../../app/cloudrun/service/internal/conf/cloudrun.proto#L90-L94) 的 `optional int32 log_retention_days = 15` 默认 `7`，最少 `1`。`CLOUDRUN_LOG_RETENTION_DAYS` 同时驱动查询窗口和启动时的 [TTL 更新](../../../deploy/k8s/apps/cloudrun-service.yaml#L27-L37)，不暴露到租户模板。采集器默认以 `168h` 建表，已有表由初始化容器同步调整。查询即时排除过期记录，不等后台合并，不改审计表。
 - **R9、AC14** 沿用 [`DeleteService` 的删除顺序](../../../app/cloudrun/service/internal/biz/service.go#L165-L189)。远端删除未确认时保留目录和历史。目录、历史硬删除和登记清理任务在同一数据库事务内完成。清理任务保留原服务 UID 与对应的集群、Pod 和容器组合，用这些组合异步清理 ClickHouse 中的日志，不依赖额外的服务 UID 列。提交后拒绝历史、续读和后续流式输出，迟到数据不可重新发布。覆盖存储暂时不可用、订阅跨副本和同名重建。
 - **上线**：先部署历史存储、权限和采集依赖，按可核实身份建立存续对象快照，再启用查询与控制台。无法还原启用前已回收的对象和已消失日志，不伪造历史。验证老客户端对新增字段、原流式接口和旧链接的行为。
 - **回退**：保留旧接口可读性，停止新入口前先保护授权、删除和过期检查。暂停异常写入而不删历史表或清理任务，恢复后按身份重放。不得把已删除或过期的数据重新开放。
 
 ## 现状与设计依据
 
-下列位置记录改动前的行为，供设计和实施复核。历史源码链接中的版本仅说明当时的行为；实施以本任务的最新正式版要求为准。
+下列位置记录改动前的行为，供设计和实施复核。历史源码链接中的版本只说明当时的行为，实际能力以部署版本验证为准。
 
 - [副本字段](../../../proto/plateau/cloudrun/v1/revision.proto#L91-L92) 是非可选 `int32`，[当前投影](../../../app/cloudrun/service/internal/data/revision.go#L516-L522)将缺失值归零。[Service](../../../proto/plateau/cloudrun/v1/service.proto#L174-L211) 和 [Revision](../../../proto/plateau/cloudrun/v1/revision.proto#L73-L97) 暴露的底层条件不足以表达按版本归因的阶段和故障。
 - [默认 TCP 就绪探测](research/revision-behavior.md#revision-条件pod-状态事件和日志不是同一信号)与显式 `startup_probe` 不同。`dial tcp 127.0.0.1:9847: connect: connection refused` 可能只在代理标准错误出现。[现有角色](../../../deploy/k8s/apps/rbac.yaml#L89-L98)已有 Pod 读取、日志读取与事件列举权限，但[缺少 Configuration 读取与相应 watch 权限](../../../deploy/k8s/apps/rbac.yaml#L95-L103)。按 D1 仅给实际观察方补足必要权限。
@@ -276,4 +270,4 @@ WHERE (ResourceAttributes['k8s.cluster.uid'], ResourceAttributes['k8s.pod.uid'],
 
 ## 实施验证
 
-按[实施清单](implement.md)先查版、锁定交付镜像并验证 AC16 的采集证据。在这套版本上验证部署诊断、历史回查、追踪和授权。限额、缓冲空间和验证负载按实际容量确定。
+按[实施清单](implement.md)在现有 Tilt 开发集群验证部署诊断、历史回查、追踪和授权。队列故障注入只作用于测试表。限额、缓冲空间和验证负载按实际容量确定。

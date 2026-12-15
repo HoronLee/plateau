@@ -1,0 +1,21 @@
+{"file":".trellis/spec/cloudrun/index.md","reason":"定位 CloudRun 领域规范入口与资源模型。"}
+{"file":".trellis/spec/cloudrun/architecture.md","reason":"保持 PostgreSQL 薄目录定位，按实时集群状态与采集日志分层，不维护冗余状态镜像。"}
+{"file":".trellis/spec/cloudrun/backend.md","reason":"核对服务、版本、事件、日志、租户归属校验与敏感字段脱敏约定。"}
+{"file":".trellis/spec/service/backend/index.md","reason":"遵循微服务后端整体规范入口。"}
+{"file":".trellis/spec/service/backend/layers.md","reason":"严格执行 service -> biz -> data 单向依赖，禁止原始 RPC Request 穿透入 biz/data。"}
+{"file":".trellis/spec/service/backend/layout.md","reason":"遵循 internal/data 等各层 <domain>_<topic>.go 文件命名与职责归位约定。"}
+{"file":".trellis/spec/service/backend/coding.md","reason":"遵守复用 Proto 领域结构、提炼可复用辅助函数与避免无意义防御判空规范。"}
+{"file":".trellis/spec/api/proto/index.md","reason":"核对公开 Proto 裁剪与代码生成流程。"}
+{"file":".trellis/spec/api/proto/contracts.md","reason":"遵循分页、过滤、资源名与错误原因契约。"}
+{"file":".trellis/spec/api/proto/generation.md","reason":"按统一命令生成 Go、TypeScript、OpenAPI、Ent 与 Wire。"}
+{"file":".trellis/spec/plateau/infra/index.md","reason":"明确 infra/logging 作为平台进程内无业务耦合共享组件的职责。"}
+{"file":".trellis/spec/plateau/infra/k8s.md","reason":"复用多集群连接池、集群 UID 与 pcp-* 工作负载命名空间约定。"}
+{"file":".trellis/spec/plateau/infra/clickhouse.md","reason":"复用 Servora ClickHouse 连接池并以纯只读方式查询应用日志表。"}
+{"file":".trellis/spec/plateau/security/authN.md","reason":"提炼并复用流式 RPC 存续期间的 JWT 令牌重校验逻辑。"}
+{"file":".trellis/spec/servora/framework/bootstrap.md","reason":"在 Servora bootstrap 层统一管理停机超时兜底与长流停机信号。"}
+{"file":".trellis/spec/servora/framework/transport.md","reason":"在 Servora HTTP/gRPC 传输层合并流停机取消并提供 SSE 握手保活能力。"}
+{"file":".trellis/spec/servora/web/sse.md","reason":"在 @servora/proto-utils SSE 客户端统一支持中途错误转 ApiError、状态回调与可选意外 EOF 重连。"}
+{"file":".trellis/spec/console/index.md","reason":"核对控制台网关交互与前端模块划分。"}
+{"file":".trellis/spec/console/frontend.md","reason":"保留独立日志页、双视图切换与排障摘要体验并清理 SSE 绕行代码。"}
+{"file":".trellis/tasks/12-13-cloudrun-deployment-diagnostics/research/platform-diagnostics.md","reason":"对照 Google Cloud Run 等平台就绪失败提示与离线排障交互。"}
+{"file":".trellis/tasks/12-13-cloudrun-deployment-diagnostics/research/revision-behavior.md","reason":"核对 Knative Revision 受管标签、Conditions 与队列代理探测行为。"}

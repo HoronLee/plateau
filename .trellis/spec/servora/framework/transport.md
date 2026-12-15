@@ -14,8 +14,8 @@
   - `ServerMiddleware(obs, m, l, rateLimit, extra...) []middleware.Middleware`：固定顺序 `Recovery -> [Tracing] -> Logging -> [RateLimit] -> ProtoValidate -> [Metrics] -> extra...`。
   - `ClientMiddleware(obs, m, l, circuitBreaker, extra...) []middleware.Middleware`：固定顺序 `Recovery -> [Tracing] -> Logging -> [CircuitBreaker] -> [Metrics] -> extra...`。
 - **服务端构造（禁止 `panic`）**
-  - `svrgrpc.NewServer(opts ...ServerOption) (*kgrpc.Server, error)`
-  - `svrhttp.NewServer(opts ...ServerOption) (*khttp.Server, error)`：通过 `WithObservability(obs, m, l)` 同时装配中间件链与 `/metrics` 路由；内置位于路由一元超时拦截器外侧的连接上下文 Filter，配合 `svrhttp.StreamContext(stream.Context()) (context.Context, context.CancelFunc)` 为 HTTP SSE / WebSocket 流恢复底层 TCP 断连通知；通过 `WithAPIDocsData(data []byte)` 提供 `//go:embed` 默认 OpenAPI 文档字节。
+  - `svrgrpc.NewServer(opts ...ServerOption) (*kgrpc.Server, error)`：除一元 `kgrpc.Middleware` 外，内置 `kgrpc.StreamInterceptor` 为单请求服务端流（`!IsClientStream && IsServerStream`，跳过内建 `/grpc.health.v1.Health/Watch`）预读首帧请求并执行一次相同的中间件链，使 gRPC 服务端流与 HTTP SSE、一元 RPC 享有统一的 AuthN/AuthZ/Audit/Validation/Observability 语义。
+  - `svrhttp.NewServer(opts ...ServerOption) (*khttp.Server, error)`：通过 `WithObservability(obs, m, l)` 同时装配中间件链与 `/metrics` 路由；内置位于路由一元超时拦截器外侧的连接上下文 Filter 并在 `srv.RegisterOnShutdown` 注册流停机取消通知，配合 `svrhttp.StreamContext(stream.Context()) (context.Context, context.CancelFunc)` 为 HTTP SSE / WebSocket 流合并客户端 TCP 断连与服务端优雅停机取消信号（不打断在途普通一元请求排空），同时提供 `svrhttp.NewSSEKeepAlive(ctx, stream, interval)` 完成静默流首帧注释握手与周期保活；通过 `WithAPIDocsData(data []byte)` 提供 `//go:embed` 默认 OpenAPI 文档字节。
 - **客户端构造、实例复用与泛型强类型构造（禁止 `panic`）**
   - `clgrpc.NewDialer(opts ...Option) (*Dialer, func(), error)` / `clhttp.NewDialer(opts ...Option) (*Dialer, func(), error)`。
   - `Dial(ctx, target)`：同一 `Dialer` 内对 `strings.TrimSpace(target)` 相同的目标并发安全地复用同一个 `*gogrpc.ClientConn` / `*khttp.Client`。

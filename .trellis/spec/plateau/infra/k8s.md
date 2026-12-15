@@ -20,10 +20,12 @@
   - `NewPoolOptional(ctx context.Context, cfg *k8spb.Cluster, logger *slog.Logger, opts ...PoolOption) (*Pool, func(), error)`
   - `(*Pool).ClientFor(locationID, product string) (kubernetes.Interface, error)`
   - `(*Pool).RESTConfigFor(locationID, product string) (*rest.Config, error)`
+  - `(*Pool).ClusterUID(ctx context.Context, locationID, product string) (string, error)`
   - `NewClientCache[T any](pool *Pool, product string, factory ClientFactory[T]) (*ClientCache[T], error)`
   - `(*ClientCache[T]).ClientFor(locationID string) (T, error)`
   - `WorkloadNamespaceName(projectID string) (string, error)`
   - `(*Pool).EnsureWorkloadNamespace(ctx context.Context, locationID, product, projectID string) (string, error)`
+  - `ProtoTimestamp(t time.Time) *timestamppb.Timestamp`
 - 后端中立地域只读处理器（`infra/location`，契约源 [location.proto](../../../../proto/plateau/location/v1/location.proto)）：
   - `type Provider interface { ListLocations(product string) []Descriptor; GetLocation(locationID, product string) (Descriptor, bool) }`
   - `type MetadataBuilder func(desc Descriptor) (map[string]string, error)`

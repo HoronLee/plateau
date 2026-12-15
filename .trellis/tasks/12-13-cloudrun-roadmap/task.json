@@ -19,7 +19,8 @@
   "pr_url": null,
   "subtasks": [],
   "children": [
-    "12-13-cloudrun-deployment-diagnostics"
+    "12-13-cloudrun-deployment-diagnostics",
+    "12-15-cloudrun-log-optimize-components"
   ],
   "parent": null,
   "relatedFiles": [],

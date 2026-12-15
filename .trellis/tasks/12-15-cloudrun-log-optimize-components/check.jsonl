@@ -1,0 +1,16 @@
+{"file":".trellis/spec/cloudrun/index.md","reason":"检查 CloudRun 领域整体约定一致性。"}
+{"file":".trellis/spec/cloudrun/architecture.md","reason":"确认已移除后台观察器与 4 张历史表，恢复单表薄目录架构。"}
+{"file":".trellis/spec/cloudrun/backend.md","reason":"检查服务删除断权、同名重建隔离、上次容器日志真实性与脱敏清洗。"}
+{"file":".trellis/spec/service/backend/index.md","reason":"核对后端分层与生命周期编排规范。"}
+{"file":".trellis/spec/service/backend/layers.md","reason":"检查 cmd/server/main.go 无业务 Handler 注入，且无原始 RPC Request 穿透入 biz/data。"}
+{"file":".trellis/spec/service/backend/layout.md","reason":"检查 internal/data 文件职责划分清晰、无冗余散落辅助文件。"}
+{"file":".trellis/spec/service/backend/coding.md","reason":"巡检私有辅助函数复用、无单测专用私有符号、无过度 nil 防御判空。"}
+{"file":".trellis/spec/service/backend/testing.md","reason":"核对单元测试与集群真实场景验收覆盖。"}
+{"file":".trellis/spec/api/proto/generation.md","reason":"确认 Proto 裁剪后 Go、TS、OpenAPI、Ent、Wire 产物同步无漂移。"}
+{"file":".trellis/spec/plateau/infra/index.md","reason":"确认 infra/logging 零业务术语耦合、零 DDL、零 Delete 接口。"}
+{"file":".trellis/spec/plateau/infra/k8s.md","reason":"检查采集器与 CloudRun RBAC 最小权限收敛以及集群身份绑定。"}
+{"file":".trellis/spec/servora/framework/transport.md","reason":"验证服务端停机时活跃长流干净退出且不中断排空中的普通短请求。"}
+{"file":".trellis/spec/servora/web/sse.md","reason":"验证 SSE 错误解析、连接状态回调与可选 EOF 重连不破坏 LRO 等有限流完成语义。"}
+{"file":".trellis/spec/console/frontend.md","reason":"检查 Console 已移除 TransformStream fetch 劫持并完整保留双视图日志与故障引导体验。"}
+{"file":".trellis/spec/guides/code-reuse-thinking-guide.md","reason":"检查跨层、跨包重复代码已合并提炼。"}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"核对从 OTel 采集、ClickHouse 查询、CloudRun 授权到 Console 终端展示的全链路一致性。"}

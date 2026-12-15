@@ -17,10 +17,13 @@
 ## Cloud Run 服务工作台
 
 - **范围**：`src/routes/_console/projects/$projectId/cloudrun/` 处理类型安全的参数、导航与装配，查询、表单和视图归 `src/features/cloudrun/`。日常迭代使用 `just web::console::dev`（Vite `:20042`），`CONSOLE_CLOUDRUN_PROXY_TARGET` 默认 `http://127.0.0.1:20050`；需要登录和网关验证时再用 `just dev` 启动 Tilt，访问 `https://console.plateau.localhost`。
-- **调用**：`createCloudRunApi(signal?)` 消费同源 `/v1/cloudrun`。`ListServices` 的跨地域 parent 允许 `locations/-`，详情与写入必须使用具体地域。服务和版本列表由 Query 按完整 parent 分页，文本只筛选已加载的行；仅服务详情在 `reconciling` 时轮询。
+- **调用**。`createCloudRunApi(signal?)` 消费同源 `/v1/cloudrun`。仅跨地域列表允许 `locations/-`。列表按完整 parent 分页，历史与流量候选分开缓存。服务调谐或部署期间刷新服务与子查询。独立查看仍在部署的版本时继续刷新，归档后停止。事件按版本和级别先筛选再分页。
 - **写入**：以打开编辑器时的 `etag` 和初始值构造差量。改动 `env` 才发送完整数组，保留同名受管密钥用 `retainSecret: true`。敏感输入不进入 Query 或 Mutation 缓存。流量按 `traffic` 编辑，`trafficStatuses` 仅用于展示实际结果。
-- **历史版本与密钥**：每个版本使用部署时的[不可变凭据快照](../cloudrun/backend.md)。新版移除或替换凭据不会改变旧版。禁止比较当前模板与历史变量来推断故障或拦截分流。状态列只展示版本状态；日志失败时引导查看诊断事件。回滚仅用 `updateMask: "traffic"` 将流量固定到已就绪的历史版本，保留原 Tag 为 0% 入口，不覆盖当前模板。
+- **历史版本与密钥**。版本使用部署时的[不可变凭据快照](../cloudrun/backend.md)。禁止比较当前模板与历史变量来推断故障。`已回收` 和部署结果分别展示。回滚仅用 `updateMask: "traffic"` 将流量固定到仍存续且已就绪的版本，保留原 Tag 为 0% 入口，不覆盖当前模板。
 - **校验与错误**：冻结组织禁写，`409` 要求刷新确认，不重试写请求。`SERVICE_ERROR_REASON_QUOTA_EXCEEDED` 优先于网关 `429`。不可向用户回显提交配置的原始错误正文。
-- **日志**：`WatchRevisionLogs` 按完整版本名订阅，切页、切换参数或卸载时取消监听并 `close()`。未指定版本选最新；显式非法版本或已删除版本提示重选，不能打开其他版本。依据 `Revision` 的就绪、`Active` 条件和副本数显示零实例，不从空流或超时推断。容器输出净化后才可渲染和导出。
-- **验证**：单测检查差量请求体与掩码、原 `etag`、版本归属、0% Tag、日志缓冲上限和旧回调隔离；已登录网关另测长连接、权限与实际变更。模拟响应只能验证客户端行为。
+- **诊断**。服务主状态与版本阶段分别显示。日志页用选中版本的诊断和服务当前的 `trafficStatuses`。`重新部署` 打开当前配置，按 `fieldPath` 定位，由用户提交。平台事件默认显示中文原因，脱敏原文折叠。应用打印的地址照原文显示。
+- **导航**。独立 `/projects/$projectId/cloudrun/$locationId/services/$serviceId/logs` 保留旧 `?tab=logs&revision=...` 指定的版本。显式选择不随新部署切换。最新部署未创建版本时不自动显示旧版日志。非法版本提示重选。
+- **读取**。`ListRevisionLogs` 回看，`WatchRevisionLogs` 追踪同一筛选范围。版本或参数变化、离页时取消请求并关闭旧流。缩零时等待，已回收版本只读。仅 `hasPrevious` 为真时提供上次输出。临时断线保留已有行，授权失效或资源删除则清空。缺口单独显示，禁止混入正文。
+- **原文**。易读与原始输出共用缓存、暂停状态和订阅。按 UID 去重，迟到行追加并标「补入」。复制和下载仅导出已加载的应用正文，保留 Tab、空行和行尾空格，移除终端指令和双向控制符。
+- **验证**。单测检查差量请求、`etag`、归档、流量、原文保真、缓存上限和旧回调隔离。经已登录网关核对深链接、部署修复、静默订阅、视图切换和下载。
 - **易错示例**：`registryAuth` 只写。比较 `{}` 和 `{ registryAuth: null }` 会漏掉清除操作；已有凭据时将 `hasRegistryAuth` 作为初始比较值，对当前 `null` 启用 `clearableFields`，断言掩码含 `registry_auth` 且正文无凭据。
