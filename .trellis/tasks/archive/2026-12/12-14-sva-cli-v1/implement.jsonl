@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/servora/proto/index.md", "reason": "核对官方 Layout 源 Proto 组织与公开契约约束"}
+{"file": ".trellis/spec/servora/proto/generation.md", "reason": "核对双布局仓库 buf.*.gen.yaml、go tool 调用与生成物目录约定"}
+{"file": ".trellis/spec/servora/framework/index.md", "reason": "核对 Servora 核心根模块与独立子模块使用入口"}
+{"file": ".trellis/spec/servora/framework/architecture.md", "reason": "确保双布局仓与 servora/cmd/sva 纯叶子子模块不污染根 go.mod"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "核对纯叶子独立子模块 cmd/sva/go.mod 及多模块锁版本规范"}
+{"file": ".trellis/spec/servora/cmd/index.md", "reason": "核对 servora/cmd 目录组织与工具开发规范"}
+{"file": ".trellis/spec/servora/web/index.md", "reason": "核对双布局仓库全栈前端示例对 @servora/proto-utils 的标准消费方式"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "核对单体与微服务布局的后端洁净四层目录规范"}
+{"file": ".trellis/tasks/12-14-sva-cli-v1/design.md", "reason": "servora/cmd/sva v1 纯叶子子模块与双官方全栈布局模板的完整技术设计"}

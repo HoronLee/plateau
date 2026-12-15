@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/service/backend/index.md", "reason": "校验 sva-layout-monolith 与 sva-layout-micro 后端洁净四层结构符合规范"}
+{"file": ".trellis/spec/servora/proto/generation.md", "reason": "校验双布局仓 buf 生成配置与 GOWORK=off gen-check 零漂移"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "校验 servora/cmd/sva 纯叶子子模块零 replace 且通过 scripts/gomod.sh verify-versions"}
+{"file": ".trellis/spec/servora/web/index.md", "reason": "校验双布局仓全栈前端示例正确消费 @servora/proto-utils 且无冗余 UI 绑定"}
+{"file": ".trellis/tasks/12-14-sva-cli-v1/prd.md", "reason": "对照需求 R1-R5 与验收标准 AC1-AC5 逐项核验"}
