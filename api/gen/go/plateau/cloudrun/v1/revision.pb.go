@@ -27,6 +27,55 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
+type LogStream int32
+
+const (
+	LogStream_LOG_STREAM_UNSPECIFIED LogStream = 0
+	LogStream_LOG_STREAM_STDOUT      LogStream = 1
+	LogStream_LOG_STREAM_STDERR      LogStream = 2
+)
+
+// Enum value maps for LogStream.
+var (
+	LogStream_name = map[int32]string{
+		0: "LOG_STREAM_UNSPECIFIED",
+		1: "LOG_STREAM_STDOUT",
+		2: "LOG_STREAM_STDERR",
+	}
+	LogStream_value = map[string]int32{
+		"LOG_STREAM_UNSPECIFIED": 0,
+		"LOG_STREAM_STDOUT":      1,
+		"LOG_STREAM_STDERR":      2,
+	}
+)
+
+func (x LogStream) Enum() *LogStream {
+	p := new(LogStream)
+	*p = x
+	return p
+}
+
+func (x LogStream) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (LogStream) Descriptor() protoreflect.EnumDescriptor {
+	return file_plateau_cloudrun_v1_revision_proto_enumTypes[0].Descriptor()
+}
+
+func (LogStream) Type() protoreflect.EnumType {
+	return &file_plateau_cloudrun_v1_revision_proto_enumTypes[0]
+}
+
+func (x LogStream) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use LogStream.Descriptor instead.
+func (LogStream) EnumDescriptor() ([]byte, []int) {
+	return file_plateau_cloudrun_v1_revision_proto_rawDescGZIP(), []int{0}
+}
+
 // Revision represents an immutable point-in-time configuration and image snapshot created by a CloudRun Service.
 type Revision struct {
 	state                         protoimpl.MessageState `protogen:"open.v1"`
@@ -46,8 +95,11 @@ type Revision struct {
 	Reconciling                   bool                   `protobuf:"varint,14,opt,name=reconciling,proto3" json:"reconciling,omitempty"`
 	Conditions                    []*Condition           `protobuf:"bytes,15,rep,name=conditions,proto3" json:"conditions,omitempty"`
 	CreateTime                    *timestamppb.Timestamp `protobuf:"bytes,16,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
-	unknownFields                 protoimpl.UnknownFields
-	sizeCache                     protoimpl.SizeCache
+	Deployment                    *DeploymentStatus      `protobuf:"bytes,17,opt,name=deployment,proto3" json:"deployment,omitempty"`
+	// Both replica counts were observed. Otherwise a zero may stand for an unknown value.
+	ReplicaCountsKnown bool `protobuf:"varint,18,opt,name=replica_counts_known,json=replicaCountsKnown,proto3" json:"replica_counts_known,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *Revision) Reset() {
@@ -190,6 +242,20 @@ func (x *Revision) GetCreateTime() *timestamppb.Timestamp {
 		return x.CreateTime
 	}
 	return nil
+}
+
+func (x *Revision) GetDeployment() *DeploymentStatus {
+	if x != nil {
+		return x.Deployment
+	}
+	return nil
+}
+
+func (x *Revision) GetReplicaCountsKnown() bool {
+	if x != nil {
+		return x.ReplicaCountsKnown
+	}
+	return false
 }
 
 // GetRevisionRequest retrieves one immutable CloudRun revision by canonical resource name.
@@ -351,22 +417,186 @@ func (x *ListRevisionsResponse) GetNextPageToken() string {
 	return ""
 }
 
+// Filters use an inclusive start, an exclusive end and a case-sensitive literal keyword.
+type ListRevisionLogsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Parent        string                 `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
+	PageSize      int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken     string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	StartTime     *timestamppb.Timestamp `protobuf:"bytes,4,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,5,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
+	Keyword       string                 `protobuf:"bytes,6,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	PodUid        string                 `protobuf:"bytes,7,opt,name=pod_uid,json=podUid,proto3" json:"pod_uid,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *ListRevisionLogsRequest) Reset() {
+	*x = ListRevisionLogsRequest{}
+	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[4]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRevisionLogsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRevisionLogsRequest) ProtoMessage() {}
+
+func (x *ListRevisionLogsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[4]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRevisionLogsRequest.ProtoReflect.Descriptor instead.
+func (*ListRevisionLogsRequest) Descriptor() ([]byte, []int) {
+	return file_plateau_cloudrun_v1_revision_proto_rawDescGZIP(), []int{4}
+}
+
+func (x *ListRevisionLogsRequest) GetParent() string {
+	if x != nil {
+		return x.Parent
+	}
+	return ""
+}
+
+func (x *ListRevisionLogsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListRevisionLogsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListRevisionLogsRequest) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *ListRevisionLogsRequest) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
+func (x *ListRevisionLogsRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *ListRevisionLogsRequest) GetPodUid() string {
+	if x != nil {
+		return x.PodUid
+	}
+	return ""
+}
+
+type ListRevisionLogsResponse struct {
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Entries            []*LogEntry            `protobuf:"bytes,1,rep,name=entries,proto3" json:"entries,omitempty"`
+	NextPageToken      string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
+	RetentionStartTime *timestamppb.Timestamp `protobuf:"bytes,3,opt,name=retention_start_time,json=retentionStartTime,proto3" json:"retention_start_time,omitempty"`
+	HasPrevious        bool                   `protobuf:"varint,4,opt,name=has_previous,json=hasPrevious,proto3" json:"has_previous,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
+}
+
+func (x *ListRevisionLogsResponse) Reset() {
+	*x = ListRevisionLogsResponse{}
+	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[5]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *ListRevisionLogsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*ListRevisionLogsResponse) ProtoMessage() {}
+
+func (x *ListRevisionLogsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[5]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use ListRevisionLogsResponse.ProtoReflect.Descriptor instead.
+func (*ListRevisionLogsResponse) Descriptor() ([]byte, []int) {
+	return file_plateau_cloudrun_v1_revision_proto_rawDescGZIP(), []int{5}
+}
+
+func (x *ListRevisionLogsResponse) GetEntries() []*LogEntry {
+	if x != nil {
+		return x.Entries
+	}
+	return nil
+}
+
+func (x *ListRevisionLogsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
+func (x *ListRevisionLogsResponse) GetRetentionStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.RetentionStartTime
+	}
+	return nil
+}
+
+func (x *ListRevisionLogsResponse) GetHasPrevious() bool {
+	if x != nil {
+		return x.HasPrevious
+	}
+	return false
+}
+
 // WatchRevisionLogsRequest configures a real-time or historical log stream for one revision's user-container pods.
 type WatchRevisionLogsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
-	PodName       string                 `protobuf:"bytes,2,opt,name=pod_name,json=podName,proto3" json:"pod_name,omitempty"`
-	TailLines     *int32                 `protobuf:"varint,3,opt,name=tail_lines,json=tailLines,proto3,oneof" json:"tail_lines,omitempty"`
-	SinceSeconds  *int32                 `protobuf:"varint,4,opt,name=since_seconds,json=sinceSeconds,proto3,oneof" json:"since_seconds,omitempty"`
-	Follow        *bool                  `protobuf:"varint,5,opt,name=follow,proto3,oneof" json:"follow,omitempty"`
-	Previous      *bool                  `protobuf:"varint,6,opt,name=previous,proto3,oneof" json:"previous,omitempty"`
+	TailLines     *int32                 `protobuf:"varint,2,opt,name=tail_lines,json=tailLines,proto3,oneof" json:"tail_lines,omitempty"`
+	SinceSeconds  *int32                 `protobuf:"varint,3,opt,name=since_seconds,json=sinceSeconds,proto3,oneof" json:"since_seconds,omitempty"`
+	Follow        *bool                  `protobuf:"varint,4,opt,name=follow,proto3,oneof" json:"follow,omitempty"`
+	Previous      *bool                  `protobuf:"varint,5,opt,name=previous,proto3,oneof" json:"previous,omitempty"`
+	Keyword       string                 `protobuf:"bytes,6,opt,name=keyword,proto3" json:"keyword,omitempty"`
+	PodUid        string                 `protobuf:"bytes,7,opt,name=pod_uid,json=podUid,proto3" json:"pod_uid,omitempty"`
+	StartTime     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	EndTime       *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=end_time,json=endTime,proto3" json:"end_time,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *WatchRevisionLogsRequest) Reset() {
 	*x = WatchRevisionLogsRequest{}
-	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[4]
+	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -378,7 +608,7 @@ func (x *WatchRevisionLogsRequest) String() string {
 func (*WatchRevisionLogsRequest) ProtoMessage() {}
 
 func (x *WatchRevisionLogsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[4]
+	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -391,19 +621,12 @@ func (x *WatchRevisionLogsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use WatchRevisionLogsRequest.ProtoReflect.Descriptor instead.
 func (*WatchRevisionLogsRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_revision_proto_rawDescGZIP(), []int{4}
+	return file_plateau_cloudrun_v1_revision_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *WatchRevisionLogsRequest) GetName() string {
 	if x != nil {
 		return x.Name
-	}
-	return ""
-}
-
-func (x *WatchRevisionLogsRequest) GetPodName() string {
-	if x != nil {
-		return x.PodName
 	}
 	return ""
 }
@@ -436,19 +659,50 @@ func (x *WatchRevisionLogsRequest) GetPrevious() bool {
 	return false
 }
 
-// LogEntry represents one timestamped log line emitted by a revision's user-container instance.
+func (x *WatchRevisionLogsRequest) GetKeyword() string {
+	if x != nil {
+		return x.Keyword
+	}
+	return ""
+}
+
+func (x *WatchRevisionLogsRequest) GetPodUid() string {
+	if x != nil {
+		return x.PodUid
+	}
+	return ""
+}
+
+func (x *WatchRevisionLogsRequest) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *WatchRevisionLogsRequest) GetEndTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.EndTime
+	}
+	return nil
+}
+
+// LogEntry is one application output line (including blank lines).
 type LogEntry struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Timestamp     *timestamppb.Timestamp `protobuf:"bytes,1,opt,name=timestamp,proto3" json:"timestamp,omitempty"`
 	PodName       string                 `protobuf:"bytes,2,opt,name=pod_name,json=podName,proto3" json:"pod_name,omitempty"`
 	Message       string                 `protobuf:"bytes,3,opt,name=message,proto3" json:"message,omitempty"`
+	Uid           string                 `protobuf:"bytes,4,opt,name=uid,proto3" json:"uid,omitempty"`
+	PodUid        string                 `protobuf:"bytes,5,opt,name=pod_uid,json=podUid,proto3" json:"pod_uid,omitempty"`
+	Stream        LogStream              `protobuf:"varint,6,opt,name=stream,proto3,enum=plateau.cloudrun.v1.LogStream" json:"stream,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *LogEntry) Reset() {
 	*x = LogEntry{}
-	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[5]
+	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -460,7 +714,7 @@ func (x *LogEntry) String() string {
 func (*LogEntry) ProtoMessage() {}
 
 func (x *LogEntry) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[5]
+	mi := &file_plateau_cloudrun_v1_revision_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -473,7 +727,7 @@ func (x *LogEntry) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use LogEntry.ProtoReflect.Descriptor instead.
 func (*LogEntry) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_revision_proto_rawDescGZIP(), []int{5}
+	return file_plateau_cloudrun_v1_revision_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *LogEntry) GetTimestamp() *timestamppb.Timestamp {
@@ -497,11 +751,32 @@ func (x *LogEntry) GetMessage() string {
 	return ""
 }
 
+func (x *LogEntry) GetUid() string {
+	if x != nil {
+		return x.Uid
+	}
+	return ""
+}
+
+func (x *LogEntry) GetPodUid() string {
+	if x != nil {
+		return x.PodUid
+	}
+	return ""
+}
+
+func (x *LogEntry) GetStream() LogStream {
+	if x != nil {
+		return x.Stream
+	}
+	return LogStream_LOG_STREAM_UNSPECIFIED
+}
+
 var File_plateau_cloudrun_v1_revision_proto protoreflect.FileDescriptor
 
 const file_plateau_cloudrun_v1_revision_proto_rawDesc = "" +
 	"\n" +
-	"\"plateau/cloudrun/v1/revision.proto\x12\x13plateau.cloudrun.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!plateau/cloudrun/v1/service.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\x8c\a\n" +
+	"\"plateau/cloudrun/v1/revision.proto\x12\x13plateau.cloudrun.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a!plateau/cloudrun/v1/service.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\x91\b\n" +
 	"\bRevision\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x16\n" +
 	"\x03uid\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x03uid\x12$\n" +
@@ -524,7 +799,11 @@ const file_plateau_cloudrun_v1_revision_proto_rawDesc = "" +
 	"conditions\x18\x0f \x03(\v2\x1e.plateau.cloudrun.v1.ConditionB\x04\xe2A\x01\x03R\n" +
 	"conditions\x12A\n" +
 	"\vcreate_time\x18\x10 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
-	"createTime:\x89\x01\xeaA\x85\x01\n" +
+	"createTime\x12K\n" +
+	"\n" +
+	"deployment\x18\x11 \x01(\v2%.plateau.cloudrun.v1.DeploymentStatusB\x04\xe2A\x01\x03R\n" +
+	"deployment\x126\n" +
+	"\x14replica_counts_known\x18\x12 \x01(\bB\x04\xe2A\x01\x03R\x12replicaCountsKnown:\x89\x01\xeaA\x85\x01\n" +
 	"\x1dcloudrun.plateau.dev/Revision\x12Oprojects/{project}/locations/{location}/services/{service}/revisions/{revision}*\trevisions2\brevision\"W\n" +
 	"\x12GetRevisionRequest\x12A\n" +
 	"\x04name\x18\x01 \x01(\tB-\xe2A\x01\x02\xfaA\x1f\n" +
@@ -537,27 +816,57 @@ const file_plateau_cloudrun_v1_revision_proto_rawDesc = "" +
 	"page_token\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\tpageToken\"|\n" +
 	"\x15ListRevisionsResponse\x12;\n" +
 	"\trevisions\x18\x01 \x03(\v2\x1d.plateau.cloudrun.v1.RevisionR\trevisions\x12&\n" +
-	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xf8\x02\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\"\xef\x02\n" +
+	"\x17ListRevisionLogsRequest\x12E\n" +
+	"\x06parent\x18\x01 \x01(\tB-\xe2A\x01\x02\xfaA\x1f\n" +
+	"\x1dcloudrun.plateau.dev/Revision\xbaH\x04r\x02\x10\x01R\x06parent\x12+\n" +
+	"\tpage_size\x18\x02 \x01(\x05B\x0e\xe2A\x01\x01\xbaH\a\x1a\x05\x18\xe8\a(\x00R\bpageSize\x12#\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\tpageToken\x12?\n" +
+	"\n" +
+	"start_time\x18\x04 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\tstartTime\x12;\n" +
+	"\bend_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\aendTime\x12\x1e\n" +
+	"\akeyword\x18\x06 \x01(\tB\x04\xe2A\x01\x01R\akeyword\x12\x1d\n" +
+	"\apod_uid\x18\a \x01(\tB\x04\xe2A\x01\x01R\x06podUid\"\xec\x01\n" +
+	"\x18ListRevisionLogsResponse\x127\n" +
+	"\aentries\x18\x01 \x03(\v2\x1d.plateau.cloudrun.v1.LogEntryR\aentries\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken\x12L\n" +
+	"\x14retention_start_time\x18\x03 \x01(\v2\x1a.google.protobuf.TimestampR\x12retentionStartTime\x12!\n" +
+	"\fhas_previous\x18\x04 \x01(\bR\vhasPrevious\"\x8c\x04\n" +
 	"\x18WatchRevisionLogsRequest\x12A\n" +
 	"\x04name\x18\x01 \x01(\tB-\xe2A\x01\x02\xfaA\x1f\n" +
-	"\x1dcloudrun.plateau.dev/Revision\xbaH\x04r\x02\x10\x01R\x04name\x12'\n" +
-	"\bpod_name\x18\x02 \x01(\tB\f\xe2A\x01\x01\xbaH\x05r\x03\x18\xfd\x01R\apodName\x122\n" +
+	"\x1dcloudrun.plateau.dev/Revision\xbaH\x04r\x02\x10\x01R\x04name\x122\n" +
 	"\n" +
-	"tail_lines\x18\x03 \x01(\x05B\x0e\xe2A\x01\x01\xbaH\a\x1a\x05\x18\xd0\x0f(\x01H\x00R\ttailLines\x88\x01\x01\x129\n" +
-	"\rsince_seconds\x18\x04 \x01(\x05B\x0f\xe2A\x01\x01\xbaH\b\x1a\x06\x18\x80\xa3\x05(\x01H\x01R\fsinceSeconds\x88\x01\x01\x12!\n" +
-	"\x06follow\x18\x05 \x01(\bB\x04\xe2A\x01\x01H\x02R\x06follow\x88\x01\x01\x12%\n" +
-	"\bprevious\x18\x06 \x01(\bB\x04\xe2A\x01\x01H\x03R\bprevious\x88\x01\x01B\r\n" +
+	"tail_lines\x18\x02 \x01(\x05B\x0e\xe2A\x01\x01\xbaH\a\x1a\x05\x18\xd0\x0f(\x01H\x00R\ttailLines\x88\x01\x01\x129\n" +
+	"\rsince_seconds\x18\x03 \x01(\x05B\x0f\xe2A\x01\x01\xbaH\b\x1a\x06\x18\x80\xa3\x05(\x01H\x01R\fsinceSeconds\x88\x01\x01\x12!\n" +
+	"\x06follow\x18\x04 \x01(\bB\x04\xe2A\x01\x01H\x02R\x06follow\x88\x01\x01\x12%\n" +
+	"\bprevious\x18\x05 \x01(\bB\x04\xe2A\x01\x01H\x03R\bprevious\x88\x01\x01\x12\x1e\n" +
+	"\akeyword\x18\x06 \x01(\tB\x04\xe2A\x01\x01R\akeyword\x12\x1d\n" +
+	"\apod_uid\x18\a \x01(\tB\x04\xe2A\x01\x01R\x06podUid\x12?\n" +
+	"\n" +
+	"start_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\tstartTime\x12;\n" +
+	"\bend_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x01R\aendTimeB\r\n" +
 	"\v_tail_linesB\x10\n" +
 	"\x0e_since_secondsB\t\n" +
 	"\a_followB\v\n" +
-	"\t_previous\"\x8b\x01\n" +
+	"\t_previous\"\x80\x02\n" +
 	"\bLogEntry\x12>\n" +
 	"\ttimestamp\x18\x01 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\ttimestamp\x12\x1f\n" +
 	"\bpod_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\apodName\x12\x1e\n" +
-	"\amessage\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\amessage2\xbf\a\n" +
+	"\amessage\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\amessage\x12\x16\n" +
+	"\x03uid\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\x03uid\x12\x1d\n" +
+	"\apod_uid\x18\x05 \x01(\tB\x04\xe2A\x01\x03R\x06podUid\x12<\n" +
+	"\x06stream\x18\x06 \x01(\x0e2\x1e.plateau.cloudrun.v1.LogStreamB\x04\xe2A\x01\x03R\x06stream*U\n" +
+	"\tLogStream\x12\x1a\n" +
+	"\x16LOG_STREAM_UNSPECIFIED\x10\x00\x12\x15\n" +
+	"\x11LOG_STREAM_STDOUT\x10\x01\x12\x15\n" +
+	"\x11LOG_STREAM_STDERR\x10\x022\x94\n" +
+	"\n" +
 	"\x0fRevisionService\x12\xbe\x02\n" +
 	"\x11WatchRevisionLogs\x12-.plateau.cloudrun.v1.WatchRevisionLogsRequest\x1a\x1d.plateau.cloudrun.v1.LogEntry\"\xd8\x01\xc2\xc1\x18\x80\x01\b\x02\x12\x11can_view_cloudrun\x1a\aproject2`\n" +
-	"\x04name\x12Oprojects/{project}/locations/{location}/services/{service}/revisions/{revision}\x1a\aproject\x82\xd3\xe4\x93\x02M\x12K/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}:watchLogs0\x01\x12\xad\x02\n" +
+	"\x04name\x12Oprojects/{project}/locations/{location}/services/{service}/revisions/{revision}\x1a\aproject\x82\xd3\xe4\x93\x02M\x12K/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}:watchLogs0\x01\x12\xd2\x02\n" +
+	"\x10ListRevisionLogs\x12,.plateau.cloudrun.v1.ListRevisionLogsRequest\x1a-.plateau.cloudrun.v1.ListRevisionLogsResponse\"\xe0\x01\xdaA\x06parent\xc2\xc1\x18\x82\x01\b\x02\x12\x11can_view_cloudrun\x1a\aproject2b\n" +
+	"\x06parent\x12Oprojects/{project}/locations/{location}/services/{service}/revisions/{revision}\x1a\aproject\x82\xd3\xe4\x93\x02J\x12H/v1/cloudrun/{parent=projects/*/locations/*/services/*/revisions/*}/logs\x12\xad\x02\n" +
 	"\vGetRevision\x12'.plateau.cloudrun.v1.GetRevisionRequest\x1a\x1d.plateau.cloudrun.v1.Revision\"\xd5\x01\xdaA\x04name\xc2\xc1\x18\x80\x01\b\x02\x12\x11can_view_cloudrun\x1a\aproject2`\n" +
 	"\x04name\x12Oprojects/{project}/locations/{location}/services/{service}/revisions/{revision}\x1a\aproject\x82\xd3\xe4\x93\x02C\x12A/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}\x12\xac\x02\n" +
 	"\rListRevisions\x12).plateau.cloudrun.v1.ListRevisionsRequest\x1a*.plateau.cloudrun.v1.ListRevisionsResponse\"\xc3\x01\xdaA\x06parent\xc2\xc1\x18m\b\x02\x12\x11can_view_cloudrun\x1a\aproject2M\n" +
@@ -575,35 +884,50 @@ func file_plateau_cloudrun_v1_revision_proto_rawDescGZIP() []byte {
 	return file_plateau_cloudrun_v1_revision_proto_rawDescData
 }
 
-var file_plateau_cloudrun_v1_revision_proto_msgTypes = make([]protoimpl.MessageInfo, 6)
+var file_plateau_cloudrun_v1_revision_proto_enumTypes = make([]protoimpl.EnumInfo, 1)
+var file_plateau_cloudrun_v1_revision_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_plateau_cloudrun_v1_revision_proto_goTypes = []any{
-	(*Revision)(nil),                 // 0: plateau.cloudrun.v1.Revision
-	(*GetRevisionRequest)(nil),       // 1: plateau.cloudrun.v1.GetRevisionRequest
-	(*ListRevisionsRequest)(nil),     // 2: plateau.cloudrun.v1.ListRevisionsRequest
-	(*ListRevisionsResponse)(nil),    // 3: plateau.cloudrun.v1.ListRevisionsResponse
-	(*WatchRevisionLogsRequest)(nil), // 4: plateau.cloudrun.v1.WatchRevisionLogsRequest
-	(*LogEntry)(nil),                 // 5: plateau.cloudrun.v1.LogEntry
-	(*Container)(nil),                // 6: plateau.cloudrun.v1.Container
-	(*Condition)(nil),                // 7: plateau.cloudrun.v1.Condition
-	(*timestamppb.Timestamp)(nil),    // 8: google.protobuf.Timestamp
+	(LogStream)(0),                   // 0: plateau.cloudrun.v1.LogStream
+	(*Revision)(nil),                 // 1: plateau.cloudrun.v1.Revision
+	(*GetRevisionRequest)(nil),       // 2: plateau.cloudrun.v1.GetRevisionRequest
+	(*ListRevisionsRequest)(nil),     // 3: plateau.cloudrun.v1.ListRevisionsRequest
+	(*ListRevisionsResponse)(nil),    // 4: plateau.cloudrun.v1.ListRevisionsResponse
+	(*ListRevisionLogsRequest)(nil),  // 5: plateau.cloudrun.v1.ListRevisionLogsRequest
+	(*ListRevisionLogsResponse)(nil), // 6: plateau.cloudrun.v1.ListRevisionLogsResponse
+	(*WatchRevisionLogsRequest)(nil), // 7: plateau.cloudrun.v1.WatchRevisionLogsRequest
+	(*LogEntry)(nil),                 // 8: plateau.cloudrun.v1.LogEntry
+	(*Container)(nil),                // 9: plateau.cloudrun.v1.Container
+	(*Condition)(nil),                // 10: plateau.cloudrun.v1.Condition
+	(*timestamppb.Timestamp)(nil),    // 11: google.protobuf.Timestamp
+	(*DeploymentStatus)(nil),         // 12: plateau.cloudrun.v1.DeploymentStatus
 }
 var file_plateau_cloudrun_v1_revision_proto_depIdxs = []int32{
-	6, // 0: plateau.cloudrun.v1.Revision.container:type_name -> plateau.cloudrun.v1.Container
-	7, // 1: plateau.cloudrun.v1.Revision.conditions:type_name -> plateau.cloudrun.v1.Condition
-	8, // 2: plateau.cloudrun.v1.Revision.create_time:type_name -> google.protobuf.Timestamp
-	0, // 3: plateau.cloudrun.v1.ListRevisionsResponse.revisions:type_name -> plateau.cloudrun.v1.Revision
-	8, // 4: plateau.cloudrun.v1.LogEntry.timestamp:type_name -> google.protobuf.Timestamp
-	4, // 5: plateau.cloudrun.v1.RevisionService.WatchRevisionLogs:input_type -> plateau.cloudrun.v1.WatchRevisionLogsRequest
-	1, // 6: plateau.cloudrun.v1.RevisionService.GetRevision:input_type -> plateau.cloudrun.v1.GetRevisionRequest
-	2, // 7: plateau.cloudrun.v1.RevisionService.ListRevisions:input_type -> plateau.cloudrun.v1.ListRevisionsRequest
-	5, // 8: plateau.cloudrun.v1.RevisionService.WatchRevisionLogs:output_type -> plateau.cloudrun.v1.LogEntry
-	0, // 9: plateau.cloudrun.v1.RevisionService.GetRevision:output_type -> plateau.cloudrun.v1.Revision
-	3, // 10: plateau.cloudrun.v1.RevisionService.ListRevisions:output_type -> plateau.cloudrun.v1.ListRevisionsResponse
-	8, // [8:11] is the sub-list for method output_type
-	5, // [5:8] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	9,  // 0: plateau.cloudrun.v1.Revision.container:type_name -> plateau.cloudrun.v1.Container
+	10, // 1: plateau.cloudrun.v1.Revision.conditions:type_name -> plateau.cloudrun.v1.Condition
+	11, // 2: plateau.cloudrun.v1.Revision.create_time:type_name -> google.protobuf.Timestamp
+	12, // 3: plateau.cloudrun.v1.Revision.deployment:type_name -> plateau.cloudrun.v1.DeploymentStatus
+	1,  // 4: plateau.cloudrun.v1.ListRevisionsResponse.revisions:type_name -> plateau.cloudrun.v1.Revision
+	11, // 5: plateau.cloudrun.v1.ListRevisionLogsRequest.start_time:type_name -> google.protobuf.Timestamp
+	11, // 6: plateau.cloudrun.v1.ListRevisionLogsRequest.end_time:type_name -> google.protobuf.Timestamp
+	8,  // 7: plateau.cloudrun.v1.ListRevisionLogsResponse.entries:type_name -> plateau.cloudrun.v1.LogEntry
+	11, // 8: plateau.cloudrun.v1.ListRevisionLogsResponse.retention_start_time:type_name -> google.protobuf.Timestamp
+	11, // 9: plateau.cloudrun.v1.WatchRevisionLogsRequest.start_time:type_name -> google.protobuf.Timestamp
+	11, // 10: plateau.cloudrun.v1.WatchRevisionLogsRequest.end_time:type_name -> google.protobuf.Timestamp
+	11, // 11: plateau.cloudrun.v1.LogEntry.timestamp:type_name -> google.protobuf.Timestamp
+	0,  // 12: plateau.cloudrun.v1.LogEntry.stream:type_name -> plateau.cloudrun.v1.LogStream
+	7,  // 13: plateau.cloudrun.v1.RevisionService.WatchRevisionLogs:input_type -> plateau.cloudrun.v1.WatchRevisionLogsRequest
+	5,  // 14: plateau.cloudrun.v1.RevisionService.ListRevisionLogs:input_type -> plateau.cloudrun.v1.ListRevisionLogsRequest
+	2,  // 15: plateau.cloudrun.v1.RevisionService.GetRevision:input_type -> plateau.cloudrun.v1.GetRevisionRequest
+	3,  // 16: plateau.cloudrun.v1.RevisionService.ListRevisions:input_type -> plateau.cloudrun.v1.ListRevisionsRequest
+	8,  // 17: plateau.cloudrun.v1.RevisionService.WatchRevisionLogs:output_type -> plateau.cloudrun.v1.LogEntry
+	6,  // 18: plateau.cloudrun.v1.RevisionService.ListRevisionLogs:output_type -> plateau.cloudrun.v1.ListRevisionLogsResponse
+	1,  // 19: plateau.cloudrun.v1.RevisionService.GetRevision:output_type -> plateau.cloudrun.v1.Revision
+	4,  // 20: plateau.cloudrun.v1.RevisionService.ListRevisions:output_type -> plateau.cloudrun.v1.ListRevisionsResponse
+	17, // [17:21] is the sub-list for method output_type
+	13, // [13:17] is the sub-list for method input_type
+	13, // [13:13] is the sub-list for extension type_name
+	13, // [13:13] is the sub-list for extension extendee
+	0,  // [0:13] is the sub-list for field type_name
 }
 
 func init() { file_plateau_cloudrun_v1_revision_proto_init() }
@@ -612,19 +936,20 @@ func file_plateau_cloudrun_v1_revision_proto_init() {
 		return
 	}
 	file_plateau_cloudrun_v1_service_proto_init()
-	file_plateau_cloudrun_v1_revision_proto_msgTypes[4].OneofWrappers = []any{}
+	file_plateau_cloudrun_v1_revision_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_cloudrun_v1_revision_proto_rawDesc), len(file_plateau_cloudrun_v1_revision_proto_rawDesc)),
-			NumEnums:      0,
-			NumMessages:   6,
+			NumEnums:      1,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},
 		GoTypes:           file_plateau_cloudrun_v1_revision_proto_goTypes,
 		DependencyIndexes: file_plateau_cloudrun_v1_revision_proto_depIdxs,
+		EnumInfos:         file_plateau_cloudrun_v1_revision_proto_enumTypes,
 		MessageInfos:      file_plateau_cloudrun_v1_revision_proto_msgTypes,
 	}.Build()
 	File_plateau_cloudrun_v1_revision_proto = out.File

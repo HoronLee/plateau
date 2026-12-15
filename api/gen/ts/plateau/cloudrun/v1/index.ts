@@ -120,6 +120,7 @@ export type ServiceErrorReason =
   | 'SERVICE_ERROR_REASON_ETAG_MISMATCH'
   | 'SERVICE_ERROR_REASON_INVALID_SPEC'
   | 'SERVICE_ERROR_REASON_LOCATION_NOT_FOUND'
+  | 'SERVICE_ERROR_REASON_LOG_UNAVAILABLE'
   | 'SERVICE_ERROR_REASON_NOT_FOUND'
   | 'SERVICE_ERROR_REASON_QUOTA_EXCEEDED'
   | 'SERVICE_ERROR_REASON_REVISION_NOT_FOUND'
@@ -140,6 +141,79 @@ export type ConditionStatus =
   | 'CONDITION_STATUS_TRUE'
   | 'CONDITION_STATUS_UNKNOWN'
   | 'CONDITION_STATUS_UNSPECIFIED';
+// ServingState describes the observed primary route, independently of the latest deployment.
+export type ServingState =
+  | 'SERVING_STATE_SERVING'
+  | 'SERVING_STATE_UNAVAILABLE'
+  | 'SERVING_STATE_UNKNOWN'
+  | 'SERVING_STATE_UNSPECIFIED';
+export type DeploymentPhase =
+  | 'DEPLOYMENT_PHASE_FAILED'
+  | 'DEPLOYMENT_PHASE_READY'
+  | 'DEPLOYMENT_PHASE_SCALED_TO_ZERO'
+  | 'DEPLOYMENT_PHASE_STARTING'
+  | 'DEPLOYMENT_PHASE_UNSPECIFIED'
+  | 'DEPLOYMENT_PHASE_WAITING_FOR_READINESS';
+export type DiagnosticReason =
+  | 'DIAGNOSTIC_REASON_CONFIGURATION_ERROR'
+  | 'DIAGNOSTIC_REASON_CONNECTION_REFUSED'
+  | 'DIAGNOSTIC_REASON_CONTAINER_EXITED'
+  | 'DIAGNOSTIC_REASON_HEALTH_CHECK_FAILED'
+  | 'DIAGNOSTIC_REASON_IMAGE_PULL_FAILED'
+  | 'DIAGNOSTIC_REASON_OUT_OF_MEMORY'
+  | 'DIAGNOSTIC_REASON_ROUTE_NOT_READY'
+  | 'DIAGNOSTIC_REASON_SCHEDULING_FAILED'
+  | 'DIAGNOSTIC_REASON_UNSPECIFIED';
+// A confirmed observation, never a raw proxy log or credential-bearing error.
+export type DeploymentDiagnostic = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  exitCode?: number;
+  // Editable field in Service, when the evidence identifies one.
+  //
+  // Behaviors: OUTPUT_ONLY
+  fieldPath?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  memoryLimit?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  message?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  observedTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  previousReadyPort?: number;
+  //
+  // Behaviors: OUTPUT_ONLY
+  reason?: DiagnosticReason;
+  //
+  // Behaviors: OUTPUT_ONLY
+  restartCount?: number;
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetPort?: number;
+};
+
+// Encoded using RFC 3339, where generated output will always be Z-normalized
+// and uses 0, 3, 6 or 9 fractional digits.
+// Offsets other than "Z" are also accepted.
+type wellKnownTimestamp = string;
+
+export type DeploymentStatus = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  diagnostic?: DeploymentDiagnostic;
+  //
+  // Behaviors: OUTPUT_ONLY
+  phase?: DeploymentPhase;
+  // Empty if this deployment has not created a revision.
+  //
+  // Behaviors: OUTPUT_ONLY
+  revision?: string;
+};
+
 // Service represents a serverless stateless container application managed by CloudRun.
 export type Service = {
   //
@@ -169,6 +243,9 @@ export type Service = {
   latestCreatedRevision?: string;
   //
   // Behaviors: OUTPUT_ONLY
+  latestDeployment?: DeploymentStatus;
+  //
+  // Behaviors: OUTPUT_ONLY
   latestReadyRevision?: string;
   //
   // Behaviors: IDENTIFIER
@@ -182,6 +259,12 @@ export type Service = {
   //
   // Behaviors: OPTIONAL, INPUT_ONLY
   registryAuth?: RegistryAuth;
+  //
+  // Behaviors: OUTPUT_ONLY
+  routeDiagnostic?: DeploymentDiagnostic;
+  //
+  // Behaviors: OUTPUT_ONLY
+  servingState?: ServingState;
   //
   // Behaviors: REQUIRED
   template?: RevisionTemplate;
@@ -347,11 +430,6 @@ export type Condition = {
   type?: string;
 };
 
-// Encoded using RFC 3339, where generated output will always be Z-normalized
-// and uses 0, 3, 6 or 9 fractional digits.
-// Offsets other than "Z" are also accepted.
-type wellKnownTimestamp = string;
-
 // TrafficTargetStatus reports the observed active traffic allocation and tag preview URL.
 export type TrafficTargetStatus = {
   //
@@ -371,14 +449,20 @@ export type TrafficTargetStatus = {
   uri?: string;
 };
 
-// ServiceEvent projects a Kubernetes Event associated with a CloudRun service, revision, or pod.
+// ServiceEvent describes a deployment attempt or an associated cluster event.
 export type ServiceEvent = {
   //
   // Behaviors: OUTPUT_ONLY
   count?: number;
   //
   // Behaviors: OUTPUT_ONLY
+  diagnostic?: DeploymentDiagnostic;
+  //
+  // Behaviors: OUTPUT_ONLY
   firstTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  internalProbe?: boolean;
   //
   // Behaviors: OUTPUT_ONLY
   involvedKind?: string;
@@ -394,6 +478,12 @@ export type ServiceEvent = {
   //
   // Behaviors: OUTPUT_ONLY
   reason?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  revision?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  revisionNotCreated?: boolean;
   //
   // Behaviors: OUTPUT_ONLY
   type?: string;
@@ -505,8 +595,18 @@ export type DeleteServiceRequest = {
   name?: string;
 };
 
-// ListServiceEventsRequest lists recent troubleshooting events for a CloudRun service.
+// ListServiceEventsRequest filters the service's event history before pagination.
 export type ListServiceEventsRequest = {
+  // revision = "<name>" or revision_not_created = true, optionally AND type = "Warning" or "Normal".
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
   //
   // Behaviors: REQUIRED
   parent?: string;
@@ -515,6 +615,7 @@ export type ListServiceEventsRequest = {
 // ListServiceEventsResponse returns troubleshooting events ordered by most recent occurrence first.
 export type ListServiceEventsResponse = {
   events?: ServiceEvent[];
+  nextPageToken?: string;
 };
 
 // ServiceService manages serverless stateless container services across regional Knative Serving clusters.
@@ -539,7 +640,7 @@ export interface ServiceService {
   DeleteService(
     request: DeleteServiceRequest,
   ): Promise<wellKnownEmpty>;
-  // ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+  // ListServiceEvents returns recent cluster events and observable deployment diagnostics, newest first.
   ListServiceEvents(
     request: ListServiceEventsRequest,
   ): Promise<ListServiceEventsResponse>;
@@ -686,7 +787,27 @@ export function createServiceServiceClient(
       }
       const path = `v1/cloudrun/${encodeMultiSegmentPath(request.parent)}/events`;
       const body = null;
-      return transport.unary<ListServiceEventsResponse>(path, 'GET', body, {
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListServiceEventsResponse>(uri, 'GET', body, {
         service: 'ServiceService',
         method: 'ListServiceEvents',
       });
@@ -696,6 +817,10 @@ export function createServiceServiceClient(
 // An empty JSON object
 type wellKnownEmpty = Record<never, never>;
 
+export type LogStream =
+  | 'LOG_STREAM_STDERR'
+  | 'LOG_STREAM_STDOUT'
+  | 'LOG_STREAM_UNSPECIFIED';
 // Revision represents an immutable point-in-time configuration and image snapshot created by a CloudRun Service.
 export type Revision = {
   //
@@ -713,6 +838,9 @@ export type Revision = {
   //
   // Behaviors: OUTPUT_ONLY
   createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  deployment?: DeploymentStatus;
   //
   // Behaviors: OUTPUT_ONLY
   desiredReplicas?: number;
@@ -740,6 +868,10 @@ export type Revision = {
   //
   // Behaviors: OUTPUT_ONLY
   reconciling?: boolean;
+  // Both replica counts were observed. Otherwise a zero may stand for an unknown value.
+  //
+  // Behaviors: OUTPUT_ONLY
+  replicaCountsKnown?: boolean;
   //
   // Behaviors: OUTPUT_ONLY
   timeoutSeconds?: number;
@@ -774,29 +906,39 @@ export type ListRevisionsResponse = {
   revisions?: Revision[];
 };
 
-// WatchRevisionLogsRequest configures a real-time or historical log stream for one revision's user-container pods.
-export type WatchRevisionLogsRequest = {
+// Filters use an inclusive start, an exclusive end and a case-sensitive literal keyword.
+export type ListRevisionLogsRequest = {
   //
   // Behaviors: OPTIONAL
-  follow?: boolean;
+  endTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OPTIONAL
+  keyword?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
   //
   // Behaviors: REQUIRED
-  name?: string;
+  parent?: string;
   //
   // Behaviors: OPTIONAL
-  podName?: string;
+  podUid?: string;
   //
   // Behaviors: OPTIONAL
-  previous?: boolean;
-  //
-  // Behaviors: OPTIONAL
-  sinceSeconds?: number;
-  //
-  // Behaviors: OPTIONAL
-  tailLines?: number;
+  startTime?: wellKnownTimestamp;
 };
 
-// LogEntry represents one timestamped log line emitted by a revision's user-container instance.
+export type ListRevisionLogsResponse = {
+  entries?: LogEntry[];
+  hasPrevious?: boolean;
+  nextPageToken?: string;
+  retentionStartTime?: wellKnownTimestamp;
+};
+
+// LogEntry is one application output line (including blank lines).
 export type LogEntry = {
   //
   // Behaviors: OUTPUT_ONLY
@@ -806,16 +948,60 @@ export type LogEntry = {
   podName?: string;
   //
   // Behaviors: OUTPUT_ONLY
+  podUid?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  stream?: LogStream;
+  //
+  // Behaviors: OUTPUT_ONLY
   timestamp?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  uid?: string;
+};
+
+// WatchRevisionLogsRequest configures a real-time or historical log stream for one revision's user-container pods.
+export type WatchRevisionLogsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  endTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OPTIONAL
+  follow?: boolean;
+  //
+  // Behaviors: OPTIONAL
+  keyword?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+  //
+  // Behaviors: OPTIONAL
+  podUid?: string;
+  //
+  // Behaviors: OPTIONAL
+  previous?: boolean;
+  //
+  // Behaviors: OPTIONAL
+  sinceSeconds?: number;
+  //
+  // Behaviors: OPTIONAL
+  startTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OPTIONAL
+  tailLines?: number;
 };
 
 // RevisionService provides read-only access to immutable CloudRun revisions and real-time container log streams.
 export interface RevisionService {
-  // WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+  // WatchRevisionLogs streams retained application logs and optionally follows new output.
   // Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
   WatchRevisionLogs(
     request: WatchRevisionLogsRequest,
   ): ServerStream<LogEntry>;
+  // ListRevisionLogs returns an older page of retained application output in chronological order.
+  ListRevisionLogs(
+    request: ListRevisionLogsRequest,
+  ): Promise<ListRevisionLogsResponse>;
   // GetRevision returns one immutable CloudRun revision snapshot by canonical resource name.
   GetRevision(
     request: GetRevisionRequest,
@@ -836,11 +1022,6 @@ export function createRevisionServiceClient(
       }
       const path = `v1/cloudrun/${encodeMultiSegmentPath(request.name)}:watchLogs`;
       const queryParams: string[] = [];
-      if (request.podName !== undefined && request.podName !== null) {
-        queryParams.push(
-          `podName=${encodeURIComponent(request.podName.toString())}`,
-        );
-      }
       if (request.tailLines !== undefined && request.tailLines !== null) {
         queryParams.push(
           `tailLines=${encodeURIComponent(request.tailLines.toString())}`,
@@ -861,6 +1042,26 @@ export function createRevisionServiceClient(
           `previous=${encodeURIComponent(request.previous.toString())}`,
         );
       }
+      if (request.keyword !== undefined && request.keyword !== null) {
+        queryParams.push(
+          `keyword=${encodeURIComponent(request.keyword.toString())}`,
+        );
+      }
+      if (request.podUid !== undefined && request.podUid !== null) {
+        queryParams.push(
+          `podUid=${encodeURIComponent(request.podUid.toString())}`,
+        );
+      }
+      if (request.startTime !== undefined && request.startTime !== null) {
+        queryParams.push(
+          `startTime=${encodeURIComponent(request.startTime.toString())}`,
+        );
+      }
+      if (request.endTime !== undefined && request.endTime !== null) {
+        queryParams.push(
+          `endTime=${encodeURIComponent(request.endTime.toString())}`,
+        );
+      }
       let uri = path;
       if (queryParams.length > 0) {
         uri += `?${queryParams.join('&')}`;
@@ -868,6 +1069,52 @@ export function createRevisionServiceClient(
       return transport.serverStream<LogEntry>(uri, {
         service: 'RevisionService',
         method: 'WatchRevisionLogs',
+      });
+    },
+    ListRevisionLogs(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/cloudrun/${encodeMultiSegmentPath(request.parent)}/logs`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.startTime !== undefined && request.startTime !== null) {
+        queryParams.push(
+          `startTime=${encodeURIComponent(request.startTime.toString())}`,
+        );
+      }
+      if (request.endTime !== undefined && request.endTime !== null) {
+        queryParams.push(
+          `endTime=${encodeURIComponent(request.endTime.toString())}`,
+        );
+      }
+      if (request.keyword !== undefined && request.keyword !== null) {
+        queryParams.push(
+          `keyword=${encodeURIComponent(request.keyword.toString())}`,
+        );
+      }
+      if (request.podUid !== undefined && request.podUid !== null) {
+        queryParams.push(
+          `podUid=${encodeURIComponent(request.podUid.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListRevisionLogsResponse>(uri, 'GET', body, {
+        service: 'RevisionService',
+        method: 'ListRevisionLogs',
       });
     },
     GetRevision(request) {

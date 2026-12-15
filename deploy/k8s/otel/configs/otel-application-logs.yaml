@@ -1,0 +1,97 @@
+# 租户应用日志只来自节点容器文件。不能把应用 JSON 解成资源属性或事件名。
+extensions:
+  file_storage:
+    directory: /var/lib/otelcol
+    # 发送队列和文件读取游标共用本地持久化存储，每个 bbolt 文件最多 128 MiB。
+    max_size: 134217728
+  health_check:
+    endpoint: 0.0.0.0:13133
+
+receivers:
+  file_log:
+    include: ["/var/log/pods/${env:WORKLOAD_NAMESPACE}_*/user-container/*.log"]
+    include_file_path: true
+    include_file_name: false
+    start_at: beginning
+    storage: file_storage
+    preserve_leading_whitespaces: true
+    preserve_trailing_whitespaces: true
+    retry_on_failure:
+      enabled: true
+    operators:
+      - type: container
+        on_error: drop_quiet
+
+processors:
+  memory_limiter:
+    check_interval: 1s
+    limit_mib: 320
+    spike_limit_mib: 64
+  k8sattributes:
+    filter:
+      node_from_env_var: K8S_NODE_NAME
+    pod_association:
+      - sources:
+          - from: resource_attribute
+            name: k8s.pod.uid
+    extract:
+      metadata: []
+      labels:
+        - tag_name: plateau.workload.uid
+          key: serving.knative.dev/revisionUID
+          from: pod
+  # 按 1s 窗口聚合，对同一容器运行实例做基本的行数与字节上限保护。
+  batch/window:
+    timeout: 1s
+    send_batch_size: 1000000
+  groupbyattrs:
+    keys: []
+  transform:
+    error_mode: propagate
+    log_statements:
+      - context: resource
+        statements:
+          - set(resource.attributes["k8s.cluster.uid"], "${env:CLUSTER_UID}")
+          - set(resource.attributes["lines"], 0)
+          - set(resource.attributes["bytes"], 0)
+      - context: log
+        statements:
+          # Docker JSON 包含记录分隔符。CRI 的分隔符已由 file_log 去除。
+          - replace_pattern(log.body, "\\r?\\n$$", "") where log.attributes["logtag"] == nil
+          - set(resource.attributes["lines"], resource.attributes["lines"] + 1)
+          - set(resource.attributes["bytes"], resource.attributes["bytes"] + Len(log.body))
+          - set(log.event_name, "")
+          - set(log.event_name, "drop") where resource.attributes["plateau.workload.uid"] == nil or resource.attributes["plateau.workload.uid"] == "" or resource.attributes["lines"] > ${env:LOG_LINES} or resource.attributes["bytes"] > ${env:LOG_BYTES}
+          - keep_keys(log.attributes, ["log.iostream"])
+          - set(log.attributes["log.record.uid"], UUID()) where log.event_name == ""
+      - context: resource
+        statements:
+          - delete_key(resource.attributes, "lines")
+          - delete_key(resource.attributes, "bytes")
+  filter:
+    error_mode: propagate
+    logs:
+      log_record:
+        - log.event_name == "drop"
+
+exporters:
+  clickhouse:
+    endpoint: tcp://${env:CLICKHOUSE_ADDR}
+    database: logging
+    username: ${env:CLICKHOUSE_USER}
+    password: ${env:CLICKHOUSE_PASSWORD}
+    ttl: 168h
+    retry_on_failure:
+      max_elapsed_time: 0s
+    sending_queue:
+      storage: file_storage
+      num_consumers: 1
+      queue_size: 64
+
+service:
+  extensions: [file_storage, health_check]
+  pipelines:
+    logs:
+      receivers: [file_log]
+      processors: [memory_limiter, k8sattributes, batch/window, groupbyattrs, transform, filter]
+      exporters: [clickhouse]

@@ -106,6 +106,30 @@ var ServiceFields = struct {
 	CreateTime                                        ServiceFieldPath
 	UpdateTime                                        ServiceFieldPath
 	Etag                                              ServiceFieldPath
+	ServingState                                      ServiceFieldPath
+	LatestDeployment                                  ServiceFieldPath
+	LatestDeploymentRevision                          ServiceFieldPath
+	LatestDeploymentPhase                             ServiceFieldPath
+	LatestDeploymentDiagnostic                        ServiceFieldPath
+	LatestDeploymentDiagnosticReason                  ServiceFieldPath
+	LatestDeploymentDiagnosticFieldPath               ServiceFieldPath
+	LatestDeploymentDiagnosticTargetPort              ServiceFieldPath
+	LatestDeploymentDiagnosticPreviousReadyPort       ServiceFieldPath
+	LatestDeploymentDiagnosticExitCode                ServiceFieldPath
+	LatestDeploymentDiagnosticRestartCount            ServiceFieldPath
+	LatestDeploymentDiagnosticMemoryLimit             ServiceFieldPath
+	LatestDeploymentDiagnosticObservedTime            ServiceFieldPath
+	LatestDeploymentDiagnosticMessage                 ServiceFieldPath
+	RouteDiagnostic                                   ServiceFieldPath
+	RouteDiagnosticReason                             ServiceFieldPath
+	RouteDiagnosticFieldPath                          ServiceFieldPath
+	RouteDiagnosticTargetPort                         ServiceFieldPath
+	RouteDiagnosticPreviousReadyPort                  ServiceFieldPath
+	RouteDiagnosticExitCode                           ServiceFieldPath
+	RouteDiagnosticRestartCount                       ServiceFieldPath
+	RouteDiagnosticMemoryLimit                        ServiceFieldPath
+	RouteDiagnosticObservedTime                       ServiceFieldPath
+	RouteDiagnosticMessage                            ServiceFieldPath
 }{
 	Name:                                  ServiceFieldPath{path: "name"},
 	Uid:                                   ServiceFieldPath{path: "uid"},
@@ -151,18 +175,42 @@ var ServiceFields = struct {
 	TemplateContainerLivenessProbeHttpGetPort:         ServiceFieldPath{path: "template.container.liveness_probe.http_get.port"},
 	TemplateContainerLivenessProbeTcpSocket:           ServiceFieldPath{path: "template.container.liveness_probe.tcp_socket"},
 	TemplateContainerLivenessProbeTcpSocketPort:       ServiceFieldPath{path: "template.container.liveness_probe.tcp_socket.port"},
-	Traffic:               ServiceFieldPath{path: "traffic"},
-	Generation:            ServiceFieldPath{path: "generation"},
-	ObservedGeneration:    ServiceFieldPath{path: "observed_generation"},
-	Reconciling:           ServiceFieldPath{path: "reconciling"},
-	Conditions:            ServiceFieldPath{path: "conditions"},
-	LatestReadyRevision:   ServiceFieldPath{path: "latest_ready_revision"},
-	LatestCreatedRevision: ServiceFieldPath{path: "latest_created_revision"},
-	TrafficStatuses:       ServiceFieldPath{path: "traffic_statuses"},
-	Uri:                   ServiceFieldPath{path: "uri"},
-	CreateTime:            ServiceFieldPath{path: "create_time"},
-	UpdateTime:            ServiceFieldPath{path: "update_time"},
-	Etag:                  ServiceFieldPath{path: "etag"},
+	Traffic:                              ServiceFieldPath{path: "traffic"},
+	Generation:                           ServiceFieldPath{path: "generation"},
+	ObservedGeneration:                   ServiceFieldPath{path: "observed_generation"},
+	Reconciling:                          ServiceFieldPath{path: "reconciling"},
+	Conditions:                           ServiceFieldPath{path: "conditions"},
+	LatestReadyRevision:                  ServiceFieldPath{path: "latest_ready_revision"},
+	LatestCreatedRevision:                ServiceFieldPath{path: "latest_created_revision"},
+	TrafficStatuses:                      ServiceFieldPath{path: "traffic_statuses"},
+	Uri:                                  ServiceFieldPath{path: "uri"},
+	CreateTime:                           ServiceFieldPath{path: "create_time"},
+	UpdateTime:                           ServiceFieldPath{path: "update_time"},
+	Etag:                                 ServiceFieldPath{path: "etag"},
+	ServingState:                         ServiceFieldPath{path: "serving_state"},
+	LatestDeployment:                     ServiceFieldPath{path: "latest_deployment"},
+	LatestDeploymentRevision:             ServiceFieldPath{path: "latest_deployment.revision"},
+	LatestDeploymentPhase:                ServiceFieldPath{path: "latest_deployment.phase"},
+	LatestDeploymentDiagnostic:           ServiceFieldPath{path: "latest_deployment.diagnostic"},
+	LatestDeploymentDiagnosticReason:     ServiceFieldPath{path: "latest_deployment.diagnostic.reason"},
+	LatestDeploymentDiagnosticFieldPath:  ServiceFieldPath{path: "latest_deployment.diagnostic.field_path"},
+	LatestDeploymentDiagnosticTargetPort: ServiceFieldPath{path: "latest_deployment.diagnostic.target_port"},
+	LatestDeploymentDiagnosticPreviousReadyPort: ServiceFieldPath{path: "latest_deployment.diagnostic.previous_ready_port"},
+	LatestDeploymentDiagnosticExitCode:          ServiceFieldPath{path: "latest_deployment.diagnostic.exit_code"},
+	LatestDeploymentDiagnosticRestartCount:      ServiceFieldPath{path: "latest_deployment.diagnostic.restart_count"},
+	LatestDeploymentDiagnosticMemoryLimit:       ServiceFieldPath{path: "latest_deployment.diagnostic.memory_limit"},
+	LatestDeploymentDiagnosticObservedTime:      ServiceFieldPath{path: "latest_deployment.diagnostic.observed_time"},
+	LatestDeploymentDiagnosticMessage:           ServiceFieldPath{path: "latest_deployment.diagnostic.message"},
+	RouteDiagnostic:                             ServiceFieldPath{path: "route_diagnostic"},
+	RouteDiagnosticReason:                       ServiceFieldPath{path: "route_diagnostic.reason"},
+	RouteDiagnosticFieldPath:                    ServiceFieldPath{path: "route_diagnostic.field_path"},
+	RouteDiagnosticTargetPort:                   ServiceFieldPath{path: "route_diagnostic.target_port"},
+	RouteDiagnosticPreviousReadyPort:            ServiceFieldPath{path: "route_diagnostic.previous_ready_port"},
+	RouteDiagnosticExitCode:                     ServiceFieldPath{path: "route_diagnostic.exit_code"},
+	RouteDiagnosticRestartCount:                 ServiceFieldPath{path: "route_diagnostic.restart_count"},
+	RouteDiagnosticMemoryLimit:                  ServiceFieldPath{path: "route_diagnostic.memory_limit"},
+	RouteDiagnosticObservedTime:                 ServiceFieldPath{path: "route_diagnostic.observed_time"},
+	RouteDiagnosticMessage:                      ServiceFieldPath{path: "route_diagnostic.message"},
 }
 
 // ServiceUpdateFields contains every mutable client-writable resource field path.

@@ -42,7 +42,7 @@ export function RuntimeConfig({ template }: { template: RevisionTemplate }) {
         ) : null)}
       </dl>
       <div className="space-y-2">
-        <h3 className="font-medium">变量和密钥</h3>
+        <h3 className="font-medium">变量</h3>
         {container?.env?.length ? (
           <dl className="divide-y divide-border">
             {container.env.map((entry) => (

@@ -4,6 +4,7 @@ import type { Service } from "@plateau/api/plateau/cloudrun/v1"
 import type { Location } from "@plateau/api/plateau/location/v1"
 
 import { buildServiceRequest, initialServiceDraft, parseDotEnv } from "./form-model.ts"
+import { editSearch, repairField } from "./service-model.ts"
 
 const region: Location = { name: "projects/demo/locations/alpha", locationId: "alpha" }
 
@@ -75,6 +76,30 @@ test("部署仅更新改动的字段，保留原 etag 和固定流量，清空�
     service: { name, etag, template: { container: { args } } }, updateMask: "template.container.args",
   })
   assert.equal(buildServiceRequest({ ...draft, image: "demo:2" }, region, { ...service, etag: "" }).request, undefined)
+})
+
+test("修复入口只定位当前配置，手动改端口后仅提交端口及原 etag", () => {
+  const field = "template.container.container_port"
+  const original: Service = {
+    ...service, template: { container: { image, containerPort: 9847 } },
+    servingState: "SERVING_STATE_SERVING",
+    latestDeployment: { phase: "DEPLOYMENT_PHASE_FAILED", diagnostic: {
+      reason: "DIAGNOSTIC_REASON_CONNECTION_REFUSED", fieldPath: field, targetPort: 9847, previousReadyPort: 9898,
+    } },
+  }
+  const draft = initialServiceDraft(original)
+  assert.equal(repairField(editSearch({ field }).field), "containerPort")
+  assert.equal(repairField(editSearch({ field: "template.container.liveness_probe.tcp_socket.port" }).field), "livenessProbe-port")
+  assert.equal(repairField(editSearch({ field: "registry_auth" }).field), "registryMode")
+  assert.equal(repairField(editSearch({ field: "template.container.env" }).field), "env")
+  for (const value of ["registryPassword", "description", "constructor", "__proto__", [field]]) {
+    assert.deepEqual(editSearch({ field: value }), {})
+  }
+  assert.equal(draft.containerPort, "9847")
+  assert.equal(buildServiceRequest(draft, region, original).request, undefined)
+  assert.deepEqual(buildServiceRequest({ ...draft, containerPort: "9898" }, region, original).request, {
+    service: { name, etag, template: { container: { containerPort: 9898 } } }, updateMask: field,
+  })
 })
 
 test("换区重验显式规格和扩缩范围，保留合法零值与协议改动", () => {

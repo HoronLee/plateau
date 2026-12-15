@@ -86,4 +86,10 @@ message Cloudrun {
     (servora.conf.v1.field) = {default: "600"},
     (buf.validate.field).int32.gte = 1
   ];
+
+  // 应用容器标准输出与标准错误的滚动保留天数，按日志发生时间计算。
+  optional int32 log_retention_days = 15 [
+    (servora.conf.v1.field) = {default: "7"},
+    (buf.validate.field).int32.gte = 1
+  ];
 }

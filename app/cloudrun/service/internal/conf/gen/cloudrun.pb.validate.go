@@ -113,6 +113,10 @@ func (m *Cloudrun) validate(all bool) error {
 		// no validation rules for MaxTimeoutSeconds
 	}
 
+	if m.LogRetentionDays != nil {
+		// no validation rules for LogRetentionDays
+	}
+
 	if len(errors) > 0 {
 		return CloudrunMultiError(errors)
 	}

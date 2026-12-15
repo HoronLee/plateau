@@ -29,6 +29,40 @@ var _ authnpb.AuthnRule
 var _ authzpb.ResourceNameTarget
 
 // Redact returns a redacted representation without mutating x.
+func (x *DeploymentDiagnostic) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*DeploymentDiagnostic)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *DeploymentDiagnostic) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
+func (x *DeploymentStatus) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*DeploymentStatus)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *DeploymentStatus) RedactFields() {
+	if x == nil {
+		return
+	}
+}
+
+// Redact returns a redacted representation without mutating x.
 func (x *Service) Redact() string {
 	if x == nil {
 		return ""

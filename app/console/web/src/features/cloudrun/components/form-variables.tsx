@@ -25,7 +25,7 @@ export function FormVariables({ env, errors, onChange, text, onTextChange }: {
   }
 
   return (
-    <div className="space-y-4">
+    <div id="env" tabIndex={-1} className="space-y-4">
       {env.map((row, index) => {
         const id = `env-${index}`
         const { name } = row

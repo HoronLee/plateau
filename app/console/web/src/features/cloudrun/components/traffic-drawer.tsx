@@ -20,7 +20,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import {
   Sheet, SheetContent, SheetDescription, SheetFooter, SheetHeader, SheetTitle,
 } from "@/components/ui/sheet"
-import { useRevisions, useServiceWriter } from "../api"
+import { useRevisions, useServiceWriter, type RevisionHistory } from "../api"
 import { desiredTraffic, planTraffic, revisionOptions, rollbackTraffic, trafficByRevision } from "../traffic"
 import { Endpoint, RequestError } from "./status-badges"
 
@@ -61,7 +61,7 @@ function useTrafficChange({ service, writable, onClose }: TrafficProps) {
   return { snapshot, parts, busy, canSubmit, submit, focus }
 }
 
-export function RevisionPagination({ query }: { query: ReturnType<typeof useRevisions> }) {
+export function RevisionPagination({ query }: { query: RevisionHistory["query"] }) {
   if (query.isPending) return <p role="status" className="py-3 text-muted-foreground">正在加载版本…</p>
   if (query.isError) {
     return <RequestError error={query.error} retry={() => {
@@ -120,7 +120,7 @@ export function TrafficDrawer(props: TrafficProps) {
     <Sheet open onOpenChange={(open) => { if (!open && !busy) props.onClose() }}>
       <SheetContent {...focus} showCloseButton={!busy} className="gap-0 data-[side=right]:w-full sm:max-w-2xl">
         <SheetHeader className="border-b pr-12">
-          <SheetTitle>管理流量</SheetTitle>
+          <SheetTitle>流量</SheetTitle>
           <SheetDescription className="break-all">{parts.service} · {parts.location}</SheetDescription>
         </SheetHeader>
         <div className="min-h-0 flex-1 space-y-5 overflow-y-auto p-4">

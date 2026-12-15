@@ -54,6 +54,17 @@ KEEP_LOCAL_TLS_OBJECTS = [
 ]
 
 rendered_objects = []
+if overlay == 'local':
+    cluster_uid = str(local("kubectl get namespace kube-system -o jsonpath='{.metadata.uid}'", quiet=True)).strip()
+    if not cluster_uid:
+        fail('无法取得工作负载集群的 kube-system UID')
+    rendered_objects.append({
+        'apiVersion': 'v1',
+        'kind': 'ConfigMap',
+        'metadata': {'name': 'otel-cluster', 'namespace': 'plateau'},
+        'data': {'uid': cluster_uid},
+    })
+    runtime = str(local("kubectl get nodes -o jsonpath='{.items[0].status.nodeInfo.containerRuntimeVersion}'", quiet=True))
 for obj in decode_yaml_stream(kustomize('deploy/k8s/overlays/' + overlay)):
     if not obj:
         continue
@@ -63,6 +74,12 @@ for obj in decode_yaml_stream(kustomize('deploy/k8s/overlays/' + overlay)):
     ns = meta.get('namespace')
     if not enable_blog and name in BLOG_DISABLED_K8S_NAMES:
         continue
+    if overlay == 'local' and kind == 'DaemonSet' and name == 'otel-application-logs' and runtime.startswith('docker://'):
+        # OrbStack 的 Pod 日志文件以软链接指向节点运行时的 JSON 日志。
+        pod = obj['spec']['template']['spec']
+        path = '/var/lib/docker/containers'
+        pod['volumes'].append({'name': 'runtime-logs', 'hostPath': {'path': path, 'type': 'Directory'}})
+        pod['containers'][0]['volumeMounts'].append({'name': 'runtime-logs', 'mountPath': path, 'readOnly': True})
     keep_pvc = kind == 'PersistentVolumeClaim' and not purge_data
     keep_tls = overlay == 'local' and (kind, name) in KEEP_LOCAL_TLS_OBJECTS
     keep_knative_cm = ns == 'knative-serving' and kind == 'ConfigMap'
@@ -282,6 +299,11 @@ if overlay == 'local':
         labels=['infra'],
     )
     k8s_resource(
+        'otel-application-logs',
+        resource_deps=['clickhouse'],
+        labels=['infra'],
+    )
+    k8s_resource(
         'mailpit',
         port_forwards=['8025:8025'],
         links=['http://localhost:8025'],
@@ -340,7 +362,7 @@ k8s_resource(
     labels=['backend'],
 )
 
-cloudrun_deps = ['cloudrun-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'kafka-provision'] if overlay == 'local' else [])
+cloudrun_deps = ['cloudrun-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'kafka-provision', 'otel-application-logs'] if overlay == 'local' else [])
 k8s_resource(
     'cloudrun-service',
     resource_deps=cloudrun_deps,

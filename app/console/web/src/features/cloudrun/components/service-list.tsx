@@ -4,7 +4,7 @@ import { CodeXml, Ellipsis, GitBranch, Plus, RefreshCw, Search } from "lucide-re
 import type { Service } from "@plateau/api/plateau/cloudrun/v1"
 import { RevisionName } from "@plateau/api/plateau/cloudrun/v1/revision.crud"
 
-import { CopyableCode, PageHeader } from "@/components/brand/console-brand-mark"
+import { CopyableCode, PageHeader, StatusIndicator } from "@/components/brand/console-brand-mark"
 import { Button } from "@/components/ui/button"
 import {
   DropdownMenu, DropdownMenuContent, DropdownMenuItem, DropdownMenuSeparator, DropdownMenuTrigger,
@@ -14,9 +14,9 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { formatDateTime } from "@/lib/resource-names"
 import { useLocations, useServices, useServiceWriter } from "../api"
-import { serviceRows } from "../service-model"
+import { deploymentStatus, serviceRows, serviceStatus } from "../service-model"
 import { DeleteServiceDialog } from "./service-dialogs"
-import { Endpoint, RequestError, ResourceStatus } from "./status-badges"
+import { Endpoint, RequestError } from "./status-badges"
 import { TrafficDrawer } from "./traffic-drawer"
 
 export function ServiceList({ projectId }: { projectId: string }) {
@@ -98,7 +98,13 @@ export function ServiceList({ projectId }: { projectId: string }) {
               const internal = service.ingress === "INGRESS_TRAFFIC_INTERNAL_ONLY"
               return (
                 <TableRow key={service.name}>
-                  <TableCell><ResourceStatus resource={service} /></TableCell>
+                  <TableCell>
+                    <StatusIndicator {...serviceStatus(service)} />
+                    {service.latestDeployment && (
+                      <div className="mt-1 text-[13px]">最新部署{deploymentStatus(service.latestDeployment.phase).label}</div>
+                    )}
+                    {service.routeDiagnostic && <div className="text-[13px] text-status-warning">入口路由未就绪</div>}
+                  </TableCell>
                   <TableCell>
                     <Link className="block max-w-48 truncate font-medium text-brand hover:underline"
                       to="/projects/$projectId/cloudrun/$locationId/services/$serviceId" params={params}>
@@ -126,16 +132,16 @@ export function ServiceList({ projectId }: { projectId: string }) {
                       <DropdownMenuContent align="end">
                         {canEdit ? (
                           <DropdownMenuItem asChild>
-                            <Link to="/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit" params={params}>部署新版本</Link>
+                            <Link to="/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit" params={params}>部署</Link>
                           </DropdownMenuItem>
-                        ) : <DropdownMenuItem disabled>部署新版本</DropdownMenuItem>}
-                        <DropdownMenuItem disabled={!canEdit} onSelect={() => setAction({ kind: "traffic", service })}>管理流量</DropdownMenuItem>
+                        ) : <DropdownMenuItem disabled>部署</DropdownMenuItem>}
+                        <DropdownMenuItem disabled={!canEdit} onSelect={() => setAction({ kind: "traffic", service })}>流量</DropdownMenuItem>
                         <DropdownMenuItem asChild>
-                          <Link to="/projects/$projectId/cloudrun/$locationId/services/$serviceId" params={params} search={{ tab: "logs" }}>查看日志</Link>
+                          <Link to="/projects/$projectId/cloudrun/$locationId/services/$serviceId/logs" params={params}>日志</Link>
                         </DropdownMenuItem>
                         <DropdownMenuSeparator />
                         <DropdownMenuItem variant="destructive" disabled={!writable || !service.etag}
-                          onSelect={() => setAction({ kind: "delete", service })}>删除服务</DropdownMenuItem>
+                          onSelect={() => setAction({ kind: "delete", service })}>删除</DropdownMenuItem>
                       </DropdownMenuContent>
                     </DropdownMenu>
                   </TableCell>

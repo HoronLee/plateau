@@ -130,3 +130,15 @@ func IsServiceErrorReasonClusterUnavailable(err error) bool {
 func ErrorServiceErrorReasonClusterUnavailable(format string, args ...any) *errors.Error {
 	return errors.New(503, ServiceErrorReason_SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE.String(), fmt.Sprintf(format, args...))
 }
+
+func IsServiceErrorReasonLogUnavailable(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == ServiceErrorReason_SERVICE_ERROR_REASON_LOG_UNAVAILABLE.String() && e.Code == 503
+}
+
+func ErrorServiceErrorReasonLogUnavailable(format string, args ...any) *errors.Error {
+	return errors.New(503, ServiceErrorReason_SERVICE_ERROR_REASON_LOG_UNAVAILABLE.String(), fmt.Sprintf(format, args...))
+}

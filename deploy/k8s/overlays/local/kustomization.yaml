@@ -3,6 +3,7 @@ kind: Kustomization
 
 resources:
   - ../../infra
+  - ../../otel
   - ../../apps
   - ../../gateway
   - ../../knative

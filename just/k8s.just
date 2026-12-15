@@ -46,6 +46,8 @@ bootstrap:
     @kubectl wait --timeout=2m -n knative-serving deployment/net-gateway-api-controller deployment/net-gateway-api-webhook --for=condition=Available
 
 apply overlay="local":
+    @{{ if overlay == "local" { "kubectl apply -f '" + join(K8S_DIR, "apps/namespace.yaml") + "'" } else { "" } }}
+    @{{ if overlay == "local" { "kubectl -n plateau create configmap otel-cluster --from-literal=uid=\"$(kubectl get ns kube-system -o jsonpath='{.metadata.uid}')\" --dry-run=client -o yaml | kubectl apply -f -" } else { "" } }}
     @kubectl apply -k "{{ join(K8S_DIR, "overlays", overlay) }}"
 
 delete overlay="local":

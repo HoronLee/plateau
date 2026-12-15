@@ -1,5 +1,4 @@
-// Package data implements PostgreSQL Ent catalog storage, regional Knative Serving orchestration,
-// managed Kubernetes Secrets, and multi-pod log streaming for cloudrun.service.
+// Package data manages the CloudRun service catalog, regional workloads, and application logs.
 package data
 
 import (
@@ -9,6 +8,7 @@ import (
 	"log/slog"
 	"strconv"
 	"strings"
+	"time"
 
 	"entgo.io/ent/dialect"
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
@@ -18,6 +18,8 @@ import (
 	_ "github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent/runtime"
 	"github.com/HoronLee/plateau/infra/k8s"
 	"github.com/HoronLee/plateau/infra/location"
+	"github.com/HoronLee/plateau/infra/logging"
+	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	entdriver "github.com/Servora-Kit/servora/infra/entgo"
 	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
@@ -36,23 +38,25 @@ var ProviderSet = wire.NewSet(
 	NewK8sPool,
 	NewLocationHandler,
 	NewData,
+	NewLogReader,
 	NewServiceRepo,
 	NewRevisionRepo,
 	fgapkg.New,
 	infrakafka.New,
 )
 
-// Data bundles shared Ent PostgreSQL, regional Kubernetes/Knative clients, and service runtime configuration.
+// Data bundles shared Ent PostgreSQL catalog, regional Kubernetes/Knative clients, and runtime configuration.
 type Data struct {
 	ent     *entmodel.Client
 	pool    *k8s.Pool
 	serving *k8s.ClientCache[servingclientset.Interface]
 	cfg     *conf.Cloudrun
+	logging *logging.Reader
 	log     *slog.Logger
 }
 
 // NewData validates and bundles shared data-layer dependencies.
-func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun, logger *slog.Logger) (*Data, error) {
+func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun, logger *slog.Logger, logging *logging.Reader) (*Data, error) {
 	if client == nil {
 		return nil, fmt.Errorf("cloudrun data: ent client is nil")
 	}
@@ -74,8 +78,14 @@ func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun, logger
 		pool:    pool,
 		serving: servingCache,
 		cfg:     normCfg,
+		logging: logging,
 		log:     logger.With("scope", "cloudrun/data"),
 	}, nil
+}
+
+// NewLogReader constructs the read-only ClickHouse application log reader.
+func NewLogReader(cfg *clickhousepb.ClickHouse, settings *conf.Cloudrun) (*logging.Reader, func(), error) {
+	return logging.Open(context.Background(), cfg, time.Duration(settings.GetLogRetentionDays())*24*time.Hour)
 }
 
 // NewEntDriver constructs an Ent SQL driver owning its connection pool via Plateau's shared helper.
@@ -83,7 +93,7 @@ func NewEntDriver(config *dbv1.Database) (dialect.Driver, error) {
 	return entdriver.NewDriver(config)
 }
 
-// NewDBClient runs idempotent Ent schema migration for the CloudRun services table.
+// NewDBClient migrates the CloudRun service catalog table.
 func NewDBClient(driver dialect.Driver) (*entmodel.Client, func(), error) {
 	if driver == nil {
 		return nil, nil, fmt.Errorf("cloudrun database driver is nil")

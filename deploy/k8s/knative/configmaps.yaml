@@ -73,7 +73,7 @@ metadata:
   labels:
     app.kubernetes.io/part-of: plateau
 data:
-  retain-since-create-time: "48h"
+  retain-since-create-time: "168h"
   retain-since-last-active-time: "15h"
   min-non-active-revisions: "5"
   max-non-active-revisions: "50"

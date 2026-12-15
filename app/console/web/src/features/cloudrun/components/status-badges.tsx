@@ -1,14 +1,14 @@
 import { ExternalLink, RefreshCw } from "lucide-react"
-import type { Condition, Revision, Service } from "@plateau/api/plateau/cloudrun/v1"
+import type { Condition, Revision } from "@plateau/api/plateau/cloudrun/v1"
 
 import { resolveConsoleError } from "@/api/errors"
 import { CopyableCode, StatusIndicator } from "@/components/brand/console-brand-mark"
 import { Button } from "@/components/ui/button"
 import { formatDateTime } from "@/lib/resource-names"
-import { endpointUrl, serviceStatus } from "../service-model"
+import { deploymentStatus, endpointUrl } from "../service-model"
 
-export function ResourceStatus({ resource }: { resource: Service | Revision }) {
-  return <StatusIndicator {...serviceStatus(resource)} />
+export function RevisionStatus({ revision }: { revision: Revision }) {
+  return <StatusIndicator {...deploymentStatus(revision.deployment?.phase)} />
 }
 
 export function Endpoint({ uri, internal }: { uri?: string; internal?: boolean }) {
@@ -28,25 +28,28 @@ export function Endpoint({ uri, internal }: { uri?: string; internal?: boolean }
 }
 
 export function Conditions({ conditions }: { conditions?: Condition[] }) {
-  if (!conditions?.length) return <p className="text-sm text-muted-foreground">暂无诊断信息</p>
+  if (!conditions?.length) return null
   return (
-    <ul className="divide-y divide-border text-sm">
-      {conditions.map((condition) => (
-        <li key={condition.type} className="space-y-1 py-2.5">
-          <div className="flex flex-wrap items-center gap-2">
-            <span className="font-medium">{condition.type}</span>
-            {condition.status === "CONDITION_STATUS_TRUE" ? (
-              <StatusIndicator tone="success" label="满足" />
-            ) : condition.status === "CONDITION_STATUS_FALSE" ? (
-              <StatusIndicator tone="warning" label="未满足" />
-            ) : <StatusIndicator tone="neutral" label="未知" />}
-            <span className="break-all text-muted-foreground">{condition.reason}</span>
-            <time className="ml-auto text-[13px] text-muted-foreground">{formatDateTime(condition.lastTransitionTime)}</time>
-          </div>
-          {condition.message && <p className="[overflow-wrap:anywhere]">{condition.message}</p>}
-        </li>
-      ))}
-    </ul>
+    <details className="text-sm">
+      <summary className="cursor-pointer font-medium">技术详情</summary>
+      <ul className="divide-y divide-border">
+        {conditions.map((condition) => (
+          <li key={condition.type} className="space-y-1 py-2.5">
+            <div className="flex flex-wrap items-center gap-2">
+              <span className="font-medium">{condition.type}</span>
+              {condition.status === "CONDITION_STATUS_TRUE" ? (
+                <StatusIndicator tone="success" label="满足" />
+              ) : condition.status === "CONDITION_STATUS_FALSE" ? (
+                <StatusIndicator tone="warning" label="未满足" />
+              ) : <StatusIndicator tone="neutral" label="未知" />}
+              <span className="break-all text-muted-foreground">{condition.reason}</span>
+              <time className="ml-auto text-[13px] text-muted-foreground">{formatDateTime(condition.lastTransitionTime)}</time>
+            </div>
+            {condition.message && <p className="[overflow-wrap:anywhere]">{condition.message}</p>}
+          </li>
+        ))}
+      </ul>
+    </details>
   )
 }
 

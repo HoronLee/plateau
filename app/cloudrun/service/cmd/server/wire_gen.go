@@ -18,6 +18,7 @@ import (
 	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
@@ -34,7 +35,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, cloudrun *conf.Cloudrun, cluster *k8spb.Cluster, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, clickHouse *clickhousepb.ClickHouse, cloudrun *conf.Cloudrun, cluster *k8spb.Cluster, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
 	observability := runtime.Obs
 	metrics := runtime.Metrics
 	authenticator, cleanup, err := jwt.NewDefault(jwtAuthnConfig)
@@ -99,8 +100,17 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	dataData, err := data.NewData(entClient, pool, cloudrun, logger)
+	reader, cleanup5, err := data.NewLogReader(clickHouse, cloudrun)
 	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	dataData, err := data.NewData(entClient, pool, cloudrun, logger, reader)
+	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -109,6 +119,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 	}
 	serviceRepo, err := data.NewServiceRepo(dataData)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -117,6 +128,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 	}
 	serviceUsecase, err := biz.NewServiceUsecase(serviceRepo, cloudrun)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -125,6 +137,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 	}
 	serviceService, err := service.NewServiceService(serviceUsecase)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -133,6 +146,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 	}
 	revisionRepo, err := data.NewRevisionRepo(dataData)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -141,14 +155,16 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 	}
 	revisionUsecase, err := biz.NewRevisionUsecase(serviceRepo, revisionRepo)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	revisionService, err := service.NewRevisionService(revisionUsecase, authenticator, authorizer)
+	revisionService, err := service.NewRevisionService(revisionUsecase, authorizer)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -157,6 +173,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 	}
 	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, serviceService, revisionService, logger)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -165,14 +182,16 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 	}
 	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, serviceService, revisionService, logger)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	app := newApp(runtime, grpcServer, httpServer, dataData)
+	app := newApp(runtime, grpcServer, httpServer)
 	return app, func() {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()

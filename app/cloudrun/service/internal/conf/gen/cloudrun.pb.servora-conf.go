@@ -70,6 +70,10 @@ func (m *Cloudrun) Apply() error {
 		value := int32(600)
 		m.MaxTimeoutSeconds = &value
 	}
+	if m.LogRetentionDays == nil {
+		value := int32(7)
+		m.LogRetentionDays = &value
+	}
 	if err := protovalidate.Validate(m, protovalidate.WithFilter(protovalidate.FilterFunc(func(current protoreflect.Message, _ protoreflect.Descriptor) bool {
 		return current.Interface() == m
 	}))); err != nil {

@@ -13,9 +13,10 @@ interface DeployProps {
   projectId: string
   initialLocationId?: string
   serviceName?: string
+  focusField?: string
 }
 
-export function DeployService({ projectId, initialLocationId, serviceName }: DeployProps) {
+export function DeployService({ projectId, initialLocationId, serviceName, focusField }: DeployProps) {
   const navigate = useNavigate()
   const locations = useLocations(projectId)
   const writer = useServiceWriter(projectId)
@@ -37,7 +38,7 @@ export function DeployService({ projectId, initialLocationId, serviceName }: Dep
 
   return (
     <div className="min-w-0 space-y-5">
-      <PageHeader title={serviceName ? "部署新版本" : "部署容器"} />
+      <PageHeader title={serviceName ? "部署" : "部署容器"} />
       <Link to="/projects/$projectId/cloudrun" params={{ projectId }}
         className="inline-flex items-center gap-1.5 text-sm text-brand hover:underline">
         <ArrowLeft className="size-4" />Cloud Run
@@ -50,6 +51,7 @@ export function DeployService({ projectId, initialLocationId, serviceName }: Dep
         <ServiceForm
           locations={locations.data}
           initialLocationId={initialLocationId}
+          focusField={focusField}
           service={source.data}
           writable={writer.writable && locations.isSuccess && (!serviceName || (source.isSuccess && !!source.data.etag))}
           onCancel={() => serviceName ? toService(serviceName) : navigate({

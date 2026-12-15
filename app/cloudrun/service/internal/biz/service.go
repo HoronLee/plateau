@@ -23,7 +23,20 @@ type ServiceRepo interface {
 	GetRuntime(ctx context.Context, name cloudrunv1.ServiceName, catalog *cloudrunv1.Service) (*cloudrunv1.Service, error)
 	UpdateRuntime(ctx context.Context, name cloudrunv1.ServiceName, current *cloudrunv1.Service, plan ServiceUpdatePlan) (*cloudrunv1.Service, error)
 	DeleteRuntime(ctx context.Context, name cloudrunv1.ServiceName, uid string) error
-	ListServiceEvents(ctx context.Context, name cloudrunv1.ServiceName) ([]*cloudrunv1.ServiceEvent, error)
+	ListServiceEvents(ctx context.Context, name cloudrunv1.ServiceName, uid string, query EventListQuery) (EventPage, error)
+}
+
+// EventListQuery carries validated event filter and pagination parameters into biz and data.
+type EventListQuery struct {
+	PageSize  int32
+	PageToken string
+	Filter    string
+}
+
+// EventPage carries a paginated slice of domain ServiceEvent items.
+type EventPage struct {
+	Events        []*cloudrunv1.ServiceEvent
+	NextPageToken string
 }
 
 // ServiceUsecase coordinates CloudRun Service lifecycle, validation guardrails, and cross-system consistency.
@@ -188,13 +201,17 @@ func (uc *ServiceUsecase) DeleteService(
 	return nil
 }
 
-// ListServiceEvents returns recent Kubernetes troubleshooting events associated with a CloudRun service.
-func (uc *ServiceUsecase) ListServiceEvents(
-	ctx context.Context,
-	name cloudrunv1.ServiceName,
-) ([]*cloudrunv1.ServiceEvent, error) {
-	if _, err := uc.repo.GetCatalog(ctx, name); err != nil {
-		return nil, err
+// ListServiceEvents scopes the event cursor to a particular catalog incarnation.
+func (uc *ServiceUsecase) ListServiceEvents(ctx context.Context, name cloudrunv1.ServiceName, query EventListQuery) (EventPage, error) {
+	if query.PageSize < 0 || query.PageSize > 1000 {
+		return EventPage{}, InvalidSpecf("invalid event page_size")
 	}
-	return uc.repo.ListServiceEvents(ctx, name)
+	if query.PageSize == 0 {
+		query.PageSize = DefaultEventPageSize
+	}
+	catalog, err := uc.repo.GetCatalog(ctx, name)
+	if err != nil {
+		return EventPage{}, err
+	}
+	return uc.repo.ListServiceEvents(ctx, name, catalog.GetUid(), query)
 }

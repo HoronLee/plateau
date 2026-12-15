@@ -130,6 +130,7 @@ const cloudRunMessages: Record<ServiceErrorReason, string | undefined> = {
   SERVICE_ERROR_REASON_INVALID_SPEC: "服务配置无效，请检查输入。",
   SERVICE_ERROR_REASON_QUOTA_EXCEEDED: "该区域资源配额不足，请调整规格或更换区域。",
   SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE: "该区域暂时不可用，请稍后重试。",
+  SERVICE_ERROR_REASON_LOG_UNAVAILABLE: "日志服务暂时不可用，请稍后重试。",
 }
 
 export function resolveConsoleError(
@@ -172,8 +173,18 @@ export function resolveConsoleError(
   }
   const { reason } = classified
   if (isServiceErrorReason(reason)) {
+    let message = cloudRunMessages[reason] ?? fallback
+    if (reason === "SERVICE_ERROR_REASON_INVALID_SPEC") {
+      if (classified.method === "ListRevisionLogs" || classified.method === "WatchRevisionLogs") {
+        message = "日志筛选条件或翻页位置无效，请重新查询。"
+      } else if (classified.method === "ListServiceEvents") {
+        message = "事件筛选条件无效，请重新选择版本和级别。"
+      }
+    } else if (reason === "SERVICE_ERROR_REASON_CONFLICT" && classified.method === "WatchRevisionLogs") {
+      message = "当前版本无法继续追踪，请刷新版本状态或回看历史日志。"
+    }
     return {
-      message: cloudRunMessages[reason] ?? fallback,
+      message,
       isUnauthenticated: false,
       isForbidden: classified.isForbidden,
       reason,
@@ -231,6 +242,7 @@ export function resolveConsoleError(
   }
   if (
     classified.service !== "ServiceService" &&
+    classified.service !== "RevisionService" &&
     classified.serverMessage &&
     (classified.isCrudError || classified.httpStatus === 400)
   ) {

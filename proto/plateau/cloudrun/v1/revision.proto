@@ -20,7 +20,7 @@ service RevisionService {
   option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
   option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
 
-  // WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+  // WatchRevisionLogs streams retained application logs and optionally follows new output.
   // Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
   rpc WatchRevisionLogs(WatchRevisionLogsRequest) returns (stream LogEntry) {
     option (google.api.http) = {get: "/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}:watchLogs"};
@@ -30,6 +30,22 @@ service RevisionService {
       resource_type: "project"
       resource_name: {
         field: "name"
+        pattern: "projects/{project}/locations/{location}/services/{service}/revisions/{revision}"
+        variable: "project"
+      }
+    };
+  }
+
+  // ListRevisionLogs returns an older page of retained application output in chronological order.
+  rpc ListRevisionLogs(ListRevisionLogsRequest) returns (ListRevisionLogsResponse) {
+    option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*/locations/*/services/*/revisions/*}/logs"};
+    option (google.api.method_signature) = "parent";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_cloudrun"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
         pattern: "projects/{project}/locations/{location}/services/{service}/revisions/{revision}"
         variable: "project"
       }
@@ -94,6 +110,9 @@ message Revision {
   bool reconciling = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
   repeated Condition conditions = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp create_time = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentStatus deployment = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Both replica counts were observed. Otherwise a zero may stand for an unknown value.
+  bool replica_counts_known = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // GetRevisionRequest retrieves one immutable CloudRun revision by canonical resource name.
@@ -128,6 +147,40 @@ message ListRevisionsResponse {
   string next_page_token = 2;
 }
 
+enum LogStream {
+  LOG_STREAM_UNSPECIFIED = 0;
+  LOG_STREAM_STDOUT = 1;
+  LOG_STREAM_STDERR = 2;
+}
+
+// Filters use an inclusive start, an exclusive end and a case-sensitive literal keyword.
+message ListRevisionLogsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Revision"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.Timestamp start_time = 4 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.Timestamp end_time = 5 [(google.api.field_behavior) = OPTIONAL];
+  string keyword = 6 [(google.api.field_behavior) = OPTIONAL];
+  string pod_uid = 7 [(google.api.field_behavior) = OPTIONAL];
+}
+
+message ListRevisionLogsResponse {
+  repeated LogEntry entries = 1;
+  string next_page_token = 2;
+  google.protobuf.Timestamp retention_start_time = 3;
+  bool has_previous = 4;
+}
+
 // WatchRevisionLogsRequest configures a real-time or historical log stream for one revision's user-container pods.
 message WatchRevisionLogsRequest {
   string name = 1 [
@@ -135,31 +188,34 @@ message WatchRevisionLogsRequest {
     (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Revision"},
     (buf.validate.field).string.min_len = 1
   ];
-  string pod_name = 2 [
-    (google.api.field_behavior) = OPTIONAL,
-    (buf.validate.field).string.max_len = 253
-  ];
-  optional int32 tail_lines = 3 [
+  optional int32 tail_lines = 2 [
     (google.api.field_behavior) = OPTIONAL,
     (buf.validate.field).int32 = {
       gte: 1
       lte: 2000
     }
   ];
-  optional int32 since_seconds = 4 [
+  optional int32 since_seconds = 3 [
     (google.api.field_behavior) = OPTIONAL,
     (buf.validate.field).int32 = {
       gte: 1
       lte: 86400
     }
   ];
-  optional bool follow = 5 [(google.api.field_behavior) = OPTIONAL];
-  optional bool previous = 6 [(google.api.field_behavior) = OPTIONAL];
+  optional bool follow = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional bool previous = 5 [(google.api.field_behavior) = OPTIONAL];
+  string keyword = 6 [(google.api.field_behavior) = OPTIONAL];
+  string pod_uid = 7 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.Timestamp start_time = 8 [(google.api.field_behavior) = OPTIONAL];
+  google.protobuf.Timestamp end_time = 9 [(google.api.field_behavior) = OPTIONAL];
 }
 
-// LogEntry represents one timestamped log line emitted by a revision's user-container instance.
+// LogEntry is one application output line (including blank lines).
 message LogEntry {
   google.protobuf.Timestamp timestamp = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   string pod_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
   string message = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string uid = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string pod_uid = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  LogStream stream = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

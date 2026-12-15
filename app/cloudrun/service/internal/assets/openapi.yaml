@@ -265,7 +265,7 @@ paths:
         get:
             tags:
                 - ServiceService
-            description: ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+            description: ListServiceEvents returns recent cluster events and observable deployment diagnostics, newest first.
             operationId: ServiceService_ListServiceEvents
             parameters:
                 - name: project
@@ -284,6 +284,20 @@ paths:
                   in: path
                   description: The service id.
                   required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  description: revision = "<name>" or revision_not_created = true, optionally AND type = "Warning" or "Normal".
                   schema:
                     type: string
             responses:
@@ -372,12 +386,77 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Revision'
+    /v1/cloudrun/projects/{project}/locations/{location}/services/{service}/revisions/{revision}/logs:
+        get:
+            tags:
+                - RevisionService
+            description: ListRevisionLogs returns an older page of retained application output in chronological order.
+            operationId: RevisionService_ListRevisionLogs
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+                - name: service
+                  in: path
+                  description: The service id.
+                  required: true
+                  schema:
+                    type: string
+                - name: revision
+                  in: path
+                  description: The revision id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: startTime
+                  in: query
+                  schema:
+                    type: string
+                    format: date-time
+                - name: endTime
+                  in: query
+                  schema:
+                    type: string
+                    format: date-time
+                - name: keyword
+                  in: query
+                  schema:
+                    type: string
+                - name: podUid
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListRevisionLogsResponse'
     /v1/cloudrun/projects/{project}/locations/{location}/services/{service}/revisions/{revision}:watchLogs:
         get:
             tags:
                 - RevisionService
             description: |-
-                WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+                WatchRevisionLogs streams retained application logs and optionally follows new output.
                  Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
             operationId: RevisionService_WatchRevisionLogs
             parameters:
@@ -405,10 +484,6 @@ paths:
                   required: true
                   schema:
                     type: string
-                - name: podName
-                  in: query
-                  schema:
-                    type: string
                 - name: tailLines
                   in: query
                   schema:
@@ -427,6 +502,24 @@ paths:
                   in: query
                   schema:
                     type: boolean
+                - name: keyword
+                  in: query
+                  schema:
+                    type: string
+                - name: podUid
+                  in: query
+                  schema:
+                    type: string
+                - name: startTime
+                  in: query
+                  schema:
+                    type: string
+                    format: date-time
+                - name: endTime
+                  in: query
+                  schema:
+                    type: string
+                    format: date-time
             responses:
                 "200":
                     description: OK
@@ -500,6 +593,76 @@ components:
                 livenessProbe:
                     $ref: '#/components/schemas/Probe'
             description: Container specifies the application container image, entrypoint, environment, resources, port, and health probes.
+        DeploymentDiagnostic:
+            type: object
+            properties:
+                reason:
+                    readOnly: true
+                    enum:
+                        - DIAGNOSTIC_REASON_UNSPECIFIED
+                        - DIAGNOSTIC_REASON_CONNECTION_REFUSED
+                        - DIAGNOSTIC_REASON_HEALTH_CHECK_FAILED
+                        - DIAGNOSTIC_REASON_IMAGE_PULL_FAILED
+                        - DIAGNOSTIC_REASON_CONFIGURATION_ERROR
+                        - DIAGNOSTIC_REASON_CONTAINER_EXITED
+                        - DIAGNOSTIC_REASON_OUT_OF_MEMORY
+                        - DIAGNOSTIC_REASON_SCHEDULING_FAILED
+                        - DIAGNOSTIC_REASON_ROUTE_NOT_READY
+                    type: string
+                    format: enum
+                fieldPath:
+                    readOnly: true
+                    type: string
+                    description: Editable field in Service, when the evidence identifies one.
+                targetPort:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                previousReadyPort:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                exitCode:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                restartCount:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                memoryLimit:
+                    readOnly: true
+                    type: string
+                observedTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                message:
+                    readOnly: true
+                    type: string
+            description: A confirmed observation, never a raw proxy log or credential-bearing error.
+        DeploymentStatus:
+            type: object
+            properties:
+                revision:
+                    readOnly: true
+                    type: string
+                    description: Empty if this deployment has not created a revision.
+                phase:
+                    readOnly: true
+                    enum:
+                        - DEPLOYMENT_PHASE_UNSPECIFIED
+                        - DEPLOYMENT_PHASE_STARTING
+                        - DEPLOYMENT_PHASE_WAITING_FOR_READINESS
+                        - DEPLOYMENT_PHASE_READY
+                        - DEPLOYMENT_PHASE_SCALED_TO_ZERO
+                        - DEPLOYMENT_PHASE_FAILED
+                    type: string
+                    format: enum
+                diagnostic:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/DeploymentDiagnostic'
         EnvVar:
             type: object
             properties:
@@ -535,6 +698,20 @@ components:
                 nextPageToken:
                     type: string
             description: ListLocationsResponse returns a page of available locations.
+        ListRevisionLogsResponse:
+            type: object
+            properties:
+                entries:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/LogEntry'
+                nextPageToken:
+                    type: string
+                retentionStartTime:
+                    type: string
+                    format: date-time
+                hasPrevious:
+                    type: boolean
         ListRevisionsResponse:
             type: object
             properties:
@@ -552,6 +729,8 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/ServiceEvent'
+                nextPageToken:
+                    type: string
             description: ListServiceEventsResponse returns troubleshooting events ordered by most recent occurrence first.
         ListServicesResponse:
             type: object
@@ -600,7 +779,21 @@ components:
                 message:
                     readOnly: true
                     type: string
-            description: LogEntry represents one timestamped log line emitted by a revision's user-container instance.
+                uid:
+                    readOnly: true
+                    type: string
+                podUid:
+                    readOnly: true
+                    type: string
+                stream:
+                    readOnly: true
+                    enum:
+                        - LOG_STREAM_UNSPECIFIED
+                        - LOG_STREAM_STDOUT
+                        - LOG_STREAM_STDERR
+                    type: string
+                    format: enum
+            description: LogEntry is one application output line (including blank lines).
         Probe:
             type: object
             properties:
@@ -691,6 +884,14 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
+                deployment:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/DeploymentStatus'
+                replicaCountsKnown:
+                    readOnly: true
+                    type: boolean
+                    description: Both replica counts were observed. Otherwise a zero may stand for an unknown value.
             description: Revision represents an immutable point-in-time configuration and image snapshot created by a CloudRun Service.
         RevisionTemplate:
             required:
@@ -784,6 +985,23 @@ components:
                     format: date-time
                 etag:
                     type: string
+                servingState:
+                    readOnly: true
+                    enum:
+                        - SERVING_STATE_UNSPECIFIED
+                        - SERVING_STATE_SERVING
+                        - SERVING_STATE_UNAVAILABLE
+                        - SERVING_STATE_UNKNOWN
+                    type: string
+                    format: enum
+                latestDeployment:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/DeploymentStatus'
+                routeDiagnostic:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/DeploymentDiagnostic'
             description: Service represents a serverless stateless container application managed by CloudRun.
         ServiceEvent:
             type: object
@@ -818,7 +1036,20 @@ components:
                     readOnly: true
                     type: string
                     format: date-time
-            description: ServiceEvent projects a Kubernetes Event associated with a CloudRun service, revision, or pod.
+                revision:
+                    readOnly: true
+                    type: string
+                revisionNotCreated:
+                    readOnly: true
+                    type: boolean
+                internalProbe:
+                    readOnly: true
+                    type: boolean
+                diagnostic:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/DeploymentDiagnostic'
+            description: ServiceEvent describes a deployment attempt or an associated cluster event.
         TCPSocketAction:
             type: object
             properties:

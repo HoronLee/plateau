@@ -6,13 +6,24 @@ import (
 	"errors"
 	"fmt"
 	"strings"
+	"time"
 
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	"k8s.io/client-go/tools/clientcmd"
 )
+
+// ProtoTimestamp converts a Kubernetes timestamp value to a Protobuf Timestamp,
+// returning nil when Kubernetes leaves a metav1.Time field unset (zero).
+func ProtoTimestamp(t time.Time) *timestamppb.Timestamp {
+	if t.IsZero() {
+		return nil
+	}
+	return timestamppb.New(t)
+}
 
 const (
 	// DefaultQPS is the default client-side request rate applied to Kubernetes REST configs.

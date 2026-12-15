@@ -366,6 +366,24 @@ func (p *Pool) ClientFor(locationID, product string) (kubernetes.Interface, erro
 	return entry.client, nil
 }
 
+// ClusterUID returns the immutable kube-system Namespace UID of the regional cluster
+// enabled for product, matching the cluster identity injected into node log collectors.
+func (p *Pool) ClusterUID(ctx context.Context, locationID, product string) (string, error) {
+	client, err := p.ClientFor(locationID, product)
+	if err != nil {
+		return "", err
+	}
+	ns, err := client.CoreV1().Namespaces().Get(ctx, "kube-system", metav1.GetOptions{})
+	if err != nil {
+		return "", fmt.Errorf("k8s: get kube-system namespace for location %q: %w", locationID, err)
+	}
+	uid := strings.TrimSpace(string(ns.UID))
+	if uid == "" {
+		return "", fmt.Errorf("k8s: location %q kube-system namespace has empty UID", locationID)
+	}
+	return uid, nil
+}
+
 // RESTConfigFor returns a defensive copy of the *rest.Config for a location enabled for product,
 // suitable for constructing typed CRD clients (e.g. Knative Serving or CloudNativePG).
 func (p *Pool) RESTConfigFor(locationID, product string) (*rest.Config, error) {

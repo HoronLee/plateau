@@ -6,13 +6,14 @@ import { probeTimings, type ProbeDraft, type ServiceDraft } from "../form-model"
 import type { LocationQuota } from "../quota"
 import { FormField, FormSelect, QuotaField, RemoveButton } from "./form-fields"
 
-function OrderedItems({ label, items, onChange }: {
+function OrderedItems({ id, label, items, onChange }: {
+  id: string
   label: string
   items: string[]
   onChange: (items: string[]) => void
 }) {
   return (
-    <fieldset className="min-w-0 space-y-2">
+    <fieldset id={id} tabIndex={-1} className="min-w-0 space-y-2">
       <legend className="font-medium">{label}</legend>
       {items.map((item, index) => (
         <div key={index} className="flex gap-1">
@@ -100,8 +101,8 @@ export function FormSettings({ draft, quota, errors, change }: {
           onChange={(maxInstanceRequestConcurrency) => change({ maxInstanceRequestConcurrency })} />
         <QuotaField id="timeoutSeconds" label="请求超时（秒）" range={quota.timeoutSeconds}
           value={draft.timeoutSeconds} error={errors.timeoutSeconds} onChange={(timeoutSeconds) => change({ timeoutSeconds })} />
-        <OrderedItems label="入口命令" items={draft.command} onChange={(command) => change({ command })} />
-        <OrderedItems label="参数" items={draft.args} onChange={(args) => change({ args })} />
+        <OrderedItems id="command" label="入口命令" items={draft.command} onChange={(command) => change({ command })} />
+        <OrderedItems id="args" label="参数" items={draft.args} onChange={(args) => change({ args })} />
       </div>
       {(["startupProbe", "livenessProbe"] as const).map((field) => (
         <ProbeFields key={field} field={field} probe={draft[field]} containerPort={draft.containerPort} errors={errors}

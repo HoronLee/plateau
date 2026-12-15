@@ -1,7 +1,12 @@
+import fs from "node:fs"
 import path from "node:path"
 import type { NextConfig } from "next"
 
-const workspaceRoot = path.join(__dirname, "../../..")
+const plateauRoot = path.join(__dirname, "../../..")
+const parentRoot = path.dirname(plateauRoot)
+const workspaceRoot = fs.existsSync(path.join(parentRoot, "pnpm-workspace.yaml"))
+  ? parentRoot
+  : plateauRoot
 const identityBackendOrigin = (
   process.env.IDENTITY_BACKEND_ORIGIN ?? "http://127.0.0.1:20000"
 ).replace(/\/+$/u, "")

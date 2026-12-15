@@ -1,38 +1,18 @@
-import type { ListRevisionsResponse, LogEntry, Revision, WatchRevisionLogsRequest } from "@plateau/api/plateau/cloudrun/v1"
-import { RevisionName } from "@plateau/api/plateau/cloudrun/v1/revision.crud"
-import { ServiceName } from "@plateau/api/plateau/cloudrun/v1/service.crud"
+import type { LogEntry, Revision, WatchRevisionLogsRequest } from "@plateau/api/plateau/cloudrun/v1"
+import type { SSEConnectionState } from "@servora/proto-utils/client"
 import type { ServerStream } from "@servora/proto-utils/transport"
 
-import type { LogBuffer } from "./log-buffer.ts"
-import { revisionOptions } from "./traffic.ts"
+import { type LogBuffer, type LogFilter, MAX_LOG_LINES } from "./log-buffer.ts"
 
-export function revisionLogTarget(serviceName: string, pages?: ListRevisionsResponse[], revisionId?: string) {
-  const options = revisionOptions({ name: serviceName }, pages)
-  const ids = Array.from(options.keys(), (name) => RevisionName.parse(name).revision)
-  const parent = ServiceName.tryParse(serviceName)
-  const revision = revisionId ?? ids[0]
-  const name = parent && !ServiceName.containsWildcard(parent) && revision &&
-    /^[a-z0-9](?:[a-z0-9-]*[a-z0-9])?$/.test(revision)
-    ? RevisionName.format({ ...parent, revision }) : undefined
-  return { ids, name, listed: name ? options.get(name) : undefined }
-}
+export type LogConnection = SSEConnectionState
 
 export function revisionLogRequest(
-  revision: Revision,
-  { podName, tailLines = 100, sinceSeconds, previous = false }: Omit<WatchRevisionLogsRequest, "name" | "follow"> = {}
-) {
-  const { name, conditions, reconciling, desiredReplicas = 0, actualReplicas = 0 } = revision
-  if (
-    !previous && !reconciling && desiredReplicas === 0 && actualReplicas === 0 &&
-    conditions?.some(({ type, status }) => type === "Ready" && status === "CONDITION_STATUS_TRUE") &&
-    conditions.some(({ type, status }) => type === "Active" && status === "CONDITION_STATUS_FALSE")
-  ) return
-
-  return {
-    name, tailLines, follow: !previous, previous,
-    ...(podName && { podName }),
-    ...(sinceSeconds !== undefined && { sinceSeconds }),
-  } satisfies WatchRevisionLogsRequest
+  { name }: Revision,
+  filter: LogFilter,
+  previous: boolean
+): WatchRevisionLogsRequest | undefined {
+  if (!previous && filter.endTime) return
+  return { name, ...filter, tailLines: previous ? MAX_LOG_LINES : 100, follow: !previous, previous }
 }
 
 export function subscribeRevisionLogs(
@@ -43,16 +23,21 @@ export function subscribeRevisionLogs(
 ) {
   let closed = false
   let timer: ReturnType<typeof setTimeout> | undefined
+  function flush() {
+    clearTimeout(timer)
+    timer = undefined
+    if (buffer.hasPending) onBatch()
+  }
   const unsubscribe = stream.onEvent((entry) => {
     if (closed) return
     buffer.append(entry)
-    timer ??= setTimeout(() => {
-      timer = undefined
-      if (buffer.hasPending) onBatch()
-    }, 50)
+    if (buffer.batchFull) flush()
+    else if (buffer.hasPending) timer ??= setTimeout(flush, 50)
   })
   stream.onError((error) => {
-    if (!closed) onError(error)
+    if (closed) return
+    flush()
+    onError(error)
   })
 
   return () => {

@@ -45,21 +45,23 @@ const (
 	ServiceErrorReason_SERVICE_ERROR_REASON_INVALID_SPEC        ServiceErrorReason = 7
 	ServiceErrorReason_SERVICE_ERROR_REASON_QUOTA_EXCEEDED      ServiceErrorReason = 8
 	ServiceErrorReason_SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE ServiceErrorReason = 9
+	ServiceErrorReason_SERVICE_ERROR_REASON_LOG_UNAVAILABLE     ServiceErrorReason = 10
 )
 
 // Enum value maps for ServiceErrorReason.
 var (
 	ServiceErrorReason_name = map[int32]string{
-		0: "SERVICE_ERROR_REASON_UNSPECIFIED",
-		1: "SERVICE_ERROR_REASON_NOT_FOUND",
-		2: "SERVICE_ERROR_REASON_LOCATION_NOT_FOUND",
-		3: "SERVICE_ERROR_REASON_REVISION_NOT_FOUND",
-		4: "SERVICE_ERROR_REASON_ALREADY_EXISTS",
-		5: "SERVICE_ERROR_REASON_ETAG_MISMATCH",
-		6: "SERVICE_ERROR_REASON_CONFLICT",
-		7: "SERVICE_ERROR_REASON_INVALID_SPEC",
-		8: "SERVICE_ERROR_REASON_QUOTA_EXCEEDED",
-		9: "SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE",
+		0:  "SERVICE_ERROR_REASON_UNSPECIFIED",
+		1:  "SERVICE_ERROR_REASON_NOT_FOUND",
+		2:  "SERVICE_ERROR_REASON_LOCATION_NOT_FOUND",
+		3:  "SERVICE_ERROR_REASON_REVISION_NOT_FOUND",
+		4:  "SERVICE_ERROR_REASON_ALREADY_EXISTS",
+		5:  "SERVICE_ERROR_REASON_ETAG_MISMATCH",
+		6:  "SERVICE_ERROR_REASON_CONFLICT",
+		7:  "SERVICE_ERROR_REASON_INVALID_SPEC",
+		8:  "SERVICE_ERROR_REASON_QUOTA_EXCEEDED",
+		9:  "SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE",
+		10: "SERVICE_ERROR_REASON_LOG_UNAVAILABLE",
 	}
 	ServiceErrorReason_value = map[string]int32{
 		"SERVICE_ERROR_REASON_UNSPECIFIED":         0,
@@ -72,6 +74,7 @@ var (
 		"SERVICE_ERROR_REASON_INVALID_SPEC":        7,
 		"SERVICE_ERROR_REASON_QUOTA_EXCEEDED":      8,
 		"SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE": 9,
+		"SERVICE_ERROR_REASON_LOG_UNAVAILABLE":     10,
 	}
 )
 
@@ -255,6 +258,355 @@ func (ConditionStatus) EnumDescriptor() ([]byte, []int) {
 	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{3}
 }
 
+// ServingState describes the observed primary route, independently of the latest deployment.
+type ServingState int32
+
+const (
+	ServingState_SERVING_STATE_UNSPECIFIED ServingState = 0
+	ServingState_SERVING_STATE_SERVING     ServingState = 1
+	ServingState_SERVING_STATE_UNAVAILABLE ServingState = 2
+	ServingState_SERVING_STATE_UNKNOWN     ServingState = 3
+)
+
+// Enum value maps for ServingState.
+var (
+	ServingState_name = map[int32]string{
+		0: "SERVING_STATE_UNSPECIFIED",
+		1: "SERVING_STATE_SERVING",
+		2: "SERVING_STATE_UNAVAILABLE",
+		3: "SERVING_STATE_UNKNOWN",
+	}
+	ServingState_value = map[string]int32{
+		"SERVING_STATE_UNSPECIFIED": 0,
+		"SERVING_STATE_SERVING":     1,
+		"SERVING_STATE_UNAVAILABLE": 2,
+		"SERVING_STATE_UNKNOWN":     3,
+	}
+)
+
+func (x ServingState) Enum() *ServingState {
+	p := new(ServingState)
+	*p = x
+	return p
+}
+
+func (x ServingState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (ServingState) Descriptor() protoreflect.EnumDescriptor {
+	return file_plateau_cloudrun_v1_service_proto_enumTypes[4].Descriptor()
+}
+
+func (ServingState) Type() protoreflect.EnumType {
+	return &file_plateau_cloudrun_v1_service_proto_enumTypes[4]
+}
+
+func (x ServingState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use ServingState.Descriptor instead.
+func (ServingState) EnumDescriptor() ([]byte, []int) {
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{4}
+}
+
+type DeploymentPhase int32
+
+const (
+	DeploymentPhase_DEPLOYMENT_PHASE_UNSPECIFIED           DeploymentPhase = 0
+	DeploymentPhase_DEPLOYMENT_PHASE_STARTING              DeploymentPhase = 1
+	DeploymentPhase_DEPLOYMENT_PHASE_WAITING_FOR_READINESS DeploymentPhase = 2
+	DeploymentPhase_DEPLOYMENT_PHASE_READY                 DeploymentPhase = 3
+	DeploymentPhase_DEPLOYMENT_PHASE_SCALED_TO_ZERO        DeploymentPhase = 4
+	DeploymentPhase_DEPLOYMENT_PHASE_FAILED                DeploymentPhase = 5
+)
+
+// Enum value maps for DeploymentPhase.
+var (
+	DeploymentPhase_name = map[int32]string{
+		0: "DEPLOYMENT_PHASE_UNSPECIFIED",
+		1: "DEPLOYMENT_PHASE_STARTING",
+		2: "DEPLOYMENT_PHASE_WAITING_FOR_READINESS",
+		3: "DEPLOYMENT_PHASE_READY",
+		4: "DEPLOYMENT_PHASE_SCALED_TO_ZERO",
+		5: "DEPLOYMENT_PHASE_FAILED",
+	}
+	DeploymentPhase_value = map[string]int32{
+		"DEPLOYMENT_PHASE_UNSPECIFIED":           0,
+		"DEPLOYMENT_PHASE_STARTING":              1,
+		"DEPLOYMENT_PHASE_WAITING_FOR_READINESS": 2,
+		"DEPLOYMENT_PHASE_READY":                 3,
+		"DEPLOYMENT_PHASE_SCALED_TO_ZERO":        4,
+		"DEPLOYMENT_PHASE_FAILED":                5,
+	}
+)
+
+func (x DeploymentPhase) Enum() *DeploymentPhase {
+	p := new(DeploymentPhase)
+	*p = x
+	return p
+}
+
+func (x DeploymentPhase) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DeploymentPhase) Descriptor() protoreflect.EnumDescriptor {
+	return file_plateau_cloudrun_v1_service_proto_enumTypes[5].Descriptor()
+}
+
+func (DeploymentPhase) Type() protoreflect.EnumType {
+	return &file_plateau_cloudrun_v1_service_proto_enumTypes[5]
+}
+
+func (x DeploymentPhase) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DeploymentPhase.Descriptor instead.
+func (DeploymentPhase) EnumDescriptor() ([]byte, []int) {
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{5}
+}
+
+type DiagnosticReason int32
+
+const (
+	DiagnosticReason_DIAGNOSTIC_REASON_UNSPECIFIED         DiagnosticReason = 0
+	DiagnosticReason_DIAGNOSTIC_REASON_CONNECTION_REFUSED  DiagnosticReason = 1
+	DiagnosticReason_DIAGNOSTIC_REASON_HEALTH_CHECK_FAILED DiagnosticReason = 2
+	DiagnosticReason_DIAGNOSTIC_REASON_IMAGE_PULL_FAILED   DiagnosticReason = 3
+	DiagnosticReason_DIAGNOSTIC_REASON_CONFIGURATION_ERROR DiagnosticReason = 4
+	DiagnosticReason_DIAGNOSTIC_REASON_CONTAINER_EXITED    DiagnosticReason = 5
+	DiagnosticReason_DIAGNOSTIC_REASON_OUT_OF_MEMORY       DiagnosticReason = 6
+	DiagnosticReason_DIAGNOSTIC_REASON_SCHEDULING_FAILED   DiagnosticReason = 7
+	DiagnosticReason_DIAGNOSTIC_REASON_ROUTE_NOT_READY     DiagnosticReason = 8
+)
+
+// Enum value maps for DiagnosticReason.
+var (
+	DiagnosticReason_name = map[int32]string{
+		0: "DIAGNOSTIC_REASON_UNSPECIFIED",
+		1: "DIAGNOSTIC_REASON_CONNECTION_REFUSED",
+		2: "DIAGNOSTIC_REASON_HEALTH_CHECK_FAILED",
+		3: "DIAGNOSTIC_REASON_IMAGE_PULL_FAILED",
+		4: "DIAGNOSTIC_REASON_CONFIGURATION_ERROR",
+		5: "DIAGNOSTIC_REASON_CONTAINER_EXITED",
+		6: "DIAGNOSTIC_REASON_OUT_OF_MEMORY",
+		7: "DIAGNOSTIC_REASON_SCHEDULING_FAILED",
+		8: "DIAGNOSTIC_REASON_ROUTE_NOT_READY",
+	}
+	DiagnosticReason_value = map[string]int32{
+		"DIAGNOSTIC_REASON_UNSPECIFIED":         0,
+		"DIAGNOSTIC_REASON_CONNECTION_REFUSED":  1,
+		"DIAGNOSTIC_REASON_HEALTH_CHECK_FAILED": 2,
+		"DIAGNOSTIC_REASON_IMAGE_PULL_FAILED":   3,
+		"DIAGNOSTIC_REASON_CONFIGURATION_ERROR": 4,
+		"DIAGNOSTIC_REASON_CONTAINER_EXITED":    5,
+		"DIAGNOSTIC_REASON_OUT_OF_MEMORY":       6,
+		"DIAGNOSTIC_REASON_SCHEDULING_FAILED":   7,
+		"DIAGNOSTIC_REASON_ROUTE_NOT_READY":     8,
+	}
+)
+
+func (x DiagnosticReason) Enum() *DiagnosticReason {
+	p := new(DiagnosticReason)
+	*p = x
+	return p
+}
+
+func (x DiagnosticReason) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (DiagnosticReason) Descriptor() protoreflect.EnumDescriptor {
+	return file_plateau_cloudrun_v1_service_proto_enumTypes[6].Descriptor()
+}
+
+func (DiagnosticReason) Type() protoreflect.EnumType {
+	return &file_plateau_cloudrun_v1_service_proto_enumTypes[6]
+}
+
+func (x DiagnosticReason) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use DiagnosticReason.Descriptor instead.
+func (DiagnosticReason) EnumDescriptor() ([]byte, []int) {
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{6}
+}
+
+// A confirmed observation, never a raw proxy log or credential-bearing error.
+type DeploymentDiagnostic struct {
+	state  protoimpl.MessageState `protogen:"open.v1"`
+	Reason DiagnosticReason       `protobuf:"varint,1,opt,name=reason,proto3,enum=plateau.cloudrun.v1.DiagnosticReason" json:"reason,omitempty"`
+	// Editable field in Service, when the evidence identifies one.
+	FieldPath         string                 `protobuf:"bytes,2,opt,name=field_path,json=fieldPath,proto3" json:"field_path,omitempty"`
+	TargetPort        *int32                 `protobuf:"varint,3,opt,name=target_port,json=targetPort,proto3,oneof" json:"target_port,omitempty"`
+	PreviousReadyPort *int32                 `protobuf:"varint,4,opt,name=previous_ready_port,json=previousReadyPort,proto3,oneof" json:"previous_ready_port,omitempty"`
+	ExitCode          *int32                 `protobuf:"varint,5,opt,name=exit_code,json=exitCode,proto3,oneof" json:"exit_code,omitempty"`
+	RestartCount      *int32                 `protobuf:"varint,6,opt,name=restart_count,json=restartCount,proto3,oneof" json:"restart_count,omitempty"`
+	MemoryLimit       string                 `protobuf:"bytes,7,opt,name=memory_limit,json=memoryLimit,proto3" json:"memory_limit,omitempty"`
+	ObservedTime      *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=observed_time,json=observedTime,proto3" json:"observed_time,omitempty"`
+	Message           string                 `protobuf:"bytes,9,opt,name=message,proto3" json:"message,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *DeploymentDiagnostic) Reset() {
+	*x = DeploymentDiagnostic{}
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[0]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeploymentDiagnostic) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeploymentDiagnostic) ProtoMessage() {}
+
+func (x *DeploymentDiagnostic) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[0]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeploymentDiagnostic.ProtoReflect.Descriptor instead.
+func (*DeploymentDiagnostic) Descriptor() ([]byte, []int) {
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{0}
+}
+
+func (x *DeploymentDiagnostic) GetReason() DiagnosticReason {
+	if x != nil {
+		return x.Reason
+	}
+	return DiagnosticReason_DIAGNOSTIC_REASON_UNSPECIFIED
+}
+
+func (x *DeploymentDiagnostic) GetFieldPath() string {
+	if x != nil {
+		return x.FieldPath
+	}
+	return ""
+}
+
+func (x *DeploymentDiagnostic) GetTargetPort() int32 {
+	if x != nil && x.TargetPort != nil {
+		return *x.TargetPort
+	}
+	return 0
+}
+
+func (x *DeploymentDiagnostic) GetPreviousReadyPort() int32 {
+	if x != nil && x.PreviousReadyPort != nil {
+		return *x.PreviousReadyPort
+	}
+	return 0
+}
+
+func (x *DeploymentDiagnostic) GetExitCode() int32 {
+	if x != nil && x.ExitCode != nil {
+		return *x.ExitCode
+	}
+	return 0
+}
+
+func (x *DeploymentDiagnostic) GetRestartCount() int32 {
+	if x != nil && x.RestartCount != nil {
+		return *x.RestartCount
+	}
+	return 0
+}
+
+func (x *DeploymentDiagnostic) GetMemoryLimit() string {
+	if x != nil {
+		return x.MemoryLimit
+	}
+	return ""
+}
+
+func (x *DeploymentDiagnostic) GetObservedTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.ObservedTime
+	}
+	return nil
+}
+
+func (x *DeploymentDiagnostic) GetMessage() string {
+	if x != nil {
+		return x.Message
+	}
+	return ""
+}
+
+type DeploymentStatus struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// Empty if this deployment has not created a revision.
+	Revision      string                `protobuf:"bytes,1,opt,name=revision,proto3" json:"revision,omitempty"`
+	Phase         DeploymentPhase       `protobuf:"varint,2,opt,name=phase,proto3,enum=plateau.cloudrun.v1.DeploymentPhase" json:"phase,omitempty"`
+	Diagnostic    *DeploymentDiagnostic `protobuf:"bytes,3,opt,name=diagnostic,proto3" json:"diagnostic,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *DeploymentStatus) Reset() {
+	*x = DeploymentStatus{}
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *DeploymentStatus) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*DeploymentStatus) ProtoMessage() {}
+
+func (x *DeploymentStatus) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use DeploymentStatus.ProtoReflect.Descriptor instead.
+func (*DeploymentStatus) Descriptor() ([]byte, []int) {
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *DeploymentStatus) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *DeploymentStatus) GetPhase() DeploymentPhase {
+	if x != nil {
+		return x.Phase
+	}
+	return DeploymentPhase_DEPLOYMENT_PHASE_UNSPECIFIED
+}
+
+func (x *DeploymentStatus) GetDiagnostic() *DeploymentDiagnostic {
+	if x != nil {
+		return x.Diagnostic
+	}
+	return nil
+}
+
 // Service represents a serverless stateless container application managed by CloudRun.
 type Service struct {
 	state                 protoimpl.MessageState `protogen:"open.v1"`
@@ -278,13 +630,16 @@ type Service struct {
 	CreateTime            *timestamppb.Timestamp `protobuf:"bytes,18,opt,name=create_time,json=createTime,proto3" json:"create_time,omitempty"`
 	UpdateTime            *timestamppb.Timestamp `protobuf:"bytes,19,opt,name=update_time,json=updateTime,proto3" json:"update_time,omitempty"`
 	Etag                  string                 `protobuf:"bytes,20,opt,name=etag,proto3" json:"etag,omitempty"`
+	ServingState          ServingState           `protobuf:"varint,21,opt,name=serving_state,json=servingState,proto3,enum=plateau.cloudrun.v1.ServingState" json:"serving_state,omitempty"`
+	LatestDeployment      *DeploymentStatus      `protobuf:"bytes,22,opt,name=latest_deployment,json=latestDeployment,proto3" json:"latest_deployment,omitempty"`
+	RouteDiagnostic       *DeploymentDiagnostic  `protobuf:"bytes,23,opt,name=route_diagnostic,json=routeDiagnostic,proto3" json:"route_diagnostic,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
 
 func (x *Service) Reset() {
 	*x = Service{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[0]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[2]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -296,7 +651,7 @@ func (x *Service) String() string {
 func (*Service) ProtoMessage() {}
 
 func (x *Service) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[0]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[2]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -309,7 +664,7 @@ func (x *Service) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Service.ProtoReflect.Descriptor instead.
 func (*Service) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{0}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{2}
 }
 
 func (x *Service) GetName() string {
@@ -452,6 +807,27 @@ func (x *Service) GetEtag() string {
 	return ""
 }
 
+func (x *Service) GetServingState() ServingState {
+	if x != nil {
+		return x.ServingState
+	}
+	return ServingState_SERVING_STATE_UNSPECIFIED
+}
+
+func (x *Service) GetLatestDeployment() *DeploymentStatus {
+	if x != nil {
+		return x.LatestDeployment
+	}
+	return nil
+}
+
+func (x *Service) GetRouteDiagnostic() *DeploymentDiagnostic {
+	if x != nil {
+		return x.RouteDiagnostic
+	}
+	return nil
+}
+
 // RegistryAuth provides INPUT_ONLY private container registry credentials managed as a Kubernetes pull Secret.
 type RegistryAuth struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -464,7 +840,7 @@ type RegistryAuth struct {
 
 func (x *RegistryAuth) Reset() {
 	*x = RegistryAuth{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[1]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -476,7 +852,7 @@ func (x *RegistryAuth) String() string {
 func (*RegistryAuth) ProtoMessage() {}
 
 func (x *RegistryAuth) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[1]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -489,7 +865,7 @@ func (x *RegistryAuth) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RegistryAuth.ProtoReflect.Descriptor instead.
 func (*RegistryAuth) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{1}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *RegistryAuth) GetServer() string {
@@ -527,7 +903,7 @@ type RevisionTemplate struct {
 
 func (x *RevisionTemplate) Reset() {
 	*x = RevisionTemplate{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[2]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -539,7 +915,7 @@ func (x *RevisionTemplate) String() string {
 func (*RevisionTemplate) ProtoMessage() {}
 
 func (x *RevisionTemplate) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[2]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -552,7 +928,7 @@ func (x *RevisionTemplate) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use RevisionTemplate.ProtoReflect.Descriptor instead.
 func (*RevisionTemplate) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{2}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *RevisionTemplate) GetMinInstanceCount() int32 {
@@ -609,7 +985,7 @@ type Container struct {
 
 func (x *Container) Reset() {
 	*x = Container{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[3]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -621,7 +997,7 @@ func (x *Container) String() string {
 func (*Container) ProtoMessage() {}
 
 func (x *Container) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[3]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -634,7 +1010,7 @@ func (x *Container) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Container.ProtoReflect.Descriptor instead.
 func (*Container) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{3}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *Container) GetImage() string {
@@ -724,7 +1100,7 @@ type EnvVar struct {
 
 func (x *EnvVar) Reset() {
 	*x = EnvVar{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[4]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[6]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -736,7 +1112,7 @@ func (x *EnvVar) String() string {
 func (*EnvVar) ProtoMessage() {}
 
 func (x *EnvVar) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[4]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[6]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -749,7 +1125,7 @@ func (x *EnvVar) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use EnvVar.ProtoReflect.Descriptor instead.
 func (*EnvVar) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{4}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{6}
 }
 
 func (x *EnvVar) GetName() string {
@@ -840,7 +1216,7 @@ type Probe struct {
 
 func (x *Probe) Reset() {
 	*x = Probe{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[5]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[7]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -852,7 +1228,7 @@ func (x *Probe) String() string {
 func (*Probe) ProtoMessage() {}
 
 func (x *Probe) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[5]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[7]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -865,7 +1241,7 @@ func (x *Probe) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Probe.ProtoReflect.Descriptor instead.
 func (*Probe) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{5}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{7}
 }
 
 func (x *Probe) GetInitialDelaySeconds() int32 {
@@ -948,7 +1324,7 @@ type HTTPGetAction struct {
 
 func (x *HTTPGetAction) Reset() {
 	*x = HTTPGetAction{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[6]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[8]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -960,7 +1336,7 @@ func (x *HTTPGetAction) String() string {
 func (*HTTPGetAction) ProtoMessage() {}
 
 func (x *HTTPGetAction) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[6]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[8]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -973,7 +1349,7 @@ func (x *HTTPGetAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use HTTPGetAction.ProtoReflect.Descriptor instead.
 func (*HTTPGetAction) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{6}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{8}
 }
 
 func (x *HTTPGetAction) GetPath() string {
@@ -1000,7 +1376,7 @@ type TCPSocketAction struct {
 
 func (x *TCPSocketAction) Reset() {
 	*x = TCPSocketAction{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[7]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[9]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1012,7 +1388,7 @@ func (x *TCPSocketAction) String() string {
 func (*TCPSocketAction) ProtoMessage() {}
 
 func (x *TCPSocketAction) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[7]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[9]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1025,7 +1401,7 @@ func (x *TCPSocketAction) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TCPSocketAction.ProtoReflect.Descriptor instead.
 func (*TCPSocketAction) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{7}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{9}
 }
 
 func (x *TCPSocketAction) GetPort() int32 {
@@ -1051,7 +1427,7 @@ type TrafficTarget struct {
 
 func (x *TrafficTarget) Reset() {
 	*x = TrafficTarget{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[8]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[10]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1063,7 +1439,7 @@ func (x *TrafficTarget) String() string {
 func (*TrafficTarget) ProtoMessage() {}
 
 func (x *TrafficTarget) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[8]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[10]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1076,7 +1452,7 @@ func (x *TrafficTarget) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrafficTarget.ProtoReflect.Descriptor instead.
 func (*TrafficTarget) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{8}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{10}
 }
 
 func (x *TrafficTarget) GetTarget() isTrafficTarget_Target {
@@ -1148,7 +1524,7 @@ type TrafficTargetStatus struct {
 
 func (x *TrafficTargetStatus) Reset() {
 	*x = TrafficTargetStatus{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[9]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[11]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1160,7 +1536,7 @@ func (x *TrafficTargetStatus) String() string {
 func (*TrafficTargetStatus) ProtoMessage() {}
 
 func (x *TrafficTargetStatus) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[9]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[11]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1173,7 +1549,7 @@ func (x *TrafficTargetStatus) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use TrafficTargetStatus.ProtoReflect.Descriptor instead.
 func (*TrafficTargetStatus) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{9}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{11}
 }
 
 func (x *TrafficTargetStatus) GetLatestRevision() bool {
@@ -1225,7 +1601,7 @@ type Condition struct {
 
 func (x *Condition) Reset() {
 	*x = Condition{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[10]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[12]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1237,7 +1613,7 @@ func (x *Condition) String() string {
 func (*Condition) ProtoMessage() {}
 
 func (x *Condition) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[10]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[12]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1250,7 +1626,7 @@ func (x *Condition) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use Condition.ProtoReflect.Descriptor instead.
 func (*Condition) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{10}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{12}
 }
 
 func (x *Condition) GetType() string {
@@ -1288,25 +1664,29 @@ func (x *Condition) GetLastTransitionTime() *timestamppb.Timestamp {
 	return nil
 }
 
-// ServiceEvent projects a Kubernetes Event associated with a CloudRun service, revision, or pod.
+// ServiceEvent describes a deployment attempt or an associated cluster event.
 type ServiceEvent struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Uid           string                 `protobuf:"bytes,1,opt,name=uid,proto3" json:"uid,omitempty"`
-	InvolvedKind  string                 `protobuf:"bytes,2,opt,name=involved_kind,json=involvedKind,proto3" json:"involved_kind,omitempty"`
-	InvolvedName  string                 `protobuf:"bytes,3,opt,name=involved_name,json=involvedName,proto3" json:"involved_name,omitempty"`
-	Type          string                 `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
-	Reason        string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
-	Message       string                 `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
-	Count         int32                  `protobuf:"varint,7,opt,name=count,proto3" json:"count,omitempty"`
-	FirstTime     *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=first_time,json=firstTime,proto3" json:"first_time,omitempty"`
-	LastTime      *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=last_time,json=lastTime,proto3" json:"last_time,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	state              protoimpl.MessageState `protogen:"open.v1"`
+	Uid                string                 `protobuf:"bytes,1,opt,name=uid,proto3" json:"uid,omitempty"`
+	InvolvedKind       string                 `protobuf:"bytes,2,opt,name=involved_kind,json=involvedKind,proto3" json:"involved_kind,omitempty"`
+	InvolvedName       string                 `protobuf:"bytes,3,opt,name=involved_name,json=involvedName,proto3" json:"involved_name,omitempty"`
+	Type               string                 `protobuf:"bytes,4,opt,name=type,proto3" json:"type,omitempty"`
+	Reason             string                 `protobuf:"bytes,5,opt,name=reason,proto3" json:"reason,omitempty"`
+	Message            string                 `protobuf:"bytes,6,opt,name=message,proto3" json:"message,omitempty"`
+	Count              int32                  `protobuf:"varint,7,opt,name=count,proto3" json:"count,omitempty"`
+	FirstTime          *timestamppb.Timestamp `protobuf:"bytes,8,opt,name=first_time,json=firstTime,proto3" json:"first_time,omitempty"`
+	LastTime           *timestamppb.Timestamp `protobuf:"bytes,9,opt,name=last_time,json=lastTime,proto3" json:"last_time,omitempty"`
+	Revision           string                 `protobuf:"bytes,10,opt,name=revision,proto3" json:"revision,omitempty"`
+	RevisionNotCreated bool                   `protobuf:"varint,11,opt,name=revision_not_created,json=revisionNotCreated,proto3" json:"revision_not_created,omitempty"`
+	InternalProbe      bool                   `protobuf:"varint,12,opt,name=internal_probe,json=internalProbe,proto3" json:"internal_probe,omitempty"`
+	Diagnostic         *DeploymentDiagnostic  `protobuf:"bytes,13,opt,name=diagnostic,proto3" json:"diagnostic,omitempty"`
+	unknownFields      protoimpl.UnknownFields
+	sizeCache          protoimpl.SizeCache
 }
 
 func (x *ServiceEvent) Reset() {
 	*x = ServiceEvent{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[11]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[13]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1318,7 +1698,7 @@ func (x *ServiceEvent) String() string {
 func (*ServiceEvent) ProtoMessage() {}
 
 func (x *ServiceEvent) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[11]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[13]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1331,7 +1711,7 @@ func (x *ServiceEvent) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ServiceEvent.ProtoReflect.Descriptor instead.
 func (*ServiceEvent) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{11}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{13}
 }
 
 func (x *ServiceEvent) GetUid() string {
@@ -1397,6 +1777,34 @@ func (x *ServiceEvent) GetLastTime() *timestamppb.Timestamp {
 	return nil
 }
 
+func (x *ServiceEvent) GetRevision() string {
+	if x != nil {
+		return x.Revision
+	}
+	return ""
+}
+
+func (x *ServiceEvent) GetRevisionNotCreated() bool {
+	if x != nil {
+		return x.RevisionNotCreated
+	}
+	return false
+}
+
+func (x *ServiceEvent) GetInternalProbe() bool {
+	if x != nil {
+		return x.InternalProbe
+	}
+	return false
+}
+
+func (x *ServiceEvent) GetDiagnostic() *DeploymentDiagnostic {
+	if x != nil {
+		return x.Diagnostic
+	}
+	return nil
+}
+
 // CreateServiceRequest deploys a new CloudRun service under a concrete project location.
 type CreateServiceRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -1409,7 +1817,7 @@ type CreateServiceRequest struct {
 
 func (x *CreateServiceRequest) Reset() {
 	*x = CreateServiceRequest{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[12]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[14]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1421,7 +1829,7 @@ func (x *CreateServiceRequest) String() string {
 func (*CreateServiceRequest) ProtoMessage() {}
 
 func (x *CreateServiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[12]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[14]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1434,7 +1842,7 @@ func (x *CreateServiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use CreateServiceRequest.ProtoReflect.Descriptor instead.
 func (*CreateServiceRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{12}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{14}
 }
 
 func (x *CreateServiceRequest) GetParent() string {
@@ -1468,7 +1876,7 @@ type GetServiceRequest struct {
 
 func (x *GetServiceRequest) Reset() {
 	*x = GetServiceRequest{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[13]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[15]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1480,7 +1888,7 @@ func (x *GetServiceRequest) String() string {
 func (*GetServiceRequest) ProtoMessage() {}
 
 func (x *GetServiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[13]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[15]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1493,7 +1901,7 @@ func (x *GetServiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetServiceRequest.ProtoReflect.Descriptor instead.
 func (*GetServiceRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{13}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{15}
 }
 
 func (x *GetServiceRequest) GetName() string {
@@ -1519,7 +1927,7 @@ type ListServicesRequest struct {
 
 func (x *ListServicesRequest) Reset() {
 	*x = ListServicesRequest{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[14]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[16]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1531,7 +1939,7 @@ func (x *ListServicesRequest) String() string {
 func (*ListServicesRequest) ProtoMessage() {}
 
 func (x *ListServicesRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[14]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[16]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1544,7 +1952,7 @@ func (x *ListServicesRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListServicesRequest.ProtoReflect.Descriptor instead.
 func (*ListServicesRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{14}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{16}
 }
 
 func (x *ListServicesRequest) GetParent() string {
@@ -1608,7 +2016,7 @@ type ListServicesResponse struct {
 
 func (x *ListServicesResponse) Reset() {
 	*x = ListServicesResponse{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[15]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[17]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1620,7 +2028,7 @@ func (x *ListServicesResponse) String() string {
 func (*ListServicesResponse) ProtoMessage() {}
 
 func (x *ListServicesResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[15]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[17]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1633,7 +2041,7 @@ func (x *ListServicesResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListServicesResponse.ProtoReflect.Descriptor instead.
 func (*ListServicesResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{15}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{17}
 }
 
 func (x *ListServicesResponse) GetServices() []*Service {
@@ -1668,7 +2076,7 @@ type UpdateServiceRequest struct {
 
 func (x *UpdateServiceRequest) Reset() {
 	*x = UpdateServiceRequest{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[16]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[18]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1680,7 +2088,7 @@ func (x *UpdateServiceRequest) String() string {
 func (*UpdateServiceRequest) ProtoMessage() {}
 
 func (x *UpdateServiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[16]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[18]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1693,7 +2101,7 @@ func (x *UpdateServiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use UpdateServiceRequest.ProtoReflect.Descriptor instead.
 func (*UpdateServiceRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{16}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{18}
 }
 
 func (x *UpdateServiceRequest) GetService() *Service {
@@ -1722,7 +2130,7 @@ type DeleteServiceRequest struct {
 
 func (x *DeleteServiceRequest) Reset() {
 	*x = DeleteServiceRequest{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[17]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[19]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1734,7 +2142,7 @@ func (x *DeleteServiceRequest) String() string {
 func (*DeleteServiceRequest) ProtoMessage() {}
 
 func (x *DeleteServiceRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[17]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[19]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1747,7 +2155,7 @@ func (x *DeleteServiceRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use DeleteServiceRequest.ProtoReflect.Descriptor instead.
 func (*DeleteServiceRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{17}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{19}
 }
 
 func (x *DeleteServiceRequest) GetName() string {
@@ -1771,17 +2179,21 @@ func (x *DeleteServiceRequest) GetAllowMissing() bool {
 	return false
 }
 
-// ListServiceEventsRequest lists recent troubleshooting events for a CloudRun service.
+// ListServiceEventsRequest filters the service's event history before pagination.
 type ListServiceEventsRequest struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Parent        string                 `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
+	state     protoimpl.MessageState `protogen:"open.v1"`
+	Parent    string                 `protobuf:"bytes,1,opt,name=parent,proto3" json:"parent,omitempty"`
+	PageSize  int32                  `protobuf:"varint,2,opt,name=page_size,json=pageSize,proto3" json:"page_size,omitempty"`
+	PageToken string                 `protobuf:"bytes,3,opt,name=page_token,json=pageToken,proto3" json:"page_token,omitempty"`
+	// revision = "<name>" or revision_not_created = true, optionally AND type = "Warning" or "Normal".
+	Filter        string `protobuf:"bytes,4,opt,name=filter,proto3" json:"filter,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListServiceEventsRequest) Reset() {
 	*x = ListServiceEventsRequest{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[18]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[20]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1793,7 +2205,7 @@ func (x *ListServiceEventsRequest) String() string {
 func (*ListServiceEventsRequest) ProtoMessage() {}
 
 func (x *ListServiceEventsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[18]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[20]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1806,7 +2218,7 @@ func (x *ListServiceEventsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListServiceEventsRequest.ProtoReflect.Descriptor instead.
 func (*ListServiceEventsRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{18}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{20}
 }
 
 func (x *ListServiceEventsRequest) GetParent() string {
@@ -1816,17 +2228,39 @@ func (x *ListServiceEventsRequest) GetParent() string {
 	return ""
 }
 
+func (x *ListServiceEventsRequest) GetPageSize() int32 {
+	if x != nil {
+		return x.PageSize
+	}
+	return 0
+}
+
+func (x *ListServiceEventsRequest) GetPageToken() string {
+	if x != nil {
+		return x.PageToken
+	}
+	return ""
+}
+
+func (x *ListServiceEventsRequest) GetFilter() string {
+	if x != nil {
+		return x.Filter
+	}
+	return ""
+}
+
 // ListServiceEventsResponse returns troubleshooting events ordered by most recent occurrence first.
 type ListServiceEventsResponse struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Events        []*ServiceEvent        `protobuf:"bytes,1,rep,name=events,proto3" json:"events,omitempty"`
+	NextPageToken string                 `protobuf:"bytes,2,opt,name=next_page_token,json=nextPageToken,proto3" json:"next_page_token,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
 
 func (x *ListServiceEventsResponse) Reset() {
 	*x = ListServiceEventsResponse{}
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[19]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[21]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -1838,7 +2272,7 @@ func (x *ListServiceEventsResponse) String() string {
 func (*ListServiceEventsResponse) ProtoMessage() {}
 
 func (x *ListServiceEventsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[19]
+	mi := &file_plateau_cloudrun_v1_service_proto_msgTypes[21]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -1851,7 +2285,7 @@ func (x *ListServiceEventsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListServiceEventsResponse.ProtoReflect.Descriptor instead.
 func (*ListServiceEventsResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{19}
+	return file_plateau_cloudrun_v1_service_proto_rawDescGZIP(), []int{21}
 }
 
 func (x *ListServiceEventsResponse) GetEvents() []*ServiceEvent {
@@ -1861,11 +2295,42 @@ func (x *ListServiceEventsResponse) GetEvents() []*ServiceEvent {
 	return nil
 }
 
+func (x *ListServiceEventsResponse) GetNextPageToken() string {
+	if x != nil {
+		return x.NextPageToken
+	}
+	return ""
+}
+
 var File_plateau_cloudrun_v1_service_proto protoreflect.FileDescriptor
 
 const file_plateau_cloudrun_v1_service_proto_rawDesc = "" +
 	"\n" +
-	"!plateau/cloudrun/v1/service.proto\x12\x13plateau.cloudrun.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\xec\t\n" +
+	"!plateau/cloudrun/v1/service.proto\x12\x13plateau.cloudrun.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eservora/errors/v1/errors.proto\x1a\x1eservora/redact/v3/redact.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\x97\x04\n" +
+	"\x14DeploymentDiagnostic\x12C\n" +
+	"\x06reason\x18\x01 \x01(\x0e2%.plateau.cloudrun.v1.DiagnosticReasonB\x04\xe2A\x01\x03R\x06reason\x12#\n" +
+	"\n" +
+	"field_path\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\tfieldPath\x12*\n" +
+	"\vtarget_port\x18\x03 \x01(\x05B\x04\xe2A\x01\x03H\x00R\n" +
+	"targetPort\x88\x01\x01\x129\n" +
+	"\x13previous_ready_port\x18\x04 \x01(\x05B\x04\xe2A\x01\x03H\x01R\x11previousReadyPort\x88\x01\x01\x12&\n" +
+	"\texit_code\x18\x05 \x01(\x05B\x04\xe2A\x01\x03H\x02R\bexitCode\x88\x01\x01\x12.\n" +
+	"\rrestart_count\x18\x06 \x01(\x05B\x04\xe2A\x01\x03H\x03R\frestartCount\x88\x01\x01\x12'\n" +
+	"\fmemory_limit\x18\a \x01(\tB\x04\xe2A\x01\x03R\vmemoryLimit\x12E\n" +
+	"\robserved_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\fobservedTime\x12\x1e\n" +
+	"\amessage\x18\t \x01(\tB\x04\xe2A\x01\x03R\amessageB\x0e\n" +
+	"\f_target_portB\x16\n" +
+	"\x14_previous_ready_portB\f\n" +
+	"\n" +
+	"_exit_codeB\x10\n" +
+	"\x0e_restart_count\"\xe9\x01\n" +
+	"\x10DeploymentStatus\x12B\n" +
+	"\brevision\x18\x01 \x01(\tB&\xe2A\x01\x03\xfaA\x1f\n" +
+	"\x1dcloudrun.plateau.dev/RevisionR\brevision\x12@\n" +
+	"\x05phase\x18\x02 \x01(\x0e2$.plateau.cloudrun.v1.DeploymentPhaseB\x04\xe2A\x01\x03R\x05phase\x12O\n" +
+	"\n" +
+	"diagnostic\x18\x03 \x01(\v2).plateau.cloudrun.v1.DeploymentDiagnosticB\x04\xe2A\x01\x03R\n" +
+	"diagnostic\"\xf0\v\n" +
 	"\aService\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x16\n" +
 	"\x03uid\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x03uid\x123\n" +
@@ -1893,7 +2358,10 @@ const file_plateau_cloudrun_v1_service_proto_rawDesc = "" +
 	"createTime\x12A\n" +
 	"\vupdate_time\x18\x13 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\n" +
 	"updateTime\x12\x12\n" +
-	"\x04etag\x18\x14 \x01(\tR\x04etag:p\xeaAm\n" +
+	"\x04etag\x18\x14 \x01(\tR\x04etag\x12L\n" +
+	"\rserving_state\x18\x15 \x01(\x0e2!.plateau.cloudrun.v1.ServingStateB\x04\xe2A\x01\x03R\fservingState\x12X\n" +
+	"\x11latest_deployment\x18\x16 \x01(\v2%.plateau.cloudrun.v1.DeploymentStatusB\x04\xe2A\x01\x03R\x10latestDeployment\x12Z\n" +
+	"\x10route_diagnostic\x18\x17 \x01(\v2).plateau.cloudrun.v1.DeploymentDiagnosticB\x04\xe2A\x01\x03R\x0frouteDiagnostic:p\xeaAm\n" +
 	"\x1ccloudrun.plateau.dev/Service\x12:projects/{project}/locations/{location}/services/{service}*\bservices2\aserviceB\x0f\n" +
 	"\r_display_nameB\x0e\n" +
 	"\f_descriptionB\n" +
@@ -1986,7 +2454,7 @@ const file_plateau_cloudrun_v1_service_proto_rawDesc = "" +
 	"\x06status\x18\x02 \x01(\x0e2$.plateau.cloudrun.v1.ConditionStatusB\x04\xe2A\x01\x03R\x06status\x12\x1c\n" +
 	"\x06reason\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\x06reason\x12\x1e\n" +
 	"\amessage\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\amessage\x12R\n" +
-	"\x14last_transition_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\x12lastTransitionTime\"\xf0\x02\n" +
+	"\x14last_transition_time\x18\x05 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\x12lastTransitionTime\"\xea\x04\n" +
 	"\fServiceEvent\x12\x16\n" +
 	"\x03uid\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\x03uid\x12)\n" +
 	"\rinvolved_kind\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\finvolvedKind\x12)\n" +
@@ -1997,7 +2465,15 @@ const file_plateau_cloudrun_v1_service_proto_rawDesc = "" +
 	"\x05count\x18\a \x01(\x05B\x04\xe2A\x01\x03R\x05count\x12?\n" +
 	"\n" +
 	"first_time\x18\b \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\tfirstTime\x12=\n" +
-	"\tlast_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\blastTime\"\xcd\x01\n" +
+	"\tlast_time\x18\t \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\blastTime\x12B\n" +
+	"\brevision\x18\n" +
+	" \x01(\tB&\xe2A\x01\x03\xfaA\x1f\n" +
+	"\x1dcloudrun.plateau.dev/RevisionR\brevision\x126\n" +
+	"\x14revision_not_created\x18\v \x01(\bB\x04\xe2A\x01\x03R\x12revisionNotCreated\x12+\n" +
+	"\x0einternal_probe\x18\f \x01(\bB\x04\xe2A\x01\x03R\rinternalProbe\x12O\n" +
+	"\n" +
+	"diagnostic\x18\r \x01(\v2).plateau.cloudrun.v1.DeploymentDiagnosticB\x04\xe2A\x01\x03R\n" +
+	"diagnostic\"\xcd\x01\n" +
 	"\x14CreateServiceRequest\x12E\n" +
 	"\x06parent\x18\x01 \x01(\tB-\xe2A\x01\x02\xfaA\x1f\n" +
 	"\x1dlocation.plateau.dev/Location\xbaH\x04r\x02\x10\x01R\x06parent\x12B\n" +
@@ -2033,12 +2509,17 @@ const file_plateau_cloudrun_v1_service_proto_rawDesc = "" +
 	"\x04name\x18\x01 \x01(\tB,\xe2A\x01\x02\xfaA\x1e\n" +
 	"\x1ccloudrun.plateau.dev/Service\xbaH\x04r\x02\x10\x01R\x04name\x12\x18\n" +
 	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\x12)\n" +
-	"\rallow_missing\x18\x03 \x01(\bB\x04\xe2A\x01\x01R\fallowMissing\"`\n" +
+	"\rallow_missing\x18\x03 \x01(\bB\x04\xe2A\x01\x01R\fallowMissing\"\xd0\x01\n" +
 	"\x18ListServiceEventsRequest\x12D\n" +
 	"\x06parent\x18\x01 \x01(\tB,\xe2A\x01\x02\xfaA\x1e\n" +
-	"\x1ccloudrun.plateau.dev/Service\xbaH\x04r\x02\x10\x01R\x06parent\"V\n" +
+	"\x1ccloudrun.plateau.dev/Service\xbaH\x04r\x02\x10\x01R\x06parent\x12+\n" +
+	"\tpage_size\x18\x02 \x01(\x05B\x0e\xe2A\x01\x01\xbaH\a\x1a\x05\x18\xe8\a(\x00R\bpageSize\x12#\n" +
+	"\n" +
+	"page_token\x18\x03 \x01(\tB\x04\xe2A\x01\x01R\tpageToken\x12\x1c\n" +
+	"\x06filter\x18\x04 \x01(\tB\x04\xe2A\x01\x01R\x06filter\"~\n" +
 	"\x19ListServiceEventsResponse\x129\n" +
-	"\x06events\x18\x01 \x03(\v2!.plateau.cloudrun.v1.ServiceEventR\x06events*\xf0\x03\n" +
+	"\x06events\x18\x01 \x03(\v2!.plateau.cloudrun.v1.ServiceEventR\x06events\x12&\n" +
+	"\x0fnext_page_token\x18\x02 \x01(\tR\rnextPageToken*\xa1\x04\n" +
 	"\x12ServiceErrorReason\x12$\n" +
 	" SERVICE_ERROR_REASON_UNSPECIFIED\x10\x00\x12)\n" +
 	"\x1eSERVICE_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x122\n" +
@@ -2049,7 +2530,9 @@ const file_plateau_cloudrun_v1_service_proto_rawDesc = "" +
 	"\x1dSERVICE_ERROR_REASON_CONFLICT\x10\x06\x1a\x05\xa8\xd4\x18\x99\x03\x12,\n" +
 	"!SERVICE_ERROR_REASON_INVALID_SPEC\x10\a\x1a\x05\xa8\xd4\x18\x90\x03\x12.\n" +
 	"#SERVICE_ERROR_REASON_QUOTA_EXCEEDED\x10\b\x1a\x05\xa8\xd4\x18\xad\x03\x123\n" +
-	"(SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE\x10\t\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x03*m\n" +
+	"(SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE\x10\t\x1a\x05\xa8\xd4\x18\xf7\x03\x12/\n" +
+	"$SERVICE_ERROR_REASON_LOG_UNAVAILABLE\x10\n" +
+	"\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x03*m\n" +
 	"\x0eIngressTraffic\x12\x1f\n" +
 	"\x1bINGRESS_TRAFFIC_UNSPECIFIED\x10\x00\x12\x17\n" +
 	"\x13INGRESS_TRAFFIC_ALL\x10\x01\x12!\n" +
@@ -2062,7 +2545,29 @@ const file_plateau_cloudrun_v1_service_proto_rawDesc = "" +
 	"\x1cCONDITION_STATUS_UNSPECIFIED\x10\x00\x12\x19\n" +
 	"\x15CONDITION_STATUS_TRUE\x10\x01\x12\x1a\n" +
 	"\x16CONDITION_STATUS_FALSE\x10\x02\x12\x1c\n" +
-	"\x18CONDITION_STATUS_UNKNOWN\x10\x032\xea\r\n" +
+	"\x18CONDITION_STATUS_UNKNOWN\x10\x03*\x82\x01\n" +
+	"\fServingState\x12\x1d\n" +
+	"\x19SERVING_STATE_UNSPECIFIED\x10\x00\x12\x19\n" +
+	"\x15SERVING_STATE_SERVING\x10\x01\x12\x1d\n" +
+	"\x19SERVING_STATE_UNAVAILABLE\x10\x02\x12\x19\n" +
+	"\x15SERVING_STATE_UNKNOWN\x10\x03*\xdc\x01\n" +
+	"\x0fDeploymentPhase\x12 \n" +
+	"\x1cDEPLOYMENT_PHASE_UNSPECIFIED\x10\x00\x12\x1d\n" +
+	"\x19DEPLOYMENT_PHASE_STARTING\x10\x01\x12*\n" +
+	"&DEPLOYMENT_PHASE_WAITING_FOR_READINESS\x10\x02\x12\x1a\n" +
+	"\x16DEPLOYMENT_PHASE_READY\x10\x03\x12#\n" +
+	"\x1fDEPLOYMENT_PHASE_SCALED_TO_ZERO\x10\x04\x12\x1b\n" +
+	"\x17DEPLOYMENT_PHASE_FAILED\x10\x05*\xfb\x02\n" +
+	"\x10DiagnosticReason\x12!\n" +
+	"\x1dDIAGNOSTIC_REASON_UNSPECIFIED\x10\x00\x12(\n" +
+	"$DIAGNOSTIC_REASON_CONNECTION_REFUSED\x10\x01\x12)\n" +
+	"%DIAGNOSTIC_REASON_HEALTH_CHECK_FAILED\x10\x02\x12'\n" +
+	"#DIAGNOSTIC_REASON_IMAGE_PULL_FAILED\x10\x03\x12)\n" +
+	"%DIAGNOSTIC_REASON_CONFIGURATION_ERROR\x10\x04\x12&\n" +
+	"\"DIAGNOSTIC_REASON_CONTAINER_EXITED\x10\x05\x12#\n" +
+	"\x1fDIAGNOSTIC_REASON_OUT_OF_MEMORY\x10\x06\x12'\n" +
+	"#DIAGNOSTIC_REASON_SCHEDULING_FAILED\x10\a\x12%\n" +
+	"!DIAGNOSTIC_REASON_ROUTE_NOT_READY\x10\b2\xea\r\n" +
 	"\x0eServiceService\x12\x9d\x02\n" +
 	"\rCreateService\x12).plateau.cloudrun.v1.CreateServiceRequest\x1a\x1c.plateau.cloudrun.v1.Service\"\xc2\x01\xdaA\x19parent,service,service_id\xc2\xc1\x18\\\b\x02\x12\x13can_manage_cloudrun\x1a\aproject2:\n" +
 	"\x06parent\x12'projects/{project}/locations/{location}\x1a\aproject\x82\xd3\xe4\x93\x02@:\aservice\"5/v1/cloudrun/{parent=projects/*/locations/*}/services\x12\x8e\x02\n" +
@@ -2090,79 +2595,92 @@ func file_plateau_cloudrun_v1_service_proto_rawDescGZIP() []byte {
 	return file_plateau_cloudrun_v1_service_proto_rawDescData
 }
 
-var file_plateau_cloudrun_v1_service_proto_enumTypes = make([]protoimpl.EnumInfo, 4)
-var file_plateau_cloudrun_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 20)
+var file_plateau_cloudrun_v1_service_proto_enumTypes = make([]protoimpl.EnumInfo, 7)
+var file_plateau_cloudrun_v1_service_proto_msgTypes = make([]protoimpl.MessageInfo, 22)
 var file_plateau_cloudrun_v1_service_proto_goTypes = []any{
 	(ServiceErrorReason)(0),           // 0: plateau.cloudrun.v1.ServiceErrorReason
 	(IngressTraffic)(0),               // 1: plateau.cloudrun.v1.IngressTraffic
 	(ContainerPortProtocol)(0),        // 2: plateau.cloudrun.v1.ContainerPortProtocol
 	(ConditionStatus)(0),              // 3: plateau.cloudrun.v1.ConditionStatus
-	(*Service)(nil),                   // 4: plateau.cloudrun.v1.Service
-	(*RegistryAuth)(nil),              // 5: plateau.cloudrun.v1.RegistryAuth
-	(*RevisionTemplate)(nil),          // 6: plateau.cloudrun.v1.RevisionTemplate
-	(*Container)(nil),                 // 7: plateau.cloudrun.v1.Container
-	(*EnvVar)(nil),                    // 8: plateau.cloudrun.v1.EnvVar
-	(*Probe)(nil),                     // 9: plateau.cloudrun.v1.Probe
-	(*HTTPGetAction)(nil),             // 10: plateau.cloudrun.v1.HTTPGetAction
-	(*TCPSocketAction)(nil),           // 11: plateau.cloudrun.v1.TCPSocketAction
-	(*TrafficTarget)(nil),             // 12: plateau.cloudrun.v1.TrafficTarget
-	(*TrafficTargetStatus)(nil),       // 13: plateau.cloudrun.v1.TrafficTargetStatus
-	(*Condition)(nil),                 // 14: plateau.cloudrun.v1.Condition
-	(*ServiceEvent)(nil),              // 15: plateau.cloudrun.v1.ServiceEvent
-	(*CreateServiceRequest)(nil),      // 16: plateau.cloudrun.v1.CreateServiceRequest
-	(*GetServiceRequest)(nil),         // 17: plateau.cloudrun.v1.GetServiceRequest
-	(*ListServicesRequest)(nil),       // 18: plateau.cloudrun.v1.ListServicesRequest
-	(*ListServicesResponse)(nil),      // 19: plateau.cloudrun.v1.ListServicesResponse
-	(*UpdateServiceRequest)(nil),      // 20: plateau.cloudrun.v1.UpdateServiceRequest
-	(*DeleteServiceRequest)(nil),      // 21: plateau.cloudrun.v1.DeleteServiceRequest
-	(*ListServiceEventsRequest)(nil),  // 22: plateau.cloudrun.v1.ListServiceEventsRequest
-	(*ListServiceEventsResponse)(nil), // 23: plateau.cloudrun.v1.ListServiceEventsResponse
-	(*timestamppb.Timestamp)(nil),     // 24: google.protobuf.Timestamp
-	(*fieldmaskpb.FieldMask)(nil),     // 25: google.protobuf.FieldMask
-	(*emptypb.Empty)(nil),             // 26: google.protobuf.Empty
+	(ServingState)(0),                 // 4: plateau.cloudrun.v1.ServingState
+	(DeploymentPhase)(0),              // 5: plateau.cloudrun.v1.DeploymentPhase
+	(DiagnosticReason)(0),             // 6: plateau.cloudrun.v1.DiagnosticReason
+	(*DeploymentDiagnostic)(nil),      // 7: plateau.cloudrun.v1.DeploymentDiagnostic
+	(*DeploymentStatus)(nil),          // 8: plateau.cloudrun.v1.DeploymentStatus
+	(*Service)(nil),                   // 9: plateau.cloudrun.v1.Service
+	(*RegistryAuth)(nil),              // 10: plateau.cloudrun.v1.RegistryAuth
+	(*RevisionTemplate)(nil),          // 11: plateau.cloudrun.v1.RevisionTemplate
+	(*Container)(nil),                 // 12: plateau.cloudrun.v1.Container
+	(*EnvVar)(nil),                    // 13: plateau.cloudrun.v1.EnvVar
+	(*Probe)(nil),                     // 14: plateau.cloudrun.v1.Probe
+	(*HTTPGetAction)(nil),             // 15: plateau.cloudrun.v1.HTTPGetAction
+	(*TCPSocketAction)(nil),           // 16: plateau.cloudrun.v1.TCPSocketAction
+	(*TrafficTarget)(nil),             // 17: plateau.cloudrun.v1.TrafficTarget
+	(*TrafficTargetStatus)(nil),       // 18: plateau.cloudrun.v1.TrafficTargetStatus
+	(*Condition)(nil),                 // 19: plateau.cloudrun.v1.Condition
+	(*ServiceEvent)(nil),              // 20: plateau.cloudrun.v1.ServiceEvent
+	(*CreateServiceRequest)(nil),      // 21: plateau.cloudrun.v1.CreateServiceRequest
+	(*GetServiceRequest)(nil),         // 22: plateau.cloudrun.v1.GetServiceRequest
+	(*ListServicesRequest)(nil),       // 23: plateau.cloudrun.v1.ListServicesRequest
+	(*ListServicesResponse)(nil),      // 24: plateau.cloudrun.v1.ListServicesResponse
+	(*UpdateServiceRequest)(nil),      // 25: plateau.cloudrun.v1.UpdateServiceRequest
+	(*DeleteServiceRequest)(nil),      // 26: plateau.cloudrun.v1.DeleteServiceRequest
+	(*ListServiceEventsRequest)(nil),  // 27: plateau.cloudrun.v1.ListServiceEventsRequest
+	(*ListServiceEventsResponse)(nil), // 28: plateau.cloudrun.v1.ListServiceEventsResponse
+	(*timestamppb.Timestamp)(nil),     // 29: google.protobuf.Timestamp
+	(*fieldmaskpb.FieldMask)(nil),     // 30: google.protobuf.FieldMask
+	(*emptypb.Empty)(nil),             // 31: google.protobuf.Empty
 }
 var file_plateau_cloudrun_v1_service_proto_depIdxs = []int32{
-	1,  // 0: plateau.cloudrun.v1.Service.ingress:type_name -> plateau.cloudrun.v1.IngressTraffic
-	5,  // 1: plateau.cloudrun.v1.Service.registry_auth:type_name -> plateau.cloudrun.v1.RegistryAuth
-	6,  // 2: plateau.cloudrun.v1.Service.template:type_name -> plateau.cloudrun.v1.RevisionTemplate
-	12, // 3: plateau.cloudrun.v1.Service.traffic:type_name -> plateau.cloudrun.v1.TrafficTarget
-	14, // 4: plateau.cloudrun.v1.Service.conditions:type_name -> plateau.cloudrun.v1.Condition
-	13, // 5: plateau.cloudrun.v1.Service.traffic_statuses:type_name -> plateau.cloudrun.v1.TrafficTargetStatus
-	24, // 6: plateau.cloudrun.v1.Service.create_time:type_name -> google.protobuf.Timestamp
-	24, // 7: plateau.cloudrun.v1.Service.update_time:type_name -> google.protobuf.Timestamp
-	7,  // 8: plateau.cloudrun.v1.RevisionTemplate.container:type_name -> plateau.cloudrun.v1.Container
-	8,  // 9: plateau.cloudrun.v1.Container.env:type_name -> plateau.cloudrun.v1.EnvVar
-	2,  // 10: plateau.cloudrun.v1.Container.protocol:type_name -> plateau.cloudrun.v1.ContainerPortProtocol
-	9,  // 11: plateau.cloudrun.v1.Container.startup_probe:type_name -> plateau.cloudrun.v1.Probe
-	9,  // 12: plateau.cloudrun.v1.Container.liveness_probe:type_name -> plateau.cloudrun.v1.Probe
-	10, // 13: plateau.cloudrun.v1.Probe.http_get:type_name -> plateau.cloudrun.v1.HTTPGetAction
-	11, // 14: plateau.cloudrun.v1.Probe.tcp_socket:type_name -> plateau.cloudrun.v1.TCPSocketAction
-	3,  // 15: plateau.cloudrun.v1.Condition.status:type_name -> plateau.cloudrun.v1.ConditionStatus
-	24, // 16: plateau.cloudrun.v1.Condition.last_transition_time:type_name -> google.protobuf.Timestamp
-	24, // 17: plateau.cloudrun.v1.ServiceEvent.first_time:type_name -> google.protobuf.Timestamp
-	24, // 18: plateau.cloudrun.v1.ServiceEvent.last_time:type_name -> google.protobuf.Timestamp
-	4,  // 19: plateau.cloudrun.v1.CreateServiceRequest.service:type_name -> plateau.cloudrun.v1.Service
-	4,  // 20: plateau.cloudrun.v1.ListServicesResponse.services:type_name -> plateau.cloudrun.v1.Service
-	4,  // 21: plateau.cloudrun.v1.UpdateServiceRequest.service:type_name -> plateau.cloudrun.v1.Service
-	25, // 22: plateau.cloudrun.v1.UpdateServiceRequest.update_mask:type_name -> google.protobuf.FieldMask
-	15, // 23: plateau.cloudrun.v1.ListServiceEventsResponse.events:type_name -> plateau.cloudrun.v1.ServiceEvent
-	16, // 24: plateau.cloudrun.v1.ServiceService.CreateService:input_type -> plateau.cloudrun.v1.CreateServiceRequest
-	17, // 25: plateau.cloudrun.v1.ServiceService.GetService:input_type -> plateau.cloudrun.v1.GetServiceRequest
-	18, // 26: plateau.cloudrun.v1.ServiceService.ListServices:input_type -> plateau.cloudrun.v1.ListServicesRequest
-	20, // 27: plateau.cloudrun.v1.ServiceService.UpdateService:input_type -> plateau.cloudrun.v1.UpdateServiceRequest
-	21, // 28: plateau.cloudrun.v1.ServiceService.DeleteService:input_type -> plateau.cloudrun.v1.DeleteServiceRequest
-	22, // 29: plateau.cloudrun.v1.ServiceService.ListServiceEvents:input_type -> plateau.cloudrun.v1.ListServiceEventsRequest
-	4,  // 30: plateau.cloudrun.v1.ServiceService.CreateService:output_type -> plateau.cloudrun.v1.Service
-	4,  // 31: plateau.cloudrun.v1.ServiceService.GetService:output_type -> plateau.cloudrun.v1.Service
-	19, // 32: plateau.cloudrun.v1.ServiceService.ListServices:output_type -> plateau.cloudrun.v1.ListServicesResponse
-	4,  // 33: plateau.cloudrun.v1.ServiceService.UpdateService:output_type -> plateau.cloudrun.v1.Service
-	26, // 34: plateau.cloudrun.v1.ServiceService.DeleteService:output_type -> google.protobuf.Empty
-	23, // 35: plateau.cloudrun.v1.ServiceService.ListServiceEvents:output_type -> plateau.cloudrun.v1.ListServiceEventsResponse
-	30, // [30:36] is the sub-list for method output_type
-	24, // [24:30] is the sub-list for method input_type
-	24, // [24:24] is the sub-list for extension type_name
-	24, // [24:24] is the sub-list for extension extendee
-	0,  // [0:24] is the sub-list for field type_name
+	6,  // 0: plateau.cloudrun.v1.DeploymentDiagnostic.reason:type_name -> plateau.cloudrun.v1.DiagnosticReason
+	29, // 1: plateau.cloudrun.v1.DeploymentDiagnostic.observed_time:type_name -> google.protobuf.Timestamp
+	5,  // 2: plateau.cloudrun.v1.DeploymentStatus.phase:type_name -> plateau.cloudrun.v1.DeploymentPhase
+	7,  // 3: plateau.cloudrun.v1.DeploymentStatus.diagnostic:type_name -> plateau.cloudrun.v1.DeploymentDiagnostic
+	1,  // 4: plateau.cloudrun.v1.Service.ingress:type_name -> plateau.cloudrun.v1.IngressTraffic
+	10, // 5: plateau.cloudrun.v1.Service.registry_auth:type_name -> plateau.cloudrun.v1.RegistryAuth
+	11, // 6: plateau.cloudrun.v1.Service.template:type_name -> plateau.cloudrun.v1.RevisionTemplate
+	17, // 7: plateau.cloudrun.v1.Service.traffic:type_name -> plateau.cloudrun.v1.TrafficTarget
+	19, // 8: plateau.cloudrun.v1.Service.conditions:type_name -> plateau.cloudrun.v1.Condition
+	18, // 9: plateau.cloudrun.v1.Service.traffic_statuses:type_name -> plateau.cloudrun.v1.TrafficTargetStatus
+	29, // 10: plateau.cloudrun.v1.Service.create_time:type_name -> google.protobuf.Timestamp
+	29, // 11: plateau.cloudrun.v1.Service.update_time:type_name -> google.protobuf.Timestamp
+	4,  // 12: plateau.cloudrun.v1.Service.serving_state:type_name -> plateau.cloudrun.v1.ServingState
+	8,  // 13: plateau.cloudrun.v1.Service.latest_deployment:type_name -> plateau.cloudrun.v1.DeploymentStatus
+	7,  // 14: plateau.cloudrun.v1.Service.route_diagnostic:type_name -> plateau.cloudrun.v1.DeploymentDiagnostic
+	12, // 15: plateau.cloudrun.v1.RevisionTemplate.container:type_name -> plateau.cloudrun.v1.Container
+	13, // 16: plateau.cloudrun.v1.Container.env:type_name -> plateau.cloudrun.v1.EnvVar
+	2,  // 17: plateau.cloudrun.v1.Container.protocol:type_name -> plateau.cloudrun.v1.ContainerPortProtocol
+	14, // 18: plateau.cloudrun.v1.Container.startup_probe:type_name -> plateau.cloudrun.v1.Probe
+	14, // 19: plateau.cloudrun.v1.Container.liveness_probe:type_name -> plateau.cloudrun.v1.Probe
+	15, // 20: plateau.cloudrun.v1.Probe.http_get:type_name -> plateau.cloudrun.v1.HTTPGetAction
+	16, // 21: plateau.cloudrun.v1.Probe.tcp_socket:type_name -> plateau.cloudrun.v1.TCPSocketAction
+	3,  // 22: plateau.cloudrun.v1.Condition.status:type_name -> plateau.cloudrun.v1.ConditionStatus
+	29, // 23: plateau.cloudrun.v1.Condition.last_transition_time:type_name -> google.protobuf.Timestamp
+	29, // 24: plateau.cloudrun.v1.ServiceEvent.first_time:type_name -> google.protobuf.Timestamp
+	29, // 25: plateau.cloudrun.v1.ServiceEvent.last_time:type_name -> google.protobuf.Timestamp
+	7,  // 26: plateau.cloudrun.v1.ServiceEvent.diagnostic:type_name -> plateau.cloudrun.v1.DeploymentDiagnostic
+	9,  // 27: plateau.cloudrun.v1.CreateServiceRequest.service:type_name -> plateau.cloudrun.v1.Service
+	9,  // 28: plateau.cloudrun.v1.ListServicesResponse.services:type_name -> plateau.cloudrun.v1.Service
+	9,  // 29: plateau.cloudrun.v1.UpdateServiceRequest.service:type_name -> plateau.cloudrun.v1.Service
+	30, // 30: plateau.cloudrun.v1.UpdateServiceRequest.update_mask:type_name -> google.protobuf.FieldMask
+	20, // 31: plateau.cloudrun.v1.ListServiceEventsResponse.events:type_name -> plateau.cloudrun.v1.ServiceEvent
+	21, // 32: plateau.cloudrun.v1.ServiceService.CreateService:input_type -> plateau.cloudrun.v1.CreateServiceRequest
+	22, // 33: plateau.cloudrun.v1.ServiceService.GetService:input_type -> plateau.cloudrun.v1.GetServiceRequest
+	23, // 34: plateau.cloudrun.v1.ServiceService.ListServices:input_type -> plateau.cloudrun.v1.ListServicesRequest
+	25, // 35: plateau.cloudrun.v1.ServiceService.UpdateService:input_type -> plateau.cloudrun.v1.UpdateServiceRequest
+	26, // 36: plateau.cloudrun.v1.ServiceService.DeleteService:input_type -> plateau.cloudrun.v1.DeleteServiceRequest
+	27, // 37: plateau.cloudrun.v1.ServiceService.ListServiceEvents:input_type -> plateau.cloudrun.v1.ListServiceEventsRequest
+	9,  // 38: plateau.cloudrun.v1.ServiceService.CreateService:output_type -> plateau.cloudrun.v1.Service
+	9,  // 39: plateau.cloudrun.v1.ServiceService.GetService:output_type -> plateau.cloudrun.v1.Service
+	24, // 40: plateau.cloudrun.v1.ServiceService.ListServices:output_type -> plateau.cloudrun.v1.ListServicesResponse
+	9,  // 41: plateau.cloudrun.v1.ServiceService.UpdateService:output_type -> plateau.cloudrun.v1.Service
+	31, // 42: plateau.cloudrun.v1.ServiceService.DeleteService:output_type -> google.protobuf.Empty
+	28, // 43: plateau.cloudrun.v1.ServiceService.ListServiceEvents:output_type -> plateau.cloudrun.v1.ListServiceEventsResponse
+	38, // [38:44] is the sub-list for method output_type
+	32, // [32:38] is the sub-list for method input_type
+	32, // [32:32] is the sub-list for extension type_name
+	32, // [32:32] is the sub-list for extension extendee
+	0,  // [0:32] is the sub-list for field type_name
 }
 
 func init() { file_plateau_cloudrun_v1_service_proto_init() }
@@ -2171,32 +2689,33 @@ func file_plateau_cloudrun_v1_service_proto_init() {
 		return
 	}
 	file_plateau_cloudrun_v1_service_proto_msgTypes[0].OneofWrappers = []any{}
-	file_plateau_cloudrun_v1_service_proto_msgTypes[1].OneofWrappers = []any{}
 	file_plateau_cloudrun_v1_service_proto_msgTypes[2].OneofWrappers = []any{}
 	file_plateau_cloudrun_v1_service_proto_msgTypes[3].OneofWrappers = []any{}
-	file_plateau_cloudrun_v1_service_proto_msgTypes[4].OneofWrappers = []any{
+	file_plateau_cloudrun_v1_service_proto_msgTypes[4].OneofWrappers = []any{}
+	file_plateau_cloudrun_v1_service_proto_msgTypes[5].OneofWrappers = []any{}
+	file_plateau_cloudrun_v1_service_proto_msgTypes[6].OneofWrappers = []any{
 		(*EnvVar_Value)(nil),
 		(*EnvVar_SecretValue)(nil),
 		(*EnvVar_RetainSecret)(nil),
 	}
-	file_plateau_cloudrun_v1_service_proto_msgTypes[5].OneofWrappers = []any{
+	file_plateau_cloudrun_v1_service_proto_msgTypes[7].OneofWrappers = []any{
 		(*Probe_HttpGet)(nil),
 		(*Probe_TcpSocket)(nil),
 	}
-	file_plateau_cloudrun_v1_service_proto_msgTypes[6].OneofWrappers = []any{}
-	file_plateau_cloudrun_v1_service_proto_msgTypes[7].OneofWrappers = []any{}
-	file_plateau_cloudrun_v1_service_proto_msgTypes[8].OneofWrappers = []any{
+	file_plateau_cloudrun_v1_service_proto_msgTypes[8].OneofWrappers = []any{}
+	file_plateau_cloudrun_v1_service_proto_msgTypes[9].OneofWrappers = []any{}
+	file_plateau_cloudrun_v1_service_proto_msgTypes[10].OneofWrappers = []any{
 		(*TrafficTarget_LatestRevision)(nil),
 		(*TrafficTarget_Revision)(nil),
 	}
-	file_plateau_cloudrun_v1_service_proto_msgTypes[15].OneofWrappers = []any{}
+	file_plateau_cloudrun_v1_service_proto_msgTypes[17].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_cloudrun_v1_service_proto_rawDesc), len(file_plateau_cloudrun_v1_service_proto_rawDesc)),
-			NumEnums:      4,
-			NumMessages:   20,
+			NumEnums:      7,
+			NumMessages:   22,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

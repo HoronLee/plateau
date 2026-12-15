@@ -3,6 +3,7 @@ package server_test
 import (
 	"bufio"
 	"bytes"
+	"cmp"
 	"context"
 	"crypto/rand"
 	"crypto/rsa"
@@ -38,6 +39,7 @@ import (
 	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	securityjwt "github.com/Servora-Kit/servora/security/jwt"
+	khttp "github.com/go-kratos/kratos/v3/transport/http"
 	jwtlib "github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	_ "github.com/mattn/go-sqlite3"
@@ -50,6 +52,7 @@ import (
 	"google.golang.org/grpc/metadata"
 	"google.golang.org/grpc/status"
 	"google.golang.org/protobuf/encoding/protojson"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
@@ -138,10 +141,9 @@ func (f *fakeCloudRunFGAServer) evalProject(user, rel, obj string) bool {
 }
 
 type minimalK8sBackend struct {
-	mu               sync.Mutex
-	srv              *httptest.Server
-	services         map[string]*servingv1.Service
-	activeLogStreams atomic.Int32
+	mu       sync.Mutex
+	srv      *httptest.Server
+	services map[string]*servingv1.Service
 }
 
 func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
@@ -151,23 +153,6 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 	}
 	b.srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		p := r.URL.Path
-		if strings.HasSuffix(p, "/log") {
-			b.activeLogStreams.Add(1)
-			defer b.activeLogStreams.Add(-1)
-
-			w.Header().Set("Content-Type", "text/plain")
-			w.WriteHeader(http.StatusOK)
-			_, _ = fmt.Fprintln(w, "2026-12-10T09:00:00.123456789Z server listening on :8080")
-			_, _ = fmt.Fprintln(w, "2026-12-10T09:00:01.000000000Z request ok")
-			if flusher, ok := w.(http.Flusher); ok {
-				flusher.Flush()
-			}
-			if r.URL.Query().Get("follow") == "true" {
-				<-r.Context().Done()
-			}
-			return
-		}
-
 		w.Header().Set("Content-Type", "application/json")
 		b.mu.Lock()
 		defer b.mu.Unlock()
@@ -181,6 +166,7 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 			_ = json.NewEncoder(w).Encode(&corev1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: nsName,
+					UID:  "local-uid",
 					Labels: map[string]string{
 						k8s.LabelWorkloadNamespace: "true",
 						k8s.LabelManagedBy:         k8s.ManagedByPlateau,
@@ -190,6 +176,9 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 					},
 				},
 			})
+
+		case strings.HasSuffix(p, "/pods"):
+			_ = json.NewEncoder(w).Encode(&corev1.PodList{})
 
 		case strings.Contains(p, "/secrets"):
 			if r.Method != http.MethodPost && r.Method != http.MethodPut {
@@ -254,34 +243,36 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 			w.WriteHeader(http.StatusNotFound)
 			_ = json.NewEncoder(w).Encode(&metav1.Status{Status: metav1.StatusFailure, Code: 404, Reason: metav1.StatusReasonNotFound})
 
+		case strings.HasSuffix(p, "/revisions"):
+			items := make([]servingv1.Revision, 0, len(b.services))
+			for svcID, svc := range b.services {
+				revID := svcID + "-00001"
+				items = append(items, servingv1.Revision{
+					ObjectMeta: metav1.ObjectMeta{
+						Name:      revID,
+						Namespace: svc.Namespace,
+						UID:       types.UID("uid-" + revID),
+						Labels:    map[string]string{serving.ServiceLabelKey: svcID, serving.ServiceUIDLabelKey: string(svc.UID)},
+					},
+				})
+			}
+			_ = json.NewEncoder(w).Encode(&servingv1.RevisionList{Items: items})
+
 		case strings.Contains(p, "/revisions/"):
 			revID := p[strings.LastIndex(p, "/")+1:]
 			svcID := strings.TrimSuffix(revID, "-00001")
-			if _, ok := b.services[svcID]; !ok {
+			svc, ok := b.services[svcID]
+			if !ok {
 				w.WriteHeader(http.StatusNotFound)
 				_ = json.NewEncoder(w).Encode(&metav1.Status{Status: metav1.StatusFailure, Code: 404, Reason: metav1.StatusReasonNotFound})
 				return
 			}
 			_ = json.NewEncoder(w).Encode(&servingv1.Revision{
 				ObjectMeta: metav1.ObjectMeta{
-					Name:   revID,
-					UID:    types.UID("uid-" + revID),
-					Labels: map[string]string{serving.ServiceLabelKey: svcID},
-				},
-			})
-
-		case strings.HasSuffix(p, "/pods"):
-			_ = json.NewEncoder(w).Encode(&corev1.PodList{
-				Items: []corev1.Pod{
-					{
-						ObjectMeta: metav1.ObjectMeta{
-							Name: "hello-00001-pod-a",
-							Labels: map[string]string{
-								serving.ServiceLabelKey:  "hello",
-								serving.RevisionLabelKey: "hello-00001",
-							},
-						},
-					},
+					Name:      revID,
+					Namespace: svc.Namespace,
+					UID:       types.UID("uid-" + revID),
+					Labels:    map[string]string{serving.ServiceLabelKey: svcID, serving.ServiceUIDLabelKey: string(svc.UID)},
 				},
 			})
 
@@ -295,10 +286,61 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 
 type cloudRunHarness struct {
 	httpBase string
+	httpSrv  *khttp.Server
 	revGRPC  cloudrunv1.RevisionServiceClient
 	svcGRPC  cloudrunv1.ServiceServiceClient
 	signer   *securityjwt.Signer
-	k8s      *minimalK8sBackend
+}
+
+type transportRevisionRepo struct {
+	biz.RevisionRepo
+	active atomic.Int32
+}
+
+func (r *transportRevisionRepo) ListRevisionLogs(_ context.Context, _ cloudrunv1.RevisionName, _ string, query biz.LogListQuery) (biz.LogPage, error) {
+	page := biz.LogPage{RetentionStartTime: time.Now().UTC().Add(-7 * 24 * time.Hour)}
+	if !strings.Contains("server listening on :8080", query.Keyword) {
+		return page, nil
+	}
+	page.Entries = []*cloudrunv1.LogEntry{{
+		Uid:       "entry",
+		PodUid:    cmp.Or(query.PodUID, "pod-a"),
+		PodName:   "hello-00001-pod-a",
+		Stream:    cloudrunv1.LogStream_LOG_STREAM_STDOUT,
+		Timestamp: timestamppb.Now(),
+		Message:   "server listening on :8080",
+	}}
+	return page, nil
+}
+
+func (r *transportRevisionRepo) WatchRevisionLogs(
+	ctx context.Context,
+	name cloudrunv1.RevisionName,
+	uid string,
+	query biz.LogWatchQuery,
+	onPoll func() error,
+	send func(*cloudrunv1.LogEntry) error,
+) error {
+	r.active.Add(1)
+	defer r.active.Add(-1)
+	if onPoll != nil {
+		if err := onPoll(); err != nil {
+			return err
+		}
+	}
+	page, err := r.ListRevisionLogs(ctx, name, uid, biz.LogListQuery{Keyword: query.Keyword, PodUID: query.PodUID})
+	if err != nil {
+		return err
+	}
+	for _, entry := range page.Entries {
+		if err := send(entry); err != nil {
+			return err
+		}
+	}
+	if query.Follow {
+		<-ctx.Done()
+	}
+	return ctx.Err()
 }
 
 func (h *cloudRunHarness) issueToken(t *testing.T, actorType security.ActorType, subject, clientID string) string {
@@ -321,7 +363,7 @@ func (h *cloudRunHarness) issueToken(t *testing.T, actorType security.ActorType,
 	return tok
 }
 
-func newCloudRunHarness(t *testing.T) *cloudRunHarness {
+func newCloudRunHarness(t *testing.T, logs *transportRevisionRepo) *cloudRunHarness {
 	t.Helper()
 	ctx := t.Context()
 
@@ -414,22 +456,23 @@ users:
 
 	locHandler, err := data.NewLocationHandler(pool, nil)
 	require.NoError(t, err)
-	d, err := data.NewData(entClient, pool, nil, logger)
+	d, err := data.NewData(entClient, pool, nil, logger, nil)
 	require.NoError(t, err)
 	svcRepo, err := data.NewServiceRepo(d)
 	require.NoError(t, err)
 	revRepo, err := data.NewRevisionRepo(d)
 	require.NoError(t, err)
+	logs.RevisionRepo = revRepo
 	svcUC, err := biz.NewServiceUsecase(svcRepo, nil)
 	require.NoError(t, err)
-	revUC, err := biz.NewRevisionUsecase(svcRepo, revRepo)
+	revUC, err := biz.NewRevisionUsecase(svcRepo, logs)
 	require.NoError(t, err)
 
 	locSvc, err := service.NewLocationService(locHandler)
 	require.NoError(t, err)
 	svcSvc, err := service.NewServiceService(svcUC)
 	require.NoError(t, err)
-	revSvc, err := service.NewRevisionService(revUC, jwtAuthn, authorizer)
+	revSvc, err := service.NewRevisionService(revUC, authorizer)
 	require.NoError(t, err)
 
 	srvCfg := &serverv1.Server{}
@@ -468,17 +511,18 @@ users:
 
 	return &cloudRunHarness{
 		httpBase: httpEndpoint.String(),
+		httpSrv:  hs,
 		revGRPC:  cloudrunv1.NewRevisionServiceClient(conn),
 		svcGRPC:  cloudrunv1.NewServiceServiceClient(conn),
 		signer:   signer,
-		k8s:      k8sBackend,
 	}
 }
 
 func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
 	t.Parallel()
 
-	h := newCloudRunHarness(t)
+	logs := &transportRevisionRepo{}
+	h := newCloudRunHarness(t, logs)
 	ctx := t.Context()
 
 	editorTok := h.issueToken(t, security.ActorTypeHuman, "alice-editor", "console")
@@ -553,6 +597,27 @@ func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
 	require.NoError(t, err)
 	_ = getRevRes.Body.Close()
 	require.Equal(t, http.StatusOK, getRevRes.StatusCode)
+	for _, tc := range []struct {
+		token string
+		code  int
+	}{{"", 401}, {crossProjTok, 403}, {viewerTok, 200}} {
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, getRevURL+"/logs", nil)
+		require.NoError(t, err)
+		if tc.token != "" {
+			req.Header.Set("Authorization", "Bearer "+tc.token)
+		}
+		response, err := http.DefaultClient.Do(req)
+		require.NoError(t, err)
+		body, err := io.ReadAll(response.Body)
+		_ = response.Body.Close()
+		require.NoError(t, err)
+		require.Equal(t, tc.code, response.StatusCode, string(body))
+		if tc.code == 200 {
+			require.Contains(t, string(body), "server listening on :8080")
+		} else {
+			require.NotContains(t, string(body), "server listening on :8080")
+		}
+	}
 
 	sseURL := h.httpBase + "/v1/cloudrun/projects/proj-alpha/locations/local/services/hello/revisions/hello-00001:watchLogs?follow=false"
 
@@ -586,7 +651,7 @@ func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
 	require.Equal(t, http.StatusOK, okSSERes.StatusCode)
 	require.Contains(t, sseBody.String(), "server listening on :8080")
 
-	// Silent follow=true SSE stream must immediately release upstream K8s pod log connection on client disconnect.
+	// Disconnecting a silent follow stream must immediately cancel the reader.
 	followSSEURL := h.httpBase + "/v1/cloudrun/projects/proj-alpha/locations/local/services/hello/revisions/hello-00001:watchLogs?follow=true"
 	followCtx, cancelFollowSSE := context.WithCancel(ctx)
 	followReq, err := http.NewRequestWithContext(followCtx, http.MethodGet, followSSEURL, nil)
@@ -604,12 +669,12 @@ func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
 		}
 	}
 	require.True(t, gotLiveFrame)
-	require.Equal(t, int32(1), h.k8s.activeLogStreams.Load())
+	require.Equal(t, int32(1), logs.active.Load())
 
 	_ = followRes.Body.Close()
 	cancelFollowSSE()
 	require.Eventually(t, func() bool {
-		return h.k8s.activeLogStreams.Load() == 0
+		return logs.active.Load() == 0
 	}, 2*time.Second, 10*time.Millisecond)
 
 	// 5. gRPC Stream (:20051) WatchRevisionLogs security guard:
@@ -642,10 +707,37 @@ func TestDualTransportAuthAndStreamingGuard(t *testing.T) {
 	require.Equal(t, codes.PermissionDenied, status.Code(err))
 
 	allowedSvcMD := metadata.Pairs("authorization", "Bearer "+allowedSvcTok)
+	_, err = h.revGRPC.ListRevisionLogs(metadata.NewOutgoingContext(ctx, unauthSvcMD), &cloudrunv1.ListRevisionLogsRequest{Parent: revResource})
+	require.Equal(t, codes.PermissionDenied, status.Code(err))
+	page, err := h.revGRPC.ListRevisionLogs(metadata.NewOutgoingContext(ctx, allowedSvcMD), &cloudrunv1.ListRevisionLogsRequest{Parent: revResource})
+	require.NoError(t, err)
+	require.Len(t, page.Entries, 1)
+	require.Equal(t, "pod-a", page.Entries[0].PodUid)
 	streamAllowed, err := h.revGRPC.WatchRevisionLogs(metadata.NewOutgoingContext(ctx, allowedSvcMD), watchReq)
 	require.NoError(t, err)
 	firstEntry, err := streamAllowed.Recv()
 	require.NoError(t, err)
 	require.Equal(t, "hello-00001-pod-a", firstEntry.GetPodName())
 	require.Equal(t, "server listening on :8080", firstEntry.GetMessage())
+
+	// No matching output: the client must receive an SSE handshake and no
+	// synthetic application event before the browser's connection timeout.
+	quietCtx, stopQuiet := context.WithTimeout(ctx, 2*time.Second)
+	defer stopQuiet()
+	quietReq, err := http.NewRequestWithContext(quietCtx, http.MethodGet, followSSEURL+"&keyword=no-match", nil)
+	require.NoError(t, err)
+	quietReq.Header = followReq.Header.Clone()
+	quietRes, err := http.DefaultClient.Do(quietReq)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusOK, quietRes.StatusCode)
+	require.Contains(t, quietRes.Header.Get("Content-Type"), "text/event-stream")
+	firstLine, err := bufio.NewReader(quietRes.Body).ReadString('\n')
+	require.NoError(t, err)
+	require.True(t, strings.HasPrefix(firstLine, ":"), firstLine)
+	require.NoError(t, h.httpSrv.Stop(ctx))
+	_, err = io.Copy(io.Discard, quietRes.Body)
+	require.NoError(t, err)
+	require.NoError(t, quietCtx.Err())
+	_ = quietRes.Body.Close()
+	require.Eventually(t, func() bool { return logs.active.Load() == 0 }, 2*time.Second, 10*time.Millisecond)
 }

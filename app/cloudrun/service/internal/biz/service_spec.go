@@ -341,10 +341,10 @@ func mergeTemplate(
 }
 
 func mergeProbe(base, patch *cloudrunv1.Probe, paths []string, prefix string) *cloudrunv1.Probe {
-	allSelected := hasMaskPath(paths, prefix+"initial_delay_seconds") &&
-		hasMaskPath(paths, prefix+"timeout_seconds") &&
-		hasMaskPath(paths, prefix+"period_seconds") &&
-		hasMaskPath(paths, prefix+"failure_threshold")
+	allSelected := slices.Contains(paths, prefix+"initial_delay_seconds") &&
+		slices.Contains(paths, prefix+"timeout_seconds") &&
+		slices.Contains(paths, prefix+"period_seconds") &&
+		slices.Contains(paths, prefix+"failure_threshold")
 	if allSelected {
 		if patch == nil || patch.GetProbeType() == nil {
 			return nil
@@ -358,16 +358,16 @@ func mergeProbe(base, patch *cloudrunv1.Probe, paths []string, prefix string) *c
 	if patch == nil {
 		return merged
 	}
-	if hasMaskPath(paths, prefix+"initial_delay_seconds") {
+	if slices.Contains(paths, prefix+"initial_delay_seconds") {
 		merged.InitialDelaySeconds = patch.InitialDelaySeconds
 	}
-	if hasMaskPath(paths, prefix+"timeout_seconds") {
+	if slices.Contains(paths, prefix+"timeout_seconds") {
 		merged.TimeoutSeconds = patch.TimeoutSeconds
 	}
-	if hasMaskPath(paths, prefix+"period_seconds") {
+	if slices.Contains(paths, prefix+"period_seconds") {
 		merged.PeriodSeconds = patch.PeriodSeconds
 	}
-	if hasMaskPath(paths, prefix+"failure_threshold") {
+	if slices.Contains(paths, prefix+"failure_threshold") {
 		merged.FailureThreshold = patch.FailureThreshold
 	}
 	if patch.GetProbeType() != nil {
@@ -385,10 +385,6 @@ func hasMaskPrefix(paths []string, prefix string) bool {
 	return slices.ContainsFunc(paths, func(p string) bool {
 		return strings.HasPrefix(p, prefix)
 	})
-}
-
-func hasMaskPath(paths []string, target string) bool {
-	return slices.Contains(paths, target)
 }
 
 func validateMetadataFields(displayName, description *string) error {

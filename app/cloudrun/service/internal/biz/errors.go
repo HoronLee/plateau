@@ -15,6 +15,7 @@ var (
 	ErrInvalidSpec        = errors.New("invalid cloudrun service specification")
 	ErrQuotaExceeded      = errors.New("cloudrun cluster resource quota exceeded")
 	ErrClusterUnavailable = errors.New("regional kubernetes cluster temporarily unavailable")
+	ErrLogUnavailable     = errors.New("application log storage temporarily unavailable")
 )
 
 // InvalidSpecf wraps a descriptive domain specification validation error around ErrInvalidSpec.

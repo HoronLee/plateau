@@ -101,6 +101,20 @@ export const RevisionFields = {
   reconciling: "reconciling",
   conditions: "conditions",
   createTime: "create_time",
+  deployment: "deployment",
+  deploymentRevision: "deployment.revision",
+  deploymentPhase: "deployment.phase",
+  deploymentDiagnostic: "deployment.diagnostic",
+  deploymentDiagnosticReason: "deployment.diagnostic.reason",
+  deploymentDiagnosticFieldPath: "deployment.diagnostic.field_path",
+  deploymentDiagnosticTargetPort: "deployment.diagnostic.target_port",
+  deploymentDiagnosticPreviousReadyPort: "deployment.diagnostic.previous_ready_port",
+  deploymentDiagnosticExitCode: "deployment.diagnostic.exit_code",
+  deploymentDiagnosticRestartCount: "deployment.diagnostic.restart_count",
+  deploymentDiagnosticMemoryLimit: "deployment.diagnostic.memory_limit",
+  deploymentDiagnosticObservedTime: "deployment.diagnostic.observed_time",
+  deploymentDiagnosticMessage: "deployment.diagnostic.message",
+  replicaCountsKnown: "replica_counts_known",
 } as const;
 
 export const RevisionUpdateFields = {

@@ -54,8 +54,10 @@ type Cloudrun struct {
 	DefaultTimeoutSeconds *int32 `protobuf:"varint,13,opt,name=default_timeout_seconds,json=defaultTimeoutSeconds,proto3,oneof" json:"default_timeout_seconds,omitempty"`
 	// 单次请求允许设置的最大超时秒数。
 	MaxTimeoutSeconds *int32 `protobuf:"varint,14,opt,name=max_timeout_seconds,json=maxTimeoutSeconds,proto3,oneof" json:"max_timeout_seconds,omitempty"`
-	unknownFields     protoimpl.UnknownFields
-	sizeCache         protoimpl.SizeCache
+	// 应用容器标准输出与标准错误的滚动保留天数，按日志发生时间计算。
+	LogRetentionDays *int32 `protobuf:"varint,15,opt,name=log_retention_days,json=logRetentionDays,proto3,oneof" json:"log_retention_days,omitempty"`
+	unknownFields    protoimpl.UnknownFields
+	sizeCache        protoimpl.SizeCache
 }
 
 func (x *Cloudrun) Reset() {
@@ -186,12 +188,18 @@ func (x *Cloudrun) GetMaxTimeoutSeconds() int32 {
 	return 0
 }
 
+func (x *Cloudrun) GetLogRetentionDays() int32 {
+	if x != nil && x.LogRetentionDays != nil {
+		return *x.LogRetentionDays
+	}
+	return 0
+}
+
 var File_cloudrun_proto protoreflect.FileDescriptor
 
 const file_cloudrun_proto_rawDesc = "" +
 	"\n" +
-	"\x0ecloudrun.proto\x12\x1eplateau.internal.cloudrun.conf\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"\xb3\n" +
-	"\n" +
+	"\x0ecloudrun.proto\x12\x1eplateau.internal.cloudrun.conf\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"\x8d\v\n" +
 	"\bCloudrun\x12A\n" +
 	"\x11default_cpu_milli\x18\x01 \x01(\x05B\x10\xbaH\x04\x1a\x02(\x01\x8a\xce\x18\x05\n" +
 	"\x03500H\x00R\x0fdefaultCpuMilli\x88\x01\x01\x129\n" +
@@ -224,7 +232,9 @@ const file_cloudrun_proto_rawDesc = "" +
 	"\x17default_timeout_seconds\x18\r \x01(\x05B\x10\xbaH\x04\x1a\x02(\x01\x8a\xce\x18\x05\n" +
 	"\x03300H\fR\x15defaultTimeoutSeconds\x88\x01\x01\x12E\n" +
 	"\x13max_timeout_seconds\x18\x0e \x01(\x05B\x10\xbaH\x04\x1a\x02(\x01\x8a\xce\x18\x05\n" +
-	"\x03600H\rR\x11maxTimeoutSeconds\x88\x01\x01:\x04\x80\xce\x18\x01B\x14\n" +
+	"\x03600H\rR\x11maxTimeoutSeconds\x88\x01\x01\x12A\n" +
+	"\x12log_retention_days\x18\x0f \x01(\x05B\x0e\xbaH\x04\x1a\x02(\x01\x8a\xce\x18\x03\n" +
+	"\x017H\x0eR\x10logRetentionDays\x88\x01\x01:\x04\x80\xce\x18\x01B\x14\n" +
 	"\x12_default_cpu_milliB\x10\n" +
 	"\x0e_min_cpu_milliB\x10\n" +
 	"\x0e_max_cpu_milliB\x11\n" +
@@ -238,7 +248,8 @@ const file_cloudrun_proto_rawDesc = "" +
 	"\x18_default_max_concurrencyB\x18\n" +
 	"\x16_max_concurrency_limitB\x1a\n" +
 	"\x18_default_timeout_secondsB\x16\n" +
-	"\x14_max_timeout_secondsBIZGgithub.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen;confb\x06proto3"
+	"\x14_max_timeout_secondsB\x15\n" +
+	"\x13_log_retention_daysBIZGgithub.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen;confb\x06proto3"
 
 var (
 	file_cloudrun_proto_rawDescOnce sync.Once

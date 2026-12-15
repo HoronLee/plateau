@@ -32,7 +32,8 @@ function makeKratosError(
   reason: string,
   httpStatus: number,
   message = reason,
-  service = "ResourceManager"
+  service = "ResourceManager",
+  method = "Test"
 ): ApiError {
   return new ApiError({
     kind: "http",
@@ -44,7 +45,7 @@ function makeKratosError(
       message,
     },
     service,
-    method: "Test",
+    method,
   })
 }
 
@@ -76,10 +77,26 @@ test("Cloud Run reports quota separately from throttling and never echoes a reje
 
 test("Cloud Run hides unrecognized validation messages without changing other products", () => {
   for (const reason of ["VALIDATION", "CRUD_ERROR_REASON_INVALID_FIELD_VALUE"]) {
-    const error = makeKratosError(reason, 400, "sensitive input", "ServiceService")
-    assert.equal(resolveConsoleError(error, "提交失败").message, "提交失败")
+    for (const service of ["ServiceService", "RevisionService"]) {
+      const error = makeKratosError(reason, 400, "sensitive input", service)
+      assert.equal(resolveConsoleError(error, "提交失败").message, "提交失败")
+    }
   }
+  const logs = makeKratosError("SERVICE_ERROR_REASON_LOG_UNAVAILABLE", 503, "sensitive input", "RevisionService")
+  assert.equal(resolveConsoleError(logs).message, "日志服务暂时不可用，请稍后重试。")
   assert.equal(resolveConsoleError(makeKratosError("VALIDATION", 400, "检查项目名称")).message, "检查项目名称")
+})
+
+test("Cloud Run 读取失败时指向查询条件或版本状态，不要求修改服务配置", () => {
+  const invalid = "SERVICE_ERROR_REASON_INVALID_SPEC"
+  for (const method of ["ListRevisionLogs", "WatchRevisionLogs"]) {
+    const error = makeKratosError(invalid, 400, "sensitive input", "RevisionService", method)
+    assert.match(resolveConsoleError(error).message, /日志.*重新查询/)
+  }
+  const events = makeKratosError(invalid, 400, "sensitive input", "ServiceService", "ListServiceEvents")
+  assert.match(resolveConsoleError(events).message, /事件.*筛选/)
+  const conflict = makeKratosError("SERVICE_ERROR_REASON_CONFLICT", 409, "conflict", "RevisionService", "WatchRevisionLogs")
+  assert.match(resolveConsoleError(conflict).message, /版本.*追踪/)
 })
 
 test("resolveConsoleError maps ResourceManager domain error reasons", () => {

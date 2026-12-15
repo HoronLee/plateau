@@ -5,25 +5,24 @@ import type { Service } from "@plateau/api/plateau/cloudrun/v1"
 import { RevisionName } from "@plateau/api/plateau/cloudrun/v1/revision.crud"
 import { ServiceName } from "@plateau/api/plateau/cloudrun/v1/service.crud"
 
-import { CopyableCode, PageHeader } from "@/components/brand/console-brand-mark"
+import { CopyableCode, PageHeader, StatusIndicator } from "@/components/brand/console-brand-mark"
 import { Button } from "@/components/ui/button"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs"
 import { useService, useServiceWriter } from "../api"
-import type { ServiceSearch } from "../service-model"
+import { isDeploying, serviceStatus, type ServiceSearch } from "../service-model"
 import { desiredTraffic, trafficByRevision } from "../traffic"
-import RevisionLogTerminal from "./revision-log-terminal"
-import { Revisions } from "./revisions"
+import { DeploymentSummary, LogLink } from "./deployment-summary"
+import { Revisions, RevisionSnapshot } from "./revisions"
 import { RuntimeConfig } from "./runtime-config"
 import { DeleteServiceDialog, EditServiceDialog } from "./service-dialogs"
 import { ServiceEvents } from "./service-events"
-import { Conditions, Endpoint, RequestError, ResourceStatus } from "./status-badges"
+import { Conditions, Endpoint, RequestError } from "./status-badges"
 import { TagEndpoints, TrafficDrawer } from "./traffic-drawer"
 
 const tabs = [
-  ["overview", "概览与配置"],
-  ["revisions", "版本与流量"],
-  ["logs", "实时日志"],
-  ["events", "诊断事件"],
+  ["overview", "概览"],
+  ["revisions", "版本"],
+  ["events", "事件"],
 ] as const
 
 interface ServiceDetailProps {
@@ -37,9 +36,12 @@ export function ServiceDetail({ serviceName, search, onChange }: ServiceDetailPr
   const query = useService(serviceName, true)
   const { writable } = useServiceWriter(projectId)
   const [action, setAction] = useState<{ kind: "delete" | "edit" | "traffic"; service: Service }>()
-  const service = query.data
-  const canWrite = writable && !!service?.etag && !!service.template && !query.isError
-  const viewLogs = (revision?: string) => onChange({ tab: "logs", revision })
+  const service = query.isSuccess ? query.data : undefined
+  const canWrite = writable && !!service?.etag && !!service.template
+  const latest = service?.latestDeployment
+  const latestId = latest?.revision ? RevisionName.parse(latest.revision).revision : undefined
+  const showDeployment = isDeploying(latest?.phase) || latest?.phase === "DEPLOYMENT_PHASE_FAILED" ||
+    latest?.diagnostic || service?.routeDiagnostic
   const close = () => setAction(undefined)
 
   return (
@@ -49,12 +51,13 @@ export function ServiceDetail({ serviceName, search, onChange }: ServiceDetailPr
           {canWrite ? (
             <Button asChild>
               <Link to="/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit" params={{ projectId, locationId, serviceId }}>
-                <Upload />部署新版本
+                <Upload />部署
               </Link>
             </Button>
-          ) : <Button disabled><Upload />部署新版本</Button>}
+          ) : <Button disabled><Upload />部署</Button>}
+          <LogLink />
           <Button variant="outline" disabled={!canWrite} onClick={() => service && setAction({ kind: "edit", service })}>
-            <Pencil />编辑设置
+            <Pencil />设置
           </Button>
           <Button variant="outline" size="icon" disabled={query.isFetching} title="刷新服务" aria-label="刷新服务"
             onClick={() => void query.refetch()}><RefreshCw /></Button>
@@ -68,11 +71,21 @@ export function ServiceDetail({ serviceName, search, onChange }: ServiceDetailPr
         </Link>
         <span className="text-muted-foreground">{locationId}</span>
         <CopyableCode value={serviceId} />
-        {service && <ResourceStatus resource={service} />}
+        {service && <StatusIndicator {...serviceStatus(service)} />}
         {service?.uri && <Endpoint uri={service.uri} internal={service.ingress === "INGRESS_TRAFFIC_INTERNAL_ONLY"} />}
       </div>
       {query.isPending && <p role="status">正在加载服务…</p>}
       {query.isError && <RequestError error={query.error} retry={query.refetch} />}
+      {service && showDeployment && (
+        <DeploymentSummary service={service} writable={canWrite}
+          renderTarget={(name) => <RevisionSnapshot name={name} service={service} writable={canWrite} />}
+          heading={<>最新部署{latest?.revision ? (
+            <RevisionSnapshot name={latest.revision} service={service} writable={canWrite} />
+          ) : latest && <span className="text-muted-foreground">尚未创建版本</span>}</>}>
+          {latestId && <LogLink revisionId={latestId} />}
+          <Button variant="ghost" onClick={() => onChange({ tab: "events", revision: latestId })}>事件</Button>
+        </DeploymentSummary>
+      )}
       {service && (
         <Tabs value={search.tab ?? "overview"} className="min-w-0 gap-5" onValueChange={(value) => {
           const tab = tabs.find(([key]) => key === value)?.[0]
@@ -87,12 +100,12 @@ export function ServiceDetail({ serviceName, search, onChange }: ServiceDetailPr
             <Overview service={service} writable={canWrite} onManage={() => setAction({ kind: "traffic", service })} />
           </TabsContent>
           <TabsContent value="revisions" className="min-w-0">
-            <Revisions service={service} writable={canWrite} onViewLogs={viewLogs} />
+            <Revisions service={service} writable={canWrite} />
           </TabsContent>
-          <TabsContent value="logs" className="min-w-0">
-            <RevisionLogTerminal serviceName={serviceName} revisionId={search.revision} onRevisionChange={viewLogs} />
+          <TabsContent value="events" className="min-w-0">
+            <ServiceEvents service={service} revisionId={search.revision}
+              onRevisionChange={(revision) => onChange({ tab: "events", revision })} />
           </TabsContent>
-          <TabsContent value="events" className="min-w-0"><ServiceEvents serviceName={serviceName} /></TabsContent>
         </Tabs>
       )}
       {action?.kind === "edit" && <EditServiceDialog service={action.service} onClose={close} />}
@@ -110,12 +123,14 @@ function Overview({ service, writable, onManage }: { service: Service; writable:
       <section className="space-y-3 pb-5">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h2 className="text-lg font-semibold">当前流量</h2>
-          <Button variant="outline" disabled={!writable} onClick={onManage}><GitBranch />管理流量</Button>
+          <Button variant="outline" disabled={!writable} onClick={onManage}><GitBranch />流量</Button>
         </div>
-        {!allocations.size && <p className="text-muted-foreground">暂无已生效的流量。</p>}
+        {!allocations.size && <p className="text-muted-foreground">
+          {service.servingState === "SERVING_STATE_UNAVAILABLE" ? "暂无已生效的流量。" : "当前流量待确认。"}
+        </p>}
         {Array.from(allocations, ([name, { percent, tags }]) => (
           <div key={name} className="flex flex-wrap items-center gap-3">
-            <code className="min-w-32 break-all">{RevisionName.tryParse(name)?.revision ?? "待分配版本"}</code>
+            {name ? <RevisionSnapshot name={name} service={service} writable={writable} /> : "待分配版本"}
             <span className="h-2 w-36 overflow-hidden rounded-sm bg-muted" aria-hidden="true">
               <span className="block h-full bg-primary" style={{ width: `${percent}%` }} />
             </span>
@@ -140,7 +155,6 @@ function Overview({ service, writable, onManage }: { service: Service; writable:
         {service.template && <RuntimeConfig template={service.template} />}
       </section>
       <section className="space-y-2 pt-5">
-        <h2 className="text-lg font-semibold">就绪诊断</h2>
         <Conditions conditions={service.conditions} />
       </section>
     </div>

@@ -194,25 +194,29 @@ func (f *fakeServiceRepo) DeleteRuntime(_ context.Context, name cloudrunv1.Servi
 	return nil
 }
 
-func (f *fakeServiceRepo) ListServiceEvents(_ context.Context, _ cloudrunv1.ServiceName) ([]*cloudrunv1.ServiceEvent, error) {
-	return []*cloudrunv1.ServiceEvent{{Reason: "Created"}}, nil
+func (f *fakeServiceRepo) ListServiceEvents(context.Context, cloudrunv1.ServiceName, string, biz.EventListQuery) (biz.EventPage, error) {
+	return biz.EventPage{Events: []*cloudrunv1.ServiceEvent{{Reason: "Created"}}}, nil
 }
 
 type fakeRevisionRepo struct {
-	lastOpts biz.LogWatchOptions
+	lastOpts biz.LogWatchQuery
 }
 
-func (f *fakeRevisionRepo) GetRevision(_ context.Context, name cloudrunv1.RevisionName) (*cloudrunv1.Revision, error) {
+func (f *fakeRevisionRepo) GetRevision(_ context.Context, name cloudrunv1.RevisionName, _ string) (*cloudrunv1.Revision, error) {
 	return &cloudrunv1.Revision{Name: name.MustFormat()}, nil
 }
 
-func (f *fakeRevisionRepo) ListRevisions(_ context.Context, parent cloudrunv1.ServiceName, _ int, _ string) ([]*cloudrunv1.Revision, string, error) {
+func (f *fakeRevisionRepo) ListRevisions(_ context.Context, parent cloudrunv1.ServiceName, _ string, _ int, _ string) ([]*cloudrunv1.Revision, string, error) {
 	return []*cloudrunv1.Revision{{Name: cloudrunv1.NewRevisionName(parent.Project, parent.Location, parent.Service, parent.Service+"-00001").MustFormat()}}, "", nil
 }
 
-func (f *fakeRevisionRepo) WatchRevisionLogs(_ context.Context, _ cloudrunv1.RevisionName, opts biz.LogWatchOptions, send func(*cloudrunv1.LogEntry) error) error {
+func (f *fakeRevisionRepo) ListRevisionLogs(context.Context, cloudrunv1.RevisionName, string, biz.LogListQuery) (biz.LogPage, error) {
+	return biz.LogPage{Entries: []*cloudrunv1.LogEntry{{Message: "ready"}}}, nil
+}
+
+func (f *fakeRevisionRepo) WatchRevisionLogs(_ context.Context, _ cloudrunv1.RevisionName, _ string, opts biz.LogWatchQuery, _ func() error, send func(*cloudrunv1.LogEntry) error) error {
 	f.lastOpts = opts
-	return send(&cloudrunv1.LogEntry{PodName: "pod-1", Message: "ready"})
+	return send(&cloudrunv1.LogEntry{PodUid: "pod-1", PodName: "pod-1", Message: "ready"})
 }
 
 func TestServiceUsecaseDefaultsValidationRollbackAndHardDelete(t *testing.T) {
@@ -466,6 +470,8 @@ func TestRevisionUsecaseLogOptionsAndOwnership(t *testing.T) {
 	// Missing parent service in PG catalog rejects GetRevision and WatchRevisionLogs with ErrNotFound.
 	_, err = revUC.GetRevision(ctx, revName)
 	require.ErrorIs(t, err, biz.ErrNotFound)
+	_, err = revUC.ListRevisionLogs(ctx, revName, biz.LogListQuery{})
+	require.ErrorIs(t, err, biz.ErrNotFound)
 
 	plan := corecrud.MustBuildResourcePlan[*cloudrunv1.Service](cloudrunv1.ServiceCRUDDescriptor())
 	prep, err := plan.PrepareCreate(&cloudrunv1.Service{
@@ -477,21 +483,28 @@ func TestRevisionUsecaseLogOptionsAndOwnership(t *testing.T) {
 
 	// Default log watch options: tail_lines=100, follow=true, previous=false.
 	var received []*cloudrunv1.LogEntry
-	err = revUC.WatchRevisionLogs(ctx, revName, "  pod-1  ", nil, nil, nil, nil, func(entry *cloudrunv1.LogEntry) error {
+	err = revUC.WatchRevisionLogs(ctx, revName, biz.LogWatchQuery{PodUID: "  pod-1  ", Follow: true}, nil, func(entry *cloudrunv1.LogEntry) error {
 		received = append(received, entry)
 		return nil
 	})
 	require.NoError(t, err)
 	require.Len(t, received, 1)
-	require.Equal(t, "pod-1", rRepo.lastOpts.PodName)
-	require.Equal(t, int64(100), rRepo.lastOpts.TailLines)
+	require.Equal(t, "pod-1", rRepo.lastOpts.PodUID)
+	require.Equal(t, int32(100), rRepo.lastOpts.TailLines)
 	require.True(t, rRepo.lastOpts.Follow)
 	require.False(t, rRepo.lastOpts.Previous)
 
-	// Out-of-range tail_lines rejected.
-	tooLarge := int32(5000)
-	err = revUC.WatchRevisionLogs(ctx, revName, "", &tooLarge, nil, nil, nil, func(*cloudrunv1.LogEntry) error { return nil })
-	require.ErrorIs(t, err, biz.ErrInvalidSpec)
+	now := time.Now().UTC()
+	for _, req := range []biz.LogWatchQuery{
+		{TailLines: 5000},
+		{TailLines: -1},
+		{Since: 86401 * time.Second},
+		{Previous: true, Follow: true},
+		{Since: 10 * time.Second, StartTime: now},
+		{StartTime: now, EndTime: time.Unix(0, 0)},
+	} {
+		require.ErrorIs(t, revUC.WatchRevisionLogs(ctx, revName, req, nil, nil), biz.ErrInvalidSpec)
+	}
 }
 
 func TestServiceUsecaseCustomConfigOverridesAndValidation(t *testing.T) {

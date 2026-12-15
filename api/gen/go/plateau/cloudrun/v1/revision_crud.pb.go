@@ -94,6 +94,20 @@ var RevisionFields = struct {
 	Reconciling                               RevisionFieldPath
 	Conditions                                RevisionFieldPath
 	CreateTime                                RevisionFieldPath
+	Deployment                                RevisionFieldPath
+	DeploymentRevision                        RevisionFieldPath
+	DeploymentPhase                           RevisionFieldPath
+	DeploymentDiagnostic                      RevisionFieldPath
+	DeploymentDiagnosticReason                RevisionFieldPath
+	DeploymentDiagnosticFieldPath             RevisionFieldPath
+	DeploymentDiagnosticTargetPort            RevisionFieldPath
+	DeploymentDiagnosticPreviousReadyPort     RevisionFieldPath
+	DeploymentDiagnosticExitCode              RevisionFieldPath
+	DeploymentDiagnosticRestartCount          RevisionFieldPath
+	DeploymentDiagnosticMemoryLimit           RevisionFieldPath
+	DeploymentDiagnosticObservedTime          RevisionFieldPath
+	DeploymentDiagnosticMessage               RevisionFieldPath
+	ReplicaCountsKnown                        RevisionFieldPath
 }{
 	Name:                                     RevisionFieldPath{path: "name"},
 	Uid:                                      RevisionFieldPath{path: "uid"},
@@ -139,6 +153,20 @@ var RevisionFields = struct {
 	Reconciling:                               RevisionFieldPath{path: "reconciling"},
 	Conditions:                                RevisionFieldPath{path: "conditions"},
 	CreateTime:                                RevisionFieldPath{path: "create_time"},
+	Deployment:                                RevisionFieldPath{path: "deployment"},
+	DeploymentRevision:                        RevisionFieldPath{path: "deployment.revision"},
+	DeploymentPhase:                           RevisionFieldPath{path: "deployment.phase"},
+	DeploymentDiagnostic:                      RevisionFieldPath{path: "deployment.diagnostic"},
+	DeploymentDiagnosticReason:                RevisionFieldPath{path: "deployment.diagnostic.reason"},
+	DeploymentDiagnosticFieldPath:             RevisionFieldPath{path: "deployment.diagnostic.field_path"},
+	DeploymentDiagnosticTargetPort:            RevisionFieldPath{path: "deployment.diagnostic.target_port"},
+	DeploymentDiagnosticPreviousReadyPort:     RevisionFieldPath{path: "deployment.diagnostic.previous_ready_port"},
+	DeploymentDiagnosticExitCode:              RevisionFieldPath{path: "deployment.diagnostic.exit_code"},
+	DeploymentDiagnosticRestartCount:          RevisionFieldPath{path: "deployment.diagnostic.restart_count"},
+	DeploymentDiagnosticMemoryLimit:           RevisionFieldPath{path: "deployment.diagnostic.memory_limit"},
+	DeploymentDiagnosticObservedTime:          RevisionFieldPath{path: "deployment.diagnostic.observed_time"},
+	DeploymentDiagnosticMessage:               RevisionFieldPath{path: "deployment.diagnostic.message"},
+	ReplicaCountsKnown:                        RevisionFieldPath{path: "replica_counts_known"},
 }
 
 // RevisionUpdateFields contains every mutable client-writable resource field path.

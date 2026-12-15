@@ -27,6 +27,12 @@ var _authzRules = map[string]*v1.AuthzRule{
 		ResourceType: "project",
 		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/locations/{location}/services/{service}/revisions/{revision}", Variable: "project"}},
 	},
+	"/plateau.cloudrun.v1.RevisionService/ListRevisionLogs": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_cloudrun",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}/locations/{location}/services/{service}/revisions/{revision}", Variable: "project"}},
+	},
 	"/plateau.cloudrun.v1.RevisionService/ListRevisions": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "can_view_cloudrun",

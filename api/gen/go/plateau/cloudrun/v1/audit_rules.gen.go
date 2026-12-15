@@ -18,6 +18,9 @@ var _auditRules = map[string]*v1.AuditRule{
 	"/plateau.cloudrun.v1.RevisionService/GetRevision": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
+	"/plateau.cloudrun.v1.RevisionService/ListRevisionLogs": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
 	"/plateau.cloudrun.v1.RevisionService/ListRevisions": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},

@@ -1,7 +1,6 @@
 package data_test
 
 import (
-	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -49,7 +48,7 @@ import (
 )
 
 // fakeRegionalCluster simulates a Kubernetes + Knative Serving API server over HTTP,
-// exercising real client-go and knative.dev/serving REST serialization and chunked log streaming.
+// exercising real client-go and knative.dev/serving REST serialization.
 type fakeRegionalCluster struct {
 	mu               sync.Mutex
 	srv              *httptest.Server
@@ -67,10 +66,6 @@ type fakeRegionalCluster struct {
 	events           map[string][]*corev1.Event
 	services         map[string]map[string]*servingv1.Service
 	revisions        map[string]map[string]*servingv1.Revision
-	podLogs          map[string][]string
-	holdFollow       atomic.Bool
-	activeLogStreams atomic.Int32
-	lastLogQueries   []string
 	resourceSeq      int64
 }
 
@@ -83,7 +78,6 @@ func newFakeRegionalCluster(t *testing.T) *fakeRegionalCluster {
 		events:     make(map[string][]*corev1.Event),
 		services:   make(map[string]map[string]*servingv1.Service),
 		revisions:  make(map[string]map[string]*servingv1.Revision),
-		podLogs:    make(map[string][]string),
 	}
 	c.srv = httptest.NewServer(http.HandlerFunc(c.serveHTTP))
 	t.Cleanup(func() {
@@ -324,35 +318,6 @@ func (c *fakeRegionalCluster) handleCoreV1(w http.ResponseWriter, r *http.Reques
 			writeK8sJSON(w, http.StatusOK, &corev1.PodList{Items: items})
 			return
 		}
-		if r.Method == http.MethodGet && len(tail) == 2 && tail[1] == "log" {
-			podName := tail[0]
-			c.mu.Lock()
-			c.lastLogQueries = append(c.lastLogQueries, r.URL.RawQuery)
-			lines := append([]string(nil), c.podLogs[podName]...)
-			c.mu.Unlock()
-
-			if r.URL.Query().Get("container") != biz.UserContainerName {
-				writeK8sStatus(w, http.StatusBadRequest, metav1.StatusReasonBadRequest, "expected user-container")
-				return
-			}
-
-			c.activeLogStreams.Add(1)
-			defer c.activeLogStreams.Add(-1)
-
-			w.Header().Set("Content-Type", "text/plain; charset=utf-8")
-			w.WriteHeader(http.StatusOK)
-			flusher, _ := w.(http.Flusher)
-			for _, ln := range lines {
-				_, _ = fmt.Fprintln(w, ln)
-				if flusher != nil {
-					flusher.Flush()
-				}
-			}
-			if c.holdFollow.Load() && r.URL.Query().Get("follow") == "true" {
-				<-r.Context().Done()
-			}
-			return
-		}
 
 	case "events":
 		c.mu.Lock()
@@ -362,6 +327,9 @@ func (c *fakeRegionalCluster) handleCoreV1(w http.ResponseWriter, r *http.Reques
 		}
 		c.mu.Unlock()
 		writeK8sJSON(w, http.StatusOK, &corev1.EventList{Items: items})
+
+	default:
+		writeK8sStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "resource not found")
 	}
 }
 
@@ -493,7 +461,12 @@ func (c *fakeRegionalCluster) handleServingV1(w http.ResponseWriter, r *http.Req
 			delete(c.revisions[ns], rev.Name)
 			c.collectSecretsLocked(ns, rev.UID)
 			writeK8sJSON(w, http.StatusOK, &metav1.Status{Status: metav1.StatusSuccess})
+		default:
+			writeK8sStatus(w, http.StatusMethodNotAllowed, metav1.StatusReasonMethodNotAllowed, r.Method)
 		}
+
+	default:
+		writeK8sStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "resource not found")
 	}
 }
 
@@ -662,7 +635,7 @@ func setupDataTestEnv(t *testing.T) (*biz.ServiceUsecase, *biz.RevisionUsecase, 
 	require.NoError(t, err)
 	t.Cleanup(cleanup)
 
-	d, err := data.NewData(entClient, pool, nil, logger)
+	d, err := data.NewData(entClient, pool, nil, logger, nil)
 	require.NoError(t, err)
 	svcRepo, err := data.NewServiceRepo(d)
 	require.NoError(t, err)
@@ -890,8 +863,10 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 		}
 	}
 
-	// Reusing revision page_token under a different service scope fails with 400.
+	// Reusing revision page_token under a different service scope or tampered cursor fails with 400.
 	_, _, err = revUC.ListRevisions(ctx, cloudrunv1.NewServiceName(projID, "local", "other"), 10, nextTok)
+	require.Error(t, err)
+	_, _, err = revUC.ListRevisions(ctx, svcName, 1, nextTok+"x")
 	require.Error(t, err)
 
 	// DeleteService removes Knative Service, managed Secrets, and PG catalog row so same service_id can be recreated immediately.
@@ -933,7 +908,7 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	require.NotEqual(t, regSec.Name, replacement.Spec.Template.Spec.ImagePullSecrets[0].Name)
 }
 
-func TestDataMultiRegionDegradationEventsAndMultiPodLogStreaming(t *testing.T) {
+func TestDataMultiRegionDegradationAndEventIsolation(t *testing.T) {
 	t.Parallel()
 
 	svcUC, revUC, localCluster, asiaCluster := setupDataTestEnv(t)
@@ -1029,7 +1004,7 @@ func TestDataMultiRegionDegradationEventsAndMultiPodLogStreaming(t *testing.T) {
 	require.True(t, foundDrift)
 	require.NoError(t, svcUC.DeleteService(ctx, driftName, driftedCreated.GetEtag(), false))
 
-	// Verify ListServiceEvents UID filtering & descending order, plus Revision cross-service guard and 5-pod log fan-in.
+	// Event identity must survive pagination, but cannot cross services or revisions.
 	revID := "web-local-00001"
 	now := time.Now().UTC()
 
@@ -1044,30 +1019,14 @@ func TestDataMultiRegionDegradationEventsAndMultiPodLogStreaming(t *testing.T) {
 		},
 	}
 
-	// Seed 7 active pods for web-local-00001 to verify max 5 pod log fan-in and >64KiB long stack line support.
-	longLine := strings.Repeat("S", 100*1024)
-	for i := 1; i <= 7; i++ {
-		podName := fmt.Sprintf("web-local-00001-pod-%d", i)
-		podUID := types.UID(fmt.Sprintf("pod-uid-%d", i))
-		localCluster.pods[ns] = append(localCluster.pods[ns], &corev1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:              podName,
-				Namespace:         ns,
-				UID:               podUID,
-				CreationTimestamp: metav1.NewTime(now.Add(time.Duration(i) * time.Second)),
-				Labels: map[string]string{
-					serving.ServiceLabelKey:  "web-local",
-					serving.RevisionLabelKey: revID,
-				},
-			},
-		})
-		ts := now.Add(time.Duration(i) * time.Second).Format(time.RFC3339Nano)
-		msg := fmt.Sprintf("boot-%d", i)
-		if i == 7 {
-			msg = longLine
-		}
-		localCluster.podLogs[podName] = []string{ts + " " + msg}
-	}
+	localCluster.pods[ns] = []*corev1.Pod{{ObjectMeta: metav1.ObjectMeta{
+		Name: "web-local-00001-pod-7", Namespace: ns, UID: "pod-uid-7",
+		Labels: map[string]string{
+			serving.ServiceLabelKey: localName.Service, serving.RevisionLabelKey: revID,
+			serving.ServiceUIDLabelKey: string(localCluster.services[ns][localName.Service].UID),
+			serving.RevisionUID:        string(localCluster.revisions[ns][revID].UID),
+		},
+	}}}
 
 	localCluster.events[ns] = []*corev1.Event{
 		{
@@ -1097,130 +1056,37 @@ func TestDataMultiRegionDegradationEventsAndMultiPodLogStreaming(t *testing.T) {
 	}
 	localCluster.mu.Unlock()
 
-	events, err := svcUC.ListServiceEvents(ctx, localName)
+	page, err := svcUC.ListServiceEvents(ctx, localName, biz.EventListQuery{PageSize: 1})
 	require.NoError(t, err)
-	require.Len(t, events, 2)
-	require.Equal(t, "BackOff", events[0].GetReason())
-	require.Equal(t, "Created", events[1].GetReason())
+	require.Len(t, page.Events, 1)
+	require.Equal(t, "BackOff", page.Events[0].GetReason())
+	require.NotEmpty(t, page.NextPageToken)
+	second, err := svcUC.ListServiceEvents(ctx, localName, biz.EventListQuery{PageToken: page.NextPageToken})
+	require.NoError(t, err)
+	require.Len(t, second.Events, 1)
+	require.Equal(t, "Created", second.Events[0].GetReason())
+	_, err = svcUC.ListServiceEvents(ctx, localName, biz.EventListQuery{PageToken: page.NextPageToken, Filter: `type = "Normal"`})
+	require.Error(t, err)
 
 	// Cross-service revision guessing under valid web-local parent returns ErrRevisionNotFound.
 	_, err = revUC.GetRevision(ctx, cloudrunv1.NewRevisionName(projID, "local", "web-local", "other-svc-00001"))
 	require.ErrorIs(t, err, biz.ErrRevisionNotFound)
 
-	// WatchRevisionLogs without pod_name merges at most 5 newest pods (pods 3..7) and handles 100KiB line.
-	revTarget := cloudrunv1.NewRevisionName(projID, "local", "web-local", revID)
-	followFalse := false
-	var entries []*cloudrunv1.LogEntry
-	err = revUC.WatchRevisionLogs(ctx, revTarget, "", nil, nil, &followFalse, nil, func(e *cloudrunv1.LogEntry) error {
-		entries = append(entries, e)
-		return nil
-	})
-	require.NoError(t, err)
-	require.Len(t, entries, 5)
-
-	seenPods := make(map[string]string, len(entries))
-	for _, e := range entries {
-		require.NotNil(t, e.GetTimestamp())
-		seenPods[e.GetPodName()] = e.GetMessage()
-	}
-	require.NotContains(t, seenPods, "web-local-00001-pod-1")
-	require.NotContains(t, seenPods, "web-local-00001-pod-2")
-	require.Equal(t, longLine, seenPods["web-local-00001-pod-7"])
-
 	localCluster.mu.Lock()
-	for _, q := range localCluster.lastLogQueries {
-		require.Contains(t, q, "container=user-container")
+	for i := range 100 {
+		localCluster.events[ns] = append(localCluster.events[ns], &corev1.Event{
+			ObjectMeta:     metav1.ObjectMeta{UID: types.UID(fmt.Sprintf("normal-%03d", i))},
+			InvolvedObject: corev1.ObjectReference{Kind: "Revision", Name: revID, UID: localCluster.revisions[ns][revID].UID},
+			Type:           "Normal", Reason: "Created", LastTimestamp: metav1.NewTime(now.Add(time.Minute)),
+		})
 	}
 	localCluster.mu.Unlock()
-
-	// Client disconnection immediately cancels upstream follow streams.
-	localCluster.holdFollow.Store(true)
-	watchCtx, cancelWatch := context.WithCancel(ctx)
-	doneCh := make(chan error, 1)
-	go func() {
-		doneCh <- revUC.WatchRevisionLogs(watchCtx, revTarget, "web-local-00001-pod-7", nil, nil, nil, nil, func(*cloudrunv1.LogEntry) error {
-			cancelWatch()
-			return context.Canceled
-		})
-	}()
-	require.ErrorIs(t, <-doneCh, context.Canceled)
-	require.Eventually(t, func() bool {
-		return localCluster.activeLogStreams.Load() == 0
-	}, 2*time.Second, 10*time.Millisecond)
-	localCluster.holdFollow.Store(false)
-
-	// Cold-start WatchRevisionLogs (follow=true, desiredReplicas=1, 0 pods initially -> pod arrives shortly after) waits for pod,
-	// whereas idle scale-to-zero (desiredReplicas=0, not reconciling) returns empty stream immediately.
-	zeroReplicas := int32(0)
-	oneReplica := int32(1)
-	localCluster.mu.Lock()
-	localCluster.revisions[ns]["web-local-00002"] = &servingv1.Revision{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "web-local-00002",
-			Namespace:  ns,
-			Generation: 1,
-			Labels:     map[string]string{serving.ServiceLabelKey: "web-local"},
-		},
-		Status: servingv1.RevisionStatus{
-			Status: duckv1.Status{
-				ObservedGeneration: 1,
-				Conditions:         duckv1.Conditions{{Type: servingv1.RevisionConditionReady, Status: corev1.ConditionTrue}},
-			},
-			DesiredReplicas: &zeroReplicas,
-			ActualReplicas:  &zeroReplicas,
-		},
-	}
-	localCluster.revisions[ns]["web-local-00003"] = &servingv1.Revision{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "web-local-00003",
-			Namespace:  ns,
-			Generation: 1,
-			Labels:     map[string]string{serving.ServiceLabelKey: "web-local"},
-		},
-		Status: servingv1.RevisionStatus{
-			Status: duckv1.Status{
-				ObservedGeneration: 1,
-				Conditions:         duckv1.Conditions{{Type: servingv1.RevisionConditionReady, Status: corev1.ConditionUnknown}},
-			},
-			DesiredReplicas: &oneReplica,
-			ActualReplicas:  &zeroReplicas,
-		},
-	}
-	localCluster.mu.Unlock()
-
-	var idleEntries []*cloudrunv1.LogEntry
-	err = revUC.WatchRevisionLogs(ctx, cloudrunv1.NewRevisionName(projID, "local", "web-local", "web-local-00002"), "", nil, nil, nil, nil, func(e *cloudrunv1.LogEntry) error {
-		idleEntries = append(idleEntries, e)
-		return nil
-	})
+	selected, err := svcUC.ListServiceEvents(ctx, localName, biz.EventListQuery{Filter: `revision = "` + localName.MustFormat() + `/revisions/` + revID + `" AND type = "Warning"`})
 	require.NoError(t, err)
-	require.Empty(t, idleEntries)
-
-	go func() {
-		time.Sleep(80 * time.Millisecond)
-		localCluster.mu.Lock()
-		coldPod := "web-local-00003-pod-1"
-		localCluster.pods[ns] = append(localCluster.pods[ns], &corev1.Pod{
-			ObjectMeta: metav1.ObjectMeta{
-				Name:              coldPod,
-				Namespace:         ns,
-				CreationTimestamp: metav1.NewTime(time.Now().UTC()),
-				Labels: map[string]string{
-					serving.ServiceLabelKey:  "web-local",
-					serving.RevisionLabelKey: "web-local-00003",
-				},
-			},
-		})
-		localCluster.podLogs[coldPod] = []string{time.Now().UTC().Format(time.RFC3339Nano) + " cold-start-ready"}
-		localCluster.mu.Unlock()
-	}()
-
-	var coldEntries []*cloudrunv1.LogEntry
-	err = revUC.WatchRevisionLogs(ctx, cloudrunv1.NewRevisionName(projID, "local", "web-local", "web-local-00003"), "", nil, nil, nil, nil, func(e *cloudrunv1.LogEntry) error {
-		coldEntries = append(coldEntries, e)
-		return nil
-	})
-	require.NoError(t, err)
-	require.Len(t, coldEntries, 1)
-	require.Equal(t, "cold-start-ready", coldEntries[0].GetMessage())
+	require.Len(t, selected.Events, 1)
+	require.Equal(t, "ev-2", selected.Events[0].Uid)
+	for _, filter := range []string{`type = "other"`, `revision = "projects/proj-multi/locations/local/services/other/revisions/other-00001"`, `revision_not_created = true AND revision_not_created = true`} {
+		_, err = svcUC.ListServiceEvents(ctx, localName, biz.EventListQuery{Filter: filter})
+		require.ErrorIs(t, err, biz.ErrInvalidSpec)
+	}
 }

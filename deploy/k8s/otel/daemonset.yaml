@@ -1,0 +1,97 @@
+apiVersion: apps/v1
+kind: DaemonSet
+metadata:
+  name: otel-application-logs
+  namespace: plateau
+  labels:
+    app.kubernetes.io/name: otel-application-logs
+    app.kubernetes.io/part-of: plateau
+spec:
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: otel-application-logs
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: otel-application-logs
+        app.kubernetes.io/part-of: plateau
+    spec:
+      serviceAccountName: otel-application-logs
+      securityContext:
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: collector
+          image: otel/opentelemetry-collector-contrib:0.166.0
+          imagePullPolicy: IfNotPresent
+          args: ["--config=/conf/otel-application-logs.yaml"]
+          securityContext:
+            runAsUser: 0
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+          env:
+            - name: K8S_NODE_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: spec.nodeName
+            - name: CLUSTER_UID
+              valueFrom:
+                configMapKeyRef:
+                  name: otel-cluster
+                  key: uid
+            - name: WORKLOAD_NAMESPACE
+              value: pcp-*
+            - name: LOG_LINES
+              value: "1000"
+            - name: LOG_BYTES
+              value: "1048576"
+            - name: CLICKHOUSE_ADDR
+              valueFrom:
+                configMapKeyRef:
+                  name: plateau-env
+                  key: CLICKHOUSE_ADDR
+            - name: CLICKHOUSE_USER
+              valueFrom:
+                configMapKeyRef:
+                  name: plateau-env
+                  key: CLICKHOUSE_USER
+            - name: CLICKHOUSE_PASSWORD
+              valueFrom:
+                secretKeyRef:
+                  name: plateau-secrets
+                  key: CLICKHOUSE_PASSWORD
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          readinessProbe:
+            httpGet:
+              path: /
+              port: 13133
+            periodSeconds: 3
+          volumeMounts:
+            - name: config
+              mountPath: /conf
+              readOnly: true
+            - name: logs
+              mountPath: /var/log/pods
+              readOnly: true
+            - name: state
+              mountPath: /var/lib/otelcol
+      volumes:
+        - name: config
+          configMap:
+            name: otel-application-logs-config
+        - name: logs
+          hostPath:
+            path: /var/log/pods
+            type: Directory
+        - name: state
+          hostPath:
+            path: /var/lib/plateau/otel-application-logs
+            type: DirectoryOrCreate

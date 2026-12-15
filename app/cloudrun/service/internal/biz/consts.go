@@ -18,8 +18,7 @@ const (
 	DefaultLogTailLines        int32 = 100
 	MaxLogTailLines            int32 = 2000
 	MaxLogSinceSeconds         int32 = 86400
-	MaxLogStreamPods                 = 5
-	MaxServiceEvents                 = 100
+	DefaultEventPageSize             = 100
 	MaxServiceIDLength               = 30
 	MaxTrafficTagLength              = 15
 	MaxDisplayNameRunes              = 64

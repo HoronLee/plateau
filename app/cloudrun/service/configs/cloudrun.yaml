@@ -4,3 +4,4 @@ cloudrun:
   max_instance_count_limit: "${CLOUDRUN_MAX_INSTANCE_COUNT_LIMIT:100}"
   max_concurrency_limit: "${CLOUDRUN_MAX_CONCURRENCY_LIMIT:1000}"
   max_timeout_seconds: "${CLOUDRUN_MAX_TIMEOUT_SECONDS:600}"
+  log_retention_days: "${CLOUDRUN_LOG_RETENTION_DAYS:7}"

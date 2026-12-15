@@ -289,3 +289,32 @@ func TestClientCacheRotationAndCapabilityIsolation(t *testing.T) {
 	_, err = cache.ClientFor("asia-east1")
 	require.ErrorIs(t, err, k8s.ErrLocationNotFound)
 }
+
+func TestPoolClusterUID(t *testing.T) {
+	t.Parallel()
+
+	ctx := context.Background()
+	mgmt := fake.NewClientset(&corev1.Namespace{
+		ObjectMeta: metav1.ObjectMeta{
+			Name: "kube-system",
+			UID:  "cluster-uid-local-001",
+		},
+	})
+
+	pool, cleanup, err := k8s.NewPool(
+		ctx,
+		&k8spb.Cluster{},
+		quietLogger(),
+		k8s.WithManagementClient(mgmt),
+		k8s.WithClientOptions(k8s.WithRESTConfig(&rest.Config{Host: "https://in-cluster.local:6443"})),
+	)
+	require.NoError(t, err)
+	defer cleanup()
+
+	uid, err := pool.ClusterUID(ctx, k8s.DefaultLocalLocationID, "cloudrun")
+	require.NoError(t, err)
+	require.Equal(t, "cluster-uid-local-001", uid)
+
+	_, err = pool.ClusterUID(ctx, "missing-region", "cloudrun")
+	require.ErrorIs(t, err, k8s.ErrLocationNotFound)
+}

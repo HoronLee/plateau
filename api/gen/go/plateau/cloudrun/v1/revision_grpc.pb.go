@@ -20,6 +20,7 @@ const _ = grpc.SupportPackageIsVersion9
 
 const (
 	RevisionService_WatchRevisionLogs_FullMethodName = "/plateau.cloudrun.v1.RevisionService/WatchRevisionLogs"
+	RevisionService_ListRevisionLogs_FullMethodName  = "/plateau.cloudrun.v1.RevisionService/ListRevisionLogs"
 	RevisionService_GetRevision_FullMethodName       = "/plateau.cloudrun.v1.RevisionService/GetRevision"
 	RevisionService_ListRevisions_FullMethodName     = "/plateau.cloudrun.v1.RevisionService/ListRevisions"
 )
@@ -30,9 +31,11 @@ const (
 //
 // RevisionService provides read-only access to immutable CloudRun revisions and real-time container log streams.
 type RevisionServiceClient interface {
-	// WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+	// WatchRevisionLogs streams retained application logs and optionally follows new output.
 	// Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
 	WatchRevisionLogs(ctx context.Context, in *WatchRevisionLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[LogEntry], error)
+	// ListRevisionLogs returns an older page of retained application output in chronological order.
+	ListRevisionLogs(ctx context.Context, in *ListRevisionLogsRequest, opts ...grpc.CallOption) (*ListRevisionLogsResponse, error)
 	// GetRevision returns one immutable CloudRun revision snapshot by canonical resource name.
 	GetRevision(ctx context.Context, in *GetRevisionRequest, opts ...grpc.CallOption) (*Revision, error)
 	// ListRevisions paginates immutable revisions belonging to a CloudRun service, ordered newest first.
@@ -66,6 +69,16 @@ func (c *revisionServiceClient) WatchRevisionLogs(ctx context.Context, in *Watch
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type RevisionService_WatchRevisionLogsClient = grpc.ServerStreamingClient[LogEntry]
 
+func (c *revisionServiceClient) ListRevisionLogs(ctx context.Context, in *ListRevisionLogsRequest, opts ...grpc.CallOption) (*ListRevisionLogsResponse, error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	out := new(ListRevisionLogsResponse)
+	err := c.cc.Invoke(ctx, RevisionService_ListRevisionLogs_FullMethodName, in, out, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	return out, nil
+}
+
 func (c *revisionServiceClient) GetRevision(ctx context.Context, in *GetRevisionRequest, opts ...grpc.CallOption) (*Revision, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(Revision)
@@ -92,9 +105,11 @@ func (c *revisionServiceClient) ListRevisions(ctx context.Context, in *ListRevis
 //
 // RevisionService provides read-only access to immutable CloudRun revisions and real-time container log streams.
 type RevisionServiceServer interface {
-	// WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+	// WatchRevisionLogs streams retained application logs and optionally follows new output.
 	// Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
 	WatchRevisionLogs(*WatchRevisionLogsRequest, grpc.ServerStreamingServer[LogEntry]) error
+	// ListRevisionLogs returns an older page of retained application output in chronological order.
+	ListRevisionLogs(context.Context, *ListRevisionLogsRequest) (*ListRevisionLogsResponse, error)
 	// GetRevision returns one immutable CloudRun revision snapshot by canonical resource name.
 	GetRevision(context.Context, *GetRevisionRequest) (*Revision, error)
 	// ListRevisions paginates immutable revisions belonging to a CloudRun service, ordered newest first.
@@ -111,6 +126,9 @@ type UnimplementedRevisionServiceServer struct{}
 
 func (UnimplementedRevisionServiceServer) WatchRevisionLogs(*WatchRevisionLogsRequest, grpc.ServerStreamingServer[LogEntry]) error {
 	return status.Error(codes.Unimplemented, "method WatchRevisionLogs not implemented")
+}
+func (UnimplementedRevisionServiceServer) ListRevisionLogs(context.Context, *ListRevisionLogsRequest) (*ListRevisionLogsResponse, error) {
+	return nil, status.Error(codes.Unimplemented, "method ListRevisionLogs not implemented")
 }
 func (UnimplementedRevisionServiceServer) GetRevision(context.Context, *GetRevisionRequest) (*Revision, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetRevision not implemented")
@@ -149,6 +167,24 @@ func _RevisionService_WatchRevisionLogs_Handler(srv interface{}, stream grpc.Ser
 
 // This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
 type RevisionService_WatchRevisionLogsServer = grpc.ServerStreamingServer[LogEntry]
+
+func _RevisionService_ListRevisionLogs_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
+	in := new(ListRevisionLogsRequest)
+	if err := dec(in); err != nil {
+		return nil, err
+	}
+	if interceptor == nil {
+		return srv.(RevisionServiceServer).ListRevisionLogs(ctx, in)
+	}
+	info := &grpc.UnaryServerInfo{
+		Server:     srv,
+		FullMethod: RevisionService_ListRevisionLogs_FullMethodName,
+	}
+	handler := func(ctx context.Context, req interface{}) (interface{}, error) {
+		return srv.(RevisionServiceServer).ListRevisionLogs(ctx, req.(*ListRevisionLogsRequest))
+	}
+	return interceptor(ctx, in, info, handler)
+}
 
 func _RevisionService_GetRevision_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetRevisionRequest)
@@ -193,6 +229,10 @@ var RevisionService_ServiceDesc = grpc.ServiceDesc{
 	ServiceName: "plateau.cloudrun.v1.RevisionService",
 	HandlerType: (*RevisionServiceServer)(nil),
 	Methods: []grpc.MethodDesc{
+		{
+			MethodName: "ListRevisionLogs",
+			Handler:    _RevisionService_ListRevisionLogs_Handler,
+		},
 		{
 			MethodName: "GetRevision",
 			Handler:    _RevisionService_GetRevision_Handler,

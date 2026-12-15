@@ -18,6 +18,9 @@ var _authnRules = map[string]*v1.AuthnRule{
 	"/plateau.cloudrun.v1.RevisionService/GetRevision": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
+	"/plateau.cloudrun.v1.RevisionService/ListRevisionLogs": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
 	"/plateau.cloudrun.v1.RevisionService/ListRevisions": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},

@@ -4,18 +4,16 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
-	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
-	"github.com/go-kratos/kratos/v3/transport"
-	"go.einride.tech/aip/resourcename"
-	"google.golang.org/grpc/metadata"
+	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 const (
@@ -24,26 +22,21 @@ const (
 )
 
 // RevisionService adapts plateau.cloudrun.v1.RevisionServiceServer to biz.RevisionUsecase
-// and enforces stream-level ServiceClaims + OpenFGA authorization on gRPC server streams.
+// and re-verifies project authorization across long-lived log streams.
 type RevisionService struct {
 	cloudrunv1.UnimplementedRevisionServiceServer
 	uc         *biz.RevisionUsecase
 	plan       *corecrud.ResourcePlan[*cloudrunv1.Revision]
-	jwtAuthn   *jwt.Authenticator
 	authorizer *openfga.Authorizer
 }
 
 // NewRevisionService constructs RevisionService.
 func NewRevisionService(
 	uc *biz.RevisionUsecase,
-	jwtAuthn *jwt.Authenticator,
 	authorizer *openfga.Authorizer,
 ) (*RevisionService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("cloudrun revision service: usecase is nil")
-	}
-	if jwtAuthn == nil {
-		return nil, fmt.Errorf("cloudrun revision service: jwt authenticator is nil")
 	}
 	if authorizer == nil {
 		return nil, fmt.Errorf("cloudrun revision service: openfga authorizer is nil")
@@ -51,13 +44,12 @@ func NewRevisionService(
 	return &RevisionService{
 		uc:         uc,
 		plan:       corecrud.MustBuildResourcePlan[*cloudrunv1.Revision](cloudrunv1.RevisionCRUDDescriptor()),
-		jwtAuthn:   jwtAuthn,
 		authorizer: authorizer,
 	}, nil
 }
 
 func (s *RevisionService) GetRevision(ctx context.Context, req *cloudrunv1.GetRevisionRequest) (*cloudrunv1.Revision, error) {
-	revName, err := parseConcreteRevisionName("name", req.GetName())
+	revName, err := cloudrunv1.ParseRevisionName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -69,7 +61,7 @@ func (s *RevisionService) GetRevision(ctx context.Context, req *cloudrunv1.GetRe
 }
 
 func (s *RevisionService) ListRevisions(ctx context.Context, req *cloudrunv1.ListRevisionsRequest) (*cloudrunv1.ListRevisionsResponse, error) {
-	svcName, err := parseConcreteServiceName("parent", req.GetParent())
+	svcName, err := cloudrunv1.ParseServiceName(req.GetParent())
 	if err != nil {
 		return nil, err
 	}
@@ -87,35 +79,104 @@ func (s *RevisionService) ListRevisions(ctx context.Context, req *cloudrunv1.Lis
 	}, nil
 }
 
+func (s *RevisionService) ListRevisionLogs(ctx context.Context, req *cloudrunv1.ListRevisionLogsRequest) (*cloudrunv1.ListRevisionLogsResponse, error) {
+	name, err := cloudrunv1.ParseRevisionName(req.GetParent())
+	if err != nil {
+		return nil, err
+	}
+	startTime, endTime, err := unpackLogPeriod(req.GetStartTime(), req.GetEndTime())
+	if err != nil {
+		return nil, serviceError(ctx, err)
+	}
+	page, err := s.uc.ListRevisionLogs(ctx, name, biz.LogListQuery{
+		PageSize:  req.GetPageSize(),
+		PageToken: req.GetPageToken(),
+		StartTime: startTime,
+		EndTime:   endTime,
+		Keyword:   req.GetKeyword(),
+		PodUID:    req.GetPodUid(),
+	})
+	if err != nil {
+		return nil, serviceError(ctx, err)
+	}
+	var retentionStart *timestamppb.Timestamp
+	if !page.RetentionStartTime.IsZero() {
+		retentionStart = timestamppb.New(page.RetentionStartTime)
+	}
+	return &cloudrunv1.ListRevisionLogsResponse{
+		Entries:            page.Entries,
+		NextPageToken:      page.NextPageToken,
+		RetentionStartTime: retentionStart,
+		HasPrevious:        page.HasPrevious,
+	}, nil
+}
+
 func (s *RevisionService) WatchRevisionLogs(
 	req *cloudrunv1.WatchRevisionLogsRequest,
 	stream cloudrunv1.RevisionService_WatchRevisionLogsServer,
 ) error {
 	ctx, cancel := svrhttp.StreamContext(stream.Context())
 	defer cancel()
-	if actor, ok := security.ActorFrom(ctx); !ok || actor.Type == security.ActorTypeAnonymous || !actor.Valid() {
-		authedCtx, err := s.authorizeGRPCStream(ctx, req.GetName())
-		if err != nil {
-			return err
-		}
-		ctx = authedCtx
-	}
 
-	revName, err := parseConcreteRevisionName("name", req.GetName())
+	actor, ok := security.ActorFrom(ctx)
+	if !ok || !actor.Valid() || actor.Type == security.ActorTypeAnonymous {
+		return securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authentication required")
+	}
+	revName, err := cloudrunv1.ParseRevisionName(req.GetName())
 	if err != nil {
 		return err
 	}
 
-	err = s.uc.WatchRevisionLogs(
-		ctx,
-		revName,
-		req.GetPodName(),
-		req.TailLines,
-		req.SinceSeconds,
-		req.Follow,
-		req.Previous,
-		stream.Send,
-	)
+	// Transport middleware authorizes stream entry on both HTTP SSE and gRPC.
+	// Recheck project access on each poll tick while the long-lived stream remains open.
+	authorize := func() error {
+		allowed, err := s.authorizer.Check(ctx, actor, actionViewCloudRun, resourceTypeProject, revName.Project)
+		if err != nil {
+			if ctx.Err() != nil {
+				return ctx.Err()
+			}
+			return securityerrorspb.ErrorSecurityErrorReasonUnavailable("authorization service unavailable").WithCause(err)
+		}
+		if !allowed {
+			return securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("permission denied")
+		}
+		return nil
+	}
+
+	startTime, endTime, err := unpackLogPeriod(req.GetStartTime(), req.GetEndTime())
+	if err != nil {
+		return serviceError(ctx, err)
+	}
+	follow := true
+	if req.Follow != nil {
+		follow = *req.Follow
+	}
+	tailLines := int32(biz.DefaultLogTailLines)
+	if req.TailLines != nil {
+		tailLines = *req.TailLines
+	}
+	var since time.Duration
+	if req.SinceSeconds != nil {
+		since = time.Duration(*req.SinceSeconds) * time.Second
+	}
+
+	keepAlive := svrhttp.NewSSEKeepAlive(ctx, stream, time.Minute)
+	onPoll := func() error {
+		if err := authorize(); err != nil {
+			return err
+		}
+		return keepAlive.Ping()
+	}
+	err = s.uc.WatchRevisionLogs(ctx, revName, biz.LogWatchQuery{
+		TailLines: tailLines,
+		Since:     since,
+		Follow:    follow,
+		Previous:  req.GetPrevious(),
+		StartTime: startTime,
+		EndTime:   endTime,
+		Keyword:   req.GetKeyword(),
+		PodUID:    req.GetPodUid(),
+	}, onPoll, stream.Send)
 	if err != nil {
 		if errors.Is(ctx.Err(), context.Canceled) {
 			return nil
@@ -125,57 +186,19 @@ func (s *RevisionService) WatchRevisionLogs(
 	return nil
 }
 
-// authorizeGRPCStream guards gRPC server-streaming WatchRevisionLogs (:20051), where Kratos
-// unary middleware does not run automatically, enforcing identical ServiceClaims + OpenFGA checks.
-func (s *RevisionService) authorizeGRPCStream(ctx context.Context, rawRevisionName string) (context.Context, error) {
-	authHeader := incomingAuthorizationHeader(ctx)
-	actor, err := jwt.AuthenticateFor[jwt.ServiceClaims](ctx, s.jwtAuthn, authHeader)
-	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return nil, err
+func unpackLogPeriod(start, end *timestamppb.Timestamp) (time.Time, time.Time, error) {
+	var startTime, endTime time.Time
+	if start != nil {
+		if !start.IsValid() {
+			return time.Time{}, time.Time{}, biz.InvalidSpecf("invalid log timestamp")
 		}
-		return nil, securityerrorspb.ErrorSecurityErrorReasonUnauthenticated("authentication failed").WithCause(err)
+		startTime = start.AsTime()
 	}
-
-	revName, err := cloudrunv1.ParseRevisionName(rawRevisionName)
-	if err != nil || revName.Project == resourcename.Wildcard {
-		return nil, securityerrorspb.ErrorSecurityErrorReasonInvalidArgument("invalid authorization argument")
-	}
-
-	allowed, err := s.authorizer.Check(ctx, actor, actionViewCloudRun, resourceTypeProject, revName.Project)
-	if err != nil {
-		if errors.Is(err, context.Canceled) || errors.Is(err, context.DeadlineExceeded) {
-			return nil, err
+	if end != nil {
+		if !end.IsValid() {
+			return time.Time{}, time.Time{}, biz.InvalidSpecf("invalid log timestamp")
 		}
-		return nil, securityerrorspb.ErrorSecurityErrorReasonUnavailable("authorization service unavailable").WithCause(err)
+		endTime = end.AsTime()
 	}
-	if !allowed {
-		return nil, securityerrorspb.ErrorSecurityErrorReasonPermissionDenied("permission denied")
-	}
-	return security.WithActor(ctx, actor), nil
-}
-
-func incomingAuthorizationHeader(ctx context.Context) string {
-	if tr, ok := transport.FromServerContext(ctx); ok && tr != nil && tr.RequestHeader() != nil {
-		if val := tr.RequestHeader().Get("Authorization"); val != "" {
-			return val
-		}
-	}
-	if md, ok := metadata.FromIncomingContext(ctx); ok {
-		if vals := md.Get("authorization"); len(vals) > 0 {
-			return vals[0]
-		}
-	}
-	return ""
-}
-
-func parseConcreteRevisionName(field, raw string) (cloudrunv1.RevisionName, error) {
-	name, err := cloudrunv1.ParseRevisionName(raw)
-	if err != nil {
-		return cloudrunv1.RevisionName{}, err
-	}
-	if name.ContainsWildcard() {
-		return cloudrunv1.RevisionName{}, corecrud.InvalidResourceName(field, "revision resource name must not contain wildcard '-'")
-	}
-	return name, nil
+	return startTime, endTime, nil
 }

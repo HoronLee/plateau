@@ -44,7 +44,7 @@ type ServiceServiceClient interface {
 	UpdateService(ctx context.Context, in *UpdateServiceRequest, opts ...grpc.CallOption) (*Service, error)
 	// DeleteService permanently removes a CloudRun service, its managed secrets, and its catalog entry.
 	DeleteService(ctx context.Context, in *DeleteServiceRequest, opts ...grpc.CallOption) (*emptypb.Empty, error)
-	// ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+	// ListServiceEvents returns recent cluster events and observable deployment diagnostics, newest first.
 	ListServiceEvents(ctx context.Context, in *ListServiceEventsRequest, opts ...grpc.CallOption) (*ListServiceEventsResponse, error)
 }
 
@@ -132,7 +132,7 @@ type ServiceServiceServer interface {
 	UpdateService(context.Context, *UpdateServiceRequest) (*Service, error)
 	// DeleteService permanently removes a CloudRun service, its managed secrets, and its catalog entry.
 	DeleteService(context.Context, *DeleteServiceRequest) (*emptypb.Empty, error)
-	// ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+	// ListServiceEvents returns recent cluster events and observable deployment diagnostics, newest first.
 	ListServiceEvents(context.Context, *ListServiceEventsRequest) (*ListServiceEventsResponse, error)
 	mustEmbedUnimplementedServiceServiceServer()
 }

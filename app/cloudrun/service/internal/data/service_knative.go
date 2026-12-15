@@ -11,7 +11,6 @@ import (
 	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/infra/k8s"
 	"google.golang.org/protobuf/proto"
-	"google.golang.org/protobuf/types/known/timestamppb"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/resource"
@@ -26,6 +25,17 @@ import (
 )
 
 const annotationServiceUID = "plateau.dev/service-uid"
+
+func matchesProject(m metav1.Object, project string) bool {
+	label, annotation := m.GetLabels()[k8s.MetadataKeyProjectID], m.GetAnnotations()[k8s.MetadataKeyProjectID]
+	return (label == "" || label == project) && (annotation == "" || annotation == project)
+}
+
+func ownedService(svc *servingv1.Service, ns string, name cloudrunv1.ServiceName, uid string) bool {
+	return uid != "" && svc.UID != "" && svc.Namespace == ns && svc.Name == name.Service &&
+		svc.Annotations[annotationServiceUID] == uid && svc.Annotations[k8s.MetadataKeyProjectID] == name.Project &&
+		svc.Labels[k8s.LabelManagedBy] == k8s.ManagedByPlateau && svc.Labels[labelCloudRunService] == name.Service && matchesProject(svc, name.Project)
+}
 
 func buildKnativeService(
 	ns string,
@@ -260,6 +270,7 @@ func projectKnativeService(
 		out.Uri = knSvc.Status.URL.String()
 	}
 	out.TrafficStatuses = projectObservedTraffic(name, knSvc.Status.Traffic)
+	projectServingStatus(out, knSvc)
 	return out
 }
 
@@ -275,6 +286,10 @@ func projectCatalogConditionService(
 	out.Traffic = nil
 	out.TrafficStatuses = nil
 	out.Reconciling = false
+	out.ServingState = cloudrunv1.ServingState_SERVING_STATE_UNKNOWN
+	if status == cloudrunv1.ConditionStatus_CONDITION_STATUS_FALSE {
+		out.ServingState = cloudrunv1.ServingState_SERVING_STATE_UNAVAILABLE
+	}
 	out.Conditions = []*cloudrunv1.Condition{
 		{
 			Type:    string(servingv1.ServiceConditionReady),
@@ -500,16 +515,12 @@ func projectObservedTraffic(name cloudrunv1.ServiceName, items []servingv1.Traff
 func projectConditions(conditions duckv1.Conditions) []*cloudrunv1.Condition {
 	out := make([]*cloudrunv1.Condition, 0, len(conditions))
 	for _, cond := range conditions {
-		var ts *timestamppb.Timestamp
-		if !cond.LastTransitionTime.Inner.IsZero() {
-			ts = timestamppb.New(cond.LastTransitionTime.Inner.Time)
-		}
 		out = append(out, &cloudrunv1.Condition{
 			Type:               string(cond.Type),
 			Status:             mapConditionStatus(cond.Status),
 			Reason:             cond.Reason,
-			Message:            cond.Message,
-			LastTransitionTime: ts,
+			Message:            sanitizedMessage(cond.Message),
+			LastTransitionTime: k8s.ProtoTimestamp(cond.LastTransitionTime.Inner.Time),
 		})
 	}
 	return out

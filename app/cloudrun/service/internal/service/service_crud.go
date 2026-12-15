@@ -12,7 +12,6 @@ import (
 	corecrud "github.com/Servora-Kit/servora/crud"
 	terrors "github.com/Servora-Kit/servora/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
-	"go.einride.tech/aip/resourcename"
 	"google.golang.org/protobuf/types/known/emptypb"
 )
 
@@ -42,9 +41,6 @@ func (s *ServiceService) CreateService(ctx context.Context, req *cloudrunv1.Crea
 	if err != nil {
 		return nil, err
 	}
-	if locName.ContainsWildcard() {
-		return nil, corecrud.InvalidResourceName("parent", "parent location must not contain wildcard '-'")
-	}
 	if err := biz.ValidateServiceID(req.GetServiceId()); err != nil {
 		return nil, serviceError(ctx, err)
 	}
@@ -64,7 +60,7 @@ func (s *ServiceService) CreateService(ctx context.Context, req *cloudrunv1.Crea
 }
 
 func (s *ServiceService) GetService(ctx context.Context, req *cloudrunv1.GetServiceRequest) (*cloudrunv1.Service, error) {
-	svcName, err := parseConcreteServiceName("name", req.GetName())
+	svcName, err := cloudrunv1.ParseServiceName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -79,9 +75,6 @@ func (s *ServiceService) ListServices(ctx context.Context, req *cloudrunv1.ListS
 	locName, err := locationv1.ParseLocationName(req.GetParent())
 	if err != nil {
 		return nil, err
-	}
-	if locName.Project == resourcename.Wildcard {
-		return nil, corecrud.InvalidResourceName("parent", "project segment must not be wildcard '-'")
 	}
 	query, err := s.plan.PrepareList(corecrud.ListInput{
 		Collection:   locName.MustFormat() + "/services",
@@ -114,7 +107,7 @@ func (s *ServiceService) UpdateService(ctx context.Context, req *cloudrunv1.Upda
 	if req.GetService() == nil {
 		return nil, kerrors.BadRequest("INVALID_ARGUMENT", "service is required")
 	}
-	svcName, err := parseConcreteServiceName("service.name", req.GetService().GetName())
+	svcName, err := cloudrunv1.ParseServiceName(req.GetService().GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +123,7 @@ func (s *ServiceService) UpdateService(ctx context.Context, req *cloudrunv1.Upda
 }
 
 func (s *ServiceService) DeleteService(ctx context.Context, req *cloudrunv1.DeleteServiceRequest) (*emptypb.Empty, error) {
-	svcName, err := parseConcreteServiceName("name", req.GetName())
+	svcName, err := cloudrunv1.ParseServiceName(req.GetName())
 	if err != nil {
 		return nil, err
 	}
@@ -141,26 +134,22 @@ func (s *ServiceService) DeleteService(ctx context.Context, req *cloudrunv1.Dele
 }
 
 func (s *ServiceService) ListServiceEvents(ctx context.Context, req *cloudrunv1.ListServiceEventsRequest) (*cloudrunv1.ListServiceEventsResponse, error) {
-	svcName, err := parseConcreteServiceName("parent", req.GetParent())
+	svcName, err := cloudrunv1.ParseServiceName(req.GetParent())
 	if err != nil {
 		return nil, err
 	}
-	events, err := s.uc.ListServiceEvents(ctx, svcName)
+	page, err := s.uc.ListServiceEvents(ctx, svcName, biz.EventListQuery{
+		PageSize:  req.GetPageSize(),
+		PageToken: req.GetPageToken(),
+		Filter:    req.GetFilter(),
+	})
 	if err != nil {
 		return nil, serviceError(ctx, err)
 	}
-	return &cloudrunv1.ListServiceEventsResponse{Events: events}, nil
-}
-
-func parseConcreteServiceName(field, raw string) (cloudrunv1.ServiceName, error) {
-	name, err := cloudrunv1.ParseServiceName(raw)
-	if err != nil {
-		return cloudrunv1.ServiceName{}, err
-	}
-	if name.ContainsWildcard() {
-		return cloudrunv1.ServiceName{}, corecrud.InvalidResourceName(field, "service resource name must not contain wildcard '-'")
-	}
-	return name, nil
+	return &cloudrunv1.ListServiceEventsResponse{
+		Events:        page.Events,
+		NextPageToken: page.NextPageToken,
+	}, nil
 }
 
 func serviceError(ctx context.Context, err error) error {
@@ -183,6 +172,8 @@ func serviceError(ctx context.Context, err error) error {
 			return cloudrunv1.ErrorServiceErrorReasonInvalidSpec("%s", err.Error())
 		case errors.Is(err, biz.ErrQuotaExceeded):
 			return cloudrunv1.ErrorServiceErrorReasonQuotaExceeded("regional cluster resource quota exceeded")
+		case errors.Is(err, biz.ErrLogUnavailable):
+			return cloudrunv1.ErrorServiceErrorReasonLogUnavailable("application logs are temporarily unavailable")
 		case errors.Is(err, biz.ErrClusterUnavailable):
 			return unavailable
 		}

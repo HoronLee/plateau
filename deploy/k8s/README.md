@@ -7,12 +7,13 @@
 ```text
 deploy/k8s/
 ├── vendor/                   # 离线固化的上游控制器清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0 / Knative Serving & net-gateway-api v1.24.1）
-├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / Kafka / CH / Meili / RustFS / OO / OTel）
+├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / Kafka / CH / Meili / RustFS / OO / 内部 OTel）
+├── otel/                     # 工作负载集群节点 OTel 采集组件（otel-application-logs DaemonSet、最小只读 Pod RBAC 与单管道配置）
 ├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 6 Go + 4 Web 工作负载
 ├── gateway/                  # 常数级内外网关（单外部 plateau-gateway + 内网 ClusterIP plateau-internal-gateway）、HTTPRoute、SecurityPolicy 与三层 BackendTrafficPolicy
 ├── knative/                  # knative-serving ConfigMap（network / domain / gateway / autoscaler / defaults / gc / observability）
 └── overlays/
-    ├── local/                # 本地开发开箱即用层（含 infra + apps + gateway + knative + Mailpit + 自签根 CA + *.plateau.localhost / *.run.plateau.localhost 证书）
+    ├── local/                # 本地开发开箱即用层（含 infra + otel + apps + gateway + knative + Mailpit + 自签根 CA + *.plateau.localhost / *.run.plateau.localhost 证书）
     └── prod/                 # 标准生产集群补丁层（含 apps + gateway + knative + ACME 双通配 Certificate + knative-serving.example.yaml Operator 参考）
 ```
 
@@ -26,6 +27,7 @@ deploy/k8s/
    - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发；`traffic-policy.yaml` 按三层治理超时——控制面常规 `https` 监听器挂载 `30s` 默认超时、本地速率限制与 Envoy 本地 `401`/`429` JSON 响应覆写（`source: Local`），控制面流式路由（如 `admin-mcp-route`）通过路由级 `plateau-streaming-traffic-policy` 豁免请求总超时（`0s` + `300s` 空闲回收），租户容器数据面 `run-https`（`*.run.<domain>`，按 `plateau.dev/workload-namespace: "true"` Namespace Selector 自动放行）通过 Knative `HTTPRouteRequestTimeout` 将网关层超时置为 `0s` 并交由 Knative Revision `timeoutSeconds` 管控；
    - `plateau-internal-gateway` 以 `ClusterIP` 形态承接 Knative `local-gateways`（`cluster-local` 集群内私有服务流量），不占用宿主机 `:80/:443` 端口。
 3. **控制器离线安装**：`vendor/` 内置固定版本的 `cert-manager.yaml`、`envoy-gateway.yaml` 以及 `knative-serving-{crds,core}.yaml`、`knative-net-gateway-api.yaml`，新集群执行 `just k8s::bootstrap` 无需访问 GitHub 即可完成控制器与 CRD 安装。
+4. **应用日志**：本地 `just dev` 先启动 ClickHouse 和独立的 `deploy/k8s/otel/`（`otel-application-logs` DaemonSet），再启动 CloudRun。Tilt 注入 `kube-system` 的 UID，按节点运行时补充 OrbStack 只读日志挂载。直接使用 `just k8s::apply` 的 Docker 运行时集群需同样挂载 `/var/lib/docker/containers`。节点按 `pcp-*` 下的 `user-container` 文件采集，经 `k8sattributes` 提取受管工作负载 UID（`plateau.workload.uid`）写入 `logging.otel_logs`。持久状态放在节点 `/var/lib/plateau/otel-application-logs`，每个状态文件最多 128 MiB。默认每实例每秒上限 1000 行、1 MiB（超出部分与未关联受管 UID 的记录直接丢弃）；部署前按磁盘配额、轮转和同节点负载调整 `LOG_LINES`、`LOG_BYTES`。
 
 ## 本地集群快速启动（`overlays/local`）
 
@@ -66,6 +68,7 @@ just dev-reset
    ```
 2. **配置证书签发器**：参考 `overlays/prod/cluster-issuer.example.yaml` 创建 `ClusterIssuer/letsencrypt-dns01`（或将 `overlays/prod/certificate.yaml` 指向集群现有签发器）。
 3. **准备 CloudRun 数据库**。先在生产 PostgreSQL 实例上创建 `cloudrun` 数据库，确保服务账号有连接数据库和迁移表结构的权限。部署后，`cloudrun-service` 会在启动时迁移表结构。
+   生产的各工作负载集群需单独部署 [`deploy/k8s/otel/`](otel/kustomization.yaml)（纯管理集群无需部署节点采集器）。在 `plateau` 命名空间配置 `otel-cluster.uid` 为本集群 `kube-system` 的 UID，提供 `plateau-env` 中的 `CLICKHOUSE_ADDR` 和 `CLICKHOUSE_USER` 及 `plateau-secrets` 中的 `CLICKHOUSE_PASSWORD`。`logging.otel_logs` 表的结构与物理留存 TTL（默认 `168h` / 7 天）由平台日志基础设施与迁移流程维护，运维可将生产采集器 exporter 设为 `create_schema: false`；业务服务的 `CLOUDRUN_LOG_RETENTION_DAYS` 仅用于控制查询窗口，不执行数据库 DDL。
 4. **注入生产密钥**（切勿提交至 Git）：
    - 创建 Namespace：`kubectl apply -f deploy/k8s/apps/namespace.yaml`
    - 参考 `overlays/prod/secret-env.example.yaml` 创建 `Secret/plateau-secrets` 与 `Secret/admin-oidc-client-secret`（确保 `client-secret` 与 `IDENTITY_ADMIN_CLIENT_SECRET` 一致）。在 `Secret/plateau-secrets` 中设置 `CLOUDRUN_DATABASE_DSN`，指向上一步创建的 `cloudrun` 数据库。

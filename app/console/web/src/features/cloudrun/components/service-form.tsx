@@ -1,4 +1,4 @@
-import { useRef, useState, type FormEvent } from "react"
+import { useEffect, useRef, useState, type FormEvent } from "react"
 import { ChevronDown, Plus } from "lucide-react"
 import type { CreateServiceRequest, Service, UpdateServiceRequest } from "@plateau/api/plateau/cloudrun/v1"
 import { ServiceName } from "@plateau/api/plateau/cloudrun/v1/service.crud"
@@ -20,19 +20,20 @@ interface ServiceFormProps {
   locations: ReturnType<typeof availableLocations>
   initialLocationId?: string
   service?: Service
+  focusField?: string
   writable: boolean
   onCancel: () => void
   onSubmit: (request: CreateServiceRequest | UpdateServiceRequest) => Promise<void>
 }
 
-export function ServiceForm({ locations, initialLocationId, service, writable, onCancel, onSubmit }: ServiceFormProps) {
+export function ServiceForm({ locations, initialLocationId, service, focusField, writable, onCancel, onSubmit }: ServiceFormProps) {
   const [original] = useState(service)
   const [draft, setDraft] = useState(() => initialServiceDraft(original))
   const [locationId, setLocationId] = useState(() => original
     ? ServiceName.tryParse(original.name ?? "")?.location
     : (locations.find((item) => item.locationId === initialLocationId) ?? locations[0])?.locationId)
   const [text, setText] = useState("")
-  const [tab, setTab] = useState("settings")
+  const [tab, setTab] = useState(focusField === "env" ? "variables" : "settings")
   const [attempted, setAttempted] = useState(false)
   const [busy, setBusy] = useState(false)
   const registry = useRef<HTMLDetailsElement>(null)
@@ -47,6 +48,18 @@ export function ServiceForm({ locations, initialLocationId, service, writable, o
   const firstError = Object.keys(errors)[0]
   const unchanged = !!original && !firstError && !request
   const disabled = !writable || busy || !location || unchanged
+
+  useEffect(() => {
+    if (!focusField || !writable) return
+    const frame = requestAnimationFrame(() => {
+      const field = document.getElementById(focusField) ?? document.getElementById(focusField.replace(/-port$/, ""))
+      const details = field?.closest("details")
+      if (details) details.open = true
+      field?.focus({ preventScroll: true })
+      field?.scrollIntoView({ block: "center" })
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [focusField, writable])
 
   function change(patch: Partial<ServiceDraft>) {
     setDraft((current) => ({ ...current, ...patch }))
@@ -165,13 +178,13 @@ export function ServiceForm({ locations, initialLocationId, service, writable, o
 
         <details ref={advanced} className="group border-y py-4">
           <summary className="flex cursor-pointer list-none items-center gap-2 font-semibold">
-            <ChevronDown className="size-4 -rotate-90 group-open:rotate-0" />容器、变量与网络
+            <ChevronDown className="size-4 -rotate-90 group-open:rotate-0" />容器配置
           </summary>
           <Tabs className="mt-3 min-w-0 gap-5" value={tab} onValueChange={setTab}>
             <div className="overflow-x-auto pb-1">
-              <TabsList variant="line" aria-label="容器、变量与网络">
+              <TabsList variant="line" aria-label="容器配置">
                 <TabsTrigger value="settings">设置</TabsTrigger>
-                <TabsTrigger value="variables">变量和密钥</TabsTrigger>
+                <TabsTrigger value="variables">变量</TabsTrigger>
                 <TabsTrigger value="network">网络</TabsTrigger>
                 <TabsTrigger value="volumes" disabled>存储卷</TabsTrigger>
               </TabsList>
@@ -213,7 +226,7 @@ export function ServiceForm({ locations, initialLocationId, service, writable, o
 
       <div className="flex min-w-0 flex-wrap items-center gap-3">
         <Button type="submit" disabled={disabled}>
-          {busy ? "提交中…" : original ? "部署新版本" : "创建服务"}
+          {busy ? "提交中…" : original ? "部署" : "创建服务"}
         </Button>
         <Button type="button" variant="outline" disabled={busy} onClick={() => { reset(); onCancel() }}>取消</Button>
         {unchanged && <span className="text-[13px] text-muted-foreground">配置未变更</span>}

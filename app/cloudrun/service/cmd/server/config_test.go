@@ -10,6 +10,7 @@ import (
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
+	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
@@ -24,6 +25,9 @@ func TestConfigScan(t *testing.T) {
 	for _, key := range []string{
 		"API_DOCS_ENABLE",
 		"CLOUDRUN_DATABASE_DSN",
+		"CLICKHOUSE_ADDR",
+		"CLICKHOUSE_USER",
+		"CLICKHOUSE_PASSWORD",
 		"APP_VERSION",
 		"APP_ENV",
 		"CLOUD_API_PUBLIC_ORIGIN",
@@ -47,12 +51,14 @@ func TestConfigScan(t *testing.T) {
 		"CLOUDRUN_MAX_INSTANCE_COUNT_LIMIT",
 		"CLOUDRUN_MAX_CONCURRENCY_LIMIT",
 		"CLOUDRUN_MAX_TIMEOUT_SECONDS",
+		"CLOUDRUN_LOG_RETENTION_DAYS",
 	} {
 		t.Setenv(key, "")
 		require.NoError(t, os.Unsetenv(key))
 	}
 
 	t.Run("defaults", func(t *testing.T) {
+		t.Setenv("CLICKHOUSE_DB", "audit")
 		t.Setenv("FGA_STORE_ID", "01M2AY5F5K50N3M0Z9B911E84B")
 		t.Setenv("FGA_MODEL_ID", "01M2AZ23CANE94JEQ5K56CS0P3")
 
@@ -64,6 +70,7 @@ func TestConfigScan(t *testing.T) {
 		obsCfg := new(obsv1.Observability)
 		serverCfg := new(serverv1.Server)
 		dbCfg := new(dbv1.Database)
+		logCfg := new(clickhousepb.ClickHouse)
 		k8sRegCfg := new(k8sregv1.Registry)
 		cloudrunCfg := new(conf.Cloudrun)
 		clusterCfg := new(k8spb.Cluster)
@@ -71,7 +78,7 @@ func TestConfigScan(t *testing.T) {
 		openFGACfg := new(openfgapb.OpenFGA)
 		kafkaCfg := new(kafkapb.Kafka)
 		auditCfg := new(auditpb.AuditEmitter)
-		require.NoError(t, svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg))
+		require.NoError(t, svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, logCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg))
 		require.NoError(t, loaded.Value("registry.k8s").Scan(k8sRegCfg))
 		clientMap, _ := loaded.Value("client").Map()
 
@@ -81,6 +88,8 @@ func TestConfigScan(t *testing.T) {
 		require.Equal(t, "cloudrun.service", appCfg.GetName())
 		require.Equal(t, "https://api.plateau.localhost", appCfg.GetExternalUrl())
 		require.Equal(t, "postgres://postgres:postgres@postgres:5432/cloudrun?sslmode=disable", dbCfg.GetDsn())
+		require.Equal(t, "logging", logCfg.GetDatabase())
+		require.Equal(t, []string{"clickhouse:9000"}, logCfg.GetAddrs())
 		require.Empty(t, clientMap)
 		require.Equal(t, "otel-collector:4317", obsCfg.GetOtlp().GetEndpoint())
 		require.True(t, k8sRegCfg.GetEnable())
@@ -99,6 +108,7 @@ func TestConfigScan(t *testing.T) {
 		require.Equal(t, int32(1000), cloudrunCfg.GetMaxConcurrencyLimit())
 		require.Equal(t, int32(300), cloudrunCfg.GetDefaultTimeoutSeconds())
 		require.Equal(t, int32(600), cloudrunCfg.GetMaxTimeoutSeconds())
+		require.Equal(t, int32(7), cloudrunCfg.GetLogRetentionDays())
 
 		require.Empty(t, clusterCfg.GetKubeconfig())
 		require.Equal(t, "plateau", clusterCfg.GetNamespace())
@@ -140,6 +150,7 @@ func TestConfigScan(t *testing.T) {
 		t.Setenv("CLOUDRUN_MAX_INSTANCE_COUNT_LIMIT", "250")
 		t.Setenv("CLOUDRUN_MAX_CONCURRENCY_LIMIT", "2000")
 		t.Setenv("CLOUDRUN_MAX_TIMEOUT_SECONDS", "900")
+		t.Setenv("CLOUDRUN_LOG_RETENTION_DAYS", "3")
 
 		loaded, err := svrconfig.Load("../../configs")
 		require.NoError(t, err)
@@ -153,5 +164,16 @@ func TestConfigScan(t *testing.T) {
 		require.Equal(t, int32(250), cloudrunCfg.GetMaxInstanceCountLimit())
 		require.Equal(t, int32(2000), cloudrunCfg.GetMaxConcurrencyLimit())
 		require.Equal(t, int32(900), cloudrunCfg.GetMaxTimeoutSeconds())
+		require.Equal(t, int32(3), cloudrunCfg.GetLogRetentionDays())
 	})
+
+	for _, value := range []string{"0", "-1"} {
+		t.Run("invalid_log_retention_days_"+value, func(t *testing.T) {
+			t.Setenv("CLOUDRUN_LOG_RETENTION_DAYS", value)
+			loaded, err := svrconfig.Load("../../configs")
+			require.NoError(t, err)
+			t.Cleanup(func() { _ = loaded.Close() })
+			require.ErrorContains(t, svrconfig.Scan(loaded, new(conf.Cloudrun)), "log_retention_days")
+		})
+	}
 }

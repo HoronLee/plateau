@@ -60,12 +60,11 @@ spec:
             periodSeconds: 15
             timeoutSeconds: 5
           readinessProbe:
-            httpGet:
-              path: /ping
-              port: http
-            initialDelaySeconds: 10
-            periodSeconds: 10
-            timeoutSeconds: 5
+            exec:
+              command: ["clickhouse-client", "--user", "clickhouse", "--port", "9000", "--query", "SELECT 1"]
+            initialDelaySeconds: 3
+            periodSeconds: 3
+            timeoutSeconds: 3
           volumeMounts:
             - name: data
               mountPath: /var/lib/clickhouse

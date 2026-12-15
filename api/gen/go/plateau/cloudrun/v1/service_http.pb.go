@@ -32,7 +32,7 @@ type ServiceServiceHTTPServer interface {
 	DeleteService(context.Context, *DeleteServiceRequest) (*emptypb.Empty, error)
 	// GetService GetService returns one CloudRun container service with live regional reconciliation status.
 	GetService(context.Context, *GetServiceRequest) (*Service, error)
-	// ListServiceEvents ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+	// ListServiceEvents ListServiceEvents returns recent cluster events and observable deployment diagnostics, newest first.
 	ListServiceEvents(context.Context, *ListServiceEventsRequest) (*ListServiceEventsResponse, error)
 	// ListServices ListServices paginates CloudRun container services within a concrete location or across all locations ("-").
 	ListServices(context.Context, *ListServicesRequest) (*ListServicesResponse, error)
@@ -195,7 +195,7 @@ type ServiceServiceHTTPClient interface {
 	DeleteService(ctx context.Context, req *DeleteServiceRequest, opts ...http.CallOption) (rsp *emptypb.Empty, err error)
 	// GetService GetService returns one CloudRun container service with live regional reconciliation status.
 	GetService(ctx context.Context, req *GetServiceRequest, opts ...http.CallOption) (rsp *Service, err error)
-	// ListServiceEvents ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+	// ListServiceEvents ListServiceEvents returns recent cluster events and observable deployment diagnostics, newest first.
 	ListServiceEvents(ctx context.Context, req *ListServiceEventsRequest, opts ...http.CallOption) (rsp *ListServiceEventsResponse, err error)
 	// ListServices ListServices paginates CloudRun container services within a concrete location or across all locations ("-").
 	ListServices(ctx context.Context, req *ListServicesRequest, opts ...http.CallOption) (rsp *ListServicesResponse, err error)
@@ -263,7 +263,7 @@ func (c *ServiceServiceHTTPClientImpl) GetService(ctx context.Context, in *GetSe
 	return &out, nil
 }
 
-// ListServiceEvents ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+// ListServiceEvents ListServiceEvents returns recent cluster events and observable deployment diagnostics, newest first.
 func (c *ServiceServiceHTTPClientImpl) ListServiceEvents(ctx context.Context, in *ListServiceEventsRequest, opts ...http.CallOption) (*ListServiceEventsResponse, error) {
 	var out ListServiceEventsResponse
 	pattern := "/v1/cloudrun/{parent=projects/*/locations/*/services/*}/events"

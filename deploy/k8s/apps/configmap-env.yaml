@@ -56,6 +56,7 @@ data:
   CLICKHOUSE_ADDR: "clickhouse:9000"
   CLICKHOUSE_DB: "audit"
   CLICKHOUSE_USER: "clickhouse"
+  CLOUDRUN_LOG_RETENTION_DAYS: "7"
   MEILI_HOST: "http://meilisearch:7700"
   BLOG_S3_ENDPOINT: "http://rustfs:9000"
   BLOG_S3_PUBLIC_ENDPOINT: "https://s3.plateau.localhost"

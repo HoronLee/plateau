@@ -1,0 +1,11 @@
+clickhouse:
+  addrs:
+    - "${CLICKHOUSE_ADDR:clickhouse:9000}"
+  database: logging
+  username: "${CLICKHOUSE_USER:clickhouse}"
+  password: "${CLICKHOUSE_PASSWORD:clickhouse}"
+  dial_timeout: 10s
+  read_timeout: 30s
+  max_open_conns: 10
+  max_idle_conns: 5
+  conn_max_lifetime: 300s

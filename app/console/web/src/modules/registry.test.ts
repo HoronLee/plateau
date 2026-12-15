@@ -46,7 +46,7 @@ test("Cloud Run service routes select one page, with no destinations for upcomin
     { label: "作业", icon: ListChecks, disabledReason: "即将支持" },
     { label: "工作器池", icon: Boxes, disabledReason: "即将支持" },
   ])
-  for (const path of [`${base}/`, `${base}/new`, detail, `${detail}/`, `${detail}/edit`]) {
+  for (const path of [`${base}/`, `${base}/new`, detail, `${detail}/`, `${detail}/edit`, `${detail}/logs`]) {
     assert.equal(matchConsoleNavigation("project", path)?.page, match.entry.items[0])
   }
 })

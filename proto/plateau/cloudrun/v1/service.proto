@@ -114,7 +114,7 @@ service ServiceService {
     };
   }
 
-  // ListServiceEvents returns recent Kubernetes events associated with the service, its revisions, and its pods.
+  // ListServiceEvents returns recent cluster events and observable deployment diagnostics, newest first.
   rpc ListServiceEvents(ListServiceEventsRequest) returns (ListServiceEventsResponse) {
     option (google.api.http) = {get: "/v1/cloudrun/{parent=projects/*/locations/*/services/*}/events"};
     option (google.api.method_signature) = "parent";
@@ -146,6 +146,7 @@ enum ServiceErrorReason {
   SERVICE_ERROR_REASON_INVALID_SPEC = 7 [(servora.errors.v1.code) = 400];
   SERVICE_ERROR_REASON_QUOTA_EXCEEDED = 8 [(servora.errors.v1.code) = 429];
   SERVICE_ERROR_REASON_CLUSTER_UNAVAILABLE = 9 [(servora.errors.v1.code) = 503];
+  SERVICE_ERROR_REASON_LOG_UNAVAILABLE = 10 [(servora.errors.v1.code) = 503];
 }
 
 // IngressTraffic controls network visibility for a CloudRun service endpoint.
@@ -168,6 +169,59 @@ enum ConditionStatus {
   CONDITION_STATUS_TRUE = 1;
   CONDITION_STATUS_FALSE = 2;
   CONDITION_STATUS_UNKNOWN = 3;
+}
+
+// ServingState describes the observed primary route, independently of the latest deployment.
+enum ServingState {
+  SERVING_STATE_UNSPECIFIED = 0;
+  SERVING_STATE_SERVING = 1;
+  SERVING_STATE_UNAVAILABLE = 2;
+  SERVING_STATE_UNKNOWN = 3;
+}
+
+enum DeploymentPhase {
+  DEPLOYMENT_PHASE_UNSPECIFIED = 0;
+  DEPLOYMENT_PHASE_STARTING = 1;
+  DEPLOYMENT_PHASE_WAITING_FOR_READINESS = 2;
+  DEPLOYMENT_PHASE_READY = 3;
+  DEPLOYMENT_PHASE_SCALED_TO_ZERO = 4;
+  DEPLOYMENT_PHASE_FAILED = 5;
+}
+
+enum DiagnosticReason {
+  DIAGNOSTIC_REASON_UNSPECIFIED = 0;
+  DIAGNOSTIC_REASON_CONNECTION_REFUSED = 1;
+  DIAGNOSTIC_REASON_HEALTH_CHECK_FAILED = 2;
+  DIAGNOSTIC_REASON_IMAGE_PULL_FAILED = 3;
+  DIAGNOSTIC_REASON_CONFIGURATION_ERROR = 4;
+  DIAGNOSTIC_REASON_CONTAINER_EXITED = 5;
+  DIAGNOSTIC_REASON_OUT_OF_MEMORY = 6;
+  DIAGNOSTIC_REASON_SCHEDULING_FAILED = 7;
+  DIAGNOSTIC_REASON_ROUTE_NOT_READY = 8;
+}
+
+// A confirmed observation, never a raw proxy log or credential-bearing error.
+message DeploymentDiagnostic {
+  DiagnosticReason reason = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  // Editable field in Service, when the evidence identifies one.
+  string field_path = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int32 target_port = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int32 previous_ready_port = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int32 exit_code = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int32 restart_count = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string memory_limit = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp observed_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+message DeploymentStatus {
+  // Empty if this deployment has not created a revision.
+  string revision = 1 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Revision"}
+  ];
+  DeploymentPhase phase = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentDiagnostic diagnostic = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Service represents a serverless stateless container application managed by CloudRun.
@@ -208,6 +262,9 @@ message Service {
   google.protobuf.Timestamp create_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp update_time = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
   string etag = 20;
+  ServingState serving_state = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentStatus latest_deployment = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentDiagnostic route_diagnostic = 23 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // RegistryAuth provides INPUT_ONLY private container registry credentials managed as a Kubernetes pull Secret.
@@ -329,7 +386,7 @@ message Condition {
   google.protobuf.Timestamp last_transition_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
-// ServiceEvent projects a Kubernetes Event associated with a CloudRun service, revision, or pod.
+// ServiceEvent describes a deployment attempt or an associated cluster event.
 message ServiceEvent {
   string uid = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
   string involved_kind = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
@@ -340,6 +397,13 @@ message ServiceEvent {
   int32 count = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp first_time = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp last_time = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string revision = 10 [
+    (google.api.field_behavior) = OUTPUT_ONLY,
+    (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Revision"}
+  ];
+  bool revision_not_created = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool internal_probe = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentDiagnostic diagnostic = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // CreateServiceRequest deploys a new CloudRun service under a concrete project location.
@@ -419,16 +483,27 @@ message DeleteServiceRequest {
   bool allow_missing = 3 [(google.api.field_behavior) = OPTIONAL];
 }
 
-// ListServiceEventsRequest lists recent troubleshooting events for a CloudRun service.
+// ListServiceEventsRequest filters the service's event history before pagination.
 message ListServiceEventsRequest {
   string parent = 1 [
     (google.api.field_behavior) = REQUIRED,
     (google.api.resource_reference) = {type: "cloudrun.plateau.dev/Service"},
     (buf.validate.field).string.min_len = 1
   ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  // revision = "<name>" or revision_not_created = true, optionally AND type = "Warning" or "Normal".
+  string filter = 4 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // ListServiceEventsResponse returns troubleshooting events ordered by most recent occurrence first.
 message ListServiceEventsResponse {
   repeated ServiceEvent events = 1;
+  string next_page_token = 2;
 }

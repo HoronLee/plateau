@@ -12,6 +12,7 @@ import (
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/server"
 	internalservice "github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
+	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
@@ -26,6 +27,7 @@ func wireApp(
 	*bootstrap.Runtime,
 	*serverv1.Server,
 	*dbv1.Database,
+	*clickhousepb.ClickHouse,
 	*conf.Cloudrun,
 	*k8spb.Cluster,
 	*jwtconfpb.JwtAuthnConfig,

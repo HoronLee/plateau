@@ -6,9 +6,10 @@ import type {
   TrafficTargetStatus,
   UpdateServiceRequest,
 } from "@plateau/api/plateau/cloudrun/v1"
-import { RevisionName } from "@plateau/api/plateau/cloudrun/v1/revision.crud"
 import { ServiceName, ServiceUpdateFields } from "@plateau/api/plateau/cloudrun/v1/service.crud"
 import { makeUpdateMask } from "@servora/proto-utils/crud"
+
+import { belongsToService } from "./service-model.ts"
 
 export function desiredTraffic(service: Service): TrafficTarget[] {
   if (!service.traffic?.length) return [{ latestRevision: true, percent: 100 }]
@@ -34,28 +35,27 @@ function trafficSignature(targets: TrafficTarget[]) {
     .join("\n")
 }
 
-function belongsToService(service: Service, name?: string): name is string {
-  const parts = RevisionName.tryParse(name ?? "")
-  return parts !== null && !RevisionName.containsWildcard(parts) &&
-    ServiceName.format(parts) === service.name && parts.revision.startsWith(`${parts.service}-`)
-}
-
-export function revisionOptions(service: Service, pages: ListRevisionsResponse[] = []) {
-  const options = new Map<string, Revision | undefined>()
+export function revisionHistory(service: Service, pages: ListRevisionsResponse[] = []) {
+  const options = new Map<string, Revision>()
   for (const page of pages) {
     for (const revision of page.revisions ?? []) {
-      if (belongsToService(service, revision.name)) options.set(revision.name, revision)
+      if (belongsToService(service.name, revision.name)) options.set(revision.name, revision)
     }
   }
+  return options
+}
+
+export function revisionOptions(service: Service, pages?: ListRevisionsResponse[]) {
+  const options: Map<string, Revision | undefined> = revisionHistory(service, pages)
   for (const { revision } of service.traffic ?? []) {
-    if (belongsToService(service, revision) && !options.has(revision)) options.set(revision, undefined)
+    if (belongsToService(service.name, revision) && !options.has(revision)) options.set(revision, undefined)
   }
   return options
 }
 
 export function canRollback(service: Service, revision: Revision) {
   return revision.name !== service.latestCreatedRevision && !revision.reconciling &&
-    belongsToService(service, revision.name) &&
+    belongsToService(service.name, revision.name) &&
     revision.conditions?.some(({ type, status }) => type === "Ready" && status === "CONDITION_STATUS_TRUE") === true
 }
 
@@ -82,7 +82,7 @@ export function planTraffic(service: Service, targets: TrafficTarget[]): Traffic
   const tags = new Set<string>()
   for (const [index, { latestRevision, revision, percent, tag }] of targets.entries()) {
     const validTarget = latestRevision === undefined
-      ? belongsToService(service, revision)
+      ? belongsToService(service.name, revision)
       : latestRevision && revision === undefined
     if (!validTarget) {
       return { total, issue: { index, field: "revision", message: "请选择本服务的版本或跟随最新版本。" } }

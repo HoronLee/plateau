@@ -10,7 +10,7 @@ import (
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
 	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
-	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
+	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
@@ -38,7 +38,6 @@ func newApp(
 	rt *bootstrap.Runtime,
 	gs *grpc.Server,
 	hs *http.Server,
-	_ *data.Data,
 ) *kratos.App {
 	return rt.NewApp(
 		kratos.Server(gs, hs),
@@ -65,17 +64,18 @@ func run() error {
 
 	serverCfg := &serverv1.Server{}
 	dbCfg := &dbv1.Database{}
+	logCfg := &clickhousepb.ClickHouse{}
 	cloudrunCfg := &conf.Cloudrun{}
 	clusterCfg := &k8spb.Cluster{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
 	openFGACfg := &openfgapb.OpenFGA{}
 	kafkaCfg := &kafkapb.Kafka{}
 	auditCfg := &auditpb.AuditEmitter{}
-	if err := bootstrap.Scan(rt, serverCfg, dbCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, dbCfg, logCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan CloudRun configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, serverCfg, dbCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg)
+		return wireApp(rt, serverCfg, dbCfg, logCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg)
 	})
 }

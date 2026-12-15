@@ -20,6 +20,7 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
+	servingclient "knative.dev/serving/pkg/client/clientset/versioned/typed/serving/v1"
 )
 
 type serviceRepo struct {
@@ -182,8 +183,8 @@ func (r *serviceRepo) ListServices(
 					)
 					continue
 				}
-				if knSvc, ok := runtimeMap[row.ServiceID]; ok {
-					svcName := cloudrunv1.NewServiceName(row.ProjectID, row.LocationID, row.ServiceID)
+				svcName := cloudrunv1.NewServiceName(row.ProjectID, row.LocationID, row.ServiceID)
+				if knSvc, ok := runtimeMap[row.ServiceID]; ok && ownedService(knSvc, ns, svcName, row.ID) {
 					enriched[idx] = projectKnativeService(svcName, catalog, knSvc, r.data.cfg)
 				} else {
 					enriched[idx] = projectCatalogConditionService(
@@ -199,6 +200,9 @@ func (r *serviceRepo) ListServices(
 	}
 	_ = g.Wait()
 
+	if err := r.data.enrichDeployments(ctx, enriched); err != nil {
+		return corecrud.ListResult[*cloudrunv1.Service]{}, err
+	}
 	return corecrud.MapListResult(result, enriched), nil
 }
 
@@ -295,7 +299,14 @@ func (r *serviceRepo) GetRuntime(
 	if err != nil {
 		return nil, translateK8sError(err)
 	}
-	return projectKnativeService(name, catalog, knSvc, r.data.cfg), nil
+	if !ownedService(knSvc, ns, name, catalog.GetUid()) {
+		return nil, biz.ErrNotFound
+	}
+	out := projectKnativeService(name, catalog, knSvc, r.data.cfg)
+	if err := r.data.enrichDeployments(ctx, []*cloudrunv1.Service{out}); err != nil {
+		return nil, err
+	}
+	return out, nil
 }
 
 func (r *serviceRepo) UpdateRuntime(
@@ -317,8 +328,14 @@ func (r *serviceRepo) UpdateRuntime(
 	if err != nil {
 		return nil, translateK8sError(err)
 	}
-	if existing.Annotations[annotationServiceUID] != current.GetUid() || existing.Generation != current.GetGeneration() {
+	if !ownedService(existing, ns, name, current.GetUid()) || existing.Generation != current.GetGeneration() {
 		return nil, biz.ErrConflict
+	}
+
+	if plan.TrafficUpdated {
+		if err := r.validateTraffic(ctx, servingClient.ServingV1().Revisions(ns), existing, plan.Traffic); err != nil {
+			return nil, err
+		}
 	}
 
 	patched := existing.DeepCopy()
@@ -394,4 +411,26 @@ func (r *serviceRepo) DeleteRuntime(ctx context.Context, name cloudrunv1.Service
 		return nil
 	}
 	return translateK8sError(err)
+}
+
+func (r *serviceRepo) validateTraffic(ctx context.Context, client servingclient.RevisionInterface, svc *servingv1.Service, traffic []*cloudrunv1.TrafficTarget) error {
+	seen := make(map[string]bool)
+	for _, target := range traffic {
+		id := target.GetRevision()
+		if id == "" || seen[id] {
+			continue
+		}
+		seen[id] = true
+		rev, err := client.Get(ctx, id, metav1.GetOptions{})
+		if apierrors.IsNotFound(err) {
+			return biz.ErrConflict
+		}
+		if err != nil {
+			return translateK8sError(err)
+		}
+		if !ownedRevision(svc, rev) || rev.DeletionTimestamp != nil || !rev.IsReady() {
+			return biz.ErrConflict
+		}
+	}
+	return nil
 }

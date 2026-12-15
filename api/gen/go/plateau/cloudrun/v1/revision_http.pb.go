@@ -18,15 +18,18 @@ var _ = new(context.Context)
 const _ = http.SupportPackageIsVersion3
 
 const OperationRevisionServiceGetRevision = "/plateau.cloudrun.v1.RevisionService/GetRevision"
+const OperationRevisionServiceListRevisionLogs = "/plateau.cloudrun.v1.RevisionService/ListRevisionLogs"
 const OperationRevisionServiceListRevisions = "/plateau.cloudrun.v1.RevisionService/ListRevisions"
 const OperationRevisionServiceWatchRevisionLogs = "/plateau.cloudrun.v1.RevisionService/WatchRevisionLogs"
 
 type RevisionServiceHTTPServer interface {
 	// GetRevision GetRevision returns one immutable CloudRun revision snapshot by canonical resource name.
 	GetRevision(context.Context, *GetRevisionRequest) (*Revision, error)
+	// ListRevisionLogs ListRevisionLogs returns an older page of retained application output in chronological order.
+	ListRevisionLogs(context.Context, *ListRevisionLogsRequest) (*ListRevisionLogsResponse, error)
 	// ListRevisions ListRevisions paginates immutable revisions belonging to a CloudRun service, ordered newest first.
 	ListRevisions(context.Context, *ListRevisionsRequest) (*ListRevisionsResponse, error)
-	// WatchRevisionLogs WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+	// WatchRevisionLogs WatchRevisionLogs streams retained application logs and optionally follows new output.
 	// Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
 	WatchRevisionLogs(*WatchRevisionLogsRequest, RevisionService_WatchRevisionLogsServer) error
 }
@@ -34,6 +37,7 @@ type RevisionServiceHTTPServer interface {
 func RegisterRevisionServiceHTTPServer(s *http.Server, srv RevisionServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("GET", "/v1/cloudrun/{name:projects/[^/]+/locations/[^/]+/services/[^/]+/revisions/[^/]+}:watchLogs", _RevisionService_WatchRevisionLogs0_HTTP_Handler(srv))
+	r.Handle("GET", "/v1/cloudrun/{parent:projects/[^/]+/locations/[^/]+/services/[^/]+/revisions/[^/]+}/logs", _RevisionService_ListRevisionLogs0_HTTP_Handler(srv))
 	r.Handle("GET", "/v1/cloudrun/{name:projects/[^/]+/locations/[^/]+/services/[^/]+/revisions/[^/]+}", _RevisionService_GetRevision0_HTTP_Handler(srv))
 	r.Handle("GET", "/v1/cloudrun/{parent:projects/[^/]+/locations/[^/]+/services/[^/]+}/revisions", _RevisionService_ListRevisions0_HTTP_Handler(srv))
 }
@@ -63,6 +67,28 @@ func _RevisionService_WatchRevisionLogs0_HTTP_Handler(srv RevisionServiceHTTPSer
 		})
 		_, err := h(ctx, &in)
 		return stream.Close(err)
+	}
+}
+
+func _RevisionService_ListRevisionLogs0_HTTP_Handler(srv RevisionServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in ListRevisionLogsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		http.SetOperation(ctx, OperationRevisionServiceListRevisionLogs)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			return srv.ListRevisionLogs(ctx, req.(*ListRevisionLogsRequest))
+		})
+		out, err := h(ctx, &in)
+		if err != nil {
+			return err
+		}
+		reply := out.(*ListRevisionLogsResponse)
+		return ctx.Result(200, reply)
 	}
 }
 
@@ -113,9 +139,11 @@ func _RevisionService_ListRevisions0_HTTP_Handler(srv RevisionServiceHTTPServer)
 type RevisionServiceHTTPClient interface {
 	// GetRevision GetRevision returns one immutable CloudRun revision snapshot by canonical resource name.
 	GetRevision(ctx context.Context, req *GetRevisionRequest, opts ...http.CallOption) (rsp *Revision, err error)
+	// ListRevisionLogs ListRevisionLogs returns an older page of retained application output in chronological order.
+	ListRevisionLogs(ctx context.Context, req *ListRevisionLogsRequest, opts ...http.CallOption) (rsp *ListRevisionLogsResponse, err error)
 	// ListRevisions ListRevisions paginates immutable revisions belonging to a CloudRun service, ordered newest first.
 	ListRevisions(ctx context.Context, req *ListRevisionsRequest, opts ...http.CallOption) (rsp *ListRevisionsResponse, err error)
-	// WatchRevisionLogs WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+	// WatchRevisionLogs WatchRevisionLogs streams retained application logs and optionally follows new output.
 	// Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
 	WatchRevisionLogs(ctx context.Context, req *WatchRevisionLogsRequest, opts ...http.CallOption) (RevisionService_WatchRevisionLogsClient, error)
 }
@@ -157,6 +185,23 @@ func (c *RevisionServiceHTTPClientImpl) GetRevision(ctx context.Context, in *Get
 	return &out, nil
 }
 
+// ListRevisionLogs ListRevisionLogs returns an older page of retained application output in chronological order.
+func (c *RevisionServiceHTTPClientImpl) ListRevisionLogs(ctx context.Context, in *ListRevisionLogsRequest, opts ...http.CallOption) (*ListRevisionLogsResponse, error) {
+	var out ListRevisionLogsResponse
+	pattern := "/v1/cloudrun/{parent=projects/*/locations/*/services/*/revisions/*}/logs"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("application/protojson"),
+		http.Operation(OperationRevisionServiceListRevisionLogs),
+		http.PathTemplate(pattern),
+	}, opts...)
+	err := c.cc.Invoke(ctx, "GET", path, nil, &out, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &out, nil
+}
+
 // ListRevisions ListRevisions paginates immutable revisions belonging to a CloudRun service, ordered newest first.
 func (c *RevisionServiceHTTPClientImpl) ListRevisions(ctx context.Context, in *ListRevisionsRequest, opts ...http.CallOption) (*ListRevisionsResponse, error) {
 	var out ListRevisionsResponse
@@ -174,7 +219,7 @@ func (c *RevisionServiceHTTPClientImpl) ListRevisions(ctx context.Context, in *L
 	return &out, nil
 }
 
-// WatchRevisionLogs WatchRevisionLogs streams real-time stdout/stderr lines from active user-container pods of a revision.
+// WatchRevisionLogs WatchRevisionLogs streams retained application logs and optionally follows new output.
 // Declared before GetRevision so Kratos gorilla/mux matches the ":watchLogs" custom verb route before the wildcard "{name}" GET route.
 func (c *RevisionServiceHTTPClientImpl) WatchRevisionLogs(ctx context.Context, in *WatchRevisionLogsRequest, opts ...http.CallOption) (RevisionService_WatchRevisionLogsClient, error) {
 	pattern := "/v1/cloudrun/{name=projects/*/locations/*/services/*/revisions/*}:watchLogs"
