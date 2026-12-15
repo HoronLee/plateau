@@ -1,0 +1,15 @@
+{"file":".trellis/spec/cloudrun/index.md","reason":"定位 CloudRun 领域规范和当前资源模型。"}
+{"file":".trellis/spec/cloudrun/architecture.md","reason":"区分目录、历史记录和实际运行状态，保持现有集群访问方式。"}
+{"file":".trellis/spec/cloudrun/backend.md","reason":"复用服务、版本、事件、日志以及凭据处理的现有契约。"}
+{"file":".trellis/spec/api/proto/index.md","reason":"确定公开 API 与服务私有配置的生成流程。"}
+{"file":".trellis/spec/api/proto/contracts.md","reason":"规范分页、过滤、资源名、字段存在性和错误。"}
+{"file":".trellis/spec/api/proto/generation.md","reason":"按仓库约定生成 Go、TypeScript、OpenAPI、Ent 和 Wire。"}
+{"file":".trellis/spec/service/backend/index.md","reason":"核对服务层、业务层和存储层职责。"}
+{"file":".trellis/spec/service/backend/layout.md","reason":"沿用服务文件布局和命名。"}
+{"file":".trellis/spec/plateau/infra/index.md","reason":"确认共享代码和基础设施适配的归属。"}
+{"file":".trellis/spec/plateau/infra/k8s.md","reason":"复用多集群连接池、地域寻址和项目命名空间管理。"}
+{"file":".trellis/spec/plateau/infra/clickhouse.md","reason":"复用 Servora 的 ClickHouse 连接能力。"}
+{"file":".trellis/spec/console/index.md","reason":"核对静态控制台与网关的职责。"}
+{"file":".trellis/spec/console/frontend.md","reason":"沿用路由、查询、终端和权限交互约定。"}
+{"file":".trellis/tasks/12-13-cloudrun-deployment-diagnostics/research/revision-behavior.md","reason":"区分版本条件、Pod 状态、探测证据和日志归属。"}
+{"file":".trellis/tasks/12-13-cloudrun-deployment-diagnostics/research/platform-diagnostics.md","reason":"对照平台故障说明及按版本排障体验。"}

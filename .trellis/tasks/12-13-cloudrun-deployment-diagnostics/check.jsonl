@@ -1,0 +1,13 @@
+{"file":".trellis/spec/cloudrun/index.md","reason":"定位领域现有约定和受影响的契约。"}
+{"file":".trellis/spec/cloudrun/backend.md","reason":"检查部署、分流、快照、日志权限和敏感字段。"}
+{"file":".trellis/spec/api/proto/index.md","reason":"核对公开接口和生成物检查项。"}
+{"file":".trellis/spec/api/proto/annotations.md","reason":"确认新增接口授权与审计注解。"}
+{"file":".trellis/spec/api/proto/generation.md","reason":"检查 Go、TS、私有配置与 OpenAPI 的生成一致性。"}
+{"file":".trellis/spec/service/backend/index.md","reason":"核对服务职责和受影响的调用方。"}
+{"file":".trellis/spec/service/backend/testing.md","reason":"落实真实存储、接口和集成测试要求。"}
+{"file":".trellis/spec/plateau/infra/index.md","reason":"核对共享包与业务模块的职责。"}
+{"file":".trellis/spec/plateau/infra/k8s.md","reason":"检查地域定位、集群身份、RBAC 和租户隔离。"}
+{"file":".trellis/spec/console/index.md","reason":"检查控制台入口与网关约定。"}
+{"file":".trellis/spec/console/frontend.md","reason":"检查版本切换、历史导航、订阅释放和真实浏览器场景。"}
+{"file":".trellis/spec/guides/cross-layer-thinking-guide.md","reason":"核对部署诊断、应用原文、历史分页与实时追踪的显示和权限。"}
+{"file":".trellis/tasks/12-13-cloudrun-deployment-diagnostics/research/revision-behavior.md","reason":"检查归属晚到、角色权限和代理日志脱敏。"}

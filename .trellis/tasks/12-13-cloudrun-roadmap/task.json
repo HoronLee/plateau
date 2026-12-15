@@ -18,7 +18,9 @@
   "commit": null,
   "pr_url": null,
   "subtasks": [],
-  "children": [],
+  "children": [
+    "12-13-cloudrun-deployment-diagnostics"
+  ],
   "parent": null,
   "relatedFiles": [],
   "notes": "",
