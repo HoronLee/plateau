@@ -41,7 +41,7 @@
     "url": "https://github.com/HoronLee/plateau/issues"
   },
   "dependencies": {
-    "@servora/proto-utils": "^0.3.0"
+    "@servora/proto-utils": "^0.4.0"
   },
   "devDependencies": {
     "@types/node": "^26.0.0",

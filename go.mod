@@ -28,20 +28,20 @@ require (
 	buf.build/go/protovalidate v1.4.1
 	entgo.io/ent v0.14.6
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
-	github.com/Servora-Kit/servora v0.17.0
-	github.com/Servora-Kit/servora/infra/clickhouse v0.17.0
-	github.com/Servora-Kit/servora/infra/entgo v0.17.0
-	github.com/Servora-Kit/servora/infra/kafka v0.17.0
-	github.com/Servora-Kit/servora/infra/meilisearch v0.17.0
-	github.com/Servora-Kit/servora/infra/openfga v0.17.0
-	github.com/Servora-Kit/servora/infra/redis v0.17.0
-	github.com/Servora-Kit/servora/infra/s3 v0.17.0
-	github.com/Servora-Kit/servora/registry/k8s v0.17.0
-	github.com/Servora-Kit/servora/security/jwt v0.17.0
-	github.com/Servora-Kit/servora/security/session v0.17.0
-	github.com/Servora-Kit/servora/security/session/postgres v0.17.0
-	github.com/Servora-Kit/servora/transport/server/kafka v0.17.0
-	github.com/Servora-Kit/servora/wire v0.17.0
+	github.com/Servora-Kit/servora v0.19.0
+	github.com/Servora-Kit/servora/infra/clickhouse v0.19.0
+	github.com/Servora-Kit/servora/infra/entgo v0.19.0
+	github.com/Servora-Kit/servora/infra/kafka v0.19.0
+	github.com/Servora-Kit/servora/infra/meilisearch v0.19.0
+	github.com/Servora-Kit/servora/infra/openfga v0.19.0
+	github.com/Servora-Kit/servora/infra/redis v0.19.0
+	github.com/Servora-Kit/servora/infra/s3 v0.19.0
+	github.com/Servora-Kit/servora/registry/k8s v0.19.0
+	github.com/Servora-Kit/servora/security/jwt v0.19.0
+	github.com/Servora-Kit/servora/security/session v0.19.0
+	github.com/Servora-Kit/servora/security/session/postgres v0.19.0
+	github.com/Servora-Kit/servora/transport/server/kafka v0.19.0
+	github.com/Servora-Kit/servora/wire v0.19.0
 	github.com/alexedwards/argon2id v1.0.0
 	github.com/alexedwards/scs/postgresstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
@@ -78,8 +78,8 @@ require (
 	golang.org/x/oauth2 v0.38.0
 	golang.org/x/sync v0.25.0
 	golang.org/x/text v0.44.0
-	google.golang.org/genproto/googleapis/api v0.0.0-20261202194610-22e8acf14972
-	google.golang.org/genproto/googleapis/rpc v0.0.0-20261202194610-22e8acf14972
+	google.golang.org/genproto/googleapis/api v0.0.0-20261214173527-5f09e1c32006
+	google.golang.org/genproto/googleapis/rpc v0.0.0-20261208174415-ec42e8b014cb
 	google.golang.org/grpc v1.85.0
 	google.golang.org/protobuf v1.36.12
 	k8s.io/api v0.37.3
@@ -99,7 +99,7 @@ require (
 	github.com/ClickHouse/ch-go v0.76.0 // indirect
 	github.com/MicahParks/jwkset v0.11.4 // indirect
 	github.com/MicahParks/keyfunc/v3 v3.9.2 // indirect
-	github.com/Servora-Kit/servora/infra/k8s v0.17.0 // indirect
+	github.com/Servora-Kit/servora/infra/k8s v0.19.0 // indirect
 	github.com/agext/levenshtein v1.2.3 // indirect
 	github.com/andybalholm/brotli v1.3.0 // indirect
 	github.com/antlr4-go/antlr/v4 v4.13.1 // indirect
