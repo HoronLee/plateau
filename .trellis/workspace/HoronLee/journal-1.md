@@ -1254,3 +1254,28 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 44: Cloud Run 无状态部署诊断与 OTel 应用日志精简重构及双仓发版
+<!-- trellis-session: v=2 fp=b5bb329508c44950 -->
+
+**Date**: 2026-12-16
+**Task**: Cloud Run 无状态部署诊断与 OTel 应用日志精简重构及双仓发版
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+完成 12-13 部署诊断审阅与 12-15 组件精简重构：删除常驻观察器、4 张附加 PG 表、LogGap 双管道与日志 TTL initContainers，独立工作负载节点 OTel 采集目录 deploy/k8s/otel，实现只读 infra/logging 与无状态历史端口对照诊断；母仓发布 servora v0.19.0 与 @servora/proto-utils v0.4.0 并完成子仓依赖升级与全链路验收。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b39e6d73` | chore(deps): bump servora modules to v0.19.0 and proto-utils to v0.4.0 |
+| `1956fbbe` | feat(cloudrun): add stateless deployment diagnostics and OTel application logs |
+| `cd146571` | docs(trellis): sync cloudrun logging specs and task artifacts |
+
+### Status
+
+[OK] **Completed**
