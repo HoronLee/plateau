@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/servora/proto/index.md", "reason": "Servora 公共 Proto 归属与生成规范入口"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "核对 5xx00/5xx01 注解号段与 optionmerge 合并规则"}
+{"file": ".trellis/spec/servora/proto/generation.md", "reason": "核对 buf.*.gen.yaml、go tool 调用与 api/go 输出约束"}
+{"file": ".trellis/spec/servora/cmd/index.md", "reason": "Servora cmd/protoc-gen-* 插件开发与单测入口"}
+{"file": ".trellis/spec/servora/cmd/plugins.md", "reason": "核对现有 protoc-gen-* 输出契约与 codegen 复用方式"}
+{"file": ".trellis/spec/servora/framework/index.md", "reason": "Servora 核心根模块与独立子模块开发入口"}
+{"file": ".trellis/spec/servora/framework/architecture.md", "reason": "严守根 go.mod 零重型外部依赖、无全局 init 表与子模块隔离原则"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "核对新增独立子模块 cli/cobra/go.mod 的多模块拓扑与锁版本规范"}
+{"file": ".trellis/tasks/12-15-protoc-gen-servora-cli/design.md", "reason": "protoc-gen-servora-cli、servora/cli 与 cli/cobra 的完整技术设计"}

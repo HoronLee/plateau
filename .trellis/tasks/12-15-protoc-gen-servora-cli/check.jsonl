@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/servora/cmd/plugins.md", "reason": "校验 protoc-gen-servora-cli 单测、GOWORK=off just gen-check 与错误路径提示"}
+{"file": ".trellis/spec/servora/framework/architecture.md", "reason": "校验 servora 根模块零新增第三方框架依赖及 cli/cobra 子模块隔离"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "校验 cli/cobra 独立子模块锁版本与多模块脚本一致性"}
+{"file": ".trellis/tasks/12-15-protoc-gen-servora-cli/prd.md", "reason": "对照需求 R1-R3 与验收标准 AC1-AC3 逐项核验"}
