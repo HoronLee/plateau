@@ -1231,3 +1231,26 @@ Servora 合并生成代码到根 module、发布 v0.9.7 并验证 Buf CI 自动�
 ### Status
 
 [OK] **Completed**
+
+
+## Session 43: Deliver sva CLI v1, official dual-layout templates, and Servora v0.18.0
+<!-- trellis-session: v=2 fp=4be81130cb1d7907 -->
+
+**Date**: 2026-12-15
+**Task**: Deliver sva CLI v1, official dual-layout templates, and Servora v0.18.0
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released Servora v0.18.0 (including cmd/sva/v0.18.0), initialized and pushed sva-layout-monolith and sva-layout-micro templates with green GitHub Actions CI, and synchronized servora Trellis specs.
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f9ddd80d` | docs(trellis): sync servora cmd/sva specs for v0.18.0 |
+
+### Status
+
+[OK] **Completed**
