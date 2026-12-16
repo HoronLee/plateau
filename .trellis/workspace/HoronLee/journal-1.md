@@ -1279,3 +1279,28 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 45: 使用 NATS JetStream 替换 Plateau Kafka 并发布 Servora v0.19.1
+<!-- trellis-session: v=2 fp=03561dd5271044f3 -->
+
+**Date**: 2026-12-16
+**Task**: 使用 NATS JetStream 替换 Plateau Kafka 并发布 Servora v0.19.1
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+在 Servora 新增 NATS 配置契约、infra/nats 与 transport/server/nats 并统一各 infra/* 的 New/NewOptional 构造后发布 v0.19.1（保留 Servora Kafka 模块）；在 Plateau 彻底移除 Kafka 依赖与部署清单，精简 AuditEmitter 为 {enabled, subject}，切换全部 6 个微服务与本地 K8s/Tilt 至 NATS JetStream（常驻内存 14.67 MB），完成端到端实测、独立 GOWORK=off 全量检查并清理旧 kafka-data PVC。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `15de45b2` | feat(audit)!: switch audit delivery and consumer to NATS JetStream |
+| `f5268a7b` | chore(deploy): replace Kafka manifests and Tiltfile deps with NATS |
+| `799f867f` | docs: sync NATS JetStream architecture, specs, and task records |
+
+### Status
+
+[OK] **Completed**

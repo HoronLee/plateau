@@ -8,7 +8,7 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 44
+- **Total Sessions**: 45
 - **Last Active**: 2026-12-16
 <!-- @@@/auto:current-status -->
 
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1281 | Active |
+| `journal-1.md` | ~1306 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 45 | 2026-12-16 | 使用 NATS JetStream 替换 Plateau Kafka 并发布 Servora v0.19.1 | `15de45b2`, `f5268a7b`, `799f867f` | `main` |
 | 44 | 2026-12-16 | Cloud Run 无状态部署诊断与 OTel 应用日志精简重构及双仓发版 | `b39e6d73`, `1956fbbe`, `cd146571` | `main` |
 | 43 | 2026-12-15 | Deliver sva CLI v1, official dual-layout templates, and Servora v0.18.0 | `f9ddd80d` | `main` |
 | 42 | 2026-12-14 | Servora v0.17.0 配置契约强类型化发版与 Plateau 全仓同步 | `b7ea8c80`, `aa5ffd7e`, `78b21ef7`, `0da71eb0` | `main` |
