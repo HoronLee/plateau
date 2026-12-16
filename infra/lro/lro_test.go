@@ -242,7 +242,7 @@ func TestLROPatternsScopeIsolationListCRUDAndIdempotency(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "operations/op-glob-1", opGlobal.GetName())
 
-	_, err = lro.Start(ctx, mgr, lro.StartParams[backupPayload]{
+	opOtherTenant, err := lro.Start(ctx, mgr, lro.StartParams[backupPayload]{
 		OperationID:    "op-other-tenant",
 		Scope:          "projects/p2/locations/asia-east1",
 		TaskType:       "db.op",
@@ -258,10 +258,12 @@ func TestLROPatternsScopeIsolationListCRUDAndIdempotency(t *testing.T) {
 		g2, e2 := regionalHandler.GetOperation(ctx, &lrov1.GetOperationRequest{Name: opReg2.GetName()})
 		g3, e3 := projectHandler.GetOperation(ctx, &lrov1.GetOperationRequest{Name: opProj.GetName()})
 		g4, e4 := globalHandler.GetOperation(ctx, &lrov1.GetOperationRequest{Name: opGlobal.GetName()})
+		g5, e5 := regionalHandler.GetOperation(ctx, &lrov1.GetOperationRequest{Name: opOtherTenant.GetName()})
 		return e1 == nil && g1.GetState() == lrov1.OperationState_OPERATION_STATE_SUCCEEDED &&
 			e2 == nil && g2.GetState() == lrov1.OperationState_OPERATION_STATE_SUCCEEDED &&
 			e3 == nil && g3.GetState() == lrov1.OperationState_OPERATION_STATE_SUCCEEDED &&
-			e4 == nil && g4.GetState() == lrov1.OperationState_OPERATION_STATE_SUCCEEDED
+			e4 == nil && g4.GetState() == lrov1.OperationState_OPERATION_STATE_SUCCEEDED &&
+			e5 == nil && g5.GetState() == lrov1.OperationState_OPERATION_STATE_SUCCEEDED
 	}, 4*time.Second, 25*time.Millisecond)
 
 	require.Equal(t, int32(5), execCount.Load())
