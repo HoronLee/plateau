@@ -11,7 +11,7 @@ import (
 	"github.com/HoronLee/plateau/app/audit/service/internal/server"
 	internalservice "github.com/HoronLee/plateau/app/audit/service/internal/service"
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
@@ -25,7 +25,7 @@ func wireApp(
 	*serverv1.Server,
 	*auditconf.Audit,
 	*clickhousepb.ClickHouse,
-	*kafkapb.Kafka,
+	*natspb.NATS,
 	*jwtconfpb.JwtAuthnConfig,
 	*openfgapb.OpenFGA,
 ) (*kratos.App, func(), error) {

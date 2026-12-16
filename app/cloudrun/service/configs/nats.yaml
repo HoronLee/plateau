@@ -1,0 +1,6 @@
+nats:
+  urls:
+    - "${NATS_URL:nats://nats:4222}"
+  name: cloudrun.service
+  auth:
+    token: "${NATS_TOKEN:}"

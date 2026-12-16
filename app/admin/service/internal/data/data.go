@@ -9,7 +9,7 @@ import (
 	platgrpc "github.com/HoronLee/plateau/transport/client/grpc"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
-	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
+	infranats "github.com/Servora-Kit/servora/infra/nats"
 	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	grpcclient "github.com/Servora-Kit/servora/transport/client/grpc"
@@ -18,7 +18,7 @@ import (
 	fgaclient "github.com/openfga/go-sdk/client"
 )
 
-// ProviderSet provides the OpenFGA client, Kafka client, and downstream gRPC clients for Admin.
+// ProviderSet provides the OpenFGA client, NATS JetStream client, and downstream gRPC clients for Admin.
 var ProviderSet = wire.NewSet(
 	NewDialer,
 	NewData,
@@ -29,7 +29,7 @@ var ProviderSet = wire.NewSet(
 	NewAuditEventRepo,
 	NewTenantRepo,
 	fgapkg.New,
-	infrakafka.New,
+	infranats.NewOptional,
 )
 
 // Data owns shared Admin downstream client resources.

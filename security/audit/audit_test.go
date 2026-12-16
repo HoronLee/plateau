@@ -15,7 +15,6 @@ import (
 	"testing"
 
 	identityv1 "github.com/HoronLee/plateau/api/gen/go/plateau/identity/v1"
-	auditconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	security "github.com/HoronLee/plateau/security"
 	auditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
 	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
@@ -363,7 +362,7 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 	})
 
 	t.Run("auditor Emit failure never blocks or alters business response", func(t *testing.T) {
-		rec := &recordingAuditor{err: errors.New("kafka broker unreachable")}
+		rec := &recordingAuditor{err: errors.New("broker unreachable")}
 		mw := Server(rec, rules.WithFuncs(rulesFn))
 		ctx := serverCtx(disableOp, security.Actor{Type: security.ActorTypeHuman, ID: "admin-1"})
 
@@ -380,25 +379,15 @@ func TestMiddlewareCreateFallbackRedactionErrorsAndAuthzDenied(t *testing.T) {
 	})
 }
 
-func TestNewAndStdlibBackendsNoopStdoutLogMulti(t *testing.T) {
-	// 1. Disabled or nil AuditEmitter -> Noop
-	disabled, err := New(nil, nil)
-	if err != nil {
-		t.Fatalf("New(nil) error = %v", err)
-	}
-	if err := disabled.Emit(context.Background(), NewEvent(context.Background())); err != nil {
+func TestStdlibAuditorsNoopStdoutLogMulti(t *testing.T) {
+	if err := Noop().Emit(context.Background(), NewEvent(context.Background())); err != nil {
 		t.Fatalf("Noop Emit() error = %v", err)
 	}
 
-	// 2. Stdout + Log + Multi fanout
 	var stdoutBuf, logBuf bytes.Buffer
 	logger := slog.New(slog.NewJSONHandler(&logBuf, nil))
-	logAud, err := New(&auditconfpb.AuditEmitter{Enabled: true, Backend: new("log")}, logger)
-	if err != nil {
-		t.Fatalf("New(log) error = %v", err)
-	}
 	failing := &recordingAuditor{err: errors.New("sink failed")}
-	fanout := Multi(NewStdout(&stdoutBuf), nil, logAud, failing)
+	fanout := Multi(NewStdout(&stdoutBuf), nil, NewLog(logger), failing)
 
 	ev := NewEvent(context.Background(), WithSubject("/plateau.identity.v1.AuthnService/Login"), WithCategory(CategoryAuthn))
 	if emitErr := fanout.Emit(context.Background(), ev); !errors.Is(emitErr, failing.err) {
@@ -409,36 +398,6 @@ func TestNewAndStdlibBackendsNoopStdoutLogMulti(t *testing.T) {
 	}
 	if !strings.Contains(logBuf.String(), `"audit_event"`) || !strings.Contains(logBuf.String(), `"cloudevent"`) {
 		t.Fatalf("unexpected slog output: %s", logBuf.String())
-	}
-
-	// 3. Registered external backend via WithBackend and unknown backend rejection
-	rec := &recordingAuditor{}
-	var gotTopic string
-	var gotLogger *slog.Logger
-	extAud, err := New(
-		&auditconfpb.AuditEmitter{Enabled: true, Backend: new("custom")},
-		logger,
-		WithBackend("custom", func(cfg *auditconfpb.AuditEmitter, l *slog.Logger) (Auditor, error) {
-			gotTopic = cfg.GetTopic()
-			gotLogger = l
-			return rec, nil
-		}),
-	)
-	if err != nil {
-		t.Fatalf("New(custom) error = %v", err)
-	}
-	if gotTopic != "plateau.audit.events" {
-		t.Fatalf("Apply() default topic = %q, want plateau.audit.events", gotTopic)
-	}
-	if gotLogger != logger {
-		t.Fatalf("WithBackend logger = %v, want %v", gotLogger, logger)
-	}
-	if err := extAud.Emit(context.Background(), ev); err != nil || len(rec.Events()) != 1 {
-		t.Fatalf("custom backend Emit err = %v, events = %d", err, len(rec.Events()))
-	}
-
-	if _, err := New(&auditconfpb.AuditEmitter{Enabled: true, Backend: new("unknown")}, nil); err == nil {
-		t.Fatal("New(unknown) error = nil, want error")
 	}
 }
 

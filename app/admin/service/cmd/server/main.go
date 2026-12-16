@@ -12,7 +12,7 @@ import (
 	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/admin/service/internal/data"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
@@ -63,14 +63,14 @@ func run() error {
 	adminCfg := &adminconf.Admin{}
 	oidcClientCfg := &oidcpb.OIDCClient{}
 	openFGACfg := &openfgapb.OpenFGA{}
-	kafkaCfg := &kafkapb.Kafka{}
+	natsCfg := &natspb.NATS{}
 	auditCfg := &auditpb.AuditEmitter{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
-	if err := bootstrap.Scan(rt, serverCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg, jwtAuthnCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan Admin configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, serverCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg, jwtAuthnCfg)
+		return wireApp(rt, serverCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg, jwtAuthnCfg)
 	})
 }

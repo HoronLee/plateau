@@ -1,4 +1,3 @@
 audit_emitter:
   enabled: true
-  backend: kafka
-  topic: "${AUDIT_KAFKA_TOPIC:plateau.audit.events}"
+  subject: "${AUDIT_NATS_SUBJECT:plateau.audit.events}"

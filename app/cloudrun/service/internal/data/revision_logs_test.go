@@ -175,9 +175,9 @@ func TestRevisionLogsLifecycle(t *testing.T) {
 		Username: cmp.Or(os.Getenv("CLICKHOUSE_USER"), "clickhouse"),
 		Password: cmp.Or(os.Getenv("CLICKHOUSE_PASSWORD"), "clickhouse"),
 	}
-	admin, err := pkgch.NewConnOptional(ctx, cfg)
+	admin, closeAdmin, err := pkgch.New(cfg)
 	require.NoError(t, err)
-	defer func() { require.NoError(t, admin.Close()) }()
+	defer closeAdmin()
 
 	database := "cloudrun_logs_" + rand.Text()
 	db := clickhouse.Named("db", database)
@@ -185,9 +185,9 @@ func TestRevisionLogsLifecycle(t *testing.T) {
 	defer func() { require.NoError(t, admin.Exec(t.Context(), `DROP DATABASE {db:Identifier} SYNC`, db)) }()
 
 	cfg.Database = database
-	conn, err := pkgch.NewConnOptional(ctx, cfg)
+	conn, closeConn, err := pkgch.New(cfg)
 	require.NoError(t, err)
-	defer func() { require.NoError(t, conn.Close()) }()
+	defer closeConn()
 
 	require.NoError(t, conn.Exec(ctx, `CREATE TABLE otel_logs (
 		Timestamp DateTime64(9), EventName String, Body String,

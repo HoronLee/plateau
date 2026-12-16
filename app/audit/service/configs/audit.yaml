@@ -1,5 +1,8 @@
 audit:
-  topic: "${AUDIT_KAFKA_TOPIC:plateau.audit.events}"
+  stream: "${AUDIT_NATS_STREAM:PLATEAU_AUDIT}"
+  subject: "${AUDIT_NATS_SUBJECT:plateau.audit.events}"
+  consumer: "${AUDIT_NATS_CONSUMER:audit-consumer}"
+  auto_create_stream: ${AUDIT_NATS_AUTO_CREATE_STREAM:true}
   batch_size: 200
   flush_interval: 1s
   retention_days: 180

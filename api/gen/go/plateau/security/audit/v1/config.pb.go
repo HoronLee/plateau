@@ -22,12 +22,13 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// AuditEmitter configures outbound CloudEvents audit delivery for a service.
+// AuditEmitter 配置服务出站审计事件的 NATS JetStream 投递（对应顶层 audit_emitter 配置段）。
 type AuditEmitter struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Enabled       bool                   `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
-	Backend       *string                `protobuf:"bytes,2,opt,name=backend,proto3,oneof" json:"backend,omitempty"`
-	Topic         *string                `protobuf:"bytes,3,opt,name=topic,proto3,oneof" json:"topic,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// 是否启用出站审计事件投递（false 时使用 Noop，不发往 NATS）。
+	Enabled bool `protobuf:"varint,1,opt,name=enabled,proto3" json:"enabled,omitempty"`
+	// 投递目标 NATS Subject（默认 plateau.audit.events）。
+	Subject       *string `protobuf:"bytes,2,opt,name=subject,proto3,oneof" json:"subject,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -69,16 +70,9 @@ func (x *AuditEmitter) GetEnabled() bool {
 	return false
 }
 
-func (x *AuditEmitter) GetBackend() string {
-	if x != nil && x.Backend != nil {
-		return *x.Backend
-	}
-	return ""
-}
-
-func (x *AuditEmitter) GetTopic() string {
-	if x != nil && x.Topic != nil {
-		return *x.Topic
+func (x *AuditEmitter) GetSubject() string {
+	if x != nil && x.Subject != nil {
+		return *x.Subject
 	}
 	return ""
 }
@@ -87,17 +81,13 @@ var File_plateau_security_audit_v1_config_proto protoreflect.FileDescriptor
 
 const file_plateau_security_audit_v1_config_proto_rawDesc = "" +
 	"\n" +
-	"&plateau/security/audit/v1/config.proto\x12\x19plateau.security.audit.v1\x1a!servora/conf/v1/annotations.proto\"\xa6\x01\n" +
+	"&plateau/security/audit/v1/config.proto\x12\x19plateau.security.audit.v1\x1a!servora/conf/v1/annotations.proto\"u\n" +
 	"\fAuditEmitter\x12\x18\n" +
-	"\aenabled\x18\x01 \x01(\bR\aenabled\x12)\n" +
-	"\abackend\x18\x02 \x01(\tB\n" +
-	"\x8a\xce\x18\x06\n" +
-	"\x04noopH\x00R\abackend\x88\x01\x01\x125\n" +
-	"\x05topic\x18\x03 \x01(\tB\x1a\x8a\xce\x18\x16\n" +
-	"\x14plateau.audit.eventsH\x01R\x05topic\x88\x01\x01:\x04\x80\xce\x18\x01B\n" +
+	"\aenabled\x18\x01 \x01(\bR\aenabled\x129\n" +
+	"\asubject\x18\x02 \x01(\tB\x1a\x8a\xce\x18\x16\n" +
+	"\x14plateau.audit.eventsH\x00R\asubject\x88\x01\x01:\x04\x80\xce\x18\x01B\n" +
 	"\n" +
-	"\b_backendB\b\n" +
-	"\x06_topicBJZHgithub.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1;auditpbb\x06proto3"
+	"\b_subjectBJZHgithub.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1;auditpbb\x06proto3"
 
 var (
 	file_plateau_security_audit_v1_config_proto_rawDescOnce sync.Once

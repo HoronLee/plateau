@@ -6,11 +6,12 @@ import "servora/conf/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1;auditpb";
 
-// AuditEmitter configures outbound CloudEvents audit delivery for a service.
+// AuditEmitter 配置服务出站审计事件的 NATS JetStream 投递（对应顶层 audit_emitter 配置段）。
 message AuditEmitter {
   option (servora.conf.v1.section) = true;
 
+  // 是否启用出站审计事件投递（false 时使用 Noop，不发往 NATS）。
   bool enabled = 1;
-  optional string backend = 2 [(servora.conf.v1.field) = {default: "noop"}];
-  optional string topic = 3 [(servora.conf.v1.field) = {default: "plateau.audit.events"}];
+  // 投递目标 NATS Subject（默认 plateau.audit.events）。
+  optional string subject = 2 [(servora.conf.v1.field) = {default: "plateau.audit.events"}];
 }

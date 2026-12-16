@@ -19,18 +19,18 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/server"
 	"github.com/HoronLee/plateau/app/identity/service/internal/service"
 	"github.com/HoronLee/plateau/app/identity/service/internal/startup"
-	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
+	nats2 "github.com/HoronLee/plateau/security/audit/nats"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
 	cap2 "github.com/HoronLee/plateau/security/cap"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	"github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/mail/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
-	"github.com/Servora-Kit/servora/infra/kafka"
+	"github.com/Servora-Kit/servora/infra/nats"
 	"github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/go-kratos/kratos/v3"
 )
@@ -41,7 +41,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, identity *conf.Identity, confOIDC *conf.OIDC, capv1CAP *capv1.CAP, redis *redispb.Redis, mailpbMail *mailpb.Mail, openFGA *openfgaconfpb.OpenFGA, session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, identity *conf.Identity, confOIDC *conf.OIDC, capv1CAP *capv1.CAP, redis *redispb.Redis, mailpbMail *mailpb.Mail, openFGA *openfgaconfpb.OpenFGA, session *sessionv1.Session, natspbNATS *natspb.NATS, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
 	observability := runtime.Obs
 	metrics := runtime.Metrics
 	db, cleanup, err := data.NewSQLDB(database)
@@ -114,7 +114,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	kgoClient, cleanup5, err := kafka.New(kafkapbKafka, logger)
+	jetStream, cleanup5, err := nats.NewOptional(natspbNATS, logger)
 	if err != nil {
 		cleanup4()
 		cleanup3()
@@ -122,7 +122,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	auditor, err := kafka2.NewDefault(auditEmitter, kgoClient, logger)
+	auditor, err := nats2.NewDefault(auditEmitter, jetStream, logger)
 	if err != nil {
 		cleanup5()
 		cleanup4()

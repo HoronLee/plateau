@@ -11,8 +11,8 @@ import (
 	blogconf "github.com/HoronLee/plateau/app/blog/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/blog/service/internal/data"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	meilisearchpb "github.com/Servora-Kit/servora/api/go/servora/infra/meilisearch/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	s3pb "github.com/Servora-Kit/servora/api/go/servora/infra/s3/v1"
@@ -66,16 +66,16 @@ func run() error {
 	oidcClientCfg := &oidcpb.OIDCClient{}
 	openFGACfg := &openfgapb.OpenFGA{}
 	sessionCfg := &sessionpb.Session{}
-	kafkaCfg := &kafkapb.Kafka{}
+	natsCfg := &natspb.NATS{}
 	auditCfg := &auditpb.AuditEmitter{}
 	meiliCfg := &meilisearchpb.Meilisearch{}
 	redisCfg := &redispb.Redis{}
 	s3Cfg := &s3pb.S3{}
-	if err := bootstrap.Scan(rt, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, natsCfg, auditCfg, meiliCfg, redisCfg, s3Cfg); err != nil {
 		return errors.Join(fmt.Errorf("scan Blog configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg)
+		return wireApp(rt, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, natsCfg, auditCfg, meiliCfg, redisCfg, s3Cfg)
 	})
 }

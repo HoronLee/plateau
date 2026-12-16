@@ -15,9 +15,21 @@ func (m *Audit) Apply() error {
 	if m == nil {
 		return nil
 	}
-	if m.Topic == nil {
+	if m.Stream == nil {
+		value := "PLATEAU_AUDIT"
+		m.Stream = &value
+	}
+	if m.Subject == nil {
 		value := "plateau.audit.events"
-		m.Topic = &value
+		m.Subject = &value
+	}
+	if m.Consumer == nil {
+		value := "audit-consumer"
+		m.Consumer = &value
+	}
+	if m.AutoCreateStream == nil {
+		value := true
+		m.AutoCreateStream = &value
 	}
 	if m.BatchSize == nil {
 		value := int32(200)

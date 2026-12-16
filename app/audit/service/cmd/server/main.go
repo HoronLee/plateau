@@ -10,12 +10,12 @@ import (
 	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/audit/service/internal/data"
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
 	k8sreg "github.com/Servora-Kit/servora/registry/k8s"
-	svrkafka "github.com/Servora-Kit/servora/transport/server/kafka"
+	svrnats "github.com/Servora-Kit/servora/transport/server/nats"
 	"github.com/go-kratos/kratos/v3"
 	"github.com/go-kratos/kratos/v3/transport/grpc"
 	"github.com/go-kratos/kratos/v3/transport/http"
@@ -37,11 +37,11 @@ func newApp(
 	rt *bootstrap.Runtime,
 	gs *grpc.Server,
 	hs *http.Server,
-	ks *svrkafka.Server,
+	ns *svrnats.Server,
 	_ *data.Data,
 ) *kratos.App {
 	return rt.NewApp(
-		kratos.Server(gs, hs, ks),
+		kratos.Server(gs, hs, ns),
 	)
 }
 
@@ -66,14 +66,14 @@ func run() error {
 	serverCfg := &serverv1.Server{}
 	auditCfg := &auditconf.Audit{}
 	clickHouseCfg := &clickhousepb.ClickHouse{}
-	kafkaCfg := &kafkapb.Kafka{}
+	natsCfg := &natspb.NATS{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
 	openFGACfg := &openfgapb.OpenFGA{}
-	if err := bootstrap.Scan(rt, serverCfg, auditCfg, clickHouseCfg, kafkaCfg, jwtAuthnCfg, openFGACfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, auditCfg, clickHouseCfg, natsCfg, jwtAuthnCfg, openFGACfg); err != nil {
 		return errors.Join(fmt.Errorf("scan Audit configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, serverCfg, auditCfg, clickHouseCfg, kafkaCfg, jwtAuthnCfg, openFGACfg)
+		return wireApp(rt, serverCfg, auditCfg, clickHouseCfg, natsCfg, jwtAuthnCfg, openFGACfg)
 	})
 }

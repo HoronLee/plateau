@@ -57,14 +57,12 @@ func TestExtractRetentionDays(t *testing.T) {
 	}
 }
 
-func TestNewClickHouseConnFailFast(t *testing.T) {
-	logger := slog.New(slog.NewTextHandler(io.Discard, nil))
-
-	if _, _, err := NewClickHouseConn(nil, logger); err == nil {
-		t.Fatal("NewClickHouseConn(nil) succeeded, want error")
+func TestClickHouseFailFast(t *testing.T) {
+	if _, _, err := pkgch.New(nil); err == nil {
+		t.Fatal("pkgch.New(nil) succeeded, want error")
 	}
-	if _, _, err := NewClickHouseConn(&clickhousepb.ClickHouse{}, logger); err == nil {
-		t.Fatal("NewClickHouseConn(empty addrs) succeeded, want error")
+	if _, _, err := pkgch.New(&clickhousepb.ClickHouse{}); err == nil {
+		t.Fatal("pkgch.New(empty addrs) succeeded, want error")
 	}
 
 	ln, err := net.Listen("tcp", "127.0.0.1:0")
@@ -74,12 +72,12 @@ func TestNewClickHouseConnFailFast(t *testing.T) {
 	deadAddr := ln.Addr().String()
 	_ = ln.Close()
 
-	if _, _, err := NewClickHouseConn(&clickhousepb.ClickHouse{
+	if _, _, err := pkgch.New(&clickhousepb.ClickHouse{
 		Addrs:       []string{deadAddr},
 		Database:    "audit",
 		DialTimeout: durationpb.New(300 * time.Millisecond),
-	}, logger); err == nil {
-		t.Fatal("NewClickHouseConn(unreachable) succeeded, want error")
+	}); err == nil {
+		t.Fatal("pkgch.New(unreachable) succeeded, want error")
 	}
 }
 
@@ -104,34 +102,34 @@ func TestClickHouseSchemaTTLDeduplicationAndQueries(t *testing.T) {
 	}
 	testDB := "audit_it_" + hex.EncodeToString(suffix[:])
 
-	adminConn, err := pkgch.NewConnOptional(context.Background(), &clickhousepb.ClickHouse{
+	adminConn, closeAdmin, err := pkgch.New(&clickhousepb.ClickHouse{
 		Addrs:       []string{addr},
 		Database:    "default",
 		Username:    user,
 		Password:    pass,
 		DialTimeout: durationpb.New(5 * time.Second),
 	})
-	if err != nil || adminConn == nil {
+	if err != nil {
 		t.Skipf("skipping ClickHouse integration test (auth/ping unavailable: %v)", err)
 	}
 	t.Cleanup(func() {
 		_ = adminConn.Exec(context.Background(), "DROP DATABASE IF EXISTS "+testDB)
-		_ = adminConn.Close()
+		closeAdmin()
 	})
 
 	if err := adminConn.Exec(context.Background(), "CREATE DATABASE "+testDB); err != nil {
 		t.Fatalf("CREATE DATABASE %s: %v", testDB, err)
 	}
 
-	conn, closeConn, err := NewClickHouseConn(&clickhousepb.ClickHouse{
+	conn, closeConn, err := pkgch.New(&clickhousepb.ClickHouse{
 		Addrs:       []string{addr},
 		Database:    testDB,
 		Username:    user,
 		Password:    pass,
 		DialTimeout: durationpb.New(5 * time.Second),
-	}, logger)
+	})
 	if err != nil {
-		t.Fatalf("NewClickHouseConn(%s): %v", testDB, err)
+		t.Fatalf("pkgch.New(%s): %v", testDB, err)
 	}
 	t.Cleanup(closeConn)
 

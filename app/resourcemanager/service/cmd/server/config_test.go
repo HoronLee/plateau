@@ -10,7 +10,7 @@ import (
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
@@ -39,8 +39,9 @@ func TestConfigScan(t *testing.T) {
 		"FGA_STORE_NAME",
 		"FGA_MODEL_ID",
 		"FGA_API_TOKEN",
-		"KAFKA_BROKER_ADDR",
-		"AUDIT_KAFKA_TOPIC",
+		"NATS_URL",
+		"NATS_TOKEN",
+		"AUDIT_NATS_SUBJECT",
 	} {
 		t.Setenv(key, "")
 		if err := os.Unsetenv(key); err != nil {
@@ -67,9 +68,9 @@ func TestConfigScan(t *testing.T) {
 		jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
 		oidcClientCfg := new(oidcpb.OIDCClient)
 		openFGACfg := new(openfgapb.OpenFGA)
-		kafkaCfg := new(kafkapb.Kafka)
+		natsCfg := new(natspb.NATS)
 		auditCfg := new(auditpb.AuditEmitter)
-		if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, clientCfg, jwtAuthnCfg, oidcClientCfg, openFGACfg, kafkaCfg, auditCfg); err != nil {
+		if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, clientCfg, jwtAuthnCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg); err != nil {
 			t.Fatalf("config.Scan error = %v", err)
 		}
 		if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
@@ -124,14 +125,12 @@ func TestConfigScan(t *testing.T) {
 			openFGACfg.GetModelId() != "01M2AZ23CANE94JEQ5K56CS0P3" {
 			t.Fatalf("unexpected openfga: %+v", openFGACfg)
 		}
-		if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) ||
-			kafkaCfg.GetClientId() != "resourcemanager.service" ||
-			kafkaCfg.GetRequiredAcks() != kafkapb.RequiredAcks_REQUIRED_ACKS_ALL {
-			t.Fatalf("unexpected kafka: %+v", kafkaCfg)
+		if !slices.Equal(natsCfg.GetUrls(), []string{"nats://nats:4222"}) ||
+			natsCfg.GetName() != "resourcemanager.service" {
+			t.Fatalf("unexpected nats: %+v", natsCfg)
 		}
 		if !auditCfg.GetEnabled() ||
-			auditCfg.GetBackend() != "kafka" ||
-			auditCfg.GetTopic() != "plateau.audit.events" {
+			auditCfg.GetSubject() != "plateau.audit.events" {
 			t.Fatalf("unexpected audit_emitter: %+v", auditCfg)
 		}
 	})

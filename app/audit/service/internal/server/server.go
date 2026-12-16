@@ -1,4 +1,4 @@
-// Package server wires the gRPC, internal HTTP, and Kafka inbound transports for audit.service.
+// Package server wires the gRPC, internal HTTP, and NATS JetStream inbound transports for audit.service.
 package server
 
 import (
@@ -13,5 +13,5 @@ var ProviderSet = wire.NewSet(
 	openfga.NewDefault,
 	NewGRPCServer,
 	NewHTTPServer,
-	NewKafkaServer,
+	NewNATSServer,
 )

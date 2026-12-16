@@ -15,7 +15,7 @@ import (
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	entdriver "github.com/Servora-Kit/servora/infra/entgo"
-	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
+	infranats "github.com/Servora-Kit/servora/infra/nats"
 	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	grpcclient "github.com/Servora-Kit/servora/transport/client/grpc"
@@ -39,7 +39,7 @@ var ProviderSet = wire.NewSet(
 	NewIdentityOAuthClient,
 	NewIdentityUserClient,
 	fgapkg.New,
-	infrakafka.New,
+	infranats.NewOptional,
 )
 
 // Data bundles shared Ent and OpenFGA clients.

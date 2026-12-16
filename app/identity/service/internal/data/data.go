@@ -16,7 +16,7 @@ import (
 	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	entdriver "github.com/Servora-Kit/servora/infra/entgo"
-	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
+	infranats "github.com/Servora-Kit/servora/infra/nats"
 	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	infraredis "github.com/Servora-Kit/servora/infra/redis"
 	sessionpostgres "github.com/Servora-Kit/servora/security/session/postgres"
@@ -28,7 +28,7 @@ import (
 )
 
 // ProviderSet provides the Identity database driver, generated client, and data layer.
-var ProviderSet = wire.NewSet(NewData, cap.New, NewCAPVerifier, NewUserRepository, NewCredentialRepository, NewAuthFlowRepository, NewSessionRepository, NewOAuthRepository, NewOAuthClientRepository, NewOAuthConsentRepository, NewIdentityProviderRepository, NewFederatedIdentityRepository, NewVerificationTokenRepo, NewPasswordResetTokenRepository, NewInitialUserCreator, NewSQLDB, NewEntDriver, NewDBClient, NewHTTPSessionManager, NewRedisClient, fgapkg.New, infrakafka.New)
+var ProviderSet = wire.NewSet(NewData, cap.New, NewCAPVerifier, NewUserRepository, NewCredentialRepository, NewAuthFlowRepository, NewSessionRepository, NewOAuthRepository, NewOAuthClientRepository, NewOAuthConsentRepository, NewIdentityProviderRepository, NewFederatedIdentityRepository, NewVerificationTokenRepo, NewPasswordResetTokenRepository, NewInitialUserCreator, NewSQLDB, NewEntDriver, NewDBClient, NewHTTPSessionManager, NewRedisClient, fgapkg.New, infranats.NewOptional)
 
 // Data owns the Identity Ent client and repository-scoped persistence resources.
 type Data struct {

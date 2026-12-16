@@ -16,15 +16,15 @@ import (
 	"github.com/HoronLee/plateau/app/admin/service/internal/server"
 	"github.com/HoronLee/plateau/app/admin/service/internal/service"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
-	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
+	nats2 "github.com/HoronLee/plateau/security/audit/nats"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
-	"github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
-	"github.com/Servora-Kit/servora/infra/kafka"
+	"github.com/Servora-Kit/servora/infra/nats"
 	"github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/go-kratos/kratos/v3"
 )
@@ -35,7 +35,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, client *clientv1.Client, admin *conf.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, client *clientv1.Client, admin *conf.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, natspbNATS *natspb.NATS, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
 	observability := runtime.Obs
 	metrics := runtime.Metrics
 	httpjwtAuthenticator, cleanup, err := server.NewHTTPJWTAuthenticator(jwtAuthnConfig, oidcClient)
@@ -43,12 +43,12 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, client
 		return nil, nil, err
 	}
 	logger := runtime.Logger
-	kgoClient, cleanup2, err := kafka.New(kafkapbKafka, logger)
+	jetStream, cleanup2, err := nats.NewOptional(natspbNATS, logger)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
 	}
-	auditor, err := kafka2.NewDefault(auditEmitter, kgoClient, logger)
+	auditor, err := nats2.NewDefault(auditEmitter, jetStream, logger)
 	if err != nil {
 		cleanup2()
 		cleanup()

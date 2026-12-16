@@ -9,7 +9,6 @@ import (
 	"github.com/ClickHouse/clickhouse-go/v2/lib/driver"
 	auditconf "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/audit/service/internal/data/schema"
-	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	pkgch "github.com/Servora-Kit/servora/infra/clickhouse"
 	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/google/wire"
@@ -17,7 +16,7 @@ import (
 
 // ProviderSet provides audit data-layer dependencies.
 var ProviderSet = wire.NewSet(
-	NewClickHouseConn,
+	pkgch.New,
 	NewData,
 	NewEventRepo,
 	fgapkg.New,
@@ -27,29 +26,6 @@ var ProviderSet = wire.NewSet(
 type Data struct {
 	clickhouse driver.Conn
 	log        *slog.Logger
-}
-
-// NewClickHouseConn opens and validates a mandatory ClickHouse connection.
-func NewClickHouseConn(cfg *clickhousepb.ClickHouse, l *slog.Logger) (driver.Conn, func(), error) {
-	if l == nil {
-		l = slog.Default()
-	}
-	log := l.With("scope", "audit/data/clickhouse")
-
-	conn, err := pkgch.NewConnOptional(context.Background(), cfg)
-	if err != nil {
-		return nil, nil, fmt.Errorf("audit clickhouse connect: %w", err)
-	}
-	if conn == nil {
-		return nil, nil, fmt.Errorf("audit clickhouse: configuration with non-empty addrs is required")
-	}
-
-	cleanup := func() {
-		if closeErr := conn.Close(); closeErr != nil {
-			log.Warn("failed to close ClickHouse connection", "err", closeErr)
-		}
-	}
-	return conn, cleanup, nil
 }
 
 // NewData ensures the ClickHouse events table and reconciles configured TTL before serving traffic.

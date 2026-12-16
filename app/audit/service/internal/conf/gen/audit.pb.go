@@ -24,13 +24,23 @@ const (
 	_ = protoimpl.EnforceVersion(protoimpl.MaxVersion - 20)
 )
 
-// Audit configures control-plane audit event Kafka consumption and ClickHouse retention.
+// Audit 定义控制面审计事件的 NATS JetStream 消费与 ClickHouse 保留策略配置。
 type Audit struct {
-	state         protoimpl.MessageState `protogen:"open.v1"`
-	Topic         *string                `protobuf:"bytes,1,opt,name=topic,proto3,oneof" json:"topic,omitempty"`
-	BatchSize     *int32                 `protobuf:"varint,2,opt,name=batch_size,json=batchSize,proto3,oneof" json:"batch_size,omitempty"`
-	FlushInterval *durationpb.Duration   `protobuf:"bytes,3,opt,name=flush_interval,json=flushInterval,proto3" json:"flush_interval,omitempty"`
-	RetentionDays *int32                 `protobuf:"varint,4,opt,name=retention_days,json=retentionDays,proto3,oneof" json:"retention_days,omitempty"`
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// JetStream 审计存储流名称（默认 PLATEAU_AUDIT）。
+	Stream *string `protobuf:"bytes,1,opt,name=stream,proto3,oneof" json:"stream,omitempty"`
+	// 订阅的审计事件 NATS Subject（默认 plateau.audit.events）。
+	Subject *string `protobuf:"bytes,2,opt,name=subject,proto3,oneof" json:"subject,omitempty"`
+	// 持久化 Pull Consumer 名称（默认 audit-consumer）。
+	Consumer *string `protobuf:"bytes,3,opt,name=consumer,proto3,oneof" json:"consumer,omitempty"`
+	// 是否在目标 Stream 不存在时自动创建（本地默认 true；生产交由运维预建并收紧权限时设为 false）。
+	AutoCreateStream *bool `protobuf:"varint,4,opt,name=auto_create_stream,json=autoCreateStream,proto3,oneof" json:"auto_create_stream,omitempty"`
+	// 单批写入 ClickHouse 的最大事件数（默认 200）。
+	BatchSize *int32 `protobuf:"varint,5,opt,name=batch_size,json=batchSize,proto3,oneof" json:"batch_size,omitempty"`
+	// 未满批时的最大刷盘间隔（默认 1s）。
+	FlushInterval *durationpb.Duration `protobuf:"bytes,6,opt,name=flush_interval,json=flushInterval,proto3" json:"flush_interval,omitempty"`
+	// ClickHouse 审计事件保留天数（默认 180）。
+	RetentionDays *int32 `protobuf:"varint,7,opt,name=retention_days,json=retentionDays,proto3,oneof" json:"retention_days,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -65,11 +75,32 @@ func (*Audit) Descriptor() ([]byte, []int) {
 	return file_audit_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *Audit) GetTopic() string {
-	if x != nil && x.Topic != nil {
-		return *x.Topic
+func (x *Audit) GetStream() string {
+	if x != nil && x.Stream != nil {
+		return *x.Stream
 	}
 	return ""
+}
+
+func (x *Audit) GetSubject() string {
+	if x != nil && x.Subject != nil {
+		return *x.Subject
+	}
+	return ""
+}
+
+func (x *Audit) GetConsumer() string {
+	if x != nil && x.Consumer != nil {
+		return *x.Consumer
+	}
+	return ""
+}
+
+func (x *Audit) GetAutoCreateStream() bool {
+	if x != nil && x.AutoCreateStream != nil {
+		return *x.AutoCreateStream
+	}
+	return false
 }
 
 func (x *Audit) GetBatchSize() int32 {
@@ -97,18 +128,29 @@ var File_audit_proto protoreflect.FileDescriptor
 
 const file_audit_proto_rawDesc = "" +
 	"\n" +
-	"\vaudit.proto\x12\x1bplateau.internal.audit.conf\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a!servora/conf/v1/annotations.proto\"\xc5\x02\n" +
-	"\x05Audit\x12<\n" +
-	"\x05topic\x18\x01 \x01(\tB!\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x16\n" +
-	"\x14plateau.audit.eventsH\x00R\x05topic\x88\x01\x01\x127\n" +
+	"\vaudit.proto\x12\x1bplateau.internal.audit.conf\x1a\x1bbuf/validate/validate.proto\x1a\x1egoogle/protobuf/duration.proto\x1a!servora/conf/v1/annotations.proto\"\xb0\x04\n" +
+	"\x05Audit\x127\n" +
+	"\x06stream\x18\x01 \x01(\tB\x1a\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x0f\n" +
+	"\rPLATEAU_AUDITH\x00R\x06stream\x88\x01\x01\x12@\n" +
+	"\asubject\x18\x02 \x01(\tB!\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x16\n" +
+	"\x14plateau.audit.eventsH\x01R\asubject\x88\x01\x01\x12<\n" +
+	"\bconsumer\x18\x03 \x01(\tB\x1b\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x10\n" +
+	"\x0eaudit-consumerH\x02R\bconsumer\x88\x01\x01\x12=\n" +
+	"\x12auto_create_stream\x18\x04 \x01(\bB\n" +
+	"\x8a\xce\x18\x06\n" +
+	"\x04trueH\x03R\x10autoCreateStream\x88\x01\x01\x127\n" +
 	"\n" +
-	"batch_size\x18\x02 \x01(\x05B\x13\xbaH\a\x1a\x05\x18\x88' \x00\x8a\xce\x18\x05\n" +
-	"\x03200H\x01R\tbatchSize\x88\x01\x01\x12R\n" +
-	"\x0eflush_interval\x18\x03 \x01(\v2\x19.google.protobuf.DurationB\x10\xbaH\x05\xaa\x01\x02*\x00\x8a\xce\x18\x04\n" +
+	"batch_size\x18\x05 \x01(\x05B\x13\xbaH\a\x1a\x05\x18\x88' \x00\x8a\xce\x18\x05\n" +
+	"\x03200H\x04R\tbatchSize\x88\x01\x01\x12R\n" +
+	"\x0eflush_interval\x18\x06 \x01(\v2\x19.google.protobuf.DurationB\x10\xbaH\x05\xaa\x01\x02*\x00\x8a\xce\x18\x04\n" +
 	"\x021sR\rflushInterval\x12?\n" +
-	"\x0eretention_days\x18\x04 \x01(\x05B\x13\xbaH\a\x1a\x05\x18\xc2\x1c(\x01\x8a\xce\x18\x05\n" +
-	"\x03180H\x02R\rretentionDays\x88\x01\x01:\x04\x80\xce\x18\x01B\b\n" +
-	"\x06_topicB\r\n" +
+	"\x0eretention_days\x18\a \x01(\x05B\x13\xbaH\a\x1a\x05\x18\xc2\x1c(\x01\x8a\xce\x18\x05\n" +
+	"\x03180H\x05R\rretentionDays\x88\x01\x01:\x04\x80\xce\x18\x01B\t\n" +
+	"\a_streamB\n" +
+	"\n" +
+	"\b_subjectB\v\n" +
+	"\t_consumerB\x15\n" +
+	"\x13_auto_create_streamB\r\n" +
 	"\v_batch_sizeB\x11\n" +
 	"\x0f_retention_daysBFZDgithub.com/HoronLee/plateau/app/audit/service/internal/conf/gen;confb\x06proto3"
 

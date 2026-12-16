@@ -12,7 +12,7 @@ import (
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 )
 
-// EventService adapts gRPC EventService calls and inbound Kafka batches to biz.EventUsecase.
+// EventService adapts gRPC EventService calls and inbound NATS JetStream batches to biz.EventUsecase.
 type EventService struct {
 	auditv1.UnimplementedEventServiceServer
 
@@ -31,7 +31,7 @@ func NewEventService(uc *biz.EventUsecase) (*EventService, error) {
 	}, nil
 }
 
-// IngestEvents forwards decoded CloudEvents batches from the Kafka transport server to the domain usecase.
+// IngestEvents forwards decoded CloudEvents batches from the NATS transport server to the domain usecase.
 func (s *EventService) IngestEvents(ctx context.Context, events []cloudevents.Event) error {
 	return s.uc.IngestEvents(ctx, events)
 }

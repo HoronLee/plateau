@@ -11,8 +11,8 @@ import (
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	mailpb "github.com/Servora-Kit/servora/api/go/servora/infra/mail/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
@@ -35,8 +35,9 @@ func TestConfigScan(t *testing.T) {
 		"LOG_LEVEL",
 		"IDENTITY_BOOTSTRAP_USER_EMAIL",
 		"IDENTITY_BOOTSTRAP_USER_PASSWORD",
-		"KAFKA_BROKER_ADDR",
-		"AUDIT_KAFKA_TOPIC",
+		"NATS_URL",
+		"NATS_TOKEN",
+		"AUDIT_NATS_SUBJECT",
 		"IDENTITY_SMTP_HOST",
 		"IDENTITY_SMTP_PORT",
 		"IDENTITY_SMTP_USERNAME",
@@ -93,9 +94,9 @@ func TestConfigScan(t *testing.T) {
 		mailCfg := new(mailpb.Mail)
 		openFGA := new(openfgapb.OpenFGA)
 		httpSession := new(sessionpb.Session)
-		kafkaCfg := new(kafkapb.Kafka)
+		natsCfg := new(natspb.NATS)
 		auditCfg := new(auditpb.AuditEmitter)
-		if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGA, httpSession, kafkaCfg, auditCfg); err != nil {
+		if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGA, httpSession, natsCfg, auditCfg); err != nil {
 			t.Fatal(err)
 		}
 		if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
@@ -146,12 +147,11 @@ func TestConfigScan(t *testing.T) {
 		if openFGA.GetApiUrl() != "http://openfga:8080" || openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetStoreName() != "plateau" {
 			t.Fatalf("unexpected OpenFGA config: %+v", openFGA)
 		}
-		if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) ||
-			kafkaCfg.GetClientId() != "identity.service" ||
-			kafkaCfg.GetRequiredAcks() != kafkapb.RequiredAcks_REQUIRED_ACKS_ALL {
-			t.Fatalf("unexpected Kafka config: %+v", kafkaCfg)
+		if !slices.Equal(natsCfg.GetUrls(), []string{"nats://nats:4222"}) ||
+			natsCfg.GetName() != "identity.service" {
+			t.Fatalf("unexpected NATS config: %+v", natsCfg)
 		}
-		if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
+		if !auditCfg.GetEnabled() || auditCfg.GetSubject() != "plateau.audit.events" {
 			t.Fatalf("unexpected AuditEmitter config: %+v", auditCfg)
 		}
 		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://api.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {

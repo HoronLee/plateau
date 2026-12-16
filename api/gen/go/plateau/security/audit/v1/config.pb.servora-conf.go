@@ -8,13 +8,9 @@ func (m *AuditEmitter) Apply() error {
 	if m == nil {
 		return nil
 	}
-	if m.Backend == nil {
-		value := "noop"
-		m.Backend = &value
-	}
-	if m.Topic == nil {
+	if m.Subject == nil {
 		value := "plateau.audit.events"
-		m.Topic = &value
+		m.Subject = &value
 	}
 	return nil
 }

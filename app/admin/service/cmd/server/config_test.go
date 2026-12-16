@@ -3,6 +3,7 @@ package main
 import (
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -12,7 +13,7 @@ import (
 	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
 	securityoidc "github.com/HoronLee/plateau/security/oidc"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
@@ -34,8 +35,9 @@ func TestConfigScan(t *testing.T) {
 		"IDENTITY_INTERNAL_ORIGIN",
 		"ADMIN_MCP_RESOURCE_URI",
 		"IDENTITY_JWKS_URI",
-		"KAFKA_BROKER_ADDR",
-		"AUDIT_KAFKA_TOPIC",
+		"NATS_URL",
+		"NATS_TOKEN",
+		"AUDIT_NATS_SUBJECT",
 		"FGA_API_URL",
 		"FGA_STORE_ID",
 		"FGA_STORE_NAME",
@@ -87,10 +89,10 @@ func TestConfigScan(t *testing.T) {
 	adminCfg := new(adminconf.Admin)
 	oidcCfg := new(oidcpb.OIDCClient)
 	openFGA := new(openfgapb.OpenFGA)
-	kafkaCfg := new(kafkapb.Kafka)
+	natsCfg := new(natspb.NATS)
 	auditCfg := new(auditpb.AuditEmitter)
 	jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
-	if err := svrconfig.Scan(loaded, appCfg, clientCfg, adminCfg, oidcCfg, openFGA, kafkaCfg, auditCfg, jwtAuthnCfg); err != nil {
+	if err := svrconfig.Scan(loaded, appCfg, clientCfg, adminCfg, oidcCfg, openFGA, natsCfg, auditCfg, jwtAuthnCfg); err != nil {
 		t.Fatal(err)
 	}
 	if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
@@ -120,10 +122,10 @@ func TestConfigScan(t *testing.T) {
 	if openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetApiUrl() != "http://openfga:8080" {
 		t.Fatalf("unexpected OpenFGA config: %+v", openFGA)
 	}
-	if len(kafkaCfg.GetBrokers()) == 0 || kafkaCfg.GetClientId() != "admin.service" {
-		t.Fatalf("Kafka config did not load: %+v", kafkaCfg)
+	if !slices.Equal(natsCfg.GetUrls(), []string{"nats://nats:4222"}) || natsCfg.GetName() != "admin.service" {
+		t.Fatalf("NATS config did not load: %+v", natsCfg)
 	}
-	if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
+	if !auditCfg.GetEnabled() || auditCfg.GetSubject() != "plateau.audit.events" {
 		t.Fatalf("AuditEmitter config did not load: %+v", auditCfg)
 	}
 	if jwtAuthnCfg.GetIssuer() != "https://id.plateau.localhost" ||

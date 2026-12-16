@@ -2,7 +2,7 @@
 package server
 
 import (
-	auditkafka "github.com/HoronLee/plateau/security/audit/kafka"
+	auditnats "github.com/HoronLee/plateau/security/audit/nats"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/google/wire"
@@ -12,7 +12,7 @@ import (
 var ProviderSet = wire.NewSet(
 	NewHTTPJWTAuthenticator,
 	jwt.NewDefault,
-	auditkafka.NewDefault,
+	auditnats.NewDefault,
 	openfga.NewDefault,
 	NewMCPServer,
 	NewHTTPServer,

@@ -97,28 +97,6 @@
       "groupName": "go-tools"
     },
     {
-      "description": "Group franz-go Kafka client, protocol messages, and OTel plugin together",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchPackageNames": [
-        "github.com/twmb/franz-go",
-        "github.com/twmb/franz-go/**"
-      ],
-      "groupName": "franz-go"
-    },
-    // TODO: Remove this rule once github.com/twmb/franz-go releases v2 and we migrate off v1.
-    {
-      "description": "Hold franz-go/pkg/kmsg on v1 while github.com/twmb/franz-go remains on v1",
-      "matchManagers": [
-        "gomod"
-      ],
-      "matchPackageNames": [
-        "github.com/twmb/franz-go/pkg/kmsg"
-      ],
-      "allowedVersions": "<2.0.0"
-    },
-    {
       "description": "Group Googleapis genproto api and rpc digest updates together",
       "matchManagers": [
         "gomod"

@@ -15,16 +15,16 @@ import (
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/server"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
-	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
+	nats2 "github.com/HoronLee/plateau/security/audit/nats"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	"github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
-	"github.com/Servora-Kit/servora/infra/kafka"
+	"github.com/Servora-Kit/servora/infra/nats"
 	"github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/go-kratos/kratos/v3"
 )
@@ -35,7 +35,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, clickHouse *clickhousepb.ClickHouse, cloudrun *conf.Cloudrun, cluster *k8spb.Cluster, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, clickHouse *clickhousepb.ClickHouse, cloudrun *conf.Cloudrun, cluster *k8spb.Cluster, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA, natspbNATS *natspb.NATS, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
 	observability := runtime.Obs
 	metrics := runtime.Metrics
 	authenticator, cleanup, err := jwt.NewDefault(jwtAuthnConfig)
@@ -43,12 +43,12 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		return nil, nil, err
 	}
 	logger := runtime.Logger
-	client, cleanup2, err := kafka.New(kafkapbKafka, logger)
+	jetStream, cleanup2, err := nats.NewOptional(natspbNATS, logger)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
 	}
-	auditor, err := kafka2.NewDefault(auditEmitter, client, logger)
+	auditor, err := nats2.NewDefault(auditEmitter, jetStream, logger)
 	if err != nil {
 		cleanup2()
 		cleanup()
@@ -93,7 +93,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	entClient, cleanup4, err := data.NewDBClient(driver)
+	client, cleanup4, err := data.NewDBClient(driver)
 	if err != nil {
 		cleanup3()
 		cleanup2()
@@ -108,7 +108,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	dataData, err := data.NewData(entClient, pool, cloudrun, logger, reader)
+	dataData, err := data.NewData(client, pool, cloudrun, logger, reader)
 	if err != nil {
 		cleanup5()
 		cleanup4()

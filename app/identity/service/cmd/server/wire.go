@@ -16,8 +16,8 @@ import (
 	internalservice "github.com/HoronLee/plateau/app/identity/service/internal/service"
 	"github.com/HoronLee/plateau/app/identity/service/internal/startup"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	mailpb "github.com/Servora-Kit/servora/api/go/servora/infra/mail/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
@@ -39,7 +39,7 @@ func wireApp(
 	*mailpb.Mail,
 	*openfgapb.OpenFGA,
 	*sessionpb.Session,
-	*kafkapb.Kafka,
+	*natspb.NATS,
 	*auditpb.AuditEmitter,
 ) (*kratos.App, func(), error) {
 	panic(wire.Build(

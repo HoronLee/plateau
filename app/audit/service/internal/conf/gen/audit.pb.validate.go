@@ -85,8 +85,20 @@ func (m *Audit) validate(all bool) error {
 		}
 	}
 
-	if m.Topic != nil {
-		// no validation rules for Topic
+	if m.Stream != nil {
+		// no validation rules for Stream
+	}
+
+	if m.Subject != nil {
+		// no validation rules for Subject
+	}
+
+	if m.Consumer != nil {
+		// no validation rules for Consumer
+	}
+
+	if m.AutoCreateStream != nil {
+		// no validation rules for AutoCreateStream
 	}
 
 	if m.BatchSize != nil {

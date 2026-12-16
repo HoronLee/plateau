@@ -91,19 +91,17 @@ type Reader struct {
 }
 
 // Open connects a read-only Reader from Servora ClickHouse configuration using a 1s watch poll interval.
-func Open(ctx context.Context, cfg *clickhousepb.ClickHouse, retention time.Duration) (*Reader, func(), error) {
-	conn, err := pkgch.NewConnOptional(ctx, cfg)
+func Open(_ context.Context, cfg *clickhousepb.ClickHouse, retention time.Duration) (*Reader, func(), error) {
+	conn, cleanup, err := pkgch.New(cfg)
 	if err != nil {
 		return nil, nil, fmt.Errorf("open clickhouse log reader: %w", err)
 	}
-	if conn == nil {
-		return nil, nil, fmt.Errorf("%w: clickhouse configuration is required", ErrInvalidArgument)
-	}
 	reader, err := NewReader(conn, retention, time.Second)
 	if err != nil {
-		return nil, nil, errors.Join(err, conn.Close())
+		cleanup()
+		return nil, nil, err
 	}
-	return reader, func() { _ = conn.Close() }, nil
+	return reader, cleanup, nil
 }
 
 func NewReader(conn driver.Conn, retention, pollInterval time.Duration) (*Reader, error) {

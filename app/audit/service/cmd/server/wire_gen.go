@@ -16,10 +16,11 @@ import (
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
-	"github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
+	"github.com/Servora-Kit/servora/infra/clickhouse"
 	"github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/go-kratos/kratos/v3"
 )
@@ -30,7 +31,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, audit *conf.Audit, clickHouse *clickhousepb.ClickHouse, kafka *kafkapb.Kafka, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, audit *conf.Audit, clickHouse *clickhousepb.ClickHouse, nats *natspb.NATS, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA) (*kratos.App, func(), error) {
 	observability := runtime.Obs
 	metrics := runtime.Metrics
 	authenticator, cleanup, err := jwt.NewDefault(jwtAuthnConfig)
@@ -47,12 +48,12 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, audit 
 		cleanup()
 		return nil, nil, err
 	}
-	logger := runtime.Logger
-	conn, cleanup2, err := data.NewClickHouseConn(clickHouse, logger)
+	conn, cleanup2, err := clickhouse.New(clickHouse)
 	if err != nil {
 		cleanup()
 		return nil, nil, err
 	}
+	logger := runtime.Logger
 	dataData, err := data.NewData(conn, audit, logger)
 	if err != nil {
 		cleanup2()
@@ -89,13 +90,13 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, audit 
 		cleanup()
 		return nil, nil, err
 	}
-	kafkaServer, err := server.NewKafkaServer(kafka, audit, eventService, logger)
+	natsServer, err := server.NewNATSServer(nats, audit, eventService, logger)
 	if err != nil {
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	app := newApp(runtime, grpcServer, httpServer, kafkaServer, dataData)
+	app := newApp(runtime, grpcServer, httpServer, natsServer, dataData)
 	return app, func() {
 		cleanup2()
 		cleanup()

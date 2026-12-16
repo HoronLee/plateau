@@ -1,5 +1,5 @@
-// Package audit provides Plateau's CloudEvents audit runtime, configuration-driven
-// Auditor construction, RPC middleware, AIP resource extraction, and redaction.
+// Package audit provides Plateau's CloudEvents audit runtime, RPC middleware,
+// AIP resource extraction, and redaction.
 package audit
 
 import (
@@ -11,67 +11,13 @@ import (
 	"log/slog"
 	"os"
 	"slices"
-	"strings"
 
-	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
-	"google.golang.org/protobuf/proto"
 )
 
 // Auditor emits structured audit events enveloped as CloudEvents v1.0.
 type Auditor interface {
 	Emit(ctx context.Context, event cloudevents.Event) error
-}
-
-// BackendFunc constructs an Auditor for an external backend registered via WithBackend.
-type BackendFunc func(cfg *auditpb.AuditEmitter, logger *slog.Logger) (Auditor, error)
-
-// Option configures external backend constructors for New.
-type Option func(map[string]BackendFunc)
-
-// WithBackend registers an external backend constructor (such as kafka.Backend)
-// resolved when AuditEmitter.backend matches name.
-func WithBackend(name string, fn BackendFunc) Option {
-	return func(m map[string]BackendFunc) {
-		if key := strings.ToLower(strings.TrimSpace(name)); key != "" && fn != nil {
-			m[key] = fn
-		}
-	}
-}
-
-// New constructs an Auditor from Plateau's AuditEmitter configuration section.
-// Built-in stdlib backends ("noop", "stdout", "log") work out of the box;
-// external broker backends are plugged in via Options (e.g. kafka.Backend(client)).
-func New(cfg *auditpb.AuditEmitter, logger *slog.Logger, opts ...Option) (Auditor, error) {
-	if cfg == nil || !cfg.GetEnabled() {
-		return Noop(), nil
-	}
-	config := proto.Clone(cfg).(*auditpb.AuditEmitter)
-	if err := config.Apply(); err != nil {
-		return nil, err
-	}
-
-	backends := make(map[string]BackendFunc, len(opts))
-	for _, opt := range opts {
-		if opt != nil {
-			opt(backends)
-		}
-	}
-
-	backend := strings.ToLower(strings.TrimSpace(config.GetBackend()))
-	if fn, ok := backends[backend]; ok {
-		return fn(config, logger)
-	}
-	switch backend {
-	case "", "noop":
-		return Noop(), nil
-	case "stdout":
-		return NewStdout(os.Stdout), nil
-	case "log":
-		return NewLog(logger), nil
-	default:
-		return nil, fmt.Errorf("audit: unsupported backend %q", config.GetBackend())
-	}
 }
 
 type noopAuditor struct{}

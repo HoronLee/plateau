@@ -30,21 +30,21 @@ import (
 	"github.com/HoronLee/plateau/app/admin/service/internal/service"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
 	"github.com/HoronLee/plateau/security"
-	auditkafka "github.com/HoronLee/plateau/security/audit/kafka"
+	auditnats "github.com/HoronLee/plateau/security/audit/nats"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	pkgch "github.com/Servora-Kit/servora/infra/clickhouse"
-	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
+	infranats "github.com/Servora-Kit/servora/infra/nats"
 	"github.com/go-kratos/kratos/v3"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
+	natsserver "github.com/nats-io/nats-server/v2/server"
 	fgaclient "github.com/openfga/go-sdk/client"
-	"github.com/twmb/franz-go/pkg/kmsg"
 	"go.opentelemetry.io/otel"
 	"go.opentelemetry.io/otel/propagation"
 	sdktrace "go.opentelemetry.io/otel/sdk/trace"
@@ -54,7 +54,6 @@ import (
 )
 
 const (
-	defaultKafkaBroker    = "127.0.0.1:29092"
 	defaultClickHouseAddr = "127.0.0.1:19000"
 )
 
@@ -82,15 +81,8 @@ func envOrFallback(key, fallback string) string {
 	return fallback
 }
 
-func prepareAuditInfra(t *testing.T) (kafkaBroker, topic, chAddr, chUser, chPass, chDB string) {
+func prepareAuditInfra(t *testing.T) (natsURL, stream, subject, chAddr, chUser, chPass, chDB string) {
 	t.Helper()
-	kafkaBroker = envOrFallback("KAFKA_BROKER_ADDR", defaultKafkaBroker)
-	if conn, err := net.DialTimeout("tcp", kafkaBroker, 500*time.Millisecond); err != nil {
-		t.Skipf("skipping cross-service audit integration test (Kafka %s unreachable: %v)", kafkaBroker, err)
-	} else {
-		_ = conn.Close()
-	}
-
 	chAddr = envOrFallback("CLICKHOUSE_ADDR", defaultClickHouseAddr)
 	if conn, err := net.DialTimeout("tcp", chAddr, 500*time.Millisecond); err != nil {
 		t.Skipf("skipping cross-service audit integration test (ClickHouse %s unreachable: %v)", chAddr, err)
@@ -102,58 +94,49 @@ func prepareAuditInfra(t *testing.T) (kafkaBroker, topic, chAddr, chUser, chPass
 	chPass = envOrFallback("CLICKHOUSE_PASSWORD", "clickhouse")
 	chDB = "audit_e2e_" + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
 
-	adminConn, err := pkgch.NewConnOptional(t.Context(), &clickhousepb.ClickHouse{
+	adminConn, closeAdmin, err := pkgch.New(&clickhousepb.ClickHouse{
 		Addrs:       []string{chAddr},
 		Database:    "default",
 		Username:    chUser,
 		Password:    chPass,
 		DialTimeout: durationpb.New(5 * time.Second),
 	})
-	if err != nil || adminConn == nil {
+	if err != nil {
 		t.Skipf("skipping cross-service audit integration test (ClickHouse auth failed: %v)", err)
 	}
 	if err := adminConn.Exec(t.Context(), "CREATE DATABASE "+chDB); err != nil {
-		_ = adminConn.Close()
+		closeAdmin()
 		t.Fatalf("CREATE DATABASE %s: %v", chDB, err)
 	}
 	t.Cleanup(func() {
 		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
 		defer cancel()
 		_ = adminConn.Exec(ctx, "DROP DATABASE IF EXISTS "+chDB)
-		_ = adminConn.Close()
+		closeAdmin()
 	})
 
-	topic = "plateau.audit.events.e2e." + strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
-	kClient, closeK, err := infrakafka.New(&kafkapb.Kafka{
-		Brokers:  []string{kafkaBroker},
-		ClientId: "audit-e2e-admin",
-	}, slog.Default())
+	ns, err := natsserver.NewServer(&natsserver.Options{
+		Host:      "127.0.0.1",
+		Port:      -1,
+		JetStream: true,
+		StoreDir:  t.TempDir(),
+	})
 	if err != nil {
-		t.Fatalf("connect Kafka for topic setup: %v", err)
+		t.Fatalf("new embedded NATS server: %v", err)
 	}
-	createReq := kmsg.NewPtrCreateTopicsRequest()
-	tp := kmsg.NewCreateTopicsRequestTopic()
-	tp.Topic = topic
-	tp.NumPartitions = 1
-	tp.ReplicationFactor = 1
-	createReq.Topics = []kmsg.CreateTopicsRequestTopic{tp}
-	if _, err := createReq.RequestWith(t.Context(), kClient); err != nil {
-		closeK()
-		t.Fatalf("create Kafka topic %s: %v", topic, err)
+	go ns.Start()
+	if !ns.ReadyForConnections(5 * time.Second) {
+		ns.Shutdown()
+		t.Fatal("embedded NATS server did not become ready")
 	}
-	t.Cleanup(func() {
-		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
-		defer cancel()
-		delReq := kmsg.NewPtrDeleteTopicsRequest()
-		delTopic := kmsg.NewDeleteTopicsRequestTopic()
-		delTopic.Topic = &topic
-		delReq.TopicNames = []string{topic}
-		delReq.Topics = []kmsg.DeleteTopicsRequestTopic{delTopic}
-		_, _ = delReq.RequestWith(ctx, kClient)
-		closeK()
-	})
+	t.Cleanup(ns.Shutdown)
 
-	return kafkaBroker, topic, chAddr, chUser, chPass, chDB
+	suffix := strings.ReplaceAll(uuid.NewString(), "-", "")[:12]
+	natsURL = ns.ClientURL()
+	stream = "PLATEAU_AUDIT_E2E_" + strings.ToUpper(suffix)
+	subject = "plateau.audit.events.e2e." + suffix
+
+	return natsURL, stream, subject, chAddr, chUser, chPass, chDB
 }
 
 func startSilentSinkListener(t *testing.T) string {
@@ -180,7 +163,7 @@ func startRealIdentityWithAudit(
 	iamBin, iamHTTPAddr, iamGRPCAddr, iamDSN string,
 	fgaURL, storeID, modelID string,
 	smtpAddr, adminCallbackURI string,
-	kafkaBroker, auditTopic, traceEndpoint string,
+	natsURL, auditSubject, traceEndpoint string,
 ) (string, string, *rsa.PrivateKey) {
 	t.Helper()
 	confDir := t.TempDir()
@@ -260,8 +243,8 @@ obs:
 		"session.yaml":       "session:\n  lifetime: 86400s\n  idle_timeout: 3600s\n  cookie:\n    name: identity_session\n    secure: false\n",
 		"redis.yaml":         fmt.Sprintf("redis:\n  network: tcp\n  addr: %q\n  password: %q\n  db: 0\n", defaultRedisAddr, defaultRedisPass),
 		"cap.yaml":           fmt.Sprintf("cap:\n  signing_secret: %q\n  redis_key_prefix: %q\n", "identity-test-cap-secret-at-least-32-bytes", "it_aud_"+uuid.NewString()+":"),
-		"kafka.yaml":         fmt.Sprintf("kafka:\n  brokers:\n    - %q\n  client_id: identity.service\n  required_acks: REQUIRED_ACKS_ALL\n", kafkaBroker),
-		"audit_emitter.yaml": fmt.Sprintf("audit_emitter:\n  enabled: true\n  backend: kafka\n  topic: %q\n", auditTopic),
+		"nats.yaml":          fmt.Sprintf("nats:\n  urls:\n    - %q\n  name: identity.service\n", natsURL),
+		"audit_emitter.yaml": fmt.Sprintf("audit_emitter:\n  enabled: true\n  subject: %q\n", auditSubject),
 		"mail.yaml": fmt.Sprintf(`mail:
   smtp:
     host: %q
@@ -314,12 +297,12 @@ func startRealAuditProcess(
 	auditBin, auditHTTPAddr, auditGRPCAddr string,
 	iamOrigin string,
 	fgaURL, storeID, modelID string,
-	kafkaBroker, auditTopic string,
+	natsURL, auditStream, auditSubject string,
 	chAddr, chUser, chPass, chDB string,
 ) func() {
 	t.Helper()
 	confDir := t.TempDir()
-	groupID := "audit-e2e-cg-" + strings.ReplaceAll(uuid.NewString(), "-", "")[:10]
+	consumerName := "audit-e2e-" + strings.ReplaceAll(uuid.NewString(), "-", "")[:10]
 
 	files := map[string]string{
 		"bootstrap.yaml": fmt.Sprintf(`server:
@@ -342,18 +325,19 @@ obs:
       - stdout: {}
 `, auditHTTPAddr, auditGRPCAddr),
 		"audit.yaml": fmt.Sprintf(`audit:
-  topic: %q
+  stream: %q
+  subject: %q
+  consumer: %q
+  auto_create_stream: true
   batch_size: 20
   flush_interval: 0.2s
   retention_days: 180
-`, auditTopic),
-		"kafka.yaml": fmt.Sprintf(`kafka:
-  brokers:
+`, auditStream, auditSubject, consumerName),
+		"nats.yaml": fmt.Sprintf(`nats:
+  urls:
     - %q
-  client_id: audit.service
-  consumer_group: %q
-  required_acks: REQUIRED_ACKS_ALL
-`, kafkaBroker, groupID),
+  name: audit.service
+`, natsURL),
 		"clickhouse.yaml": fmt.Sprintf(`clickhouse:
   addrs:
     - %q
@@ -389,11 +373,22 @@ obs:
 	}
 	t.Cleanup(stop)
 
+	jsProbe, closeProbe, err := infranats.New(&natspb.NATS{
+		Urls: []string{natsURL},
+		Name: "audit-e2e-probe",
+	}, slog.Default())
+	if err != nil {
+		t.Fatalf("connect NATS probe: %v", err)
+	}
+	defer closeProbe()
+
 	deadline := time.Now().Add(15 * time.Second)
 	for time.Now().Before(deadline) {
 		if conn, err := net.DialTimeout("tcp", auditGRPCAddr, 100*time.Millisecond); err == nil {
 			_ = conn.Close()
-			return stop
+			if _, streamErr := jsProbe.Stream(t.Context(), auditStream); streamErr == nil {
+				return stop
+			}
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
@@ -426,7 +421,7 @@ func buildAuditEnabledAdminInstance(
 	t *testing.T,
 	iamOrigin, iamGRPCAddr, auditGRPCAddr string,
 	fgaURL, storeID, modelID string,
-	kafkaBroker, auditTopic, traceEndpoint string,
+	natsURL, auditSubject, traceEndpoint string,
 	listener *httptest.Server,
 ) *adminInstance {
 	t.Helper()
@@ -519,21 +514,19 @@ func buildAuditEnabledAdminInstance(
 		t.Fatal(err)
 	}
 
-	kafkaClient, closeKafka, err := infrakafka.New(&kafkapb.Kafka{
-		Brokers:      []string{kafkaBroker},
-		ClientId:     "admin.service",
-		RequiredAcks: kafkapb.RequiredAcks_REQUIRED_ACKS_ALL,
+	js, closeNATS, err := infranats.New(&natspb.NATS{
+		Urls: []string{natsURL},
+		Name: "admin.service",
 	}, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(closeKafka)
+	t.Cleanup(closeNATS)
 
-	realAuditor, err := auditkafka.NewDefault(&auditpb.AuditEmitter{
+	realAuditor, err := auditnats.NewDefault(&auditpb.AuditEmitter{
 		Enabled: true,
-		Backend: proto.String("kafka"),
-		Topic:   proto.String(auditTopic),
-	}, kafkaClient, logger)
+		Subject: proto.String(auditSubject),
+	}, js, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -640,7 +633,7 @@ func buildAuditEnabledAdminInstance(
 
 func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	iamDSN := prepareIsolatedSchema(t, "IDENTITY_TEST_POSTGRES_DSN", defaultIdentityDSN, "identity_aud_e2e")
-	kafkaBroker, auditTopic, chAddr, chUser, chPass, chDB := prepareAuditInfra(t)
+	natsURL, auditStream, auditSubject, chAddr, chUser, chPass, chDB := prepareAuditInfra(t)
 	fgaURL, storeID, modelID, fgaSDK := createTempOpenFGAStore(t)
 
 	// Grant service:admin service_read_audit on platform:default.
@@ -680,7 +673,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t, iamBin, iamHTTPAddr, iamGRPCAddr, iamDSN,
 		fgaURL, storeID, modelID, smtp.addr,
 		envoyCallbackURI,
-		kafkaBroker, auditTopic, traceSinkAddr,
+		natsURL, auditSubject, traceSinkAddr,
 	)
 
 	auditHTTPAddr := reserveTCPAddr(t)
@@ -688,7 +681,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	stopAudit := startRealAuditProcess(
 		t, auditBin, auditHTTPAddr, auditGRPCAddr, iamOrigin,
 		fgaURL, storeID, modelID,
-		kafkaBroker, auditTopic,
+		natsURL, auditStream, auditSubject,
 		chAddr, chUser, chPass, chDB,
 	)
 
@@ -696,7 +689,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t,
 		iamOrigin, iamGRPCAddr, auditGRPCAddr,
 		fgaURL, storeID, modelID,
-		kafkaBroker, auditTopic, traceSinkAddr,
+		natsURL, auditSubject, traceSinkAddr,
 		adminListener,
 	)
 	if err := adminApp.init.Initialize(t.Context()); err != nil {
@@ -874,7 +867,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t.Fatalf("non-admin ListEvents status = %d, want 403", deniedRes.StatusCode)
 	}
 
-	// 5. Poll GET /v1/admin/audit/events until Kafka -> Audit -> ClickHouse flushes all expected events.
+	// 5. Poll GET /v1/admin/audit/events until NATS JetStream -> Audit -> ClickHouse flushes all expected events.
 	var allEvents []*auditv1.Event
 	pollDeadline := time.Now().Add(12 * time.Second)
 	for time.Now().Before(pollDeadline) {

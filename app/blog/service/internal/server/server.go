@@ -2,7 +2,7 @@
 package server
 
 import (
-	auditkafka "github.com/HoronLee/plateau/security/audit/kafka"
+	auditnats "github.com/HoronLee/plateau/security/audit/nats"
 	"github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/google/wire"
@@ -11,7 +11,7 @@ import (
 // ProviderSet wires Blog transport servers and security middleware providers.
 var ProviderSet = wire.NewSet(
 	session.NewUserAuthenticator,
-	auditkafka.NewDefault,
+	auditnats.NewDefault,
 	openfga.NewDefault,
 	NewHTTPServer,
 	NewGRPCServer,

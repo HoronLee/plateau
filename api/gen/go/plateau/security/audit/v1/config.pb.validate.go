@@ -59,12 +59,8 @@ func (m *AuditEmitter) validate(all bool) error {
 
 	// no validation rules for Enabled
 
-	if m.Backend != nil {
-		// no validation rules for Backend
-	}
-
-	if m.Topic != nil {
-		// no validation rules for Topic
+	if m.Subject != nil {
+		// no validation rules for Subject
 	}
 
 	if len(errors) > 0 {

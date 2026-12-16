@@ -131,13 +131,13 @@ func testConn(t *testing.T, database string) driver.Conn {
 	if addr == "" {
 		t.Skip("set LOGGING_TEST_CLICKHOUSE_ADDR to run against an isolated ClickHouse server")
 	}
-	conn, err := pkgch.NewConnOptional(t.Context(), &clickhousepb.ClickHouse{
+	conn, cleanup, err := pkgch.New(&clickhousepb.ClickHouse{
 		Addrs: []string{addr}, Database: database,
 		Username: cmp.Or(os.Getenv("CLICKHOUSE_USER"), "clickhouse"),
 		Password: cmp.Or(os.Getenv("CLICKHOUSE_PASSWORD"), "clickhouse"),
 	})
 	require.NoError(t, err)
-	t.Cleanup(func() { require.NoError(t, conn.Close()) })
+	t.Cleanup(cleanup)
 	return conn
 }
 

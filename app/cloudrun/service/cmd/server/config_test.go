@@ -12,7 +12,7 @@ import (
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
 	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
@@ -44,8 +44,9 @@ func TestConfigScan(t *testing.T) {
 		"FGA_STORE_NAME",
 		"FGA_MODEL_ID",
 		"FGA_API_TOKEN",
-		"KAFKA_BROKER_ADDR",
-		"AUDIT_KAFKA_TOPIC",
+		"NATS_URL",
+		"NATS_TOKEN",
+		"AUDIT_NATS_SUBJECT",
 		"CLOUDRUN_MAX_CPU_MILLI",
 		"CLOUDRUN_MAX_MEMORY",
 		"CLOUDRUN_MAX_INSTANCE_COUNT_LIMIT",
@@ -76,9 +77,9 @@ func TestConfigScan(t *testing.T) {
 		clusterCfg := new(k8spb.Cluster)
 		jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
 		openFGACfg := new(openfgapb.OpenFGA)
-		kafkaCfg := new(kafkapb.Kafka)
+		natsCfg := new(natspb.NATS)
 		auditCfg := new(auditpb.AuditEmitter)
-		require.NoError(t, svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, logCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, kafkaCfg, auditCfg))
+		require.NoError(t, svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, logCfg, cloudrunCfg, clusterCfg, jwtAuthnCfg, openFGACfg, natsCfg, auditCfg))
 		require.NoError(t, loaded.Value("registry.k8s").Scan(k8sRegCfg))
 		clientMap, _ := loaded.Value("client").Map()
 
@@ -123,13 +124,11 @@ func TestConfigScan(t *testing.T) {
 		require.Equal(t, "01M2AY5F5K50N3M0Z9B911E84B", openFGACfg.GetStoreId())
 		require.Equal(t, "01M2AZ23CANE94JEQ5K56CS0P3", openFGACfg.GetModelId())
 
-		require.True(t, slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}))
-		require.Equal(t, "cloudrun.service", kafkaCfg.GetClientId())
-		require.Equal(t, kafkapb.RequiredAcks_REQUIRED_ACKS_ALL, kafkaCfg.GetRequiredAcks())
+		require.True(t, slices.Equal(natsCfg.GetUrls(), []string{"nats://nats:4222"}))
+		require.Equal(t, "cloudrun.service", natsCfg.GetName())
 
 		require.True(t, auditCfg.GetEnabled())
-		require.Equal(t, "kafka", auditCfg.GetBackend())
-		require.Equal(t, "plateau.audit.events", auditCfg.GetTopic())
+		require.Equal(t, "plateau.audit.events", auditCfg.GetSubject())
 	})
 
 	t.Run("store_name_discovery_without_store_id", func(t *testing.T) {

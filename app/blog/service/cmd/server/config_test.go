@@ -11,8 +11,8 @@ import (
 	blogconf "github.com/HoronLee/plateau/app/blog/service/internal/conf/gen"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	meilisearchpb "github.com/Servora-Kit/servora/api/go/servora/infra/meilisearch/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	s3pb "github.com/Servora-Kit/servora/api/go/servora/infra/s3/v1"
@@ -34,8 +34,9 @@ func TestConfigScan(t *testing.T) {
 		"BLOG_PUBLIC_ORIGIN",
 		"OTEL_EXPORTER_OTLP_ENDPOINT",
 		"LOG_LEVEL",
-		"AUDIT_KAFKA_TOPIC",
-		"KAFKA_BROKER_ADDR",
+		"AUDIT_NATS_SUBJECT",
+		"NATS_URL",
+		"NATS_TOKEN",
 		"MEILI_HOST",
 		"MEILI_MASTER_KEY",
 		"BLOG_MEILI_INDEX_PREFIX",
@@ -82,12 +83,12 @@ func TestConfigScan(t *testing.T) {
 	oidcClientCfg := new(oidcpb.OIDCClient)
 	openFGACfg := new(openfgapb.OpenFGA)
 	sessionCfg := new(sessionpb.Session)
-	kafkaCfg := new(kafkapb.Kafka)
+	natsCfg := new(natspb.NATS)
 	auditCfg := new(auditpb.AuditEmitter)
 	meiliCfg := new(meilisearchpb.Meilisearch)
 	redisCfg := new(redispb.Redis)
 	s3Cfg := new(s3pb.S3)
-	if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg, meiliCfg, redisCfg, s3Cfg); err != nil {
+	if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, blogCfg, oidcClientCfg, openFGACfg, sessionCfg, natsCfg, auditCfg, meiliCfg, redisCfg, s3Cfg); err != nil {
 		t.Fatalf("config.Scan error = %v", err)
 	}
 	if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
@@ -133,10 +134,10 @@ func TestConfigScan(t *testing.T) {
 	if openFGACfg.GetApiUrl() != "http://openfga:8080" || openFGACfg.GetStoreName() != "plateau" {
 		t.Fatalf("unexpected openfga config: %+v", openFGACfg)
 	}
-	if !slices.Equal(kafkaCfg.GetBrokers(), []string{"kafka:9092"}) || kafkaCfg.GetClientId() != "blog.service" {
-		t.Fatalf("unexpected kafka config: %+v", kafkaCfg)
+	if !slices.Equal(natsCfg.GetUrls(), []string{"nats://nats:4222"}) || natsCfg.GetName() != "blog.service" {
+		t.Fatalf("unexpected nats config: %+v", natsCfg)
 	}
-	if !auditCfg.GetEnabled() || auditCfg.GetBackend() != "kafka" || auditCfg.GetTopic() != "plateau.audit.events" {
+	if !auditCfg.GetEnabled() || auditCfg.GetSubject() != "plateau.audit.events" {
 		t.Fatalf("unexpected audit_emitter config: %+v", auditCfg)
 	}
 	manager, err := session.New(sessionCfg, memstore.NewWithCleanupInterval(0))

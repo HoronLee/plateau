@@ -12,8 +12,8 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/data"
 	"github.com/HoronLee/plateau/app/identity/service/internal/startup"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	mailpb "github.com/Servora-Kit/servora/api/go/servora/infra/mail/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
@@ -71,13 +71,13 @@ func run() (err error) {
 	redisCfg := &redispb.Redis{}
 	mailCfg := &mailpb.Mail{}
 	openFGACfg := &openfgapb.OpenFGA{}
-	kafkaCfg := &kafkapb.Kafka{}
+	natsCfg := &natspb.NATS{}
 	auditCfg := &auditpb.AuditEmitter{}
-	if err := bootstrap.Scan(rt, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGACfg, sessionCfg, natsCfg, auditCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan identity configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGACfg, sessionCfg, kafkaCfg, auditCfg)
+		return wireApp(rt, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGACfg, sessionCfg, natsCfg, auditCfg)
 	})
 }

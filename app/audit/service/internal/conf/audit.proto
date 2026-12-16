@@ -8,28 +8,44 @@ import "servora/conf/v1/annotations.proto";
 
 option go_package = "github.com/HoronLee/plateau/app/audit/service/internal/conf/gen;conf";
 
-// Audit configures control-plane audit event Kafka consumption and ClickHouse retention.
+// Audit 定义控制面审计事件的 NATS JetStream 消费与 ClickHouse 保留策略配置。
 message Audit {
   option (servora.conf.v1.section) = true;
 
-  optional string topic = 1 [
+  // JetStream 审计存储流名称（默认 PLATEAU_AUDIT）。
+  optional string stream = 1 [
+    (servora.conf.v1.field) = {default: "PLATEAU_AUDIT"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  // 订阅的审计事件 NATS Subject（默认 plateau.audit.events）。
+  optional string subject = 2 [
     (servora.conf.v1.field) = {default: "plateau.audit.events"},
     (buf.validate.field).string.min_len = 1
   ];
-  optional int32 batch_size = 2 [
+  // 持久化 Pull Consumer 名称（默认 audit-consumer）。
+  optional string consumer = 3 [
+    (servora.conf.v1.field) = {default: "audit-consumer"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  // 是否在目标 Stream 不存在时自动创建（本地默认 true；生产交由运维预建并收紧权限时设为 false）。
+  optional bool auto_create_stream = 4 [(servora.conf.v1.field) = {default: "true"}];
+  // 单批写入 ClickHouse 的最大事件数（默认 200）。
+  optional int32 batch_size = 5 [
     (servora.conf.v1.field) = {default: "200"},
     (buf.validate.field).int32 = {
       gt: 0
       lte: 5000
     }
   ];
-  google.protobuf.Duration flush_interval = 3 [
+  // 未满批时的最大刷盘间隔（默认 1s）。
+  google.protobuf.Duration flush_interval = 6 [
     (servora.conf.v1.field) = {default: "1s"},
     (buf.validate.field).duration = {
       gt: {seconds: 0}
     }
   ];
-  optional int32 retention_days = 4 [
+  // ClickHouse 审计事件保留天数（默认 180）。
+  optional int32 retention_days = 7 [
     (servora.conf.v1.field) = {default: "180"},
     (buf.validate.field).int32 = {
       gte: 1

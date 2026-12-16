@@ -14,20 +14,20 @@ import (
 	"github.com/HoronLee/plateau/app/blog/service/internal/data"
 	"github.com/HoronLee/plateau/app/blog/service/internal/server"
 	"github.com/HoronLee/plateau/app/blog/service/internal/service"
-	kafka2 "github.com/HoronLee/plateau/security/audit/kafka"
+	nats2 "github.com/HoronLee/plateau/security/audit/nats"
 	"github.com/HoronLee/plateau/security/authn/session"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
-	"github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/meilisearch/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/s3/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
-	"github.com/Servora-Kit/servora/infra/kafka"
 	"github.com/Servora-Kit/servora/infra/meilisearch"
+	"github.com/Servora-Kit/servora/infra/nats"
 	"github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/Servora-Kit/servora/infra/redis"
 	"github.com/Servora-Kit/servora/infra/s3"
@@ -40,7 +40,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, blog *conf.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, kafkapbKafka *kafkapb.Kafka, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, redispbRedis *redispb.Redis, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, blog *conf.Blog, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, sessionv1Session *sessionv1.Session, natspbNATS *natspb.NATS, auditEmitter *auditpb.AuditEmitter, meilisearchpbMeilisearch *meilisearchpb.Meilisearch, redispbRedis *redispb.Redis, s3pbS3 *s3pb.S3) (*kratos.App, func(), error) {
 	observability := runtime.Obs
 	app := runtime.App
 	metrics := runtime.Metrics
@@ -72,14 +72,14 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		return nil, nil, err
 	}
 	logger := runtime.Logger
-	kgoClient, cleanup4, err := kafka.New(kafkapbKafka, logger)
+	jetStream, cleanup4, err := nats.NewOptional(natspbNATS, logger)
 	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	auditor, err := kafka2.NewDefault(auditEmitter, kgoClient, logger)
+	auditor, err := nats2.NewDefault(auditEmitter, jetStream, logger)
 	if err != nil {
 		cleanup4()
 		cleanup3()

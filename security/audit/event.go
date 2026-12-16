@@ -150,8 +150,8 @@ func WithError(err error) EventOption {
 	}
 }
 
-// WithPartitionKey sets the CloudEvents partitionkey extension used by Kafka
-// record encoding (cleared when key is empty so encoding falls back to event.ID()).
+// WithPartitionKey sets the CloudEvents partitionkey extension for partitioned
+// broker backends (cleared when key is empty).
 func WithPartitionKey(key string) EventOption {
 	return func(e *cloudevents.Event) {
 		if key != "" {

@@ -22,7 +22,7 @@ import (
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	entdriver "github.com/Servora-Kit/servora/infra/entgo"
-	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
+	infranats "github.com/Servora-Kit/servora/infra/nats"
 	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
@@ -42,7 +42,7 @@ var ProviderSet = wire.NewSet(
 	NewServiceRepo,
 	NewRevisionRepo,
 	fgapkg.New,
-	infrakafka.New,
+	infranats.NewOptional,
 )
 
 // Data bundles shared Ent PostgreSQL catalog, regional Kubernetes/Knative clients, and runtime configuration.

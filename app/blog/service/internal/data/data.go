@@ -13,8 +13,8 @@ import (
 	meilisearchpb "github.com/Servora-Kit/servora/api/go/servora/infra/meilisearch/v1"
 	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	entdriver "github.com/Servora-Kit/servora/infra/entgo"
-	infrakafka "github.com/Servora-Kit/servora/infra/kafka"
 	inframeili "github.com/Servora-Kit/servora/infra/meilisearch"
+	infranats "github.com/Servora-Kit/servora/infra/nats"
 	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	infraredis "github.com/Servora-Kit/servora/infra/redis"
 	infras3 "github.com/Servora-Kit/servora/infra/s3"
@@ -46,7 +46,7 @@ var ProviderSet = wire.NewSet(
 	NewLinkRepo,
 	NewCommentRepo,
 	fgapkg.New,
-	infrakafka.New,
+	infranats.NewOptional,
 	inframeili.NewOptional,
 	infraredis.NewOptional,
 	infras3.NewOptional,

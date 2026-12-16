@@ -13,7 +13,7 @@ import (
 	"github.com/HoronLee/plateau/app/admin/service/internal/server"
 	"github.com/HoronLee/plateau/app/admin/service/internal/service"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
-	kafkapb "github.com/Servora-Kit/servora/api/go/servora/infra/kafka/v1"
+	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
@@ -30,7 +30,7 @@ func wireApp(
 	*adminconf.Admin,
 	*oidcpb.OIDCClient,
 	*openfgapb.OpenFGA,
-	*kafkapb.Kafka,
+	*natspb.NATS,
 	*auditpb.AuditEmitter,
 	*jwtconfpb.JwtAuthnConfig,
 ) (*kratos.App, func(), error) {
