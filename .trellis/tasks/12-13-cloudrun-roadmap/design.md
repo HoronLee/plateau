@@ -29,8 +29,8 @@ PostgreSQL 保存服务目录和乐观锁元数据。部署与切流直接更新
 ## 扩缩容与诊断
 
 - **实例与指标**：通过 Knative KPA 注解控制自动扩缩容与缩零。`config-observability` 将 Knative 控制面指标和 `queue-proxy` 请求指标通过 OTLP 导出到 `otel-collector`。具体参数见[集群配置](../../../deploy/k8s/knative/configmaps.yaml)。
-- **实时日志**：通过 Kubernetes `Pods().GetLogs` 流式读取存续 Pod 中 `user-container` 的标准输出和错误输出。`scale-to-zero-pod-retention-period` 仅短暂保留最后一个 Pod，不能提供回收后的历史日志。诊断事件来自 Kubernetes Events。
-- **部署诊断（规划）**：结合版本条件、容器状态、探针目标和事件判断受阻步骤。仅有 `queue-proxy` 的 `8012` 超时，不能判定用户端口填错；有证据表明配置的容器端口拒绝连接时，才提示核对监听端口。诊断不依赖未来的集中日志平台，验收场景见[产品路线图](prd.md#近期部署状态与故障诊断)。
+- **应用日志**：工作负载节点由 `deploy/k8s/otel/`（OTel Collector DaemonSet）采集 `pcp-*` 下的 `user-container` 标准输出与错误输出，经 `k8sattributes` 注入不可变 `serving.knative.dev/revisionUID` 写入 ClickHouse `logging.otel_logs`（7 天 TTL 自然过期）；CloudRun 在进程内通过只读 `infra/logging` 提供历史分页与实时追踪，Pod 缩零或回收后在版本留存期内仍可回查。
+- **无状态部署诊断**：按需结合存续 Revision 条件与配置、历史就绪版本端口对比以及存续 Pod 状态与 Kubernetes Events 实时计算诊断摘要与受影响字段，不维护常驻观察器或附加历史快照表。
 
 ## 镜像构建（规划）
 
