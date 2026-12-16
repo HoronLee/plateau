@@ -51,8 +51,11 @@ data:
   # 留空时各 Go 服务启动期按 FGA_STORE_NAME 自动发现对应 Store 与最新 Model；如需严格锁定版本可显式填入
   FGA_STORE_ID: ""
   FGA_MODEL_ID: ""
-  KAFKA_BROKER_ADDR: "kafka:9092"
-  AUDIT_KAFKA_TOPIC: "plateau.audit.events"
+  NATS_URL: "nats://nats:4222"
+  AUDIT_NATS_STREAM: "PLATEAU_AUDIT"
+  AUDIT_NATS_SUBJECT: "plateau.audit.events"
+  AUDIT_NATS_CONSUMER: "audit-consumer"
+  AUDIT_NATS_AUTO_CREATE_STREAM: "true"
   CLICKHOUSE_ADDR: "clickhouse:9000"
   CLICKHOUSE_DB: "audit"
   CLICKHOUSE_USER: "clickhouse"

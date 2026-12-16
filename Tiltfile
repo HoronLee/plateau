@@ -275,7 +275,7 @@ k8s_resource(
 )
 
 if overlay == 'local':
-    infra_services = ['postgres', 'redis', 'kafka', 'clickhouse']
+    infra_services = ['postgres', 'redis', 'nats', 'clickhouse']
     if enable_blog:
         infra_services.append('meilisearch')
     for infra_svc in infra_services:
@@ -326,11 +326,6 @@ if overlay == 'local':
         port_forwards=['18080:8080'],
         labels=['infra'],
     )
-    k8s_resource(
-        'kafka-provision',
-        resource_deps=['kafka'],
-        labels=['init'],
-    )
 
 openfga_deps = ['openfga'] if overlay == 'local' else []
 k8s_resource(
@@ -339,7 +334,7 @@ k8s_resource(
     labels=['init'],
 )
 
-identity_deps = ['identity-compile', 'openfga-setup'] + (['postgres-provision', 'redis', 'kafka-provision', 'mailpit'] if overlay == 'local' else [])
+identity_deps = ['identity-compile', 'openfga-setup'] + (['postgres-provision', 'redis', 'nats', 'mailpit'] if overlay == 'local' else [])
 k8s_resource(
     'identity-service',
     resource_deps=identity_deps,
@@ -347,14 +342,14 @@ k8s_resource(
     labels=['backend'],
 )
 
-audit_deps = ['audit-compile', 'openfga-setup', 'identity-service'] + (['clickhouse', 'kafka-provision'] if overlay == 'local' else [])
+audit_deps = ['audit-compile', 'openfga-setup', 'identity-service'] + (['clickhouse', 'nats'] if overlay == 'local' else [])
 k8s_resource(
     'audit-service',
     resource_deps=audit_deps,
     labels=['backend'],
 )
 
-rm_deps = ['resourcemanager-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'kafka-provision'] if overlay == 'local' else [])
+rm_deps = ['resourcemanager-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'nats'] if overlay == 'local' else [])
 k8s_resource(
     'resourcemanager-service',
     resource_deps=rm_deps,
@@ -362,7 +357,7 @@ k8s_resource(
     labels=['backend'],
 )
 
-cloudrun_deps = ['cloudrun-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'kafka-provision', 'otel-application-logs'] if overlay == 'local' else [])
+cloudrun_deps = ['cloudrun-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'nats', 'otel-application-logs'] if overlay == 'local' else [])
 k8s_resource(
     'cloudrun-service',
     resource_deps=cloudrun_deps,
@@ -370,7 +365,7 @@ k8s_resource(
     labels=['backend'],
 )
 
-admin_deps = ['admin-compile', 'openfga-setup', 'identity-service', 'audit-service', 'resourcemanager-service'] + (['kafka-provision'] if overlay == 'local' else [])
+admin_deps = ['admin-compile', 'openfga-setup', 'identity-service', 'audit-service', 'resourcemanager-service'] + (['nats'] if overlay == 'local' else [])
 k8s_resource(
     'admin-service',
     resource_deps=admin_deps,
@@ -379,7 +374,7 @@ k8s_resource(
 )
 
 if enable_blog:
-    blog_deps = ['blog-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'redis', 'meilisearch', 'rustfs', 'kafka-provision'] if overlay == 'local' else [])
+    blog_deps = ['blog-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'redis', 'meilisearch', 'rustfs', 'nats'] if overlay == 'local' else [])
     k8s_resource(
         'blog-service',
         resource_deps=blog_deps,

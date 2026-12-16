@@ -40,6 +40,9 @@ patches:
         IDENTITY_SMTP_PORT: "587"
         IDENTITY_SMTP_TLS: "true"
         IDENTITY_MAIL_FROM_ADDRESS: "no-reply@example.com"
+        # 生产环境建议参考官方 https://github.com/nats-io/k8s 部署 3 节点 JetStream 集群，
+        # 由运维预先创建 Stream（建议 R=3）并关闭应用自动建 Stream。
+        AUDIT_NATS_AUTO_CREATE_STREAM: "false"
   - target:
       group: gateway.networking.k8s.io
       version: v1
