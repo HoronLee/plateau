@@ -1,30 +1,30 @@
 # 平台审计运行时
 
-适用于 `plateau/security/audit`、`plateau/security/audit/kafka`、审计配置契约与服务端中间件装配。
+适用于 `plateau/security/audit`、`plateau/security/audit/nats`、审计配置契约与服务端中间件装配。
 
 ## Scenario: 控制面 RPC 自动审计、鉴权拒绝捕获与显式富化
 
 ### 1. Scope / Trigger
 
-- Trigger：为平台微服务声明审计规则注解、挂载 `audit.Server` 中间件、在免鉴权认证流程中补充审计主体/目标，或编解码 CloudEvents Kafka 记录。
+- Trigger：为平台微服务声明审计规则注解、挂载 `audit.Server` 中间件、在免鉴权认证流程中补充审计主体/目标，或编解码 CloudEvents NATS 消息。
 
 ### 2. Signatures
 
 - Proto 契约：
   - `servora/security/audit/v1/annotations.proto`（位于 `buf.build/servora/servora`）：`AuditMode`（`UNSPECIFIED`/`DISABLED`/`ENABLED`）、`AuditCategory`（`UNSPECIFIED`/`AUTHN`/`RESOURCE`/`AUTHZ`）、`AuditRule`（extension `50100` `rule` / `50101` `service_default`）。
-  - [config.proto](../../../../proto/plateau/security/audit/v1/config.proto)：`message AuditEmitter`（`section = true` 对应 `audit_emitter:` 段，默认 `backend = "noop"`、`topic = "plateau.audit.events"`）。
+  - [config.proto](../../../../proto/plateau/security/audit/v1/config.proto)：`message AuditEmitter`（`section = true` 对应 `audit_emitter:` 段，仅含 `enabled` 与默认 `subject = "plateau.audit.events"`）。
 - 生成器：`github.com/Servora-Kit/servora/cmd/protoc-gen-servora-audit` 输出 `audit_rules.gen.go` 与防御性克隆的 `AuditRules()`。
 - 运行时核心接口（[security/audit](../../../../security/audit/auditor.go)）：
   - `type Auditor interface { Emit(ctx context.Context, event cloudevents.Event) error }`
-  - `New(cfg *auditconfpb.AuditEmitter, logger *slog.Logger, opts ...Option) (Auditor, error)`（内置 `Noop`、`NewStdout`、`NewLog`、`Multi`；外部后端通过 `WithBackend(name string, fn BackendFunc)` 注册）
+  - 标准库实现：`Noop`、`NewStdout`、`NewLog`、`Multi`
   - `Server(auditor Auditor, opts ...rules.Option[*auditpb.AuditRule]) middleware.Middleware`
   - `HTTPHandler(auditor Auditor, eventType, category string, opts ...HTTPOption) func(http.Handler) http.Handler`
   - `NewEvent(ctx context.Context, opts ...EventOption) cloudevents.Event` 与 `SetJSONProtoData(e *cloudevents.Event, msg proto.Message) error`（请求客户端元数据提取委托 `servora/transport/clientmeta`）
   - `SetActor(ctx context.Context, actor security.Actor)` / `SetResource(ctx context.Context, resourceType, resourceName string)`；`SetDetail` / `SetError` / `SetEventOverride` / `Skip`
   - `ExtractResource(msg proto.Message) (resourceType, resourceName string)` / `RedactClone(msg proto.Message) proto.Message`
-- Kafka 审计后端与协议绑定（[security/audit/kafka](../../../../security/audit/kafka/kafka.go)）：
-  - `NewDefault(cfg *auditconfpb.AuditEmitter, client *kgo.Client, l *slog.Logger) (audit.Auditor, error)` / `Backend(client *kgo.Client) audit.Option` / `New(client *kgo.Client, cfg Config) (audit.Auditor, error)`（借用 `servora/infra/kafka` 构造的 `*kgo.Client`，不接管关闭生命周期）
-  - `EncodeRecord(topic string, event cloudevents.Event, mode Mode) (*kgo.Record, error)` / `DecodeRecord(record *kgo.Record) (*cloudevents.Event, error)`
+- NATS JetStream 审计后端与协议绑定（[security/audit/nats](../../../../security/audit/nats/nats.go)）：
+  - `NewDefault(cfg *auditconfpb.AuditEmitter, js jetstream.JetStream, l *slog.Logger) (audit.Auditor, error)`（未启用返回 `Noop`，启用但 `js == nil` 立即报错）/ `New(js jetstream.JetStream, cfg Config) (audit.Auditor, error)`（借用 `servora/infra/nats` 构造的 `jetstream.JetStream`，不接管关闭生命周期）
+  - `EncodeMsg(subject string, event cloudevents.Event, mode Mode) (*nats.Msg, error)` / `DecodeMsg(headers nats.Header, data []byte) (*cloudevents.Event, error)`（Binary 模式使用标准 `ce-` 前缀头且解码忽略大小写，同时兼容 Structured JSON 模式）
 
 ### 3. Contracts
 
@@ -35,7 +35,7 @@
 - **中间件顺序契约**：
   - 必须位于 `AuthN` 之后、`AuthZ`（`openfga.Server`）之前：`AuthN -> Audit -> AuthZ -> Handler`。
   - 当下游返回 `SECURITY_ERROR_REASON_PERMISSION_DENIED`（403）时，即使方法规则为 `AUDIT_MODE_DISABLED` 也会自动发出 `authz` 拒绝事件。
-- **Kafka 异步非阻塞投递**：`security/audit/kafka` 的 `Emit` 使用 `context.WithoutCancel(ctx)` 配合 `kgo.Client.TryProduce` 异步提交，不阻塞主请求。
+- **NATS 异步非阻塞投递与幂等去重**：`security/audit/nats` 的 `Emit` 使用 `js.PublishMsgAsync` 配合 `jetstream.WithMsgID(event.ID())` 异步投递，不阻塞主请求；连接关闭前由 `servora/infra/nats` 的 `cleanup` 等待异步发布确认并完成 `Drain`。
 
 ### 4. Tests Required
 

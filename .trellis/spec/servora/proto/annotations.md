@@ -2,7 +2,7 @@
 
 框架源 Proto 统一位于 `proto/servora/<namespace>/v1/`（`redact` 为 `v3`），`option go_package` 指向 `github.com/Servora-Kit/servora/api/go/servora/<namespace>/v1;<alias>`。彻底废弃 `servora.core.v1` 大一统包，所有配置、注解与错误契约按职责就近定义：
 
-- **运行时与治理配置**（全部采用中文注释）：`bootstrap/v1`、`obs/v1`、`transport/{server,client}/v1`、`transport/http/{apidocs,cors}/v1`、`infra/{db,k8s,etcd,consul,nacos,redis,kafka,openfga,clickhouse,meilisearch,s3,mail}/v1`、`config/{etcd,consul,nacos}/v1`、`registry/{k8s,etcd,consul,nacos}/v1`、`security/{tls,jwt,session}/v1`。其中 `OpenFGA` 与 `ClickHouse` 显式声明 `option (servora.conf.v1.section_key) = "openfga"` 与 `"clickhouse"`（YAML 顶层键为 `openfga:` 与 `clickhouse:`）。
+- **运行时与治理配置**（全部采用中文注释）：`bootstrap/v1`、`obs/v1`、`transport/{server,client}/v1`、`transport/http/{apidocs,cors}/v1`、`infra/{db,k8s,etcd,consul,nacos,redis,kafka,nats,openfga,clickhouse,meilisearch,s3,mail}/v1`、`config/{etcd,consul,nacos}/v1`、`registry/{k8s,etcd,consul,nacos}/v1`、`security/{tls,jwt,session}/v1`。其中 `OpenFGA`、`ClickHouse` 与 `NATS` 显式声明 `option (servora.conf.v1.section_key) = "openfga"`、`"clickhouse"` 与 `"nats"`（YAML 顶层键为 `openfga:`、`clickhouse:` 与 `nats:`）。
 - **CRUD 与共享安全错误**：`crud/v1/{errors,page_token}.proto`（`CrudErrorReason`）与 `security/errors/v1/errors.proto`（`SecurityErrorReason`）。
 - **安全路由规则注解**：`security/{authn,authz,audit}/v1/annotations.proto`：
   - `AuthnRule`（`50100` `rule` / `50101` `service_default`）：`UNSPECIFIED` / `PUBLIC` / `REQUIRED`；
@@ -40,8 +40,8 @@
 - 含敏感字段的单值嵌套子消息：`SubConfig sub = N [(servora.redact.v3.value).message.apply = true];`
 
 ### 3. Contracts
-- **封闭选项 vs 开放扩展点**：底层协议或 SDK 选项集合封闭固定时（如 `clickhouse.v1.Compression`、`kafka.v1.{RequiredAcks,Compression,Kafka.SASL.Mechanism}`、`consul.v1.Scheme`、`session.v1.SameSite`、Identity 私有 `conf.{ApplicationType,TokenEndpointAuthMethod}`），必须在包顶层（或紧密归属的子消息内）定义强类型 `enum`（`0` 号保留 `*_UNSPECIFIED` 表示采用默认策略），配合 `defined_only = true` 在解码期直接拦截未知值，禁止在 Go 适配层手写 `strings.ToLower/TrimSpace` 解析。反之，支持运行时通过代码注册自定义实现的开放插件扩展点（如 `AuditEmitter.backend` 配合 `WithBackend(name, fn)`，或透传至 `net.Dial` 的 `Redis.network`）必须保持 `string`，不得改为 `enum`。
-- **嵌套凭据脱敏传播**：`protoc-gen-redact` 不会自动递归未标注的子消息。凡子消息内含 `(servora.redact.v3.value)` 敏感字段（如 `Mail.smtp`、`Kafka.sasl`、`config/{consul,etcd,nacos}.Source.client`、`registry/{consul,etcd,nacos}.Registry.client`），父字段必须声明 `(servora.redact.v3.value).message.apply = true`，确保对顶层配置段调用 `.Redact()` 时递归脱敏。
+- **封闭选项 vs 开放扩展点**：底层协议或 SDK 选项集合封闭固定时（如 `clickhouse.v1.Compression`、`kafka.v1.{RequiredAcks,Compression,Kafka.SASL.Mechanism}`、`consul.v1.Scheme`、`session.v1.SameSite`、Identity 私有 `conf.{ApplicationType,TokenEndpointAuthMethod}`），必须在包顶层（或紧密归属的子消息内）定义强类型 `enum`（`0` 号保留 `*_UNSPECIFIED` 表示采用默认策略），配合 `defined_only = true` 在解码期直接拦截未知值，禁止在 Go 适配层手写 `strings.ToLower/TrimSpace` 解析。反之，支持运行时开放扩展或透传底层协议字符串的字段（如透传至 `net.Dial` 的 `Redis.network`）必须保持 `string`，不得改为 `enum`。
+- **嵌套凭据脱敏传播**：`protoc-gen-redact` 不会自动递归未标注的子消息。凡子消息内含 `(servora.redact.v3.value)` 敏感字段（如 `Mail.smtp`、`Kafka.sasl`、`NATS.auth`、`config/{consul,etcd,nacos}.Source.client`、`registry/{consul,etcd,nacos}.Registry.client`），父字段必须声明 `(servora.redact.v3.value).message.apply = true`，确保对顶层配置段调用 `.Redact()` 时递归脱敏。
 
 ### 4. Validation & Error Matrix
 - YAML 传入未定义枚举名 -> `protojson` 解码阶段报错拦截。

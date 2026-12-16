@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/servora/framework/index.md", "reason": "Servora 独立子模块与框架运行时规范索引"}
+{"file": ".trellis/spec/servora/framework/providers.md", "reason": "Servora 独立子模块构造器与不原地修改入参规范"}
+{"file": ".trellis/spec/servora/framework/kafka.md", "reason": "对称参考：Servora Kafka 客户端与批消费服务端契约"}
+{"file": ".trellis/spec/servora/framework/tls.md", "reason": "Servora 统一 TLS 配置构造规范"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "Servora 配置 Proto 中文注释、enum、section_key 与 redact 规范"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "Plateau 与 Servora 职责分工及双仓联调约束"}
+{"file": ".trellis/spec/plateau/security/audit.md", "reason": "Plateau 审计运行时与中间件契约"}
+{"file": ".trellis/spec/audit/backend.md", "reason": "audit.service 入站消费、坏帧剔除与 ClickHouse 失败重试契约"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "Plateau 微服务分层、配置与 Wire 装配规范"}
+{"file": ".trellis/tasks/12-16-replace-kafka-with-nats/research/nats-jetstream.md", "reason": "NATS JetStream 版本、nats.go API、CloudEvents 绑定与 K8s 探针调研"}

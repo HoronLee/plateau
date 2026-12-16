@@ -1,6 +1,6 @@
 # 平台基础设施规范
 
-通用数据库（`entgo`、`gorm`）、内存与 Redis 缓存（`cache`、`cache/redis`）、Redis 客户端与分布式锁（`redis`）、Kafka（`kafka` 与 `transport/server/kafka`）、OpenFGA SDK 客户端（`openfga`）、ClickHouse（`clickhouse`）、Meilisearch（`meilisearch`）、S3 对象存储（`s3`）及邮件配置 Schema（`servora.infra.mail.v1`）均已回沉至母框架 `../servora`，规范详见 [Servora 独立子模块](../../servora/framework/providers.md) 与 [Servora Kafka](../../servora/framework/kafka.md)。
+通用数据库（`entgo`、`gorm`）、内存与 Redis 缓存（`cache`、`cache/redis`）、Redis 客户端与分布式锁（`redis`）、NATS JetStream（`nats` 与 `transport/server/nats`）、Kafka（`kafka` 与 `transport/server/kafka`）、OpenFGA SDK 客户端（`openfga`）、ClickHouse（`clickhouse`）、Meilisearch（`meilisearch`）、S3 对象存储（`s3`）及邮件配置 Schema（`servora.infra.mail.v1`）均已归口至母框架 `../servora`，规范详见 [Servora 独立子模块](../../servora/framework/providers.md) 与 [Servora NATS](../../servora/framework/nats.md)。
 
 `plateau/infra/` 仅承载云平台专属控制面与孵化期组件：
 

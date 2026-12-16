@@ -7,7 +7,7 @@
 | [Actor](actor.md) | 定义和传递云平台四类可信执行主体（`human` / `service_account` / `service` / `anonymous`） |
 | [AuthN](authN.md) | JWT／Session 认证运行时、云平台标准 Claims 与路由规则装配 |
 | [AuthZ](authZ.md) | OpenFGA 主体映射、路由鉴权、静态操作过滤与错误分类 |
-| [Audit](audit.md) | CloudEvents 审计契约、RPC 中间件、403 拒绝捕获与 Kafka 后端适配 |
+| [Audit](audit.md) | CloudEvents 审计契约、RPC 中间件、403 拒绝捕获与 NATS JetStream 后端适配 |
 | [CAP](capabilities.md) | PoW challenge 与一次性消费 |
 | [OIDC、密码与安全辅助](credentials.md) | 云平台 OIDC `RelyingParty` / `ServiceTokenMiddleware`、Argon2id 密码、`safehttp`、邮箱规范化与请求元数据提取 |
 

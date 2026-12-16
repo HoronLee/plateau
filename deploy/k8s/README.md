@@ -7,7 +7,7 @@
 ```text
 deploy/k8s/
 ├── vendor/                   # 离线固化的上游控制器清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0 / Knative Serving & net-gateway-api v1.24.1）
-├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / Kafka / CH / Meili / RustFS / OO / 内部 OTel）
+├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / NATS JetStream / CH / Meili / RustFS / OO / 内部 OTel）
 ├── otel/                     # 工作负载集群节点 OTel 采集组件（otel-application-logs DaemonSet、最小只读 Pod RBAC 与单管道配置）
 ├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 6 Go + 4 Web 工作负载
 ├── gateway/                  # 常数级内外网关（单外部 plateau-gateway + 内网 ClusterIP plateau-internal-gateway）、HTTPRoute、SecurityPolicy 与三层 BackendTrafficPolicy
@@ -67,7 +67,7 @@ just dev-reset
    just k8s::bootstrap
    ```
 2. **配置证书签发器**：参考 `overlays/prod/cluster-issuer.example.yaml` 创建 `ClusterIssuer/letsencrypt-dns01`（或将 `overlays/prod/certificate.yaml` 指向集群现有签发器）。
-3. **准备 CloudRun 数据库**。先在生产 PostgreSQL 实例上创建 `cloudrun` 数据库，确保服务账号有连接数据库和迁移表结构的权限。部署后，`cloudrun-service` 会在启动时迁移表结构。
+3. **准备 CloudRun 数据库与生产消息队列**。先在生产 PostgreSQL 实例上创建 `cloudrun` 数据库，确保服务账号有连接数据库和迁移表结构的权限。部署后，`cloudrun-service` 会在启动时迁移表结构。生产 NATS 建议参考官方 [`nats-io/k8s`](https://github.com/nats-io/k8s) 部署 3 节点 JetStream 集群、启用鉴权并预先创建 `PLATEAU_AUDIT` Stream（建议 `R=3`），在 `overlays/prod` 中保持 `AUDIT_NATS_AUTO_CREATE_STREAM: "false"` 并在 `Secret/plateau-secrets` 注入 `NATS_TOKEN`。
    生产的各工作负载集群需单独部署 [`deploy/k8s/otel/`](otel/kustomization.yaml)（纯管理集群无需部署节点采集器）。在 `plateau` 命名空间配置 `otel-cluster.uid` 为本集群 `kube-system` 的 UID，提供 `plateau-env` 中的 `CLICKHOUSE_ADDR` 和 `CLICKHOUSE_USER` 及 `plateau-secrets` 中的 `CLICKHOUSE_PASSWORD`。`logging.otel_logs` 表的结构与物理留存 TTL（默认 `168h` / 7 天）由平台日志基础设施与迁移流程维护，运维可将生产采集器 exporter 设为 `create_schema: false`；业务服务的 `CLOUDRUN_LOG_RETENTION_DAYS` 仅用于控制查询窗口，不执行数据库 DDL。
 4. **注入生产密钥**（切勿提交至 Git）：
    - 创建 Namespace：`kubectl apply -f deploy/k8s/apps/namespace.yaml`

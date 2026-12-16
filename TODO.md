@@ -12,5 +12,5 @@
 
 ## 基础设施与开发者工具演进（Infra & Tooling）
 
-- [ ] 后续按资源占用评估将重型 JVM `Kafka` 替换为轻量级云原生消息中间件（如单 Go 二进制 ~20MB 的 **NATS JetStream**，复用现有 `security/audit.WithBackend` 与 `[]cloudevents.Event` 解耦层，或切换无 JVM 的 Kafka 协议兼容实现）。
+- [x] 将重型 JVM `Kafka` 替换为轻量级云原生消息中间件 **NATS JetStream**（已完成 `servora/infra/nats`、`servora/transport/server/nats`、`plateau/security/audit/nats`、精简 `AuditEmitter` 配置、全 6 服务与 K8s/Tilt 清单迁移；母框架 `servora` 仍完整保留 Kafka 子模块）。
 - [ ] 云产品 API 稳定后，基于 Proto 注解构建 `protoc-gen-plateau-cli` 代码生成插件（类似 `protoc-gen-plateau-mcp`），自动生成面向租户开发者的 `plateau` Go CLI。

@@ -73,7 +73,7 @@ service ServiceService {
 - **Argo CD 式多集群连接池与地域目录处理器**：[`infra/k8s/`](./infra/k8s) 基于带标签的原生 K8s Cluster Secret 与 `client-go` Informer 动态热加载多地域集群连接池（单集群开发零配置回退 `InClusterConfig`），提供集群标识解析 `ClusterUID`、泛型 CRD 客户端缓存 `ClientCache[T]` 与定长租户工作负载 Namespace（`pcp-*`）幂等初始化；[`infra/location/`](./infra/location) 提供 `plateau.location.v1` 共享只读地域处理器。
 - **节点 OTel 日志采集与进程内只读查询**：工作负载集群经 [`deploy/k8s/otel/`](./deploy/k8s/otel) 部署单管道 OTel Collector DaemonSet，采集 `pcp-*` 用户容器标准输出并由 `k8sattributes` 注入不可变工作负载 UID 写入 ClickHouse `otel_logs`（按表 TTL 自然过期）；[`infra/logging/`](./infra/logging) 提供与具体云产品解耦的进程内只读历史分页与实时追踪查询器。
 - **两层异步队列与长耗时操作（LRO）**：第一层 [`infra/asynq/`](./infra/asynq) 与 [`transport/server/asynq/`](./transport/server/asynq) 复用现有 Redis 构建通用分布式任务与 Cron 调度；第二层 [`infra/lro/`](./infra/lro) 基于业务 PostgreSQL `OperationMixin` 台账、15 秒兜底自愈补投与 Redis Pub/Sub 提供 `Get / List / Cancel / Watch`（SSE 实时流）长任务状态管理。
-- **AIP 标准 CRUD 与异步问责审计**：统一消费 `servora/crud` 实现资源名解析、过滤排序、加密游标分页、`FieldMask` 局部更新与 `ETag` 乐观锁（详见 [`docs/crud.md`](./docs/crud.md)）；变更与认证事件封装为带 W3C Trace 的 CloudEvents 经 Kafka 异步投递至 `audit.service` 批写入 ClickHouse。
+- **AIP 标准 CRUD 与异步问责审计**：统一消费 `servora/crud` 实现资源名解析、过滤排序、加密游标分页、`FieldMask` 局部更新与 `ETag` 乐观锁（详见 [`docs/crud.md`](./docs/crud.md)）；变更与认证事件封装为带 W3C Trace 的 CloudEvents 经 NATS JetStream 异步投递至 `audit.service` 批写入 ClickHouse。
 
 ### 4. 实验期 MCP 服务端支持
 
@@ -120,7 +120,7 @@ flowchart TB
     pg[("PostgreSQL 18")]
     redis[("Redis 8.12 · Cache / Asynq")]
     fga["OpenFGA (ReBAC)"]
-    kafka["Kafka (CloudEvents)"]
+    nats["NATS JetStream (CloudEvents)"]
     ch[("ClickHouse")]
   end
 
@@ -145,18 +145,18 @@ flowchart TB
   identity --> pg
   identity --> redis
   identity --> fga
-  identity --> kafka
+  identity --> nats
   rm --> pg
   rm --> fga
-  rm --> kafka
+  rm --> nats
   cloudrun --> pg
   cloudrun --> fga
-  cloudrun --> kafka
+  cloudrun --> nats
   cloudrun -->|"infra/logging 只读查询"| ch
   otel -->|"otel_logs"| ch
   admin --> fga
-  admin --> kafka
-  kafka -->|"批消费"| audit
+  admin --> nats
+  nats -->|"批消费"| audit
   audit --> ch
   audit --> fga
 ```

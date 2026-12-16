@@ -5,7 +5,7 @@
 
 ## 目录定位
 
-`manifests/` 保存仓库内跨环境复用的 OpenFGA 声明式授权模型、静态服务元组及配套 CLI/CI 脚本（Kubernetes 工作负载、Envoy Gateway 路由以及数据库/Kafka/OTel 初始化配置统一收拢于 [`../deploy/k8s/`](../deploy/k8s)）。
+`manifests/` 保存仓库内跨环境复用的 OpenFGA 声明式授权模型、静态服务元组及配套 CLI/CI 脚本（Kubernetes 工作负载、Envoy Gateway 路由以及数据库/OTel 初始化配置统一归口于 [`../deploy/k8s/`](../deploy/k8s)）。
 
 ## 当前结构
 
@@ -29,7 +29,7 @@ manifests/
 | 任务 | 位置 | 说明 |
 |------|------|------|
 | Kubernetes 清单与网关路由 | `../deploy/k8s/` | `just k8s::bootstrap` / `just k8s::validate` / `just k8s::apply` |
-| 中间件初始化与 OTel 配置 | `../deploy/k8s/infra/configs/` | `create-databases.sh`、`create-topics.sh`、`otel-collector.yaml` |
+| 中间件初始化与 OTel 配置 | `../deploy/k8s/infra/configs/` | `create-databases.sh`、`otel-collector.yaml` |
 | 本地与集群开发编排 | `../Tiltfile` | `just dev` / `just dev-down` / `just dev-reset` |
 | OpenFGA 模型与单测 | `openfga/*.fga`、`openfga/*.fga.yaml` | `just openfga-model-test` / `just openfga-model-apply` |
 | OpenFGA 平台服务元组 | `openfga/tuples/platform-services.yaml` | `just openfga-tuple-sync`（集群内由 `openfga-setup` Job 自动执行） |

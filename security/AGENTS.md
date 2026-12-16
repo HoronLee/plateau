@@ -22,8 +22,8 @@
   - `session/`：泛型 SCS 会话认证器（`New[T]` / `Server[T]`）以及标准 `*identityv1.User` 浏览器会话接入（`SaveUser` / `NewUserAuthenticator` / `UserFrom`）
 - `authz/`：授权运行时实现族
   - `openfga/`：OpenFGA 授权器（`DefaultSubject` / `NewDefault`）、路由中间件 `Server` 与静态操作批量过滤器 `NewOperationFilter`（目标裸 ID 提取与静态预分类委托 `servora/security/authz`）
-- `audit/`：审计运行时核心（`Auditor`、`New` + `WithBackend` 扩展点、标准库内置 `Noop`/`NewStdout`/`NewLog`/`Multi`、`Server` 中间件、`HTTPHandler`、`NewEvent`、AIP 资源提取、`protoc-gen-redact` 递归脱敏克隆，零外部 Broker 驱动依赖）
-  - `kafka/`：Kafka 审计后端（`Backend` / `New` / `NewDefault`）及生产消费共享的 CloudEvents v1.0 Binary/Structured JSON 协议编解码（`EncodeRecord` / `DecodeRecord`）
+- `audit/`：审计运行时核心（`Auditor`、标准库内置 `Noop`/`NewStdout`/`NewLog`/`Multi`、`Server` 中间件、`HTTPHandler`、`NewEvent`、AIP 资源提取、`protoc-gen-redact` 递归脱敏克隆，零外部 Broker 驱动依赖）
+  - `nats/`：NATS JetStream 审计后端（`New` / `NewDefault`）及生产消费共享的 CloudEvents v1.0 Binary/Structured JSON 协议编解码（`EncodeMsg` / `DecodeMsg`）
 - `oidc/`：云平台 OIDC 客户端协议工具（`RelyingParty` 登录回调直接产出 `*identityv1.User`、`NewServiceTokenMiddleware`），不反向依赖 `scs/v2` 或 `security/authn/*`
 - `cap/`：PoW 能力挑战模型与运行时（见 [cap/AGENTS.md](cap/AGENTS.md)）
 

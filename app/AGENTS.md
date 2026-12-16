@@ -9,7 +9,7 @@
 
 - `app/identity/service/` + `app/identity/web/`：身份认证与账号中心（品牌 **Plateau Account Center**，覆盖账号/会话/OIDC/外部 IdP/AuthZ）
 - `app/admin/service/` + `app/admin/web/`：平台管理应用（纯无状态 JWT 控制面，由 Envoy Gateway 托管 OIDC 登录卸载与 `/oauth2/logout`，`AccessService.GetAccess` 执行实时权限校验，独立暴露 `/mcp` 端点，搭配 Vben 管理前端）
-- `app/audit/service/`：平台控制面审计服务（Kafka CloudEvents 入站消费、ClickHouse `audit.events` 去重存储与受 Service JWT + OpenFGA 保护的只读 gRPC 查询）
+- `app/audit/service/`：平台控制面审计服务（NATS JetStream CloudEvents 入站消费、ClickHouse `audit.events` 去重存储与受 Service JWT + OpenFGA 保护的只读 gRPC 查询）
 - `app/blog/service/` + `app/blog/web/`：平台博客示例应用（Go service + Nuxt Web；当前暂停功能维护，`just dev` 默认跳过，Kustomize 部署仍默认包含以供展示，本地开发可通过 `just dev -- --blog` 按需启动）
 - `app/resourcemanager/service/`：顶层多租户资源目录服务（维护 `Organization -> Project` 层级、项目级 `ServiceAccount`/`ServiceAccountKey` 与多角色 `Actor` 成员关系，HTTP 挂载于单一控制面网关 `api.plateau.localhost` 及云控制台同源路由并校验 `TenantClaims` JWT、gRPC 校验 `ServiceClaims` JWT，通过 Identity `OAuthClientService` 编排底层机器凭据并通过最小权限 `UserService` 富化成员展示资料与同步 OpenFGA 关系元组）
 - `app/cloudrun/service/`：Serverless 容器托管与实时排障控制面（维护 PostgreSQL `services` 薄目录索引与多地域 Knative Serving `Service`/`Revision` 实时编排、受管 K8s Secret 零明文托管、K8s 事件聚合与 `user-container` 多实例实时日志流 SSE/gRPC，HTTP `:20050` 校验 `TenantClaims` JWT、gRPC `:20051` 校验 `ServiceClaims` JWT 并通过 OpenFGA `project` 级权限统一授权）
@@ -36,7 +36,7 @@
 │   ├── conf/                  服务私有运行时配置 Proto（<service>.proto），生成代码位于 conf/gen/（buf.conf.gen.yaml）
 │   ├── server/                http/grpc 等服务层
 │   │   ├── server.go          除了 ProviderSet，一般不能有别的方法
-│   │   └── http.go|grpc.go    服务具体实现，后续若有 WebSocket、MCP、Kafka 的服务端也放这里
+│   │   └── http.go|grpc.go    服务具体实现，后续若有 WebSocket、MCP、NATS 的服务端也放这里
 │   ├── service/               接口实现层，无任何业务逻辑，不能被 biz 层 import
 │   │   ├── service.go         除了 ProviderSet，一般不能有别的方法
 │   │   └── xxx.go             某业务的接口适配
@@ -87,6 +87,6 @@ just lint                           # 全项目只读质量检查
 每个服务维护单一 `configs/` 目录（不再拆分 `local/` 与 `docker/`）：
 
 - 默认启用 Servora `registry/k8s` 子模块 Kubernetes 服务发现（`registry.k8s.enable: true`），服务间 gRPC 通过 `discovery:///<service>` 调用；
-- 默认值对齐集群内服务 DNS（`postgres:5432`、`redis:6379`、`http://openfga:8080`、`kafka:9092`、`http://identity-service:20000/keys`）与标准 `:443` 域名 `https://*.plateau.localhost`，各环境差异统一通过环境变量（K8s `ConfigMap` / `Secret`）覆盖。
+- 默认值对齐集群内服务 DNS（`postgres:5432`、`redis:6379`、`http://openfga:8080`、`nats://nats:4222`、`http://identity-service:20000/keys`）与标准 `:443` 域名 `https://*.plateau.localhost`，各环境差异统一通过环境变量（K8s `ConfigMap` / `Secret`）覆盖。
 
 在 `configs/` 中定义的 `.yaml` 在代码中通过配置结构体映射：服务私有运行配置 Proto 统一定义在各自 `app/{ServiceName}/service/internal/conf/` 下（package `plateau.internal.<service>.conf`），通用中间件与底层安全配置消费 `buf.build/servora/servora`，云平台留守共享基础设施与安全组件配置定义在根 `proto/plateau/{infra,security}/` 下。

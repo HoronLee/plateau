@@ -2,7 +2,7 @@
 
 ## 1. 适用范围与触发条件
 
-- 触发场景：修改 `app/audit/service` 的入站 Kafka 消费、ClickHouse 表结构/查询、`page_token` 指纹或 gRPC 服务间鉴权，或在平台微服务中新增 ClickHouse 存储表。
+- 触发场景：修改 `app/audit/service` 的入站 NATS JetStream 消费、ClickHouse 表结构/查询、`page_token` 指纹或 gRPC 服务间鉴权，或在平台微服务中新增 ClickHouse 存储表。
 
 ## 2. 核心签名
 
@@ -13,14 +13,14 @@
 - **ClickHouse 一表一文件 Schema（`internal/data/schema/event.go`）**：
   - `type EventRow struct { ... ch:"<column>" }`（与表全部 20 列包含 `client_id`、`ingested_at` 1:1 对齐；存量库由 `EnsureEventsTable` 幂等执行 `ADD COLUMN/INDEX IF NOT EXISTS` 升级）
   - `EnsureEventsTable(ctx context.Context, conn driver.Conn, retentionDays int32) error`
-- **入站装配（`internal/server/kafka.go`）**：
-  - `NewKafkaServer(kafkaCfg *kafkapb.Kafka, auditCfg *conf.Audit, events *service.EventService, l *slog.Logger) (*svrkafka.Server, error)`（私有配置位于 `app/audit/service/internal/conf/audit.proto`）
+- **入站装配（`internal/server/nats.go`）**：
+  - `NewNATSServer(natsCfg *natspb.NATS, auditCfg *conf.Audit, events *service.EventService, l *slog.Logger) (*svrnats.Server, error)`（私有配置位于 `app/audit/service/internal/conf/audit.proto`，含 `stream`、`subject`、`consumer`、`auto_create_stream`、`batch_size`、`flush_interval`、`retention_days`）
 
 ## 3. 关键契约
 
 - **单向终点与强依赖启动**：
   - `app/audit/service` 不配置 `audit_emitter`、不挂载 `audit.Server`，也不声明 `OPENAPI_PROTO_PATHS`（跳过 OpenAPI 生成）；仅暴露 `20010` 内部运维 HTTP（`/healthz`、`/readyz`、`/metrics`，无业务路由与公开网关 `HTTPRoute`）与 `20011` 内部 gRPC（强制 `jwt.ServerFor[jwt.ServiceClaims]` + `openfga.Server` 校验 `platform:default#service_read_audit`）。
-  - ClickHouse 与 Kafka 在 `audit.service` 启动期均为必填强依赖，配置缺失、返回 `nil` 或网络不可达时必须终止启动，禁止降级为空跑。
+  - ClickHouse 与 NATS 在 `audit.service` 启动期均为必填强依赖（`data.ProviderSet` 直接装配 `pkgch.New`，`server.NewNATSServer` 通过 `svrnats.NewServer` 强连 NATS 并探活 JetStream），配置缺失或网络不可达时必须终止启动，禁止降级为空跑。
 - **CloudEvents 入库三项归一化**：
   1. 从 W3C `traceparent` 提取中间 32 位小写非全零 hex `trace_id`（缺失时回退读 `traceid`），确保跨服务不同 `span_id` 精确串联；
   2. 未知或缺失 `category` 存空串 `""`，查询映射为 `AUDIT_CATEGORY_UNSPECIFIED`；
@@ -37,8 +37,8 @@
 
 | 条件 | 行为 / 错误码 |
 | --- | --- |
-| 批内单条 Kafka 帧解码失败或缺 CloudEvents 必填属性（`id`/`type`/`source`/`time`） | 记录结构化诊断日志并从待写切片剔除，严禁在同批合法事件落盘前单独提前提交位点 |
-| ClickHouse `SaveBatch` 失败 / 查询失败 | `SaveBatch` 直接返回底层错误以保留整批 Kafka 位点供退避重试；`GetByID` / `List` 合并 `biz.ErrStorageUnavailable` 并映射为 `EVENT_ERROR_REASON_STORAGE_UNAVAILABLE` |
+| 批内单条 NATS 消息解码失败或缺 CloudEvents 必填属性（`id`/`type`/`source`/`time`） | 记录结构化诊断日志并从待写切片剔除，严禁在同批合法事件落盘前单独提前 `Ack` |
+| ClickHouse `SaveBatch` 失败 / 查询失败 | `SaveBatch` 直接返回底层错误以触发整批 `NakWithDelay` 退避重试；`GetByID` / `List` 合并 `biz.ErrStorageUnavailable` 并映射为 `EVENT_ERROR_REASON_STORAGE_UNAVAILABLE` |
 | 非法资源名、`page_size < 0` 或 `start_time > end_time` | `EVENT_ERROR_REASON_INVALID_ARGUMENT`（400） |
 | 篡改任一过滤条件复用旧 `page_token` 或游标损坏 | `EVENT_ERROR_REASON_INVALID_PAGE_TOKEN`（400） |
 | `GetEvent` 未命中记录 | `EVENT_ERROR_REASON_NOT_FOUND`（404） |
@@ -49,25 +49,25 @@
 
 - **Good**：Admin 与 Identity 产生共享 `trace_id` 的双跳事件 → 消费端批处理去重写入 `audit.events` → `service:admin` 仅凭 `trace_id` 跨月查询返回完整两跳记录。
 - **Base**：空载荷事件入库 `detail_json = "{}"`，无下一页时 `next_page_token = ""`。
-- **Bad**：批内首条为损坏 JSON 帧、后两条合法 → 剔除坏帧、写入后两条成功后一次性提交整批位点；若 ClickHouse 断连则整批不提交位点。
+- **Bad**：批内首条为损坏 JSON 消息、后两条合法 → 剔除坏消息、写入后两条成功后统一 `Ack` 整批；若 ClickHouse 断连则整批 `NakWithDelay` 重投。
 
 ## 6. 必测断言点
 
 - `cmd/server/config_test.go`：单一 `configs/` 配置装载、`registry.k8s.enable`、`20010`/`20011` 端口、JWKS URI 与集群内默认地址约束。
 - `internal/biz/event_test.go`：`traceparent` 提取、`detail_json` 对象保证、坏事件隔离、修改任一过滤项使旧 `page_token` 失效。
 - `internal/data/event_test.go`：未配置/不可达启动报错、`MODIFY TTL` 按需生效、重复 `event_id` `FINAL` 与 `LIMIT 1` 去重一致。
-- `internal/server/{grpc_test,kafka_test}.go`：JWT/OpenFGA 五类准入断言、`/v1/audit/events` HTTP 404、双模式解码与写失败重试。
+- `internal/server/{grpc_test,nats_test}.go`：JWT/OpenFGA 五类准入断言、`/v1/audit/events` HTTP 404、双模式解码与写失败重试。
 
 ## 7. 反例与正例
 
 #### Wrong
 ```go
 // 错误 1：EventRow 漏写 DEFAULT 列 ingested_at，导致 INSERT INTO events 无列名 PrepareBatch + AppendStruct 运行期列数不匹配报错。
-// 错误 2：ClickHouse 未配置时返回 (nil, nil) 让审计服务空跑吞掉 Kafka 位点。
+// 错误 2：ClickHouse 使用 NewOptional 返回 (nil, func() {}, nil) 让审计服务空跑吞掉 NATS 消息。
 ```
 
 #### Correct
 ```go
 // EventRow 完整包含全部 20 列（含 ClientID ch:"client_id" 与 IngestedAt ch:"ingested_at"），统一复用于 AppendStruct 与 Select；
-// NewClickHouseConn 在 conn == nil 时直接返回错误阻止服务启动。
+// data.ProviderSet 直接注册 pkgch.New，NewNATSServer 经 svrnats.NewServer 强连 NATS，未配置或不可达时立即终止启动。
 ```

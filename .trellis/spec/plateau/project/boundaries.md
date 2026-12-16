@@ -1,6 +1,6 @@
 # 平台与母框架职责分工
 
-Plateau 承载单一根 `go.mod` 的云平台业务、云平台 `Actor` 安全运行时、多集群/多区域控制面能力及实验孵化组件（`Asynq`、`LRO`、`MCP`）；Servora 是零业务身份耦合、26 模块职责化拆分的通用微服务与大单体母框架。规范归属按责任确定，不因两个仓库能在父级 `go.work` 中联调就混淆职责。
+Plateau 承载单一根 `go.mod` 的云平台业务、云平台 `Actor` 安全运行时、多集群/多区域控制面能力及实验孵化组件（`Asynq`、`LRO`、`MCP`）；Servora 是零业务身份耦合、29 模块职责化拆分的通用微服务与大单体母框架。规范归属按责任确定，不因两个仓库能在父级 `go.work` 中联调就混淆职责。
 
 | 内容 | 权威归属 |
 | --- | --- |
@@ -8,7 +8,7 @@ Plateau 承载单一根 `go.mod` 的云平台业务、云平台 `Actor` 安全�
 | 云平台业务与留守组件源 Proto、MCP 注解、共享生成产物 `@plateau/api` | `api` |
 | 云平台与孵化期前端工具包 `@horonlee/plateau-utils`（`./lro` 与 LRO 错误原因） | `web` |
 | 微服务如何分层和组合消费 Servora / Plateau 能力 | `service` |
-| 启动运行时、`servora/wire`、`transport`（含 `errors`/`rules`/`server/kafka`）、`obs`、AIP `crud`（Go + TS + `entgo/crud`）、25 个职责化 `infra`/`config`/`registry`/`security` 独立子模块、8 款通用 `protoc` 插件与 `@servora/proto-utils`（`client` + `crud` + `transport` + `errors`） | `servora` |
+| 启动运行时、`servora/wire`、`transport`（含 `errors`/`rules`/`server/{kafka,nats}`）、`obs`、AIP `crud`（Go + TS + `entgo/crud`）、28 个职责化 `wire`/`cmd/sva`/`infra`/`config`/`registry`/`security`/`transport` 独立子模块、8 款通用 `protoc` 插件与 `@servora/proto-utils`（`client` + `crud` + `transport` + `errors`） | `servora` |
 | 应用定位、领域模型、业务流程与前后端 | `<应用>/architecture.md`、`backend.md`、`frontend.md` |
 
 ## Servora 协同迭代与渐进回沉

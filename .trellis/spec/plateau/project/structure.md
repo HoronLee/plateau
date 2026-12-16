@@ -12,8 +12,8 @@
 - `app/<应用>/service|web`：平台业务端；服务目录与职责见 [layout](../../service/backend/layout.md) 和 [layers](../../service/backend/layers.md)。
 - `cmd/protoc-gen-plateau-mcp/`：实验期 MCP 代码生成插件（直接复用 `github.com/Servora-Kit/servora/codegen`）；与 `github.com/Servora-Kit/servora/cmd/protoc-gen-servora-{authn,authz,audit,crud}` 等其余插件统一在根 `go.mod` `tool` 声明并由 Buf 调用。
 - `security/`：围绕云平台 `Actor` 构建的安全运行时生态（`actor.go`、`identity.go`、`client_meta.go`、`password/`、`safehttp/`、`authn/`、`authz/openfga/`、`audit/`、`oidc/`、`cap/`）；零业务身份耦合的令牌、会话、回环识别、目标解析与安全错误契约消费 `github.com/Servora-Kit/servora/security/*`。
-- `infra/`：云平台与孵化期基础设施（`k8s/` 多集群池与 `pcp-*` Namespace、`location/` 地域只读处理器、`asynq/` 实验期任务入队客户端、`lro/` 含 `lro/ent/` 强类型 LRO 状态机）；通用数据库、缓存、Kafka、对象存储、搜索引擎、OpenFGA 与 ClickHouse 子模块按需引入 `github.com/Servora-Kit/servora/infra/*`。
-- `transport/client/grpc/`、`transport/server/asynq/`、`transport/server/mcp/`：分别为服务间 OIDC `client_credentials` 出站 gRPC 拨号器辅助（委托 `servora/transport/client/grpc.DialClient`）、实验期 Asynq 消费/周期调度服务端与实验期无状态 Streamable HTTP MCP 服务端适配；跨服务下游错误映射、泛型路由规则合并及 `server/kafka` 消费 `github.com/Servora-Kit/servora/transport/*`。
+- `infra/`：云平台与孵化期基础设施（`k8s/` 多集群池与 `pcp-*` Namespace、`location/` 地域只读处理器、`logging/` 只读日志查询、`asynq/` 实验期任务入队客户端、`lro/` 含 `lro/ent/` 强类型 LRO 状态机）；通用数据库、缓存、NATS、对象存储、搜索引擎、OpenFGA 与 ClickHouse 子模块按需引入 `github.com/Servora-Kit/servora/infra/*`。
+- `transport/client/grpc/`、`transport/server/asynq/`、`transport/server/mcp/`：分别为服务间 OIDC `client_credentials` 出站 gRPC 拨号器辅助（委托 `servora/transport/client/grpc.DialClient`）、实验期 Asynq 消费/周期调度服务端与实验期无状态 Streamable HTTP MCP 服务端适配；跨服务下游错误映射、泛型路由规则合并及 `server/nats` 消费 `github.com/Servora-Kit/servora/transport/*`。
 - `web/packages/plateau-utils/`：公开前端工具包 `@horonlee/plateau-utils`（`.` / `./lro`、`./error-reasons/*`，专注云平台专属与孵化期能力；通用 HTTP/SSE/WS 客户端与 AIP CRUD 消费 `@servora/proto-utils`），规则见 [plateau-utils](../../web/plateau-utils/index.md)。
 - `just/`：共享 Just settings、应用注册、service/web 与 `k8s` 模块命令实现；根 `justfile` 是项目入口。
 - `manifests/`：OpenFGA 授权模型与 `tuples/platform-services.yaml` 平台服务元组（`openfga/`），以及 OpenFGA 管理脚本与 CI 辅助脚本（`scripts/{openfga,ci}/`）；K8s 中间件初始化脚本与 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`。

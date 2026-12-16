@@ -5,7 +5,7 @@
 ## 1. 适用范围与包结构
 
 - 根模块公开包：`servora/transport`、`transport/client/{grpc,http}`、`transport/server/{grpc,http}`、`transport/server/http/health`、`transport/errors`、`transport/rules`；端点索引/注册地址解析位于 `transport/internal/endpoint`，Scalar OpenAPI 与 CORS 位于 `transport/server/http/internal/`。
-- 独立 `go.mod` 异步消费 `transport.Server` 子模块：`transport/server/kafka`（见 [kafka](kafka.md)）。
+- 独立 `go.mod` 异步消费 `transport.Server` 子模块：`transport/server/kafka`（见 [kafka](kafka.md)）与 `transport/server/nats`（见 [nats](nats.md)）。
 - 不使用独立 `ChainBuilder` 或命令式路由白名单，所有组件通过声明式 Option 注入可观测性与扩展中间件。
 
 ## 2. 核心签名与契约
