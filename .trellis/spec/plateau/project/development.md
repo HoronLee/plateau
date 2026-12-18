@@ -39,12 +39,22 @@
 ## 工具版本与单一来源
 
 - Go 版本由根 `go.mod` 管理：`go` 指令表示最低支持版本，不为补丁版本抬高，避免强制依赖方和本地 `go.work` 跟着升级；需要标准库安全补丁时用 `toolchain` 指令固定补丁版本，CI 通过 `actions/setup-go` 读取 `go.mod`。
-- `buf`、`golangci-lint`、`just`、`fga`（`aqua:openfga/cli`）、`kubectl`、`tilt`、`prek`、`node`、`pnpm` 由根 `mise.toml` 固定版本；本地通过 `mise install`、CI 通过 `jdx/mise-action` 使用同一份版本。
+- `buf`、`golangci-lint`、`just`、`fga`（`aqua:openfga/cli`）、`kubectl`、`kubebuilder`、`controller-gen`（`github:kubernetes-sigs/controller-tools`）、`tilt`、`prek`、`node`、`pnpm` 由根 `mise.toml` 固定版本；本地通过 `mise install`、CI 通过 `jdx/mise-action` 使用同一份版本。
 - 所有 protoc 插件（Servora 8 款通用插件与留守实验期插件 `protoc-gen-plateau-mcp`）及 Wire/Ent 均在根 `go.mod` 的 `tool` 块声明并通过 `go tool` 执行；不再使用 `just plugin`/`just cli` 安装，Servora 插件版本随 `go.mod` 中的 `github.com/Servora-Kit/servora` 同步。生成路径与入口详见 [generation](../../api/proto/generation.md)。
 - 依赖与工具版本由 Renovate 跟踪更新。
 - 根 justfile 启用了 `set export` 与 `set dotenv-override`：所有 Just 变量都会导出给 recipe 及其子进程，读取外部环境变量的 Just 变量不能与服务配置、测试使用的环境变量同名，否则空默认值会覆盖配置里的 `${VAR:默认值}`；支持自定义 `ENV_FILE` 的 recipe 在嵌套调用 `just` 时须显式透传 `--dotenv-path "{{ ENV_FILE }}"`，防止子 `just` 重新加载默认 `.env` 覆盖目标文件变量。
 - Kratos `WithResolveActualTypes(true)` 在展开字符串中的 `${VAR:default}` 时，若结果可解析为 bool/int 会替换整个标量类型；因此 YAML 字符串数组不得使用默认值为 bool/int 的子串占位符。
 - Kustomize 分层：`deploy/k8s/{infra,apps,gateway,knative}` 按职责拆分，仅维护两个不含任何个人机器名的通用环境层：`overlays/local`（聚合 `infra + apps + gateway + knative + mailpit`、自签本地根 CA 与开发测试凭据）与 `overlays/prod`（仅含 `apps + gateway`、外部 `ClusterIssuer` 证书声明及 `knative-serving.example.yaml` 生产 Operator 参考）。控制器清单离线固化在 `deploy/k8s/vendor/`，并在 `prek.toml` 与 `.gitattributes` 登记豁免。
+
+## Kubernetes 控制器命令
+
+- **适用范围**。新建 Kubernetes API 类型或修改现有 CRD、RBAC 标记时使用 [controller 模块](../../../../just/controller.just)。
+- **命令**。`just controller::version` 查看工具版本。`just controller::scaffold [group kind version]` 在独立缓存目录初始化工程。`just controller::generate` 和 `just controller::manifests` 分别生成 DeepCopy、CRD 和 RBAC。
+- **目录约定**。默认从 `controller/` 读取类型，生成物写入类型所在包和同级的 `deploy/k8s/controller/`。演练时将 `PLATEAU_CONTROLLER_DIR` 设为脚手架最后一行输出的绝对路径。子命令设置 `GOWORK=off`。
+- **失败处理**。生成目录不存在时先生成脚手架或指定已有目录。工具缺失时执行 `mise install`。脚手架下载 Go 依赖失败时检查模块代理和网络。
+- **示例**。默认生成 `devops.plateau.dev/v1alpha1` 的 `Application`。`just controller::scaffold devops Release v1alpha1` 在新目录生成另一类资源，适合比较两套类型与注册代码。
+- **验证**。检查脚手架创建独立目录，根模块文件保持不变。生成后检查 Namespaced CRD、Group、ClusterRole 和 DeepCopy 文件。再次生成的内容应一致。
+- **集成**。直接在根目录运行 `kubebuilder init` 可能覆盖现有 `go.mod`。使用隔离脚手架，选取 Go 类型、调谐器和 Manager 注册代码，依赖纳入根模块。
 
 ## 本地钩子分层（prek）
 

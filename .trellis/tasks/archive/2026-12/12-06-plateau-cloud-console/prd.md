@@ -2,12 +2,12 @@
 
 ## Goal
 
-围绕路线图阶段二任务 2.2（`.trellis/tasks/RoadMap/prd.md`）与 `TODO.md:5` 边缘网关治理项，交付面向云计算租户客户的统一工作台 **Plateau Cloud Console**（`console.plateau.*` / `app/console/web`）初版并同步补齐网关全局 `BackendTrafficPolicy`：确立融合 Vercel Geist 高对比黑白灰骨架与 Cloudflare 工程可读性的设计系统（`app/console/web/DESIGN.md`），构建与具体云产品解耦的可插拔宿主框架（Console Shell），打通 Envoy Gateway `console-oidc-policy` 同源路由、边缘本地 `401`/`429` 标准 JSON 响应覆写与最小只读权限成员信息关联契约，完整落地首次登录初始化、组织与项目生命周期管理、IAM 成员授权及项目级 `ServiceAccount` 密钥管理界面。
+围绕路线图阶段二任务 2.2（`.trellis/tasks/PlateauRoadMap/prd.md`）与 `TODO.md:5` 边缘网关治理项，交付面向云计算租户客户的统一工作台 **Plateau Cloud Console**（`console.plateau.*` / `app/console/web`）初版并同步补齐网关全局 `BackendTrafficPolicy`：确立融合 Vercel Geist 高对比黑白灰骨架与 Cloudflare 工程可读性的设计系统（`app/console/web/DESIGN.md`），构建与具体云产品解耦的可插拔宿主框架（Console Shell），打通 Envoy Gateway `console-oidc-policy` 同源路由、边缘本地 `401`/`429` 标准 JSON 响应覆写与最小只读权限成员信息关联契约，完整落地首次登录初始化、组织与项目生命周期管理、IAM 成员授权及项目级 `ServiceAccount` 密钥管理界面。
 
 ## Background & Constraints
 
 1. **单一控制面受众与网关同源卸载**：
-   - 依循跨阶段架构约定（`.trellis/tasks/RoadMap/design.md`），`console.plateau.*` 挂载浏览器 `console-oidc-policy`（Envoy Gateway `SecurityPolicy.oidc`），同源转发 `/v1/resourcemanager` 至 `resourcemanager-service:20030`、`Exact /userinfo` 至 `identity-service:20000`（经核验 `security/session/filter.go:30,100` 与 `app/identity/service/internal/oidc/provider.go:84`，`GET /userinfo` 为纯 Bearer 静态 Issuer 端点，不受同源 Cookie 过滤器拦截），无需额外部署 Console 专属后端 BFF。
+   - 依循跨阶段架构约定（`.trellis/tasks/PlateauRoadMap/design.md`），`console.plateau.*` 挂载浏览器 `console-oidc-policy`（Envoy Gateway `SecurityPolicy.oidc`），同源转发 `/v1/resourcemanager` 至 `resourcemanager-service:20030`、`Exact /userinfo` 至 `identity-service:20000`（经核验 `security/session/filter.go:30,100` 与 `app/identity/service/internal/oidc/provider.go:84`，`GET /userinfo` 为纯 Bearer 静态 Issuer 端点，不受同源 Cookie 过滤器拦截），无需额外部署 Console 专属后端 BFF。
    - `app/identity/service/configs/oidc.yaml:8-30` 静态注册 `console` 客户端并声明受众 `${CLOUD_API_PUBLIC_ORIGIN:https://api.plateau.localhost}`，签发的人类 JWT 直接通过控制面 `jwt.TenantClaims` 验签。
 2. **端口段、Monorepo 工作区与工具链规范**：
    - 按 `AGENTS.md:8-24` 端口顺延规则，`console` 分配 `20040–20049` 段，Web 固定监听 `20042`；目录定为 `app/console/web`（包名 `@plateau/console-web`，由根 `pnpm-workspace.yaml:5` 自动纳管并接入 `.github/workflows/ci.yml:320-359` 的 `web` 任务）。

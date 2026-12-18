@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/plateau/project/development.md", "reason": "复用控制器生成命令、离线清单与 Tilt 环境，检查单模块生成和回退行为。"}
+{"file": ".trellis/spec/plateau/project/structure.md", "reason": "控制器、Go 模块、Just 与 Kustomize 目录归属。"}
+{"file": ".trellis/tasks/PlateauRoadMap/research/public-internet.md", "reason": "阶段 B、E：保留共享 Envoy 入口、域名、证书与既有 PCR 请求路径。"}
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "阶段 A、E：复用现有集群连接和项目命名空间约定，隔离 GitOps 与 PCR 的写权限。"}

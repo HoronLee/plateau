@@ -1,0 +1,28 @@
+{
+  "id": "DevOpsRoadMap",
+  "name": "DevOpsRoadMap",
+  "title": "DevOpsRoadMap",
+  "description": "按依赖组织 DevOps 子业务的交付顺序、首期产品验收和技术决策。先实施 12-18-devops-infra，再逐项拆分应用、CI、CD 和版本追踪任务。",
+  "status": "planning",
+  "dev_type": null,
+  "scope": null,
+  "package": "plateau",
+  "priority": "P2",
+  "creator": "HoronLee",
+  "assignee": "HoronLee",
+  "createdAt": "2026-12-04",
+  "completedAt": null,
+  "branch": null,
+  "base_branch": "main",
+  "worktree_path": null,
+  "commit": null,
+  "pr_url": null,
+  "subtasks": [],
+  "children": [
+    "12-18-devops-infra"
+  ],
+  "parent": "PlateauRoadMap",
+  "relatedFiles": [],
+  "notes": "",
+  "meta": {}
+}

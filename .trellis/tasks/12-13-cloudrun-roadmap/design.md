@@ -1,6 +1,6 @@
 # Plateau Cloud Run（PCR）技术设计
 
-[PCR 产品路线图](prd.md) · [PCP 架构约定](../RoadMap/design.md) · [Knative 与 Cloud Run 调研](research/knative-cloudrun.md)
+[PCR 产品路线图](prd.md) · [PCP 架构约定](../PlateauRoadMap/design.md) · [Knative 与 Cloud Run 调研](research/knative-cloudrun.md)
 
 ## 工作负载与运行时
 
@@ -14,7 +14,7 @@
 
 ## Service 编排与状态
 
-PCR 通过[平台地域与集群连接池](../RoadMap/design.md#5-多集群地域与声明式调谐)选择集群和项目的受管 Namespace。`knative.dev/serving` 客户端只在 `app/cloudrun/service/internal/` 内使用，不放入共享 `infra/`。包括 `admin` 在内的其他服务通过 PCR 公开的 gRPC 或 HTTP API 访问资源，不直接读写 Knative CR。
+PCR 通过[平台地域与集群连接池](../PlateauRoadMap/design.md#5-多集群地域与声明式调谐)选择集群和项目的受管 Namespace。`knative.dev/serving` 客户端只在 `app/cloudrun/service/internal/` 内使用，不放入共享 `infra/`。包括 `admin` 在内的其他服务通过 PCR 公开的 gRPC 或 HTTP API 访问资源，不直接读写 Knative CR。
 
 PostgreSQL 保存服务目录和乐观锁元数据。部署与切流直接更新 Knative Service，返回资源的 `generation`、`observed_generation`、`reconciling` 和 `conditions`，不另建 LRO。最新部署结果与实际在服流量分别读取：新版本未就绪时，旧版本仍可能承接请求。
 
@@ -22,7 +22,7 @@ PostgreSQL 保存服务目录和乐观锁元数据。部署与切流直接更新
 
 ## 服务入口与访问
 
-- **路由**：`net-gateway-api` 为服务生成 `HTTPRoute`。`external-gateways` 使用 `plateau-gateway` 的 `run-https` 监听器；`local-gateways` 使用 `plateau-internal-gateway` 承接 `cluster-local` 流量。网关与 TLS 证书遵循[平台入口约定](../RoadMap/design.md#1-南北向网关拓扑控制面策略收敛与租户数据面隔离)。
+- **路由**：`net-gateway-api` 为服务生成 `HTTPRoute`。`external-gateways` 使用 `plateau-gateway` 的 `run-https` 监听器；`local-gateways` 使用 `plateau-internal-gateway` 承接 `cluster-local` 流量。网关与 TLS 证书遵循[平台入口约定](../PlateauRoadMap/design.md#1-南北向网关拓扑控制面策略收敛与租户数据面隔离)。
 - **域名**：默认域为 `run.<domain>`，本地为 `run.plateau.localhost`，多地域可采用 `<region>.run.<domain>`。`domain-template` 为 `{{.Name}}-{{.Namespace}}.{{.Domain}}`，`tag-template` 为 `{{.Tag}}---{{.Name}}`。服务和预览地址都只增加一级域名，可共用该域的通配符证书。
 - **身份**：管理 API 沿用平台鉴权。访问租户容器时不额外要求平台 OIDC 调用身份（如 `run.invoker`），应用自行处理业务鉴权。租户容器默认设置 `automountServiceAccountToken: false`。
 

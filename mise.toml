@@ -1,4 +1,6 @@
 [tools]
+kubebuilder = "4.16.0"
+"github:kubernetes-sigs/controller-tools" = { version = "0.22.0", bin = "controller-gen" }
 "aqua:openfga/cli" = "0.9.0"
 buf = "1.75.0"
 golangci-lint = "2.15.0"

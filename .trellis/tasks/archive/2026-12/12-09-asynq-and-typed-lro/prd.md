@@ -2,7 +2,7 @@
 
 ## Goal
 
-围绕路线图阶段二任务 2.5（`.trellis/tasks/RoadMap/prd.md`），在 `plateau` 公共脚手架层以最小公开面构建正交分层的分布式任务队列与零 `Any` 强类型异步长任务（LRO）底座：
+围绕路线图阶段二任务 2.5（`.trellis/tasks/PlateauRoadMap/prd.md`），在 `plateau` 公共脚手架层以最小公开面构建正交分层的分布式任务队列与零 `Any` 强类型异步长任务（LRO）底座：
 
 1. **第一层（通用分布式任务队列）**：基于 100% MIT 开源的 `hibiken/asynq` 直接复用现有 `infra/redis`（`go-redis/v9`，零新增 YAML 配置段），提供极简的 `infra/asynq` 入队客户端（直接透传原生 `asynq.Option` 与 `*asynq.Inspector`）和 `transport/server/asynq` Kratos `transport.Server`（声明式单任务、周期定时 Cron 及原生 `asynq.Config` 扩展口）；
 2. **第二层（可追踪长耗时操作 LRO）**：在第一层队列之上构建零 `google.protobuf.Any` 的 `plateau.lro.v1.Operation` 契约、`infra/lro/ent` `OperationMixin`（17 列精简模型）、`infra/lro` `Manager` / `Handler` 与 `@horonlee/plateau-utils/lro` 前端辅助，提供长任务持久化追踪、协作式取消、长期历史查询与 SSE 实时订阅（正交的 `Get` / `List` / `Cancel` / `Watch` 四方法）。

@@ -2,7 +2,7 @@
 
 ## Goal
 
-对标 Google Cloud Platform（Cloud Resource Manager 与下游云产品 IAM 协作模型）与 Google AIP-122 / AIP-156 / AIP-159 / AIP-4231 标准，完成 [PCP 业务演进与技术选型路线图](../../../RoadMap/prd.md) 阶段二「任务 2.3」的三项平台支撑能力：
+对标 Google Cloud Platform（Cloud Resource Manager 与下游云产品 IAM 协作模型）与 Google AIP-122 / AIP-156 / AIP-159 / AIP-4231 标准，完成 [PCP 业务演进与技术选型路线图](../../../PlateauRoadMap/prd.md) 阶段二「任务 2.3」的三项平台支撑能力：
 
 1. 将平台 CRUD 代码生成与运行时中的手写资源名解析一次性重构至 `go.einride.tech/aip/resourcename`，补齐严格模板校验、文件级 `resource_definition`、单例资源与标准方法集，不保留历史非标妥协。
 2. 扩展 `AuthzRule` 注解、`protoc-gen-plateau-authz` 与 `security/authz/openfga` 中间件，支持按 AIP-122 模板从多段资源路径字段提取目标裸 ID 完成路由级鉴权。

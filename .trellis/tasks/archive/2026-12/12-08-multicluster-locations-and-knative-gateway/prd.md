@@ -2,7 +2,7 @@
 
 ## Goal
 
-对标 Google Cloud Platform 多地域架构、Argo CD / Cluster API 多集群凭据管理与 Kubernetes Gateway API 实践，完成 [PCP 业务演进与技术选型路线图](../../../RoadMap/prd.md) 阶段二「任务 2.4」的三项公共底座交付，为阶段三 `app/cloudrun` 及后续 `cloudsql`、`compute`、`pke` 提供开箱即用的多地域调度与容器数据面入口：
+对标 Google Cloud Platform 多地域架构、Argo CD / Cluster API 多集群凭据管理与 Kubernetes Gateway API 实践，完成 [PCP 业务演进与技术选型路线图](../../../PlateauRoadMap/prd.md) 阶段二「任务 2.4」的三项公共底座交付，为阶段三 `app/cloudrun` 及后续 `cloudsql`、`compute`、`pke` 提供开箱即用的多地域调度与容器数据面入口：
 
 1. 交付基于 Labeled Cluster Secret 与 `k8s.io/client-go` `SharedInformer` 的 Kubernetes 基础客户端与公共多集群连接池（`infra/k8s`，单集群开发零配置回退 `rest.InClusterConfig()`）、全平台统一的租户项目工作负载 Namespace 按需幂等初始化器，以及后端中立、直接复用 `google.cloud.location` 标准消息的共享只读 `Locations` 处理器（`infra/location` 包）。
 2. 在 `deploy/k8s/vendor/` 与 `just/k8s.just` 离线集成最新正式版 `Knative Serving knative-v1.24.1` 与 `net-gateway-api knative-v1.24.1`，直接复用现有 `Envoy Gateway v1.10.0`。
@@ -10,7 +10,7 @@
 
 ## Confirmed Facts
 
-- **路线图既定约束（[`design.md`](../../../RoadMap/design.md) §1、§2、§5）**：
+- **路线图既定约束（[`design.md`](../../../PlateauRoadMap/design.md) §1、§2、§5）**：
   - 不设独立 Location 微服务、不引入 Rancher 等重型多集群管理平台；`Organization` 与 `Project` 为地理无关的全局多租户逻辑实体，`resourcemanager` 保持最小 K8s RBAC（仅同命名空间服务发现权限），不持有集群编排或读取集群凭据 Secret 的权限。
   - 开发环境经 `deploy/k8s/vendor/` 离线安装 `Knative Serving + net-gateway-api`，生产环境交由 `Knative Operator` 托管；`knative.dev/serving` 客户端后续封闭在 `app/cloudrun` 内部，不下沉至根 `infra/`。
   - 阶段五 `PCE (compute)` 虚拟化底座可能在 KubeVirt（K8s）与 Proxmox VE（非 K8s）之间选型，但对外同样需暴露统一的 `Locations` 接口；因此 `Locations` 协议层应保持后端中立，不与 `infra/k8s` 硬耦合。

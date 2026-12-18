@@ -1,5 +1,6 @@
 import "just/settings.just"
 
+mod controller 'just/controller.just'
 mod k8s 'just/k8s.just'
 mod service 'just/services.just'
 mod web 'just/webs.just'

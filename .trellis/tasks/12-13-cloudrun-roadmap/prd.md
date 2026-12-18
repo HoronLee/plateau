@@ -1,6 +1,6 @@
 # Plateau Cloud Run（PCR）产品路线图
 
-[PCP 总路线图](../RoadMap/prd.md) · [PCR 技术设计](design.md) · [Knative 与 Cloud Run 调研](research/knative-cloudrun.md) · [平台公网与域名路由](../RoadMap/research/public-internet.md)
+[PCP 总路线图](../PlateauRoadMap/prd.md) · [PCR 技术设计](design.md) · [Knative 与 Cloud Run 调研](research/knative-cloudrun.md) · [平台公网与域名路由](../PlateauRoadMap/research/public-internet.md)
 
 PCR 在项目和地域下托管容器。按运行方式划分三个子业务：接收请求的 **Service**、执行完即退出的 **Job**、持续处理后台任务的 **WorkerPool**。优先完善 Service，其他子业务独立排期。
 
