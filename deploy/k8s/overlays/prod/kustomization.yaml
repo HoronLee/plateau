@@ -4,8 +4,9 @@ kind: Kustomization
 # 生产环境仅聚合应用层与 Envoy Gateway，不包含本地单节点 infra、Mailpit、自签 CA 与明文开发 Secret。
 resources:
   - ../../apps
+  - ../../controller
+  - ../../devops
   - ../../gateway
-  - ../../knative
   - certificate.yaml
 
 # 请在实际生产部署时将 example.com 替换为真实根域名，并按需指定镜像仓库与固定版本标签。
@@ -35,6 +36,18 @@ patches:
         CONSOLE_OIDC_POST_LOGOUT_REDIRECT_URI: "https://console.example.com/"
         BLOG_OIDC_REDIRECT_URI: "https://blog.example.com/v1/blog/auth/callback"
         BLOG_S3_PUBLIC_ENDPOINT: "https://s3.example.com"
+        FORGEJO_PUBLIC_ORIGIN: "https://git.example.com"
+        FORGEJO_OIDC_REDIRECT_URI: "https://git.example.com/user/oauth2/plateau/callback"
+        FORGEJO_OIDC_POST_LOGOUT_REDIRECT_URI: "https://git.example.com/"
+        REGISTRY_PUBLIC_ORIGIN: "https://registry.example.com"
+        REGISTRY_OIDC_REDIRECT_URI: "https://registry.example.com/zot/auth/callback/oidc"
+        REGISTRY_OIDC_POST_LOGOUT_REDIRECT_URI: "https://registry.example.com/login"
+        REGISTRY_OIDC_HOME_LOGOUT_URI: "https://registry.example.com/home"
+        REGISTRY_OIDC_SLASH_LOGOUT_URI: "https://registry.example.com/"
+        ARGOCD_PUBLIC_ORIGIN: "https://argocd.example.com"
+        ARGOCD_OIDC_REDIRECT_URI: "https://argocd.example.com/auth/callback"
+        ARGOCD_OIDC_POST_LOGOUT_REDIRECT_URI: "https://argocd.example.com/login"
+        ARGOCD_OIDC_SLASH_LOGOUT_URI: "https://argocd.example.com/"
         IDENTITY_BOOTSTRAP_USER_EMAIL: "admin@example.com"
         IDENTITY_SMTP_HOST: "smtp.example.com"
         IDENTITY_SMTP_PORT: "587"
@@ -110,6 +123,102 @@ patches:
         path: /spec/hostnames/0
         value: s3.example.com
   - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: git-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: git.example.com
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: registry-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: registry.example.com
+  - target:
+      group: gateway.networking.k8s.io
+      version: v1
+      kind: HTTPRoute
+      name: argocd-route
+    patch: |-
+      - op: replace
+        path: /spec/hostnames/0
+        value: argocd.example.com
+  - target:
+      group: argoproj.io
+      version: v1beta1
+      kind: ArgoCD
+      name: argocd
+      namespace: argocd
+    patch: |-
+      apiVersion: argoproj.io/v1beta1
+      kind: ArgoCD
+      metadata:
+        name: argocd
+        namespace: argocd
+      spec:
+        server:
+          host: argocd.example.com
+        oidcConfig: |
+          name: Plateau Identity
+          issuer: https://id.example.com
+          clientID: argocd
+          clientSecret: $argocd-oidc-secret:clientSecret
+          enablePKCEAuthentication: true
+          requestedScopes:
+            - openid
+            - profile
+            - email
+  - target:
+      group: argoproj.io
+      version: v1alpha1
+      kind: AppProject
+      name: demo
+      namespace: argocd
+    patch: |-
+      apiVersion: argoproj.io/v1alpha1
+      kind: AppProject
+      metadata:
+        name: demo
+        namespace: argocd
+      spec:
+        sourceRepos:
+          - https://git.example.com/demo/deploy-manifests.git
+          - https://git.example.com/demo/deploy-manifests
+  - target:
+      version: v1
+      kind: Secret
+      name: forgejo-inline-config
+    patch: |-
+      apiVersion: v1
+      kind: Secret
+      metadata:
+        name: forgejo-inline-config
+      stringData:
+        database: |-
+          DB_TYPE=postgres
+          HOST=postgres:5432
+          NAME=forgejo
+          SSL_MODE=require
+        server: |-
+          APP_DATA_PATH=/data
+          DISABLE_SSH=true
+          DOMAIN=git.example.com
+          ENABLE_PPROF=false
+          HTTP_PORT=3000
+          PROTOCOL=http
+          ROOT_URL=https://git.example.com/
+          SSH_DOMAIN=git.example.com
+          SSH_LISTEN_PORT=2222
+          SSH_PORT=22
+          START_SSH_SERVER=true
+        webhook: ALLOWED_HOST_LIST=pipelines-as-code-controller.pipelines-as-code.svc.cluster.local,*.example.com
+  - target:
       group: gateway.envoyproxy.io
       version: v1alpha1
       kind: SecurityPolicy
@@ -166,13 +275,3 @@ patches:
       - op: replace
         path: /spec/jwt/providers/0/audiences/0
         value: https://api.example.com
-  - target:
-      version: v1
-      kind: ConfigMap
-      name: config-domain
-      namespace: knative-serving
-    patch: |-
-      - op: replace
-        path: /data
-        value:
-          run.example.com: ""

@@ -1,0 +1,146 @@
+---
+# Source: zot/templates/serviceaccount.yaml
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: zot
+  namespace: plateau
+  labels:
+    helm.sh/chart: zot-0.2.2
+    app.kubernetes.io/name: zot
+    app.kubernetes.io/instance: zot
+    app.kubernetes.io/version: "v2.1.24"
+    app.kubernetes.io/managed-by: Helm
+
+---
+# Source: zot/templates/configmap.yaml
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: zot-config
+  namespace: plateau
+  labels:
+    helm.sh/chart: zot-0.2.2
+    app.kubernetes.io/name: zot
+    app.kubernetes.io/instance: zot
+    app.kubernetes.io/version: "v2.1.24"
+    app.kubernetes.io/managed-by: Helm
+data:
+  config.json: "{\n  \"distSpecVersion\": \"1.1.1\",\n  \"storage\": {\n    \"rootDirectory\": \"/var/lib/registry\"\n  },\n  \"http\": {\n    \"address\": \"0.0.0.0\",\n    \"port\": \"5000\",\n    \"externalUrl\": \"https://registry.plateau.localhost\",\n    \"compat\": [\"docker2s2\"],\n    \"auth\": {\n      \"htpasswd\": {\n        \"path\": \"/secret/htpasswd\"\n      },\n      \"apikey\": true,\n      \"openid\": {\n        \"providers\": {\n          \"oidc\": {\n            \"name\": \"Plateau Identity\",\n            \"issuer\": \"https://id.plateau.localhost\",\n            \"clientid\": \"zot\",\n            \"scopes\": [\"openid\", \"profile\", \"email\"]\n          }\n        }\n      }\n    },\n    \"accessControl\": {\n      \"adminPolicy\": {\n        \"users\": [\"admin\", \"admin@plateau.local\"],\n        \"actions\": [\"read\", \"create\", \"update\", \"delete\"]\n      },\n      \"repositories\": {\n        \"**\": {\n          \"defaultPolicy\": [],\n          \"anonymousPolicy\": []\n        },\n        \"demo/**\": {\n          \"policies\": [\n            {\n              \"users\": [\"ci-builder\", \"ci-nocache-builder\", \"devops-tester@plateau.local\"],\n              \"actions\": [\"read\", \"create\", \"update\"]\n            },\n            {\n              \"users\": [\"workload-puller\"],\n              \"actions\": [\"read\"]\n            }\n          ],\n          \"defaultPolicy\": [],\n          \"anonymousPolicy\": []\n        },\n        \"demo/buildcache/**\": {\n          \"policies\": [\n            {\n              \"users\": [\"ci-builder\", \"devops-tester@plateau.local\"],\n              \"actions\": [\"read\", \"create\", \"update\"]\n            }\n          ],\n          \"defaultPolicy\": [],\n          \"anonymousPolicy\": []\n        },\n        \"other/**\": {\n          \"policies\": [\n            {\n              \"users\": [\"other-project\"],\n              \"actions\": [\"read\", \"create\", \"update\"]\n            }\n          ],\n          \"defaultPolicy\": [],\n          \"anonymousPolicy\": []\n        }\n      }\n    }\n  },\n  \"extensions\": {\n    \"search\": {\n      \"enable\": true\n    },\n    \"ui\": {\n      \"enable\": true\n    }\n  }\n}"
+
+---
+# Source: zot/templates/service.yaml
+apiVersion: v1
+kind: Service
+metadata:
+  name: zot
+  namespace: plateau
+  labels:
+    helm.sh/chart: zot-0.2.2
+    app.kubernetes.io/name: zot
+    app.kubernetes.io/instance: zot
+    app.kubernetes.io/version: "v2.1.24"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  type: ClusterIP
+  ports:
+    - port: 5000
+      targetPort: zot
+      protocol: TCP
+      name: zot
+  selector:
+    app.kubernetes.io/name: zot
+    app.kubernetes.io/instance: zot
+
+---
+# Source: zot/templates/statefulset.yaml
+apiVersion: apps/v1
+kind: StatefulSet
+metadata:
+  name: zot
+  namespace: plateau
+  labels:
+    helm.sh/chart: zot-0.2.2
+    app.kubernetes.io/name: zot
+    app.kubernetes.io/instance: zot
+    app.kubernetes.io/version: "v2.1.24"
+    app.kubernetes.io/managed-by: Helm
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: zot
+      app.kubernetes.io/instance: zot
+  minReadySeconds: 10
+  volumeClaimTemplates:
+    - metadata:
+        name: zot-data
+      spec:
+        accessModes:
+          - ReadWriteOnce
+        resources:
+          requests:
+            storage: 5Gi
+  template:
+    metadata:
+      annotations:
+        checksum/configFiles: 05cdc9e00409845a55d36fff3af52657952f89aadbe2ec74f87c750a797d723f
+      labels:
+        app.kubernetes.io/name: zot
+        app.kubernetes.io/instance: zot
+    spec:
+      serviceAccountName: zot
+      containers:
+        - name: zot
+          image: "ghcr.io/project-zot/zot:v2.1.24"
+          imagePullPolicy: IfNotPresent
+          env:
+            null
+          ports:
+            - name: zot
+              containerPort: 5000
+              protocol: TCP
+          volumeMounts:
+            - mountPath: '/var/lib/registry'
+              name: zot-data
+            - mountPath: '/etc/zot'
+              name: zot-config
+            - mountPath: "/secret"
+              name: "zot-htpasswd"
+          livenessProbe:
+            initialDelaySeconds: 5
+            httpGet:
+              path: "/livez"
+              port: 5000
+              scheme: HTTP
+          readinessProbe:
+            initialDelaySeconds: 5
+            httpGet:
+              path: "/readyz"
+              port: 5000
+              scheme: HTTP
+          startupProbe:
+            initialDelaySeconds: 5
+            periodSeconds: 10
+            failureThreshold: 3
+            httpGet:
+              path: /startupz
+              port: 5000
+              scheme: HTTP
+          resources:
+            limits:
+              cpu: 500m
+              memory: 512Mi
+            requests:
+              cpu: 50m
+              memory: 128Mi
+      volumes:
+        - name: zot-config
+          projected:
+            sources:
+              - configMap:
+                  name: zot-config
+        - name: zot-htpasswd
+          secret:
+            secretName: zot-htpasswd
+      dnsPolicy: ClusterFirst

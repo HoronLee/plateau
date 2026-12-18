@@ -1,0 +1,63 @@
+image:
+  tag: "17.0.4"
+
+persistence:
+  claimName: forgejo-data
+  size: 2Gi
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+initContainers:
+  resources:
+    requests:
+      cpu: 50m
+      memory: 128Mi
+    limits:
+      cpu: 500m
+      memory: 256Mi
+
+test:
+  enabled: false
+
+gitea:
+  admin:
+    existingSecret: forgejo-admin-secret
+    email: gitadmin@plateau.local
+    passwordMode: initialOnlyNoReset
+  oauth:
+    - name: plateau
+      provider: openidConnect
+      existingSecret: forgejo-oauth-secret
+      autoDiscoverUrl: https://id.plateau.localhost/.well-known/openid-configuration
+      scopes: "openid email profile"
+  additionalConfigFromEnvs:
+    - name: FORGEJO__DATABASE__USER
+      valueFrom:
+        secretKeyRef:
+          name: forgejo-db-secret
+          key: user
+    - name: FORGEJO__DATABASE__PASSWD
+      valueFrom:
+        secretKeyRef:
+          name: forgejo-db-secret
+          key: password
+  config:
+    server:
+      DOMAIN: git.plateau.localhost
+      ROOT_URL: https://git.plateau.localhost/
+      DISABLE_SSH: true
+    database:
+      DB_TYPE: postgres
+      HOST: postgres:5432
+      NAME: forgejo
+      SSL_MODE: disable
+    oauth2_client:
+      ENABLE_AUTO_REGISTRATION: true
+    webhook:
+      ALLOWED_HOST_LIST: "pipelines-as-code-controller.pipelines-as-code.svc.cluster.local,*.plateau.localhost"

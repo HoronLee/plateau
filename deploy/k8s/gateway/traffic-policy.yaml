@@ -69,6 +69,15 @@ spec:
       kind: HTTPRoute
       name: cloud-api-route
       sectionName: cloudrun-stream
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: git-route
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: registry-route
+    - group: gateway.networking.k8s.io
+      kind: HTTPRoute
+      name: argocd-route
   timeout:
     http:
       requestTimeout: 0s

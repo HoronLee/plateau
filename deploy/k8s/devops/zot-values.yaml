@@ -1,0 +1,114 @@
+fullnameOverride: zot
+
+service:
+  type: ClusterIP
+  port: 5000
+
+persistence: true
+pvc:
+  create: true
+  name: zot-data
+  storage: 5Gi
+
+resources:
+  requests:
+    cpu: 50m
+    memory: 128Mi
+  limits:
+    cpu: 500m
+    memory: 512Mi
+
+test:
+  enabled: false
+
+mountConfig: true
+mountSecret: false
+secretFiles: null
+externalSecrets:
+  - secretName: zot-htpasswd
+    mountPath: /secret
+
+configFiles:
+  config.json: |-
+    {
+      "distSpecVersion": "1.1.1",
+      "storage": {
+        "rootDirectory": "/var/lib/registry"
+      },
+      "http": {
+        "address": "0.0.0.0",
+        "port": "5000",
+        "externalUrl": "https://registry.plateau.localhost",
+        "compat": ["docker2s2"],
+        "auth": {
+          "htpasswd": {
+            "path": "/secret/htpasswd"
+          },
+          "apikey": true,
+          "openid": {
+            "providers": {
+              "oidc": {
+                "name": "Plateau Identity",
+                "issuer": "https://id.plateau.localhost",
+                "clientid": "zot",
+                "scopes": ["openid", "profile", "email"]
+              }
+            }
+          }
+        },
+        "accessControl": {
+          "adminPolicy": {
+            "users": ["admin", "admin@plateau.local"],
+            "actions": ["read", "create", "update", "delete"]
+          },
+          "repositories": {
+            "**": {
+              "defaultPolicy": [],
+              "anonymousPolicy": []
+            },
+            "demo/**": {
+              "policies": [
+                {
+                  "users": ["ci-builder", "ci-nocache-builder", "devops-tester@plateau.local"],
+                  "actions": ["read", "create", "update"]
+                },
+                {
+                  "users": ["workload-puller"],
+                  "actions": ["read"]
+                }
+              ],
+              "defaultPolicy": [],
+              "anonymousPolicy": []
+            },
+            "demo/buildcache/**": {
+              "policies": [
+                {
+                  "users": ["ci-builder", "devops-tester@plateau.local"],
+                  "actions": ["read", "create", "update"]
+                }
+              ],
+              "defaultPolicy": [],
+              "anonymousPolicy": []
+            },
+            "other/**": {
+              "policies": [
+                {
+                  "users": ["other-project"],
+                  "actions": ["read", "create", "update"]
+                }
+              ],
+              "defaultPolicy": [],
+              "anonymousPolicy": []
+            }
+          }
+        }
+      },
+      "extensions": {
+        "search": {
+          "enable": true
+        },
+        "ui": {
+          "enable": true
+        }
+      }
+    }

@@ -6,15 +6,17 @@
 
 ```text
 deploy/k8s/
-├── vendor/                   # 离线固化的上游控制器清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0 / Knative Serving & net-gateway-api v1.24.1）
+├── vendor/                   # 离线固化的官方控制器与 Chart 清单（cert-manager v1.21.3 / Envoy Gateway v1.10.0 / Knative Operator v1.24.2 / forgejo / zot / tekton / argocd）
+├── operators/                # 持久控制面层（KnativeServing 1.24 / TektonConfig v0.78.6 + PaC v0.55.0 / Argo CD Operator v0.18.0，由 just k8s::bootstrap 幂等维护）
 ├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / NATS JetStream / CH / Meili / RustFS / OO / 内部 OTel）
 ├── otel/                     # 工作负载集群节点 OTel 采集组件（otel-application-logs DaemonSet、最小只读 Pod RBAC 与单管道配置）
 ├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 6 Go + 4 Web 工作负载
+├── controller/               # Plateau 自研控制器清单（devops.plateau.dev/v1alpha1 Application CRD、最小 RBAC 与 plateau-controller-manager）
+├── devops/                   # DevOps 业务基础组件（官方 Chart 叠加的 Forgejo 17.0.4、Zot v2.1.24、内置 buildkit-oci Tekton Task、Argo CD v3.3.10 实例与 AppProject）
 ├── gateway/                  # 常数级内外网关（单外部 plateau-gateway + 内网 ClusterIP plateau-internal-gateway）、HTTPRoute、SecurityPolicy 与三层 BackendTrafficPolicy
-├── knative/                  # knative-serving ConfigMap（network / domain / gateway / autoscaler / defaults / gc / observability）
 └── overlays/
-    ├── local/                # 本地开发开箱即用层（含 infra + otel + apps + gateway + knative + Mailpit + 自签根 CA + *.plateau.localhost / *.run.plateau.localhost 证书）
-    └── prod/                 # 标准生产集群补丁层（含 apps + gateway + knative + ACME 双通配 Certificate + knative-serving.example.yaml Operator 参考）
+    ├── local/                # 本地开发开箱即用层（含 infra + otel + apps + controller + devops + gateway + Mailpit + 自签根 CA + *.plateau.localhost / *.run.plateau.localhost 证书）
+    └── prod/                 # 标准生产集群补丁层（含 apps + controller + devops + gateway + ACME 双通配 Certificate）
 ```
 
 ## 核心设计要点
@@ -26,7 +28,7 @@ deploy/k8s/
    - `console-app-route`（`console.plateau.localhost`）在同一 `HTTPRoute` 上聚合 `/v1/resourcemanager`（`resourcemanager-service:20030`）、同源 `Exact /userinfo`（`identity-service:20000`）与 `/`（`console-web:20042`），挂载 `console-oidc-policy` 完成租户控制台 OIDC 登录卸载与受众限定令牌透传；
    - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发；`traffic-policy.yaml` 按三层治理超时——控制面常规 `https` 监听器挂载 `30s` 默认超时、本地速率限制与 Envoy 本地 `401`/`429` JSON 响应覆写（`source: Local`），控制面流式路由（如 `admin-mcp-route`）通过路由级 `plateau-streaming-traffic-policy` 豁免请求总超时（`0s` + `300s` 空闲回收），租户容器数据面 `run-https`（`*.run.<domain>`，按 `plateau.dev/workload-namespace: "true"` Namespace Selector 自动放行）通过 Knative `HTTPRouteRequestTimeout` 将网关层超时置为 `0s` 并交由 Knative Revision `timeoutSeconds` 管控；
    - `plateau-internal-gateway` 以 `ClusterIP` 形态承接 Knative `local-gateways`（`cluster-local` 集群内私有服务流量），不占用宿主机 `:80/:443` 端口。
-3. **控制器离线安装**：`vendor/` 内置固定版本的 `cert-manager.yaml`、`envoy-gateway.yaml` 以及 `knative-serving-{crds,core}.yaml`、`knative-net-gateway-api.yaml`，新集群执行 `just k8s::bootstrap` 无需访问 GitHub 即可完成控制器与 CRD 安装。
+3. **持久层 Operator 与官方清单离线安装**：`vendor/` 固化 `cert-manager.yaml`、`envoy-gateway.yaml`、`knative-operator.yaml`（`v1.24.2`，内置 Serving 与 `net-gateway-api`）以及子目录 `forgejo/`（Chart `17.3.4` / App `17.0.4`）、`zot/`（Chart `0.2.2` / App `v2.1.24`）、`tekton/`（Operator `v0.78.6` + PaC `v0.55.0`，显式禁用 Chains 与 Triggers，开启 Results PostgreSQL + RustFS 原生 S3 日志归档与 `TektonPruner`）、`argocd/`（Operator `v0.18.0` / Argo CD `v3.3.10`）。执行 `just k8s::bootstrap`（默认 `local`，生产传 `just k8s::bootstrap prod`）即可离线完成全部控制器、CRD 与持久控制面实例安装。日常执行 `just dev-down` 仅停止应用态工作负载，保留全部 Operator、`KnativeServing`、`TektonConfig`、`ArgoCD`、`AppProject`、PVC 与本地根 CA；回退验证配置时仅停用测试 Webhook 或自动同步，切勿删除 `KnativeServing` 或带级联清理的 `ArgoCD` CR。
 4. **应用日志**：本地 `just dev` 先启动 ClickHouse 和独立的 `deploy/k8s/otel/`（`otel-application-logs` DaemonSet），再启动 CloudRun。Tilt 注入 `kube-system` 的 UID，按节点运行时补充 OrbStack 只读日志挂载。直接使用 `just k8s::apply` 的 Docker 运行时集群需同样挂载 `/var/lib/docker/containers`。节点按 `pcp-*` 下的 `user-container` 文件采集，经 `k8sattributes` 提取受管工作负载 UID（`plateau.workload.uid`）写入 `logging.otel_logs`。持久状态放在节点 `/var/lib/plateau/otel-application-logs`，每个状态文件最多 128 MiB。默认每实例每秒上限 1000 行、1 MiB（超出部分与未关联受管 UID 的记录直接丢弃）；部署前按磁盘配额、轮转和同节点负载调整 `LOG_LINES`、`LOG_BYTES`。
 
 ## 本地集群快速启动（`overlays/local`）
@@ -34,7 +36,7 @@ deploy/k8s/
 > 如使用 `k3s` 作为集群，请在安装时关闭内置 Traefik（`--disable=traefik`），以便 Envoy Gateway 正常监听 `:80` 与 `:443`。
 
 ```bash
-# 1. 在当前 kubectl context 幂等安装 cert-manager 与 Envoy Gateway
+# 1. 在当前 kubectl context 离线幂等安装 cert-manager、Envoy Gateway 与 Knative / Tekton / Argo CD 持久控制面
 just k8s::bootstrap
 
 # 2. 启动 Tilt 全栈开发环境（默认跳过暂停维护的 blog 与 meilisearch；如需联调预览可执行 just dev -- --blog）
@@ -59,12 +61,16 @@ just dev-reset
 - Blog 博客（Kustomize 部署默认包含；Tilt 开发需 `just dev -- --blog` 开启）：`https://blog.plateau.localhost`
 - PCP 云控制面文档（ResourceManager）：`https://api.plateau.localhost/docs/resourcemanager/`
 - PCP 云控制面文档（CloudRun）：`https://api.plateau.localhost/docs/cloudrun/`
+- Forgejo 内建代码托管（Plateau Identity OIDC 登录）：`https://git.plateau.localhost`
+- Zot OCI 镜像与构建缓存仓库（Plateau Identity OIDC PKCE 登录）：`https://registry.plateau.localhost`
+- Argo CD GitOps 交付控制台（Plateau Identity OIDC PKCE 登录）：`https://argocd.plateau.localhost`
+- Tekton Dashboard（仅限本地 Tilt 只读端口转发调试，不暴露网关路由）：`http://localhost:19097`
 
 ## 生产集群部署（`overlays/prod`）
 
-1. **安装控制器**：
+1. **安装持久层控制器**：
    ```bash
-   just k8s::bootstrap
+   just k8s::bootstrap prod
    ```
 2. **配置证书签发器**：参考 `overlays/prod/cluster-issuer.example.yaml` 创建 `ClusterIssuer/letsencrypt-dns01`（或将 `overlays/prod/certificate.yaml` 指向集群现有签发器）。
 3. **准备 CloudRun 数据库与生产消息队列**。先在生产 PostgreSQL 实例上创建 `cloudrun` 数据库，确保服务账号有连接数据库和迁移表结构的权限。部署后，`cloudrun-service` 会在启动时迁移表结构。生产 NATS 建议参考官方 [`nats-io/k8s`](https://github.com/nats-io/k8s) 部署 3 节点 JetStream 集群、启用鉴权并预先创建 `PLATEAU_AUDIT` Stream（建议 `R=3`），在 `overlays/prod` 中保持 `AUDIT_NATS_AUTO_CREATE_STREAM: "false"` 并在 `Secret/plateau-secrets` 注入 `NATS_TOKEN`。

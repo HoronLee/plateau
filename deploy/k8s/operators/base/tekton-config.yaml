@@ -1,0 +1,57 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: tekton-config-defaults
+  namespace: tekton-operator
+data:
+  AUTOINSTALL_COMPONENTS: "false"
+  DEFAULT_TARGET_NAMESPACE: tekton-pipelines
+---
+apiVersion: operator.tekton.dev/v1alpha1
+kind: TektonConfig
+metadata:
+  name: config
+spec:
+  targetNamespace: tekton-pipelines
+  profile: basic
+  chain:
+    disabled: true
+  trigger:
+    disabled: true
+  pruner:
+    disabled: true
+  tektonpruner:
+    disabled: false
+    global-config:
+      enforcedConfigLevel: namespace
+  result:
+    disabled: false
+    is_external_db: true
+    db_host: postgres.plateau.svc.cluster.local
+    db_port: 5432
+    db_name: tekton_results
+    db_sslmode: require
+    db_secret_name: tekton-results-postgres
+    logs_api: true
+    logs_type: S3
+    logs_path: logs
+    secret_name: tekton-results-s3
+    options:
+      deployments:
+        tekton-results-api:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: api
+                    env:
+                      - name: AWS_REQUEST_CHECKSUM_CALCULATION
+                        value: when_required
+        tekton-results-watcher:
+          spec:
+            template:
+              spec:
+                containers:
+                  - name: watcher
+                    args:
+                      - -logs_api=true

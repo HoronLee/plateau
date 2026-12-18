@@ -24,6 +24,18 @@ data:
   CONSOLE_OIDC_REDIRECT_URI: "https://console.plateau.localhost/oauth2/callback"
   CONSOLE_OIDC_POST_LOGOUT_REDIRECT_URI: "https://console.plateau.localhost/"
   BLOG_OIDC_REDIRECT_URI: "https://blog.plateau.localhost/v1/blog/auth/callback"
+  FORGEJO_PUBLIC_ORIGIN: "https://git.plateau.localhost"
+  FORGEJO_OIDC_REDIRECT_URI: "https://git.plateau.localhost/user/oauth2/plateau/callback"
+  FORGEJO_OIDC_POST_LOGOUT_REDIRECT_URI: "https://git.plateau.localhost/"
+  REGISTRY_PUBLIC_ORIGIN: "https://registry.plateau.localhost"
+  REGISTRY_OIDC_REDIRECT_URI: "https://registry.plateau.localhost/zot/auth/callback/oidc"
+  REGISTRY_OIDC_POST_LOGOUT_REDIRECT_URI: "https://registry.plateau.localhost/login"
+  REGISTRY_OIDC_HOME_LOGOUT_URI: "https://registry.plateau.localhost/home"
+  REGISTRY_OIDC_SLASH_LOGOUT_URI: "https://registry.plateau.localhost/"
+  ARGOCD_PUBLIC_ORIGIN: "https://argocd.plateau.localhost"
+  ARGOCD_OIDC_REDIRECT_URI: "https://argocd.plateau.localhost/auth/callback"
+  ARGOCD_OIDC_POST_LOGOUT_REDIRECT_URI: "https://argocd.plateau.localhost/login"
+  ARGOCD_OIDC_SLASH_LOGOUT_URI: "https://argocd.plateau.localhost/"
 
   # Servora 内置 Kubernetes 服务发现与集群内部端点
   IDENTITY_GRPC_ENDPOINT: "discovery:///identity.service"

@@ -1,6 +1,6 @@
 # DevOps 基础设施与控制器准备
 
-[DevOpsRoadMap · D0](../DevOpsRoadMap/prd.md#交付顺序) · [平台共用架构](../PlateauRoadMap/design.md) · [组件设计](design.md) · [分阶段实施与回退](implement.md)
+[DevOpsRoadMap · D0](../DevOpsRoadMap/prd.md#交付顺序) · [平台共用架构](../PlateauRoadMap/design.md) · [组件设计](design.md) · [分阶段实施与回退](implement.md) · [本地集群与版本核查](research/local-cluster-and-operators.md)
 
 ## 目标
 

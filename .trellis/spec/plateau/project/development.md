@@ -6,7 +6,7 @@
 
 每个应用保留 10 个端口：+0 HTTP、+1 gRPC、+2 Web，其余预留。新增应用使用已登记的空闲段，不重排已有编号；具体分配以[项目约定](../../../../AGENTS.md)为准，不在规范重复业务端口表。
 
-原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地集群开发默认通过 Envoy Gateway（`:443` HTTPS，`:80` 301 跳转，挂载 `BackendTrafficPolicy` 提供默认超时、本地限流与 Envoy 本地 `401`/`429` JSON 错误覆写，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://console.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost` 与 `https://s3.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关路由配置。
+原生服务与容器宿主映射不能占用同一端口，Web dev 与 preview/start 不同时运行。本地集群开发默认通过 Envoy Gateway（`:443` HTTPS，`:80` 301 跳转，挂载 `BackendTrafficPolicy` 提供默认超时、本地限流与 Envoy 本地 `401`/`429` JSON 错误覆写，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://console.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost`、`https://s3.plateau.localhost`、`https://git.plateau.localhost`、`https://registry.plateau.localhost` 与 `https://argocd.plateau.localhost`（免改 `/etc/hosts`；Tekton Dashboard 仅通过 Tilt 本地只读端口转发 `http://localhost:19097` 供开发排障），各应用自身监听端口落在 `20000–20999` 区间（核心服务自 `20000` 起正排，外围/站点业务自 `20990` 起倒排）；公开入口变更须同步 origin、Web 端口和网关路由配置。
 
 ## 跨仓联调
 
@@ -19,7 +19,7 @@
 | 入口 | 用途 |
 | --- | --- |
 | `just init` | 依次执行 `mise install`、`prek install`、根 `pnpm install --frozen-lockfile` 与 `just web::install`（`app/admin/web`），完成工具链、Git 钩子及全部前端依赖准备 |
-| `just k8s::bootstrap`／`vendor`／`validate`／`trust-ca` | 从 `deploy/k8s/vendor/` 离线幂等安装 `cert-manager`、`Envoy Gateway` 与 `Knative Serving + net-gateway-api`、拉取更新上游控制器清单、渲染校验 `overlays/{local,prod}`、导出本地根 CA 至系统信任库 |
+| `just k8s::bootstrap`／`vendor`／`validate`／`trust-ca` | 从 `deploy/k8s/vendor/` 与 `deploy/k8s/operators/` 离线幂等安装 `cert-manager`、`Envoy Gateway` 及 `Knative`、`Tekton`（含 `Pipelines-as-Code`）、`Argo CD` 三套持久层 Operator 控制面、拉取更新上游控制器与官方 Chart 清单、渲染校验 `operators/overlays/{local,prod}` 与 `overlays/{local,prod}`、导出本地根 CA 至系统信任库 |
 | `just dev`／`dev-down`／`dev-reset` | 通过 `Tiltfile`（`tilt up` / `tilt down` / `tilt down -- --purge-data`，同时提供终端 TUI 与 `:10350` Web UI）编排 `deploy/k8s/overlays/local`，Go 后端走宿主机 `local_resource` 增量交叉编译 + `docker_build_with_restart` 容器内原地热重启；默认过滤跳过暂停维护的 `blog`（`blog-service`、`blog-web`、`blog-route`）与 `meilisearch`（保留 `rustfs` 与 `s3-route` 常驻），可通过 `just dev -- --blog`（停服对应 `just dev-down -- --blog`）或 `tilt_config.json` `enable_blog: true` 按需开启；`dev-down` 经由 `tilt.dev/down-policy: keep` 停止全部运行态负载并保留 PVC 与本地根 CA，`dev-reset` 额外删除持久化 PVC（仍保留本地根 CA；连同 Namespace 一并销毁使用 `just k8s::delete`）；Kustomize `overlays/{local,prod}` 部署与根级构建/CI 检查仍完整包含 `blog` |
 | `just gen` | 公开 API 生成后执行各服务 `gen-conf`、OpenAPI、Wire、Ent；修改 Proto 后使用（沿用当前 Go 环境，支持父级 `go.work` 联调） |
 | `just conf` | 仅针对各服务 `internal/conf/*.proto` 执行 `buf.conf.gen.yaml` 配置代码生成 |
@@ -39,22 +39,19 @@
 ## 工具版本与单一来源
 
 - Go 版本由根 `go.mod` 管理：`go` 指令表示最低支持版本，不为补丁版本抬高，避免强制依赖方和本地 `go.work` 跟着升级；需要标准库安全补丁时用 `toolchain` 指令固定补丁版本，CI 通过 `actions/setup-go` 读取 `go.mod`。
-- `buf`、`golangci-lint`、`just`、`fga`（`aqua:openfga/cli`）、`kubectl`、`kubebuilder`、`controller-gen`（`github:kubernetes-sigs/controller-tools`）、`tilt`、`prek`、`node`、`pnpm` 由根 `mise.toml` 固定版本；本地通过 `mise install`、CI 通过 `jdx/mise-action` 使用同一份版本。
+- `buf`、`golangci-lint`、`helm`、`just`、`fga`（`aqua:openfga/cli`）、`kubectl`、`kubebuilder`、`controller-gen`（`github:kubernetes-sigs/controller-tools`）、`setup-envtest`、`tilt`、`prek`、`node`、`pnpm` 由根 `mise.toml` 固定版本；本地通过 `mise install`、CI 通过 `jdx/mise-action` 使用同一份版本。
 - 所有 protoc 插件（Servora 8 款通用插件与留守实验期插件 `protoc-gen-plateau-mcp`）及 Wire/Ent 均在根 `go.mod` 的 `tool` 块声明并通过 `go tool` 执行；不再使用 `just plugin`/`just cli` 安装，Servora 插件版本随 `go.mod` 中的 `github.com/Servora-Kit/servora` 同步。生成路径与入口详见 [generation](../../api/proto/generation.md)。
 - 依赖与工具版本由 Renovate 跟踪更新。
 - 根 justfile 启用了 `set export` 与 `set dotenv-override`：所有 Just 变量都会导出给 recipe 及其子进程，读取外部环境变量的 Just 变量不能与服务配置、测试使用的环境变量同名，否则空默认值会覆盖配置里的 `${VAR:默认值}`；支持自定义 `ENV_FILE` 的 recipe 在嵌套调用 `just` 时须显式透传 `--dotenv-path "{{ ENV_FILE }}"`，防止子 `just` 重新加载默认 `.env` 覆盖目标文件变量。
 - Kratos `WithResolveActualTypes(true)` 在展开字符串中的 `${VAR:default}` 时，若结果可解析为 bool/int 会替换整个标量类型；因此 YAML 字符串数组不得使用默认值为 bool/int 的子串占位符。
-- Kustomize 分层：`deploy/k8s/{infra,apps,gateway,knative}` 按职责拆分，仅维护两个不含任何个人机器名的通用环境层：`overlays/local`（聚合 `infra + apps + gateway + knative + mailpit`、自签本地根 CA 与开发测试凭据）与 `overlays/prod`（仅含 `apps + gateway`、外部 `ClusterIssuer` 证书声明及 `knative-serving.example.yaml` 生产 Operator 参考）。控制器清单离线固化在 `deploy/k8s/vendor/`，并在 `prek.toml` 与 `.gitattributes` 登记豁免。
+- Kustomize 分层：`deploy/k8s/{operators,infra,otel,apps,controller,devops,gateway}` 按职责拆分。`operators/` 由 `just k8s::bootstrap` 独立持久化托管三套 Operator（Knative、Tekton、Argo CD）及 `KnativeServing`、`TektonConfig`、`Pipelines-as-Code`，不纳入日常 `tilt down` 卸载范围；业务层维护两个不含任何个人机器名的通用环境层：`overlays/local`（聚合 `infra + otel + apps + controller + devops + gateway + mailpit`、自签本地根 CA 与开发测试凭据）与 `overlays/prod`（聚合 `apps + controller + devops + gateway` 与外部 `ClusterIssuer` 证书声明）。上游官方控制器与 Helm 渲染清单离线固化在 `deploy/k8s/vendor/`（含 `forgejo/`、`zot/`、`tekton/`、`argocd/` 子目录），并在 `prek.toml` 与 `.gitattributes` 登记豁免。
 
 ## Kubernetes 控制器命令
 
-- **适用范围**。新建 Kubernetes API 类型或修改现有 CRD、RBAC 标记时使用 [controller 模块](../../../../just/controller.just)。
-- **命令**。`just controller::version` 查看工具版本。`just controller::scaffold [group kind version]` 在独立缓存目录初始化工程。`just controller::generate` 和 `just controller::manifests` 分别生成 DeepCopy、CRD 和 RBAC。
-- **目录约定**。默认从 `controller/` 读取类型，生成物写入类型所在包和同级的 `deploy/k8s/controller/`。演练时将 `PLATEAU_CONTROLLER_DIR` 设为脚手架最后一行输出的绝对路径。子命令设置 `GOWORK=off`。
-- **失败处理**。生成目录不存在时先生成脚手架或指定已有目录。工具缺失时执行 `mise install`。脚手架下载 Go 依赖失败时检查模块代理和网络。
-- **示例**。默认生成 `devops.plateau.dev/v1alpha1` 的 `Application`。`just controller::scaffold devops Release v1alpha1` 在新目录生成另一类资源，适合比较两套类型与注册代码。
-- **验证**。检查脚手架创建独立目录，根模块文件保持不变。生成后检查 Namespaced CRD、Group、ClusterRole 和 DeepCopy 文件。再次生成的内容应一致。
-- **集成**。直接在根目录运行 `kubebuilder init` 可能覆盖现有 `go.mod`。使用隔离脚手架，选取 Go 类型、调谐器和 Manager 注册代码，依赖纳入根模块。
+- **适用范围**。新建或扩展 Kubernetes API 类型、Reconciler、Webhook、CRD 与 RBAC 标记时使用 [controller 模块](../../../../just/controller.just)。
+- **命令**。`just controller::version` 查看工具版本。`just controller::create-api <group> <kind> [version] [args]` 与 `just controller::create-webhook <group> <kind> [version] [args]` 在 `controller/` 原地调用 Kubebuilder 生成骨架（保留 Ginkgo/Gomega `envtest` 测试并自动修正外部 CRD 路径）、自动注册至 `controller/PROJECT` 与 `controller/cmd/main.go`、清理多余 `controller/config/` 并刷新外部清单。`just controller::generate` 和 `just controller::manifests` 分别生成 DeepCopy、CRD、RBAC（及存在标记时的 Webhook 清单）。`just controller::test` 通过 `setup-envtest` 自动注入 `KUBEBUILDER_ASSETS` 运行控制器单测与真实 `envtest` 集成套件（裸跑全仓 `just test` 未注入 `KUBEBUILDER_ASSETS` 时自动跳过 `envtest` 套件）。
+- **目录约定**。控制器共用仓库唯一根 `go.mod`（不在 `controller/` 建子 `go.mod`），在 `controller/` 保留 `PROJECT`、`hack/boilerplate.go.txt` 及 `cmd/main.go` 的 `+kubebuilder:scaffold:*` 注入锚点。`controller-gen` 将 DeepCopy 写入类型所在包，CRD、RBAC 与 Webhook 清单写入 `deploy/k8s/controller/`（自动清理 Kubebuilder 临时写出的 `controller/config/`）。子命令统一设置 `GOWORK=off`。
+- **验证**。严禁在仓库根目录直接运行 `kubebuilder init`。生成后检查 Namespaced CRD、Group、ClusterRole 和 DeepCopy 文件，连续两次生成的内容摘要应一致，并通过 `GOWORK=off CGO_ENABLED=0 go build ./controller/...`。
 
 ## 本地钩子分层（prek）
 

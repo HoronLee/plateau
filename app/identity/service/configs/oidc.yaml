@@ -63,3 +63,48 @@ oidc:
       trusted: true
       allowed_grant_types:
         - authorization_code
+    - client_id: forgejo
+      client_secret: "${IDENTITY_FORGEJO_CLIENT_SECRET:dev-forgejo-oidc-client-secret-32bytes}"
+      redirect_uris:
+        - "${FORGEJO_OIDC_REDIRECT_URI:https://git.plateau.localhost/user/oauth2/plateau/callback}"
+      post_logout_redirect_uris:
+        - "${FORGEJO_OIDC_POST_LOGOUT_REDIRECT_URI:https://git.plateau.localhost/}"
+        - "${FORGEJO_PUBLIC_ORIGIN:https://git.plateau.localhost}"
+      allowed_scopes:
+        - openid
+        - profile
+        - email
+      trusted: true
+      allowed_grant_types:
+        - authorization_code
+    - client_id: zot
+      token_endpoint_auth_method: TOKEN_ENDPOINT_AUTH_METHOD_NONE
+      redirect_uris:
+        - "${REGISTRY_OIDC_REDIRECT_URI:https://registry.plateau.localhost/zot/auth/callback/oidc}"
+      post_logout_redirect_uris:
+        - "${REGISTRY_OIDC_POST_LOGOUT_REDIRECT_URI:https://registry.plateau.localhost/login}"
+        - "${REGISTRY_OIDC_HOME_LOGOUT_URI:https://registry.plateau.localhost/home}"
+        - "${REGISTRY_OIDC_SLASH_LOGOUT_URI:https://registry.plateau.localhost/}"
+        - "${REGISTRY_PUBLIC_ORIGIN:https://registry.plateau.localhost}"
+      allowed_scopes:
+        - openid
+        - profile
+        - email
+      trusted: true
+      allowed_grant_types:
+        - authorization_code
+    - client_id: argocd
+      client_secret: "${IDENTITY_ARGOCD_CLIENT_SECRET:dev-argocd-oidc-client-secret-32bytes}"
+      redirect_uris:
+        - "${ARGOCD_OIDC_REDIRECT_URI:https://argocd.plateau.localhost/auth/callback}"
+      post_logout_redirect_uris:
+        - "${ARGOCD_OIDC_POST_LOGOUT_REDIRECT_URI:https://argocd.plateau.localhost/login}"
+        - "${ARGOCD_OIDC_SLASH_LOGOUT_URI:https://argocd.plateau.localhost/}"
+        - "${ARGOCD_PUBLIC_ORIGIN:https://argocd.plateau.localhost}"
+      allowed_scopes:
+        - openid
+        - profile
+        - email
+      trusted: true
+      allowed_grant_types:
+        - authorization_code

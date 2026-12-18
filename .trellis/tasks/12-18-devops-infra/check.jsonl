@@ -2,3 +2,4 @@
 {"file": ".trellis/spec/plateau/project/structure.md", "reason": "控制器、Go 模块、Just 与 Kustomize 目录归属。"}
 {"file": ".trellis/tasks/PlateauRoadMap/research/public-internet.md", "reason": "阶段 B、F：分别验收内部预览、外部服务路由、HTTP 响应及缩零唤醒。"}
 {"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "阶段 A、E、F：验证项目授权、目标集群及工作负载标识与实际资源归属一致。"}
+{"file": ".trellis/tasks/12-18-devops-infra/research/local-cluster-and-operators.md", "reason": "阶段 B–F：核验 Operator 版本、Knative GC 影响、Results Watcher 日志标志、网关超时豁免及现有 PCR 无损保留。"}

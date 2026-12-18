@@ -1,0 +1,12 @@
+# Tekton Operator v0.78.6 在 profile: all + trigger.disabled: true 时，
+# TektonDashboard v0.63.1 仍会绑定只读聚合角色 tekton-triggers-aggregate-view；
+# 因未安装 Triggers，K8s RBAC 防提权校验查询不到该 ClusterRole 会返回 404。
+# 提供零权限的空聚合占位 ClusterRole，既保持 Triggers 不安装，又使 TektonDashboard/TektonConfig 正常收敛就绪。
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: tekton-triggers-aggregate-view
+aggregationRule:
+  clusterRoleSelectors:
+    - matchLabels:
+        rbac.authorization.k8s.io/aggregate-to-tekton-triggers-view: "true"

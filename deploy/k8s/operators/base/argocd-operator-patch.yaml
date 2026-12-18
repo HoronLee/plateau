@@ -1,0 +1,13 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: argocd-operator-controller-manager
+  namespace: argocd-operator-system
+spec:
+  template:
+    spec:
+      containers:
+        - name: manager
+          env:
+            - name: ARGOCD_CLUSTER_CONFIG_NAMESPACES
+              value: argocd

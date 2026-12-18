@@ -1,0 +1,124 @@
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+
+resources:
+  - ../../base
+  - coredns-custom.yaml
+  - tekton-dashboard-rbac-shim.yaml
+
+patches:
+  - target:
+      group: operator.knative.dev
+      version: v1beta1
+      kind: KnativeServing
+      name: knative-serving
+      namespace: knative-serving
+    patch: |-
+      apiVersion: operator.knative.dev/v1beta1
+      kind: KnativeServing
+      metadata:
+        name: knative-serving
+        namespace: knative-serving
+      spec:
+        controller-custom-certs:
+          name: plateau-local-root-ca
+          type: ConfigMap
+  - target:
+      group: operator.tekton.dev
+      version: v1alpha1
+      kind: TektonConfig
+      name: config
+    patch: |-
+      apiVersion: operator.tekton.dev/v1alpha1
+      kind: TektonConfig
+      metadata:
+        name: config
+      spec:
+        profile: all
+        dashboard:
+          readonly: true
+        pipeline:
+          default-pod-template: |
+            env:
+              - name: GIT_CONFIG_COUNT
+                value: "2"
+              - name: GIT_CONFIG_KEY_0
+                value: url.http://forgejo-http.plateau.svc.cluster.local:3000/.insteadOf
+              - name: GIT_CONFIG_VALUE_0
+                value: https://git.plateau.localhost/
+              - name: GIT_CONFIG_KEY_1
+                value: credential.http://forgejo-http.plateau.svc.cluster.local:3000.helper
+              - name: GIT_CONFIG_VALUE_1
+                value: "!f() { [ \"$1\" = get ] || exit 0; [ -f \"$HOME/.git-credentials\" ] || exit 0; sed -n 's|^https://\\([^:]*\\):\\([^@]*\\)@git\\.plateau\\.localhost.*|username=\\1\\npassword=\\2|p' \"$HOME/.git-credentials\" | head -n 2; }; f"
+        result:
+          db_sslmode: disable
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: pipelines-as-code
+      namespace: pipelines-as-code
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: pipelines-as-code
+        namespace: pipelines-as-code
+      data:
+        trusted-provider-hostnames: git.plateau.localhost
+        tekton-dashboard-url: http://localhost:19097
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: pipelines-as-code-controller
+      namespace: pipelines-as-code
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: pipelines-as-code-controller
+        namespace: pipelines-as-code
+      spec:
+        template:
+          spec:
+            containers:
+              - name: pac-controller
+                env:
+                  - name: SSL_CERT_DIR
+                    value: /etc/ssl/certs:/etc/plateau-ca
+                volumeMounts:
+                  - name: local-root-ca
+                    mountPath: /etc/plateau-ca
+                    readOnly: true
+            volumes:
+              - name: local-root-ca
+                configMap:
+                  name: plateau-local-root-ca
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: pipelines-as-code-watcher
+      namespace: pipelines-as-code
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: pipelines-as-code-watcher
+        namespace: pipelines-as-code
+      spec:
+        template:
+          spec:
+            containers:
+              - name: pac-watcher
+                env:
+                  - name: SSL_CERT_DIR
+                    value: /etc/ssl/certs:/etc/plateau-ca
+                volumeMounts:
+                  - name: local-root-ca
+                    mountPath: /etc/plateau-ca
+                    readOnly: true
+            volumes:
+              - name: local-root-ca
+                configMap:
+                  name: plateau-local-root-ca

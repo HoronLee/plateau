@@ -2,3 +2,4 @@
 {"file": ".trellis/spec/plateau/project/structure.md", "reason": "控制器、Go 模块、Just 与 Kustomize 目录归属。"}
 {"file": ".trellis/tasks/PlateauRoadMap/research/public-internet.md", "reason": "阶段 B、E：保留共享 Envoy 入口、域名、证书与既有 PCR 请求路径。"}
 {"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "阶段 A、E：复用现有集群连接和项目命名空间约定，隔离 GitOps 与 PCR 的写权限。"}
+{"file": ".trellis/tasks/12-18-devops-infra/research/local-cluster-and-operators.md", "reason": "阶段 A–F：遵循本地 OrbStack 节点容量、CoreDNS 内部解析、根 CA 挂载及三套 Operator 固定版本与源码必配参数。"}

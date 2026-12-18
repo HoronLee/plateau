@@ -45,6 +45,7 @@ jobs:
               - '**/*.go'
               - 'app/*/service/**'
               - 'cmd/**'
+              - 'controller/**'
               - 'crud/**'
               - 'infra/**'
               - 'internal/**'
@@ -157,7 +158,9 @@ jobs:
         run: just lint-go
 
       - name: Test
-        run: just test -coverprofile=coverage.out
+        run: |
+          export KUBEBUILDER_ASSETS="$(setup-envtest use 1.37.x -p path)"
+          just test -coverprofile=coverage.out
 
       - name: Coverage summary
         if: always()

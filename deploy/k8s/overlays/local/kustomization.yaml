@@ -5,20 +5,133 @@ resources:
   - ../../infra
   - ../../otel
   - ../../apps
+  - ../../controller
+  - ../../devops
   - ../../gateway
-  - ../../knative
   - mailpit.yaml
   - tls.yaml
   - secrets.yaml
 
-# 本地开发模式下放开 6 个 Go 服务的根文件系统写权限，配合 Tilt live_update 原地同步二进制与配置。
+# 本地开发模式下放开 Go 服务与控制器的根文件系统写权限，配合 Tilt live_update 原地同步二进制与配置；
+# 同时为 Forgejo 及初始化 Job 注入集群自签本地根 CA，信任 https://id.plateau.localhost OIDC 发现端点。
 patches:
   - target:
       group: apps
       version: v1
       kind: Deployment
-      name: (identity|audit|admin|blog|resourcemanager|cloudrun)-service
+      name: ((identity|audit|admin|blog|resourcemanager|cloudrun)-service|plateau-controller-manager)
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/securityContext/readOnlyRootFilesystem
         value: false
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: forgejo
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: forgejo
+      spec:
+        template:
+          spec:
+            initContainers:
+              - name: configure-gitea
+                env:
+                  - name: SSL_CERT_DIR
+                    value: /etc/ssl/certs:/etc/plateau-ca
+                volumeMounts:
+                  - name: local-root-ca
+                    mountPath: /etc/plateau-ca
+                    readOnly: true
+            containers:
+              - name: forgejo
+                env:
+                  - name: SSL_CERT_DIR
+                    value: /etc/ssl/certs:/etc/plateau-ca
+                volumeMounts:
+                  - name: local-root-ca
+                    mountPath: /etc/plateau-ca
+                    readOnly: true
+            volumes:
+              - name: local-root-ca
+                configMap:
+                  name: plateau-local-root-ca
+  - target:
+      group: apps
+      version: v1
+      kind: StatefulSet
+      name: zot
+    patch: |-
+      apiVersion: apps/v1
+      kind: StatefulSet
+      metadata:
+        name: zot
+      spec:
+        template:
+          spec:
+            containers:
+              - name: zot
+                env:
+                  - name: SSL_CERT_DIR
+                    value: /etc/ssl/certs:/etc/plateau-ca
+                volumeMounts:
+                  - name: local-root-ca
+                    mountPath: /etc/plateau-ca
+                    readOnly: true
+            volumes:
+              - name: local-root-ca
+                configMap:
+                  name: plateau-local-root-ca
+  - target:
+      group: argoproj.io
+      version: v1beta1
+      kind: ArgoCD
+      name: argocd
+      namespace: argocd
+    patch: |-
+      apiVersion: argoproj.io/v1beta1
+      kind: ArgoCD
+      metadata:
+        name: argocd
+        namespace: argocd
+      spec:
+        rbac:
+          policy: |
+            p, role:demo-viewer, applications, get, demo/*, allow
+            p, role:demo-viewer, logs, get, demo/*, allow
+            p, role:demo-admin, applications, *, demo/*, allow
+            p, role:demo-admin, logs, get, demo/*, allow
+            p, role:demo-admin, repositories, get, *, allow
+            g, 01a26054-b450-74f2-a5b0-437bafbc9c7b, role:admin
+            g, 01a28919-9f20-7b5a-82c7-14f3eab4e7fb, role:demo-admin
+            g, 01a2891a-293a-7af8-b436-c73ac7e89162, role:demo-viewer
+        server:
+          env:
+            - name: SSL_CERT_DIR
+              value: /etc/ssl/certs:/etc/plateau-ca
+          volumeMounts:
+            - name: local-root-ca
+              mountPath: /etc/plateau-ca
+              readOnly: true
+          volumes:
+            - name: local-root-ca
+              configMap:
+                name: plateau-local-root-ca
+        repo:
+          env:
+            - name: GIT_CONFIG_GLOBAL
+              value: /etc/argocd-local/.gitconfig
+          systemCATrust:
+            configMaps:
+              - name: plateau-local-root-ca
+          volumeMounts:
+            - name: local-gitconfig
+              mountPath: /etc/argocd-local
+              readOnly: true
+          volumes:
+            - name: local-gitconfig
+              configMap:
+                name: argocd-local-gitconfig

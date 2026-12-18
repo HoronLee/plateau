@@ -71,7 +71,6 @@ for obj in decode_yaml_stream(kustomize('deploy/k8s/overlays/' + overlay)):
     kind = obj.get('kind')
     meta = obj.get('metadata', {})
     name = meta.get('name')
-    ns = meta.get('namespace')
     if not enable_blog and name in BLOG_DISABLED_K8S_NAMES:
         continue
     if overlay == 'local' and kind == 'DaemonSet' and name == 'otel-application-logs' and runtime.startswith('docker://'):
@@ -80,10 +79,12 @@ for obj in decode_yaml_stream(kustomize('deploy/k8s/overlays/' + overlay)):
         path = '/var/lib/docker/containers'
         pod['volumes'].append({'name': 'runtime-logs', 'hostPath': {'path': path, 'type': 'Directory'}})
         pod['containers'][0]['volumeMounts'].append({'name': 'runtime-logs', 'mountPath': path, 'readOnly': True})
+    keep_ns = kind == 'Namespace'
     keep_pvc = kind == 'PersistentVolumeClaim' and not purge_data
+    keep_crd = kind == 'CustomResourceDefinition'
+    keep_argocd = (kind in ('ArgoCD', 'AppProject') or meta.get('namespace') == 'argocd') and not purge_data
     keep_tls = overlay == 'local' and (kind, name) in KEEP_LOCAL_TLS_OBJECTS
-    keep_knative_cm = ns == 'knative-serving' and kind == 'ConfigMap'
-    if keep_pvc or keep_tls or keep_knative_cm:
+    if keep_ns or keep_pvc or keep_crd or keep_argocd or keep_tls:
         obj['metadata'].setdefault('annotations', {})['tilt.dev/down-policy'] = 'keep'
     rendered_objects.append(obj)
 k8s_yaml(encode_yaml_stream(rendered_objects))
@@ -98,7 +99,7 @@ if enable_blog:
 for svc in GO_SERVICES:
     local_resource(
         svc + '-compile',
-        'CGO_ENABLED=0 GOOS=linux GOARCH=' + target_arch + ' go build -o .tiltbuild/' + svc + '/server ./app/' + svc + '/service/cmd/server',
+        'GOMAXPROCS=4 GOMEMLIMIT=4GiB CGO_ENABLED=0 GOOS=linux GOARCH=' + target_arch + ' go build -o .tiltbuild/' + svc + '/server ./app/' + svc + '/service/cmd/server',
         deps=[
             './app/' + svc + '/service',
             './api/gen/go',
@@ -136,6 +137,36 @@ for svc in GO_SERVICES:
             sync('app/' + svc + '/service/configs', '/app/configs'),
         ],
     )
+
+local_resource(
+    'controller-compile',
+    'GOMAXPROCS=4 GOMEMLIMIT=4GiB CGO_ENABLED=0 GOOS=linux GOARCH=' + target_arch + ' go build -o .tiltbuild/controller/manager ./controller/cmd',
+    deps=[
+        './controller',
+    ],
+    ignore=[
+        './controller/**/*_test.go',
+    ],
+    labels=['compile'],
+)
+
+docker_build_with_restart(
+    'plateau/controller-manager',
+    '.',
+    dockerfile_contents='\n'.join([
+        'FROM --platform=linux/' + target_arch + ' alpine:3.25',
+        'RUN apk add --no-cache ca-certificates tzdata && mkdir -p /app && chown -R 10001:10001 /app',
+        'WORKDIR /app',
+        'COPY --chown=10001:10001 .tiltbuild/controller/manager /app/manager',
+        '',
+    ]),
+    entrypoint=['/app/manager'],
+    restart_file='/app/.restart-proc',
+    only=['.tiltbuild/controller'],
+    live_update=[
+        sync('.tiltbuild/controller/manager', '/app/manager'),
+    ],
+)
 
 # ------------------------------------------------------------------------------
 # OpenFGA 初始化镜像与前端生产镜像
@@ -244,6 +275,9 @@ gateway_objects = [
     'cloud-api-route:httproute',
     'cloud-api-docs-route:httproute',
     's3-route:httproute',
+    'git-route:httproute',
+    'registry-route:httproute',
+    'argocd-route:httproute',
     'admin-oidc-policy:securitypolicy',
     'console-oidc-policy:securitypolicy',
     'cloud-api-jwt-policy:securitypolicy',
@@ -251,13 +285,6 @@ gateway_objects = [
     'plateau-streaming-traffic-policy:backendtrafficpolicy',
     'plateau-wildcard-tls:certificate',
     'plateau-run-wildcard-tls:certificate',
-    'config-network:configmap',
-    'config-domain:configmap',
-    'config-gateway:configmap',
-    'config-autoscaler:configmap',
-    'config-defaults:configmap',
-    'config-gc:configmap',
-    'config-observability:configmap',
 ]
 if enable_blog:
     gateway_objects.append('blog-route:httproute')
@@ -310,6 +337,11 @@ if overlay == 'local':
         labels=['infra'],
     )
 
+    k8s_resource(
+        'rustfs-provision',
+        resource_deps=['rustfs'],
+        labels=['init'],
+    )
     k8s_resource(
         'postgres-provision',
         resource_deps=['postgres'],
@@ -372,6 +404,63 @@ k8s_resource(
     links=['https://admin.plateau.localhost/docs/'],
     labels=['backend'],
 )
+
+k8s_resource(
+    'plateau-controller-manager',
+    objects=[
+        'applications.devops.plateau.dev:customresourcedefinition',
+        'plateau-controller-manager:serviceaccount',
+        'plateau-controller-manager:clusterrole',
+        'plateau-controller-manager:clusterrolebinding',
+        'plateau-controller-leader-election:role',
+        'plateau-controller-leader-election:rolebinding',
+    ],
+    resource_deps=['controller-compile'],
+    labels=['backend'],
+)
+
+forgejo_deps = ['identity-service', 'envoy-gateway-routes'] + (['postgres-provision'] if overlay == 'local' else [])
+k8s_resource(
+    'forgejo',
+    objects=[
+        'forgejo-data:persistentvolumeclaim',
+        'forgejo-inline-config:secret',
+        'forgejo:secret',
+        'forgejo-init:secret',
+    ] + (['forgejo-admin-secret:secret', 'forgejo-oauth-secret:secret', 'forgejo-db-secret:secret'] if overlay == 'local' else []),
+    resource_deps=forgejo_deps,
+    links=['https://git.plateau.localhost'],
+    labels=['devops'],
+)
+k8s_resource(
+    'zot',
+    objects=['zot:serviceaccount', 'zot-config:configmap'] + (['zot-htpasswd:secret'] if overlay == 'local' else []),
+    links=['https://registry.plateau.localhost'],
+    labels=['devops'],
+)
+k8s_resource(
+    new_name='tekton-tasks',
+    objects=['buildkit-oci:task'],
+    labels=['devops'],
+)
+k8s_resource(
+    new_name='argocd',
+    objects=[
+        'argocd:argocd',
+        'demo:appproject',
+        'allow-plateau-gateway-to-argocd:referencegrant',
+    ] + (['argocd-oidc-secret:secret', 'argocd-local-gitconfig:configmap'] if overlay == 'local' else []),
+    resource_deps=['identity-service', 'envoy-gateway-routes'],
+    links=['https://argocd.plateau.localhost'],
+    labels=['devops'],
+)
+if overlay == 'local':
+    local_resource(
+        'tekton-dashboard',
+        serve_cmd='kubectl -n tekton-pipelines port-forward --address 127.0.0.1 svc/tekton-dashboard 19097:9097',
+        links=['http://localhost:19097'],
+        labels=['devops'],
+    )
 
 if enable_blog:
     blog_deps = ['blog-compile', 'openfga-setup', 'identity-service'] + (['postgres-provision', 'redis', 'meilisearch', 'rustfs', 'nats'] if overlay == 'local' else [])

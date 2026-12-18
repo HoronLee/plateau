@@ -1,0 +1,148 @@
+apiVersion: tekton.dev/v1
+kind: Task
+metadata:
+  name: buildkit-oci
+  namespace: plateau
+  labels:
+    app.kubernetes.io/name: buildkit-oci
+    app.kubernetes.io/part-of: plateau
+spec:
+  description: >-
+    Plateau 内置受信 Daemonless BuildKit 多阶段 OCI 镜像构建任务，默认按
+    <registry>/<project>/buildcache/<application>:main 自动启用 Zot Registry Cache。
+  params:
+    - name: REGISTRY
+      type: string
+      default: registry.plateau.localhost
+    - name: PROJECT
+      type: string
+    - name: APPLICATION
+      type: string
+    - name: IMAGE_TAG
+      type: string
+      default: latest
+    - name: CONTEXT
+      type: string
+      default: "."
+    - name: DOCKERFILE
+      type: string
+      default: Dockerfile
+    - name: BUILDKITD_EXTRA_FLAGS
+      type: string
+      default: "--oci-worker-no-process-sandbox"
+  workspaces:
+    - name: source
+      description: 源码工作区
+    - name: dockerconfig
+      optional: true
+      description: 包含 .dockerconfigjson 或 config.json 的 OCI 仓库认证凭据
+    - name: ssl-ca-directory
+      optional: true
+      description: 可选私有根 CA 目录（包含 ca.crt）
+  results:
+    - name: IMAGE_URL
+      description: 推送成功的镜像引用
+    - name: IMAGE_DIGEST
+      description: 推送成功的不可变镜像摘要（sha256:...）
+    - name: CACHE_REF
+      description: 自动派生的 Zot 构建缓存引用
+  steps:
+    - name: build-and-push
+      image: moby/buildkit:v0.35.2-rootless
+      workingDir: $(workspaces.source.path)
+      env:
+        - name: PARAM_REGISTRY
+          value: $(params.REGISTRY)
+        - name: PARAM_PROJECT
+          value: $(params.PROJECT)
+        - name: PARAM_APPLICATION
+          value: $(params.APPLICATION)
+        - name: PARAM_IMAGE_TAG
+          value: $(params.IMAGE_TAG)
+        - name: PARAM_CONTEXT
+          value: $(params.CONTEXT)
+        - name: PARAM_DOCKERFILE
+          value: $(params.DOCKERFILE)
+        - name: PARAM_BUILDKITD_EXTRA_FLAGS
+          value: $(params.BUILDKITD_EXTRA_FLAGS)
+        - name: WORKSPACE_DOCKERCONFIG_BOUND
+          value: $(workspaces.dockerconfig.bound)
+        - name: WORKSPACE_DOCKERCONFIG_PATH
+          value: $(workspaces.dockerconfig.path)
+        - name: WORKSPACE_SSL_CA_BOUND
+          value: $(workspaces.ssl-ca-directory.bound)
+        - name: WORKSPACE_SSL_CA_PATH
+          value: $(workspaces.ssl-ca-directory.path)
+      securityContext:
+        runAsUser: 1000
+        runAsGroup: 1000
+        seccompProfile:
+          type: Unconfined
+      volumeMounts:
+        - name: buildkitd
+          mountPath: /home/user/.local/share/buildkit
+      script: |
+        #!/bin/sh
+        set -eu
+
+        echo "[plateau-buildkit] step_start=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+
+        if [ "${WORKSPACE_DOCKERCONFIG_BOUND}" = "true" ]; then
+          mkdir -p /tmp/docker-config
+          if [ -f "${WORKSPACE_DOCKERCONFIG_PATH}/.dockerconfigjson" ]; then
+            cp "${WORKSPACE_DOCKERCONFIG_PATH}/.dockerconfigjson" /tmp/docker-config/config.json
+          elif [ -f "${WORKSPACE_DOCKERCONFIG_PATH}/config.json" ]; then
+            cp "${WORKSPACE_DOCKERCONFIG_PATH}/config.json" /tmp/docker-config/config.json
+          fi
+          chmod 0600 /tmp/docker-config/config.json
+          export DOCKER_CONFIG=/tmp/docker-config
+        fi
+
+        BUILDKITD_FLAGS="${PARAM_BUILDKITD_EXTRA_FLAGS}"
+        if [ "${WORKSPACE_SSL_CA_BOUND}" = "true" ] && [ -f "${WORKSPACE_SSL_CA_PATH}/ca.crt" ]; then
+          cat >/tmp/buildkitd.toml <<EOF
+        [registry."${PARAM_REGISTRY}"]
+          ca = ["${WORKSPACE_SSL_CA_PATH}/ca.crt"]
+        EOF
+          BUILDKITD_FLAGS="${BUILDKITD_FLAGS} --config=/tmp/buildkitd.toml"
+        fi
+        export BUILDKITD_FLAGS
+
+        IMAGE_REF="${PARAM_REGISTRY}/${PARAM_PROJECT}/${PARAM_APPLICATION}:${PARAM_IMAGE_TAG}"
+        CACHE_REF="${PARAM_REGISTRY}/${PARAM_PROJECT}/buildcache/${PARAM_APPLICATION}:main"
+        CONTEXT_DIR="${PARAM_CONTEXT}"
+        case "${PARAM_DOCKERFILE}" in
+          /*) DOCKERFILE_FULL="${PARAM_DOCKERFILE}" ;;
+          *) DOCKERFILE_FULL="${CONTEXT_DIR}/${PARAM_DOCKERFILE}" ;;
+        esac
+        DOCKERFILE_DIR="$(dirname "${DOCKERFILE_FULL}")"
+        DOCKERFILE_BASE="$(basename "${DOCKERFILE_FULL}")"
+
+        echo "[plateau-buildkit] image_ref=${IMAGE_REF}"
+        echo "[plateau-buildkit] cache_ref=${CACHE_REF}"
+
+        buildctl-daemonless.sh build \
+          --progress=plain \
+          --frontend=dockerfile.v0 \
+          --local "context=${CONTEXT_DIR}" \
+          --local "dockerfile=${DOCKERFILE_DIR}" \
+          --opt "filename=${DOCKERFILE_BASE}" \
+          --import-cache "type=registry,ref=${CACHE_REF}" \
+          --export-cache "type=registry,ref=${CACHE_REF},mode=max,ignore-error=true" \
+          --metadata-file /tmp/buildkit-metadata.json \
+          --output "type=image,name=${IMAGE_REF},push=true"
+
+        DIGEST="$(sed -n 's/.*"containerimage\.digest":[[:space:]]*"\([^"]*\)".*/\1/p' /tmp/buildkit-metadata.json | head -n 1)"
+        if [ -z "${DIGEST}" ]; then
+          echo "failed to extract containerimage.digest from /tmp/buildkit-metadata.json" >&2
+          cat /tmp/buildkit-metadata.json >&2
+          exit 1
+        fi
+
+        printf '%s' "${IMAGE_REF}" > "$(results.IMAGE_URL.path)"
+        printf '%s' "${DIGEST}" > "$(results.IMAGE_DIGEST.path)"
+        printf '%s' "${CACHE_REF}" > "$(results.CACHE_REF.path)"
+        echo "[plateau-buildkit] pushed digest=${DIGEST} step_end=$(date -u +%Y-%m-%dT%H:%M:%SZ)"
+  volumes:
+    - name: buildkitd
+      emptyDir: {}

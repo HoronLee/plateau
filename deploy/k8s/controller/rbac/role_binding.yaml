@@ -1,0 +1,48 @@
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: plateau-controller-manager
+  labels:
+    app.kubernetes.io/name: plateau-controller-manager
+    app.kubernetes.io/part-of: plateau
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: plateau-controller-manager
+subjects:
+  - kind: ServiceAccount
+    name: plateau-controller-manager
+    namespace: plateau
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: plateau-controller-leader-election
+  namespace: plateau
+  labels:
+    app.kubernetes.io/name: plateau-controller-manager
+    app.kubernetes.io/part-of: plateau
+rules:
+  - apiGroups: ["coordination.k8s.io"]
+    resources: ["leases"]
+    verbs: ["get", "list", "watch", "create", "update", "patch", "delete"]
+  - apiGroups: [""]
+    resources: ["events"]
+    verbs: ["create", "patch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: plateau-controller-leader-election
+  namespace: plateau
+  labels:
+    app.kubernetes.io/name: plateau-controller-manager
+    app.kubernetes.io/part-of: plateau
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: plateau-controller-leader-election
+subjects:
+  - kind: ServiceAccount
+    name: plateau-controller-manager
+    namespace: plateau

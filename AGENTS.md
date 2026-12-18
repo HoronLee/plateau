@@ -6,7 +6,7 @@
 
 - 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager、Console、CloudRun，新增平台核心服务从 `20060` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
 - 此约定用于本地监听和容器服务端口规划；共享中间件端口和生产公开网关端口不受影响。同一应用的宿主机单跑与本地端口转发不可同时占用相同端口。
-- 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://console.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost`、`https://s3.plateau.localhost` 及租户容器数据面泛域名 `https://*.run.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
+- 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://console.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost`、`https://s3.plateau.localhost`、`https://git.plateau.localhost`、`https://registry.plateau.localhost`、`https://argocd.plateau.localhost` 及租户容器数据面泛域名 `https://*.run.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
 
 | 应用 | 端口段 | HTTP | gRPC | Web |
 | --- | --- | --- | --- | --- |
@@ -26,19 +26,20 @@
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
   - `gen/package.json` 管理共享 TS 包依赖与 exports
 - `app/` 平台微服务，均在 `app/{ServiceName}/` 下（服务结构见 [app/AGENTS.md](app/AGENTS.md)；各服务私有运行时配置 Proto 位于自身 `app/{ServiceName}/service/internal/conf/`）
+- `controller/` 平台自研 Kubernetes 控制器（共用仓库唯一根 `go.mod`，保留 Kubebuilder `PROJECT`、`api/devops/v1alpha1`、`internal/controller` 与 `cmd/main.go`，CRD 与 RBAC 清单直接生成至 `deploy/k8s/controller/`）
 - `cmd/` 平台级命令工具
   - `protoc-gen-plateau-mcp/` 实验期 MCP 代码生成插件（直接复用 `github.com/Servora-Kit/servora/codegen/{optionmerge,ruleplan,plugintest}`）；与 `protoc-gen-servora-{authn,authz,audit,crud}` 等其余 protoc 插件统一在根 `go.mod` `tool` 声明，由 buf 模板经 `go tool` 调用
 - `security/` 云平台安全运行时生态：`actor.go`、`identity.go`、`client_meta.go`、`password/`、`safehttp/`、`authn/<implementation>`、`authz/openfga`、`audit/`（含 `audit/nats/`）、`oidc/`、`cap/`；零业务身份耦合的底层令牌、会话、回环识别、目标解析与安全错误统一消费 `github.com/Servora-Kit/servora/security/*`
 - `infra/` 云平台与孵化期基础设施：`k8s/`（基础客户端、Labeled Cluster Secret 多集群热加载连接池与 `pcp-*` 定长租户项目工作负载 Namespace 按需幂等初始化）、`location/`（后端中立的零 `Any` `plateau.location.v1` 共享只读地域处理器）、`logging/`（业务无关的只读 ClickHouse `otel_logs` 进程内日志查询器）、`asynq/`（实验期命名空间任务入队客户端与双模编解码）、`lro/`（含 `lro/ent/` 17 列 `OperationMixin`、零 `Any` 强类型 LRO 状态机与 SSE 处理器）；通用数据库（`entgo`、`gorm`）、缓存、消息队列（`nats`）、对象存储、搜索引擎、OpenFGA 与 ClickHouse 适配统一按需引入 `github.com/Servora-Kit/servora/infra/*` 独立子模块
 - `transport/` 平台传输扩展：`client/grpc/` 服务间 OIDC `client_credentials` 出站 gRPC 拨号器与客户端构造辅助（委托 `servora/transport/client/grpc.DialClient`），`server/asynq/` 实验期 Asynq 任务消费与周期调度服务端，`server/mcp/` 实验期无状态 Streamable HTTP MCP 服务端适配（详见 [`docs/mcp.md`](docs/mcp.md)）；跨服务下游错误映射、泛型路由规则合并及 `server/nats` 统一消费 `github.com/Servora-Kit/servora/transport/*`
 - `web/packages/plateau-utils/` 平台前端工具包 `@horonlee/plateau-utils`（导出 `.` / `./lro`、`./error-reasons/*`，承载孵化期 LRO 等云平台前端共享能力；通用 HTTP/SSE/WebSocket 客户端与 AIP CRUD 统一消费 `@servora/proto-utils`，见 [plateau-utils 规范](.trellis/spec/web/plateau-utils/index.md)）
-- `just/` 平台共享 Just settings、registry、`k8s` 与 service/web 实现
+- `just/` 平台共享 Just settings、registry、`k8s`、`controller` 与 service/web 实现
 - `manifests/` 平台授权模型与通用脚本（`openfga/`、`scripts/{openfga,ci}/`；K8s 中间件初始化脚本与本地内部 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`，工作负载集群节点 OTel 采集编排归口于 `deploy/k8s/otel/`）
-- `deploy/` 容器化构建与 Kubernetes 部署编排（`docker/` 框架级多阶段 Dockerfile、`k8s/` 原生 Kustomize 分层含 `vendor/`、`infra/`、`otel/`、`apps/`、`gateway/`、`knative/` 与 `overlays/{local,prod}/`）
+- `deploy/` 容器化构建与 Kubernetes 部署编排（`docker/` 框架级多阶段 Dockerfile，`k8s/` 原生 Kustomize 分层含 `vendor/`、`operators/`、`infra/`、`otel/`、`apps/`、`controller/`、`devops/`、`gateway/` 与 `overlays/{local,prod}/`）
 - `docs/adr/` 架构决策记录
 - `justfile` 项目级 Just 命令入口
 - `Tiltfile` 本地与远程开发集群全栈编排入口（宿主机增量交叉编译 + 容器内秒级热更新，默认跳过暂停维护的 `blog` 与 `meilisearch`，可通过 `just dev -- --blog` 或未跟踪的 `tilt_config.json` `enable_blog: true` 按需开启）
-- `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、just、fga、kubectl、tilt、prek、node、pnpm）；Go 版本以 `go.mod` 为准
+- `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、helm、just、fga、kubectl、kubebuilder、controller-gen、setup-envtest、tilt、prek、node、pnpm）；Go 版本以 `go.mod` 为准
 - `prek.toml` 根 Git 钩子配置（`pre-commit` / `pre-push` / `commit-msg`）；`app/admin/web/prek.toml` 为 Vben 子项目钩子配置
 - `pnpm-workspace.yaml` 统一纳管 `api/gen`、平台原生 Web 与 `web/packages/*`；`app/admin/web` 保留 Vben 独立 workspace 和 lockfile，并通过 `link:` 引用 `@plateau/api`、`@horonlee/plateau-utils`
 - `pnpm-lock.yaml` Platform workspace 共享依赖锁文件
@@ -48,7 +49,7 @@
 - `buf.typescript.gen.yaml` 项目级统一 TypeScript 生成配置（仅针对公开 `proto` 模块，输出 `@plateau/api` 的 `api/gen/ts` 及 `@horonlee/plateau-utils` 的 `web/packages/plateau-utils/src/gen`）
 - `buf.openapi.gen.yaml` 仓库根级唯一 OpenAPI 生成模板（输出至各服务 `internal/assets/openapi.yaml`，由 `just/service.just` 按各服务显式声明的 `OPENAPI_PROTO_PATHS` 过滤调用；未声明时跳过，如纯内部服务 `audit`）
 - `buf.es.gen.yaml` 已停用并全部注释，仅保留作 Protobuf-ES 配置参考
-- `go.mod`、`go.sum` 统一管理平台根代码、`api/gen/go` 与各服务 Go 后端的依赖
+- `go.mod`、`go.sum` 统一管理平台根代码、`api/gen/go`、`controller` 与各服务 Go 后端的依赖
 - 生产构建统一执行 `CGO_ENABLED=0` 门禁（三处一致：`just/service.just` `_build` 默认值、`prek.toml` `pre-push` `go-build-nocgo`、`.github/workflows/ci.yml` `go` 任务）；`just test` 保持默认 CGO 环境以支持 `-race` 与测试专用 `mattn/go-sqlite3`
 - 跨仓源码联调（如与 Servora）可在本地共同父目录自建 `go.work` / `pnpm-workspace.yaml`，不提交到仓库；父级 pnpm workspace 需排除 `plateau/app/admin/web`。仓库门禁以 `GOWORK=off` 的独立检查为准，联调通过不等同于门禁通过
 - `.mcp.json` 项目级 MCP 服务声明
@@ -57,15 +58,18 @@
 
 ```bash
 just init              # mise install + prek install + 前后端依赖安装
-just k8s::bootstrap    # 从 deploy/k8s/vendor/ 本地离线幂等安装 cert-manager、Envoy Gateway 与 Knative Serving + net-gateway-api
-just k8s::vendor       # 拉取上游控制器清单更新 deploy/k8s/vendor/
-just k8s::validate     # 渲染校验 deploy/k8s/overlays/{local,prod} Kustomize 清单
+just k8s::bootstrap    # 从 deploy/k8s/vendor/ 与 operators/ 离线幂等安装 cert-manager、Envoy Gateway 及 Knative / Tekton / Argo CD 三套 Operator 控制面
+just k8s::vendor       # 拉取上游控制器与官方 Helm Chart 清单更新 deploy/k8s/vendor/
+just k8s::validate     # 渲染校验 deploy/k8s/{operators/,}overlays/{local,prod} Kustomize 清单
 just k8s::trust-ca     # 将集群签发的本地开发根 CA 导入系统信任库
 just k8s::apply        # 应用指定 Kustomize overlay（默认 local，生产传 prod）
 just k8s::delete       # 卸载指定 Kustomize overlay
 just dev               # tilt up 启动全栈开发环境（默认跳过 blog 与 meilisearch；传 -- --blog 按需开启）
-just dev-down          # tilt down 停止全部运行态负载（保留 PVC 数据与本地根 CA；开了 blog 时传 -- --blog）
+just dev-down          # tilt down 停止全部运行态负载（保留持久层 Operator、PVC 数据与本地根 CA；开了 blog 时传 -- --blog）
 just dev-reset         # tilt down -- --purge-data 停止全部负载并清空持久化 PVC 数据（保留本地根 CA）
+just controller::generate
+just controller::manifests
+just controller::test  # 通过 setup-envtest 运行控制器 envtest 测试套件
 just gen
 just conf              # 生成各服务 internal/conf 私有配置代码
 just gen-check         # GOWORK=off 下校验生成产物无漂移

@@ -78,8 +78,9 @@ service ServiceService {
 
 ### 5. Kubernetes-Native 全栈开发与交付体系
 
-- **本地与生产同构的 Kustomize 分层**：[`deploy/k8s/`](./deploy/k8s) 离线纳管 `cert-manager`、`Envoy Gateway` 与 `Knative Serving + net-gateway-api` 控制器清单（`vendor/`），分层组织本地开发中间件（`infra/`）、工作负载节点 OTel 采集（`otel/`）、微服务与前端（`apps/`）、网关与数据面通配证书策略（`gateway/`、`knative/`）及 `local` / `prod` 环境覆盖（`overlays/`）。
-- **秒级增量热更新与静态门禁**：[`Tiltfile`](./Tiltfile) 通过宿主机增量交叉编译加容器内二进制同步，使 Go 代码修改在约 1.5 秒内于集群生效；通过 `prek` Git 钩子与 CI 强制执行 `CGO_ENABLED=0` 静态构建、生成产物零漂移（`just gen-check`）与前后端静态检查。
+- **本地与生产同构的 Kustomize 分层**：[`deploy/k8s/`](./deploy/k8s) 离线固化 `cert-manager`、`Envoy Gateway`、Knative / Tekton（含 Pipelines-as-Code）/ Argo CD 三套 Operator 以及 Forgejo、Zot 官方 Chart 清单（`vendor/`），分层组织持久控制面（`operators/`）、本地开发中间件（`infra/`）、工作负载节点 OTel 采集（`otel/`）、微服务与前端（`apps/`）、自研控制器（`controller/`）、DevOps 基础组件（`devops/`）、网关与通配证书策略（`gateway/`）及 `local` / `prod` 环境覆盖（`overlays/`）。
+- **以 `Application` 为中心的 DevOps 交付底座**：[`controller/`](./controller) 在单一根 `go.mod` 下通过 Kubebuilder 维护 `devops.plateau.dev/v1alpha1` `Application` CRD，串联 Forgejo 代码托管、Tekton Pipelines-as-Code + Rootless Daemonless BuildKit 构建、Zot OCI 镜像与构建缓存仓库、Tekton Results（PostgreSQL + RustFS S3）历史日志归档与 `TektonPruner` 清理，以及 Argo CD → Knative Serving / Deployment 的 GitOps 持续交付；Forgejo、Zot 与 Argo CD 均通过声明式配置统一接入 Plateau Identity OIDC（PKCE S256）单点登录。
+- **秒级增量热更新与静态门禁**：[`Tiltfile`](./Tiltfile) 通过宿主机增量交叉编译加容器内二进制同步，使 Go 微服务与控制器修改在约 1.5 秒内于集群生效；通过 `prek` Git 钩子与 CI 强制执行 `CGO_ENABLED=0` 静态构建、生成产物零漂移（`just gen-check`）与前后端静态检查。
 
 ## 系统架构与服务端口
 
@@ -97,16 +98,26 @@ flowchart TB
     adminWeb["Platform Admin Web (Vue Vben · :20022)"]
   end
 
-  subgraph Services["控制面与云产品微服务 (Servora K8s Discovery)"]
+  subgraph Services["控制面微服务与自研控制器 (Servora K8s Discovery · 单根 go.mod)"]
     identity["identity.service (:20000 / :20001)"]
     rm["resourcemanager.service (:20030 / :20031)"]
     cloudrun["cloudrun.service (:20050 / :20051)"]
     admin["admin.service (:20020 · Stateless)"]
     audit["audit.service (:20010 / :20011)"]
+    ctrl["plateau-controller-manager (Application CRD)"]
+  end
+
+  subgraph DevOps["DevOps 研发与持续交付平面 (Identity OIDC SSO)"]
+    forgejo["Forgejo 代码托管 (git.plateau.localhost)"]
+    pac["Tekton PaC + Pipelines + Pruner"]
+    buildkit["Rootless BuildKit (内置 buildkit-oci Task)"]
+    results["Tekton Results (构建历史与日志 API)"]
+    zot["Zot OCI 制品与构建缓存仓 (registry.plateau.localhost)"]
+    argocd["Argo CD GitOps (argocd.plateau.localhost)"]
   end
 
   subgraph Workloads["租户受管工作负载平面 (多地域 K8s · pcp-* Namespace)"]
-    knative["Knative Serving 容器实例 (自动扩缩容 / 缩容至 0)"]
+    knative["Knative Serving / Deployment 实例 (自动扩缩容 / 缩容至 0)"]
     otel["OTel Collector DaemonSet (deploy/k8s/otel · k8sattributes)"]
   end
 
@@ -116,6 +127,7 @@ flowchart TB
     fga["OpenFGA (ReBAC)"]
     nats["NATS JetStream (CloudEvents)"]
     ch[("ClickHouse")]
+    s3[("RustFS S3 (对象存储 / CI 日志归档)")]
   end
 
   envoy -->|"id.plateau.localhost"| identity
@@ -125,9 +137,24 @@ flowchart TB
   envoy -->|"console.plateau.localhost 同源 /v1/cloudrun + SSE"| cloudrun
   envoy -->|"api.plateau.localhost 统一云控制面 JWT"| rm
   envoy -->|"api.plateau.localhost 统一云控制面 JWT"| cloudrun
+  envoy -->|"git.plateau.localhost"| forgejo
+  envoy -->|"registry.plateau.localhost"| zot
+  envoy -->|"argocd.plateau.localhost"| argocd
   envoy -->|"*.run.plateau.localhost 租户容器流量"| knative
   envoy -->|"admin.plateau.localhost OIDC / 独立 /mcp"| admin
   envoy -->|"admin.plateau.localhost 页面"| adminWeb
+
+  forgejo -->|"OIDC"| identity
+  zot -->|"OIDC PKCE"| identity
+  argocd -->|"OIDC PKCE"| identity
+  forgejo -->|"Webhook · .tekton/"| pac
+  pac --> buildkit
+  buildkit -->|"OCI Digest + buildcache"| zot
+  pac -.->|"Run 记录与 Step 日志"| results
+  results --> pg
+  results --> s3
+  argocd -->|"AppProject 同步不可变 Digest"| knative
+  knative -->|"拉取业务镜像"| zot
 
   admin -->|"gRPC · Service JWT"| identity
   admin -->|"gRPC · Service JWT"| audit
@@ -179,7 +206,7 @@ flowchart TB
 
 - **Go 1.27.3+**（以 [`go.mod`](./go.mod) 为准）
 - **Docker 与本地 Kubernetes 集群**（推荐 macOS **OrbStack** Kubernetes，或关闭内置 Traefik 的本地 **k3s** `--disable=traefik`）
-- **[mise](https://mise.jdx.dev/)**（建议启用 [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise)；自动安装 [`mise.toml`](./mise.toml) 锁定的 `just`、`kubectl`、`kubebuilder`、`controller-gen`、`tilt`、`buf`、`fga`、`node`、`pnpm`、`golangci-lint`、`prek` 等工具）
+- **[mise](https://mise.jdx.dev/)**（建议启用 [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise)；自动安装 [`mise.toml`](./mise.toml) 锁定的 `just`、`kubectl`、`helm`、`kubebuilder`、`controller-gen`、`setup-envtest`、`tilt`、`buf`、`fga`、`node`、`pnpm`、`golangci-lint`、`prek` 等工具）
 
 ### 1. 初始化工具链与依赖
 
@@ -194,7 +221,7 @@ just init
 ### 2. 安装集群控制器并启动全栈开发环境
 
 ```bash
-# 1. 新集群首次执行：从本地 deploy/k8s/vendor/ 离线幂等安装 cert-manager、Envoy Gateway 与 Knative Serving + net-gateway-api
+# 1. 新集群首次执行：从本地 deploy/k8s/vendor/ 与 operators/ 离线幂等安装 cert-manager、Envoy Gateway 及 Knative / Tekton / Argo CD 持久控制面
 just k8s::bootstrap
 
 # 2. 启动 Tilt 全栈开发环境（默认跳过暂停维护的 blog 与 meilisearch，传 -- --blog 可按需开启）
@@ -218,14 +245,18 @@ just k8s::trust-ca
 | **Plateau Account Center** | `https://id.plateau.localhost` | 统一登录、个人账号安全设置与 OIDC Provider 入口 |
 | **Plateau Cloud Console** | `https://console.plateau.localhost` | 租户云平台工作台（网关托管 OIDC 登录，同源转发 `/v1/resourcemanager`、`/v1/cloudrun` 与 `/userinfo`） |
 | **PCP Cloud API** | `https://api.plateau.localhost` | 统一公开云控制面 API（网关边缘 JWT 验签，支持自然人令牌与项目 `ServiceAccount` 凭据调用） |
-| **Cloud Run 租户数据面** | `https://*.run.plateau.localhost` | 租户部署的 Cloud Run 服务公网 HTTPS 访问入口与 `tag---*` 灰度预览域名 |
+| **Cloud Run / GitOps 租户数据面** | `https://*.run.plateau.localhost` | 租户部署的 Knative 服务 HTTPS 访问入口与 `tag---*` 灰度预览域名 |
+| **Forgejo 代码托管** | `https://git.plateau.localhost` | 默认内建 Git 仓库（接入 Plateau Identity OIDC 自动建号与登录，CI 状态点直跳本地 Tekton Dashboard） |
+| **Zot OCI 镜像仓库** | `https://registry.plateau.localhost` | 业务 OCI 制品与 BuildKit 构建缓存仓库（接入 Plateau Identity OIDC PKCE 登录与登出） |
+| **Argo CD** | `https://argocd.plateau.localhost` | Kubernetes GitOps 持续交付控制台（接入 Plateau Identity OIDC PKCE 登录） |
 | **Platform Admin** | `https://admin.plateau.localhost` | 平台运维管理后台（网关托管 OIDC 登录，`/mcp` 独立路由） |
 | **Plateau Blog** | `https://blog.plateau.localhost` | 外围示范站点博客前台与创作工作台（Kustomize 部署默认包含；`just dev` 需传 `-- --blog` 开启） |
 | **OpenAPI 文档** | `https://id.plateau.localhost/docs/` · `https://admin.plateau.localhost/docs/` · `https://api.plateau.localhost/docs/resourcemanager/` · `https://api.plateau.localhost/docs/cloudrun/` | 各服务在线 Scalar 接口文档 |
 | **Tilt Web UI** | `http://localhost:10350` | 全栈构建进度、服务拓扑与实时日志面板 |
+| **Tekton Dashboard** | `http://localhost:19097` | 本地开发排障专用只读 CI 流水线面板（仅 Tilt 本地端口转发，不暴露公开网关路由） |
 | **Mailpit** | `http://localhost:8025` | 本地开发邮件捕获箱（查收注册验证与找回密码邮件） |
 | **OpenObserve** | `http://localhost:5080` | 本地平台内部运维 Traces / Logs / Metrics 面板（默认 `root@plateau.local` / `Plateau@2026`） |
-| **RustFS Console** | `http://localhost:9001` | 内部共享 S3 兼容对象存储管理台（公开网关域名 `https://s3.plateau.localhost`） |
+| **RustFS Console** | `http://localhost:9001` | 内部共享 S3 兼容对象存储与 Tekton Results 构建日志归档管理台（网关域名 `https://s3.plateau.localhost`） |
 | **OpenFGA Playground** | `https://play.fga.dev/sandbox/?fga_api_host=127.0.0.1:18080&fga_api_scheme=http` | 关系授权模型可视化调试（Tilt 自动转发 `:18080`） |
 
 ---
@@ -251,6 +282,7 @@ plateau/
 ├── infra/                      # 云平台与孵化期基础设施（多集群 k8s、location 地域处理器、logging 只读日志查询、asynq 队列、lro 长耗时操作）
 ├── transport/                  # 传输层扩展（服务间 OIDC gRPC 拨号器、Asynq 消费/Cron 服务端、Streamable HTTP MCP）
 ├── web/packages/plateau-utils/ # 平台前端工具包（@horonlee/plateau-utils：./lro 与 LRO 错误原因）
+├── controller/                 # 平台自研 Kubernetes 控制器（devops.plateau.dev/v1alpha1 Application CRD 与 Manager，共用根 go.mod）
 ├── app/                        # 平台核心微服务、云控制台与示范业务应用
 │   ├── identity/               # 统一身份与账号中心（Go service + Next.js web）
 │   ├── audit/                  # 全平台问责审计服务（Go service）
@@ -260,8 +292,8 @@ plateau/
 │   ├── cloudrun/               # 无服务器容器云产品控制面（Go service · Knative Serving 多集群编排）
 │   └── blog/                   # 外围示范博客应用（Go service + Nuxt web，暂停维护）
 ├── manifests/                  # OpenFGA 授权模型、元组与通用校验脚本
-├── deploy/                     # 框架级多阶段 Dockerfile（docker/）与 Kustomize 清单（k8s/{vendor,infra,otel,apps,gateway,knative,overlays}）
-├── just/                       # 共享 Just 构建、K8s 与服务/前端任务编排
+├── deploy/                     # 框架级多阶段 Dockerfile（docker/）与 Kustomize 清单（k8s/{vendor,operators,infra,otel,apps,controller,devops,gateway,overlays}）
+├── just/                       # 共享 Just 构建、K8s、控制器与服务/前端任务编排
 ├── Tiltfile                    # Kubernetes 全栈开发编排与 Go 秒级热更新入口
 └── docs/                       # 平台专项架构与开发文档
 ```
@@ -275,10 +307,10 @@ plateau/
 | 命令 | 说明 |
 | --- | --- |
 | `just init` | 安装 mise 工具链、Git 钩子与全部工作区前后端依赖 |
-| `just controller::version` / `just controller::scaffold` | 查看工具版本 / 在独立缓存目录生成 Application 脚手架，最后一行输出路径 |
-| `just controller::generate` / `just controller::manifests` | 根据 `controller/` 中的 Go 类型生成 DeepCopy / CRD 和 RBAC。可将 `PLATEAU_CONTROLLER_DIR` 设为脚手架目录绝对路径进行演练 |
-| `just k8s::bootstrap` / `just k8s::vendor` | 离线安装 `cert-manager`、`Envoy Gateway` 与 `Knative Serving + net-gateway-api` / 拉取更新上游控制器清单 |
-| `just k8s::trust-ca` / `just k8s::validate` | 导入本地集群开发根 CA / 渲染校验 `local` 与 `prod` Kustomize 清单 |
+| `just controller::version` / `just controller::create-api` | 查看控制器工具版本 / 在 `controller/` 原地通过 Kubebuilder 新增 API 类型与 `envtest` 测试并同步外部清单 |
+| `just controller::generate` / `just controller::manifests` / `just controller::test` | 根据 `controller/` 中的 Go 类型生成 DeepCopy / 生成 `deploy/k8s/controller/` CRD 与 RBAC / 通过 `setup-envtest` 运行控制器测试 |
+| `just k8s::bootstrap` / `just k8s::vendor` | 离线幂等安装 `cert-manager`、`Envoy Gateway` 及 Knative / Tekton / Argo CD 三套持久控制面 / 拉取更新上游控制器与官方 Chart 清单 |
+| `just k8s::trust-ca` / `just k8s::validate` | 导入本地集群开发根 CA / 渲染校验 `operators/overlays/{local,prod}` 与 `overlays/{local,prod}` Kustomize 清单 |
 | `just dev` / `just dev-down` / `just dev-reset` | 启动交互式 Tilt 全栈开发环境（默认跳过 `blog` 与 `meilisearch`，支持 `just dev -- --blog`）/ 停止负载并保留持久化数据与根 CA / 停止负载并清空持久化 PVC 数据（保留根 CA） |
 | `just web::<name>::dev` | 单独启动指定前端本地热重载（`identity` / `admin` / `console` / `blog`） |
 | `just gen` / `just conf` / `just gen-check` | 生成公开 Proto / 服务私有配置 / Ent / Wire / OpenAPI 产物并校验零漂移 |
@@ -298,7 +330,7 @@ plateau/
 ## 鸣谢
 
 - 感谢 [Servora](https://github.com/Servora-Kit/servora) 与 [go-kratos](https://github.com/go-kratos/kratos) 提供核心微服务框架与传输能力支撑。
-- 感谢 [Envoy Gateway](https://gateway.envoyproxy.io/)、[Knative](https://knative.dev/)、[cert-manager](https://cert-manager.io/)、[OpenFGA](https://openfga.dev/)、[Asynq](https://github.com/hibiken/asynq)、[Model Context Protocol Go SDK](https://github.com/modelcontextprotocol/go-sdk)、[TanStack](https://tanstack.com/)、[shadcn/ui](https://ui.shadcn.com/)、[wterm](https://wterm.dev/)、[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Next.js](https://nextjs.org/)、[ClickHouse](https://clickhouse.com/) 与开源社区的支持。
+- 感谢 [Envoy Gateway](https://gateway.envoyproxy.io/)、[Knative](https://knative.dev/)、[Tekton](https://tekton.dev/)、[BuildKit](https://github.com/moby/buildkit)、[Argo CD](https://argo-cd.readthedocs.io/)、[Forgejo](https://forgejo.org/)、[Zot](https://zotregistry.dev/)、[Kubebuilder](https://book.kubebuilder.io/)、[cert-manager](https://cert-manager.io/)、[OpenFGA](https://openfga.dev/)、[Asynq](https://github.com/hibiken/asynq)、[Model Context Protocol Go SDK](https://github.com/modelcontextprotocol/go-sdk)、[TanStack](https://tanstack.com/)、[shadcn/ui](https://ui.shadcn.com/)、[wterm](https://wterm.dev/)、[Vue Vben Admin](https://github.com/vbenjs/vue-vben-admin)、[Next.js](https://nextjs.org/)、[ClickHouse](https://clickhouse.com/) 与开源社区的支持。
 
 ## 许可证
 
