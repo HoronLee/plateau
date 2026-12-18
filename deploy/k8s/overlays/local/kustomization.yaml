@@ -38,6 +38,8 @@ patches:
         template:
           spec:
             initContainers:
+              - name: init-directories
+              - name: init-app-ini
               - name: configure-gitea
                 env:
                   - name: SSL_CERT_DIR
