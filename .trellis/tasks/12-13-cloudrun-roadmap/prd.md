@@ -1,6 +1,6 @@
 # Plateau Cloud Run（PCR）产品路线图
 
-[PCP 总路线图](../12-04-cloud-platform-roadmap/prd.md) · [PCR 技术设计](design.md) · [Knative 与 Cloud Run 调研](research/knative-cloudrun.md)
+[PCP 总路线图](../RoadMap/prd.md) · [PCR 技术设计](design.md) · [Knative 与 Cloud Run 调研](research/knative-cloudrun.md) · [平台公网与域名路由](../RoadMap/research/public-internet.md)
 
 PCR 在项目和地域下托管容器。按运行方式划分三个子业务：接收请求的 **Service**、执行完即退出的 **Job**、持续处理后台任务的 **WorkerPool**。优先完善 Service，其他子业务独立排期。
 
@@ -11,6 +11,8 @@ PCR 在项目和地域下托管容器。按运行方式划分三个子业务：�
 ### 待办：自定义域名
 
 - [ ] 支持域名所有权验证与唯一认领、DNS 指向检查、HTTPS 证书签发与续期、路由挂载和解绑。沿用服务的访问范围，绑定域名不能把内部服务意外公开。
+
+候选方案见 [Knative DomainMapping](https://knative.dev/docs/serving/services/custom-domains/) 和[现有网关兼容性调研](research/knative-cloudrun.md#5-控制台job-与自定义域名)。平台验证用户对域名的控制权后，可用 `ClusterDomainClaim` 将单个域名委派给项目 Namespace，再用 `DomainMapping` 指向该 Namespace 的 Knative Service。选型前需实测 Envoy Gateway 的 Host 改写、后端类型与 TLS 证书挂载，并拦截指向内部服务的公网映射。
 
 ## Job：一次性与定时作业
 

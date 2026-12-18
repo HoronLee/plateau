@@ -5,7 +5,7 @@
 <h1 align="center">Plateau</h1>
 
 <p align="center">
-  基于 Servora 构建的云原生微服务参考架构与渐进式多租户云平台
+  企业级 DevOps 平台
 </p>
 
 <p align="center">
@@ -15,18 +15,14 @@
   <a href="https://github.com/Servora-Kit/servora"><img src="https://img.shields.io/badge/Built%20with-Servora-2F6FEB" alt="Built with Servora" /></a>
 </p>
 
-> 本项目是 [Servora](https://github.com/Servora-Kit/servora) 框架的生产级最佳实践与官方参考架构。
-
-**Plateau** 同时承担两重角色：
-
-1. **与具体业务解耦的云原生微服务全栈脚手架**：基于 Servora 多模块生态沉淀通用工程能力——契约驱动代码生成（Buf v2 + Google AIP + Servora 代码生成插件体系）、Envoy Gateway 统一网关认证、多主体 JWT 与 OpenFGA 细粒度关系授权、全链路异步问责审计、Asynq 任务队列与长耗时操作（LRO）、多集群 Kubernetes 连接池与进程内日志查询，以及从本地单机到生产环境同构的 Kubernetes-Native 开发与交付体系。
-2. **兼顾内部工作流与对外大众服务的渐进式云平台（Plateau Cloud Platform，PCP）**：在已落地的公共治理与多租户控制面（**Account Center**、**Admin**、**Audit**、**ResourceManager**、**Cloud Console** 与统一控制面网关 `api.<domain>`）之上，底层聚焦 **无服务器容器与作业（`PCR · Cloud Run`）** 与 **基于 KubeVirt 的轻量云服务器及弹性云盘（`PCE · Compute Engine`）** 两大核心底座，向上在 `Console` 中渐进生长 **应用市场**、**云端开发环境（Dev Container）** 与 **游戏云面板** 等低门槛场景业务，使同一套平台既能服务企业内部研发工作流，又能对外提供轻量云产品。
+Plateau 正在开发中，大部分功能尚未实现。现有底层架构展示了 [Servora](https://github.com/Servora-Kit/servora) 框架的生产级最佳实践。
 
 ---
 
-## 一、云原生微服务脚手架与平台工程底座（Servora 最佳实践）
+<details>
+<summary>Servora 工程实践、系统架构与服务端口</summary>
 
-以下通用能力独立于上层具体产品，封装在根公共包（`cmd/`、`security/`、`infra/`、`transport/`、`web/packages/`）与编排目录（`deploy/`、`just/`、`Tiltfile`）中，协同母框架 `github.com/Servora-Kit/servora` 与 `@servora/proto-utils` 开箱复用：
+## Servora 工程实践
 
 ### 1. 契约优先与全链路代码生成
 
@@ -85,9 +81,7 @@ service ServiceService {
 - **本地与生产同构的 Kustomize 分层**：[`deploy/k8s/`](./deploy/k8s) 离线纳管 `cert-manager`、`Envoy Gateway` 与 `Knative Serving + net-gateway-api` 控制器清单（`vendor/`），分层组织本地开发中间件（`infra/`）、工作负载节点 OTel 采集（`otel/`）、微服务与前端（`apps/`）、网关与数据面通配证书策略（`gateway/`、`knative/`）及 `local` / `prod` 环境覆盖（`overlays/`）。
 - **秒级增量热更新与静态门禁**：[`Tiltfile`](./Tiltfile) 通过宿主机增量交叉编译加容器内二进制同步，使 Go 代码修改在约 1.5 秒内于集群生效；通过 `prek` Git 钩子与 CI 强制执行 `CGO_ENABLED=0` 静态构建、生成产物零漂移（`just gen-check`）与前后端静态检查。
 
----
-
-## 二、Plateau Cloud Platform 架构拓扑与渐进式产品矩阵
+## 系统架构与服务端口
 
 ### 系统拓扑
 
@@ -175,34 +169,17 @@ flowchart TB
 | **云基础设施底座** | **CloudRun（PCR）** | 多地域无服务器容器控制面（Knative Serving 实时投影、受管 K8s `Secret` 敏感变量与私有仓凭据托管、不可变 `Revision` 百分比切流与 Tag 预览、无状态部署故障诊断、中文事件摘要与 OTel/ClickHouse 应用日志双视图终端） | `20050` | `20051` | `20052`（预留） | — |
 | **外围接入示范** | **Blog** | 独立业务站点示范应用（暂停功能维护，Kustomize 部署保留用于展示，`just dev` 默认跳过） | `20990` | `20991` | `20992` | 暂停维护 |
 
-### 核心底座与渐进式场景业务矩阵
-
-平台聚焦无服务器容器与轻量云服务器两类基础设施产品，并在 `Console` 工作台中承载上层场景业务（不涉及托管关系型数据库、托管 Kubernetes 集群或自建边缘 CDN）：
-
-#### 1. 核心基础设施底座（挂载于 `projects/{project}/locations/{location}/...`）
-
-| 产品代号 | 云产品名称 | 领域包名 | 核心定位与底层技术方向 | 当前状态 |
-| --- | --- | --- | --- | --- |
-| **PCR** | Plateau Cloud Run | `cloudrun` | 无服务器容器 `Service`（Knative Serving + Envoy Gateway 百分比切流 + 缩容至 0 + 无状态部署故障诊断 + OTel/ClickHouse 应用日志与 `wterm` 双视图终端），后续扩展自定义域名、批处理 `Job`（K8s `batch/v1`）、常驻 `WorkerPool` 与代码仓库 CI 镜像构建 | `Service` 控制面、部署故障诊断与日志工作台已交付，持续演进 |
-| **PCE** | Plateau Compute Engine | `compute` | 基于 **KubeVirt** 与 Kubernetes **CSI / CDI** 的轻量云服务器、弹性云盘（挂载 / 扩容 / 快照克隆，对接 `infra/lro`）、虚拟网络、端口映射与 Web SSH / VNC 终端 | 规划中 |
-
-#### 2. 渐进式上层场景业务（统一生长于 `Console` 工作台，按部署场景灵活开放）
-
-| 场景模块 | 依托底座 | 核心价值与形态 |
-| --- | --- | --- |
-| **应用市场** | `PCR` / `PCE` | 面向大众用户与内部团队的一键开源应用模板目录，将环境变量表单、镜像与持久化存储卷自动编排下发至底层容器或云主机 |
-| **云端开发环境（Dev Container）** | `PCE` / `PCR` | 一键上云的持久化远程开发工作区，支持停机保盘休眠、本地 IDE 直连与浏览器 Web 终端 |
-| **游戏云面板（如 Minecraft 开服）** | `PCE` | 面向大众娱乐场景的一键游戏开服面板，集成 TCP/UDP 端口映射、弹性云盘存档快照备份与在线交互控制台 |
+</details>
 
 ---
 
-## 三、快速开始
+## 快速开始
 
 ### 前置环境
 
 - **Go 1.27.3+**（以 [`go.mod`](./go.mod) 为准）
 - **Docker 与本地 Kubernetes 集群**（推荐 macOS **OrbStack** Kubernetes，或关闭内置 Traefik 的本地 **k3s** `--disable=traefik`）
-- **[mise](https://mise.jdx.dev/)**（建议启用 [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise)；自动安装 [`mise.toml`](./mise.toml) 锁定的 `just`、`kubectl`、`tilt`、`buf`、`fga`、`node`、`pnpm`、`golangci-lint`、`prek` 等工具）
+- **[mise](https://mise.jdx.dev/)**（建议启用 [`mise activate`](https://mise.jdx.dev/getting-started.html#activate-mise)；自动安装 [`mise.toml`](./mise.toml) 锁定的 `just`、`kubectl`、`kubebuilder`、`controller-gen`、`tilt`、`buf`、`fga`、`node`、`pnpm`、`golangci-lint`、`prek` 等工具）
 
 ### 1. 初始化工具链与依赖
 
@@ -253,7 +230,7 @@ just k8s::trust-ca
 
 ---
 
-## 四、对外发布产物与仓库结构
+## 对外发布产物与仓库结构
 
 外部或独立仓库的微服务可按版本引用以下官方发布产物接入同一工程规范：
 
@@ -291,13 +268,15 @@ plateau/
 
 ---
 
-## 五、常用命令与文档导航
+## 常用命令与文档导航
 
 ### 常用命令
 
 | 命令 | 说明 |
 | --- | --- |
 | `just init` | 安装 mise 工具链、Git 钩子与全部工作区前后端依赖 |
+| `just controller::version` / `just controller::scaffold` | 查看工具版本 / 在独立缓存目录生成 Application 脚手架，最后一行输出路径 |
+| `just controller::generate` / `just controller::manifests` | 根据 `controller/` 中的 Go 类型生成 DeepCopy / CRD 和 RBAC。可将 `PLATEAU_CONTROLLER_DIR` 设为脚手架目录绝对路径进行演练 |
 | `just k8s::bootstrap` / `just k8s::vendor` | 离线安装 `cert-manager`、`Envoy Gateway` 与 `Knative Serving + net-gateway-api` / 拉取更新上游控制器清单 |
 | `just k8s::trust-ca` / `just k8s::validate` | 导入本地集群开发根 CA / 渲染校验 `local` 与 `prod` Kustomize 清单 |
 | `just dev` / `just dev-down` / `just dev-reset` | 启动交互式 Tilt 全栈开发环境（默认跳过 `blog` 与 `meilisearch`，支持 `just dev -- --blog`）/ 停止负载并保留持久化数据与根 CA / 停止负载并清空持久化 PVC 数据（保留根 CA） |

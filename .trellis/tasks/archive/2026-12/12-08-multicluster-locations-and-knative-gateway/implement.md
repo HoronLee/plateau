@@ -49,7 +49,7 @@
 4. 彻底删除上述临时冒烟测试 Namespace 与测试对象，确认集群恢复干净运行态。
 
 ### Step 5：沉淀平台规范、同步目录文档与全量门禁检查
-1. 更新 `AGENTS.md` 与 `.trellis/spec/plateau/project/structure.md`（登记 `infra/k8s/` 与 `infra/location/`）、`.trellis/spec/plateau/infra/`（新增 `k8s.md` 记录 `Cluster` 配置、Cluster Secret 契约、租户工作负载 Namespace 规范与 `infra/location` 处理器契约，并在 `index.md` 登记）、`deploy/k8s/README.md` 及路线图 `.trellis/tasks/12-04-cloud-platform-roadmap/{prd.md,design.md}`。
+1. 更新 `AGENTS.md` 与 `.trellis/spec/plateau/project/structure.md`（登记 `infra/k8s/` 与 `infra/location/`）、`.trellis/spec/plateau/infra/`（新增 `k8s.md` 记录 `Cluster` 配置、Cluster Secret 契约、租户工作负载 Namespace 规范与 `infra/location` 处理器契约，并在 `index.md` 登记）、`deploy/k8s/README.md` 及路线图 `.trellis/tasks/RoadMap/{prd.md,design.md}`。
 2. 运行下方全部质量门禁命令，主动巡检合并可复用私有函数、清理无意义判空与过度防御代码。
 
 ---

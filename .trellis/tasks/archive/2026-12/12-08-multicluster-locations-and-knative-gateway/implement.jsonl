@@ -8,5 +8,5 @@
 {"file": ".trellis/spec/api/proto/index.md", "reason": "公开源 Proto 契约与生成规范入口"}
 {"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP 资源路径、确定性 filter/page_token 子集与错误分类规范"}
 {"file": ".trellis/spec/api/proto/generation.md", "reason": "Buf 代码生成链路与 just gen-check 零漂移门禁"}
-{"file": ".trellis/tasks/12-04-cloud-platform-roadmap/design.md", "reason": "跨阶段南北向网关拓扑、Locations Mixin、多集群连接池与 Knative 裁剪范围约定"}
+{"file": ".trellis/tasks/RoadMap/design.md", "reason": "跨阶段南北向网关拓扑、Locations Mixin、多集群连接池与 Knative 裁剪范围约定"}
 {"file": ".trellis/tasks/12-13-cloudrun-roadmap/research/knative-cloudrun.md", "reason": "Knative Serving v1.24.1、net-gateway-api v1.24.1 与 Envoy Gateway v1.10.0 对接细节、超时优先级及验收清单"}

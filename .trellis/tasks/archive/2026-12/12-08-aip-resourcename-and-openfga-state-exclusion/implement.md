@@ -44,7 +44,7 @@
 ### Step 4：全仓重新生成、门禁验证与路线图进度同步
 1. 执行 `just gen` 刷新全仓生成产物（`api/gen/go`、`api/gen/ts`、OpenAPI 等）。
 2. 执行下方全部验证命令，检查跨文件可复用辅助函数与冗余防御代码清理。
-3. 在路线图文档 `.trellis/tasks/12-04-cloud-platform-roadmap/prd.md` 中勾选任务 2.3 交付项（实施完成后阶段三同步检查 `.trellis/spec/` 文档更新）。
+3. 在路线图文档 `.trellis/tasks/RoadMap/prd.md` 中勾选任务 2.3 交付项（实施完成后阶段三同步检查 `.trellis/spec/` 文档更新）。
 
 ## 2. 验证命令
 
