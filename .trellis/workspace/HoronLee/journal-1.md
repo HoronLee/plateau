@@ -1304,3 +1304,27 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 46: 完成 D0 DevOps 基础设施准备与全链路验收
+<!-- trellis-session: v=2 fp=5823134bd1b31e51 -->
+
+**Date**: 2026-12-18
+**Task**: 完成 D0 DevOps 基础设施准备与全链路验收
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+在单根 go.mod 下通过 Kubebuilder 建立 controller/ 与 Application CRD；切换 Knative Operator 持久控制面（72h GC）；离线固化官方 Forgejo、Zot、Tekton（PaC/Results/Pruner + Rootless BuildKit）与 Argo CD Operator 清单并统一接入 Identity OIDC PKCE；在本地集群跑通从源码提交到 GitOps 发布、错误端口保护与回退的完整链路并归档 D1-D6 脱敏证据。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `b6b90e35` | chore(devops): 拆分平台与 DevOps 路线图，接入 Kubebuilder 工具链 |
+| `02587a88` | feat(devops): 完成 D0 基础设施编排、控制器骨架与全链路验收 |
+
+### Status
+
+[OK] **Completed**
