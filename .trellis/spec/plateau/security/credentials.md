@@ -10,6 +10,7 @@
 ## 本地账号密码哈希与防 SSRF 出站 HTTP
 
 - [security/password](../../../../security/password/password.go)：`Hash` / `Compare` 固定采用 Argon2id PHC 字符串（每次独立随机盐，`memory=64×1024`、`iterations=3`、`parallelism=1`、`saltLength=16`、`keyLength=32`）；调用 `Compare` 必须分别处理 `match`、`needsRehash`、`err`，仅匹配成功后才考虑重哈希，严禁日志记录明文或哈希。
+- [security/keyfile](../../../../security/keyfile/keyfile.go)：`GenerateRSAPKCS8PEM`（强制 `>=2048` 位 PKCS#8 PEM）与 `WriteAtomic`（`0700` 目录 + 同目录临时文件 + 权限设置 + `fsync` + 校验回调 + `os.Rename` 原子替换），供各服务 `cmd/keygen` 共用。
 - [security/safehttp](../../../../security/safehttp/client.go)：基于 `doyensec/safeurl` 构造防 SSRF 出站 HTTP 客户端与 `ReadBounded` 有界读取（供 Identity CIMD 元数据拉取等场景拦截私网、回环及云元数据地址，本地联调可通过 `WithAllowLoopbackHTTP` / `WithAllowFakeIP` 放行）。
 
 ## OIDC 客户端工具

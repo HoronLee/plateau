@@ -4,7 +4,7 @@
 
 ## 1. 目标与用户价值（Goal）
 
-交付 [DevOpsRoadMap](../DevOpsRoadMap/prd.md#交付顺序) 的 **D1 阶段**：让租户项目成员能够在 Plateau Cloud Console 中统一登记项目级 Git 仓库连接（`RepositoryConnection`）与云原生应用（`Application`），按需自由选择「仅 CI」「仅 CD」或「CI + CD」接入方式，并自动获得受项目权限保护的内建 OCI 镜像推拉能力与跨组件（Tekton Pipelines-as-Code / Argo CD）基础关联，无需手工逐个组件配置凭据或命名空间。
+交付 [DevOpsRoadMap](../DevOpsRoadMap/prd.md#交付顺序) 的 **D1 阶段**：让租户项目成员能够在 Plateau Cloud Console 中统一登记项目级 Git 仓库连接（`RepoConnection`）与云原生应用（`Application`），按需自由选择「仅 CI」「仅 CD」或「CI + CD」接入方式，并自动获得受项目权限保护的内建 OCI 镜像推拉能力与跨组件（Tekton Pipelines-as-Code / Argo CD）基础关联，无需手工逐个组件配置凭据或命名空间。
 
 ## 2. 背景与既有约束（Background & Constraints）
 
@@ -27,31 +27,31 @@
   2. 开发者个人云控制面访问令牌（供开发者本地 `docker login` 临时推拉调试镜像）。
 - 每次换票实时校验对应 `project_id` 的项目权限：有项目编辑权限签发 `pull,push` 短期票据，仅有项目查看权限只签发 `pull` 短期票据；严禁跨项目推拉、枚举或覆盖镜像，项目封禁、软删或凭据吊销后下次换票立即失效。保留管理员通过 OIDC 登录 Zot 原生 Web UI 的巡检能力。
 
-### R3. 显式仓库连接管理（`RepositoryConnection`）
-- 在项目直属路径 `projects/{project}/repositoryConnections/{repository_connection}` 下提供仓库连接的创建、详情查询、列表分页筛选、更新与删除。
+### R3. 显式仓库连接管理（`RepoConnection`）
+- 在项目直属路径 `projects/{project}/repoConnections/{repo_connection}` 下提供仓库连接的创建、详情查询、列表分页筛选、更新与删除。
 - 支持**免密公开仓库**与 **HTTPS Token / PAT（含可选 Webhook Secret）** 两种认证配置；输入内建 Forgejo `owner/repo` 简写时自动展开为规范化完整 URL，外部 Git 平台保留完整 URL（含多级子组路径）。
 - 敏感凭据（Token、Webhook Secret）只写不读，API 与界面仅回显凭据配置状态、引用关系与连通/装配就绪状态，绝不回显明文。
 - 按引用与配置自动装配下游连接：用于 CI 或配置了 Webhook Secret 时自动维护同项目命名空间的 Tekton PaC `Repository`；用于 CD 部署仓时自动维护 Argo CD 仓库访问凭据并纳入项目级 `AppProject` 允许源仓列表。
-- **引用防误删保护**：当某条 `RepositoryConnection` 仍被同项目下任一 `Application`（源码仓或部署目标仓）引用时，拒绝删除并明确提示引用关系；仅在引用归零后允许删除并清理派生的下游凭据与 PaC `Repository`。
+- **引用防误删保护**：当某条 `RepoConnection` 仍被同项目下任一 `Application`（源码仓或部署目标仓）引用时，拒绝删除并明确提示引用关系；仅在引用归零后允许删除并清理派生的下游凭据与 PaC `Repository`。
 
 ### R4. 应用生命周期与跨组件关联（`Application`）
 - 在项目直属路径 `projects/{project}/applications/{application}` 下提供应用的创建、详情查询、列表分页筛选、更新与删除，并提供 `projects/{project}/locations` 查询项目可用的部署目标集群。
 - 支持三种接入组合：
-  1. **仅 CI**：通过 `connectionRef` 绑定源码 `RepositoryConnection`（及可选工作子目录 `contextDir`）与内建/外部制品路径，无需填写 CD 部署目标；Monorepo 下多个应用可复用同一 `RepositoryConnection` 且互不覆盖。
+  1. **仅 CI**：通过 `connectionRef` 绑定源码 `RepoConnection`（及可选工作子目录 `contextDir`）与内建/外部制品路径，无需填写 CD 部署目标；Monorepo 下多个应用可复用同一 `RepoConnection` 且互不覆盖。
   2. **仅 CD**：配置一个或多个环境部署目标（环境标识、目标集群 `location`、部署仓 `connectionRef`、Git 分支/标签/提交与清单路径），自动在项目级 `AppProject` 隔离约束下维护对应的 Argo CD `Application`，无需绑定源码构建仓。
   3. **CI + CD**：同时配置上述源码制品与环境部署目标关联。
-- **安全解绑与删除保护**：删除单个 `Application` 时，绝不删除项目级共享镜像 Secret、项目级 `AppProject` 或仍被其他应用共享的 `RepositoryConnection`；对已关联的 CD 环境目标，默认仅解绑移除对应的 Argo CD `Application` 控制资源而不级联销毁已上线的运行态工作负载（Knative Service / Deployment），仅当用户显式勾选级联清理选项时才连同目标工作负载一并销毁。
+- **安全解绑与删除保护**：删除单个 `Application` 时，绝不删除项目级共享镜像 Secret、项目级 `AppProject` 或仍被其他应用共享的 `RepoConnection`；对已关联的 CD 环境目标，默认仅解绑移除对应的 Argo CD `Application` 控制资源而不级联销毁已上线的运行态工作负载（Knative Service / Deployment），仅当用户显式勾选级联清理选项时才连同目标工作负载一并销毁。
 
 ### R5. Console 导航重构与首期管理页面
 - **全局与模块导航**：
   - 全局项目导航抽屉（及项目概览快捷区）支持分组标题：基础区展示 `概览` 与一级入口 `DevOps`；新增 `计算` 分类标题并将 `Cloud Run` 归入其下（进入 `Cloud Run` 后模块侧栏保持原有的 `服务`、`作业`、`工作器池` 不变）；管理区保留 `IAM 与管理`。
   - `DevOps` 模块侧栏顶部并列放置项目共享的 **「应用工作台」**（默认首页 `/projects/$projectId/devops`）与 **「仓库连接」**（`/projects/$projectId/devops/repositories`），下方分设 **「持续集成 CI」**（`流水线`、`执行记录`、`制品`）与 **「持续部署 CD」**（`环境`、`部署`、`发布历史`）两个分组（D1 未交付子菜单沿用 `即将支持` 禁用态展示）。
 - **仓库连接页**：提供列表展示（名称、规范化 URL、Provider、凭据状态、装配状态、被引用状态）、新建/编辑弹窗（支持 `owner/repo` 简写、只写凭据录入及 Webhook 接入地址指引）与安全删除交互。
-- **应用工作台页**：提供应用列表搜索、创建/编辑表单（按启用 CI / CD 动态收拢必填项，下拉复用同项目 `RepositoryConnection` 与可选目标 `Location`）、应用详情抽屉或详情页（展示源码仓与目录、制品仓库地址一键复制、各环境目标装配状态及跳转 Forgejo / Zot / Argo CD 原生 UI 入口）以及带线上影响说明的删除确认弹窗。
+- **应用工作台页**：提供应用列表搜索、创建/编辑表单（按启用 CI / CD 动态收拢必填项，下拉复用同项目 `RepoConnection` 与可选目标 `Location`）、应用详情抽屉或详情页（展示源码仓与目录、制品仓库地址一键复制、各环境目标装配状态及跳转 Forgejo / Zot / Argo CD 原生 UI 入口）以及带线上影响说明的删除确认弹窗。
 
 ## 4. 验收标准（Acceptance Criteria）
 
-- **AC1（多角色项目授权与自动凭据初始化）**：普通项目 `editor` 可成功创建首个 `RepositoryConnection` 与 `Application`，控制器自动在命名空间 `pcp-*` 内生成可用的 `Secret/plateau-registry`；项目 `viewer` 仅可读取列表与详情，发起写请求返回 `403`；手动执行 `kubectl delete secret plateau-registry` 后无需人工重新保存应用，控制器自动重签密钥并自愈重建该 Secret。
+- **AC1（多角色项目授权与自动凭据初始化）**：普通项目 `editor` 可成功创建首个 `RepoConnection` 与 `Application`，控制器自动在命名空间 `pcp-*` 内生成可用的 `Secret/plateau-registry`；项目 `viewer` 仅可读取列表与详情，发起写请求返回 `403`；手动执行 `kubectl delete secret plateau-registry` 后无需人工重新保存应用，控制器自动重签密钥并自愈重建该 Secret。
 - **AC2（Zot `/v2/token` 动态换票与瞬时断权）**：使用项目受管 `devops-registry` 机器账号（`Secret/plateau-registry`）或 `editor` 个人访问令牌可向 `registry.<domain>/<project_id>/<app>` 及 `<project_id>/buildcache/<app>` 完成推拉；仅具 `viewer` 权限的主体（个人令牌或只读机器账号）仅可拉取、推送被拒；跨项目推拉另一 `project_id` 路径被拒；将项目软删除或冻结组织后，再次请求 `/v2/token` 推送票据立即被拒（软删时拉取亦被拒）。
 - **AC3（仓库连接复用与引用保护）**：创建一条内建 Forgejo `owner/repo` 连接后自动保存规范化完整 URL 且 API 不泄露明文 Token；同仓创建两个不同 `contextDir` 的应用均正常关联同一连接与单一 PaC `Repository`；当任一应用仍引用该连接时删除连接返回 `409` 被拒，删除/解绑全部引用应用后方可成功删除连接并回收派生 Secret 与 PaC `Repository`。
 - **AC4（仅 CI / 仅 CD / 幂等调谐与线上保护）**：分别创建「仅 CI」「仅 CD」「CI + CD」三类应用均能调谐就绪且重复调谐不产生重复子资源；删除「仅 CD」应用（默认不勾选级联销毁工作负载）后，对应的 Argo CD `Application` 被移除，但已部署的运行态工作负载保持在线不受中断。

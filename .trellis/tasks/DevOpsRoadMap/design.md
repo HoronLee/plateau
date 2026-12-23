@@ -9,7 +9,7 @@
 为避免重蹈重型云原生平台“黑盒套壳、重复造 UI、维护失控”的覆辙，Plateau DevOps 业务层严格限制在原生组件缺失的三项跨系统能力上：
 
 1. **原生界面优先，重点补齐 CI 可视化（类 Blue Ocean 视图）**：Forgejo、Zot、Argo CD 均具备成熟的原生 Web UI 与完整的 Identity OIDC 登录及细粒度权限模型，代码评审、镜像仓库治理、复杂资源树与 Manifest Diff 直接单点跳转原生界面，Console 不重复封装。唯独 Tekton Dashboard 既无多租户认证授权，也不读取 Tekton Results 归档至 S3 的历史日志，因此 Console 重点承接类似 Jenkins Blue Ocean / GitHub Actions 的清爽横向阶段依赖图（DAG）、点击节点查看实时/历史 Step 终端输出、跳过状态与失败高亮定位。待 Console 执行详情页就绪后，可直接通过 PaC 官方 `ConfigMap/pipelines-as-code` 内置的 `custom-console-name` 与 `custom-console-url-pr-details` / `custom-console-url-pr-steplog` 模板，将 Forgejo 提交与 PR 状态点直接跳回 Console 对应执行页。
-2. **纯无状态控制面后端（零自建 PostgreSQL 数据库，K8s CRD 单一真值）**：不同于工作负载分散在多个远端地域集群且需区分第三方 CRD 归属的 CloudRun，`devops.plateau.dev/v1alpha1` 下的自研资源（`Application`、`RepositoryConnection` 等）全部集中存放在唯一一套管理控制面集群的 `pcp-*` 命名空间内。`app/devops` **完全不建自己的 PostgreSQL 数据库与 Ent 表**，直接以管理集群的 K8s CRD + Secret 为唯一真值（`metadata.uid` 对应 AIP `uid`，`metadata.resourceVersion` 对应乐观并发锁 `etag`，彻底根除 PG + K8s 双写不一致，且 Console 操作与 `kubectl` 声明式操作完全等价）。单项目下应用与仓库连接列表直接按命名空间读取（或经 `controller-runtime` 本地 Informer 缓存）后在内存完成筛选与游标分页；海量执行元数据与日志正文 100% 落在 Tekton Results（PostgreSQL `tekton_results` + RustFS `tekton-results` 桶），由 `app/devops` 在校验 OpenFGA `project` 权限后合并运行中 K8s Pod Step 实时流与 Results 官方 Go gRPC 客户端（`NewResultsClient` / `NewLogsClient`）历史数据返回给前端。
+2. **纯无状态控制面后端（零自建 PostgreSQL 数据库，K8s CRD 单一真值）**：不同于工作负载分散在多个远端地域集群且需区分第三方 CRD 归属的 CloudRun，`devops.plateau.dev/v1alpha1` 下的自研资源（`Application`、`RepoConnection` 等）全部集中存放在唯一一套管理控制面集群的 `pcp-*` 命名空间内。`app/devops` **完全不建自己的 PostgreSQL 数据库与 Ent 表**，直接以管理集群的 K8s CRD + Secret 为唯一真值（`metadata.uid` 对应 AIP `uid`，`metadata.resourceVersion` 对应乐观并发锁 `etag`，彻底根除 PG + K8s 双写不一致，且 Console 操作与 `kubectl` 声明式操作完全等价）。单项目下应用与仓库连接列表直接按命名空间读取（或经 `controller-runtime` 本地 Informer 缓存）后在内存完成筛选与游标分页；海量执行元数据与日志正文 100% 落在 Tekton Results（PostgreSQL `tekton_results` + RustFS `tekton-results` 桶），由 `app/devops` 在校验 OpenFGA `project` 权限后合并运行中 K8s Pod Step 实时流与 Results 官方 Go gRPC 客户端（`NewResultsClient` / `NewLogsClient`）历史数据返回给前端。
 3. **事件驱动的幂等装配控制器（不介入日常构建与发布调度）**：`Application` Reconciler 基于 `controller-runtime` Watch 事件唤醒与水平触发，平时零空转，仅负责把跨组件的命名空间、仓库绑定、项目级凭据和 `AppProject` 隔离规则幂等配齐并回写 `status.conditions`；一旦关联建立，日常每次代码提交触发构建由 PaC + Tekton 自行驱动，每次部署清单变更触发同步由 Argo CD 自行驱动。
 
 ## 应用与资源归属
@@ -18,14 +18,14 @@
 
 遵循[平台共用原则](../PlateauRoadMap/prd.md#平台共用原则)。只接入 CI 时无需填写部署仓库和环境，只接入 CD 时无需填写构建配置。已有原生配置可以直接使用。用户按权限查看原始配置和执行结果，区分上游默认值、平台明确设置的值和用户覆盖。首期通过 Git 编辑原生 YAML，后续模板编辑先预览 Git 差异。
 
-Plateau Application 的资源名为 `projects/{project}/applications/{application}`，显式仓库连接的资源名为 `projects/{project}/repositoryConnections/{repository_connection}`。两者均作为 `devops.plateau.dev/v1alpha1` 命名空间级 CR 存放在管理集群对应项目的 `pcp-*` 命名空间内，地域放在环境的部署目标中。一个应用可以交付到多个集群，多个应用可以直接引用同一个 `RepositoryConnection`。项目归属取自受管 Namespace 与 ResourceManager 的映射，用户不能通过任意填写集群或 Namespace 获取权限。
+Plateau Application 的资源名为 `projects/{project}/applications/{application}`，显式仓库连接的资源名为 `projects/{project}/repoConnections/{repo_connection}`。两者均作为 `devops.plateau.dev/v1alpha1` 命名空间级 CR 存放在管理集群对应项目的 `pcp-*` 命名空间内，地域放在环境的部署目标中。一个应用可以交付到多个集群，多个应用可以直接引用同一个 `RepoConnection`。项目归属取自受管 Namespace 与 ResourceManager 的映射，用户不能通过任意填写集群或 Namespace 获取权限。
 
 | Application 草案 | 表达的关系 | 实际配置或状态的维护方 |
 | --- | --- | --- |
-| `spec.source` | 引用的同项目 `RepositoryConnection`（或公开仓直填 URL）与工作子目录 `contextDir` | `RepositoryConnection` 统一将内建 Forgejo 简写展开为规范化完整 URL 并持有同命名空间 K8s Secret 引用，供 Monorepo 多应用直接下拉复用 |
+| `spec.source` | 引用的同项目 `RepoConnection`（或公开仓直填 URL）与工作子目录 `contextDir` | `RepoConnection` 统一将内建 Forgejo 简写展开为规范化完整 URL 并持有同命名空间 K8s Secret 引用，供 Monorepo 多应用直接下拉复用 |
 | `spec.build` | 可选的仓库内流水线关联 | PaC 为具体事件读取的 `.tekton/` 文件决定任务和触发规则。首期提供可复用的原生示例 |
 | `spec.artifact` | OCI 仓库引用和项目内镜像路径 | Zot 保存制品，构建结果记录镜像摘要。[缓存路径](../archive/2026-12/12-18-devops-infra/design.md#zot-构建缓存)由内置构建 Task 派生，应用无需单独登记缓存仓库 |
-| `spec.delivery.targets[]` | 环境、部署仓 `RepositoryConnection`（或 URL）、Git 版本、清单路径 | Controller 关联或创建各目标的 Argo CD `Application`，受项目级 `AppProject` 约束 |
+| `spec.delivery.targets[]` | 环境、部署仓 `RepoConnection`（或 URL）、Git 版本、清单路径 | Controller 关联或创建各目标的 Argo CD `Application`，受项目级 `AppProject` 约束 |
 | `status` | 已处理代次、条件、最近构建引用、各目标同步与健康摘要 | 完整执行记录和资源状态向相应组件查询 |
 
 Controller 维护上述跨系统关系。Plateau 的 CR 与 `argoproj.io/Application` 分属不同 API 组，后者表示一份清单到一个目标的同步关系。Git 保存运行参数和部署期望，避免数据库再存一份可单独编辑的 Spec。导入已有连接或应用时记录其所有者，解绑应用时保留共享仓库、镜像和外部资源。删除是否影响线上工作负载需要明确提示并单独授权。
@@ -116,13 +116,13 @@ Kubernetes `Secret` 与 `ServiceAccount` 天然作用域为 `Namespace`，而 Pl
 | 颗粒度层级 | 包含的受管资源与凭据 | 共享范围与回收时机 |
 | --- | --- | --- |
 | **1. 项目级（`Project` / `pcp-*` Namespace）** | ① 工作负载 `Namespace/pcp-<16位>`；② 内建 Zot `<project_id>/**`（覆盖业务镜像 `<project_id>/<app>` 与缓存 `<project_id>/buildcache/<app>`）的**单个固定名 `.dockerconfigjson` Secret `plateau-registry`**（由控制器以 `service:controller` 身份调用 ResourceManager 声明式维护该项目 `editor` 级 `devops-registry` 机器账号，经 `/v2/token` 换取短期票据，Secret 误删自动重签自愈）；③ Argo CD `AppProject/pcp-<16位>`（锁定 `destinations` 仅允许该项目关联集群的 `pcp-*` Namespace，汇总该项目已绑定的部署仓 `sourceRepos`）；④ Tekton Results `parent` 与命名空间级 `TektonPruner` 配置 | 项目内所有 `Application` 共享。**删除单个 `Application` 时绝不删除**；项目封禁或删除时通过 OpenFGA 实时拒绝 `/v2/token` 换票实现断权，项目整体销毁时统一回收 |
-| **2. 项目内仓库连接级（`RepositoryConnection` / `Project + 规范化 Repo URL`）** | ① 显式 `devops.plateau.dev/v1alpha1` `RepositoryConnection` CR 及同命名空间下的 Git 凭据 K8s Secret（保存最小权限 PAT / Deploy Key / Webhook Secret，API 只回显引用与状态，绝不回显明文）；② CI 侧由控制器派生的 Tekton PaC `Repository` CR（同 Namespace 下同一 `spec.url` 唯一）；③ CD 侧由控制器派生的 Argo CD 仓库只读连接 Secret | 项目下显式录入一次连接后，同项目的 Monorepo 多应用或共用部署仓的多环境可直接下拉选择复用。仍被任一 `Application` 引用时拒绝删除，**引用归零时才允许解绑回收** |
+| **2. 项目内仓库连接级（`RepoConnection` / `Project + 规范化 Repo URL`）** | ① 显式 `devops.plateau.dev/v1alpha1` `RepoConnection` CR 及同命名空间下的 Git 凭据 K8s Secret（保存最小权限 PAT / Deploy Key / Webhook Secret，API 只回显引用与状态，绝不回显明文）；② CI 侧由控制器派生的 Tekton PaC `Repository` CR（同 Namespace 下同一 `spec.url` 唯一）；③ CD 侧由控制器派生的 Argo CD 仓库只读连接 Secret | 项目下显式录入一次连接后，同项目的 Monorepo 多应用或共用部署仓的多环境可直接下拉选择复用。仍被任一 `Application` 引用时拒绝删除，**引用归零时才允许解绑回收** |
 | **3. 应用与环境目标级（`Application` / `Target`）** | ① Plateau `devops.plateau.dev/v1alpha1` `Application` CR（位于项目的 `pcp-*` Namespace，仅记录仓库、目录、制品路径与环境目标关联，不重复抄写项目级 Secret 名）；② 每个 `delivery.targets[i]` 对应的一个 Argo CD `argoproj.io/v1alpha1` `Application` CR（归属该项目级 `AppProject`） | 随单个 `Application` 或单个环境目标的创建、解绑、删除独立生命周期管理（删除应用绑定时默认不级联销毁共享仓库或未显式确认销毁的线上工作负载） |
 
 **Zot `/v2/token` 换票定案要点**：
 - **零静态配置膨胀**：Zot `config.json` 固定开启 `http.auth.bearer`（在 `registry-route` 上将 `Exact /v2/token` 转发至 `devops-service:20060`，`realm` 同域名指向 `https://registry.<domain>/v2/token`，免额外证书与 CA 配置；`service: "zot"`，`cert` 挂载换票验签公钥），同时保留 `openid` + `adminPolicy` 供管理员登录 Zot 原生 Web UI 巡检对照；无论平台承载 10 个还是 10 万个租户项目，均无需动态改写 `zot-config` 或 `htpasswd`。
 - **兼容标准客户端与瞬时撤权**：`buildctl`、`kubelet`（`imagePullSecrets`）与开发者本地 `docker login` 均遵循 OCI Distribution 标准 `401 Bearer` 挑战流程，携带长效 Basic 凭据自动向 `realm` 换取短期（如 5 分钟）签名 JWT；无需在节点宿主机安装额外 Kubelet Credential Provider 插件即可支持 Knative 缩零数日后的唤醒拉取，且项目删除、组织冻结或吊销 `service_account` 后下次换票立即被 OpenFGA 拒绝。
-- **显式仓库连接（`RepositoryConnection`）定案要点**：项目下提供独立的「仓库连接」管理，用户输入仓库 URL（内建 Forgejo 支持 `owner/repo` 简写展开为规范化完整 URL）与最小权限 PAT / Deploy Key，`app/devops` 直接将敏感凭据写入该项目 `pcp-*` 命名空间的受管 K8s Secret 并在 `RepositoryConnection` CR 中仅记录 Secret 引用；新建或编辑同项目的 `Application` 时可直接下拉选择已有 `RepositoryConnection` 并填写各自子目录。
+- **显式仓库连接（`RepoConnection`）定案要点**：项目下提供独立的「仓库连接」管理，用户输入仓库 URL（内建 Forgejo 支持 `owner/repo` 简写展开为规范化完整 URL）与最小权限 PAT / Deploy Key，`app/devops` 直接将敏感凭据写入该项目 `pcp-*` 命名空间的受管 K8s Secret 并在 `RepoConnection` CR 中仅记录 Secret 引用；新建或编辑同项目的 `Application` 时可直接下拉选择已有 `RepoConnection` 并填写各自子目录。
 
 ## Console 导航与流水线模板
 

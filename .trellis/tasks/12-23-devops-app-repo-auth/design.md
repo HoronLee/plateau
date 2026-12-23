@@ -8,8 +8,8 @@ D1 由两个无自有数据库的平台进程与 Console 前端协同组成，�
 
 | 模块 | 端口 / 身份 | 核心职责 | 不承担的职责 |
 | --- | --- | --- | --- |
-| `app/devops/service` | HTTP `:20060`、gRPC `:20061`；`client_id: devops` | ① 校验租户 `TenantClaims` / `ServiceClaims` 与 OpenFGA `project` 级权限（`can_view_devops` / `can_manage_devops`）及控制面审计；② 调用 `pool.EnsureWorkloadNamespace` 确保项目 `pcp-*` 命名空间就绪，直接读写 `RepositoryConnection`、`Application` CR 与 Git 凭据 Secret（`metadata.uid` ↔ `uid`，`metadata.resourceVersion` ↔ `etag`）；③ 暴露 `GET /v2/token` 执行 Zot OCI Distribution Bearer Token 动态换票 | 不建 PostgreSQL / Ent 表；不直接创建 PaC `Repository`、Argo CD 资源或 `Secret/plateau-registry` |
-| `plateau-controller-manager` | 探针 `:8081`；`client_id: controller`（`service:controller`） | ① Watch `RepositoryConnection`、`Application` 与相关 Secret，水平触发幂等对账；② 当项目存在 `Application` 且 `Secret/plateau-registry` 缺失时，读取 Namespace `plateau.dev/project-id` 注解并通过 `resourcemanagerv1` gRPC 声明式初始化/自愈受管机器账号 `devops-registry` 与 `Secret/plateau-registry`；③ 按引用派生同命名空间 PaC `Repository`、`argocd` 命名空间仓库 Secret、`AppProject/<pcp-ns>` 与 Argo CD `Application/<pcp-ns>-<app>-<env>`，维护 Finalizer 与 `Status` | 不介入日常代码推送构建与 Argo CD 持续同步；不引入 `argoproj/argo-cd` 或 `pipelines-as-code` 重型 Go 依赖（外部 CRD 统一使用 `unstructured.Unstructured` 访问） |
+| `app/devops/service` | HTTP `:20060`、gRPC `:20061`；`client_id: devops` | ① 校验租户 `TenantClaims` / `ServiceClaims` 与 OpenFGA `project` 级权限（`can_view_devops` / `can_manage_devops`）及控制面审计；② 调用 `pool.EnsureWorkloadNamespace` 确保项目 `pcp-*` 命名空间就绪，直接读写 `RepoConnection`、`Application` CR 与 Git 凭据 Secret（`metadata.uid` ↔ `uid`，`metadata.resourceVersion` ↔ `etag`）；③ 暴露 `GET /v2/token` 执行 Zot OCI Distribution Bearer Token 动态换票 | 不建 PostgreSQL / Ent 表；不直接创建 PaC `Repository`、Argo CD 资源或 `Secret/plateau-registry` |
+| `plateau-controller-manager` | 探针 `:8081`；`client_id: controller`（`service:controller`） | ① Watch `RepoConnection`、`Application` 与相关 Secret，水平触发幂等对账；② 当项目存在 `Application` 且 `Secret/plateau-registry` 缺失时，读取 Namespace `plateau.dev/project-id` 注解并通过 `resourcemanagerv1` gRPC 声明式初始化/自愈受管机器账号 `devops-registry` 与 `Secret/plateau-registry`；③ 按引用派生同命名空间 PaC `Repository`、`argocd` 命名空间仓库 Secret、`AppProject/<pcp-ns>` 与 Argo CD `Application/<pcp-ns>-<app>-<env>`，维护 Finalizer 与 `Status` | 不介入日常代码推送构建与 Argo CD 持续同步；不引入 `argoproj/argo-cd` 或 `pipelines-as-code` 重型 Go 依赖（外部 CRD 统一使用 `unstructured.Unstructured` 访问） |
 | `app/console/web` | Web `:20042` | 全局导航增加分组标题（`DevOps` 一级入口、`计算 -> Cloud Run`），`DevOps` 侧栏分组展示「应用工作台」「仓库连接」及 CI/CD 占位分组，提供仓库连接与应用生命周期交互 | 按钮仅写简短自然操作名（如「创建应用」「删除」），风险后果写在附近说明文案中 |
 
 ---
@@ -33,11 +33,11 @@ D1 由两个无自有数据库的平台进程与 Console 前端协同组成，�
 
 1. **`location.proto`（`LocationService`）**：
    - `ListLocations`（`GET /v1/devops/{parent=projects/*}/locations`）与 `GetLocation`（`GET /v1/devops/{name=projects/*/locations/*}`），复用 `infra/location` + `*k8s.Pool`（产品白名单标签 `capability.plateau.dev/devops=true`，本地默认 `local_fallback: true`），供前端在配置 CD 部署目标时查询可选集群。
-2. **`repository_connection.proto`（`RepositoryConnectionService`）**：
-   - 资源名：`projects/{project}/repositoryConnections/{repository_connection}`（`repository_connection_id` 匹配 `^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$`）。
-   - 标准方法：`CreateRepositoryConnection`、`GetRepositoryConnection`、`ListRepositoryConnections`、`UpdateRepositoryConnection`、`DeleteRepositoryConnection`。
+2. **`repo_connection.proto`（`RepoConnectionService`）**：
+   - 资源名：`projects/{project}/repoConnections/{repo_connection}`（`repo_connection_id` 匹配 `^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$`；创建时可选，留空默认将仓库路径中的组织/用户与仓库名段按短横线拼接派生，如 `owner/repo` -> `owner-repo`）。
+   - 标准方法：`CreateRepoConnection`、`GetRepoConnection`、`ListRepoConnections`、`UpdateRepoConnection`、`DeleteRepoConnection`。
    - 字段契约：
-     - 输入：`display_name`、`repo_url`（支持内建 Forgejo `owner/repo` 简写，服务端校验仅接受有效 HTTP/HTTPS Git URL 并统一去除末尾 `/` 与 `.git` 后落盘；同项目内规范化 `repo_url` 唯一，重复创建返回 `409 ALREADY_EXISTS`）、可选 `provider`（`forgejo`/`github`/`gitlab`/`gitea`/`generic`，内建 Forgejo 自动识别）、可选 `provider_url`、只写凭据字段 `username`、`token`、`webhook_secret`（均标注 `INPUT_ONLY` 与 `servora.redact.v3` 脱敏；更新时通过 `update_mask` 指定需要覆盖或清空的凭据项）。
+     - 输入：`display_name`、`repo_url`（支持内建 Forgejo `owner/repo` 简写，服务端校验仅接受有效 HTTP/HTTPS Git URL 并统一去除末尾 `/` 与 `.git` 后落盘；同项目内规范化 `repo_url` 唯一，重复创建返回 `409 ALREADY_EXISTS`）、可选 `provider`（`forgejo`/`github`/`gitlab`/`gitea`/`generic`，内建 Forgejo 自动识别）、可选 `provider_url`、只写凭据字段 `credentials`（`username`、`token`）与 `webhook_secret`（均标注 `INPUT_ONLY` 与 `servora.redact.v3` 脱敏；更新时通过 `update_mask` 指定需要覆盖或清空的凭据项）。
      - 只读投影：`uid`、`etag`、`has_token`、`has_webhook_secret`、`pac_repository_name`、`referenced_by`、`webhook_url`（内建 PaC Webhook 接收地址）、`reconciling`（`observedGeneration != generation`）、`conditions`、`create_time`。
 3. **`application.proto`（`ApplicationService`）**：
    - 资源名：`projects/{project}/applications/{application}`（`application_id` 匹配 `^[a-z]([a-z0-9-]{0,38}[a-z0-9])?$`）。
@@ -53,7 +53,7 @@ D1 由两个无自有数据库的平台进程与 Console 前端协同组成，�
 
 ### 4.1 精简 CRD 结构（`devops.plateau.dev/v1alpha1`，Namespaced）
 
-1. **`RepositoryConnection`（`repositoryconnection_types.go`）**：
+1. **`RepoConnection`（`repoconnection_types.go`）**：
    - `Spec`：`DisplayName string`、`RepoURL string`（必填，规范化 HTTPS URL）、`Provider string`、`ProviderURL string`、`SecretRef *corev1.LocalObjectReference`（同命名空间受管凭据 Secret，固定键 `username`、`token`、`webhookSecret`）。
    - `Status`：`ObservedGeneration int64`、`Conditions []metav1.Condition`、`HasToken bool`、`HasWebhookSecret bool`、`PaCRepositoryName string`、`ReferencedBy []string`。
 2. **`Application`（`application_types.go` 瘦身更新）**：
@@ -64,7 +64,7 @@ D1 由两个无自有数据库的平台进程与 Console 前端协同组成，�
 
 ```mermaid
 flowchart LR
-  SecretGit["Secret (Git 凭据)"] -->|Watch| RC["RepositoryConnection"]
+  SecretGit["Secret (Git 凭据)"] -->|Watch| RC["RepoConnection"]
   App["Application"] <-->|双向 Watch connectionRef| RC
   RC -->|含 webhookSecret 或被 source 引用| PaC["PaC Repository (同 pcp-* ns)"]
   RC -->|被 delivery 引用且含私仓凭据| ArgoRepo["Secret/repo-* (argocd ns)"]
@@ -77,15 +77,15 @@ flowchart LR
 - **单项目镜像凭据声明式自愈**：
   - `ApplicationReconciler` 注入 `RegistryCredentialProvisioner` 接口。每次调谐活跃 `Application` 时先查本地缓存 `Secret/plateau-registry`：已存在且含 `.dockerconfigjson` 时直接标记 `RegistrySecretReady=True`，**0 次 gRPC 请求**。
   - 缺失或损坏时，从所在 Namespace 的 `metadata.annotations["plateau.dev/project-id"]` 读取权威 `project_id`，通过 `transport/client/grpc.NewServiceDialer` 调用 `resourcemanagerv1`：幂等查找/创建 `account_id = "devops-registry"` 的 `ServiceAccount`，确保其在项目成员中拥有 `PROJECT_ROLE_EDITOR`，清理该账号下旧的控制器托管密钥后调用 `IssueServiceAccountKey` 签发新密钥，生成标准 `.dockerconfigjson` 写入 `Secret/plateau-registry`。同时 Watch `Secret/plateau-registry` 删除事件，实现误删自动恢复。
-- **`RepositoryConnection` 状态机与 Finalizer（`devops.plateau.dev/repository-connection`）**：
+- **`RepoConnection` 状态机与 Finalizer（`devops.plateau.dev/repo-connection`）**：
   - 聚合同命名空间全部未删除 `Application` 计算有序 `status.referencedBy`、是否被 CI 引用（`usedBySource`）、是否被 CD 引用（`usedByDelivery`）。
   - `CredentialsReady` → `PaCRepositoryReady`（同命名空间检查无其他 PaC `Repository` 占用同一 `spec.url`，按需以 `unstructured` 幂等同步 `repositories.pipelinesascode.tekton.dev/v1alpha1`）→ `ArgoRepositoryReady`（被 CD 引用且含 `token` 时，在 `argocd` 命名空间幂等维护带 `argocd.argoproj.io/secret-type: repository` 标签的仓库 Secret）→ 汇总 `Ready`。
   - 删除保护：当 `deletionTimestamp != nil` 且 `len(referencedBy) > 0` 时，置 `Ready=False (Reason=DeletingBlockedInUse)` 并保留 Finalizer，阻止底层 Secret 与 PaC `Repository` 被销毁；待 `len(referencedBy) == 0` 后清理派生 PaC `Repository`、Argo 仓库 Secret（及带受管归属标签的凭据 Secret），再移除 Finalizer。
 - **`Application` 状态机与删除分层语义（Finalizer：`devops.plateau.dev/application`）**：
-  - 校验 `source.connectionRef`（`SourceReady`）与各 `delivery.targets[i]`（`DeliveryReady`）：幂等维护 `argocd` 命名空间的 `AppProject/<pcp-ns>`（`destinations` 锁定该项目在目标集群的 `<pcp-ns>`，`sourceRepos` 汇总同命名空间被 CD 引用的全部 `RepositoryConnection.spec.repoURL` 及 `.git` 变体，继承 D0 资源黑名单），并按确定性名称 `<pcp-ns>-<app>-<env>`（超 63 字符时带短哈希截断）幂等同步 `applications.argoproj.io/v1alpha1`（`autoSync == nil || *autoSync` 时启用 `automated: { prune: true, selfHeal: true }`）；从 `targets` 中移除的环境自动删除旧 Argo `Application`。
+  - 校验 `source.connectionRef`（`SourceReady`）与各 `delivery.targets[i]`（`DeliveryReady`）：幂等维护 `argocd` 命名空间的 `AppProject/<pcp-ns>`（`destinations` 锁定该项目在目标集群的 `<pcp-ns>`，`sourceRepos` 汇总同命名空间被 CD 引用的全部 `RepoConnection.spec.repoURL` 及 `.git` 变体，继承 D0 资源黑名单），并按确定性名称 `<pcp-ns>-<app>-<env>`（超 63 字符时带短哈希截断）幂等同步 `applications.argoproj.io/v1alpha1`（`autoSync == nil || *autoSync` 时启用 `automated: { prune: true, selfHeal: true }`）；从 `targets` 中移除的环境自动删除旧 Argo `Application`。
   - **删除时的四层资源处置规则**：
     1. **Git Provider 上的远端代码仓库**：平台**永远不删除**。
-    2. **项目共享资源（`RepositoryConnection`、`Secret/plateau-registry`、`AppProject/<pcp-ns>`）**：删除单个 `Application` 时**绝不删除**（仅触发 `RepositoryConnection` 刷新 `referencedBy`）。
+    2. **项目共享资源（`RepoConnection`、`Secret/plateau-registry`、`AppProject/<pcp-ns>`）**：删除单个 `Application` 时**绝不删除**（仅触发 `RepoConnection` 刷新 `referencedBy`）。
     3. **Argo CD 同步控制对象（`argocd` 命名空间下的 `argoproj.io/Application`）**：删除 Plateau `Application` 时**必定删除**，停止持续 GitOps 同步。
     4. **目标集群已部署的运行态业务工作负载（Knative Service / Deployment）**：
        - 默认（无级联注解）：移除关联 Argo `Application` 上的 `resources-finalizer.argocd.argoproj.io` 后再删除 Argo `Application`，**线上已运行容器保持在线不中断**；
@@ -114,4 +114,4 @@ flowchart LR
    - `ConsoleModuleGroup` 支持分组段落 `sections`：`DevOps` 侧栏顶部无标题段并列放置「应用工作台」（`/projects/$projectId/devops`）与「仓库连接」（`/projects/$projectId/devops/repositories`）；下方渲染「持续集成 CI」（`流水线`、`执行记录`、`制品`）与「持续部署 CD」（`环境`、`部署`、`发布历史`）两个带标题分组（D1 阶段子项标记 `disabledReason: "即将支持"`）。
 2. **页面与交互约束**：
    - **仓库连接页**：展示连接列表、凭据配置徽章（公开 / Token / Webhook Secret）、PaC 派生状态与引用应用标签；新建/编辑弹窗支持 `owner/repo` 自动补全预览、只写凭据录入及一键复制 PaC Webhook URL；被引用时禁用删除或给出清晰引用说明。
-   - **应用工作台页**：支持关键字筛选、三态接入模式切换（「仅 CI」「仅 CD」「CI + CD」）、下拉选择已有 `RepositoryConnection` 与可用 `Location`（`autoSync` 开关默认开启）、一键复制内建制品推拉路径与原生界面（Forgejo / Zot / Argo CD）外链跳转；删除弹窗使用简短按钮「删除应用」，通过复选框与醒目说明文案控制是否同时级联销毁线上已部署工作负载（默认不勾选）。
+   - **应用工作台页**：支持关键字筛选、三态接入模式切换（「仅 CI」「仅 CD」「CI + CD」）、下拉选择已有 `RepoConnection` 与可用 `Location`（`autoSync` 开关默认开启）、一键复制内建制品推拉路径与原生界面（Forgejo / Zot / Argo CD）外链跳转；删除弹窗使用简短按钮「删除应用」，通过复选框与醒目说明文案控制是否同时级联销毁线上已部署工作负载（默认不勾选）。
