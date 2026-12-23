@@ -1,12 +1,8 @@
 package data
 
 import (
-	"cmp"
 	"context"
-	"encoding/base64"
-	"encoding/json"
 	"fmt"
-	"slices"
 	"strconv"
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
@@ -14,6 +10,8 @@ import (
 	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/infra/k8s"
 	corecrud "github.com/Servora-Kit/servora/crud"
+	slicecrud "github.com/Servora-Kit/servora/crud/slice"
+	"google.golang.org/protobuf/types/known/timestamppb"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -23,53 +21,36 @@ import (
 	servingclient "knative.dev/serving/pkg/client/clientset/versioned"
 )
 
-type revisionRepo struct{ data *Data }
+type revisionRepo struct {
+	data       *Data
+	plan       *corecrud.ResourcePlan[*cloudrunv1.Revision]
+	listFields *slicecrud.ListFields[*cloudrunv1.Revision]
+}
 
 func NewRevisionRepo(data *Data) (biz.RevisionRepo, error) {
 	if data == nil {
 		return nil, fmt.Errorf("cloudrun revision repo: data is nil")
 	}
-	return &revisionRepo{data: data}, nil
-}
-
-// A cursor only selects a position inside an already authorized resource and filter.
-type historyCursor struct {
-	Scope string `json:"s"`
-	Time  int64  `json:"t"`
-	Key   string `json:"k"`
-}
-
-func pageHistory[T any](items []T, scope, token string, size int, key func(T) (int64, string)) ([]T, string, error) {
-	var after historyCursor
-	if token != "" {
-		raw, err := base64.RawURLEncoding.DecodeString(token)
-		if err != nil || json.Unmarshal(raw, &after) != nil || after.Scope != scope || after.Key == "" {
-			return nil, "", corecrud.InvalidPageToken("page_token", "page_token does not match the requested history")
-		}
-	}
-	slices.SortFunc(items, func(a, b T) int {
-		at, ak := key(a)
-		bt, bk := key(b)
-		return cmp.Or(cmp.Compare(bt, at), cmp.Compare(bk, ak))
-	})
-	if token != "" {
-		for len(items) > 0 {
-			ts, k := key(items[0])
-			if ts < after.Time || ts == after.Time && k < after.Key {
-				break
-			}
-			items = items[1:]
-		}
-	}
-	if len(items) <= size {
-		return items, "", nil
-	}
-	ts, k := key(items[size-1])
-	raw, err := json.Marshal(historyCursor{Scope: scope, Time: ts, Key: k})
+	plan, err := corecrud.BuildResourcePlan[*cloudrunv1.Revision](
+		cloudrunv1.RevisionCRUDDescriptor(),
+		corecrud.WithPageSize(biz.DefaultRevisionPageSize, biz.MaxRevisionPageSize),
+	)
 	if err != nil {
-		return nil, "", err
+		return nil, fmt.Errorf("build Revision ResourcePlan: %w", err)
 	}
-	return items[:size], base64.RawURLEncoding.EncodeToString(raw), nil
+	listFields, err := slicecrud.NewListFields[*cloudrunv1.Revision](
+		slicecrud.Bind(cloudrunv1.RevisionFields.CreateTime, func(rev *cloudrunv1.Revision) *timestamppb.Timestamp {
+			return rev.GetCreateTime()
+		}).Order(),
+		slicecrud.DefaultOrder[*cloudrunv1.Revision](cloudrunv1.RevisionFields.CreateTime, corecrud.OrderDescending),
+		slicecrud.CursorKey("name", corecrud.OrderDescending, func(rev *cloudrunv1.Revision) string {
+			return rev.GetName()
+		}),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("build Revision ListFields: %w", err)
+	}
+	return &revisionRepo{data: data, plan: plan, listFields: listFields}, nil
 }
 
 func ownedRevision(svc *servingv1.Service, rev *servingv1.Revision) bool {
@@ -183,12 +164,19 @@ func (r *revisionRepo) ListRevisions(ctx context.Context, parent cloudrunv1.Serv
 		items = append(items, projectKnativeRevision(name, rev, r.data.cfg))
 		byUID[string(rev.UID)] = rev
 	}
-	page, token, err := pageHistory(items, "revisions/"+uid, pageToken, pageSize, func(rev *cloudrunv1.Revision) (int64, string) {
-		return rev.GetCreateTime().AsTime().UnixNano(), rev.GetName()
+	query, err := r.plan.PrepareList(corecrud.ListInput{
+		Collection: parent.MustFormat() + "/revisions",
+		PageSize:   int32(pageSize),
+		PageToken:  pageToken,
 	})
 	if err != nil {
 		return nil, "", err
 	}
+	result, err := slicecrud.List(items, query, r.listFields, []byte("revisions/"+uid))
+	if err != nil {
+		return nil, "", err
+	}
+	page := result.Items()
 	for _, item := range page {
 		if !readyPhase(item.Deployment.GetPhase()) {
 			if knRev := byUID[item.GetUid()]; knRev != nil {
@@ -196,7 +184,7 @@ func (r *revisionRepo) ListRevisions(ctx context.Context, parent cloudrunv1.Serv
 			}
 		}
 	}
-	return page, token, nil
+	return page, result.NextPageToken(), nil
 }
 
 func projectKnativeRevision(name cloudrunv1.RevisionName, rev *servingv1.Revision, cfg *conf.Cloudrun) *cloudrunv1.Revision {

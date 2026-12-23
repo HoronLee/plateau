@@ -4,13 +4,15 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"strings"
 	"time"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
 	"github.com/HoronLee/plateau/app/audit/service/internal/biz"
 	"github.com/HoronLee/plateau/app/audit/service/internal/data/schema"
+	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	chcrud "github.com/Servora-Kit/servora/infra/clickhouse/crud"
 )
 
 const selectEventColumns = `event_id, event_type, category, occurred_at, ingested_at,
@@ -20,9 +22,16 @@ const selectEventColumns = `event_id, event_type, category, occurred_at, ingeste
        success, error_code, error_message,
        trace_id, request_id, client_ip, user_agent, detail_json`
 
+var eventTableSpec = chcrud.TableSpec{
+	Select:   selectEventColumns,
+	From:     schema.TableEvents + " FINAL",
+	Settings: "do_not_merge_across_partitions_select_final = 1",
+}
+
 type eventRepo struct {
-	data   *Data
-	mapper *crudmapper.ResourceMapper[*auditv1.Event, schema.EventRow]
+	data       *Data
+	mapper     *crudmapper.ResourceMapper[*auditv1.Event, schema.EventRow]
+	listFields *chcrud.ListFields[schema.EventRow]
 }
 
 // NewEventRepo constructs the ClickHouse-backed biz.EventRepo implementation.
@@ -30,24 +39,49 @@ func NewEventRepo(d *Data) (biz.EventRepo, error) {
 	if d == nil || d.ClickHouse() == nil {
 		return nil, fmt.Errorf("audit data: ClickHouse connection is required")
 	}
-	mapper, err := crudmapper.NewResourceMapper[*auditv1.Event, schema.EventRow](
+	mapper, err := newEventMapper()
+	if err != nil {
+		return nil, fmt.Errorf("build Event ResourceMapper: %w", err)
+	}
+	listFields, err := newEventListFields()
+	if err != nil {
+		return nil, fmt.Errorf("build Event ClickHouse ListFields: %w", err)
+	}
+	return &eventRepo{data: d, mapper: mapper, listFields: listFields}, nil
+}
+
+func newEventMapper() (*crudmapper.ResourceMapper[*auditv1.Event, schema.EventRow], error) {
+	return crudmapper.NewResourceMapper[*auditv1.Event, schema.EventRow](
 		crudmapper.WithEnum(biz.AuditCategoryFromStorage),
-		crudmapper.WithFieldMapping("EventID", auditv1.EventFields.EventId),
 		crudmapper.WithFieldMapping("OccurredAt", auditv1.EventFields.OccurredTime),
-		crudmapper.WithFieldMapping("ActorID", auditv1.EventFields.ActorId),
-		crudmapper.WithFieldMapping("ClientID", auditv1.EventFields.ClientId),
-		crudmapper.WithFieldMapping("TraceID", auditv1.EventFields.TraceId),
-		crudmapper.WithFieldMapping("RequestID", auditv1.EventFields.RequestId),
-		crudmapper.WithFieldMapping("ClientIP", auditv1.EventFields.ClientIp),
-		crudmapper.WithFieldMapping("DetailJSON", auditv1.EventFields.DetailJson),
 		crudmapper.WithResourceName(func(row *schema.EventRow) (string, error) {
 			return auditv1.NewEventName(row.EventID).Format()
 		}),
 	)
-	if err != nil {
-		return nil, fmt.Errorf("build Event ResourceMapper: %w", err)
-	}
-	return &eventRepo{data: d, mapper: mapper}, nil
+}
+
+func newEventListFields() (*chcrud.ListFields[schema.EventRow], error) {
+	return chcrud.NewListFields[schema.EventRow](
+		chcrud.Bind(auditv1.EventFields.OccurredTime, "occurred_at").Filter().Order(),
+		chcrud.Bind(auditv1.EventFields.EventId, "event_id").Filter().Order(),
+		chcrud.WithEnum(
+			chcrud.Bind(auditv1.EventFields.Category, "category"),
+			biz.AuditCategoryToStorage,
+			biz.AuditCategoryFromStorage,
+		).Filter(),
+		chcrud.Bind(auditv1.EventFields.Service, "service").Filter(),
+		chcrud.Bind(auditv1.EventFields.EventType, "event_type").Filter(),
+		chcrud.Bind(auditv1.EventFields.Operation, "operation").Filter(),
+		chcrud.Bind(auditv1.EventFields.ActorType, "actor_type").Filter(),
+		chcrud.Bind(auditv1.EventFields.ActorId, "actor_id").Filter(),
+		chcrud.Bind(auditv1.EventFields.ClientId, "client_id").Filter(),
+		chcrud.Bind(auditv1.EventFields.ResourceType, "resource_type").Filter(),
+		chcrud.Bind(auditv1.EventFields.ResourceName, "resource_name").Filter(),
+		chcrud.Bind(auditv1.EventFields.Success, "success").Filter(),
+		chcrud.Bind(auditv1.EventFields.TraceId, "trace_id").Filter(),
+		chcrud.DefaultOrder(auditv1.EventFields.OccurredTime, corecrud.OrderDescending),
+		chcrud.CursorKey[string]("event_id", corecrud.OrderDescending),
+	)
 }
 
 func (r *eventRepo) SaveBatch(ctx context.Context, events []*auditv1.Event) error {
@@ -114,97 +148,24 @@ func (r *eventRepo) GetByID(ctx context.Context, eventID string) (*auditv1.Event
 	return r.mapper.ToDTO(&rows[0]), nil
 }
 
-func (r *eventRepo) List(ctx context.Context, f biz.ListEventsFilter) ([]*auditv1.Event, error) {
-	conds := make([]string, 0, 13)
-	args := make([]any, 0, 16)
-
-	if f.StartTime != nil {
-		conds = append(conds, "occurred_at >= ?")
-		args = append(args, *f.StartTime)
-	}
-	if f.EndTime != nil {
-		conds = append(conds, "occurred_at <= ?")
-		args = append(args, *f.EndTime)
-	}
-	if f.Category != "" {
-		conds = append(conds, "category = ?")
-		args = append(args, f.Category)
-	}
-	if f.Service != "" {
-		conds = append(conds, "service = ?")
-		args = append(args, f.Service)
-	}
-	if f.EventType != "" {
-		conds = append(conds, "event_type = ?")
-		args = append(args, f.EventType)
-	}
-	if f.Operation != "" {
-		conds = append(conds, "operation = ?")
-		args = append(args, f.Operation)
-	}
-	if f.ActorType != "" {
-		conds = append(conds, "actor_type = ?")
-		args = append(args, f.ActorType)
-	}
-	if f.ActorID != "" {
-		conds = append(conds, "actor_id = ?")
-		args = append(args, f.ActorID)
-	}
-	if f.ClientID != "" {
-		conds = append(conds, "client_id = ?")
-		args = append(args, f.ClientID)
-	}
-	if f.ResourceType != "" {
-		conds = append(conds, "resource_type = ?")
-		args = append(args, f.ResourceType)
-	}
-	if f.ResourceName != "" {
-		conds = append(conds, "resource_name = ?")
-		args = append(args, f.ResourceName)
-	}
-	if f.Success != nil {
-		conds = append(conds, "success = ?")
-		args = append(args, *f.Success)
-	}
-	if f.TraceID != "" {
-		conds = append(conds, "trace_id = ?")
-		args = append(args, f.TraceID)
-	}
-	if f.Cursor != nil {
-		conds = append(conds, "(occurred_at < ? OR (occurred_at = ? AND event_id < ?))")
-		args = append(args, f.Cursor.OccurredAt, f.Cursor.OccurredAt, f.Cursor.EventID)
-	}
-
-	var whereClause string
-	if len(conds) > 0 {
-		whereClause = "WHERE " + strings.Join(conds, " AND ")
-	}
-	args = append(args, f.Limit)
-
-	query := fmt.Sprintf(`SELECT %s
-FROM %s FINAL
-%s
-ORDER BY occurred_at DESC, event_id DESC
-LIMIT ?
-SETTINGS do_not_merge_across_partitions_select_final = 1`,
-		selectEventColumns,
-		schema.TableEvents,
-		whereClause,
-	)
-
-	var rows []schema.EventRow
-	if err := r.data.ClickHouse().Select(ctx, &rows, query, args...); err != nil {
-		if ctx.Err() != nil {
-			return nil, err
+func (r *eventRepo) List(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*auditv1.Event], error) {
+	res, err := chcrud.List(ctx, r.data.ClickHouse(), eventTableSpec, query, r.listFields, nil)
+	if err != nil {
+		if ctx.Err() != nil ||
+			crudpb.IsCrudErrorReasonInvalidPageToken(err) ||
+			crudpb.IsCrudErrorReasonInvalidFilter(err) ||
+			crudpb.IsCrudErrorReasonInvalidOrderBy(err) {
+			return corecrud.ListResult[*auditv1.Event]{}, err
 		}
-		return nil, errors.Join(biz.ErrStorageUnavailable, err)
+		return corecrud.ListResult[*auditv1.Event]{}, errors.Join(biz.ErrStorageUnavailable, err)
 	}
 
+	rows := res.Items()
 	out := make([]*auditv1.Event, len(rows))
 	for i := range rows {
 		out[i] = r.mapper.ToDTO(&rows[i])
 	}
-	return out, nil
+	return corecrud.MapListResult(res, out), nil
 }
 
 func (r *eventRepo) ListServices(ctx context.Context) ([]string, error) {

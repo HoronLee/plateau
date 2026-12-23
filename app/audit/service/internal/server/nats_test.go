@@ -18,6 +18,7 @@ import (
 	"github.com/HoronLee/plateau/security/audit"
 	auditnats "github.com/HoronLee/plateau/security/audit/nats"
 	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	"github.com/nats-io/nats.go"
@@ -47,8 +48,8 @@ func (c *captureRepo) GetByID(context.Context, string) (*auditv1.Event, error) {
 	return nil, biz.ErrEventNotFound
 }
 
-func (c *captureRepo) List(context.Context, biz.ListEventsFilter) ([]*auditv1.Event, error) {
-	return nil, nil
+func (c *captureRepo) List(_ context.Context, query corecrud.ListQuery) (corecrud.ListResult[*auditv1.Event], error) {
+	return corecrud.NewListResult(query, []*auditv1.Event{}, "", nil)
 }
 
 func (c *captureRepo) ListServices(context.Context) ([]string, error) {

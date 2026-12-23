@@ -21,7 +21,9 @@ import (
 	"github.com/HoronLee/plateau/security/audit"
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	pkgch "github.com/Servora-Kit/servora/infra/clickhouse"
+	chcrud "github.com/Servora-Kit/servora/infra/clickhouse/crud"
 	"google.golang.org/protobuf/types/known/durationpb"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -286,4 +288,70 @@ func envOrDefault(key, fallback string) string {
 		return fmt.Sprint(v)
 	}
 	return fallback
+}
+
+func TestEventMapperAndClickHouseSQLBuilder(t *testing.T) {
+	mapper, err := newEventMapper()
+	if err != nil {
+		t.Fatalf("newEventMapper() error = %v", err)
+	}
+	occurred := time.Date(2026, 12, 23, 10, 11, 12, 123456000, time.UTC)
+	row := schema.EventRow{
+		EventID:      "ev-unit-1",
+		EventType:    audit.DefaultRPCEventType,
+		Category:     audit.CategoryAuthz,
+		OccurredAt:   occurred,
+		Service:      "devops.service",
+		Operation:    "/plateau.devops.v1.ApplicationService/CreateApplication",
+		ActorType:    "human",
+		ActorID:      "user-42",
+		ClientID:     "console-web",
+		ResourceType: "devops.plateau.dev/Application",
+		ResourceName: "projects/p1/locations/local/applications/demo",
+		Success:      true,
+		TraceID:      "4bf92f3577b34da6a3ce929d0e0e4736",
+		RequestID:    "req-42",
+		ClientIP:     "10.0.0.1",
+		UserAgent:    "test-agent",
+		DetailJSON:   `{"ok":true}`,
+	}
+	dto := mapper.ToDTO(&row)
+	if dto.GetName() != "events/ev-unit-1" ||
+		dto.GetEventId() != "ev-unit-1" ||
+		dto.GetCategory() != securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ ||
+		!dto.GetOccurredTime().AsTime().Equal(occurred) ||
+		dto.GetActorId() != "user-42" ||
+		dto.GetClientId() != "console-web" ||
+		dto.GetTraceId() != "4bf92f3577b34da6a3ce929d0e0e4736" ||
+		dto.GetRequestId() != "req-42" ||
+		dto.GetClientIp() != "10.0.0.1" ||
+		dto.GetDetailJson() != `{"ok":true}` {
+		t.Fatalf("unexpected mapped Event DTO: %+v", dto)
+	}
+
+	plan := corecrud.MustBuildResourcePlan[*auditv1.Event](auditv1.EventCRUDDescriptor())
+	listFields, err := newEventListFields()
+	if err != nil {
+		t.Fatalf("newEventListFields() error = %v", err)
+	}
+	query, err := plan.PrepareList(corecrud.ListInput{
+		Collection: "events",
+		Filter:     `category = AUDIT_CATEGORY_AUTHZ AND service = "devops.service" AND success = false`,
+		PageSize:   20,
+	})
+	if err != nil {
+		t.Fatalf("PrepareList() error = %v", err)
+	}
+	built, err := chcrud.BuildListSQL(eventTableSpec, query, listFields, nil)
+	if err != nil {
+		t.Fatalf("BuildListSQL() error = %v", err)
+	}
+	if !strings.Contains(built.PageSQL, "FROM events FINAL") ||
+		!strings.Contains(built.PageSQL, "ORDER BY occurred_at DESC, event_id DESC") ||
+		!strings.Contains(built.PageSQL, "SETTINGS do_not_merge_across_partitions_select_final = 1") {
+		t.Fatalf("unexpected ClickHouse PageSQL: %s", built.PageSQL)
+	}
+	if len(built.PageArgs) != 4 || built.PageArgs[0] != audit.CategoryAuthz || built.PageArgs[1] != "devops.service" || built.PageArgs[2] != false || built.PageArgs[3] != 21 {
+		t.Fatalf("unexpected ClickHouse PageArgs: %#v", built.PageArgs)
+	}
 }

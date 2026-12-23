@@ -1,8 +1,12 @@
 package data
 
 import (
+	"cmp"
 	"context"
+	"encoding/base64"
+	"encoding/json"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -10,6 +14,7 @@ import (
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
 	"github.com/HoronLee/plateau/infra/k8s"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -19,6 +24,46 @@ import (
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
 	servingclient "knative.dev/serving/pkg/client/clientset/versioned"
 )
+
+// A cursor only selects a position inside an already authorized resource and filter.
+type historyCursor struct {
+	Scope string `json:"s"`
+	Time  int64  `json:"t"`
+	Key   string `json:"k"`
+}
+
+func pageHistory[T any](items []T, scope, token string, size int, key func(T) (int64, string)) ([]T, string, error) {
+	var after historyCursor
+	if token != "" {
+		raw, err := base64.RawURLEncoding.DecodeString(token)
+		if err != nil || json.Unmarshal(raw, &after) != nil || after.Scope != scope || after.Key == "" {
+			return nil, "", corecrud.InvalidPageToken("page_token", "page_token does not match the requested history")
+		}
+	}
+	slices.SortFunc(items, func(a, b T) int {
+		at, ak := key(a)
+		bt, bk := key(b)
+		return cmp.Or(cmp.Compare(bt, at), cmp.Compare(bk, ak))
+	})
+	if token != "" {
+		for len(items) > 0 {
+			ts, k := key(items[0])
+			if ts < after.Time || ts == after.Time && k < after.Key {
+				break
+			}
+			items = items[1:]
+		}
+	}
+	if len(items) <= size {
+		return items, "", nil
+	}
+	ts, k := key(items[size-1])
+	raw, err := json.Marshal(historyCursor{Scope: scope, Time: ts, Key: k})
+	if err != nil {
+		return nil, "", err
+	}
+	return items[:size], base64.RawURLEncoding.EncodeToString(raw), nil
+}
 
 var eventClause = regexp.MustCompile(`^(revision|type|revision_not_created)\s*=\s*(?:"([^"\s]+)"|(true))$`)
 

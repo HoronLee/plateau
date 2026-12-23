@@ -3,6 +3,7 @@ package service
 import (
 	"context"
 	"errors"
+	"strings"
 	"testing"
 	"time"
 
@@ -11,13 +12,14 @@ import (
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
 type stubRepo struct {
 	getFn      func(string) (*auditv1.Event, error)
-	listFn     func(biz.ListEventsFilter) ([]*auditv1.Event, error)
+	listFn     func(corecrud.ListQuery) (corecrud.ListResult[*auditv1.Event], error)
 	servicesFn func() ([]string, error)
 }
 
@@ -25,8 +27,8 @@ func (s *stubRepo) SaveBatch(context.Context, []*auditv1.Event) error { return n
 func (s *stubRepo) GetByID(_ context.Context, id string) (*auditv1.Event, error) {
 	return s.getFn(id)
 }
-func (s *stubRepo) List(_ context.Context, f biz.ListEventsFilter) ([]*auditv1.Event, error) {
-	return s.listFn(f)
+func (s *stubRepo) List(_ context.Context, query corecrud.ListQuery) (corecrud.ListResult[*auditv1.Event], error) {
+	return s.listFn(query)
 }
 func (s *stubRepo) ListServices(context.Context) ([]string, error) {
 	if s.servicesFn != nil {
@@ -62,21 +64,23 @@ func TestEventServiceValidationAndErrorMapping(t *testing.T) {
 			}
 			return nil, biz.ErrEventNotFound
 		},
-		listFn: func(f biz.ListEventsFilter) ([]*auditv1.Event, error) {
-			if f.Success == nil || *f.Success {
-				t.Fatalf("expected Success=false filter, got %v", f.Success)
+		listFn: func(query corecrud.ListQuery) (corecrud.ListResult[*auditv1.Event], error) {
+			filterText := query.Filter().String()
+			if !strings.Contains(filterText, "success = false") {
+				t.Fatalf("expected success = false filter, got %q", filterText)
 			}
-			if f.ClientID != "https://claude.ai/oauth/client-metadata.json" {
-				t.Fatalf("expected ClientID filter, got %q", f.ClientID)
+			const wantClientID = "https://claude.ai/oauth/client-metadata.json"
+			if !strings.Contains(filterText, `client_id = "`+wantClientID+`"`) {
+				t.Fatalf("expected client_id filter, got %q", filterText)
 			}
-			return []*auditv1.Event{{
+			return corecrud.NewListResult(query, []*auditv1.Event{{
 				Name:         "events/ev-1",
 				EventId:      "ev-1",
 				Category:     securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHN,
 				OccurredTime: ts,
-				ClientId:     f.ClientID,
+				ClientId:     wantClientID,
 				DetailJson:   "{}",
-			}}, nil
+			}}, "", nil)
 		},
 	}, nil)
 	if err != nil {

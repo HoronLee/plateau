@@ -3,7 +3,6 @@ package biz
 import (
 	"fmt"
 	"regexp"
-	"slices"
 	"strconv"
 	"strings"
 	"unicode/utf8"
@@ -202,7 +201,7 @@ func buildAndValidateUpdatePlan(
 		plan.Ingress = ingress
 	}
 
-	if hasMaskPrefix(paths, "registry_auth.") {
+	if prepared.Has(cloudrunv1.ServiceUpdateFields.RegistryAuth) {
 		plan.RegistryUpdated = true
 		ra := req.GetRegistryAuth()
 		if ra != nil && (ra.Server != nil || ra.Username != nil || ra.Password != nil) {
@@ -214,10 +213,25 @@ func buildAndValidateUpdatePlan(
 		}
 	}
 
-	if hasMaskPrefix(paths, "template.") {
+	if prepared.Has(cloudrunv1.ServiceUpdateFields.Template) {
 		plan.TemplateUpdated = true
 		plan.EnvUpdated = prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerEnv)
-		mergedTmpl := mergeTemplate(current.GetTemplate(), req.GetTemplate(), prepared, paths)
+		mergedSvc, err := prepared.ApplyTo(current)
+		if err != nil {
+			return ServiceUpdatePlan{}, InvalidSpecf("%v", err)
+		}
+		mergedTmpl := mergedSvc.GetTemplate()
+		if mergedTmpl == nil {
+			mergedTmpl = &cloudrunv1.RevisionTemplate{}
+		}
+		if !plan.EnvUpdated && mergedTmpl.GetContainer() != nil {
+			// Existing secret env items were not touched by update_mask; mark them retain_secret so translation preserves them.
+			for _, item := range mergedTmpl.GetContainer().GetEnv() {
+				if item.GetHasSecret() && item.GetValueSource() == nil {
+					item.ValueSource = &cloudrunv1.EnvVar_RetainSecret{RetainSecret: true}
+				}
+			}
+		}
 		normTmpl, err := normalizeAndValidateTemplate(cfg, mergedTmpl, true)
 		if err != nil {
 			return ServiceUpdatePlan{}, err
@@ -235,156 +249,6 @@ func buildAndValidateUpdatePlan(
 	}
 
 	return plan, nil
-}
-
-func mergeTemplate(
-	base *cloudrunv1.RevisionTemplate,
-	patch *cloudrunv1.RevisionTemplate,
-	prepared corecrud.PreparedUpdate[*cloudrunv1.Service],
-	paths []string,
-) *cloudrunv1.RevisionTemplate {
-	merged := proto.CloneOf(base)
-	if merged == nil {
-		merged = &cloudrunv1.RevisionTemplate{}
-	}
-	if merged.Container == nil {
-		merged.Container = &cloudrunv1.Container{}
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateMinInstanceCount) {
-		merged.MinInstanceCount = patch.MinInstanceCount
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateMaxInstanceCount) {
-		merged.MaxInstanceCount = patch.MaxInstanceCount
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateMaxInstanceRequestConcurrency) {
-		merged.MaxInstanceRequestConcurrency = patch.MaxInstanceRequestConcurrency
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateTimeoutSeconds) {
-		merged.TimeoutSeconds = patch.TimeoutSeconds
-	}
-
-	pc := patch.GetContainer()
-	mc := merged.Container
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerImage) {
-		mc.Image = nil
-		if pc != nil {
-			mc.Image = pc.Image
-		}
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerCommand) {
-		mc.Command = nil
-		if pc != nil {
-			mc.Command = slices.Clone(pc.Command)
-		}
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerArgs) {
-		mc.Args = nil
-		if pc != nil {
-			mc.Args = slices.Clone(pc.Args)
-		}
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerEnv) {
-		mc.Env = nil
-		if pc != nil {
-			mc.Env = make([]*cloudrunv1.EnvVar, len(pc.Env))
-			for i, item := range pc.Env {
-				mc.Env[i] = proto.CloneOf(item)
-			}
-		}
-	} else {
-		// Existing secret env items were not touched by update_mask; mark them retain_secret so translation preserves them.
-		for _, item := range mc.Env {
-			if item.GetHasSecret() && item.GetValueSource() == nil {
-				item.ValueSource = &cloudrunv1.EnvVar_RetainSecret{RetainSecret: true}
-			}
-		}
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerCpu) {
-		mc.Cpu = nil
-		if pc != nil {
-			mc.Cpu = pc.Cpu
-		}
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerMemory) {
-		mc.Memory = nil
-		if pc != nil {
-			mc.Memory = pc.Memory
-		}
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerContainerPort) {
-		mc.ContainerPort = nil
-		if pc != nil {
-			mc.ContainerPort = pc.ContainerPort
-		}
-	}
-	if prepared.Has(cloudrunv1.ServiceUpdateFields.TemplateContainerProtocol) {
-		mc.Protocol = nil
-		if pc != nil {
-			mc.Protocol = pc.Protocol
-		}
-	}
-	if hasMaskPrefix(paths, "template.container.startup_probe.") {
-		var patchProbe *cloudrunv1.Probe
-		if pc != nil {
-			patchProbe = pc.StartupProbe
-		}
-		mc.StartupProbe = mergeProbe(mc.StartupProbe, patchProbe, paths, "template.container.startup_probe.")
-	}
-	if hasMaskPrefix(paths, "template.container.liveness_probe.") {
-		var patchProbe *cloudrunv1.Probe
-		if pc != nil {
-			patchProbe = pc.LivenessProbe
-		}
-		mc.LivenessProbe = mergeProbe(mc.LivenessProbe, patchProbe, paths, "template.container.liveness_probe.")
-	}
-	return merged
-}
-
-func mergeProbe(base, patch *cloudrunv1.Probe, paths []string, prefix string) *cloudrunv1.Probe {
-	allSelected := slices.Contains(paths, prefix+"initial_delay_seconds") &&
-		slices.Contains(paths, prefix+"timeout_seconds") &&
-		slices.Contains(paths, prefix+"period_seconds") &&
-		slices.Contains(paths, prefix+"failure_threshold")
-	if allSelected {
-		if patch == nil || patch.GetProbeType() == nil {
-			return nil
-		}
-		return proto.CloneOf(patch)
-	}
-	merged := proto.CloneOf(base)
-	if merged == nil {
-		merged = &cloudrunv1.Probe{}
-	}
-	if patch == nil {
-		return merged
-	}
-	if slices.Contains(paths, prefix+"initial_delay_seconds") {
-		merged.InitialDelaySeconds = patch.InitialDelaySeconds
-	}
-	if slices.Contains(paths, prefix+"timeout_seconds") {
-		merged.TimeoutSeconds = patch.TimeoutSeconds
-	}
-	if slices.Contains(paths, prefix+"period_seconds") {
-		merged.PeriodSeconds = patch.PeriodSeconds
-	}
-	if slices.Contains(paths, prefix+"failure_threshold") {
-		merged.FailureThreshold = patch.FailureThreshold
-	}
-	if patch.GetProbeType() != nil {
-		switch pt := patch.ProbeType.(type) {
-		case *cloudrunv1.Probe_HttpGet:
-			merged.ProbeType = &cloudrunv1.Probe_HttpGet{HttpGet: proto.CloneOf(pt.HttpGet)}
-		case *cloudrunv1.Probe_TcpSocket:
-			merged.ProbeType = &cloudrunv1.Probe_TcpSocket{TcpSocket: proto.CloneOf(pt.TcpSocket)}
-		}
-	}
-	return merged
-}
-
-func hasMaskPrefix(paths []string, prefix string) bool {
-	return slices.ContainsFunc(paths, func(p string) bool {
-		return strings.HasPrefix(p, prefix)
-	})
 }
 
 func validateMetadataFields(displayName, description *string) error {

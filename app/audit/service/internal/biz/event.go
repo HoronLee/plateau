@@ -7,12 +7,15 @@ import (
 	"encoding/json"
 	"fmt"
 	"log/slog"
+	"strconv"
 	"strings"
 	"time"
 
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
 	"github.com/HoronLee/plateau/security/audit"
+	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
 	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	cetypes "github.com/cloudevents/sdk-go/v2/types"
 	"go.opentelemetry.io/otel/trace"
@@ -54,12 +57,6 @@ func AuditCategoryFromStorage(raw string) (securityauditpb.AuditCategory, error)
 	}
 }
 
-// EventCursor positions pagination after a prior (OccurredAt, EventID) tuple.
-type EventCursor struct {
-	OccurredAt time.Time
-	EventID    string
-}
-
 // ListEventsQuery carries caller-supplied list parameters before pagination token decoding.
 type ListEventsQuery struct {
 	StartTime    *time.Time
@@ -79,36 +76,18 @@ type ListEventsQuery struct {
 	PageToken    string
 }
 
-// ListEventsFilter carries validated exact-match predicates and decoded cursor to EventRepo.
-type ListEventsFilter struct {
-	StartTime    *time.Time
-	EndTime      *time.Time
-	Category     string
-	Service      string
-	EventType    string
-	Operation    string
-	ActorType    string
-	ActorID      string
-	ClientID     string
-	ResourceType string
-	ResourceName string
-	Success      *bool
-	TraceID      string
-	Limit        int
-	Cursor       *EventCursor
-}
-
 // EventRepo defines the persistence port owned by biz and implemented by data.
 type EventRepo interface {
 	SaveBatch(ctx context.Context, events []*auditv1.Event) error
 	GetByID(ctx context.Context, eventID string) (*auditv1.Event, error)
-	List(ctx context.Context, filter ListEventsFilter) ([]*auditv1.Event, error)
+	List(ctx context.Context, query corecrud.ListQuery) (corecrud.ListResult[*auditv1.Event], error)
 	ListServices(ctx context.Context) ([]string, error)
 }
 
 // EventUsecase coordinates CloudEvents ingestion projection and read-only event retrieval.
 type EventUsecase struct {
 	repo EventRepo
+	plan *corecrud.ResourcePlan[*auditv1.Event]
 	log  *slog.Logger
 }
 
@@ -117,11 +96,19 @@ func NewEventUsecase(repo EventRepo, l *slog.Logger) (*EventUsecase, error) {
 	if repo == nil {
 		return nil, fmt.Errorf("audit biz: event repository is nil")
 	}
+	plan, err := corecrud.BuildResourcePlan[*auditv1.Event](
+		auditv1.EventCRUDDescriptor(),
+		corecrud.WithPageSize(defaultPageSize, maxPageSize),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("audit biz: build Event ResourcePlan: %w", err)
+	}
 	if l == nil {
 		l = slog.Default()
 	}
 	return &EventUsecase{
 		repo: repo,
+		plan: plan,
 		log:  l.With("scope", "audit/biz/event"),
 	}, nil
 }
@@ -267,15 +254,7 @@ func (uc *EventUsecase) ListEvents(ctx context.Context, q ListEventsQuery) ([]*a
 	if q.PageSize < 0 {
 		return nil, "", ErrInvalidArgument
 	}
-	pageSize := q.PageSize
-	if pageSize == 0 {
-		pageSize = defaultPageSize
-	} else if pageSize > maxPageSize {
-		pageSize = maxPageSize
-	}
-
-	category, err := AuditCategoryToStorage(q.Category)
-	if err != nil {
+	if _, err := AuditCategoryToStorage(q.Category); err != nil {
 		return nil, "", err
 	}
 
@@ -292,66 +271,63 @@ func (uc *EventUsecase) ListEvents(ctx context.Context, q ListEventsQuery) ([]*a
 		return nil, "", ErrInvalidArgument
 	}
 
-	normalizedQuery := ListEventsQuery{
-		StartTime:    startTime,
-		EndTime:      endTime,
-		Category:     q.Category,
-		Service:      strings.TrimSpace(q.Service),
-		EventType:    strings.TrimSpace(q.EventType),
-		Operation:    strings.TrimSpace(q.Operation),
-		ActorType:    strings.TrimSpace(q.ActorType),
-		ActorID:      strings.TrimSpace(q.ActorID),
-		ClientID:     strings.TrimSpace(q.ClientID),
-		ResourceType: strings.TrimSpace(q.ResourceType),
-		ResourceName: strings.TrimSpace(q.ResourceName),
-		Success:      q.Success,
-		TraceID:      strings.ToLower(strings.TrimSpace(q.TraceID)),
+	listQuery, err := uc.plan.PrepareList(corecrud.ListInput{
+		Collection: "events",
+		Filter:     buildEventFilter(q, startTime, endTime),
+		PageSize:   int32(q.PageSize),
+		PageToken:  strings.TrimSpace(q.PageToken),
+	})
+	if err != nil {
+		if crudpb.IsCrudErrorReasonInvalidPageToken(err) {
+			return nil, "", fmt.Errorf("%w: %w", ErrInvalidPageToken, err)
+		}
+		return nil, "", fmt.Errorf("%w: %w", ErrInvalidArgument, err)
 	}
 
-	fp, err := queryFingerprint(normalizedQuery)
+	res, err := uc.repo.List(ctx, listQuery)
 	if err != nil {
+		if crudpb.IsCrudErrorReasonInvalidPageToken(err) {
+			return nil, "", fmt.Errorf("%w: %w", ErrInvalidPageToken, err)
+		}
 		return nil, "", err
 	}
+	return res.Items(), res.NextPageToken(), nil
+}
 
-	filter := ListEventsFilter{
-		StartTime:    normalizedQuery.StartTime,
-		EndTime:      normalizedQuery.EndTime,
-		Category:     category,
-		Service:      normalizedQuery.Service,
-		EventType:    normalizedQuery.EventType,
-		Operation:    normalizedQuery.Operation,
-		ActorType:    normalizedQuery.ActorType,
-		ActorID:      normalizedQuery.ActorID,
-		ClientID:     normalizedQuery.ClientID,
-		ResourceType: normalizedQuery.ResourceType,
-		ResourceName: normalizedQuery.ResourceName,
-		Success:      normalizedQuery.Success,
-		TraceID:      normalizedQuery.TraceID,
-		Limit:        pageSize + 1,
+func buildEventFilter(q ListEventsQuery, startTime, endTime *time.Time) string {
+	clauses := make([]string, 0, 13)
+	if startTime != nil {
+		clauses = append(clauses, "occurred_time >= "+strconv.Quote(startTime.Format(time.RFC3339Nano)))
 	}
-
-	if token := strings.TrimSpace(q.PageToken); token != "" {
-		cursor, err := decodeEventPageToken(token, fp)
-		if err != nil {
-			return nil, "", err
-		}
-		filter.Cursor = cursor
+	if endTime != nil {
+		clauses = append(clauses, "occurred_time <= "+strconv.Quote(endTime.Format(time.RFC3339Nano)))
 	}
-
-	rows, err := uc.repo.List(ctx, filter)
-	if err != nil {
-		return nil, "", err
+	if q.Category != securityauditpb.AuditCategory_AUDIT_CATEGORY_UNSPECIFIED {
+		clauses = append(clauses, "category = "+q.Category.String())
 	}
-
-	var nextToken string
-	if len(rows) > pageSize {
-		rows = rows[:pageSize]
-		nextToken, err = encodeEventPageToken(fp, rows[pageSize-1])
-		if err != nil {
-			return nil, "", fmt.Errorf("encode next page token: %w", err)
+	appendExactString := func(field, val string) {
+		if val = strings.TrimSpace(val); val != "" {
+			clauses = append(clauses, field+" = "+quoteExactFilterString(val))
 		}
 	}
-	return rows, nextToken, nil
+	appendExactString("service", q.Service)
+	appendExactString("event_type", q.EventType)
+	appendExactString("operation", q.Operation)
+	appendExactString("actor_type", q.ActorType)
+	appendExactString("actor_id", q.ActorID)
+	appendExactString("client_id", q.ClientID)
+	appendExactString("resource_type", q.ResourceType)
+	appendExactString("resource_name", q.ResourceName)
+	if q.Success != nil {
+		clauses = append(clauses, "success = "+strconv.FormatBool(*q.Success))
+	}
+	appendExactString("trace_id", strings.ToLower(q.TraceID))
+	return strings.Join(clauses, " AND ")
+}
+
+func quoteExactFilterString(raw string) string {
+	escaped := strings.NewReplacer(`\`, `\\`, `*`, `\*`).Replace(raw)
+	return strconv.Quote(escaped)
 }
 
 // ListServices returns distinct non-empty producer service identifiers observed in storage.

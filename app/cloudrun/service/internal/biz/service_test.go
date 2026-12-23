@@ -549,3 +549,96 @@ func TestServiceUsecaseCustomConfigOverridesAndValidation(t *testing.T) {
 	require.Equal(t, "12Gi", created.GetTemplate().GetContainer().GetMemory())
 	require.Equal(t, int32(150), created.GetTemplate().GetMaxInstanceCount())
 }
+
+func TestServiceUsecasePartialTemplateAndProbeUpdates(t *testing.T) {
+	t.Parallel()
+
+	plan := corecrud.MustBuildResourcePlan[*cloudrunv1.Service](cloudrunv1.ServiceCRUDDescriptor())
+	repo := newFakeServiceRepo("local")
+	uc, err := biz.NewServiceUsecase(repo, nil)
+	require.NoError(t, err)
+	ctx := context.Background()
+	svcName := cloudrunv1.NewServiceName("proj-1", "local", "probe-svc")
+
+	prepCreate, err := plan.PrepareCreate(&cloudrunv1.Service{
+		Template: &cloudrunv1.RevisionTemplate{
+			Container: &cloudrunv1.Container{
+				Image:         proto.String("ghcr.io/acme/probe:v1"),
+				ContainerPort: proto.Int32(9090),
+				Env: []*cloudrunv1.EnvVar{
+					{Name: "API_SECRET", ValueSource: &cloudrunv1.EnvVar_SecretValue{SecretValue: "s3cr3t"}},
+				},
+				StartupProbe: &cloudrunv1.Probe{
+					PeriodSeconds: proto.Int32(5),
+					ProbeType: &cloudrunv1.Probe_TcpSocket{
+						TcpSocket: &cloudrunv1.TCPSocketAction{Port: proto.Int32(9090)},
+					},
+				},
+				LivenessProbe: &cloudrunv1.Probe{
+					InitialDelaySeconds: proto.Int32(10),
+					ProbeType: &cloudrunv1.Probe_HttpGet{
+						HttpGet: &cloudrunv1.HTTPGetAction{Path: proto.String("/healthz")},
+					},
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+	created, err := uc.CreateService(ctx, svcName, prepCreate)
+	require.NoError(t, err)
+
+	// Simulate stored runtime masking the secret env item with has_secret=true and empty value_source.
+	repo.mu.Lock()
+	repo.runtime[svcName.MustFormat()].Template.Container.Env[0] = &cloudrunv1.EnvVar{Name: "API_SECRET", HasSecret: true}
+	repo.mu.Unlock()
+
+	// 1. Update only cpu and startup_probe.period_seconds: secret env retains secret, tcp_socket preserved.
+	updCPU, err := plan.PrepareUpdate(&cloudrunv1.Service{
+		Name: svcName.MustFormat(),
+		Etag: created.GetEtag(),
+		Template: &cloudrunv1.RevisionTemplate{
+			Container: &cloudrunv1.Container{
+				Cpu: proto.String("1"),
+				StartupProbe: &cloudrunv1.Probe{
+					PeriodSeconds: proto.Int32(15),
+				},
+			},
+		},
+	}, &fieldmaskpb.FieldMask{Paths: []string{
+		cloudrunv1.ServiceUpdateFields.TemplateContainerCpu.String(),
+		cloudrunv1.ServiceUpdateFields.TemplateContainerStartupProbePeriodSeconds.String(),
+	}})
+	require.NoError(t, err)
+	afterCPU, err := uc.UpdateService(ctx, svcName, updCPU)
+	require.NoError(t, err)
+	require.Equal(t, "1", afterCPU.GetTemplate().GetContainer().GetCpu())
+	require.Equal(t, int32(15), afterCPU.GetTemplate().GetContainer().GetStartupProbe().GetPeriodSeconds())
+	require.NotNil(t, afterCPU.GetTemplate().GetContainer().GetStartupProbe().GetTcpSocket())
+	require.Equal(t, int32(9090), afterCPU.GetTemplate().GetContainer().GetStartupProbe().GetTcpSocket().GetPort())
+	require.True(t, repo.lastUpdatePlan.Template.GetContainer().GetEnv()[0].GetRetainSecret())
+
+	// 2. Switch startup_probe from tcp_socket to empty http_get (relying on default path/port) and clear liveness_probe.
+	updProbe, err := plan.PrepareUpdate(&cloudrunv1.Service{
+		Name: svcName.MustFormat(),
+		Etag: afterCPU.GetEtag(),
+		Template: &cloudrunv1.RevisionTemplate{
+			Container: &cloudrunv1.Container{
+				StartupProbe: &cloudrunv1.Probe{
+					ProbeType: &cloudrunv1.Probe_HttpGet{HttpGet: &cloudrunv1.HTTPGetAction{}},
+				},
+				LivenessProbe: nil,
+			},
+		},
+	}, &fieldmaskpb.FieldMask{Paths: []string{
+		cloudrunv1.ServiceUpdateFields.TemplateContainerStartupProbe.String(),
+		cloudrunv1.ServiceUpdateFields.TemplateContainerLivenessProbe.String(),
+	}})
+	require.NoError(t, err)
+	afterProbe, err := uc.UpdateService(ctx, svcName, updProbe)
+	require.NoError(t, err)
+	require.Nil(t, afterProbe.GetTemplate().GetContainer().GetStartupProbe().GetTcpSocket())
+	require.NotNil(t, afterProbe.GetTemplate().GetContainer().GetStartupProbe().GetHttpGet())
+	require.Equal(t, "/", afterProbe.GetTemplate().GetContainer().GetStartupProbe().GetHttpGet().GetPath())
+	require.Equal(t, int32(9090), afterProbe.GetTemplate().GetContainer().GetStartupProbe().GetHttpGet().GetPort())
+	require.Nil(t, afterProbe.GetTemplate().GetContainer().GetLivenessProbe())
+}

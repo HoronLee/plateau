@@ -24,6 +24,7 @@ import (
 	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
 	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/Servora-Kit/servora/obs/metrics"
 	"github.com/go-jose/go-jose/v4"
 	jwtlib "github.com/golang-jwt/jwt/v5"
@@ -48,8 +49,8 @@ func (m *memoryRepo) GetByID(_ context.Context, id string) (*auditv1.Event, erro
 	}
 	return nil, biz.ErrEventNotFound
 }
-func (m *memoryRepo) List(context.Context, biz.ListEventsFilter) ([]*auditv1.Event, error) {
-	return []*auditv1.Event{m.event}, nil
+func (m *memoryRepo) List(_ context.Context, query corecrud.ListQuery) (corecrud.ListResult[*auditv1.Event], error) {
+	return corecrud.NewListResult(query, []*auditv1.Event{m.event}, "", nil)
 }
 func (m *memoryRepo) ListServices(context.Context) ([]string, error) {
 	return []string{m.event.GetService()}, nil

@@ -12,6 +12,8 @@ import (
 	auditv1 "github.com/HoronLee/plateau/api/gen/go/plateau/audit/v1"
 	"github.com/HoronLee/plateau/security/audit"
 	securityauditpb "github.com/Servora-Kit/servora/api/go/servora/security/audit/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	slicecrud "github.com/Servora-Kit/servora/crud/slice"
 	cloudevents "github.com/cloudevents/sdk-go/v2"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
@@ -20,9 +22,35 @@ type fakeEventRepo struct {
 	saved      []*auditv1.Event
 	saveErr    error
 	byID       map[string]*auditv1.Event
-	listFn     func(ListEventsFilter) ([]*auditv1.Event, error)
+	events     []*auditv1.Event
+	listFields *slicecrud.ListFields[*auditv1.Event]
 	saveCalled int
 	services   []string
+}
+
+func newFakeEventListFields(t *testing.T) *slicecrud.ListFields[*auditv1.Event] {
+	t.Helper()
+	fields, err := slicecrud.NewListFields[*auditv1.Event](
+		slicecrud.Bind(auditv1.EventFields.OccurredTime, func(ev *auditv1.Event) *timestamppb.Timestamp { return ev.GetOccurredTime() }).Filter().Order(),
+		slicecrud.Bind(auditv1.EventFields.EventId, func(ev *auditv1.Event) string { return ev.GetEventId() }).Filter().Order(),
+		slicecrud.Bind(auditv1.EventFields.Category, func(ev *auditv1.Event) securityauditpb.AuditCategory { return ev.GetCategory() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.Service, func(ev *auditv1.Event) string { return ev.GetService() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.EventType, func(ev *auditv1.Event) string { return ev.GetEventType() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.Operation, func(ev *auditv1.Event) string { return ev.GetOperation() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.ActorType, func(ev *auditv1.Event) string { return ev.GetActorType() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.ActorId, func(ev *auditv1.Event) string { return ev.GetActorId() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.ClientId, func(ev *auditv1.Event) string { return ev.GetClientId() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.ResourceType, func(ev *auditv1.Event) string { return ev.GetResourceType() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.ResourceName, func(ev *auditv1.Event) string { return ev.GetResourceName() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.Success, func(ev *auditv1.Event) bool { return ev.GetSuccess() }).Filter(),
+		slicecrud.Bind(auditv1.EventFields.TraceId, func(ev *auditv1.Event) string { return ev.GetTraceId() }).Filter(),
+		slicecrud.DefaultOrder[*auditv1.Event](auditv1.EventFields.OccurredTime, corecrud.OrderDescending),
+		slicecrud.CursorKey("event_id", corecrud.OrderDescending, func(ev *auditv1.Event) string { return ev.GetEventId() }),
+	)
+	if err != nil {
+		t.Fatalf("NewListFields() error = %v", err)
+	}
+	return fields
 }
 
 func (f *fakeEventRepo) SaveBatch(_ context.Context, events []*auditv1.Event) error {
@@ -42,11 +70,11 @@ func (f *fakeEventRepo) GetByID(_ context.Context, eventID string) (*auditv1.Eve
 	return ev, nil
 }
 
-func (f *fakeEventRepo) List(_ context.Context, filter ListEventsFilter) ([]*auditv1.Event, error) {
-	if f.listFn != nil {
-		return f.listFn(filter)
+func (f *fakeEventRepo) List(_ context.Context, query corecrud.ListQuery) (corecrud.ListResult[*auditv1.Event], error) {
+	if f.listFields != nil {
+		return slicecrud.List(f.events, query, f.listFields, nil)
 	}
-	return nil, nil
+	return corecrud.NewListResult(query, []*auditv1.Event{}, "", nil)
 }
 
 func (f *fakeEventRepo) ListServices(_ context.Context) ([]string, error) {
@@ -168,24 +196,8 @@ func TestListEventsPaginationAndFilterFingerprintBinding(t *testing.T) {
 	}
 
 	repo := &fakeEventRepo{
-		listFn: func(f ListEventsFilter) ([]*auditv1.Event, error) {
-			var out []*auditv1.Event
-			for _, ev := range all {
-				if f.Cursor != nil {
-					evTime := ev.GetOccurredTime().AsTime()
-					beforeCursor := evTime.Before(f.Cursor.OccurredAt) ||
-						(evTime.Equal(f.Cursor.OccurredAt) && ev.GetEventId() < f.Cursor.EventID)
-					if !beforeCursor {
-						continue
-					}
-				}
-				out = append(out, ev)
-				if len(out) == f.Limit {
-					break
-				}
-			}
-			return out, nil
-		},
+		events:     all,
+		listFields: newFakeEventListFields(t),
 	}
 	uc, err := NewEventUsecase(repo, nil)
 	if err != nil {
@@ -243,5 +255,17 @@ func TestListEventsPaginationAndFilterFingerprintBinding(t *testing.T) {
 	gotServices, err := uc.ListServices(context.Background())
 	if err != nil || len(gotServices) != 3 || gotServices[1] != "//cms.service" {
 		t.Fatalf("ListServices() = (%v, %v)", gotServices, err)
+	}
+
+	// Literal '*' inside ResourceName must be escaped as exact match rather than wildcard.
+	repo.events = append(repo.events, &auditv1.Event{
+		EventId:      "ev-star",
+		OccurredTime: timestamppb.New(t1.Add(time.Second)),
+		Service:      "identity.service",
+		ResourceName: "projects/foo*bar",
+	})
+	starEvents, _, err := uc.ListEvents(context.Background(), ListEventsQuery{ResourceName: "projects/foo*bar"})
+	if err != nil || len(starEvents) != 1 || starEvents[0].GetEventId() != "ev-star" {
+		t.Fatalf("ListEvents(literal wildcard) = (%+v, %v)", starEvents, err)
 	}
 }
