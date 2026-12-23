@@ -35,3 +35,4 @@ node_modules/
 *.swp
 .alma-snapshots
 .alma/
+.claude/settings.local.json
