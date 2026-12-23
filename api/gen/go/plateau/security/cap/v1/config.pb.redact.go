@@ -31,6 +31,8 @@ func (x *CAP) RedactFields() {
 	if x == nil {
 		return
 	}
-	value := ``
-	x.SigningSecret = &value
+	{
+		value := ``
+		x.SigningSecret = &value
+	}
 }

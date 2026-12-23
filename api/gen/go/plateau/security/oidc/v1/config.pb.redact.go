@@ -31,7 +31,9 @@ func (x *OIDCClient) RedactFields() {
 	if x == nil {
 		return
 	}
-	value := ``
-	x.ClientSecret = &value
+	{
+		value := ``
+		x.ClientSecret = &value
+	}
 	x.CookieSecret = ``
 }

@@ -1,0 +1,25 @@
+syntax = "proto3";
+
+package plateau.devops.v1;
+
+import "google/api/field_behavior.proto";
+import "google/protobuf/timestamp.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1;devopsv1";
+
+// ConditionStatus represents the tri-state evaluation of a controller reconciliation condition.
+enum ConditionStatus {
+  CONDITION_STATUS_UNSPECIFIED = 0;
+  CONDITION_STATUS_TRUE = 1;
+  CONDITION_STATUS_FALSE = 2;
+  CONDITION_STATUS_UNKNOWN = 3;
+}
+
+// Condition reports one status condition from the DevOps Kubernetes reconciliation loop.
+message Condition {
+  string type = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  ConditionStatus status = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reason = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp last_transition_time = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}

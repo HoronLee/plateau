@@ -43,8 +43,10 @@ func (x *IdentityProvider) RedactFields() {
 	if x == nil {
 		return
 	}
-	value := ``
-	x.ClientSecret = &value
+	{
+		value := ``
+		x.ClientSecret = &value
+	}
 }
 
 // Redact returns a redacted representation without mutating x.

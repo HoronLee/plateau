@@ -94,8 +94,10 @@ func (x *RegistryAuth) RedactFields() {
 	if x == nil {
 		return
 	}
-	value := `[REDACTED]`
-	x.Password = &value
+	{
+		value := `[REDACTED]`
+		x.Password = &value
+	}
 }
 
 // Redact returns a redacted representation without mutating x.

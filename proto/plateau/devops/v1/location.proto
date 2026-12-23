@@ -1,0 +1,49 @@
+syntax = "proto3";
+
+package plateau.devops.v1;
+
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "plateau/location/v1/location.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1;devopsv1";
+
+// LocationService exposes Kubernetes deployment target clusters enabled for DevOps under a tenant project.
+service LocationService {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+
+  // ListLocations returns DevOps target clusters available to a tenant project.
+  rpc ListLocations(plateau.location.v1.ListLocationsRequest) returns (plateau.location.v1.ListLocationsResponse) {
+    option (google.api.http) = {get: "/v1/devops/{parent=projects/*}/locations"};
+    option (google.api.method_signature) = "parent";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // GetLocation returns metadata for a single DevOps target cluster under a tenant project.
+  rpc GetLocation(plateau.location.v1.GetLocationRequest) returns (plateau.location.v1.Location) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/locations/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/locations/{location}"
+        variable: "project"
+      }
+    };
+  }
+}

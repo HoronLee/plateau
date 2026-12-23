@@ -1,0 +1,271 @@
+syntax = "proto3";
+
+package plateau.devops.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/devops/v1/types.proto";
+import "servora/errors/v1/errors.proto";
+import "servora/redact/v3/redact.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1;devopsv1";
+
+// RepoConnectionService manages explicit project-scoped Git repository connections and credentials.
+service RepoConnectionService {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreateRepoConnection registers a Git repository connection under a project.
+  rpc CreateRepoConnection(CreateRepoConnectionRequest) returns (RepoConnection) {
+    option (google.api.http) = {
+      post: "/v1/devops/{parent=projects/*}/repoConnections"
+      body: "repo_connection"
+    };
+    option (google.api.method_signature) = "parent,repo_connection,repo_connection_id";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // GetRepoConnection returns one repository connection by canonical resource name.
+  rpc GetRepoConnection(GetRepoConnectionRequest) returns (RepoConnection) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/repoConnections/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/repoConnections/{repo_connection}"
+        variable: "project"
+      }
+    };
+  }
+
+  // ListRepoConnections paginates repository connections belonging to a project.
+  rpc ListRepoConnections(ListRepoConnectionsRequest) returns (ListRepoConnectionsResponse) {
+    option (google.api.http) = {get: "/v1/devops/{parent=projects/*}/repoConnections"};
+    option (google.api.method_signature) = "parent";
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // UpdateRepoConnection applies partial updates or credential rotations to an existing repository connection.
+  rpc UpdateRepoConnection(UpdateRepoConnectionRequest) returns (RepoConnection) {
+    option (google.api.http) = {
+      patch: "/v1/devops/{repo_connection.name=projects/*/repoConnections/*}"
+      body: "repo_connection"
+    };
+    option (google.api.method_signature) = "repo_connection,update_mask";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "repo_connection.name"
+        pattern: "projects/{project}/repoConnections/{repo_connection}"
+        variable: "project"
+      }
+    };
+  }
+
+  // DeleteRepoConnection removes an unreferenced repository connection and its managed credential Secret.
+  rpc DeleteRepoConnection(DeleteRepoConnectionRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/devops/{name=projects/*/repoConnections/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/repoConnections/{repo_connection}"
+        variable: "project"
+      }
+    };
+  }
+}
+
+// RepoConnectionErrorReason classifies domain failures returned by RepoConnectionService.
+enum RepoConnectionErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  REPO_CONNECTION_ERROR_REASON_UNSPECIFIED = 0;
+  REPO_CONNECTION_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  REPO_CONNECTION_ERROR_REASON_ALREADY_EXISTS = 2 [(servora.errors.v1.code) = 409];
+  REPO_CONNECTION_ERROR_REASON_ETAG_MISMATCH = 3 [(servora.errors.v1.code) = 409];
+  REPO_CONNECTION_ERROR_REASON_CONFLICT = 4 [(servora.errors.v1.code) = 409];
+  REPO_CONNECTION_ERROR_REASON_IN_USE = 5 [(servora.errors.v1.code) = 409];
+  REPO_CONNECTION_ERROR_REASON_INVALID_SPEC = 6 [(servora.errors.v1.code) = 400];
+  REPO_CONNECTION_ERROR_REASON_CLUSTER_UNAVAILABLE = 7 [(servora.errors.v1.code) = 503];
+}
+
+// RepoCredentials carries write-only HTTPS Git authentication credentials.
+message RepoCredentials {
+  optional string username = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 256
+  ];
+  optional string token = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 4096,
+    (servora.redact.v3.value).string = "[REDACTED]"
+  ];
+}
+
+// RepoConnection represents a project-scoped Git repository binding shared by applications.
+message RepoConnection {
+  option (google.api.resource) = {
+    type: "devops.plateau.dev/RepoConnection"
+    pattern: "projects/{project}/repoConnections/{repo_connection}"
+    singular: "repoConnection"
+    plural: "repoConnections"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string uid = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string display_name = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 64
+  ];
+  // Normalized HTTPS repository URL; accepts built-in Forgejo "owner/repo" shorthand on input.
+  optional string repo_url = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.max_len = 1024
+  ];
+  // Git provider type: forgejo, github, gitlab, gitea, or generic.
+  optional string provider = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 32
+  ];
+  // Optional self-hosted Git provider base URL for PaC API calls.
+  optional string provider_url = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 512
+  ];
+  // Optional HTTPS Git authentication credentials; write-only and never returned on reads.
+  RepoCredentials credentials = 7 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = INPUT_ONLY,
+    (servora.redact.v3.value).message = {apply: true}
+  ];
+  // Optional webhook shared secret for Pipelines-as-Code verification; write-only.
+  optional string webhook_secret = 8 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = INPUT_ONLY,
+    (buf.validate.field).string.max_len = 1024,
+    (servora.redact.v3.value).string = "[REDACTED]"
+  ];
+  bool has_token = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool has_webhook_secret = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string pac_repository_name = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string referenced_by = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string webhook_url = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 generation = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 observed_generation = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool reconciling = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated Condition conditions = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 19;
+}
+
+// CreateRepoConnectionRequest creates a repository connection under a project.
+message CreateRepoConnectionRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  RepoConnection repo_connection = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true,
+    (servora.redact.v3.value).message = {apply: true}
+  ];
+  // Optional client-specified connection ID; if omitted, derived from repository path segments (e.g. "owner-repo").
+  string repo_connection_id = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 40
+  ];
+}
+
+// GetRepoConnectionRequest retrieves one repository connection by canonical resource name.
+message GetRepoConnectionRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/RepoConnection"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListRepoConnectionsRequest paginates repository connections under a project.
+message ListRepoConnectionsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 4 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListRepoConnectionsResponse returns a page of repository connections.
+message ListRepoConnectionsResponse {
+  repeated RepoConnection repo_connections = 1;
+  string next_page_token = 2;
+}
+
+// UpdateRepoConnectionRequest applies partial configuration or credential updates to a repository connection.
+message UpdateRepoConnectionRequest {
+  RepoConnection repo_connection = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true,
+    (servora.redact.v3.value).message = {apply: true}
+  ];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DeleteRepoConnectionRequest deletes an unreferenced repository connection.
+message DeleteRepoConnectionRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/RepoConnection"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+  bool allow_missing = 3 [(google.api.field_behavior) = OPTIONAL];
+}

@@ -1,0 +1,300 @@
+syntax = "proto3";
+
+package plateau.devops.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/devops/v1/types.proto";
+import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1;devopsv1";
+
+// ApplicationService manages project-scoped DevOps applications spanning CI source, artifacts, and GitOps delivery.
+service ApplicationService {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreateApplication creates a CI-only, CD-only, or CI+CD application under a project.
+  rpc CreateApplication(CreateApplicationRequest) returns (Application) {
+    option (google.api.http) = {
+      post: "/v1/devops/{parent=projects/*}/applications"
+      body: "application"
+    };
+    option (google.api.method_signature) = "parent,application,application_id";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // GetApplication returns one DevOps application by canonical resource name.
+  rpc GetApplication(GetApplicationRequest) returns (Application) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/applications/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/applications/{application}"
+        variable: "project"
+      }
+    };
+  }
+
+  // ListApplications paginates DevOps applications belonging to a project.
+  rpc ListApplications(ListApplicationsRequest) returns (ListApplicationsResponse) {
+    option (google.api.http) = {get: "/v1/devops/{parent=projects/*}/applications"};
+    option (google.api.method_signature) = "parent";
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // UpdateApplication applies partial configuration updates to an existing DevOps application.
+  rpc UpdateApplication(UpdateApplicationRequest) returns (Application) {
+    option (google.api.http) = {
+      patch: "/v1/devops/{application.name=projects/*/applications/*}"
+      body: "application"
+    };
+    option (google.api.method_signature) = "application,update_mask";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "application.name"
+        pattern: "projects/{project}/applications/{application}"
+        variable: "project"
+      }
+    };
+  }
+
+  // DeleteApplication removes a DevOps application binding and optionally cascades workload deletion via Argo CD.
+  rpc DeleteApplication(DeleteApplicationRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/devops/{name=projects/*/applications/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/applications/{application}"
+        variable: "project"
+      }
+    };
+  }
+}
+
+// ApplicationErrorReason classifies domain failures returned by ApplicationService.
+enum ApplicationErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  APPLICATION_ERROR_REASON_UNSPECIFIED = 0;
+  APPLICATION_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
+  APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND = 3 [(servora.errors.v1.code) = 404];
+  APPLICATION_ERROR_REASON_ALREADY_EXISTS = 4 [(servora.errors.v1.code) = 409];
+  APPLICATION_ERROR_REASON_ETAG_MISMATCH = 5 [(servora.errors.v1.code) = 409];
+  APPLICATION_ERROR_REASON_CONFLICT = 6 [(servora.errors.v1.code) = 409];
+  APPLICATION_ERROR_REASON_INVALID_SPEC = 7 [(servora.errors.v1.code) = 400];
+  APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE = 8 [(servora.errors.v1.code) = 503];
+}
+
+// SourceConfig binds an application to a source RepoConnection and optional working directory.
+message SourceConfig {
+  optional string connection_ref = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 63
+    }
+  ];
+  optional string context_dir = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 512
+  ];
+}
+
+// ArtifactConfig binds an application to its OCI image repository path.
+message ArtifactConfig {
+  optional string repository = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 512
+    }
+  ];
+}
+
+// DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
+message DeliveryTarget {
+  optional string environment = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 32
+    }
+  ];
+  optional string location = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 63
+  ];
+  optional string connection_ref = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 63
+    }
+  ];
+  optional string target_revision = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 256
+  ];
+  optional string path = 5 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 512
+    }
+  ];
+  optional bool auto_sync = 6 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DeliveryConfig groups GitOps deployment targets for an application.
+message DeliveryConfig {
+  repeated DeliveryTarget targets = 1 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DeliveryTargetStatus exposes controller-derived Argo CD association identifiers for one environment.
+message DeliveryTargetStatus {
+  string environment = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string argo_application = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string argo_url = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// Application represents a project-scoped DevOps application spanning source, artifact, and delivery associations.
+message Application {
+  option (google.api.resource) = {
+    type: "devops.plateau.dev/Application"
+    pattern: "projects/{project}/applications/{application}"
+    singular: "application"
+    plural: "applications"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string uid = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string display_name = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 64
+  ];
+  SourceConfig source = 4 [(google.api.field_behavior) = OPTIONAL];
+  ArtifactConfig artifact = 5 [(google.api.field_behavior) = OPTIONAL];
+  DeliveryConfig delivery = 6 [(google.api.field_behavior) = OPTIONAL];
+  int64 generation = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 observed_generation = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool reconciling = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated Condition conditions = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated DeliveryTargetStatus target_statuses = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string registry_url = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 14;
+}
+
+// CreateApplicationRequest creates a DevOps application under a project.
+message CreateApplicationRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  Application application = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  string application_id = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// GetApplicationRequest retrieves one DevOps application by canonical resource name.
+message GetApplicationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/Application"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListApplicationsRequest paginates DevOps applications belonging to a project.
+message ListApplicationsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 4 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListApplicationsResponse returns a page of DevOps applications.
+message ListApplicationsResponse {
+  repeated Application applications = 1;
+  string next_page_token = 2;
+}
+
+// UpdateApplicationRequest applies partial updates to an existing DevOps application.
+message UpdateApplicationRequest {
+  Application application = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true
+  ];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DeleteApplicationRequest removes an application binding and optionally cascades workload cleanup.
+message DeleteApplicationRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/Application"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+  bool allow_missing = 3 [(google.api.field_behavior) = OPTIONAL];
+  bool cascade_delete_workloads = 4 [(google.api.field_behavior) = OPTIONAL];
+}
