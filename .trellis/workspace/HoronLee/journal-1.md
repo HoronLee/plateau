@@ -1328,3 +1328,32 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 47: 交付 DevOps D1 应用、仓库连接、Zot 换票与控制台工作台
+<!-- trellis-session: v=2 fp=4f5e4562e97b2a7f -->
+
+**Date**: 2026-12-24
+**Task**: 交付 DevOps D1 应用、仓库连接、Zot 换票与控制台工作台
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+发布 servora v0.20.0 CRUD 扩展并完成 plateau D1 全链路交付（OpenFGA devops 授权、RepoConnection 与 Application 控制器、无状态 devops-service 与 Zot /v2/token 动态换票、Console DevOps 工作台及 401 熔断与下拉菜单交互修复）。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ec3e9d34` | feat(security,identity): extract atomic keyfile helper and harden OIDC |
+| `0024f027` | feat(authz,resourcemanager): grant service-account management relation |
+| `284f1873` | feat(api): add plateau.devops.v1 contracts and regenerate redact code |
+| `53d83975` | refactor(cloudrun,audit): adopt servora v0.20.0 crud and list adapters |
+| `2cf8e356` | feat(devops,controller): add D1 controllers, service, and Zot token auth |
+| `90f3a3c9` | feat(console): add DevOps pages and fix reauth loop and modal lock |
+| `1846c3c1` | docs(trellis): update devops and console specs and D1 task records |
+
+### Status
+
+[OK] **Completed**

@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 46
-- **Last Active**: 2026-12-18
+- **Total Sessions**: 47
+- **Last Active**: 2026-12-24
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1330 | Active |
+| `journal-1.md` | ~1359 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 47 | 2026-12-24 | 交付 DevOps D1 应用、仓库连接、Zot 换票与控制台工作台 | `ec3e9d34`, `0024f027`, `284f1873`, `53d83975`, `2cf8e356`, `90f3a3c9`, `1846c3c1` | `main` |
 | 46 | 2026-12-18 | 完成 D0 DevOps 基础设施准备与全链路验收 | `b6b90e35`, `02587a88` | `main` |
 | 45 | 2026-12-16 | 使用 NATS JetStream 替换 Plateau Kafka 并发布 Servora v0.19.1 | `15de45b2`, `f5268a7b`, `799f867f` | `main` |
 | 44 | 2026-12-16 | Cloud Run 无状态部署诊断与 OTel 应用日志精简重构及双仓发版 | `b39e6d73`, `1956fbbe`, `cd146571` | `main` |
