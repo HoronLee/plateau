@@ -41,10 +41,13 @@ data:
   IDENTITY_GRPC_ENDPOINT: "discovery:///identity.service"
   AUDIT_GRPC_ENDPOINT: "discovery:///audit.service"
   RESOURCEMANAGER_GRPC_ENDPOINT: "discovery:///resourcemanager.service"
+  DEVOPS_GRPC_ENDPOINT: "discovery:///devops.service"
   IDENTITY_INTERNAL_ORIGIN: "http://identity-service:20000"
   IDENTITY_JWKS_URI: "http://identity-service:20000/keys"
   IDENTITY_OIDC_SIGNING_KEY_PATH: "/app/configs/secrets/oidc-signing.pem"
   IDENTITY_OIDC_CRYPTO_KEY_PATH: "/app/configs/secrets/oidc-crypto.key"
+  ZOT_TOKEN_SIGNING_KEY_PATH: "/app/configs/secrets/zot-token.key"
+  ZOT_TOKEN_CERT_PATH: "/app/configs/secrets/zot-token.crt"
 
   # 初始管理员与 SMTP 非敏感配置
   IDENTITY_BOOTSTRAP_USER_EMAIL: "admin@plateau.local"

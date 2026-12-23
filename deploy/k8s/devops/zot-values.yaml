@@ -24,8 +24,9 @@ test:
 mountConfig: true
 mountSecret: false
 secretFiles: null
+# 运行时仅通过 vendor/zot/install.yaml 从 zot-token-keys 投影挂载公钥证书 zot-token.crt，不暴露私钥。
 externalSecrets:
-  - secretName: zot-htpasswd
+  - secretName: zot-token-keys
     mountPath: /secret
 
 configFiles:
@@ -41,10 +42,11 @@ configFiles:
         "externalUrl": "https://registry.plateau.localhost",
         "compat": ["docker2s2"],
         "auth": {
-          "htpasswd": {
-            "path": "/secret/htpasswd"
+          "bearer": {
+            "realm": "https://registry.plateau.localhost/v2/token",
+            "service": "zot",
+            "cert": "/secret/zot-token.crt"
           },
-          "apikey": true,
           "openid": {
             "providers": {
               "oidc": {
@@ -63,40 +65,6 @@ configFiles:
           },
           "repositories": {
             "**": {
-              "defaultPolicy": [],
-              "anonymousPolicy": []
-            },
-            "demo/**": {
-              "policies": [
-                {
-                  "users": ["ci-builder", "ci-nocache-builder", "devops-tester@plateau.local"],
-                  "actions": ["read", "create", "update"]
-                },
-                {
-                  "users": ["workload-puller"],
-                  "actions": ["read"]
-                }
-              ],
-              "defaultPolicy": [],
-              "anonymousPolicy": []
-            },
-            "demo/buildcache/**": {
-              "policies": [
-                {
-                  "users": ["ci-builder", "devops-tester@plateau.local"],
-                  "actions": ["read", "create", "update"]
-                }
-              ],
-              "defaultPolicy": [],
-              "anonymousPolicy": []
-            },
-            "other/**": {
-              "policies": [
-                {
-                  "users": ["other-project"],
-                  "actions": ["read", "create", "update"]
-                }
-              ],
               "defaultPolicy": [],
               "anonymousPolicy": []
             }

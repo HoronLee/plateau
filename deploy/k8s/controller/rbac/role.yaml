@@ -5,9 +5,43 @@ metadata:
   name: plateau-controller-manager
 rules:
 - apiGroups:
+  - ""
+  resources:
+  - namespaces
+  verbs:
+  - get
+  - list
+  - watch
+- apiGroups:
+  - ""
+  resources:
+  - secrets
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - argoproj.io
+  resources:
+  - applications
+  - appprojects
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
   - devops.plateau.dev
   resources:
   - applications
+  - repoconnections
   verbs:
   - create
   - delete
@@ -20,13 +54,33 @@ rules:
   - devops.plateau.dev
   resources:
   - applications/finalizers
+  - repoconnections/finalizers
   verbs:
   - update
 - apiGroups:
   - devops.plateau.dev
   resources:
   - applications/status
+  - repoconnections/status
   verbs:
   - get
   - patch
   - update
+- apiGroups:
+  - pipelinesascode.tekton.dev
+  resources:
+  - repositories
+  verbs:
+  - create
+  - delete
+  - get
+  - list
+  - patch
+  - update
+  - watch
+- apiGroups:
+  - tekton.dev
+  resources:
+  - pipelineruns
+  verbs:
+  - create

@@ -19,7 +19,7 @@ patches:
       group: apps
       version: v1
       kind: Deployment
-      name: ((identity|audit|admin|blog|resourcemanager|cloudrun)-service|plateau-controller-manager)
+      name: ((identity|audit|admin|blog|resourcemanager|cloudrun|devops)-service|plateau-controller-manager)
     patch: |-
       - op: replace
         path: /spec/template/spec/containers/0/securityContext/readOnlyRootFilesystem
@@ -107,9 +107,7 @@ patches:
             p, role:demo-admin, applications, *, demo/*, allow
             p, role:demo-admin, logs, get, demo/*, allow
             p, role:demo-admin, repositories, get, *, allow
-            g, 01a26054-b450-74f2-a5b0-437bafbc9c7b, role:admin
-            g, 01a28919-9f20-7b5a-82c7-14f3eab4e7fb, role:demo-admin
-            g, 01a2891a-293a-7af8-b436-c73ac7e89162, role:demo-viewer
+            g, admin@plateau.local, role:admin
         server:
           env:
             - name: SSL_CERT_DIR

@@ -174,11 +174,31 @@ jobs:
             echo ""
             echo "\`${total}\`"
             echo ""
-            echo "<details><summary>Function coverage details</summary>"
+            echo "<details><summary>Package coverage details</summary>"
             echo ""
-            echo '```text'
-            go tool cover -func=coverage.out
-            echo '```'
+            echo "| Package | Coverage |"
+            echo "| --- | --- |"
+            awk '
+              NR == 1 { next }
+              {
+                num[$1] = $2
+                cnt[$1] += $3
+              }
+              END {
+                for (k in num) {
+                  split(k, p, ":")
+                  dir = p[1]
+                  sub(/\/[^\/]+$/, "", dir)
+                  stmts[dir] += num[k]
+                  if (cnt[k] > 0) cov[dir] += num[k]
+                }
+                for (d in stmts) {
+                  pct = stmts[d] > 0 ? (cov[d] * 100.0 / stmts[d]) : 0
+                  printf "| `%s` | %.1f%% |\n", d, pct
+                }
+              }
+            ' coverage.out | LC_ALL=C sort
+            echo ""
             echo "</details>"
           } >> "$GITHUB_STEP_SUMMARY"
 

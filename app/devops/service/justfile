@@ -1,0 +1,7 @@
+import "../../../just/service.just"
+
+OPENAPI_PROTO_PATHS := "proto/plateau/devops/v1"
+
+# 生成本地或生产环境使用的 Zot Bearer Token 独立 RSA-2048 私钥与自签 X.509 证书
+keygen *args:
+    @go run ./cmd/keygen {{ args }}

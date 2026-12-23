@@ -219,6 +219,67 @@ patches:
           START_SSH_SERVER=true
         webhook: ALLOWED_HOST_LIST=pipelines-as-code-controller.pipelines-as-code.svc.cluster.local,*.example.com
   - target:
+      version: v1
+      kind: ConfigMap
+      name: zot-config
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: zot-config
+        namespace: plateau
+      data:
+        config.json: |-
+          {
+            "distSpecVersion": "1.1.1",
+            "storage": {
+              "rootDirectory": "/var/lib/registry"
+            },
+            "http": {
+              "address": "0.0.0.0",
+              "port": "5000",
+              "externalUrl": "https://registry.example.com",
+              "compat": ["docker2s2"],
+              "auth": {
+                "bearer": {
+                  "realm": "https://registry.example.com/v2/token",
+                  "service": "zot",
+                  "cert": "/secret/zot-token.crt"
+                },
+                "openid": {
+                  "providers": {
+                    "oidc": {
+                      "name": "Plateau Identity",
+                      "issuer": "https://id.example.com",
+                      "clientid": "zot",
+                      "scopes": ["openid", "profile", "email"]
+                    }
+                  }
+                }
+              },
+              "accessControl": {
+                "adminPolicy": {
+                  "users": ["admin", "admin@example.com"],
+                  "actions": ["read", "create", "update", "delete"]
+                },
+                "repositories": {
+                  "**": {
+                    "defaultPolicy": [],
+                    "anonymousPolicy": []
+                  }
+                }
+              }
+            },
+            "extensions": {
+              "search": {
+                "enable": true
+              },
+              "ui": {
+                "enable": true
+              }
+            }
+          }
+  - target:
       group: gateway.envoyproxy.io
       version: v1alpha1
       kind: SecurityPolicy

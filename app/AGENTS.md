@@ -13,6 +13,7 @@
 - `app/blog/service/` + `app/blog/web/`：平台博客示例应用（Go service + Nuxt Web；当前暂停功能维护，`just dev` 默认跳过，Kustomize 部署仍默认包含以供展示，本地开发可通过 `just dev -- --blog` 按需启动）
 - `app/resourcemanager/service/`：顶层多租户资源目录服务（维护 `Organization -> Project` 层级、项目级 `ServiceAccount`/`ServiceAccountKey` 与多角色 `Actor` 成员关系，HTTP 挂载于单一控制面网关 `api.plateau.localhost` 及云控制台同源路由并校验 `TenantClaims` JWT、gRPC 校验 `ServiceClaims` JWT，通过 Identity `OAuthClientService` 编排底层机器凭据并通过最小权限 `UserService` 富化成员展示资料与同步 OpenFGA 关系元组）
 - `app/cloudrun/service/`：Serverless 容器托管与实时排障控制面（维护 PostgreSQL `services` 薄目录索引与多地域 Knative Serving `Service`/`Revision` 实时编排、受管 K8s Secret 零明文托管、K8s 事件聚合与 `user-container` 多实例实时日志流 SSE/gRPC，HTTP `:20050` 校验 `TenantClaims` JWT、gRPC `:20051` 校验 `ServiceClaims` JWT 并通过 OpenFGA `project` 级权限统一授权）
+- `app/devops/service/`：云原生 DevOps 控制面（纯无状态、零自建 PostgreSQL / Ent，直接以管理集群 `pcp-*` 命名空间内的 `devops.plateau.dev/v1alpha1` `RepoConnection`、`Application` CRD 与受管 Git 凭据 Secret 为唯一存储真值；HTTP `:20060` 校验 `TenantClaims` JWT 并挂载 Zot OCI Distribution `GET /v2/token` 动态换票端点，gRPC `:20061` 校验 `ServiceClaims` JWT，统一消费 OpenFGA `can_view_devops` / `can_manage_devops` 项目授权）
 - `app/console/web/`：租户统一云平台控制台（品牌 **Plateau Cloud Console**，纯 CSR Vite + React 19 + TanStack Router/Query + shadcn/ui，无独立后端 BFF，由 Envoy Gateway `console-oidc-policy` 托管 OIDC 登录卸载并同源转发 `/v1/<service>` 与 `/userinfo`）
 
 各服务目录可包含：
@@ -74,6 +75,7 @@ just service::identity::run         # 宿主机单独编译运行 Identity 服�
 just service::admin::run            # 宿主机单独编译运行 Admin 服务
 just service::resourcemanager::run  # 宿主机单独编译运行 ResourceManager 服务
 just service::cloudrun::run         # 宿主机单独编译运行 CloudRun 服务
+just service::devops::run           # 宿主机单独编译运行 DevOps 服务
 just web::identity::dev             # Identity 前端开发服务
 just web::admin::dev                # Admin 前端开发服务
 just web::console::dev              # Cloud Console 前端开发服务

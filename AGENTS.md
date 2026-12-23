@@ -4,7 +4,7 @@
 
 ## 本地端口
 
-- 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager、Console、CloudRun，新增平台核心服务从 `20060` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
+- 本地应用端口统一落在 `20000–20999` 区间（避开 k3s / containerd `10010` 及 `10248–10259` 等系统占用端口），每个应用固定分配 10 个端口：`+0` HTTP、`+1` gRPC、`+2` Web，`+3～+9` 预留。平台核心服务从 `20000` 起由低到高顺排（Identity、Audit、Admin、ResourceManager、Console、CloudRun、DevOps，新增平台核心服务从 `20070` 起顺延）；外围/站点业务应用从 `20990` 起由高到低倒排（Blog 占用 `20990–20999`，后续同类应用从 `20980` 往前排），互不挤占顺延编号。
 - 此约定用于本地监听和容器服务端口规划；共享中间件端口和生产公开网关端口不受影响。同一应用的宿主机单跑与本地端口转发不可同时占用相同端口。
 - 本地全栈开发默认在 Kubernetes（OrbStack / 本地 k3s）中通过 Envoy Gateway（`:443` HTTPS，`:80` 自动 301 跳转，由 `cert-manager` 自签本地根 CA 签发通配证书）暴露 RFC 6761 回环域名 `https://id.plateau.localhost`、`https://admin.plateau.localhost`、`https://console.plateau.localhost`、`https://blog.plateau.localhost`、`https://api.plateau.localhost`、`https://s3.plateau.localhost`、`https://git.plateau.localhost`、`https://registry.plateau.localhost`、`https://argocd.plateau.localhost` 及租户容器数据面泛域名 `https://*.run.plateau.localhost`（免改 `/etc/hosts`），各应用自身监听端口仍保持 `20000–20999` 分配不变。Web 的 dev 与 preview/start 默认共用 Web 端口，不同时启动。改动公开入口时，同步对应 `*_PUBLIC_ORIGIN`、Web 端口和网关路由配置。
 
@@ -16,11 +16,12 @@
 | ResourceManager | 20030–20039 | 20030 | 20031 | 20032（预留） |
 | Console（Plateau Cloud Console） | 20040–20049 | 20040（预留） | 20041（预留） | 20042 |
 | CloudRun | 20050–20059 | 20050 | 20051 | 20052（预留） |
+| DevOps | 20060–20069 | 20060 | 20061 | 20062（预留） |
 | Blog（倒排，暂停维护） | 20990–20999 | 20990 | 20991 | 20992 |
 
 ## 目录结构
 
-- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun}/**/v1`；通用 `crud`、安全注解/错误及通用中间件配置契约由 `buf.build/servora/servora` 提供；六个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager`、`cloudrun` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
+- `proto/` 公开源 Proto 定义（单一 BSR 模块 `buf.build/plateau/plateau`，公开 `.proto` 统一位于 `proto/plateau/{security,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun,devops}/**/v1`；通用 `crud`、安全注解/错误及通用中间件配置契约由 `buf.build/servora/servora` 提供；七个对外业务域 `identity`、`admin`、`audit`、`blog`、`resourcemanager`、`cloudrun`、`devops` 统一遵循 AIP-191 单包多 service `plateau.<domain>.v1` 与简洁资源文件名，不带 `_service` 后缀）
 - `api/` 平台领域 Proto 生成产物（详见 [api/AGENTS.md](api/AGENTS.md)）
   - `gen/go/` 所有微服务的 Go Proto 生成输出目录
   - `gen/ts/` 所有微服务的 TypeScript Proto 生成输出目录
@@ -80,6 +81,7 @@ just fmt-proto-check
 just breaking          # 手动对比 BUF_BREAKING_AGAINST（默认 .git#ref=origin/main；0.x 关闭自动拦截，v1.0.0 恢复）
 just api-ts-check
 just service::identity::keygen
+just service::devops::keygen
 just openfga-model-validate
 just openfga-model-test
 just openfga-model-apply

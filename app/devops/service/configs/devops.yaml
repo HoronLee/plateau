@@ -1,0 +1,11 @@
+devops:
+  forgejo_public_url: "${FORGEJO_PUBLIC_ORIGIN:https://git.plateau.localhost}"
+  registry_public_url: "${REGISTRY_PUBLIC_ORIGIN:https://registry.plateau.localhost}"
+  pac_webhook_url: "${PAC_WEBHOOK_URL:http://pipelines-as-code-controller.pipelines-as-code.svc.cluster.local:8080}"
+  argocd_public_url: "${ARGOCD_PUBLIC_ORIGIN:https://argocd.plateau.localhost}"
+  identity_internal_url: "${IDENTITY_INTERNAL_ORIGIN:http://identity-service:20000}"
+  zot_token:
+    service: "${ZOT_TOKEN_SERVICE:zot}"
+    signing_key_path: "${ZOT_TOKEN_SIGNING_KEY_PATH:./configs/secrets/zot-token.key}"
+    cert_path: "${ZOT_TOKEN_CERT_PATH:./configs/secrets/zot-token.crt}"
+    ttl_seconds: 300

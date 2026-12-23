@@ -116,3 +116,74 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: plateau-cloudrun-orchestrator
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: devops-service
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: Role
+metadata:
+  name: plateau-devops-control
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+rules:
+  - apiGroups: [""]
+    resources: ["pods"]
+    verbs: ["get", "list", "watch", "patch", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "watch"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: plateau-devops-control
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+subjects:
+  - kind: ServiceAccount
+    name: devops-service
+    namespace: plateau
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: plateau-devops-control
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRole
+metadata:
+  name: plateau-devops-orchestrator
+  labels:
+    app.kubernetes.io/part-of: plateau
+rules:
+  - apiGroups: [""]
+    resources: ["namespaces"]
+    verbs: ["get", "create", "update"]
+  - apiGroups: [""]
+    resources: ["secrets"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+  - apiGroups: ["devops.plateau.dev"]
+    resources: ["repoconnections", "applications"]
+    verbs: ["get", "list", "create", "update", "patch", "delete"]
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: plateau-devops-orchestrator
+  labels:
+    app.kubernetes.io/part-of: plateau
+subjects:
+  - kind: ServiceAccount
+    name: devops-service
+    namespace: plateau
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: plateau-devops-orchestrator

@@ -1,0 +1,76 @@
+syntax = "proto3";
+
+package plateau.internal.devops.conf;
+
+import "buf/validate/validate.proto";
+import "servora/conf/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen;conf";
+
+// Devops 配置 DevOps 控制面服务依赖的外部系统基址与 Zot 动态换票参数。
+message Devops {
+  option (servora.conf.v1.section) = true;
+
+  // 内建 Forgejo 公开访问基址，用于将 owner/repo 简写展开为完整仓库 URL。
+  optional string forgejo_public_url = 1 [
+    (servora.conf.v1.field) = {default: "https://git.plateau.localhost"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // 内建 Zot OCI 镜像仓库公开访问基址，同时用作默认制品路径前缀、外链与 /v2/token 签发者（iss/realm）。
+  optional string registry_public_url = 2 [
+    (servora.conf.v1.field) = {default: "https://registry.plateau.localhost"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // Tekton Pipelines-as-Code 接收 Git Webhook 的地址，用于向用户展示配置指引。
+  optional string pac_webhook_url = 3 [
+    (servora.conf.v1.field) = {default: "http://pipelines-as-code-controller.pipelines-as-code.svc.cluster.local:8080"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // Argo CD 公开访问基址，用于拼接环境目标跳转到原生 Argo CD 应用详情的外链。
+  optional string argocd_public_url = 4 [
+    (servora.conf.v1.field) = {default: "https://argocd.plateau.localhost"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // 集群内 Identity 服务 HTTP 内部地址，供 /v2/token 校验机器账号 client_credentials。
+  optional string identity_internal_url = 5 [
+    (servora.conf.v1.field) = {default: "http://identity-service:20000"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // Zot OCI Distribution /v2/token Bearer 换票签发配置。
+  ZotToken zot_token = 6;
+}
+
+// ZotToken 配置 Zot http.auth.bearer 换票端点的签名私钥、受众与短期令牌有效期。
+message ZotToken {
+  // 对应 Zot http.auth.bearer.service 的受众名称（aud）。
+  optional string service = 1 [
+    (servora.conf.v1.field) = {default: "zot"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // RSA 签名私钥 PEM 文件路径（仅挂载于 devops-service，与 Identity OIDC 密钥隔离）。
+  optional string signing_key_path = 2 [
+    (servora.conf.v1.field) = {default: "./configs/secrets/zot-token.key"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // 对应自签 X.509 公钥证书 PEM 文件路径（供校验密钥对匹配，Zot 仅挂载此公钥证书）。
+  optional string cert_path = 3 [
+    (servora.conf.v1.field) = {default: "./configs/secrets/zot-token.crt"},
+    (buf.validate.field).string.min_len = 1
+  ];
+
+  // 换发 Bearer Token 的有效期（秒），默认 300 秒（5 分钟）。
+  optional int32 ttl_seconds = 4 [
+    (servora.conf.v1.field) = {default: "300"},
+    (buf.validate.field).int32 = {
+      gte: 30
+      lte: 3600
+    }
+  ];
+}

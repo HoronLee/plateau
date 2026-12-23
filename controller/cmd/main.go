@@ -19,12 +19,17 @@ package main
 import (
 	"crypto/tls"
 	"flag"
+	"log/slog"
 	"os"
+	"strings"
+	"time"
 
 	// Import all Kubernetes client auth plugins (e.g. Azure, GCP, OIDC, etc.)
 	// to ensure that exec-entrypoint and run can make use of them.
 	_ "k8s.io/client-go/plugin/pkg/client/auth"
 
+	"google.golang.org/protobuf/proto"
+	"google.golang.org/protobuf/types/known/durationpb"
 	"k8s.io/apimachinery/pkg/runtime"
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
@@ -35,7 +40,9 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
+	devopscontroller "github.com/HoronLee/plateau/controller/internal/controller/devops"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -181,6 +188,49 @@ func main() {
 		os.Exit(1)
 	}
 
+	argoCDNamespace := envOrDefault("ARGOCD_NAMESPACE", devopscontroller.DefaultArgoCDNamespace)
+	registryHost := envOrDefault("REGISTRY_PUBLIC_ORIGIN", "https://registry.plateau.localhost")
+
+	var provisioner devopscontroller.RegistryCredentialProvisioner
+	if rmEndpoint := strings.TrimSpace(envOrDefault("RESOURCEMANAGER_DIRECT_ADDR", "resourcemanager-service:20031")); rmEndpoint != "" {
+		if secret := strings.TrimSpace(os.Getenv("IDENTITY_CONTROLLER_CLIENT_SECRET")); secret != "" {
+			oidcCfg := &oidcpb.OIDCClient{
+				Issuer:       proto.String(envOrDefault("IDENTITY_PUBLIC_ORIGIN", "https://id.plateau.localhost")),
+				InternalUrl:  envOrDefault("IDENTITY_INTERNAL_ORIGIN", "http://identity-service:20000"),
+				ClientId:     proto.String(envOrDefault("IDENTITY_CONTROLLER_CLIENT_ID", "controller")),
+				ClientSecret: proto.String(secret),
+				HttpTimeout:  durationpb.New(5 * time.Second),
+			}
+			p, cleanup, provErr := devopscontroller.NewGRPCRegistryCredentialProvisioner(rmEndpoint, oidcCfg, slog.Default())
+			if provErr != nil {
+				setupLog.Error(provErr, "Failed to initialize ResourceManager registry provisioner")
+				os.Exit(1)
+			}
+			defer cleanup()
+			provisioner = p
+		} else {
+			setupLog.Info("IDENTITY_CONTROLLER_CLIENT_SECRET not set; registry Secret self-healing provisioner disabled")
+		}
+	}
+
+	if err := (&devopscontroller.RepoConnectionReconciler{
+		Client:          mgr.GetClient(),
+		Scheme:          mgr.GetScheme(),
+		ArgoCDNamespace: argoCDNamespace,
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "Unable to create controller", "controller", "RepoConnection")
+		os.Exit(1)
+	}
+	if err := (&devopscontroller.ApplicationReconciler{
+		Client:              mgr.GetClient(),
+		Scheme:              mgr.GetScheme(),
+		ArgoCDNamespace:     argoCDNamespace,
+		RegistryHost:        registryHost,
+		RegistryProvisioner: provisioner,
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "Unable to create controller", "controller", "Application")
+		os.Exit(1)
+	}
 	// +kubebuilder:scaffold:builder
 
 	if err := mgr.AddHealthzCheck("healthz", healthz.Ping); err != nil {
@@ -197,4 +247,11 @@ func main() {
 		setupLog.Error(err, "Failed to run manager")
 		os.Exit(1)
 	}
+}
+
+func envOrDefault(key, fallback string) string {
+	if v := strings.TrimSpace(os.Getenv(key)); v != "" {
+		return v
+	}
+	return fallback
 }

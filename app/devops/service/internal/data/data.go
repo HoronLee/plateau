@@ -1,0 +1,91 @@
+// Package data implements stateless Kubernetes CRD and Secret storage for the DevOps control plane.
+package data
+
+import (
+	"context"
+	"fmt"
+	"log/slog"
+
+	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
+	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
+	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
+	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
+	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/infra/location"
+	svrk8s "github.com/Servora-Kit/servora/infra/k8s"
+	infranats "github.com/Servora-Kit/servora/infra/nats"
+	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
+	"github.com/google/wire"
+	"k8s.io/apimachinery/pkg/runtime"
+	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
+)
+
+// ProviderSet wires stateless DevOps Kubernetes access, location discovery, repositories, OpenFGA, and NATS.
+var ProviderSet = wire.NewSet(
+	NewK8sPool,
+	NewLocationHandler,
+	NewControlClient,
+	NewData,
+	NewRepoConnectionRepo,
+	NewApplicationRepo,
+	fgapkg.New,
+	infranats.NewOptional,
+)
+
+// Data bundles shared management-cluster Kubernetes access and normalized DevOps runtime configuration.
+type Data struct {
+	pool   *k8s.Pool
+	client ctrlclient.Client
+	cfg    *conf.Devops
+	log    *slog.Logger
+}
+
+// NewData validates and bundles shared stateless data-layer dependencies.
+func NewData(pool *k8s.Pool, client ctrlclient.Client, cfg *conf.Devops, logger *slog.Logger) (*Data, error) {
+	if pool == nil {
+		return nil, fmt.Errorf("devops data: k8s pool is nil")
+	}
+	if client == nil {
+		return nil, fmt.Errorf("devops data: control client is nil")
+	}
+	normCfg, err := biz.NormalizeConfig(cfg)
+	if err != nil {
+		return nil, err
+	}
+	if logger == nil {
+		logger = slog.Default()
+	}
+	return &Data{
+		pool:   pool,
+		client: client,
+		cfg:    normCfg,
+		log:    logger.With("scope", "devops/data"),
+	}, nil
+}
+
+// NewK8sPool constructs the hot-reloaded multi-cluster Kubernetes connection pool.
+func NewK8sPool(cfg *k8spb.Cluster, logger *slog.Logger) (*k8s.Pool, func(), error) {
+	return k8s.NewPool(context.Background(), cfg, logger)
+}
+
+// NewLocationHandler constructs the read-only LocationService handler filtered for DevOps clusters.
+func NewLocationHandler(pool *k8s.Pool) (*location.Handler, error) {
+	return location.NewHandler(pool, biz.ProductDevOps)
+}
+
+// NewControlClient constructs the management-cluster controller-runtime client registered with DevOps CRDs.
+func NewControlClient(pool *k8s.Pool) (ctrlclient.Client, error) {
+	if pool == nil {
+		return nil, fmt.Errorf("devops data: k8s pool is nil")
+	}
+	rc, err := pool.RESTConfigFor(biz.DefaultControlLocation, biz.ProductDevOps)
+	if err != nil {
+		return nil, fmt.Errorf("devops data: resolve control cluster rest config: %w", err)
+	}
+	return svrk8s.NewRuntimeClient(rc, devopsv1alpha1.AddToScheme)
+}
+
+// NewScheme registers core/v1 and devops.plateau.dev/v1alpha1 into a Kubernetes runtime Scheme.
+func NewScheme() (*runtime.Scheme, error) {
+	return svrk8s.NewScheme(devopsv1alpha1.AddToScheme)
+}

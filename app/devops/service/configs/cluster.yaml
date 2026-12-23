@@ -1,0 +1,4 @@
+cluster:
+  kubeconfig: "${K8S_KUBECONFIG:}"
+  namespace: "${K8S_CLUSTER_SECRET_NAMESPACE:plateau}"
+  local_fallback: "${K8S_LOCAL_FALLBACK:true}"

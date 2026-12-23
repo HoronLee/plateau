@@ -1,0 +1,3 @@
+audit_emitter:
+  enabled: true
+  subject: "${AUDIT_NATS_SUBJECT:plateau.audit.events}"

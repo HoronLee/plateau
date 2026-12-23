@@ -92,7 +92,7 @@ k8s_yaml(encode_yaml_stream(rendered_objects))
 # ------------------------------------------------------------------------------
 # Go 微服务：宿主机增量交叉编译 + 容器内原地同步二进制并秒级重启进程
 # ------------------------------------------------------------------------------
-GO_SERVICES = ['identity', 'audit', 'admin', 'resourcemanager', 'cloudrun']
+GO_SERVICES = ['identity', 'audit', 'admin', 'resourcemanager', 'cloudrun', 'devops']
 if enable_blog:
     GO_SERVICES.append('blog')
 
@@ -143,6 +143,9 @@ local_resource(
     'GOMAXPROCS=4 GOMEMLIMIT=4GiB CGO_ENABLED=0 GOOS=linux GOARCH=' + target_arch + ' go build -o .tiltbuild/controller/manager ./controller/cmd',
     deps=[
         './controller',
+        './api/gen/go',
+        './security',
+        './transport',
     ],
     ignore=[
         './controller/**/*_test.go',
@@ -397,6 +400,14 @@ k8s_resource(
     labels=['backend'],
 )
 
+devops_deps = ['devops-compile', 'openfga-setup', 'identity-service'] + (['nats'] if overlay == 'local' else [])
+k8s_resource(
+    'devops-service',
+    resource_deps=devops_deps,
+    links=['https://api.plateau.localhost/docs/devops/'],
+    labels=['backend'],
+)
+
 admin_deps = ['admin-compile', 'openfga-setup', 'identity-service', 'audit-service', 'resourcemanager-service'] + (['nats'] if overlay == 'local' else [])
 k8s_resource(
     'admin-service',
@@ -409,13 +420,14 @@ k8s_resource(
     'plateau-controller-manager',
     objects=[
         'applications.devops.plateau.dev:customresourcedefinition',
+        'repoconnections.devops.plateau.dev:customresourcedefinition',
         'plateau-controller-manager:serviceaccount',
         'plateau-controller-manager:clusterrole',
         'plateau-controller-manager:clusterrolebinding',
         'plateau-controller-leader-election:role',
         'plateau-controller-leader-election:rolebinding',
     ],
-    resource_deps=['controller-compile'],
+    resource_deps=['controller-compile', 'identity-service', 'resourcemanager-service'],
     labels=['backend'],
 )
 
@@ -434,7 +446,8 @@ k8s_resource(
 )
 k8s_resource(
     'zot',
-    objects=['zot:serviceaccount', 'zot-config:configmap'] + (['zot-htpasswd:secret'] if overlay == 'local' else []),
+    objects=['zot:serviceaccount', 'zot-config:configmap'],
+    resource_deps=['devops-service', 'envoy-gateway-routes'],
     links=['https://registry.plateau.localhost'],
     labels=['devops'],
 )
@@ -485,7 +498,7 @@ k8s_resource(
 )
 k8s_resource(
     'console-web',
-    resource_deps=['identity-service', 'resourcemanager-service', 'cloudrun-service'],
+    resource_deps=['identity-service', 'resourcemanager-service', 'cloudrun-service', 'devops-service'],
     links=['https://console.plateau.localhost'],
     labels=['web'],
 )

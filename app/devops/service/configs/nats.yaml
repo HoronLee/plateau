@@ -1,0 +1,6 @@
+nats:
+  urls:
+    - "${NATS_URL:nats://nats:4222}"
+  name: devops.service
+  auth:
+    token: "${NATS_TOKEN:}"

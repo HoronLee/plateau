@@ -163,6 +163,13 @@ spec:
           port: 20050
     - matches:
         - path:
+            type: PathPrefix
+            value: /v1/devops
+      backendRefs:
+        - name: devops-service
+          port: 20060
+    - matches:
+        - path:
             type: Exact
             value: /userinfo
       backendRefs:
@@ -220,6 +227,13 @@ spec:
       backendRefs:
         - name: cloudrun-service
           port: 20050
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /v1/devops
+      backendRefs:
+        - name: devops-service
+          port: 20060
 ---
 # 公开云控制面免认证 OpenAPI 文档路由（按 /docs/<service> 子路径隔离）
 apiVersion: gateway.networking.k8s.io/v1
@@ -250,6 +264,13 @@ spec:
       backendRefs:
         - name: cloudrun-service
           port: 20050
+    - matches:
+        - path:
+            type: PathPrefix
+            value: /docs/devops
+      backendRefs:
+        - name: devops-service
+          port: 20060
 ---
 apiVersion: gateway.networking.k8s.io/v1
 kind: HTTPRoute
@@ -341,6 +362,13 @@ spec:
   hostnames:
     - registry.plateau.localhost
   rules:
+    - matches:
+        - path:
+            type: Exact
+            value: /v2/token
+      backendRefs:
+        - name: devops-service
+          port: 20060
     - matches:
         - path:
             type: PathPrefix

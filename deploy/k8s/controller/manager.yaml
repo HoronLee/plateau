@@ -32,6 +32,11 @@ spec:
           args:
             - --health-probe-bind-address=:8081
             - --metrics-bind-address=0
+          envFrom:
+            - configMapRef:
+                name: plateau-env
+            - secretRef:
+                name: plateau-secrets
           ports:
             - name: health
               containerPort: 8081

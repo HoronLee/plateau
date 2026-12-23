@@ -26,7 +26,56 @@ metadata:
     app.kubernetes.io/version: "v2.1.24"
     app.kubernetes.io/managed-by: Helm
 data:
-  config.json: "{\n  \"distSpecVersion\": \"1.1.1\",\n  \"storage\": {\n    \"rootDirectory\": \"/var/lib/registry\"\n  },\n  \"http\": {\n    \"address\": \"0.0.0.0\",\n    \"port\": \"5000\",\n    \"externalUrl\": \"https://registry.plateau.localhost\",\n    \"compat\": [\"docker2s2\"],\n    \"auth\": {\n      \"htpasswd\": {\n        \"path\": \"/secret/htpasswd\"\n      },\n      \"apikey\": true,\n      \"openid\": {\n        \"providers\": {\n          \"oidc\": {\n            \"name\": \"Plateau Identity\",\n            \"issuer\": \"https://id.plateau.localhost\",\n            \"clientid\": \"zot\",\n            \"scopes\": [\"openid\", \"profile\", \"email\"]\n          }\n        }\n      }\n    },\n    \"accessControl\": {\n      \"adminPolicy\": {\n        \"users\": [\"admin\", \"admin@plateau.local\"],\n        \"actions\": [\"read\", \"create\", \"update\", \"delete\"]\n      },\n      \"repositories\": {\n        \"**\": {\n          \"defaultPolicy\": [],\n          \"anonymousPolicy\": []\n        },\n        \"demo/**\": {\n          \"policies\": [\n            {\n              \"users\": [\"ci-builder\", \"ci-nocache-builder\", \"devops-tester@plateau.local\"],\n              \"actions\": [\"read\", \"create\", \"update\"]\n            },\n            {\n              \"users\": [\"workload-puller\"],\n              \"actions\": [\"read\"]\n            }\n          ],\n          \"defaultPolicy\": [],\n          \"anonymousPolicy\": []\n        },\n        \"demo/buildcache/**\": {\n          \"policies\": [\n            {\n              \"users\": [\"ci-builder\", \"devops-tester@plateau.local\"],\n              \"actions\": [\"read\", \"create\", \"update\"]\n            }\n          ],\n          \"defaultPolicy\": [],\n          \"anonymousPolicy\": []\n        },\n        \"other/**\": {\n          \"policies\": [\n            {\n              \"users\": [\"other-project\"],\n              \"actions\": [\"read\", \"create\", \"update\"]\n            }\n          ],\n          \"defaultPolicy\": [],\n          \"anonymousPolicy\": []\n        }\n      }\n    }\n  },\n  \"extensions\": {\n    \"search\": {\n      \"enable\": true\n    },\n    \"ui\": {\n      \"enable\": true\n    }\n  }\n}"
+  config.json: |-
+    {
+      "distSpecVersion": "1.1.1",
+      "storage": {
+        "rootDirectory": "/var/lib/registry"
+      },
+      "http": {
+        "address": "0.0.0.0",
+        "port": "5000",
+        "externalUrl": "https://registry.plateau.localhost",
+        "compat": ["docker2s2"],
+        "auth": {
+          "bearer": {
+            "realm": "https://registry.plateau.localhost/v2/token",
+            "service": "zot",
+            "cert": "/secret/zot-token.crt"
+          },
+          "openid": {
+            "providers": {
+              "oidc": {
+                "name": "Plateau Identity",
+                "issuer": "https://id.plateau.localhost",
+                "clientid": "zot",
+                "scopes": ["openid", "profile", "email"]
+              }
+            }
+          }
+        },
+        "accessControl": {
+          "adminPolicy": {
+            "users": ["admin", "admin@plateau.local"],
+            "actions": ["read", "create", "update", "delete"]
+          },
+          "repositories": {
+            "**": {
+              "defaultPolicy": [],
+              "anonymousPolicy": []
+            }
+          }
+        }
+      },
+      "extensions": {
+        "search": {
+          "enable": true
+        },
+        "ui": {
+          "enable": true
+        }
+      }
+    }
 
 ---
 # Source: zot/templates/service.yaml
@@ -106,7 +155,8 @@ spec:
             - mountPath: '/etc/zot'
               name: zot-config
             - mountPath: "/secret"
-              name: "zot-htpasswd"
+              name: "zot-token-cert"
+              readOnly: true
           livenessProbe:
             initialDelaySeconds: 5
             httpGet:
@@ -140,7 +190,10 @@ spec:
             sources:
               - configMap:
                   name: zot-config
-        - name: zot-htpasswd
+        - name: zot-token-cert
           secret:
-            secretName: zot-htpasswd
+            secretName: zot-token-keys
+            items:
+              - key: zot-token.crt
+                path: zot-token.crt
       dnsPolicy: ClusterFirst

@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 
@@ -16,6 +17,8 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 	require.NoError(t, devopsv1alpha1.AddToScheme(scheme))
 	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("Application")))
 	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("ApplicationList")))
+	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("RepoConnection")))
+	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("RepoConnectionList")))
 
 	t.Run("CI-only omits delivery and fake status", func(t *testing.T) {
 		ciApp := &devopsv1alpha1.Application{
@@ -29,11 +32,11 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 			},
 			Spec: devopsv1alpha1.ApplicationSpec{
 				Source: &devopsv1alpha1.SourceSpec{
-					RepoURL:    "https://git.plateau.localhost/demo/sample.git",
-					ContextDir: "services/api",
+					ConnectionRef: "main-repo",
+					ContextDir:    "services/api",
 				},
 				Artifact: &devopsv1alpha1.ArtifactSpec{
-					Repository: "registry.plateau.localhost/demo/sample-api",
+					Repository: "registry.plateau.localhost/01a2643d-51fe-7d22-b818-23bddb9903a8/sample-api",
 				},
 			},
 		}
@@ -52,12 +55,12 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 		require.True(t, ok)
 		require.Contains(t, specMap, "source")
 		require.Contains(t, specMap, "artifact")
-		require.NotContains(t, specMap, "build")
 		require.NotContains(t, specMap, "delivery")
 		require.NotContains(t, rawMap, "status")
 	})
 
-	t.Run("CD-only omits source and build", func(t *testing.T) {
+	t.Run("CD-only omits source and preserves autoSync pointer", func(t *testing.T) {
+		autoSyncFalse := false
 		cdApp := &devopsv1alpha1.Application{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: devopsv1alpha1.GroupVersion.String(),
@@ -73,10 +76,10 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 						{
 							Environment:    "dev",
 							Location:       "local",
-							Namespace:      "pcp-r6xx2dbd5vzbwpgt",
-							RepoURL:        "https://git.plateau.localhost/demo/deploy.git",
+							ConnectionRef:  "deploy-repo",
 							TargetRevision: "main",
 							Path:           "apps/sample/overlays/dev",
+							AutoSync:       &autoSyncFalse,
 						},
 					},
 				},
@@ -89,10 +92,35 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 		var decoded devopsv1alpha1.Application
 		require.NoError(t, json.Unmarshal(raw, &decoded))
 		require.Nil(t, decoded.Spec.Source)
-		require.Nil(t, decoded.Spec.Build)
 		require.Nil(t, decoded.Spec.Artifact)
 		require.NotNil(t, decoded.Spec.Delivery)
 		require.Len(t, decoded.Spec.Delivery.Targets, 1)
+		require.NotNil(t, decoded.Spec.Delivery.Targets[0].AutoSync)
+		require.False(t, *decoded.Spec.Delivery.Targets[0].AutoSync)
 		require.Empty(t, decoded.Status.Conditions)
+	})
+
+	t.Run("RepoConnection deepcopy and JSON round-trip", func(t *testing.T) {
+		conn := &devopsv1alpha1.RepoConnection{
+			TypeMeta: metav1.TypeMeta{
+				APIVersion: devopsv1alpha1.GroupVersion.String(),
+				Kind:       "RepoConnection",
+			},
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "sample-app",
+				Namespace: "pcp-r6xx2dbd5vzbwpgt",
+			},
+			Spec: devopsv1alpha1.RepoConnectionSpec{
+				DisplayName: "Sample App",
+				RepoURL:     "https://git.plateau.localhost/demo/sample-app",
+				Provider:    "forgejo",
+				ProviderURL: "https://git.plateau.localhost",
+				SecretRef:   &corev1.LocalObjectReference{Name: "devops-repo-sample-app"},
+			},
+		}
+		cloned := conn.DeepCopy()
+		require.Equal(t, conn, cloned)
+		cloned.Spec.SecretRef.Name = "changed"
+		require.Equal(t, "devops-repo-sample-app", conn.Spec.SecretRef.Name)
 	})
 }

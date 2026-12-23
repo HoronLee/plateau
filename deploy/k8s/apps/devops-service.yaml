@@ -1,0 +1,99 @@
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: devops-service
+  namespace: plateau
+  labels:
+    app.kubernetes.io/name: devops-service
+    app.kubernetes.io/part-of: plateau
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app.kubernetes.io/name: devops-service
+  template:
+    metadata:
+      labels:
+        app.kubernetes.io/name: devops-service
+        app.kubernetes.io/part-of: plateau
+    spec:
+      serviceAccountName: devops-service
+      securityContext:
+        runAsNonRoot: true
+        runAsUser: 10001
+        runAsGroup: 10001
+        fsGroup: 10001
+        seccompProfile:
+          type: RuntimeDefault
+      containers:
+        - name: devops-service
+          image: plateau/devops-service:dev
+          imagePullPolicy: IfNotPresent
+          ports:
+            - name: http
+              containerPort: 20060
+            - name: grpc
+              containerPort: 20061
+          envFrom:
+            - configMapRef:
+                name: plateau-env
+            - secretRef:
+                name: plateau-secrets
+          volumeMounts:
+            - name: zot-token-keys
+              mountPath: /app/configs/secrets
+              readOnly: true
+            - name: tmp
+              mountPath: /tmp
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: http
+            initialDelaySeconds: 5
+            periodSeconds: 15
+            timeoutSeconds: 5
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: http
+            initialDelaySeconds: 3
+            periodSeconds: 10
+            timeoutSeconds: 5
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+            limits:
+              cpu: 500m
+              memory: 384Mi
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
+      volumes:
+        - name: zot-token-keys
+          secret:
+            secretName: zot-token-keys
+            defaultMode: 0400
+        - name: tmp
+          emptyDir: {}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: devops-service
+  namespace: plateau
+  labels:
+    app.kubernetes.io/name: devops-service
+    app.kubernetes.io/part-of: plateau
+spec:
+  selector:
+    app.kubernetes.io/name: devops-service
+  ports:
+    - name: http
+      port: 20060
+      targetPort: http
+    - name: grpc
+      port: 20061
+      targetPort: grpc

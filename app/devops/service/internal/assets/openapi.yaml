@@ -1,0 +1,647 @@
+# Generated with protoc-gen-openapi
+# https://github.com/google/gnostic/tree/master/cmd/protoc-gen-openapi
+
+openapi: 3.0.3
+info:
+    title: ""
+    version: 0.0.1
+paths:
+    /v1/devops/projects/{project}/applications:
+        get:
+            tags:
+                - ApplicationService
+            description: ListApplications paginates DevOps applications belonging to a project.
+            operationId: ApplicationService_ListApplications
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListApplicationsResponse'
+        post:
+            tags:
+                - ApplicationService
+            description: CreateApplication creates a CI-only, CD-only, or CI+CD application under a project.
+            operationId: ApplicationService_CreateApplication
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: applicationId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Application'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Application'
+    /v1/devops/projects/{project}/applications/{application}:
+        get:
+            tags:
+                - ApplicationService
+            description: GetApplication returns one DevOps application by canonical resource name.
+            operationId: ApplicationService_GetApplication
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Application'
+        delete:
+            tags:
+                - ApplicationService
+            description: DeleteApplication removes a DevOps application binding and optionally cascades workload deletion via Argo CD.
+            operationId: ApplicationService_DeleteApplication
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+                - name: allowMissing
+                  in: query
+                  schema:
+                    type: boolean
+                - name: cascadeDeleteWorkloads
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - ApplicationService
+            description: UpdateApplication applies partial configuration updates to an existing DevOps application.
+            operationId: ApplicationService_UpdateApplication
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Application'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Application'
+    /v1/devops/projects/{project}/locations:
+        get:
+            tags:
+                - LocationService
+            description: ListLocations returns DevOps target clusters available to a tenant project.
+            operationId: LocationService_ListLocations
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListLocationsResponse'
+    /v1/devops/projects/{project}/locations/{location}:
+        get:
+            tags:
+                - LocationService
+            description: GetLocation returns metadata for a single DevOps target cluster under a tenant project.
+            operationId: LocationService_GetLocation
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: location
+                  in: path
+                  description: The location id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Location'
+    /v1/devops/projects/{project}/repoConnections:
+        get:
+            tags:
+                - RepoConnectionService
+            description: ListRepoConnections paginates repository connections belonging to a project.
+            operationId: RepoConnectionService_ListRepoConnections
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListRepoConnectionsResponse'
+        post:
+            tags:
+                - RepoConnectionService
+            description: CreateRepoConnection registers a Git repository connection under a project.
+            operationId: RepoConnectionService_CreateRepoConnection
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: repoConnectionId
+                  in: query
+                  description: Optional client-specified connection ID; if omitted, derived from repository path segments (e.g. "owner-repo").
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RepoConnection'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RepoConnection'
+    /v1/devops/projects/{project}/repoConnections/{repoConnection}:
+        get:
+            tags:
+                - RepoConnectionService
+            description: GetRepoConnection returns one repository connection by canonical resource name.
+            operationId: RepoConnectionService_GetRepoConnection
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: repoConnection
+                  in: path
+                  description: The repoConnection id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RepoConnection'
+        delete:
+            tags:
+                - RepoConnectionService
+            description: DeleteRepoConnection removes an unreferenced repository connection and its managed credential Secret.
+            operationId: RepoConnectionService_DeleteRepoConnection
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: repoConnection
+                  in: path
+                  description: The repoConnection id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+                - name: allowMissing
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - RepoConnectionService
+            description: UpdateRepoConnection applies partial updates or credential rotations to an existing repository connection.
+            operationId: RepoConnectionService_UpdateRepoConnection
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: repoConnection
+                  in: path
+                  description: The repoConnection id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/RepoConnection'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RepoConnection'
+components:
+    schemas:
+        Application:
+            type: object
+            properties:
+                name:
+                    type: string
+                uid:
+                    readOnly: true
+                    type: string
+                displayName:
+                    type: string
+                source:
+                    $ref: '#/components/schemas/SourceConfig'
+                artifact:
+                    $ref: '#/components/schemas/ArtifactConfig'
+                delivery:
+                    $ref: '#/components/schemas/DeliveryConfig'
+                generation:
+                    readOnly: true
+                    type: string
+                observedGeneration:
+                    readOnly: true
+                    type: string
+                reconciling:
+                    readOnly: true
+                    type: boolean
+                conditions:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Condition'
+                targetStatuses:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DeliveryTargetStatus'
+                registryUrl:
+                    readOnly: true
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                etag:
+                    type: string
+            description: Application represents a project-scoped DevOps application spanning source, artifact, and delivery associations.
+        ArtifactConfig:
+            required:
+                - repository
+            type: object
+            properties:
+                repository:
+                    type: string
+            description: ArtifactConfig binds an application to its OCI image repository path.
+        Condition:
+            type: object
+            properties:
+                type:
+                    readOnly: true
+                    type: string
+                status:
+                    readOnly: true
+                    enum:
+                        - CONDITION_STATUS_UNSPECIFIED
+                        - CONDITION_STATUS_TRUE
+                        - CONDITION_STATUS_FALSE
+                        - CONDITION_STATUS_UNKNOWN
+                    type: string
+                    format: enum
+                reason:
+                    readOnly: true
+                    type: string
+                message:
+                    readOnly: true
+                    type: string
+                lastTransitionTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: Condition reports one status condition from the DevOps Kubernetes reconciliation loop.
+        DeliveryConfig:
+            type: object
+            properties:
+                targets:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DeliveryTarget'
+            description: DeliveryConfig groups GitOps deployment targets for an application.
+        DeliveryTarget:
+            required:
+                - environment
+                - connectionRef
+                - path
+            type: object
+            properties:
+                environment:
+                    type: string
+                location:
+                    type: string
+                connectionRef:
+                    type: string
+                targetRevision:
+                    type: string
+                path:
+                    type: string
+                autoSync:
+                    type: boolean
+            description: DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
+        DeliveryTargetStatus:
+            type: object
+            properties:
+                environment:
+                    readOnly: true
+                    type: string
+                argoApplication:
+                    readOnly: true
+                    type: string
+                argoUrl:
+                    readOnly: true
+                    type: string
+            description: DeliveryTargetStatus exposes controller-derived Argo CD association identifiers for one environment.
+        ListApplicationsResponse:
+            type: object
+            properties:
+                applications:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Application'
+                nextPageToken:
+                    type: string
+            description: ListApplicationsResponse returns a page of DevOps applications.
+        ListLocationsResponse:
+            type: object
+            properties:
+                locations:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Location'
+                nextPageToken:
+                    type: string
+            description: ListLocationsResponse returns a page of available locations.
+        ListRepoConnectionsResponse:
+            type: object
+            properties:
+                repoConnections:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/RepoConnection'
+                nextPageToken:
+                    type: string
+            description: ListRepoConnectionsResponse returns a page of repository connections.
+        Location:
+            type: object
+            properties:
+                name:
+                    type: string
+                locationId:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                labels:
+                    readOnly: true
+                    type: object
+                    additionalProperties:
+                        type: string
+                metadata:
+                    readOnly: true
+                    type: object
+                    additionalProperties:
+                        type: string
+            description: Location represents an available regional cluster or deployment region scoped to a tenant project.
+        RepoConnection:
+            required:
+                - repoUrl
+            type: object
+            properties:
+                name:
+                    type: string
+                uid:
+                    readOnly: true
+                    type: string
+                displayName:
+                    type: string
+                repoUrl:
+                    type: string
+                    description: Normalized HTTPS repository URL; accepts built-in Forgejo "owner/repo" shorthand on input.
+                provider:
+                    type: string
+                    description: 'Git provider type: forgejo, github, gitlab, gitea, or generic.'
+                providerUrl:
+                    type: string
+                    description: Optional self-hosted Git provider base URL for PaC API calls.
+                credentials:
+                    writeOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/RepoCredentials'
+                    description: Optional HTTPS Git authentication credentials; write-only and never returned on reads.
+                webhookSecret:
+                    writeOnly: true
+                    type: string
+                    description: Optional webhook shared secret for Pipelines-as-Code verification; write-only.
+                hasToken:
+                    readOnly: true
+                    type: boolean
+                hasWebhookSecret:
+                    readOnly: true
+                    type: boolean
+                pacRepositoryName:
+                    readOnly: true
+                    type: string
+                referencedBy:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                webhookUrl:
+                    readOnly: true
+                    type: string
+                generation:
+                    readOnly: true
+                    type: string
+                observedGeneration:
+                    readOnly: true
+                    type: string
+                reconciling:
+                    readOnly: true
+                    type: boolean
+                conditions:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Condition'
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                etag:
+                    type: string
+            description: RepoConnection represents a project-scoped Git repository binding shared by applications.
+        RepoCredentials:
+            type: object
+            properties:
+                username:
+                    type: string
+                token:
+                    type: string
+            description: RepoCredentials carries write-only HTTPS Git authentication credentials.
+        SourceConfig:
+            required:
+                - connectionRef
+            type: object
+            properties:
+                connectionRef:
+                    type: string
+                contextDir:
+                    type: string
+            description: SourceConfig binds an application to a source RepoConnection and optional working directory.
+tags:
+    - name: ApplicationService
+      description: ApplicationService manages project-scoped DevOps applications spanning CI source, artifacts, and GitOps delivery.
+    - name: LocationService
+      description: LocationService exposes Kubernetes deployment target clusters enabled for DevOps under a tenant project.
+    - name: RepoConnectionService
+      description: RepoConnectionService manages explicit project-scoped Git repository connections and credentials.

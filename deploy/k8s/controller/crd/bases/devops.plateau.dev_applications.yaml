@@ -19,7 +19,7 @@ spec:
   - name: v1alpha1
     schema:
       openAPIV3Schema:
-        description: Application is the Schema for the applications API
+        description: Application is the Schema for the applications API.
         properties:
           apiVersion:
             description: |-
@@ -39,69 +39,19 @@ spec:
           metadata:
             type: object
           spec:
-            description: spec defines the desired state of Application
+            description: spec defines the desired state of Application.
             properties:
               artifact:
                 description: artifact optionally configures the OCI image repository
                   binding.
                 properties:
-                  pullSecretRef:
-                    description: pullSecretRef optionally references a Secret in the
-                      same namespace for workload image pulls.
-                    properties:
-                      name:
-                        default: ""
-                        description: |-
-                          Name of the referent.
-                          This field is effectively required, but due to backwards compatibility is
-                          allowed to be empty. Instances of this type with an empty value here are
-                          almost certainly wrong.
-                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                        type: string
-                    type: object
-                    x-kubernetes-map-type: atomic
-                  pushSecretRef:
-                    description: pushSecretRef optionally references a Secret in the
-                      same namespace for trusted image pushes.
-                    properties:
-                      name:
-                        default: ""
-                        description: |-
-                          Name of the referent.
-                          This field is effectively required, but due to backwards compatibility is
-                          allowed to be empty. Instances of this type with an empty value here are
-                          almost certainly wrong.
-                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                        type: string
-                    type: object
-                    x-kubernetes-map-type: atomic
                   repository:
                     description: repository is the OCI image repository path (for
-                      example, registry.plateau.localhost/demo/sample-app).
+                      example, registry.plateau.localhost/<project_id>/sample-app).
                     minLength: 1
                     type: string
                 required:
                 - repository
-                type: object
-              build:
-                description: build optionally configures in-repository Tekton pipeline
-                  association.
-                properties:
-                  pipelineDir:
-                    description: pipelineDir optionally specifies the in-repository
-                      Tekton definition directory when different from .tekton.
-                    type: string
-                  pipelines:
-                    description: pipelines optionally lists associated pipeline definition
-                      names in the repository.
-                    items:
-                      type: string
-                    type: array
-                    x-kubernetes-list-type: set
-                  serviceAccountName:
-                    description: serviceAccountName optionally names the trusted build
-                      ServiceAccount in the workload namespace.
-                    type: string
                 type: object
               delivery:
                 description: delivery optionally configures GitOps deployment environment
@@ -111,12 +61,19 @@ spec:
                     description: targets lists the deployment environments associated
                       with this Application.
                     items:
-                      description: DeliveryTarget declares one deployment environment
-                        target reconciled via Argo CD.
+                      description: DeliveryTarget declares one GitOps deployment environment
+                        reconciled via Argo CD.
                       properties:
-                        argoApplicationName:
-                          description: argoApplicationName optionally links an existing
-                            Argo CD Application resource name.
+                        autoSync:
+                          default: true
+                          description: autoSync controls whether the derived Argo
+                            CD Application automatically syncs Git changes (defaults
+                            to true).
+                          type: boolean
+                        connectionRef:
+                          description: connectionRef names the same-namespace RepoConnection
+                            holding deployment manifests.
+                          minLength: 1
                           type: string
                         environment:
                           description: environment is the unique environment identifier
@@ -125,20 +82,11 @@ spec:
                           type: string
                         location:
                           description: location identifies the target cluster location
-                            registered in Plateau (for example, local).
-                          type: string
-                        namespace:
-                          description: namespace optionally specifies the managed
-                            target workload namespace.
+                            registered in Plateau (defaults to local).
                           type: string
                         path:
                           description: path is the directory or manifest path inside
                             the deployment repository.
-                          minLength: 1
-                          type: string
-                        repoURL:
-                          description: repoURL is the Git repository URL containing
-                            deployment manifests.
                           minLength: 1
                           type: string
                         targetRevision:
@@ -146,9 +94,9 @@ spec:
                             or commit in the deployment repository.
                           type: string
                       required:
+                      - connectionRef
                       - environment
                       - path
-                      - repoURL
                       type: object
                     type: array
                     x-kubernetes-list-map-keys:
@@ -163,39 +111,21 @@ spec:
                 description: source optionally configures source repository binding
                   for CI.
                 properties:
-                  contextDir:
-                    description: contextDir is the optional relative directory inside
-                      the repository.
-                    type: string
-                  provider:
-                    description: provider optionally identifies the Git provider type
-                      (for example, forgejo, github, gitlab).
-                    type: string
-                  repoURL:
-                    description: repoURL is the normalized Git repository URL.
+                  connectionRef:
+                    description: connectionRef names a RepoConnection in the same
+                      namespace.
                     minLength: 1
                     type: string
-                  secretRef:
-                    description: secretRef optionally references a Secret in the same
-                      namespace holding repository automation credentials.
-                    properties:
-                      name:
-                        default: ""
-                        description: |-
-                          Name of the referent.
-                          This field is effectively required, but due to backwards compatibility is
-                          allowed to be empty. Instances of this type with an empty value here are
-                          almost certainly wrong.
-                          More info: https://kubernetes.io/docs/concepts/overview/working-with-objects/names/#names
-                        type: string
-                    type: object
-                    x-kubernetes-map-type: atomic
+                  contextDir:
+                    description: contextDir is the optional relative directory inside
+                      the repository for monorepo isolation.
+                    type: string
                 required:
-                - repoURL
+                - connectionRef
                 type: object
             type: object
           status:
-            description: status defines the observed state of Application
+            description: status defines the observed state of Application.
             properties:
               conditions:
                 description: conditions represent the current state of the Application
@@ -258,65 +188,25 @@ spec:
                 x-kubernetes-list-map-keys:
                 - type
                 x-kubernetes-list-type: map
-              lastBuild:
-                description: lastBuild summarizes immutable identifiers of the latest
-                  observed CI run.
-                properties:
-                  commitSHA:
-                    description: commitSHA is the full source Git commit SHA built
-                      by the run.
-                    type: string
-                  imageDigest:
-                    description: imageDigest is the immutable OCI image digest produced
-                      by a trusted build.
-                    type: string
-                  pipelineRunName:
-                    description: pipelineRunName is the name of the Tekton PipelineRun.
-                    type: string
-                  pipelineRunUID:
-                    description: pipelineRunUID is the Kubernetes UID of the Tekton
-                      PipelineRun.
-                    type: string
-                type: object
               observedGeneration:
                 description: observedGeneration reflects the generation most recently
                   observed by the controller.
                 format: int64
                 type: integer
-              repositoryRef:
-                description: repositoryRef records the associated Pipelines-as-Code
-                  Repository name in the project namespace.
-                type: string
               targets:
-                description: targets summarizes observed GitOps sync and health states
+                description: targets summarizes derived Argo CD Application bindings
                   per environment.
                 items:
-                  description: DeliveryTargetStatus summarizes the observed sync and
-                    health state of one delivery environment.
+                  description: DeliveryTargetStatus records the controller-derived
+                    Argo CD Application association for one environment.
                   properties:
                     argoApplication:
-                      description: argoApplication is the associated Argo CD Application
-                        name.
+                      description: argoApplication is the derived Argo CD Application
+                        name in the argocd namespace.
                       type: string
                     environment:
                       description: environment matches DeliveryTarget.environment.
                       minLength: 1
-                      type: string
-                    healthStatus:
-                      description: healthStatus mirrors the observed Argo CD health
-                        status (for example, Healthy, Progressing, Degraded).
-                      type: string
-                    imageDigest:
-                      description: imageDigest records the observed running or synced
-                        OCI image digest for this target.
-                      type: string
-                    syncStatus:
-                      description: syncStatus mirrors the observed Argo CD sync status
-                        (for example, Synced, OutOfSync).
-                      type: string
-                    syncedRevision:
-                      description: syncedRevision records the deployment Git commit
-                        SHA last synced by Argo CD.
                       type: string
                   required:
                   - environment
