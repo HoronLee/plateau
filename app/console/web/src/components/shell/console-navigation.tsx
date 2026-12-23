@@ -1,6 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { ChevronDown, Menu, PanelLeftClose, PanelLeftOpen } from "lucide-react"
-import { useState } from "react"
+import { Fragment, useState } from "react"
 
 import { ConsoleBrandMark } from "@/components/brand/console-brand-mark"
 import { Button } from "@/components/ui/button"
@@ -8,6 +8,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
 import {
@@ -23,6 +25,7 @@ import { cn } from "@/lib/utils"
 import {
   CONSOLE_MODULE_REGISTRY,
   getEntryTarget,
+  getModuleSections,
   type ConsoleEntry,
   type ConsoleModuleGroup,
   type ConsolePage,
@@ -45,6 +48,20 @@ function navigationClass(active: boolean) {
   )
 }
 
+function groupGlobalEntries(entries: readonly ConsoleEntry[]) {
+  const groups: Array<{ category?: string; entries: ConsoleEntry[] }> = []
+  for (const entry of entries) {
+    const category = "category" in entry ? entry.category : undefined
+    const last = groups[groups.length - 1]
+    if (last && last.category === category) {
+      last.entries.push(entry)
+    } else {
+      groups.push({ category, entries: [entry] })
+    }
+  }
+  return groups
+}
+
 export function GlobalNavigation({
   scope,
   params,
@@ -55,6 +72,7 @@ export function GlobalNavigation({
   params?: ScopeParams
   active?: ConsoleEntry
 }) {
+  const groups = groupGlobalEntries(CONSOLE_MODULE_REGISTRY[scope])
   return (
     <Sheet {...menu}>
       <SheetTrigger asChild>
@@ -74,19 +92,28 @@ export function GlobalNavigation({
           </SheetTitle>
         </SheetHeader>
         <nav aria-label="全局导航" className="space-y-1 overflow-y-auto p-3">
-          {params && CONSOLE_MODULE_REGISTRY[scope].map((entry) => (
-            <SheetClose key={entry.label} asChild>
-              <Link
-                to={getEntryTarget(entry)}
-                params={params}
-                activeOptions={{ exact: true }}
-                aria-current={entry === active ? "location" : undefined}
-                className={cn(navigationClass(entry === active), "h-9")}
-              >
-                <entry.icon className="size-4 shrink-0" aria-hidden="true" />
-                {entry.label}
-              </Link>
-            </SheetClose>
+          {params && groups.map((group, idx) => (
+            <div key={group.category ?? `top-${idx}`} className="space-y-1">
+              {group.category && (
+                <p className="px-2.5 pt-3 pb-1 text-[12px] font-medium text-muted-foreground">
+                  {group.category}
+                </p>
+              )}
+              {group.entries.map((entry) => (
+                <SheetClose key={entry.label} asChild>
+                  <Link
+                    to={getEntryTarget(entry)}
+                    params={params}
+                    activeOptions={{ exact: true }}
+                    aria-current={entry === active ? "location" : undefined}
+                    className={cn(navigationClass(entry === active), "h-9")}
+                  >
+                    <entry.icon className="size-4 shrink-0" aria-hidden="true" />
+                    {entry.label}
+                  </Link>
+                </SheetClose>
+              ))}
+            </div>
           ))}
         </nav>
       </SheetContent>
@@ -120,7 +147,7 @@ function ModuleItem({
       <item.icon className="size-4 shrink-0" aria-hidden="true" />
       {!collapsed && <span className="truncate">{item.label}</span>}
       {!collapsed && reason && (
-        <span className="ml-auto text-[13px] text-muted-foreground">{reason}</span>
+        <span className="ml-auto text-[12px] text-muted-foreground">{reason}</span>
       )}
     </>
   )
@@ -180,6 +207,8 @@ export function ModuleNavigation({
   onToggle: () => void
 }) {
   const toggleLabel = collapsed ? "展开侧边栏" : "收起侧边栏"
+  const sections = getModuleSections(group)
+
   return (
     <>
       <aside
@@ -217,14 +246,26 @@ export function ModuleNavigation({
             </Tooltip>
           </div>
           <nav aria-label={group.label} className="space-y-1 px-2.5 py-3">
-            {group.items.map((item) => (
-              <ModuleItem
-                key={item.label}
-                item={item}
-                active={item === page}
-                params={params}
-                mode={collapsed ? "collapsed" : "expanded"}
-              />
+            {sections.map((section, idx) => (
+              <div key={section.id} className="space-y-1">
+                {section.label && !collapsed && (
+                  <p className="px-2.5 pt-3 pb-1 text-[12px] font-medium text-muted-foreground">
+                    {section.label}
+                  </p>
+                )}
+                {idx > 0 && collapsed && (
+                  <div className="my-2 border-t border-sidebar-border" />
+                )}
+                {section.items.map((item) => (
+                  <ModuleItem
+                    key={item.label}
+                    item={item}
+                    active={item === page}
+                    params={params}
+                    mode={collapsed ? "collapsed" : "expanded"}
+                  />
+                ))}
+              </div>
             ))}
           </nav>
         </div>
@@ -240,8 +281,18 @@ export function ModuleNavigation({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={group.label} className="w-56 border border-border ring-0 md:hidden">
-            {group.items.map((item) => (
-              <ModuleItem key={item.label} item={item} active={item === page} params={params} mode="mobile" />
+            {sections.map((section, idx) => (
+              <Fragment key={section.id}>
+                {idx > 0 && <DropdownMenuSeparator />}
+                {section.label && (
+                  <DropdownMenuLabel className="text-[12px] font-medium text-muted-foreground">
+                    {section.label}
+                  </DropdownMenuLabel>
+                )}
+                {section.items.map((item) => (
+                  <ModuleItem key={item.label} item={item} active={item === page} params={params} mode="mobile" />
+                ))}
+              </Fragment>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>

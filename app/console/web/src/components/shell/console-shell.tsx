@@ -137,7 +137,11 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
 
   const user = userQuery.data
   const userDisplayName =
-    user?.name || user?.nickname || user?.preferred_username || user?.email || "用户"
+    user?.name ||
+    user?.nickname ||
+    user?.preferred_username ||
+    user?.email ||
+    (userQuery.isPending ? "…" : "未命名账号")
 
   const isOrgFrozen = activeOrg?.state === "ORGANIZATION_STATE_FROZEN"
 

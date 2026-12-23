@@ -1,12 +1,18 @@
 import {
+  AppWindow,
   Box,
   Boxes,
   Building2,
   Cloud,
   FolderKanban,
+  GitBranch,
   KeyRound,
+  Layers,
   LayoutDashboard,
   ListChecks,
+  Package,
+  PlayCircle,
+  Rocket,
   Settings,
   ShieldCheck,
   Users,
@@ -29,14 +35,52 @@ export interface ConsolePage extends NavLabel {
   to: Extract<keyof FileRoutesByTo, `/orgs/$orgId${string}` | `/projects/$projectId${string}`>
 }
 
-type ConsoleNavItem = ConsolePage | (NavLabel & { disabledReason: string })
+export type ConsoleNavItem = ConsolePage | (NavLabel & { disabledReason: string })
+
+export interface ConsoleNavSection {
+  id: string
+  label?: string
+  items: readonly ConsoleNavItem[]
+}
 
 export interface ConsoleModuleGroup extends NavLabel {
+  category?: string
   quickAccess?: boolean
+  sections?: readonly ConsoleNavSection[]
   items: readonly [defaultPage: ConsolePage, ...rest: ConsoleNavItem[]]
 }
 
 export type ConsoleEntry = ConsolePage | ConsoleModuleGroup
+
+const DEVOPS_SECTIONS: readonly ConsoleNavSection[] = [
+  {
+    id: "workspace",
+    items: [
+      { label: "应用工作台", icon: AppWindow, to: "/projects/$projectId/devops" },
+      { label: "仓库连接", icon: GitBranch, to: "/projects/$projectId/devops/repositories" },
+    ],
+  },
+  {
+    id: "ci",
+    label: "持续集成 CI",
+    items: [
+      { label: "流水线运行", icon: PlayCircle, disabledReason: "即将支持" },
+      { label: "构建缓存与制品", icon: Package, disabledReason: "即将支持" },
+    ],
+  },
+  {
+    id: "cd",
+    label: "持续部署 CD",
+    items: [
+      { label: "部署环境", icon: Rocket, disabledReason: "即将支持" },
+    ],
+  },
+]
+
+const DEVOPS_ITEMS = DEVOPS_SECTIONS.flatMap((section) => section.items) as unknown as readonly [
+  defaultPage: ConsolePage,
+  ...rest: ConsoleNavItem[],
+]
 
 export const CONSOLE_MODULE_REGISTRY: Record<ConsoleScope, readonly ConsoleEntry[]> = {
   organization: [
@@ -53,8 +97,16 @@ export const CONSOLE_MODULE_REGISTRY: Record<ConsoleScope, readonly ConsoleEntry
   project: [
     { label: "概览", icon: LayoutDashboard, to: PROJECT_HOME },
     {
+      label: "DevOps",
+      icon: Layers,
+      quickAccess: true,
+      sections: DEVOPS_SECTIONS,
+      items: DEVOPS_ITEMS,
+    },
+    {
       label: "Cloud Run",
       icon: Cloud,
+      category: "计算",
       quickAccess: true,
       items: [
         { label: "服务", icon: Box, to: "/projects/$projectId/cloudrun" },
@@ -65,6 +117,7 @@ export const CONSOLE_MODULE_REGISTRY: Record<ConsoleScope, readonly ConsoleEntry
     {
       label: "IAM 与管理",
       icon: ShieldCheck,
+      category: "管理",
       quickAccess: true,
       items: [
         { label: "成员授权", icon: Users, to: "/projects/$projectId/iam" },
@@ -83,17 +136,30 @@ export function getEntryTarget(entry: ConsoleEntry) {
   return "items" in entry ? entry.items[0].to : entry.to
 }
 
+export function getModuleSections(group: ConsoleModuleGroup): readonly ConsoleNavSection[] {
+  return group.sections ?? [{ id: "default", items: group.items }]
+}
+
 export function matchConsoleNavigation(scope: ConsoleScope, fullPath: string) {
+  let bestMatch: { entry: ConsoleEntry; page: ConsolePage; score: number } | undefined
   for (const entry of CONSOLE_MODULE_REGISTRY[scope]) {
     if ("items" in entry) {
-      const page = entry.items.find(
-        (item): item is ConsolePage => "to" in item && isConsoleNavActive(fullPath, item.to)
-      )
-      if (page) return { entry, page }
+      for (const item of entry.items) {
+        if ("to" in item && isConsoleNavActive(fullPath, item.to)) {
+          const score = item.to.length
+          if (!bestMatch || score > bestMatch.score) {
+            bestMatch = { entry, page: item, score }
+          }
+        }
+      }
     } else if (isConsoleNavActive(fullPath, entry.to, true)) {
-      return { entry, page: entry }
+      const score = entry.to.length
+      if (!bestMatch || score > bestMatch.score) {
+        bestMatch = { entry, page: entry, score }
+      }
     }
   }
+  return bestMatch ? { entry: bestMatch.entry, page: bestMatch.page } : undefined
 }
 
 export function getNavigationCommands(scope: ConsoleScope) {
@@ -102,7 +168,7 @@ export function getNavigationCommands(scope: ConsoleScope) {
     const [first, ...rest] = entry.items
     return [
       { label: `${entry.label} · ${first.label}`, icon: entry.icon, to: first.to },
-      ...rest.filter((item) => "to" in item),
+      ...rest.filter((item): item is ConsolePage => "to" in item),
     ]
   })
 }

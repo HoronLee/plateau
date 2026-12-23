@@ -3,6 +3,14 @@ import {
   type ServiceErrorReason,
 } from "@plateau/api/plateau/cloudrun/v1/service.errors"
 import {
+  isApplicationErrorReason,
+  type ApplicationErrorReason,
+} from "@plateau/api/plateau/devops/v1/application.errors"
+import {
+  isRepoConnectionErrorReason,
+  type RepoConnectionErrorReason,
+} from "@plateau/api/plateau/devops/v1/repo_connection.errors"
+import {
   isMembershipErrorReason,
   MembershipErrorReason,
 } from "@plateau/api/plateau/resourcemanager/v1/membership.errors"
@@ -133,6 +141,29 @@ const cloudRunMessages: Record<ServiceErrorReason, string | undefined> = {
   SERVICE_ERROR_REASON_LOG_UNAVAILABLE: "日志服务暂时不可用，请稍后重试。",
 }
 
+const repoConnectionMessages: Record<RepoConnectionErrorReason, string | undefined> = {
+  REPO_CONNECTION_ERROR_REASON_UNSPECIFIED: undefined,
+  REPO_CONNECTION_ERROR_REASON_NOT_FOUND: "未找到该仓库连接。",
+  REPO_CONNECTION_ERROR_REASON_ALREADY_EXISTS: "当前项目已存在同名连接 ID 或相同仓库地址。",
+  REPO_CONNECTION_ERROR_REASON_ETAG_MISMATCH: "仓库连接已被更新，请刷新后重试。",
+  REPO_CONNECTION_ERROR_REASON_CONFLICT: "仓库连接状态发生冲突，请刷新后重试。",
+  REPO_CONNECTION_ERROR_REASON_IN_USE: "该仓库连接仍被应用引用，请先解除关联后再删除。",
+  REPO_CONNECTION_ERROR_REASON_INVALID_SPEC: "仓库连接配置无效，请检查仓库地址与凭据格式。",
+  REPO_CONNECTION_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+}
+
+const applicationMessages: Record<ApplicationErrorReason, string | undefined> = {
+  APPLICATION_ERROR_REASON_UNSPECIFIED: undefined,
+  APPLICATION_ERROR_REASON_NOT_FOUND: "未找到该应用。",
+  APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND: "所选目标集群不存在或未启用 DevOps。",
+  APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND: "所引用的仓库连接不存在，请刷新后重新选择。",
+  APPLICATION_ERROR_REASON_ALREADY_EXISTS: "当前项目已存在同名应用 ID，请更换后重试。",
+  APPLICATION_ERROR_REASON_ETAG_MISMATCH: "应用配置已被更新，请刷新后重试。",
+  APPLICATION_ERROR_REASON_CONFLICT: "应用状态发生冲突，请刷新后重试。",
+  APPLICATION_ERROR_REASON_INVALID_SPEC: "应用配置无效，请检查源码、制品与部署目标设置。",
+  APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+}
+
 export function resolveConsoleError(
   error: unknown,
   fallback = "请求未成功，请稍后重试。"
@@ -218,6 +249,22 @@ export function resolveConsoleError(
   if (isMembershipErrorReason(reason) && membershipMessages[reason]) {
     return {
       message: membershipMessages[reason],
+      isUnauthenticated: false,
+      isForbidden: classified.isForbidden,
+      reason,
+    }
+  }
+  if (isRepoConnectionErrorReason(reason) && repoConnectionMessages[reason]) {
+    return {
+      message: repoConnectionMessages[reason],
+      isUnauthenticated: false,
+      isForbidden: classified.isForbidden,
+      reason,
+    }
+  }
+  if (isApplicationErrorReason(reason) && applicationMessages[reason]) {
+    return {
+      message: applicationMessages[reason],
       isUnauthenticated: false,
       isForbidden: classified.isForbidden,
       reason,

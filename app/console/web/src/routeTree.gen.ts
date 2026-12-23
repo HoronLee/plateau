@@ -21,6 +21,9 @@ import { Route as ConsoleProjectsProjectIdServiceAccountsRouteImport } from "./r
 import { Route as ConsoleProjectsProjectIdSettingsRouteImport } from "./routes/_console/projects/$projectId/settings"
 import { Route as ConsoleProjectsProjectIdCloudrunIndexRouteImport } from "./routes/_console/projects/$projectId/cloudrun/index"
 import { Route as ConsoleProjectsProjectIdCloudrunNewRouteImport } from "./routes/_console/projects/$projectId/cloudrun/new"
+import { Route as ConsoleProjectsProjectIdDevopsIndexRouteImport } from "./routes/_console/projects/$projectId/devops/index"
+import { Route as ConsoleProjectsProjectIdDevopsRepositoriesRouteImport } from "./routes/_console/projects/$projectId/devops/repositories"
+import { Route as ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRouteImport } from "./routes/_console/projects/$projectId/devops/applications.$applicationId"
 import { Route as ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRouteImport } from "./routes/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId/route"
 import { Route as ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdIndexRouteImport } from "./routes/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId/index"
 import { Route as ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdEditRouteImport } from "./routes/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit"
@@ -93,6 +96,24 @@ const ConsoleProjectsProjectIdCloudrunNewRoute =
     path: "/projects/$projectId/cloudrun/new",
     getParentRoute: () => ConsoleRouteRoute,
   } as any)
+const ConsoleProjectsProjectIdDevopsIndexRoute =
+  ConsoleProjectsProjectIdDevopsIndexRouteImport.update({
+    id: "/projects/$projectId/devops/",
+    path: "/projects/$projectId/devops/",
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
+const ConsoleProjectsProjectIdDevopsRepositoriesRoute =
+  ConsoleProjectsProjectIdDevopsRepositoriesRouteImport.update({
+    id: "/projects/$projectId/devops/repositories",
+    path: "/projects/$projectId/devops/repositories",
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
+const ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRoute =
+  ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRouteImport.update({
+    id: "/projects/$projectId/devops/applications/$applicationId",
+    path: "/projects/$projectId/devops/applications/$applicationId",
+    getParentRoute: () => ConsoleRouteRoute,
+  } as any)
 const ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRoute =
   ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRouteImport.update(
     {
@@ -140,7 +161,10 @@ export interface FileRoutesByFullPath {
   "/projects/$projectId/settings": typeof ConsoleProjectsProjectIdSettingsRoute
   "/projects/$projectId/": typeof ConsoleProjectsProjectIdIndexRoute
   "/projects/$projectId/cloudrun/new": typeof ConsoleProjectsProjectIdCloudrunNewRoute
+  "/projects/$projectId/devops/repositories": typeof ConsoleProjectsProjectIdDevopsRepositoriesRoute
   "/projects/$projectId/cloudrun/": typeof ConsoleProjectsProjectIdCloudrunIndexRoute
+  "/projects/$projectId/devops/": typeof ConsoleProjectsProjectIdDevopsIndexRoute
+  "/projects/$projectId/devops/applications/$applicationId": typeof ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRoute
   "/projects/$projectId/cloudrun/$locationId/services/$serviceId": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRouteWithChildren
   "/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdEditRoute
   "/projects/$projectId/cloudrun/$locationId/services/$serviceId/logs": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdLogsRoute
@@ -157,7 +181,10 @@ export interface FileRoutesByTo {
   "/projects/$projectId/settings": typeof ConsoleProjectsProjectIdSettingsRoute
   "/projects/$projectId": typeof ConsoleProjectsProjectIdIndexRoute
   "/projects/$projectId/cloudrun/new": typeof ConsoleProjectsProjectIdCloudrunNewRoute
+  "/projects/$projectId/devops/repositories": typeof ConsoleProjectsProjectIdDevopsRepositoriesRoute
   "/projects/$projectId/cloudrun": typeof ConsoleProjectsProjectIdCloudrunIndexRoute
+  "/projects/$projectId/devops": typeof ConsoleProjectsProjectIdDevopsIndexRoute
+  "/projects/$projectId/devops/applications/$applicationId": typeof ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRoute
   "/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdEditRoute
   "/projects/$projectId/cloudrun/$locationId/services/$serviceId/logs": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdLogsRoute
   "/projects/$projectId/cloudrun/$locationId/services/$serviceId": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdIndexRoute
@@ -175,7 +202,10 @@ export interface FileRoutesById {
   "/_console/projects/$projectId/settings": typeof ConsoleProjectsProjectIdSettingsRoute
   "/_console/projects/$projectId/": typeof ConsoleProjectsProjectIdIndexRoute
   "/_console/projects/$projectId/cloudrun/new": typeof ConsoleProjectsProjectIdCloudrunNewRoute
+  "/_console/projects/$projectId/devops/repositories": typeof ConsoleProjectsProjectIdDevopsRepositoriesRoute
   "/_console/projects/$projectId/cloudrun/": typeof ConsoleProjectsProjectIdCloudrunIndexRoute
+  "/_console/projects/$projectId/devops/": typeof ConsoleProjectsProjectIdDevopsIndexRoute
+  "/_console/projects/$projectId/devops/applications/$applicationId": typeof ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRoute
   "/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRouteWithChildren
   "/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdEditRoute
   "/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId/logs": typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdLogsRoute
@@ -194,7 +224,10 @@ export interface FileRouteTypes {
     | "/projects/$projectId/settings"
     | "/projects/$projectId/"
     | "/projects/$projectId/cloudrun/new"
+    | "/projects/$projectId/devops/repositories"
     | "/projects/$projectId/cloudrun/"
+    | "/projects/$projectId/devops/"
+    | "/projects/$projectId/devops/applications/$applicationId"
     | "/projects/$projectId/cloudrun/$locationId/services/$serviceId"
     | "/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit"
     | "/projects/$projectId/cloudrun/$locationId/services/$serviceId/logs"
@@ -211,7 +244,10 @@ export interface FileRouteTypes {
     | "/projects/$projectId/settings"
     | "/projects/$projectId"
     | "/projects/$projectId/cloudrun/new"
+    | "/projects/$projectId/devops/repositories"
     | "/projects/$projectId/cloudrun"
+    | "/projects/$projectId/devops"
+    | "/projects/$projectId/devops/applications/$applicationId"
     | "/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit"
     | "/projects/$projectId/cloudrun/$locationId/services/$serviceId/logs"
     | "/projects/$projectId/cloudrun/$locationId/services/$serviceId"
@@ -228,7 +264,10 @@ export interface FileRouteTypes {
     | "/_console/projects/$projectId/settings"
     | "/_console/projects/$projectId/"
     | "/_console/projects/$projectId/cloudrun/new"
+    | "/_console/projects/$projectId/devops/repositories"
     | "/_console/projects/$projectId/cloudrun/"
+    | "/_console/projects/$projectId/devops/"
+    | "/_console/projects/$projectId/devops/applications/$applicationId"
     | "/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId"
     | "/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId/edit"
     | "/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId/logs"
@@ -326,6 +365,27 @@ declare module "@tanstack/react-router" {
       preLoaderRoute: typeof ConsoleProjectsProjectIdCloudrunNewRouteImport
       parentRoute: typeof ConsoleRouteRoute
     }
+    "/_console/projects/$projectId/devops/": {
+      id: "/_console/projects/$projectId/devops/"
+      path: "/projects/$projectId/devops"
+      fullPath: "/projects/$projectId/devops/"
+      preLoaderRoute: typeof ConsoleProjectsProjectIdDevopsIndexRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    "/_console/projects/$projectId/devops/repositories": {
+      id: "/_console/projects/$projectId/devops/repositories"
+      path: "/projects/$projectId/devops/repositories"
+      fullPath: "/projects/$projectId/devops/repositories"
+      preLoaderRoute: typeof ConsoleProjectsProjectIdDevopsRepositoriesRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
+    "/_console/projects/$projectId/devops/applications/$applicationId": {
+      id: "/_console/projects/$projectId/devops/applications/$applicationId"
+      path: "/projects/$projectId/devops/applications/$applicationId"
+      fullPath: "/projects/$projectId/devops/applications/$applicationId"
+      preLoaderRoute: typeof ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRouteImport
+      parentRoute: typeof ConsoleRouteRoute
+    }
     "/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId": {
       id: "/_console/projects/$projectId/cloudrun/$locationId/services/$serviceId"
       path: "/projects/$projectId/cloudrun/$locationId/services/$serviceId"
@@ -388,7 +448,10 @@ interface ConsoleRouteRouteChildren {
   ConsoleProjectsProjectIdSettingsRoute: typeof ConsoleProjectsProjectIdSettingsRoute
   ConsoleProjectsProjectIdIndexRoute: typeof ConsoleProjectsProjectIdIndexRoute
   ConsoleProjectsProjectIdCloudrunNewRoute: typeof ConsoleProjectsProjectIdCloudrunNewRoute
+  ConsoleProjectsProjectIdDevopsRepositoriesRoute: typeof ConsoleProjectsProjectIdDevopsRepositoriesRoute
   ConsoleProjectsProjectIdCloudrunIndexRoute: typeof ConsoleProjectsProjectIdCloudrunIndexRoute
+  ConsoleProjectsProjectIdDevopsIndexRoute: typeof ConsoleProjectsProjectIdDevopsIndexRoute
+  ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRoute: typeof ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRoute
   ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRoute: typeof ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRouteWithChildren
 }
 
@@ -404,8 +467,14 @@ const ConsoleRouteRouteChildren: ConsoleRouteRouteChildren = {
   ConsoleProjectsProjectIdIndexRoute: ConsoleProjectsProjectIdIndexRoute,
   ConsoleProjectsProjectIdCloudrunNewRoute:
     ConsoleProjectsProjectIdCloudrunNewRoute,
+  ConsoleProjectsProjectIdDevopsRepositoriesRoute:
+    ConsoleProjectsProjectIdDevopsRepositoriesRoute,
   ConsoleProjectsProjectIdCloudrunIndexRoute:
     ConsoleProjectsProjectIdCloudrunIndexRoute,
+  ConsoleProjectsProjectIdDevopsIndexRoute:
+    ConsoleProjectsProjectIdDevopsIndexRoute,
+  ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRoute:
+    ConsoleProjectsProjectIdDevopsApplicationsApplicationIdRoute,
   ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRoute:
     ConsoleProjectsProjectIdCloudrunLocationIdServicesServiceIdRouteRouteWithChildren,
 }

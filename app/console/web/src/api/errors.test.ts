@@ -166,8 +166,12 @@ test("decideReauthAction escalates reload -> logout -> circuit_open to prevent i
   // Still 401 right after logout -> trip circuit breaker instead of infinite reload
   assert.equal(decideReauthAction(t0 + 4_000, storage), "circuit_open")
 
-  // Once ListOrganizations succeeds, clearReauthState resets everything cleanly
+  // Automatic time-window expiration also recovers after 30s without requiring query-time clearReauthState()
+  assert.equal(isReauthCircuitOpen(t0 + 35_000, storage), false)
+  assert.equal(decideReauthAction(t0 + 35_000, storage), "reload")
+
+  // Explicit manual re-login button calls clearReauthState to reset immediately
   clearReauthState(storage)
-  assert.equal(isReauthCircuitOpen(t0 + 5_000, storage), false)
-  assert.equal(decideReauthAction(t0 + 5_000, storage), "reload")
+  assert.equal(isReauthCircuitOpen(t0 + 36_000, storage), false)
+  assert.equal(decideReauthAction(t0 + 36_000, storage), "reload")
 })

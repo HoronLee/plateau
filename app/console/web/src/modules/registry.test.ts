@@ -1,25 +1,40 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import { Box, Boxes, Building2, Cloud, LayoutDashboard, ListChecks, ShieldCheck } from "lucide-react"
+import {
+  Box,
+  Boxes,
+  Building2,
+  Cloud,
+  Layers,
+  LayoutDashboard,
+  ListChecks,
+  ShieldCheck,
+} from "lucide-react"
 
 import {
   CONSOLE_MODULE_REGISTRY,
   PROJECT_QUICK_ACCESS,
   getEntryTarget,
+  getModuleSections,
   getNavigationCommands,
   isConsoleNavActive,
   matchConsoleNavigation,
 } from "./registry.ts"
 
-test("global navigation and quick access share module targets and icons", () => {
+test("global navigation and quick access share module targets, categories, and icons", () => {
   const { organization, project } = CONSOLE_MODULE_REGISTRY
   assert.deepEqual(organization.map((entry) => entry.label), ["组织管理"])
   assert.equal(organization[0].icon, Building2)
   assert.equal(getEntryTarget(organization[0]), "/orgs/$orgId/projects")
-  assert.deepEqual(project.map((entry) => entry.label), ["概览", "Cloud Run", "IAM 与管理"])
-  assert.deepEqual(project.map((entry) => entry.icon), [LayoutDashboard, Cloud, ShieldCheck])
+  assert.deepEqual(project.map((entry) => entry.label), ["概览", "DevOps", "Cloud Run", "IAM 与管理"])
+  assert.deepEqual(project.map((entry) => entry.icon), [LayoutDashboard, Layers, Cloud, ShieldCheck])
+  assert.deepEqual(
+    project.map((entry) => ("category" in entry ? entry.category : undefined)),
+    [undefined, undefined, "计算", "管理"]
+  )
   assert.deepEqual(PROJECT_QUICK_ACCESS, project.slice(1))
   assert.deepEqual(PROJECT_QUICK_ACCESS.map(getEntryTarget), [
+    "/projects/$projectId/devops",
     "/projects/$projectId/cloudrun",
     "/projects/$projectId/iam",
   ])
@@ -33,6 +48,29 @@ test("overview has no sidebar and only matches the project index", () => {
   }
   assert.equal(matchConsoleNavigation("project", "/projects/$projectId/cloudrunner"), undefined)
   assert.equal(matchConsoleNavigation("project", "/orgs/$orgId/settings"), undefined)
+})
+
+test("DevOps routes match most specific page and expose grouped CI/CD sections", () => {
+  const base = "/projects/$projectId/devops"
+  const repoPath = `${base}/repositories`
+  const appDetail = `${base}/applications/$applicationId`
+
+  const homeMatch = matchConsoleNavigation("project", base)
+  assert.ok(homeMatch && "items" in homeMatch.entry)
+  assert.equal(homeMatch.entry.label, "DevOps")
+  assert.equal(homeMatch.page.label, "应用工作台")
+  assert.equal(homeMatch.page.to, base)
+
+  const sections = getModuleSections(homeMatch.entry)
+  assert.deepEqual(sections.map((s) => s.label), [undefined, "持续集成 CI", "持续部署 CD"])
+
+  const detailMatch = matchConsoleNavigation("project", appDetail)
+  assert.equal(detailMatch?.page.label, "应用工作台")
+
+  const repoMatch = matchConsoleNavigation("project", repoPath)
+  assert.equal(repoMatch?.entry.label, "DevOps")
+  assert.equal(repoMatch?.page.label, "仓库连接")
+  assert.equal(repoMatch?.page.to, repoPath)
 })
 
 test("Cloud Run service routes select one page, with no destinations for upcoming workloads", () => {
@@ -71,6 +109,8 @@ test("search includes each enabled target once, with module names and icons on d
   const commands = [...getNavigationCommands("project"), ...getNavigationCommands("organization")]
   assert.deepEqual(commands.map((item) => item.to), [
     "/projects/$projectId",
+    "/projects/$projectId/devops",
+    "/projects/$projectId/devops/repositories",
     "/projects/$projectId/cloudrun",
     "/projects/$projectId/iam",
     "/projects/$projectId/service-accounts",

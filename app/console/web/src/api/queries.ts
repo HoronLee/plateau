@@ -9,7 +9,6 @@ import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organi
 import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
 
 import {
-  clearReauthState,
   createResourceManagerApi,
   fetchCurrentUserInfo,
   handleIfUnauthenticated,
@@ -46,6 +45,7 @@ export function useCurrentUserQuery() {
         throw err
       }
     },
+    placeholderData: (previousData) => previousData,
     staleTime: 60_000,
     retry: false,
   })
@@ -62,7 +62,6 @@ export function useOrganizationsQuery(showDeleted = false) {
           pageSize: 200,
           showDeleted,
         })
-        clearReauthState()
         return res.organizations ?? []
       } catch (err) {
         handleIfUnauthenticated(err)
