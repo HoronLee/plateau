@@ -19,14 +19,14 @@ Kustomize 组织分环境清单。需要长期自动处理组件升级、修复�
 | 组件 | 目标选型 | 管理范围 |
 | --- | --- | --- |
 | PostgreSQL、Redis、ClickHouse | 开发环境沿用现有清单。生产可接入外部实例，由提供方管理生命周期。平台配置地址、凭据和所需初始化 | 自管数据服务出现明确的备份恢复、扩容或升级需求时，逐项评估对应 Operator |
-| Knative Serving | 切换到 [Knative Operator](https://knative.dev/docs/install/operator/knative-with-operators/)，由 `KnativeServing` 管理 Serving 和 `net-gateway-api` | 保留 Envoy Gateway 和现有服务。迁移步骤见[基础设施任务](../12-18-devops-infra/implement.md#b-knative-接管) |
+| Knative Serving | 切换到 [Knative Operator](https://knative.dev/docs/install/operator/knative-with-operators/)，由 `KnativeServing` 管理 Serving 和 `net-gateway-api` | 保留 Envoy Gateway 和现有服务。迁移步骤见[基础设施任务](../archive/2026-12/12-18-devops-infra/implement.md#b-knative-接管) |
 | Tekton | Kustomize 安装 Operator 并提交配置 CR，由 Operator 维护选定的组件。PaC 按上游安装方式独立部署 | 固定版本后核对 profile、组件启停和清理方式，详见 [Tekton 组件取舍](../DevOpsRoadMap/design.md#tekton-组件取舍) |
 | Argo CD | Kustomize 安装 [Argo CD Operator](https://argocd-operator.readthedocs.io/en/latest/install/manual/)，以 `ArgoCD` CR 管理一套控制面 | 该实例可[注册多个目标集群](https://argo-cd.readthedocs.io/en/stable/operator-manual/cluster-management/)。每个 `argoproj.io/Application` 指向一个集群与目标 Namespace，实例数和组件副本数独立规划 |
 | Plateau Controller | 一个独立 Manager 维护平台 Application 等自研资源，Go 类型与现有服务共用根模块 | 权限范围、故障隔离或发布节奏确实需要独立时再拆分进程 |
 
-**Knative 接管**。原 [bootstrap](../../../just/k8s.just#L36-L46) 分别安装 Serving CRD、核心组件和网络层。迁移时由 `KnativeServing.spec.version` 指定受支持的 Serving 版本，启用 `spec.ingress.gateway-api.enabled`。[七组现有配置](../../../deploy/k8s/knative/configmaps.yaml#L1-L95)转入 `spec.config`，停止直接管理对应 ConfigMap。保留各环境的域名、路由和观测配置。
+**Knative 接管**。持久层 [bootstrap](../../../just/k8s.just#L80-L127) 安装 Knative Operator，由 [KnativeServing CR](../../../deploy/k8s/operators/base/knative-serving.yaml) 指定受支持的 Serving 版本并启用 `spec.ingress.gateway-api.enabled`，统一维护七组配置，保留各环境的域名、路由和观测配置。
 
-**Revision 留存**。本地和生产统一把 `spec.config.gc.retain-since-create-time` 设为 `72h`。最近活跃保护期仍为 `15h`，每个 Configuration 保留的非活跃版本数仍为最少 5 个、最多 50 个。三天是按创建时间判断是否可回收的阈值。应用日志的 [ClickHouse TTL](../../../deploy/k8s/otel/configs/otel-application-logs.yaml#L83) 和 PCR 查询窗口仍为七天。旧 Revision 回收后，PCR 可能无法再通过该版本回查尚未过期的日志。详见[接管与回收规则](../12-18-devops-infra/design.md#revision-回收策略)。
+**Revision 留存**。本地和生产统一把 `spec.config.gc.retain-since-create-time` 设为 `72h`。最近活跃保护期仍为 `15h`，每个 Configuration 保留的非活跃版本数仍为最少 5 个、最多 50 个。三天是按创建时间判断是否可回收的阈值。应用日志的 [ClickHouse TTL](../../../deploy/k8s/otel/configs/otel-application-logs.yaml#L83) 和 PCR 查询窗口仍为七天。旧 Revision 回收后，PCR 可能无法再通过该版本回查尚未过期的日志。详见[接管与回收规则](../archive/2026-12/12-18-devops-infra/design.md#交付与网络)。
 
 [Operator 管理 Serving 和 Gateway API 适配层](https://knative.dev/docs/install/operator/configuring-serving-cr/)。Envoy Gateway、内外 Gateway、DNS 和证书仍由平台提供。迁移验收需核对 `spec.config.gateway` 中两套 Gateway 名称和服务地址，分别验证公开域名、内部路由和缩零唤醒。
 

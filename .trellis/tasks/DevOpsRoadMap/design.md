@@ -1,8 +1,16 @@
 # DevOps 技术选型与产品设计
 
-[DevOpsRoadMap](prd.md) · [平台共用架构](../PlateauRoadMap/design.md) · [基础设施实施与验收](../12-18-devops-infra/implement.md) · [CloudRun 冻结参考](../12-13-cloudrun-roadmap/prd.md)
+[DevOpsRoadMap](prd.md) · [平台共用架构](../PlateauRoadMap/design.md) · [基础设施实施归档](../archive/2026-12/12-18-devops-infra/implement.md) · [D0 脱敏证据样本](../archive/2026-12/12-18-devops-infra/evidence.md) · [CloudRun 冻结参考](../12-13-cloudrun-roadmap/prd.md)
 
-**先让开发者看清一次交付，再提供编辑和操作入口。** 首期以项目内的 Application 为中心，串联 Git 提交、Tekton 执行、Zot 制品、Argo CD 发布和实际运行版本。配置、执行和权限规则由各组件按原生契约维护。交付顺序见[基础设施准备](../12-18-devops-infra/prd.md)和[首期产品验收](prd.md#首期产品验收p0)。
+**先让开发者看清一次交付，再提供编辑和操作入口。** 首期以项目内的 Application 为中心，串联 Git 提交、Tekton 执行、Zot 制品、Argo CD 发布和实际运行版本。配置、执行和权限规则由各组件按原生契约维护。交付顺序见[基础设施归档](../archive/2026-12/12-18-devops-infra/prd.md)和[首期产品验收](prd.md#首期产品验收p0)。
+
+### 薄业务层定位与组件分工
+
+为避免重蹈重型云原生平台“黑盒套壳、重复造 UI、维护失控”的覆辙，Plateau DevOps 业务层严格限制在原生组件缺失的三项跨系统能力上：
+
+1. **原生界面优先，重点补齐 CI 可视化（类 Blue Ocean 视图）**：Forgejo、Zot、Argo CD 均具备成熟的原生 Web UI 与完整的 Identity OIDC 登录及细粒度权限模型，代码评审、镜像仓库治理、复杂资源树与 Manifest Diff 直接单点跳转原生界面，Console 不重复封装。唯独 Tekton Dashboard 既无多租户认证授权，也不读取 Tekton Results 归档至 S3 的历史日志，因此 Console 重点承接类似 Jenkins Blue Ocean / GitHub Actions 的清爽横向阶段依赖图（DAG）、点击节点查看实时/历史 Step 终端输出、跳过状态与失败高亮定位。待 Console 执行详情页就绪后，可直接通过 PaC 官方 `ConfigMap/pipelines-as-code` 内置的 `custom-console-name` 与 `custom-console-url-pr-details` / `custom-console-url-pr-steplog` 模板，将 Forgejo 提交与 PR 状态点直接跳回 Console 对应执行页。
+2. **纯无状态控制面后端（零自建 PostgreSQL 数据库，K8s CRD 单一真值）**：不同于工作负载分散在多个远端地域集群且需区分第三方 CRD 归属的 CloudRun，`devops.plateau.dev/v1alpha1` 下的自研资源（`Application`、`RepositoryConnection` 等）全部集中存放在唯一一套管理控制面集群的 `pcp-*` 命名空间内。`app/devops` **完全不建自己的 PostgreSQL 数据库与 Ent 表**，直接以管理集群的 K8s CRD + Secret 为唯一真值（`metadata.uid` 对应 AIP `uid`，`metadata.resourceVersion` 对应乐观并发锁 `etag`，彻底根除 PG + K8s 双写不一致，且 Console 操作与 `kubectl` 声明式操作完全等价）。单项目下应用与仓库连接列表直接按命名空间读取（或经 `controller-runtime` 本地 Informer 缓存）后在内存完成筛选与游标分页；海量执行元数据与日志正文 100% 落在 Tekton Results（PostgreSQL `tekton_results` + RustFS `tekton-results` 桶），由 `app/devops` 在校验 OpenFGA `project` 权限后合并运行中 K8s Pod Step 实时流与 Results 官方 Go gRPC 客户端（`NewResultsClient` / `NewLogsClient`）历史数据返回给前端。
+3. **事件驱动的幂等装配控制器（不介入日常构建与发布调度）**：`Application` Reconciler 基于 `controller-runtime` Watch 事件唤醒与水平触发，平时零空转，仅负责把跨组件的命名空间、仓库绑定、项目级凭据和 `AppProject` 隔离规则幂等配齐并回写 `status.conditions`；一旦关联建立，日常每次代码提交触发构建由 PaC + Tekton 自行驱动，每次部署清单变更触发同步由 Argo CD 自行驱动。
 
 ## 应用与资源归属
 
@@ -10,14 +18,14 @@
 
 遵循[平台共用原则](../PlateauRoadMap/prd.md#平台共用原则)。只接入 CI 时无需填写部署仓库和环境，只接入 CD 时无需填写构建配置。已有原生配置可以直接使用。用户按权限查看原始配置和执行结果，区分上游默认值、平台明确设置的值和用户覆盖。首期通过 Git 编辑原生 YAML，后续模板编辑先预览 Git 差异。
 
-Plateau Application 的资源名为 `projects/{project}/applications/{application}`。在管理集群按项目隔离 CR，地域放在环境的部署目标中。一个应用可以交付到多个集群，多个应用可以共用一个仓库。项目归属取自受管 Namespace 与 ResourceManager 的映射，用户不能通过任意填写集群或 Namespace 获取权限。
+Plateau Application 的资源名为 `projects/{project}/applications/{application}`，显式仓库连接的资源名为 `projects/{project}/repositoryConnections/{repository_connection}`。两者均作为 `devops.plateau.dev/v1alpha1` 命名空间级 CR 存放在管理集群对应项目的 `pcp-*` 命名空间内，地域放在环境的部署目标中。一个应用可以交付到多个集群，多个应用可以直接引用同一个 `RepositoryConnection`。项目归属取自受管 Namespace 与 ResourceManager 的映射，用户不能通过任意填写集群或 Namespace 获取权限。
 
 | Application 草案 | 表达的关系 | 实际配置或状态的维护方 |
 | --- | --- | --- |
-| `spec.source` | 触发 CI 的仓库地址与工作目录 | 建议接入时把内建 Forgejo 简写展开为完整 URL，供同仓应用复用。私库自动化凭据只存引用 |
+| `spec.source` | 引用的同项目 `RepositoryConnection`（或公开仓直填 URL）与工作子目录 `contextDir` | `RepositoryConnection` 统一将内建 Forgejo 简写展开为规范化完整 URL 并持有同命名空间 K8s Secret 引用，供 Monorepo 多应用直接下拉复用 |
 | `spec.build` | 可选的仓库内流水线关联 | PaC 为具体事件读取的 `.tekton/` 文件决定任务和触发规则。首期提供可复用的原生示例 |
-| `spec.artifact` | OCI 仓库引用和项目内镜像路径 | Zot 保存制品，构建结果记录镜像摘要。[缓存路径](../12-18-devops-infra/design.md#zot-构建缓存)由内置构建 Task 派生，应用无需单独登记缓存仓库 |
-| `spec.delivery.targets[]` | 环境、部署仓库 URL、Git 版本、清单路径 | Controller 关联或创建各目标的 Argo CD `Application`，受 `AppProject` 约束 |
+| `spec.artifact` | OCI 仓库引用和项目内镜像路径 | Zot 保存制品，构建结果记录镜像摘要。[缓存路径](../archive/2026-12/12-18-devops-infra/design.md#zot-构建缓存)由内置构建 Task 派生，应用无需单独登记缓存仓库 |
+| `spec.delivery.targets[]` | 环境、部署仓 `RepositoryConnection`（或 URL）、Git 版本、清单路径 | Controller 关联或创建各目标的 Argo CD `Application`，受项目级 `AppProject` 约束 |
 | `status` | 已处理代次、条件、最近构建引用、各目标同步与健康摘要 | 完整执行记录和资源状态向相应组件查询 |
 
 Controller 维护上述跨系统关系。Plateau 的 CR 与 `argoproj.io/Application` 分属不同 API 组，后者表示一份清单到一个目标的同步关系。Git 保存运行参数和部署期望，避免数据库再存一份可单独编辑的 Spec。导入已有连接或应用时记录其所有者，解绑应用时保留共享仓库、镜像和外部资源。删除是否影响线上工作负载需要明确提示并单独授权。
@@ -28,18 +36,13 @@ Controller 维护上述跨系统关系。Plateau 的 CR 与 `argoproj.io/Applica
 
 确定复用[根 Go 模块](../../../go.mod#L1-L3) `github.com/HoronLee/plateau`，`controller/` 下不建 `go.mod`。采用 [Kubebuilder 多组布局](https://book.kubebuilder.io/migration/multi-group)，`controller/api/devops/v1alpha1` 放可导入的 Application 类型，`controller/internal/controller/devops` 放调谐器，`controller/cmd` 注册并启动独立 Manager。DevOps 服务直接导入 `github.com/HoronLee/plateau/controller/api/devops/v1alpha1`。独立发布 API 和隔离传递依赖才是[子模块布局](https://book.kubebuilder.io/reference/submodule-layouts)的典型使用场景。
 
-**首次生成**。执行 `mise install` 后，使用[控制器快捷命令](../../../just/controller.just)在独立缓存目录创建参考工程。默认输出 `devops.plateau.dev/v1alpha1` 的命名空间级 `Application`。`--repo` 取最终包前缀 `github.com/HoronLee/plateau/controller`。Kubebuilder 会[写入模块文件](https://github.com/kubernetes-sigs/kubebuilder/blob/v4.16.0/pkg/plugins/golang/v4/scaffolds/internal/templates/gomod.go)，且 `create api --make=false` 仍会[执行 `go mod tidy`](https://github.com/kubernetes-sigs/kubebuilder/blob/v4.16.0/pkg/plugins/golang/v4/api.go#L334-L357)。仅将需要的 Go 类型、调谐器和启动注册逻辑纳入根模块，脚手架的 `go.mod`、`go.sum`、CI 与 Makefile 留在缓存目录。
+**脚手架扩展与日常生成**。通过 [`just/controller.just`](../../../just/controller.just) 在 `controller/` 原地调用 Kubebuilder（`just controller::create-api` / `create-webhook`），自动保留 Ginkgo/Gomega `envtest` 测试套件、修正外部 CRD 路径并清理临时 `controller/config/`。日常通过 `just controller::generate` 与 `just controller::manifests` 生成 DeepCopy 及 `deploy/k8s/controller/` 下的 CRD、RBAC 清单，通过 `just controller::test` 运行 `envtest` 套件。
 
 ```sh
 just controller::version
-just controller::scaffold
-```
-
-**日常生成**。两条命令默认使用已纳入工程的 `controller/`。当前还没有业务类型时，将 `PLATEAU_CONTROLLER_DIR` 设为上一步最后一行输出的绝对路径，在隔离目录验证完整生成流程。[controller-gen](https://book.kubebuilder.io/reference/controller-gen) 将 DeepCopy 写入类型所在包，CRD 与 RBAC 写入和 `controller/` 同级的 `deploy/k8s/controller/`。Manager Deployment 和 Kustomization 由平台维护。验收要求重复生成内容一致，正式接入后还应验证 Kustomize 渲染和根模块构建。
-
-```sh
 just controller::generate
 just controller::manifests
+just controller::test
 ```
 
 运行时使用 `controller-runtime` 的 Manager 和 Reconciler。按需关联 PaC Repository、按交付目标维护 Argo CD Application，通过 `/status` 回写 `observedGeneration` 和 `conditions`。同一输入重复调谐不重复创建资源或触发构建。验证删除一个应用后同仓的其他应用仍能构建，导入的 Argo CD 应用仍然存在。跨 Namespace 或跨集群关联通过显式引用管理。
@@ -55,7 +58,7 @@ just controller::manifests
 | [Zot](https://zotregistry.dev/general/architecture/) | 内建 OCI 仓库 | 存储、TLS、项目路径授权、推拉凭据和留存策略。已有企业 OCI 仓库可通过引用接入 |
 | [Tekton Operator](https://tekton.dev/docs/operator/install/) | 自建 CI | 管理选定的 Tekton 组件和升级。Kustomize 维护 Operator 安装清单与配置 CR |
 | [Tekton Pipelines](https://tekton.dev/docs/pipelines/) 与 [Pipelines-as-Code](https://tekton.dev/docs/pipelines-as-code/) | 自建 CI | 安装控制器与 CRD，按项目配置构建身份、工作空间及 Git 事件入口 |
-| [BuildKit](https://github.com/moby/buildkit) | 构建容器镜像时 | 默认 Daemonless，优先 Rootless。`just dev` 必要时可显式选择 Rootful。内置受信构建 Task 默认按项目和应用复用 [Zot 构建缓存](../12-18-devops-infra/design.md#zot-构建缓存)，无需开发者填写缓存参数或额外分配 PVC |
+| [BuildKit](https://github.com/moby/buildkit) | 构建容器镜像时 | 默认 Daemonless，优先 Rootless。`just dev` 必要时可显式选择 Rootful。内置受信构建 Task 默认按项目和应用复用 [Zot 构建缓存](../archive/2026-12/12-18-devops-infra/design.md#zot-构建缓存)，无需开发者填写缓存参数或额外分配 PVC |
 | [Tekton Results](https://tekton.dev/docs/results/) | CI 历史与日志 | Watcher 和 API 归档执行记录至 PostgreSQL，原生 S3 日志后端复用 RustFS |
 | [Tekton Pruner](https://tekton.dev/docs/operator/tektonpruner/) | Run 清理 | 由运维配置事件驱动的 Pruner，DevOps 服务仅查询运行与历史记录 |
 | [Argo CD Operator](https://argocd-operator.readthedocs.io/en/latest/install/manual/) | GitOps CD | 用 `ArgoCD` CR 安装和维护控制面。Argo CD 通过 `AppProject` 限制仓库和目标，通过 `Application` 同步资源，可独立于 Tekton 使用 |
@@ -91,7 +94,7 @@ just controller::manifests
 
 手动构建可以只在 YAML 里给检出任务填写地址。自动 CI 需要在读取 `.tekton/` 前通过 [PaC Repository](https://pipelinesascode.com/docs/guides/repository-crd/) 匹配事件和仓库。流水线直接用 [PaC 注入的 `{{ repo_url }}` 和 `{{ revision }}`](https://pipelinesascode.com/docs/guides/creating-pipelines/) 检出触发提交。仅使用 CD 时配置 Argo CD 的部署仓库即可。
 
-**Forgejo 与 Gitea**。[PaC Repository 规范](https://pipelinesascode.com/docs/api/repository-spec/)将 `gitea` 列为 `forgejo` 的兼容别名，两者共用[事件适配代码](https://github.com/tektoncd/pipelines-as-code/blob/main/pkg/provider/gitea/detect.go)。[Forgejo 适配目前处于技术预览](https://pipelinesascode.com/docs/providers/forgejo/)，仅更换 Git 服务无法取得另一套稳定适配器。保留内建 Forgejo，按固定版本[验收 PR、标签与状态回写](../12-18-devops-infra/implement.md#d-tekton-与构建)。
+**Forgejo 与 Gitea**。[PaC Repository 规范](https://pipelinesascode.com/docs/api/repository-spec/)将 `gitea` 列为 `forgejo` 的兼容别名，两者共用[事件适配代码](https://github.com/tektoncd/pipelines-as-code/blob/main/pkg/provider/gitea/detect.go)。[Forgejo 适配目前处于技术预览](https://pipelinesascode.com/docs/providers/forgejo/)，仅更换 Git 服务无法取得另一套稳定适配器。保留内建 Forgejo，按固定版本[验收 PR、标签与状态回写](../archive/2026-12/12-18-devops-infra/implement.md#d-tekton-与构建)。
 
 **已有 CI 的接入**。已有 GitHub Actions、[Forgejo Actions](https://forgejo.org/docs/latest/user/actions/overview/) 或 [Gitea Actions](https://docs.gitea.com/usage/actions/overview/) 时可保留原执行器和工作流。最少只需提供目标集群可拉取的镜像摘要与适用的部署目标；需要持续发布时，由原工作流或发布人更新 Git 部署清单。无需再跑 Tekton，不为接入强制导入执行历史。若 Runner 已直接部署某个资源，不让 Argo CD 同时改写同一配置。首期不新增第二套内建 CI 执行器。
 
@@ -103,8 +106,23 @@ just controller::manifests
 
 - **Tekton**。CI 独立于应用运行空间。Kubernetes ServiceAccount 按构建权限划分，PR 验证任务拿不到生产部署、仓库管理或制品推送凭据。受信任构建仅能写本项目的镜像路径。限制用户流水线可选择的 ServiceAccount、Secret、工作空间与特权执行能力，避免任意修改 `.tekton/` 后获得更高权限。
 - **Argo CD**。可接[已有 OIDC 身份源](https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/)，用 [RBAC](https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/) 与 `AppProject` 限制仓库、集群、Namespace 和资源种类。同步控制器使用受限集群凭据。生产审批、同步与读取日志分别授权，限制部署到管理 Namespace。
-- **Zot**。使用[仓库路径级访问策略](https://zotregistry.dev/v2.1.24/articles/authn-authz/)区分读写。构建推送与工作负载拉取分别发放凭据，运行时仅能拉取指定镜像。按需提供开发者 CLI 凭据，验证禁止跨项目推拉、列举和删除。
+- **Zot**。采用标准 [Docker Registry v2 / OCI Distribution Token 换票协议](https://distribution.github.io/distribution/spec/auth/token/)（Zot `http.auth.bearer`：`realm` + `service` + 验签公钥 `cert`，与 `openid` 原生 UI 登录共存）。Zot 自身 `ConfigMap/zot-config` 保持永久静态，不维护动态 `htpasswd` 或按项目追加 `accessControl` 规则。构建推送与工作负载拉取直接复用项目级 `service_account` 凭据（`client_id:client_secret`），由平台 `/v2/token` 换票端点校验身份并实时查询 OpenFGA（`project#can_edit` 签发 `pull,push`，`project#can_view` 仅签发 `pull`）后签发带 `access` 列表的短期 Bearer JWT；自动继承 `resourcemanager.fga` 对软删项目读写拦截与冻结组织写拦截，验证禁止跨项目推拉、列举和删除。
 - **操作入口**。自部署环境下开发者和项目管理员均可使用 Forgejo、Argo CD 和 Zot 原生 Web UI，操作范围由各系统实际授权决定。开发期与 DevOps Console 同时开启，对照同一应用的镜像摘要、同步结果和健康状态。[Tekton Dashboard](https://tekton.dev/docs/dashboard/install/) 缺少内建认证授权，限定本地开发和运维访问，项目管理员也没有产品入口。Console 通过业务 API 查询 CI，无需代理 Dashboard。
+
+### 资源与凭据三级颗粒度
+
+Kubernetes `Secret` 与 `ServiceAccount` 天然作用域为 `Namespace`，而 Plateau 固定采用 `1 (Project, 集群) = 1 pcp-* Namespace`。若在同一项目命名空间内按“应用级”拆分多套镜像仓库 Secret，同命名空间的任意 `.tekton/` 流水线仍可直接挂载兄弟应用的 Secret 名，无法构成真实隔离，反而造成凭据数量随应用数线性膨胀。因此跨组件资源与凭据统一按**粗粒度三级**组织：
+
+| 颗粒度层级 | 包含的受管资源与凭据 | 共享范围与回收时机 |
+| --- | --- | --- |
+| **1. 项目级（`Project` / `pcp-*` Namespace）** | ① 工作负载 `Namespace/pcp-<16位>`；② 内建 Zot `<project>/**`（覆盖业务镜像 `<project>/<app>` 与缓存 `<project>/buildcache/<app>`）的**两套固定名 `.dockerconfigjson` Secret**——`plateau-registry-push`（绑定该项目 `editor` 级 `service_account`，经 `/v2/token` 换取 `pull,push` 短期票据）与 `plateau-registry-pull`（绑定该项目 `viewer` 级 `service_account`，仅可换取 `pull` 短期票据）；③ Argo CD `AppProject/pcp-<16位>`（锁定 `destinations` 仅允许该项目关联集群的 `pcp-*` Namespace，汇总该项目已绑定的部署仓 `sourceRepos`）；④ Tekton Results `parent` 与命名空间级 `TektonPruner` 配置 | 项目内所有 `Application` 共享。**删除单个 `Application` 时绝不删除**；项目封禁或删除时通过 OpenFGA 实时拒绝 `/v2/token` 换票实现断权，项目整体销毁时统一回收 |
+| **2. 项目内仓库连接级（`RepositoryConnection` / `Project + 规范化 Repo URL`）** | ① 显式 `devops.plateau.dev/v1alpha1` `RepositoryConnection` CR 及同命名空间下的 Git 凭据 K8s Secret（保存最小权限 PAT / Deploy Key / Webhook Secret，API 只回显引用与状态，绝不回显明文）；② CI 侧由控制器派生的 Tekton PaC `Repository` CR（同 Namespace 下同一 `spec.url` 唯一）；③ CD 侧由控制器派生的 Argo CD 仓库只读连接 Secret | 项目下显式录入一次连接后，同项目的 Monorepo 多应用或共用部署仓的多环境可直接下拉选择复用。仍被任一 `Application` 引用时拒绝删除，**引用归零时才允许解绑回收** |
+| **3. 应用与环境目标级（`Application` / `Target`）** | ① Plateau `devops.plateau.dev/v1alpha1` `Application` CR（位于项目的 `pcp-*` Namespace，仅记录仓库、目录、制品路径与环境目标关联，不重复抄写项目级 Secret 名）；② 每个 `delivery.targets[i]` 对应的一个 Argo CD `argoproj.io/v1alpha1` `Application` CR（归属该项目级 `AppProject`） | 随单个 `Application` 或单个环境目标的创建、解绑、删除独立生命周期管理（删除应用绑定时默认不级联销毁共享仓库或未显式确认销毁的线上工作负载） |
+
+**Zot `/v2/token` 换票定案要点**：
+- **零静态配置膨胀**：Zot `config.json` 固定开启 `http.auth.bearer`（在 `registry-route` 上将 `Exact /v2/token` 转发至 `devops-service:20060`，`realm` 同域名指向 `https://registry.<domain>/v2/token`，免额外证书与 CA 配置；`service: "zot"`，`cert` 挂载换票验签公钥），同时保留 `openid` + `adminPolicy` 供管理员登录 Zot 原生 Web UI 巡检对照；无论平台承载 10 个还是 10 万个租户项目，均无需动态改写 `zot-config` 或 `htpasswd`。
+- **兼容标准客户端与瞬时撤权**：`buildctl`、`kubelet`（`imagePullSecrets`）与开发者本地 `docker login` 均遵循 OCI Distribution 标准 `401 Bearer` 挑战流程，携带长效 Basic 凭据自动向 `realm` 换取短期（如 5 分钟）签名 JWT；无需在节点宿主机安装额外 Kubelet Credential Provider 插件即可支持 Knative 缩零数日后的唤醒拉取，且项目删除、组织冻结或吊销 `service_account` 后下次换票立即被 OpenFGA 拒绝。
+- **显式仓库连接（`RepositoryConnection`）定案要点**：项目下提供独立的「仓库连接」管理，用户输入仓库 URL（内建 Forgejo 支持 `owner/repo` 简写展开为规范化完整 URL）与最小权限 PAT / Deploy Key，`app/devops` 直接将敏感凭据写入该项目 `pcp-*` 命名空间的受管 K8s Secret 并在 `RepositoryConnection` CR 中仅记录 Secret 引用；新建或编辑同项目的 `Application` 时可直接下拉选择已有 `RepositoryConnection` 并填写各自子目录。
 
 ## Console 导航与流水线模板
 
@@ -193,7 +211,7 @@ just controller::manifests
 | 制品 → 交付 | 部署仓库及路径、实际部署提交、目标环境、Argo CD Application 和同步操作。以该提交实际引用的镜像摘要核实 | 只导入外部镜像时从此处开始。配置作者、审批人、同步发起人分别按来源展示，不把自动同步账号当成人工审批人 |
 | 交付 → 运行 | 用目标集群、Namespace、工作负载 UID 和对应版本区分资源。Knative 对照期望 Revision、就绪 Revision 与实际流量。Deployment 对照目标镜像、已观察代次和就绪副本 | `Synced` 与新版本可用分开显示；无流量信息不展示百分比，历史记录已清理时明确说明可见范围 |
 
-查询每一段时重新核验项目授权与资源归属。仓库或制品跨应用复用时，仅返回当前调用者可见的目标。保留必要的不可变关联和发布诊断摘要，执行记录、日志正文与声明式配置沿用上游来源。基础设施阶段先[用真实样本验证这些关联](../12-18-devops-infra/design.md#交给业务开发的证据)。
+查询每一段时重新核验项目授权与资源归属。仓库或制品跨应用复用时，仅返回当前调用者可见的目标。保留必要的不可变关联和发布诊断摘要，执行记录、日志正文与声明式配置沿用上游来源。基础设施阶段已[用真实样本验证这些关联](../archive/2026-12/12-18-devops-infra/evidence.md)。
 
 ## 状态、日志和历史
 
