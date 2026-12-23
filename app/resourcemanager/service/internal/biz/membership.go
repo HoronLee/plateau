@@ -300,7 +300,7 @@ func (uc *MembershipUsecase) AddProjectMember(
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
 		RelationAdmin, ProjectResourceType, projName.Project,
-		"",
+		RelationServiceManageServiceAccounts,
 	); err != nil {
 		return nil, err
 	}
@@ -340,7 +340,7 @@ func (uc *MembershipUsecase) UpdateProjectMember(
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
 		RelationAdmin, ProjectResourceType, name.Project,
-		"",
+		RelationServiceManageServiceAccounts,
 	); err != nil {
 		return nil, err
 	}

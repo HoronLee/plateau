@@ -25,6 +25,15 @@
 - user: service:resourcemanager
   relation: service_read_users
   object: platform:default
+- user: service:devops
+  relation: service_read_resourcemanager
+  object: platform:default
+- user: service:controller
+  relation: service_read_resourcemanager
+  object: platform:default
+- user: service:controller
+  relation: service_manage_service_accounts
+  object: platform:default
 - user: platform:default
   relation: platform
   object: blog:default

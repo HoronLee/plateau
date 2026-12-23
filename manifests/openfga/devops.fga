@@ -1,0 +1,6 @@
+module devops
+
+extend type project
+  relations
+    define can_view_devops: can_view
+    define can_manage_devops: can_edit

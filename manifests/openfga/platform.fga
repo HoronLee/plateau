@@ -28,3 +28,4 @@ type platform
     define service_read_audit: [service]
     define service_read_resourcemanager: [service]
     define service_manage_tenants: [service]
+    define service_manage_service_accounts: [service]

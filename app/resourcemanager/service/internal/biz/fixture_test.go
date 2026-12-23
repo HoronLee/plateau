@@ -25,22 +25,43 @@ import (
 )
 
 func newAllowAllAuthorizer(t *testing.T) *openfga.Authorizer {
+	return newCheckAuthorizer(t, func(_, _, _ string) bool { return true })
+}
+
+func newCheckAuthorizer(t *testing.T, allow func(user, relation, object string) bool) *openfga.Authorizer {
 	t.Helper()
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		w.Header().Set("Content-Type", "application/json")
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/check"):
-			_, _ = w.Write([]byte(`{"allowed":true}`))
+			var body struct {
+				TupleKey struct {
+					User     string `json:"user"`
+					Relation string `json:"relation"`
+					Object   string `json:"object"`
+				} `json:"tuple_key"`
+			}
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			_ = json.NewEncoder(w).Encode(map[string]bool{
+				"allowed": allow(body.TupleKey.User, body.TupleKey.Relation, body.TupleKey.Object),
+			})
 		case strings.HasSuffix(r.URL.Path, "/batch-check"):
 			var body struct {
 				Checks []struct {
 					CorrelationID string `json:"correlation_id"`
+					TupleKey      struct {
+						User     string `json:"user"`
+						Relation string `json:"relation"`
+						Object   string `json:"object"`
+					} `json:"tuple_key"`
 				} `json:"checks"`
 			}
 			_ = json.NewDecoder(r.Body).Decode(&body)
 			res := make(map[string]map[string]bool, len(body.Checks))
 			for _, item := range body.Checks {
-				res[item.CorrelationID] = map[string]bool{"allowed": true}
+				res[item.CorrelationID] = map[string]bool{
+					"allowed": allow(item.TupleKey.User, item.TupleKey.Relation, item.TupleKey.Object),
+				}
 			}
 			_ = json.NewEncoder(w).Encode(map[string]any{"result": res})
 		case strings.HasSuffix(r.URL.Path, "/list-objects"):
@@ -484,6 +505,22 @@ func (r *fakeIdentityOAuthRepo) EnableOAuthClient(_ context.Context, req *identi
 
 func (r *fakeIdentityOAuthRepo) DeleteOAuthClient(_ context.Context, req *identityv1.DeleteOAuthClientRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
 	delete(r.clientStatuses, req.GetName())
+	return &emptypb.Empty{}, nil
+}
+
+func (r *fakeIdentityOAuthRepo) CreateOAuthClientSecret(_ context.Context, req *identityv1.CreateOAuthClientSecretRequest, _ ...grpc.CallOption) (*identityv1.CreateOAuthClientSecretResponse, error) {
+	return &identityv1.CreateOAuthClientSecretResponse{
+		Secret: &identityv1.OAuthClientSecret{
+			SecretId:     "sec-1",
+			Name:         req.GetSecretName(),
+			SecretPrefix: "plt_sec",
+			CreateTime:   timestamppb.Now(),
+		},
+		SecretValue: "plaintext-secret-value",
+	}, nil
+}
+
+func (r *fakeIdentityOAuthRepo) DeleteOAuthClientSecret(_ context.Context, _ *identityv1.DeleteOAuthClientSecretRequest, _ ...grpc.CallOption) (*emptypb.Empty, error) {
 	return &emptypb.Empty{}, nil
 }
 

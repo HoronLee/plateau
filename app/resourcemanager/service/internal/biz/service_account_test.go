@@ -134,3 +134,71 @@ func TestServiceAccountAccountIDValidation(t *testing.T) {
 		}
 	}
 }
+
+func TestServiceAccountServiceActorAuthorization(t *testing.T) {
+	ctx := t.Context()
+	authorizer := newCheckAuthorizer(t, func(user, relation, object string) bool {
+		return user == "service:controller" &&
+			relation == biz.RelationServiceManageServiceAccounts &&
+			object == "platform:default"
+	})
+	controllerActor := security.Actor{Type: security.ActorTypeService, ID: "controller"}
+	otherService := security.Actor{Type: security.ActorTypeService, ID: "other"}
+	saPlan := corecrud.MustBuildResourcePlan[*resourcemanagerv1.ServiceAccount](resourcemanagerv1.ServiceAccountCRUDDescriptor())
+
+	orgRepo := newFakeOrgRepo()
+	orgRepo.orgs["org-1"] = &resourcemanagerv1.Organization{
+		Name:           resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		OrganizationId: "org-1",
+		Kind:           resourcemanagerv1.OrganizationKind_ORGANIZATION_KIND_TEAM,
+		State:          resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE,
+	}
+	projRepo := newFakeProjectRepo()
+	projRepo.projects["proj-1"] = &resourcemanagerv1.Project{
+		Name:      resourcemanagerv1.NewProjectName("proj-1").MustFormat(),
+		ProjectId: "proj-1",
+		Parent:    resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		State:     resourcemanagerv1.ProjectState_PROJECT_STATE_ACTIVE,
+	}
+	saRepo := newFakeServiceAccountRepo()
+	idRepo := newFakeIdentityOAuthRepo()
+	uc, err := biz.NewServiceAccountUsecase(
+		saRepo, projRepo, orgRepo, idRepo, &failingAuthzRepo{}, authorizer,
+		&jwtconfpb.JwtAuthnConfig{Audience: "https://api.plateau.test"},
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	prepared, err := saPlan.PrepareCreate(&resourcemanagerv1.ServiceAccount{
+		DisplayName: proto.String("DevOps Registry"),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	if _, err := uc.CreateServiceAccount(ctx, otherService, resourcemanagerv1.NewProjectName("proj-1"), "devops-registry", prepared); err == nil {
+		t.Fatal("CreateServiceAccount(unauthorized service) succeeded, want permission denied")
+	}
+
+	created, err := uc.CreateServiceAccount(ctx, controllerActor, resourcemanagerv1.NewProjectName("proj-1"), "devops-registry", prepared)
+	if err != nil {
+		t.Fatalf("CreateServiceAccount(controller) err = %v", err)
+	}
+	saName := resourcemanagerv1.NewServiceAccountName("proj-1", created.GetServiceAccountId())
+
+	if _, _, err := uc.IssueServiceAccountKey(ctx, otherService, saName, "managed", nil); err == nil {
+		t.Fatal("IssueServiceAccountKey(unauthorized service) succeeded, want permission denied")
+	}
+	key, secretValue, err := uc.IssueServiceAccountKey(ctx, controllerActor, saName, "managed", nil)
+	if err != nil || key.GetKeyId() == "" || secretValue == "" {
+		t.Fatalf("IssueServiceAccountKey(controller) = (%+v, %q, %v)", key, secretValue, err)
+	}
+
+	keyName := resourcemanagerv1.NewServiceAccountKeyName("proj-1", created.GetServiceAccountId(), key.GetKeyId())
+	if err := uc.DeleteServiceAccountKey(ctx, otherService, keyName); err == nil {
+		t.Fatal("DeleteServiceAccountKey(unauthorized service) succeeded, want permission denied")
+	}
+	if err := uc.DeleteServiceAccountKey(ctx, controllerActor, keyName); err != nil {
+		t.Fatalf("DeleteServiceAccountKey(controller) err = %v", err)
+	}
+}

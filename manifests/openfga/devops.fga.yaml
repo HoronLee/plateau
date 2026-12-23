@@ -1,0 +1,201 @@
+name: DevOps project-level authorization, soft-delete/freeze guards, and controller service account management
+model_file: fga.mod
+tuples:
+  - user: platform:default
+    relation: platform
+    object: organization:acme
+  - user: user:acme_owner
+    relation: owner
+    object: organization:acme
+  - user: user:acme_admin
+    relation: admin
+    object: organization:acme
+  - user: user:acme_member
+    relation: member
+    object: organization:acme
+
+  - user: organization:acme
+    relation: organization
+    object: project:acme_app
+  - user: user:proj_admin
+    relation: admin
+    object: project:acme_app
+  - user: user:proj_editor
+    relation: editor
+    object: project:acme_app
+  - user: user:proj_viewer
+    relation: viewer
+    object: project:acme_app
+  - user: service_account:sa_registry
+    relation: editor
+    object: project:acme_app
+  - user: service_account:sa_viewer
+    relation: viewer
+    object: project:acme_app
+
+  - user: platform:default
+    relation: platform
+    object: organization:other
+  - user: user:other_owner
+    relation: owner
+    object: organization:other
+  - user: organization:other
+    relation: organization
+    object: project:other_app
+
+  - user: organization:acme
+    relation: organization
+    object: project:acme_deleted
+  - user: user:proj_admin
+    relation: admin
+    object: project:acme_deleted
+  - user: service_account:sa_registry
+    relation: editor
+    object: project:acme_deleted
+  - user: user:*
+    relation: deleted
+    object: project:acme_deleted
+  - user: service_account:*
+    relation: deleted
+    object: project:acme_deleted
+
+  - user: platform:default
+    relation: platform
+    object: organization:frozen_org
+  - user: user:frozen_owner
+    relation: owner
+    object: organization:frozen_org
+  - user: user:*
+    relation: frozen
+    object: organization:frozen_org
+  - user: service_account:*
+    relation: frozen
+    object: organization:frozen_org
+  - user: organization:frozen_org
+    relation: organization
+    object: project:frozen_proj
+  - user: user:frozen_editor
+    relation: editor
+    object: project:frozen_proj
+  - user: service_account:sa_frozen_registry
+    relation: editor
+    object: project:frozen_proj
+
+  - user: user:platform_ops
+    relation: operator
+    object: platform:default
+  - user: service:controller
+    relation: service_read_resourcemanager
+    object: platform:default
+  - user: service:controller
+    relation: service_manage_service_accounts
+    object: platform:default
+  - user: service:devops
+    relation: service_read_resourcemanager
+    object: platform:default
+
+tests:
+  - name: project roles and service accounts map to DevOps view and manage permissions
+    check:
+      - user: user:acme_owner
+        object: project:acme_app
+        assertions:
+          can_view_devops: true
+          can_manage_devops: true
+      - user: user:acme_admin
+        object: project:acme_app
+        assertions:
+          can_view_devops: true
+          can_manage_devops: true
+      - user: user:proj_admin
+        object: project:acme_app
+        assertions:
+          can_view_devops: true
+          can_manage_devops: true
+      - user: user:proj_editor
+        object: project:acme_app
+        assertions:
+          can_view_devops: true
+          can_manage_devops: true
+      - user: user:proj_viewer
+        object: project:acme_app
+        assertions:
+          can_view_devops: true
+          can_manage_devops: false
+      - user: service_account:sa_registry
+        object: project:acme_app
+        assertions:
+          can_view_devops: true
+          can_manage_devops: true
+      - user: service_account:sa_viewer
+        object: project:acme_app
+        assertions:
+          can_view_devops: true
+          can_manage_devops: false
+
+  - name: cross-org principals and platform operators cannot access tenant DevOps resources
+    check:
+      - user: user:acme_member
+        object: project:acme_app
+        assertions:
+          can_view_devops: false
+          can_manage_devops: false
+      - user: user:other_owner
+        object: project:acme_app
+        assertions:
+          can_view_devops: false
+          can_manage_devops: false
+      - user: user:platform_ops
+        object: project:acme_app
+        assertions:
+          can_view_devops: false
+          can_manage_devops: false
+
+  - name: soft-deleted projects deny both view and manage for humans and service accounts
+    check:
+      - user: user:acme_owner
+        object: project:acme_deleted
+        assertions:
+          can_view_devops: false
+          can_manage_devops: false
+      - user: user:proj_admin
+        object: project:acme_deleted
+        assertions:
+          can_view_devops: false
+          can_manage_devops: false
+      - user: service_account:sa_registry
+        object: project:acme_deleted
+        assertions:
+          can_view_devops: false
+          can_manage_devops: false
+
+  - name: frozen organizations preserve read-only view while blocking mutations
+    check:
+      - user: user:frozen_owner
+        object: project:frozen_proj
+        assertions:
+          can_view_devops: true
+          can_manage_devops: false
+      - user: user:frozen_editor
+        object: project:frozen_proj
+        assertions:
+          can_view_devops: true
+          can_manage_devops: false
+      - user: service_account:sa_frozen_registry
+        object: project:frozen_proj
+        assertions:
+          can_view_devops: true
+          can_manage_devops: false
+
+  - name: platform service permissions allow controller to manage project service accounts
+    check:
+      - user: service:controller
+        object: platform:default
+        assertions:
+          service_read_resourcemanager: true
+          service_manage_service_accounts: true
+      - user: service:devops
+        object: platform:default
+        assertions:
+          service_read_resourcemanager: true
+          service_manage_service_accounts: false

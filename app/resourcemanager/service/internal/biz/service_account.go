@@ -92,7 +92,7 @@ func (uc *ServiceAccountUsecase) CreateServiceAccount(
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
 		RelationAdmin, ProjectResourceType, projName.Project,
-		"",
+		RelationServiceManageServiceAccounts,
 	); err != nil {
 		return nil, err
 	}
@@ -540,7 +540,7 @@ func (uc *ServiceAccountUsecase) IssueServiceAccountKey(
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
 		RelationAdmin, ProjectResourceType, saName.Project,
-		"",
+		RelationServiceManageServiceAccounts,
 	); err != nil {
 		return nil, "", err
 	}
@@ -591,7 +591,7 @@ func (uc *ServiceAccountUsecase) DeleteServiceAccountKey(
 	if err := authorizeActor(
 		ctx, uc.authorizer, actor,
 		RelationAdmin, ProjectResourceType, name.Project,
-		"",
+		RelationServiceManageServiceAccounts,
 	); err != nil {
 		return err
 	}

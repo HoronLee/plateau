@@ -408,3 +408,77 @@ func TestMembershipEmailLookupAndDisplayEnrichment(t *testing.T) {
 		t.Fatalf("AddOrganizationMember(email) during outage err = %v, want ErrDownstreamUnavailable", err)
 	}
 }
+
+func TestMembershipServiceActorProjectRoleAuthorization(t *testing.T) {
+	ctx := t.Context()
+	authorizer := newCheckAuthorizer(t, func(user, relation, object string) bool {
+		return user == "service:controller" &&
+			relation == biz.RelationServiceManageServiceAccounts &&
+			object == "platform:default"
+	})
+	controllerActor := security.Actor{Type: security.ActorTypeService, ID: "controller"}
+	otherService := security.Actor{Type: security.ActorTypeService, ID: "other"}
+
+	orgRepo := newFakeOrgRepo()
+	orgRepo.orgs["org-1"] = &resourcemanagerv1.Organization{
+		Name:           resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		OrganizationId: "org-1",
+		Kind:           resourcemanagerv1.OrganizationKind_ORGANIZATION_KIND_TEAM,
+		State:          resourcemanagerv1.OrganizationState_ORGANIZATION_STATE_ACTIVE,
+	}
+	projRepo := newFakeProjectRepo()
+	projRepo.projects["proj-1"] = &resourcemanagerv1.Project{
+		Name:      resourcemanagerv1.NewProjectName("proj-1").MustFormat(),
+		ProjectId: "proj-1",
+		Parent:    resourcemanagerv1.NewOrganizationName("org-1").MustFormat(),
+		State:     resourcemanagerv1.ProjectState_PROJECT_STATE_ACTIVE,
+	}
+	saRepo := newFakeServiceAccountRepo()
+	saRepo.accounts["sa-1"] = &resourcemanagerv1.ServiceAccount{
+		Name:             resourcemanagerv1.NewServiceAccountName("proj-1", "sa-1").MustFormat(),
+		ServiceAccountId: "sa-1",
+		Parent:           resourcemanagerv1.NewProjectName("proj-1").MustFormat(),
+		AccountId:        "devops-registry",
+		State:            resourcemanagerv1.ServiceAccountState_SERVICE_ACCOUNT_STATE_ACTIVE,
+	}
+	uc, err := biz.NewMembershipUsecase(
+		newFakeMembershipRepo(), orgRepo, projRepo, saRepo, newFakeIdentityUserClient(), &failingAuthzRepo{}, authorizer,
+	)
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	if _, err := uc.AddProjectMember(
+		ctx, otherService, resourcemanagerv1.NewProjectName("proj-1"),
+		resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT, "sa-1",
+		[]resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR},
+	); err == nil {
+		t.Fatal("AddProjectMember(unauthorized service) succeeded, want permission denied")
+	}
+
+	member, err := uc.AddProjectMember(
+		ctx, controllerActor, resourcemanagerv1.NewProjectName("proj-1"),
+		resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT, "sa-1",
+		[]resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_VIEWER},
+	)
+	if err != nil || len(member.GetRoles()) != 1 {
+		t.Fatalf("AddProjectMember(controller) = (%+v, %v)", member, err)
+	}
+
+	memberName := resourcemanagerv1.NewProjectMemberName("proj-1", "service_account-sa-1")
+	if _, err := uc.UpdateProjectMember(
+		ctx, otherService, memberName,
+		resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT, "sa-1",
+		[]resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR},
+	); err == nil {
+		t.Fatal("UpdateProjectMember(unauthorized service) succeeded, want permission denied")
+	}
+	updated, err := uc.UpdateProjectMember(
+		ctx, controllerActor, memberName,
+		resourcemanagerv1.MemberActorType_MEMBER_ACTOR_TYPE_SERVICE_ACCOUNT, "sa-1",
+		[]resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR},
+	)
+	if err != nil || !slices.Equal(updated.GetRoles(), []resourcemanagerv1.ProjectRole{resourcemanagerv1.ProjectRole_PROJECT_ROLE_EDITOR}) {
+		t.Fatalf("UpdateProjectMember(controller) = (%+v, %v)", updated, err)
+	}
+}

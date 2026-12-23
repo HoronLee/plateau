@@ -4,3 +4,4 @@ contents:
   - blog.fga
   - resourcemanager.fga
   - cloudrun.fga
+  - devops.fga
