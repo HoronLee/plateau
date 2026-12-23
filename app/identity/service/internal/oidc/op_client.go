@@ -79,7 +79,7 @@ func (client *client) IsScopeAllowed(scope string) bool {
 	return slices.Contains(client.entity.AllowedScopes, scope)
 }
 
-func (client *client) IDTokenUserinfoClaimsAssertion() bool { return false }
+func (client *client) IDTokenUserinfoClaimsAssertion() bool { return client.entity.Trusted }
 
 func (client *client) ClockSkew() time.Duration { return 0 }
 

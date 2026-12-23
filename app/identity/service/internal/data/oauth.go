@@ -279,6 +279,12 @@ func (repo *oauthRepository) Issue(ctx context.Context, grant biz.OAuthGrant, is
 		if _, err := ensureActiveOAuthClientTx(ctx, tx, repo.cimd, grant.ClientID); err != nil {
 			return err
 		}
+		var confidentialClient bool
+		if !repo.cimd.IsClientID(grant.ClientID) {
+			if oauthClient, clientErr := tx.OAuthClient.Get(ctx, grant.ClientID); clientErr == nil {
+				confidentialClient = oauthClient.TokenEndpointAuthMethod != biz.AuthMethodNone
+			}
+		}
 		loginID := grant.LoginID
 		sessionID, familyID, parentID := grant.TokenSessionID, "", ""
 		if sessionID != "" {
@@ -298,8 +304,23 @@ func (repo *oauthRepository) Issue(ctx context.Context, grant biz.OAuthGrant, is
 				return biz.ErrOAuthGrantInvalid
 			}
 			if token.ConsumedTime != nil {
-				replay = true
-				return revokeOAuthSessions(ctx, tx, issue.IssuedAt, oauthtokensession.IDEQ(sessionID))
+				allowConcurrent := false
+				if confidentialClient && issue.IssuedAt.UTC().Sub(token.ConsumedTime.UTC()) <= biz.ConcurrentRefreshGraceWindow {
+					childConsumed, childErr := tx.OAuthRefreshToken.Query().
+						Where(
+							oauthrefreshtoken.ParentTokenIDEQ(token.ID),
+							oauthrefreshtoken.ConsumedTimeNotNil(),
+						).
+						Exist(ctx)
+					if childErr != nil {
+						return childErr
+					}
+					allowConcurrent = !childConsumed
+				}
+				if !allowConcurrent {
+					replay = true
+					return revokeOAuthSessions(ctx, tx, issue.IssuedAt, oauthtokensession.IDEQ(sessionID))
+				}
 			}
 			if token.RevokedTime != nil || !token.ExpiresTime.After(issue.IssuedAt) {
 				return biz.ErrOAuthGrantInvalid
@@ -310,8 +331,10 @@ func (repo *oauthRepository) Issue(ctx context.Context, grant biz.OAuthGrant, is
 				}
 			}
 			parentID = token.ID
-			if _, err := tx.OAuthRefreshToken.UpdateOneID(token.ID).SetConsumedTime(issue.IssuedAt).Save(ctx); err != nil {
-				return err
+			if token.ConsumedTime == nil {
+				if _, err := tx.OAuthRefreshToken.UpdateOneID(token.ID).SetConsumedTime(issue.IssuedAt).Save(ctx); err != nil {
+					return err
+				}
 			}
 			if _, err := tx.OAuthTokenSession.UpdateOneID(sessionID).SetScopes(grant.Scopes).Save(ctx); err != nil {
 				return err

@@ -16,6 +16,7 @@
 - `identity.go`：IAM 账号邮箱统一规范化（`NormalizeEmail`）
 - `client_meta.go`：前置网关环境下的请求关联 ID、客户端 IP 与 User-Agent 提取（`ClientMetaFromHTTPRequest` / `ClientMetaFromContext`）
 - `password/`：本地账号密码 Argon2id PHC 哈希与参数升级比对（`Hash` / `Compare`）
+- `keyfile/`：RSA（>=2048 位）PKCS#8 PEM 密钥生成与原子落盘安装（`GenerateRSAPKCS8PEM` / `WriteAtomic`，供 Identity 与 DevOps 等 `cmd/keygen` 工具共用
 - `safehttp/`：面向 CIMD 等外部元数据拉取的 `doyensec/safeurl` 防 SSRF HTTP 客户端与有界响应读取（`NewClient` / `ReadBounded`）
 - `authn/`：认证运行时实现族
   - `jwt/`：Bearer JWT 认证器、泛型指针约束 `ActorClaims[T]`（`AuthenticateFor` / `AuthenticateClaimsFor` / `ServerFor`）及云平台标准 `AccessClaims` / `ServiceClaims` / `HumanClaims` / `TenantClaims`

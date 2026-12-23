@@ -48,6 +48,8 @@ func (x *OAuthClient) RedactFields() {
 	if x == nil {
 		return
 	}
-	value := ``
-	x.ClientSecret = &value
+	{
+		value := ``
+		x.ClientSecret = &value
+	}
 }

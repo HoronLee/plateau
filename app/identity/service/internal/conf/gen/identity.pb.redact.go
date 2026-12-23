@@ -31,8 +31,10 @@ func (x *Identity) RedactFields() {
 	if x == nil {
 		return
 	}
-	value := ``
-	x.BootstrapUserPassword = &value
+	{
+		value := ``
+		x.BootstrapUserPassword = &value
+	}
 }
 
 // Redact returns a redacted representation without mutating x.

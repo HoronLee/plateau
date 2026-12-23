@@ -51,12 +51,32 @@ func TestConfigScan(t *testing.T) {
 		"ADMIN_MCP_RESOURCE_URI",
 		"CLOUD_API_PUBLIC_ORIGIN",
 		"IDENTITY_ADMIN_CLIENT_SECRET",
+		"IDENTITY_CONSOLE_CLIENT_SECRET",
 		"IDENTITY_RESOURCEMANAGER_CLIENT_SECRET",
+		"IDENTITY_DEVOPS_CLIENT_SECRET",
+		"IDENTITY_CONTROLLER_CLIENT_SECRET",
+		"IDENTITY_FORGEJO_CLIENT_SECRET",
+		"IDENTITY_ARGOCD_CLIENT_SECRET",
 		"ADMIN_OIDC_REDIRECT_URI",
 		"ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI",
 		"ADMIN_PUBLIC_ORIGIN",
+		"CONSOLE_OIDC_REDIRECT_URI",
+		"CONSOLE_OIDC_POST_LOGOUT_REDIRECT_URI",
+		"CONSOLE_PUBLIC_ORIGIN",
 		"IDENTITY_BLOG_CLIENT_SECRET",
 		"BLOG_OIDC_REDIRECT_URI",
+		"FORGEJO_OIDC_REDIRECT_URI",
+		"FORGEJO_OIDC_POST_LOGOUT_REDIRECT_URI",
+		"FORGEJO_PUBLIC_ORIGIN",
+		"REGISTRY_OIDC_REDIRECT_URI",
+		"REGISTRY_OIDC_POST_LOGOUT_REDIRECT_URI",
+		"REGISTRY_OIDC_HOME_LOGOUT_URI",
+		"REGISTRY_OIDC_SLASH_LOGOUT_URI",
+		"REGISTRY_PUBLIC_ORIGIN",
+		"ARGOCD_OIDC_REDIRECT_URI",
+		"ARGOCD_OIDC_POST_LOGOUT_REDIRECT_URI",
+		"ARGOCD_OIDC_SLASH_LOGOUT_URI",
+		"ARGOCD_PUBLIC_ORIGIN",
 		"FGA_API_URL",
 		"FGA_STORE_ID",
 		"FGA_STORE_NAME",
@@ -157,8 +177,8 @@ func TestConfigScan(t *testing.T) {
 		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://api.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {
 			t.Fatalf("unexpected OIDC allowed_resources / cimd_enabled: %+v", oidcCfg)
 		}
-		if len(oidcCfg.GetClients()) != 4 {
-			t.Fatalf("expected 4 static OIDC clients, got %d", len(oidcCfg.GetClients()))
+		if len(oidcCfg.GetClients()) != 9 {
+			t.Fatalf("expected 9 static OIDC clients, got %d", len(oidcCfg.GetClients()))
 		}
 		adminClient := oidcCfg.GetClients()[0]
 		if adminClient.GetClientId() != "admin" ||
@@ -187,11 +207,43 @@ func TestConfigScan(t *testing.T) {
 			!slices.Equal(rmClient.GetAudiences(), []string{"identity"}) {
 			t.Fatalf("unexpected resourcemanager OIDC client config: %+v", rmClient)
 		}
-		blogClient := oidcCfg.GetClients()[3]
+		devopsClient := oidcCfg.GetClients()[3]
+		if devopsClient.GetClientId() != "devops" ||
+			!devopsClient.GetTrusted() ||
+			!slices.Equal(devopsClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
+			!slices.Equal(devopsClient.GetAudiences(), []string{"https://api.plateau.localhost"}) {
+			t.Fatalf("unexpected devops OIDC client config: %+v", devopsClient)
+		}
+		controllerClient := oidcCfg.GetClients()[4]
+		if controllerClient.GetClientId() != "controller" ||
+			!controllerClient.GetTrusted() ||
+			!slices.Equal(controllerClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
+			!slices.Equal(controllerClient.GetAudiences(), []string{"https://api.plateau.localhost"}) {
+			t.Fatalf("unexpected controller OIDC client config: %+v", controllerClient)
+		}
+		blogClient := oidcCfg.GetClients()[5]
 		if blogClient.GetClientId() != "blog" ||
 			!blogClient.GetTrusted() ||
 			!slices.Equal(blogClient.GetRedirectUris(), []string{"https://blog.plateau.localhost/v1/blog/auth/callback"}) {
 			t.Fatalf("unexpected blog OIDC client config: %+v", blogClient)
+		}
+		forgejoClient := oidcCfg.GetClients()[6]
+		if forgejoClient.GetClientId() != "forgejo" ||
+			!forgejoClient.GetTrusted() ||
+			!slices.Equal(forgejoClient.GetRedirectUris(), []string{"https://git.plateau.localhost/user/oauth2/plateau/callback"}) {
+			t.Fatalf("unexpected forgejo OIDC client config: %+v", forgejoClient)
+		}
+		zotClient := oidcCfg.GetClients()[7]
+		if zotClient.GetClientId() != "zot" ||
+			!zotClient.GetTrusted() ||
+			!slices.Equal(zotClient.GetRedirectUris(), []string{"https://registry.plateau.localhost/zot/auth/callback/oidc"}) {
+			t.Fatalf("unexpected zot OIDC client config: %+v", zotClient)
+		}
+		argocdClient := oidcCfg.GetClients()[8]
+		if argocdClient.GetClientId() != "argocd" ||
+			!argocdClient.GetTrusted() ||
+			!slices.Equal(argocdClient.GetRedirectUris(), []string{"https://argocd.plateau.localhost/auth/callback"}) {
+			t.Fatalf("unexpected argocd OIDC client config: %+v", argocdClient)
 		}
 	})
 

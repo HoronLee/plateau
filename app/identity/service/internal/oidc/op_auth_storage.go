@@ -264,20 +264,38 @@ func (storage *OIDCStorage) TokenRequestByRefreshToken(ctx context.Context, refr
 	if err != nil {
 		return nil, tokenGrantError(err)
 	}
-	if token.ConsumedTime != nil {
-		if err := storage.tokens.RevokeSession(ctx, session.ID, storage.now()); err != nil {
-			return nil, err
-		}
-		return nil, oidc.ErrInvalidGrant()
-	}
-	if token.RevokedTime != nil || session.RevokedTime != nil || !token.ExpiresTime.After(storage.now()) {
-		return nil, oidc.ErrInvalidGrant()
-	}
+	now := storage.now().UTC()
+	var confidentialClient bool
 	if !storage.cimd.IsClientID(session.ClientID) {
-		clientEntity, err := storage.client.OAuthClient.Get(ctx, session.ClientID)
-		if err != nil || clientEntity.Status != biz.ClientStatusActive {
+		clientEntity, clientErr := storage.client.OAuthClient.Get(ctx, session.ClientID)
+		if clientErr != nil || clientEntity.Status != biz.ClientStatusActive {
 			return nil, oidc.ErrInvalidGrant()
 		}
+		confidentialClient = clientEntity.TokenEndpointAuthMethod != biz.AuthMethodNone
+	}
+	if token.ConsumedTime != nil {
+		allowConcurrent := false
+		if confidentialClient && now.Sub(token.ConsumedTime.UTC()) <= biz.ConcurrentRefreshGraceWindow {
+			childConsumed, childErr := storage.client.OAuthRefreshToken.Query().
+				Where(
+					oauthrefreshtoken.ParentTokenIDEQ(token.ID),
+					oauthrefreshtoken.ConsumedTimeNotNil(),
+				).
+				Exist(ctx)
+			if childErr != nil {
+				return nil, childErr
+			}
+			allowConcurrent = !childConsumed
+		}
+		if !allowConcurrent {
+			if err := storage.tokens.RevokeSession(ctx, session.ID, now); err != nil {
+				return nil, err
+			}
+			return nil, oidc.ErrInvalidGrant()
+		}
+	}
+	if token.RevokedTime != nil || session.RevokedTime != nil || !token.ExpiresTime.After(now) {
+		return nil, oidc.ErrInvalidGrant()
 	}
 	return &refreshTokenRequest{
 		tokenID:        token.ID,

@@ -15,6 +15,11 @@ import (
 
 var ErrOAuthGrantInvalid = errors.New("OAuth grant is inactive or inconsistent")
 
+// ConcurrentRefreshGraceWindow bounds the overlap window during which an authenticated confidential
+// client (such as an Envoy OIDC BFF proxy handling parallel browser requests) may present a just-rotated
+// refresh token concurrently without triggering replay revocation, provided no child token was rotated yet.
+const ConcurrentRefreshGraceWindow = 5 * time.Second
+
 // OAuthGrant is the verified protocol input rechecked within the issuance transaction.
 type OAuthGrant struct {
 	CodeID, RefreshTokenID, TokenSessionID string

@@ -341,6 +341,16 @@ func TestAuthorizationCodeFlowWithRefreshRotation(t *testing.T) {
 	if rotated.RefreshToken == "" || rotated.RefreshToken == tokens.RefreshToken || !sameStrings(strings.Fields(rotated.Scope), []string{"openid", "email"}) {
 		t.Fatalf("refresh rotation = %+v", rotated)
 	}
+	// Concurrent in-flight refresh by the same authenticated confidential client within the grace window
+	// (before any child refresh token is rotated) must succeed without revoking the active session.
+	concurrentRotated := exchangeRefreshScope(t, fixture.provider, tokens.RefreshToken, "openid email")
+	if concurrentRotated.AccessToken == "" || concurrentRotated.RefreshToken == "" {
+		t.Fatalf("concurrent confidential refresh = %+v", concurrentRotated)
+	}
+	if !introspectToken(t, fixture.provider, rotated.AccessToken).Active || !introspectToken(t, fixture.provider, concurrentRotated.AccessToken).Active {
+		t.Fatal("concurrent confidential refresh unexpectedly revoked active session tokens")
+	}
+
 	rotatedAgain := exchangeRefresh(t, fixture.provider, rotated.RefreshToken)
 	if rotatedAgain.RefreshToken == "" || rotatedAgain.RefreshToken == rotated.RefreshToken || !sameStrings(strings.Fields(rotatedAgain.Scope), []string{"openid", "email"}) {
 		t.Fatalf("persisted refresh scope rotation = %+v", rotatedAgain)

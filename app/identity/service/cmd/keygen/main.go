@@ -2,20 +2,17 @@ package main
 
 import (
 	"crypto/rand"
-	"crypto/rsa"
-	"crypto/x509"
 	"encoding/base64"
-	"encoding/pem"
 	"errors"
 	"flag"
 	"fmt"
 	"io"
 	"os"
-	"path/filepath"
 	"strings"
 
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc"
+	"github.com/HoronLee/plateau/security/keyfile"
 	svrconfig "github.com/Servora-Kit/servora/config"
 )
 
@@ -134,19 +131,11 @@ func ensureSigningKeyFile(path string, force bool) (bool, string, error) {
 		return false, "", fmt.Errorf("stat OIDC signing key: %w", err)
 	}
 
-	privateKey, err := rsa.GenerateKey(rand.Reader, 2048)
+	_, pemBytes, err := keyfile.GenerateRSAPKCS8PEM(2048)
 	if err != nil {
 		return false, "", fmt.Errorf("generate OIDC RSA signing key: %w", err)
 	}
-	pkcs8DER, err := x509.MarshalPKCS8PrivateKey(privateKey)
-	if err != nil {
-		return false, "", fmt.Errorf("marshal OIDC PKCS#8 signing key: %w", err)
-	}
-	pemBytes := pem.EncodeToMemory(&pem.Block{
-		Type:  "PRIVATE KEY",
-		Bytes: pkcs8DER,
-	})
-	keyID, err := writeKeyFileAtomic(path, pemBytes, func(candidate string) (string, error) {
+	keyID, err := keyfile.WriteAtomic(path, 0o600, pemBytes, func(candidate string) (string, error) {
 		_, kid, _, verifyErr := oidc.LoadSigningKey(candidate)
 		return kid, verifyErr
 	})
@@ -181,52 +170,11 @@ func ensureCryptoKeyFile(path string, force bool) (bool, error) {
 		return false, fmt.Errorf("generate OIDC crypto key: %w", err)
 	}
 	encoded := base64.RawURLEncoding.EncodeToString(raw[:]) + "\n"
-	if _, err := writeKeyFileAtomic(path, []byte(encoded), func(candidate string) (string, error) {
+	if _, err := keyfile.WriteAtomic(path, 0o600, []byte(encoded), func(candidate string) (string, error) {
 		_, _, verifyErr := oidc.LoadCryptoKey(candidate)
 		return "", verifyErr
 	}); err != nil {
 		return false, err
 	}
 	return true, nil
-}
-
-func writeKeyFileAtomic(path string, content []byte, validate func(string) (string, error)) (string, error) {
-	dir := filepath.Dir(path)
-	if err := os.MkdirAll(dir, 0o700); err != nil {
-		return "", fmt.Errorf("create key directory: %w", err)
-	}
-	tmp, err := os.CreateTemp(dir, ".oidc-key-*.tmp")
-	if err != nil {
-		return "", fmt.Errorf("create temporary key file: %w", err)
-	}
-	tmpPath := tmp.Name()
-	defer func() {
-		if tmpPath != "" {
-			_ = os.Remove(tmpPath)
-		}
-	}()
-	if err := tmp.Chmod(0o600); err != nil {
-		_ = tmp.Close()
-		return "", fmt.Errorf("chmod temporary key file: %w", err)
-	}
-	if _, err := tmp.Write(content); err != nil {
-		_ = tmp.Close()
-		return "", fmt.Errorf("write temporary key file: %w", err)
-	}
-	if err := tmp.Sync(); err != nil {
-		_ = tmp.Close()
-		return "", fmt.Errorf("sync temporary key file: %w", err)
-	}
-	if err := tmp.Close(); err != nil {
-		return "", fmt.Errorf("close temporary key file: %w", err)
-	}
-	meta, err := validate(tmpPath)
-	if err != nil {
-		return "", fmt.Errorf("validate generated key file: %w", err)
-	}
-	if err := os.Rename(tmpPath, path); err != nil {
-		return "", fmt.Errorf("install key file: %w", err)
-	}
-	tmpPath = ""
-	return meta, nil
 }

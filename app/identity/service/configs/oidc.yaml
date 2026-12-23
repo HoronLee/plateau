@@ -52,6 +52,20 @@ oidc:
         - client_credentials
       audiences:
         - identity
+    - client_id: devops
+      client_secret: "${IDENTITY_DEVOPS_CLIENT_SECRET:dev-devops-oidc-client-secret-32bytes}"
+      trusted: true
+      allowed_grant_types:
+        - client_credentials
+      audiences:
+        - "${CLOUD_API_PUBLIC_ORIGIN:https://api.plateau.localhost}"
+    - client_id: controller
+      client_secret: "${IDENTITY_CONTROLLER_CLIENT_SECRET:dev-controller-oidc-client-secret-32bytes}"
+      trusted: true
+      allowed_grant_types:
+        - client_credentials
+      audiences:
+        - "${CLOUD_API_PUBLIC_ORIGIN:https://api.plateau.localhost}"
     - client_id: blog
       client_secret: "${IDENTITY_BLOG_CLIENT_SECRET:dev-blog-oidc-client-secret-32bytes}"
       redirect_uris:
