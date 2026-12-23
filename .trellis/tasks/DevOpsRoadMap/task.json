@@ -19,7 +19,8 @@
   "pr_url": null,
   "subtasks": [],
   "children": [
-    "12-18-devops-infra"
+    "12-18-devops-infra",
+    "12-23-devops-app-repo-auth"
   ],
   "parent": "PlateauRoadMap",
   "relatedFiles": [],

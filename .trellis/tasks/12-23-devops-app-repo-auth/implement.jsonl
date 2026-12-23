@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto、Go 微服务、K8s 控制器与前端的数据所有权和契约一致性规范"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP-191 单包多 service、资源名与字段行为契约"}
+{"file": ".trellis/spec/api/proto/annotations.md", "reason": "Servora AuthN / AuthZ / Audit 安全规则注解规范"}
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "多集群连接池 Pool、pcp-* 工作负载 Namespace 与 LocationService 处理器规范"}
+{"file": ".trellis/spec/plateau/security/authN.md", "reason": "TenantClaims / ServiceClaims JWT 验签与服务间认证规范"}
+{"file": ".trellis/spec/resourcemanager/backend.md", "reason": "ResourceManager authorizeActor 服务间鉴权与 ServiceAccount 编排不变量"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务 server/service/biz/data 分层与配置约定"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 网关同源架构、模块注册表与 Catppuccin 设计规范"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console React 19 + TanStack Router/Query 前端实现规范"}
