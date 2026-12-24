@@ -40,7 +40,7 @@
 - `docs/adr/` 架构决策记录
 - `justfile` 项目级 Just 命令入口
 - `Tiltfile` 本地与远程开发集群全栈编排入口（宿主机增量交叉编译 + 容器内秒级热更新，默认跳过暂停维护的 `blog` 与 `meilisearch`，可通过 `just dev -- --blog` 或未跟踪的 `tilt_config.json` `enable_blog: true` 按需开启）
-- `mise.toml` 固定 CLI 工具版本（buf、golangci-lint、helm、just、fga、kubectl、kubebuilder、controller-gen、setup-envtest、tilt、prek、node、pnpm）；Go 版本以 `go.mod` 为准
+- `mise.toml` 固定 CLI 工具版本（buf、gopls、golangci-lint、helm、just、fga、kubectl、kubebuilder、controller-gen、setup-envtest、tilt、prek、node、pnpm）；Go 版本以 `go.mod` 为准
 - `prek.toml` 根 Git 钩子配置（`pre-commit` / `pre-push` / `commit-msg`）；`app/admin/web/prek.toml` 为 Vben 子项目钩子配置
 - `pnpm-workspace.yaml` 统一纳管 `api/gen`、平台原生 Web 与 `web/packages/*`；`app/admin/web` 保留 Vben 独立 workspace 和 lockfile，并通过 `link:` 引用 `@plateau/api`、`@horonlee/plateau-utils`
 - `pnpm-lock.yaml` Platform workspace 共享依赖锁文件
