@@ -1,6 +1,6 @@
 # D2 源码与流水线技术设计与 API 契约
 
-[D2 PRD](prd.md) · [分步实施计划](implement.md) · [DevOps 路线图设计](../DevOpsRoadMap/design.md) · [DevOps 架构规范](../../spec/devops/architecture.md) · [DevOps 后端规范](../../spec/devops/backend.md)
+[D2 PRD](prd.md) · [分步实施计划](implement.md) · [DevOps 路线图设计](../../../DevOpsRoadMap/design.md) · [DevOps 架构规范](../../../../spec/devops/architecture.md) · [DevOps 后端规范](../../../../spec/devops/backend.md)
 
 ## 1. 总体架构与跨系统数据流
 

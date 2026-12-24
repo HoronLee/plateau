@@ -1,6 +1,6 @@
 # D2 源码与流水线
 
-[DevOpsRoadMap](../DevOpsRoadMap/prd.md#交付顺序) · [技术设计与 API 契约](design.md) · [分步实施计划](implement.md) · [D0 脱敏证据样本](../archive/2026-12/12-18-devops-infra/evidence.md) · [D1 归档记录](../archive/2026-12/12-23-devops-app-repo-auth/prd.md)
+[DevOpsRoadMap](../../../DevOpsRoadMap/prd.md#交付顺序) · [技术设计与 API 契约](design.md) · [验收记录](implement.md#2026-12-24-本地验收记录) · [D0 脱敏证据样本](../12-18-devops-infra/evidence.md) · [D1 归档记录](../12-23-devops-app-repo-auth/prd.md)
 
 ## 背景与目标
 

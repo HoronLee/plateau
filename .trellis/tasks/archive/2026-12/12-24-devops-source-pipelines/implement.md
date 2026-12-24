@@ -1,6 +1,6 @@
 # D2 源码与流水线实施计划
 
-[D2 PRD](prd.md) · [技术设计与 API 契约](design.md) · [DevOps 架构规范](../../spec/devops/architecture.md) · [DevOps 后端规范](../../spec/devops/backend.md)
+[D2 PRD](prd.md) · [技术设计与 API 契约](design.md) · [DevOps 架构规范](../../../../spec/devops/architecture.md) · [DevOps 后端规范](../../../../spec/devops/backend.md)
 
 ## 实施顺序总览
 
