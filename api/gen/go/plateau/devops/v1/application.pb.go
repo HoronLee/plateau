@@ -34,15 +34,15 @@ const (
 type ApplicationErrorReason int32
 
 const (
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_UNSPECIFIED          ApplicationErrorReason = 0
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_NOT_FOUND            ApplicationErrorReason = 1
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND   ApplicationErrorReason = 2
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND ApplicationErrorReason = 3
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_ALREADY_EXISTS       ApplicationErrorReason = 4
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_ETAG_MISMATCH        ApplicationErrorReason = 5
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_CONFLICT             ApplicationErrorReason = 6
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_INVALID_SPEC         ApplicationErrorReason = 7
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE  ApplicationErrorReason = 8
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_UNSPECIFIED         ApplicationErrorReason = 0
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_NOT_FOUND           ApplicationErrorReason = 1
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND  ApplicationErrorReason = 2
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_CONN_NOT_FOUND      ApplicationErrorReason = 3
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_ALREADY_EXISTS      ApplicationErrorReason = 4
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_ETAG_MISMATCH       ApplicationErrorReason = 5
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_CONFLICT            ApplicationErrorReason = 6
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_INVALID_SPEC        ApplicationErrorReason = 7
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE ApplicationErrorReason = 8
 )
 
 // Enum value maps for ApplicationErrorReason.
@@ -51,7 +51,7 @@ var (
 		0: "APPLICATION_ERROR_REASON_UNSPECIFIED",
 		1: "APPLICATION_ERROR_REASON_NOT_FOUND",
 		2: "APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND",
-		3: "APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND",
+		3: "APPLICATION_ERROR_REASON_CONN_NOT_FOUND",
 		4: "APPLICATION_ERROR_REASON_ALREADY_EXISTS",
 		5: "APPLICATION_ERROR_REASON_ETAG_MISMATCH",
 		6: "APPLICATION_ERROR_REASON_CONFLICT",
@@ -59,15 +59,15 @@ var (
 		8: "APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE",
 	}
 	ApplicationErrorReason_value = map[string]int32{
-		"APPLICATION_ERROR_REASON_UNSPECIFIED":          0,
-		"APPLICATION_ERROR_REASON_NOT_FOUND":            1,
-		"APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND":   2,
-		"APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND": 3,
-		"APPLICATION_ERROR_REASON_ALREADY_EXISTS":       4,
-		"APPLICATION_ERROR_REASON_ETAG_MISMATCH":        5,
-		"APPLICATION_ERROR_REASON_CONFLICT":             6,
-		"APPLICATION_ERROR_REASON_INVALID_SPEC":         7,
-		"APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE":  8,
+		"APPLICATION_ERROR_REASON_UNSPECIFIED":         0,
+		"APPLICATION_ERROR_REASON_NOT_FOUND":           1,
+		"APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND":  2,
+		"APPLICATION_ERROR_REASON_CONN_NOT_FOUND":      3,
+		"APPLICATION_ERROR_REASON_ALREADY_EXISTS":      4,
+		"APPLICATION_ERROR_REASON_ETAG_MISMATCH":       5,
+		"APPLICATION_ERROR_REASON_CONFLICT":            6,
+		"APPLICATION_ERROR_REASON_INVALID_SPEC":        7,
+		"APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE": 8,
 	}
 )
 
@@ -98,10 +98,10 @@ func (ApplicationErrorReason) EnumDescriptor() ([]byte, []int) {
 	return file_plateau_devops_v1_application_proto_rawDescGZIP(), []int{0}
 }
 
-// SourceConfig binds an application to a source RepoConnection and optional working directory.
+// SourceConfig binds an application to a source RepoConn and optional working directory.
 type SourceConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	ConnectionRef *string                `protobuf:"bytes,1,opt,name=connection_ref,json=connectionRef,proto3,oneof" json:"connection_ref,omitempty"`
+	ConnRef       *string                `protobuf:"bytes,1,opt,name=conn_ref,json=connRef,proto3,oneof" json:"conn_ref,omitempty"`
 	ContextDir    *string                `protobuf:"bytes,2,opt,name=context_dir,json=contextDir,proto3,oneof" json:"context_dir,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
@@ -137,9 +137,9 @@ func (*SourceConfig) Descriptor() ([]byte, []int) {
 	return file_plateau_devops_v1_application_proto_rawDescGZIP(), []int{0}
 }
 
-func (x *SourceConfig) GetConnectionRef() string {
-	if x != nil && x.ConnectionRef != nil {
-		return *x.ConnectionRef
+func (x *SourceConfig) GetConnRef() string {
+	if x != nil && x.ConnRef != nil {
+		return *x.ConnRef
 	}
 	return ""
 }
@@ -154,7 +154,7 @@ func (x *SourceConfig) GetContextDir() string {
 // ArtifactConfig binds an application to its OCI image repository path.
 type ArtifactConfig struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
-	Repository    *string                `protobuf:"bytes,1,opt,name=repository,proto3,oneof" json:"repository,omitempty"`
+	Repo          *string                `protobuf:"bytes,1,opt,name=repo,proto3,oneof" json:"repo,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache
 }
@@ -189,9 +189,9 @@ func (*ArtifactConfig) Descriptor() ([]byte, []int) {
 	return file_plateau_devops_v1_application_proto_rawDescGZIP(), []int{1}
 }
 
-func (x *ArtifactConfig) GetRepository() string {
-	if x != nil && x.Repository != nil {
-		return *x.Repository
+func (x *ArtifactConfig) GetRepo() string {
+	if x != nil && x.Repo != nil {
+		return *x.Repo
 	}
 	return ""
 }
@@ -201,7 +201,7 @@ type DeliveryTarget struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
 	Environment    *string                `protobuf:"bytes,1,opt,name=environment,proto3,oneof" json:"environment,omitempty"`
 	Location       *string                `protobuf:"bytes,2,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	ConnectionRef  *string                `protobuf:"bytes,3,opt,name=connection_ref,json=connectionRef,proto3,oneof" json:"connection_ref,omitempty"`
+	ConnRef        *string                `protobuf:"bytes,3,opt,name=conn_ref,json=connRef,proto3,oneof" json:"conn_ref,omitempty"`
 	TargetRevision *string                `protobuf:"bytes,4,opt,name=target_revision,json=targetRevision,proto3,oneof" json:"target_revision,omitempty"`
 	Path           *string                `protobuf:"bytes,5,opt,name=path,proto3,oneof" json:"path,omitempty"`
 	AutoSync       *bool                  `protobuf:"varint,6,opt,name=auto_sync,json=autoSync,proto3,oneof" json:"auto_sync,omitempty"`
@@ -253,9 +253,9 @@ func (x *DeliveryTarget) GetLocation() string {
 	return ""
 }
 
-func (x *DeliveryTarget) GetConnectionRef() string {
-	if x != nil && x.ConnectionRef != nil {
-		return *x.ConnectionRef
+func (x *DeliveryTarget) GetConnRef() string {
+	if x != nil && x.ConnRef != nil {
+		return *x.ConnRef
 	}
 	return ""
 }
@@ -890,28 +890,26 @@ var File_plateau_devops_v1_application_proto protoreflect.FileDescriptor
 
 const file_plateau_devops_v1_application_proto_rawDesc = "" +
 	"\n" +
-	"#plateau/devops/v1/application.proto\x12\x11plateau.devops.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dplateau/devops/v1/types.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\xa0\x01\n" +
-	"\fSourceConfig\x129\n" +
-	"\x0econnection_ref\x18\x01 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18?H\x00R\rconnectionRef\x88\x01\x01\x122\n" +
+	"#plateau/devops/v1/application.proto\x12\x11plateau.devops.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1bgoogle/protobuf/empty.proto\x1a google/protobuf/field_mask.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1dplateau/devops/v1/types.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\x8e\x01\n" +
+	"\fSourceConfig\x12-\n" +
+	"\bconn_ref\x18\x01 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18?H\x00R\aconnRef\x88\x01\x01\x122\n" +
 	"\vcontext_dir\x18\x02 \x01(\tB\f\xe2A\x01\x01\xbaH\x05r\x03\x18\x80\x04H\x01R\n" +
-	"contextDir\x88\x01\x01B\x11\n" +
-	"\x0f_connection_refB\x0e\n" +
-	"\f_context_dir\"T\n" +
-	"\x0eArtifactConfig\x123\n" +
-	"\n" +
-	"repository\x18\x01 \x01(\tB\x0e\xe2A\x01\x02\xbaH\ar\x05\x10\x01\x18\x80\x04H\x00R\n" +
-	"repository\x88\x01\x01B\r\n" +
-	"\v_repository\"\x97\x03\n" +
+	"contextDir\x88\x01\x01B\v\n" +
+	"\t_conn_refB\x0e\n" +
+	"\f_context_dir\"B\n" +
+	"\x0eArtifactConfig\x12'\n" +
+	"\x04repo\x18\x01 \x01(\tB\x0e\xe2A\x01\x02\xbaH\ar\x05\x10\x01\x18\x80\x04H\x00R\x04repo\x88\x01\x01B\a\n" +
+	"\x05_repo\"\x85\x03\n" +
 	"\x0eDeliveryTarget\x124\n" +
 	"\venvironment\x18\x01 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18 H\x00R\venvironment\x88\x01\x01\x12,\n" +
-	"\blocation\x18\x02 \x01(\tB\v\xe2A\x01\x01\xbaH\x04r\x02\x18?H\x01R\blocation\x88\x01\x01\x129\n" +
-	"\x0econnection_ref\x18\x03 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18?H\x02R\rconnectionRef\x88\x01\x01\x12:\n" +
+	"\blocation\x18\x02 \x01(\tB\v\xe2A\x01\x01\xbaH\x04r\x02\x18?H\x01R\blocation\x88\x01\x01\x12-\n" +
+	"\bconn_ref\x18\x03 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18?H\x02R\aconnRef\x88\x01\x01\x12:\n" +
 	"\x0ftarget_revision\x18\x04 \x01(\tB\f\xe2A\x01\x01\xbaH\x05r\x03\x18\x80\x02H\x03R\x0etargetRevision\x88\x01\x01\x12'\n" +
 	"\x04path\x18\x05 \x01(\tB\x0e\xe2A\x01\x02\xbaH\ar\x05\x10\x01\x18\x80\x04H\x04R\x04path\x88\x01\x01\x12&\n" +
 	"\tauto_sync\x18\x06 \x01(\bB\x04\xe2A\x01\x01H\x05R\bautoSync\x88\x01\x01B\x0e\n" +
 	"\f_environmentB\v\n" +
-	"\t_locationB\x11\n" +
-	"\x0f_connection_refB\x12\n" +
+	"\t_locationB\v\n" +
+	"\t_conn_refB\x12\n" +
 	"\x10_target_revisionB\a\n" +
 	"\x05_pathB\f\n" +
 	"\n" +
@@ -974,12 +972,12 @@ const file_plateau_devops_v1_application_proto_rawDesc = "" +
 	"\x1edevops.plateau.dev/Application\xbaH\x04r\x02\x10\x01R\x04name\x12\x18\n" +
 	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\x12)\n" +
 	"\rallow_missing\x18\x03 \x01(\bB\x04\xe2A\x01\x01R\fallowMissing\x12>\n" +
-	"\x18cascade_delete_workloads\x18\x04 \x01(\bB\x04\xe2A\x01\x01R\x16cascadeDeleteWorkloads*\xea\x03\n" +
+	"\x18cascade_delete_workloads\x18\x04 \x01(\bB\x04\xe2A\x01\x01R\x16cascadeDeleteWorkloads*\xe4\x03\n" +
 	"\x16ApplicationErrorReason\x12(\n" +
 	"$APPLICATION_ERROR_REASON_UNSPECIFIED\x10\x00\x12-\n" +
 	"\"APPLICATION_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x126\n" +
-	"+APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND\x10\x02\x1a\x05\xa8\xd4\x18\x94\x03\x128\n" +
-	"-APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND\x10\x03\x1a\x05\xa8\xd4\x18\x94\x03\x122\n" +
+	"+APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND\x10\x02\x1a\x05\xa8\xd4\x18\x94\x03\x122\n" +
+	"'APPLICATION_ERROR_REASON_CONN_NOT_FOUND\x10\x03\x1a\x05\xa8\xd4\x18\x94\x03\x122\n" +
 	"'APPLICATION_ERROR_REASON_ALREADY_EXISTS\x10\x04\x1a\x05\xa8\xd4\x18\x99\x03\x121\n" +
 	"&APPLICATION_ERROR_REASON_ETAG_MISMATCH\x10\x05\x1a\x05\xa8\xd4\x18\x99\x03\x12,\n" +
 	"!APPLICATION_ERROR_REASON_CONFLICT\x10\x06\x1a\x05\xa8\xd4\x18\x99\x03\x120\n" +

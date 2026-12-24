@@ -152,6 +152,32 @@ test("resolveConsoleError handles transport kinds and generic 403 forbidden", ()
   )
 })
 
+test("Git 托管平台返回的原因附在提示后，缺失时只显示通用提示", () => {
+  const withDetail = makeKratosError(
+    "REPO_CONN_ERROR_REASON_GIT_AUTH_FAILED",
+    400,
+    "token does not have at least one of required scope(s): [read:user]",
+    "RepoConnService",
+    "DiscoverRepos"
+  )
+  assert.equal(
+    resolveConsoleError(withDetail).message,
+    "访问令牌无效或权限不足：token does not have at least one of required scope(s): [read:user]"
+  )
+
+  const withoutDetail = makeKratosError(
+    "PIPELINE_ERROR_REASON_GIT_AUTH_FAILED",
+    502,
+    "",
+    "PipelineService",
+    "ListPipelines"
+  )
+  assert.equal(
+    resolveConsoleError(withoutDetail).message,
+    "读取代码仓库失败，访问令牌无效或权限不足。"
+  )
+})
+
 test("decideReauthAction escalates reload -> logout -> circuit_open to prevent infinite refresh loops", () => {
   const storage = makeMemoryStorage()
   const t0 = 1_000_000

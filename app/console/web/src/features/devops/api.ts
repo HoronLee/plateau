@@ -4,14 +4,21 @@ import {
   createApiClient,
   type Application,
   type CreateApplicationRequest,
-  type CreateRepoConnectionRequest,
+  type CreateRepoConnRequest,
   type DeleteApplicationRequest,
-  type DeleteRepoConnectionRequest,
-  type RepoConnection,
+  type DeleteRepoConnRequest,
+  type DiscoverReposRequest,
+  type Pipeline,
+  type PipelineRunState,
+  type RepoConn,
+  type RepoRefSummary,
+  type SetupRepoWebhookRequest,
+  type StarterPipelinePreset,
   type UpdateApplicationRequest,
-  type UpdateRepoConnectionRequest,
+  type UpdateRepoConnRequest,
 } from "@plateau/api/plateau/devops/v1"
 import { ApplicationName } from "@plateau/api/plateau/devops/v1/application.crud"
+import { RepoConnName } from "@plateau/api/plateau/devops/v1/repo_conn.crud"
 import type { Location } from "@plateau/api/plateau/location/v1"
 import {
   OrganizationMemberFields,
@@ -39,9 +46,26 @@ export function createDevOpsApi(signal?: AbortSignal) {
 
 export const devopsKeys = {
   locations: (project: string) => ["devops", project, "locations"] as const,
-  repoConnections: (project: string) => ["devops", project, "repoConnections"] as const,
+  repoConns: (project: string) => ["devops", project, "repoConns"] as const,
   applications: (project: string) => ["devops", project, "applications"] as const,
   application: (name: string) => ["devops", "application", name] as const,
+  pipelines: (project: string, params: { repoConnId?: string; applicationId?: string; ref?: string }) =>
+    ["devops", project, "pipelines", params] as const,
+  pipeline: (name: string, ref?: string) => ["devops", "pipeline", name, ref ?? ""] as const,
+  starterPipeline: (application: string, preset: StarterPipelinePreset) =>
+    ["devops", "starterPipeline", application, preset] as const,
+  pipelineRuns: (project: string, params: PipelineRunsQueryParams) =>
+    ["devops", project, "pipelineRuns", params] as const,
+}
+
+export interface PipelineRunsQueryParams {
+  applicationId?: string
+  repoConnId?: string
+  pipelineName?: string
+  state?: PipelineRunState
+  targetBranch?: string
+  pageSize?: number
+  pageToken?: string
 }
 
 function onRequestError(error: unknown): never {
@@ -70,19 +94,19 @@ export function useDevOpsLocations(projectId: string) {
   })
 }
 
-export function useRepoConnections(projectId: string) {
+export function useRepoConns(projectId: string) {
   const parent = ProjectName.format({ project: projectId })
   return useQuery({
-    queryKey: devopsKeys.repoConnections(projectId),
+    queryKey: devopsKeys.repoConns(projectId),
     queryFn: async ({ signal }) => {
-      const { repoConnectionService } = createDevOpsApi(signal)
-      const items: RepoConnection[] = []
+      const { repoConnService } = createDevOpsApi(signal)
+      const items: RepoConn[] = []
       let pageToken: string | undefined
       do {
-        const page = await repoConnectionService
-          .ListRepoConnections({ parent, pageSize: 100, pageToken })
+        const page = await repoConnService
+          .ListRepoConns({ parent, pageSize: 100, pageToken })
           .catch(onRequestError)
-        items.push(...(page.repoConnections ?? []))
+        items.push(...(page.repoConns ?? []))
         pageToken = page.nextPageToken || undefined
       } while (pageToken)
       return items
@@ -118,16 +142,134 @@ export function useApplications(projectId: string) {
   })
 }
 
-export function useApplication(projectId: string, applicationId: string) {
-  const name = ApplicationName.format({ project: projectId, application: applicationId })
+export function useApplication(projectId?: string, applicationId?: string) {
+  const name = projectId && applicationId
+    ? ApplicationName.format({ project: projectId, application: applicationId })
+    : ""
   return useQuery({
     queryKey: devopsKeys.application(name),
+    enabled: Boolean(name),
+    staleTime: 15_000,
     queryFn: ({ signal }) =>
       createDevOpsApi(signal)
         .applicationService.GetApplication({ name })
         .catch(onRequestError),
     refetchInterval: ({ state }) =>
       state.data?.reconciling && (!state.error || isTemporaryReadError(state.error)) ? 2500 : false,
+  })
+}
+
+export function usePipelines(
+  projectId: string,
+  params: { repoConnId?: string; applicationId?: string; ref?: string; enabled?: boolean } = {}
+) {
+  const repoConnSegment = params.repoConnId?.trim() || "-"
+  const parent = RepoConnName.format({
+    project: projectId,
+    repo_conn: repoConnSegment,
+  })
+  const keyParams = {
+    repoConnId: params.repoConnId?.trim() || undefined,
+    applicationId: params.applicationId?.trim() || undefined,
+    ref: params.ref?.trim() || undefined,
+  }
+  return useQuery({
+    queryKey: devopsKeys.pipelines(projectId, keyParams),
+    enabled: params.enabled ?? true,
+    staleTime: 15_000,
+    queryFn: async ({ signal }) => {
+      const { pipelineService } = createDevOpsApi(signal)
+      const pipelines: Pipeline[] = []
+      let repoRefs: RepoRefSummary[] = []
+      let pageToken: string | undefined
+      do {
+        const page = await pipelineService
+          .ListPipelines({
+            parent,
+            applicationId: keyParams.applicationId,
+            ref: keyParams.ref,
+            pageSize: 100,
+            pageToken,
+          })
+          .catch(onRequestError)
+        pipelines.push(...(page.pipelines ?? []))
+        if (!pageToken) {
+          repoRefs = page.repoRefs ?? []
+        }
+        pageToken = page.nextPageToken || undefined
+      } while (pageToken)
+      return { pipelines, repoRefs }
+    },
+  })
+}
+
+export function usePipeline(name: string | undefined, ref?: string) {
+  return useQuery({
+    queryKey: devopsKeys.pipeline(name ?? "", ref),
+    enabled: Boolean(name),
+    staleTime: 15_000,
+    queryFn: ({ signal }) =>
+      createDevOpsApi(signal)
+        .pipelineService.GetPipeline({ name: name!, ref: ref?.trim() || undefined })
+        .catch(onRequestError),
+  })
+}
+
+export function useStarterPipeline(
+  projectId: string,
+  applicationId: string | undefined,
+  preset: StarterPipelinePreset,
+  enabled = true
+) {
+  const application = applicationId
+    ? ApplicationName.format({ project: projectId, application: applicationId })
+    : ""
+  return useQuery({
+    queryKey: devopsKeys.starterPipeline(application, preset),
+    enabled: enabled && Boolean(application),
+    staleTime: 30_000,
+    queryFn: ({ signal }) =>
+      createDevOpsApi(signal)
+        .pipelineService.GetStarterPipeline({ application, preset })
+        .catch(onRequestError),
+  })
+}
+
+export function usePipelineRuns(
+  projectId: string,
+  params: PipelineRunsQueryParams & { enabled?: boolean } = {}
+) {
+  const parent = ProjectName.format({ project: projectId })
+  const keyParams: PipelineRunsQueryParams = {
+    applicationId: params.applicationId?.trim() || undefined,
+    repoConnId: params.repoConnId?.trim() || undefined,
+    pipelineName: params.pipelineName?.trim() || undefined,
+    state: params.state,
+    targetBranch: params.targetBranch?.trim() || undefined,
+    pageSize: params.pageSize ?? 50,
+    pageToken: params.pageToken,
+  }
+  return useQuery({
+    queryKey: devopsKeys.pipelineRuns(projectId, keyParams),
+    enabled: params.enabled ?? true,
+    queryFn: async ({ signal }) => {
+      const resp = await createDevOpsApi(signal)
+        .pipelineRunService.ListPipelineRuns({ parent, ...keyParams })
+        .catch(onRequestError)
+      return {
+        pipelineRuns: resp.pipelineRuns ?? [],
+        nextPageToken: resp.nextPageToken ?? "",
+        resultsDegraded: Boolean(resp.resultsDegraded),
+      }
+    },
+    refetchInterval: ({ state }) => {
+      const hasActive = state.data?.pipelineRuns.some(
+        (run) =>
+          run.state === "PIPELINE_RUN_STATE_QUEUED" ||
+          run.state === "PIPELINE_RUN_STATE_RUNNING"
+      )
+      return hasActive && (!state.error || isTemporaryReadError(state.error)) ? 3000 : false
+    },
   })
 }
 
@@ -216,32 +358,45 @@ export function useDevOpsWriter(projectId: string) {
 
   return {
     writable,
-    async createRepoConnection(request: CreateRepoConnectionRequest) {
+    async createRepoConn(request: CreateRepoConnRequest) {
       const created = await runWrite(() =>
-        createDevOpsApi().repoConnectionService.CreateRepoConnection(request)
+        createDevOpsApi().repoConnService.CreateRepoConn(request)
       )
-      void client.invalidateQueries({ queryKey: devopsKeys.repoConnections(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
       return created
     },
-    async updateRepoConnection(request: UpdateRepoConnectionRequest) {
+    async updateRepoConn(request: UpdateRepoConnRequest) {
       const updated = await runWrite(() =>
-        createDevOpsApi().repoConnectionService.UpdateRepoConnection(request)
+        createDevOpsApi().repoConnService.UpdateRepoConn(request)
       )
-      void client.invalidateQueries({ queryKey: devopsKeys.repoConnections(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
       return updated
     },
-    async deleteRepoConnection(request: DeleteRepoConnectionRequest) {
+    async deleteRepoConn(request: DeleteRepoConnRequest) {
       await runWrite(() =>
-        createDevOpsApi().repoConnectionService.DeleteRepoConnection(request)
+        createDevOpsApi().repoConnService.DeleteRepoConn(request)
       )
-      void client.invalidateQueries({ queryKey: devopsKeys.repoConnections(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
+    },
+    async discoverRepos(request: DiscoverReposRequest) {
+      const resp = await runWrite(() =>
+        createDevOpsApi().repoConnService.DiscoverRepos(request)
+      )
+      return resp.repos ?? []
+    },
+    async setupRepoWebhook(request: SetupRepoWebhookRequest) {
+      const updated = await runWrite(() =>
+        createDevOpsApi().repoConnService.SetupRepoWebhook(request)
+      )
+      void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
+      return updated
     },
     async createApplication(request: CreateApplicationRequest) {
       const created = await runWrite(() =>
         createDevOpsApi().applicationService.CreateApplication(request)
       )
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
-      void client.invalidateQueries({ queryKey: devopsKeys.repoConnections(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
       return created
     },
     async updateApplication(request: UpdateApplicationRequest) {
@@ -252,7 +407,7 @@ export function useDevOpsWriter(projectId: string) {
         client.setQueryData(devopsKeys.application(updated.name), updated)
       }
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
-      void client.invalidateQueries({ queryKey: devopsKeys.repoConnections(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
       return updated
     },
     async deleteApplication(request: DeleteApplicationRequest) {
@@ -263,7 +418,7 @@ export function useDevOpsWriter(projectId: string) {
         client.removeQueries({ queryKey: devopsKeys.application(request.name) })
       }
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
-      void client.invalidateQueries({ queryKey: devopsKeys.repoConnections(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
     },
   }
 }

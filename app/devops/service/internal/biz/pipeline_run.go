@@ -1,0 +1,104 @@
+package biz
+
+import (
+	"context"
+	"fmt"
+	"slices"
+	"strings"
+
+	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
+)
+
+// PipelineRunFilter holds first-class convenience filters for ListPipelineRuns.
+type PipelineRunFilter struct {
+	ApplicationID string
+	RepoConnID    string
+	PipelineName  string
+	State         devopsv1.PipelineRunState
+	EventType     string
+	TargetBranch  string
+	CommitSHA     string
+}
+
+// PipelineRunListOutput bundles merged live+archived PipelineRuns with archive degradation status.
+type PipelineRunListOutput struct {
+	Items           []*devopsv1.PipelineRun
+	ResultsDegraded bool
+}
+
+// PipelineRunRepo abstracts merged live K8s and archived Tekton Results PipelineRun reads.
+type PipelineRunRepo interface {
+	ListPipelineRuns(ctx context.Context, projectID string) (*PipelineRunListOutput, error)
+	GetPipelineRun(ctx context.Context, name devopsv1.PipelineRunName) (*devopsv1.PipelineRun, error)
+}
+
+// PipelineRunUsecase provides filtered read access to merged live and archived PipelineRuns.
+type PipelineRunUsecase struct {
+	repo PipelineRunRepo
+}
+
+// NewPipelineRunUsecase constructs PipelineRunUsecase.
+func NewPipelineRunUsecase(repo PipelineRunRepo) (*PipelineRunUsecase, error) {
+	if repo == nil {
+		return nil, fmt.Errorf("devops pipeline run usecase: repo is nil")
+	}
+	return &PipelineRunUsecase{repo: repo}, nil
+}
+
+// ListPipelineRuns returns merged live+archived PipelineRuns filtered by first-class query parameters.
+func (uc *PipelineRunUsecase) ListPipelineRuns(
+	ctx context.Context,
+	projectID string,
+	filter PipelineRunFilter,
+) (*PipelineRunListOutput, error) {
+	raw, err := uc.repo.ListPipelineRuns(ctx, projectID)
+	if err != nil {
+		return nil, err
+	}
+
+	appID := strings.TrimSpace(filter.ApplicationID)
+	repoConnID := strings.TrimSpace(filter.RepoConnID)
+	pipelineName := strings.TrimSpace(filter.PipelineName)
+	eventType := strings.TrimSpace(filter.EventType)
+	branch := strings.TrimPrefix(strings.TrimSpace(filter.TargetBranch), "refs/heads/")
+	commitSHA := strings.ToLower(strings.TrimSpace(filter.CommitSHA))
+
+	filtered := make([]*devopsv1.PipelineRun, 0, len(raw.Items))
+	for _, item := range raw.Items {
+		if appID != "" && item.GetApplicationId() != appID && !slices.Contains(item.GetMatchedApplicationIds(), appID) {
+			continue
+		}
+		if repoConnID != "" && item.GetRepoConnId() != repoConnID {
+			continue
+		}
+		if pipelineName != "" && !strings.EqualFold(item.GetPipelineName(), pipelineName) {
+			continue
+		}
+		if filter.State != devopsv1.PipelineRunState_PIPELINE_RUN_STATE_UNSPECIFIED && item.GetState() != filter.State {
+			continue
+		}
+		if eventType != "" && !strings.EqualFold(item.GetEventType(), eventType) {
+			continue
+		}
+		if branch != "" && item.GetTargetBranch() != branch {
+			continue
+		}
+		if commitSHA != "" && !strings.HasPrefix(strings.ToLower(item.GetCommitSha()), commitSHA) {
+			continue
+		}
+		filtered = append(filtered, item)
+	}
+
+	return &PipelineRunListOutput{
+		Items:           filtered,
+		ResultsDegraded: raw.ResultsDegraded,
+	}, nil
+}
+
+// GetPipelineRun reads one PipelineRun by immutable UID across live K8s and Tekton Results.
+func (uc *PipelineRunUsecase) GetPipelineRun(
+	ctx context.Context,
+	name devopsv1.PipelineRunName,
+) (*devopsv1.PipelineRun, error) {
+	return uc.repo.GetPipelineRun(ctx, name)
+}

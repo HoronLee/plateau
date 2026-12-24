@@ -6,6 +6,8 @@ import "github.com/google/wire"
 // ProviderSet wires DevOps transport service handlers.
 var ProviderSet = wire.NewSet(
 	NewLocationService,
-	NewRepoConnectionService,
+	NewRepoConnService,
 	NewApplicationService,
+	NewPipelineService,
+	NewPipelineRunService,
 )

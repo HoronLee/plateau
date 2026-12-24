@@ -15,7 +15,7 @@ import (
 // ApplicationRepo abstracts stateless Kubernetes storage of Application CRs and cluster discovery checks.
 type ApplicationRepo interface {
 	HasLocation(locationID string) bool
-	RepoConnectionExists(ctx context.Context, projectID, connectionID string) (bool, error)
+	RepoConnExists(ctx context.Context, projectID, connID string) (bool, error)
 	CreateApplication(ctx context.Context, name devopsv1.ApplicationName, app *devopsv1.Application) (*devopsv1.Application, error)
 	GetApplication(ctx context.Context, name devopsv1.ApplicationName) (*devopsv1.Application, error)
 	ListApplications(ctx context.Context, projectID string, query corecrud.ListQuery) (corecrud.ListResult[*devopsv1.Application], error)
@@ -131,31 +131,31 @@ func (uc *ApplicationUsecase) normalizeAndValidate(
 		out.DisplayName = proto.String(displayName)
 	}
 
-	checkedConnections := make(map[string]bool)
-	ensureConnection := func(connRef string) error {
-		if err := ValidateResourceID(connRef, "connection_ref"); err != nil {
+	checkedConns := make(map[string]bool)
+	ensureConn := func(connRef string) error {
+		if err := ValidateResourceID(connRef, "conn_ref"); err != nil {
 			return err
 		}
-		if checkedConnections[connRef] {
+		if checkedConns[connRef] {
 			return nil
 		}
-		exists, existsErr := uc.repo.RepoConnectionExists(ctx, name.Project, connRef)
+		exists, existsErr := uc.repo.RepoConnExists(ctx, name.Project, connRef)
 		if existsErr != nil {
 			return existsErr
 		}
 		if !exists {
-			return fmt.Errorf("%w: %q", ErrConnectionNotFound, connRef)
+			return fmt.Errorf("%w: %q", ErrConnNotFound, connRef)
 		}
-		checkedConnections[connRef] = true
+		checkedConns[connRef] = true
 		return nil
 	}
 
 	if src := in.GetSource(); src != nil {
-		connRef := strings.TrimSpace(src.GetConnectionRef())
+		connRef := strings.TrimSpace(src.GetConnRef())
 		if connRef == "" {
-			return nil, InvalidSpecf("source.connection_ref is required when source is configured")
+			return nil, InvalidSpecf("source.conn_ref is required when source is configured")
 		}
-		if err := ensureConnection(connRef); err != nil {
+		if err := ensureConn(connRef); err != nil {
 			return nil, err
 		}
 		ctxDir, err := normalizeRelativePath(src.GetContextDir(), false)
@@ -163,25 +163,25 @@ func (uc *ApplicationUsecase) normalizeAndValidate(
 			return nil, InvalidSpecf("source.context_dir: %v", err)
 		}
 		out.Source = &devopsv1.SourceConfig{
-			ConnectionRef: proto.String(connRef),
+			ConnRef: proto.String(connRef),
 		}
 		if ctxDir != "" {
 			out.Source.ContextDir = proto.String(ctxDir)
 		}
 	}
 
-	if art := in.GetArtifact(); art != nil && strings.TrimSpace(art.GetRepository()) != "" {
-		repoPath := strings.TrimSpace(art.GetRepository())
+	if art := in.GetArtifact(); art != nil && strings.TrimSpace(art.GetRepo()) != "" {
+		repoPath := strings.TrimSpace(art.GetRepo())
 		if strings.ContainsAny(repoPath, " \t\r\n") || strings.Contains(repoPath, "://") {
-			return nil, InvalidSpecf("artifact.repository %q must be an OCI image repository path without scheme", repoPath)
+			return nil, InvalidSpecf("artifact.repo %q must be an OCI image repository path without scheme", repoPath)
 		}
 		out.Artifact = &devopsv1.ArtifactConfig{
-			Repository: proto.String(strings.Trim(repoPath, "/")),
+			Repo: proto.String(strings.Trim(repoPath, "/")),
 		}
 	} else if out.Source != nil {
 		defaultRepo := RegistryHost(uc.cfg) + "/" + name.Project + "/" + name.Application
 		out.Artifact = &devopsv1.ArtifactConfig{
-			Repository: proto.String(defaultRepo),
+			Repo: proto.String(defaultRepo),
 		}
 	}
 
@@ -206,11 +206,11 @@ func (uc *ApplicationUsecase) normalizeAndValidate(
 				return nil, fmt.Errorf("%w: %q", ErrLocationNotFound, loc)
 			}
 
-			connRef := strings.TrimSpace(t.GetConnectionRef())
+			connRef := strings.TrimSpace(t.GetConnRef())
 			if connRef == "" {
-				return nil, InvalidSpecf("delivery target %q requires connection_ref", env)
+				return nil, InvalidSpecf("delivery target %q requires conn_ref", env)
 			}
-			if err := ensureConnection(connRef); err != nil {
+			if err := ensureConn(connRef); err != nil {
 				return nil, err
 			}
 
@@ -232,7 +232,7 @@ func (uc *ApplicationUsecase) normalizeAndValidate(
 			targets = append(targets, &devopsv1.DeliveryTarget{
 				Environment:    proto.String(env),
 				Location:       proto.String(loc),
-				ConnectionRef:  proto.String(connRef),
+				ConnRef:        proto.String(connRef),
 				TargetRevision: proto.String(revision),
 				Path:           proto.String(manifestPath),
 				AutoSync:       proto.Bool(autoSync),

@@ -105,6 +105,8 @@ spec:
           ca = ["${WORKSPACE_SSL_CA_PATH}/ca.crt"]
         EOF
           BUILDKITD_FLAGS="${BUILDKITD_FLAGS} --config=/tmp/buildkitd.toml"
+          # buildctl 客户端自行向镜像仓库的 Bearer 换票地址取令牌，需同样信任私有根 CA。
+          export SSL_CERT_DIR="/etc/ssl/certs:${WORKSPACE_SSL_CA_PATH}"
         fi
         export BUILDKITD_FLAGS
 

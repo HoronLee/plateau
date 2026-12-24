@@ -32,10 +32,16 @@ func TestConfigScan(t *testing.T) {
 		"K8S_CLUSTER_SECRET_NAMESPACE",
 		"K8S_LOCAL_FALLBACK",
 		"FORGEJO_PUBLIC_ORIGIN",
+		"FORGEJO_INTERNAL_ORIGIN",
 		"REGISTRY_PUBLIC_ORIGIN",
 		"PAC_WEBHOOK_URL",
+		"PAC_PUBLIC_WEBHOOK_URL",
 		"ARGOCD_PUBLIC_ORIGIN",
 		"IDENTITY_INTERNAL_ORIGIN",
+		"TEKTON_RESULTS_URL",
+		"TEKTON_RESULTS_TLS_SECRET_NAMESPACE",
+		"TEKTON_RESULTS_TLS_SECRET_NAME",
+		"TEKTON_RESULTS_CA_PATH",
 		"ZOT_TOKEN_SERVICE",
 		"ZOT_TOKEN_SIGNING_KEY_PATH",
 		"ZOT_TOKEN_CERT_PATH",
@@ -84,10 +90,16 @@ func TestConfigScan(t *testing.T) {
 		require.True(t, k8sRegCfg.GetEnable())
 
 		require.Equal(t, "https://git.plateau.localhost", devopsCfg.GetForgejoPublicUrl())
+		require.Equal(t, "http://forgejo-http.plateau.svc.cluster.local:3000", devopsCfg.GetForgejoInternalUrl())
 		require.Equal(t, "https://registry.plateau.localhost", devopsCfg.GetRegistryPublicUrl())
 		require.Equal(t, "http://pipelines-as-code-controller.pipelines-as-code.svc.cluster.local:8080", devopsCfg.GetPacWebhookUrl())
+		require.Empty(t, devopsCfg.GetPacPublicWebhookUrl())
 		require.Equal(t, "https://argocd.plateau.localhost", devopsCfg.GetArgocdPublicUrl())
 		require.Equal(t, "http://identity-service:20000", devopsCfg.GetIdentityInternalUrl())
+		require.Equal(t, "https://tekton-results-api-service.tekton-pipelines.svc.cluster.local:8080", devopsCfg.GetTektonResultsUrl())
+		require.Equal(t, "tekton-pipelines", devopsCfg.GetTektonResultsTlsSecretNamespace())
+		require.Equal(t, "tekton-results-tls", devopsCfg.GetTektonResultsTlsSecretName())
+		require.Empty(t, devopsCfg.GetTektonResultsCaPath())
 		require.Equal(t, "zot", devopsCfg.GetZotToken().GetService())
 		require.Equal(t, "./configs/secrets/zot-token.key", devopsCfg.GetZotToken().GetSigningKeyPath())
 		require.Equal(t, "./configs/secrets/zot-token.crt", devopsCfg.GetZotToken().GetCertPath())

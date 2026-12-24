@@ -47,16 +47,16 @@ func ErrorApplicationErrorReasonLocationNotFound(format string, args ...any) *er
 	return errors.New(404, ApplicationErrorReason_APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND.String(), fmt.Sprintf(format, args...))
 }
 
-func IsApplicationErrorReasonConnectionNotFound(err error) bool {
+func IsApplicationErrorReasonConnNotFound(err error) bool {
 	if err == nil {
 		return false
 	}
 	e := errors.FromError(err)
-	return e.Reason == ApplicationErrorReason_APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND.String() && e.Code == 404
+	return e.Reason == ApplicationErrorReason_APPLICATION_ERROR_REASON_CONN_NOT_FOUND.String() && e.Code == 404
 }
 
-func ErrorApplicationErrorReasonConnectionNotFound(format string, args ...any) *errors.Error {
-	return errors.New(404, ApplicationErrorReason_APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND.String(), fmt.Sprintf(format, args...))
+func ErrorApplicationErrorReasonConnNotFound(format string, args ...any) *errors.Error {
+	return errors.New(404, ApplicationErrorReason_APPLICATION_ERROR_REASON_CONN_NOT_FOUND.String(), fmt.Sprintf(format, args...))
 }
 
 func IsApplicationErrorReasonAlreadyExists(err error) bool {

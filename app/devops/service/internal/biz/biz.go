@@ -5,6 +5,8 @@ import "github.com/google/wire"
 
 // ProviderSet wires DevOps domain usecases.
 var ProviderSet = wire.NewSet(
-	NewRepoConnectionUsecase,
+	NewRepoConnUsecase,
 	NewApplicationUsecase,
+	NewPipelineUsecase,
+	NewPipelineRunUsecase,
 )

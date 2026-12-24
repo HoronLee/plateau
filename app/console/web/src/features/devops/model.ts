@@ -1,10 +1,13 @@
 import type {
   Application,
   Condition,
-  RepoConnection,
+  PipelineRun,
+  PipelineRunState,
+  RepoConn,
+  RepoRefSummary,
 } from "@plateau/api/plateau/devops/v1"
 import { ApplicationName } from "@plateau/api/plateau/devops/v1/application.crud"
-import { RepoConnectionName } from "@plateau/api/plateau/devops/v1/repo_connection.crud"
+import { RepoConnName } from "@plateau/api/plateau/devops/v1/repo_conn.crud"
 
 import type { SemanticStatusTone } from "@/components/brand/console-brand-mark"
 
@@ -18,9 +21,9 @@ export interface ResourceHealthSummary {
   detail?: string
 }
 
-export function extractRepoConnectionId(name?: string): string {
+export function extractRepoConnId(name?: string): string {
   if (!name) return ""
-  return RepoConnectionName.tryParse(name)?.repo_connection ?? name
+  return RepoConnName.tryParse(name)?.repo_conn ?? name
 }
 
 export function extractApplicationId(name?: string): string {
@@ -44,7 +47,7 @@ export function toRepoWebUrl(repoUrl?: string): string | undefined {
 }
 
 export function applicationMode(app?: Application): ApplicationMode {
-  const hasCI = Boolean(app?.source?.connectionRef)
+  const hasCI = Boolean(app?.source?.connRef)
   const hasCD = Boolean(app?.delivery?.targets && app.delivery.targets.length > 0)
   if (hasCI && hasCD) return "ci-cd"
   if (hasCI) return "ci"
@@ -55,13 +58,29 @@ export function applicationMode(app?: Application): ApplicationMode {
 export function applicationModeLabel(mode: ApplicationMode): string {
   switch (mode) {
     case "ci-cd":
-      return "CI + CD"
+      return "构建与部署"
     case "ci":
-      return "仅 CI"
+      return "仅构建"
     case "cd":
-      return "仅 CD"
+      return "仅部署"
     default:
       return "未配置"
+  }
+}
+
+export function tokenScopeHint(provider?: string): string | undefined {
+  switch ((provider ?? "").toLowerCase()) {
+    case "":
+    case "__auto__":
+    case "forgejo":
+    case "gitea":
+      return "需勾选 user 读取、repository 读写权限"
+    case "github":
+      return "需勾选 repo 权限"
+    case "gitlab":
+      return "需勾选 api 权限"
+    default:
+      return undefined
   }
 }
 
@@ -158,7 +177,7 @@ export function inspectRepoUrlInput(raw: string): {
   }
 }
 
-export function deriveRepoConnectionId(raw: string): string {
+export function deriveRepoConnId(raw: string): string {
   const trimmed = raw.trim()
   if (!trimmed) return ""
   const lower = trimmed.toLowerCase()
@@ -196,14 +215,14 @@ export function deriveRepoConnectionId(raw: string): string {
   return devopsResourceIdPattern.test(slug) ? slug : ""
 }
 
-export function filterRepoConnections(
-  items: readonly RepoConnection[],
+export function filterRepoConns(
+  items: readonly RepoConn[],
   keyword: string
-): RepoConnection[] {
+): RepoConn[] {
   const term = keyword.trim().toLowerCase()
   if (!term) return [...items]
   return items.filter((item) => {
-    const id = extractRepoConnectionId(item.name)
+    const id = extractRepoConnId(item.name)
     return [id, item.displayName, item.repoUrl, item.provider].some((field) =>
       field?.toLowerCase().includes(term)
     )
@@ -225,15 +244,115 @@ export function filterApplications(
     const fields = [
       id,
       app.displayName,
-      app.source?.connectionRef,
+      app.source?.connRef,
       app.source?.contextDir,
-      app.artifact?.repository,
+      app.artifact?.repo,
       ...(app.delivery?.targets ?? []).flatMap((target) => [
         target.environment,
-        target.connectionRef,
+        target.connRef,
         target.path,
       ]),
     ]
     return fields.some((field) => field?.toLowerCase().includes(term))
   })
+}
+
+export function summarizePipelineSources(refs: readonly RepoRefSummary[]) {
+  const issues: { id: string; message: string }[] = []
+  let missing = 0
+  let canRetry = false
+  for (const ref of refs) {
+    const id = ref.repoConnId ?? ""
+    switch (ref.tektonDirState) {
+      case "TEKTON_DIRECTORY_STATE_MISSING":
+        missing++
+        break
+      case "TEKTON_DIRECTORY_STATE_UNSUPPORTED_PROVIDER":
+        issues.push({ id, message: "当前仓库不支持远程读取 .tekton/ 目录。" })
+        break
+      case "TEKTON_DIRECTORY_STATE_UNREACHABLE":
+        issues.push({ id, message: ref.tektonDirMessage || "无法读取流水线定义。" })
+        canRetry = true
+        break
+    }
+  }
+  return { issues, canRetry, allMissing: refs.length > 0 && missing === refs.length }
+}
+
+export function pipelineRunStateMeta(state?: PipelineRunState): {
+  tone: SemanticStatusTone
+  label: string
+} {
+  switch (state) {
+    case "PIPELINE_RUN_STATE_QUEUED":
+      return { tone: "neutral", label: "排队中" }
+    case "PIPELINE_RUN_STATE_RUNNING":
+      return { tone: "warning", label: "运行中" }
+    case "PIPELINE_RUN_STATE_SUCCEEDED":
+      return { tone: "success", label: "成功" }
+    case "PIPELINE_RUN_STATE_FAILED":
+      return { tone: "danger", label: "失败" }
+    case "PIPELINE_RUN_STATE_CANCELLED":
+      return { tone: "neutral", label: "已取消" }
+    case "PIPELINE_RUN_STATE_TIMED_OUT":
+      return { tone: "danger", label: "超时" }
+    default:
+      return { tone: "neutral", label: "未知" }
+  }
+}
+
+export function formatShortSha(sha?: string): string {
+  const trimmed = sha?.trim() ?? ""
+  if (!trimmed) return "—"
+  return trimmed.slice(0, 7)
+}
+
+export function formatDurationMs(ms?: number | string): string {
+  const value = typeof ms === "string" ? Number(ms) : ms
+  if (!value || !Number.isFinite(value) || value <= 0) return "—"
+  const totalSeconds = Math.max(1, Math.round(value / 1000))
+  if (totalSeconds < 60) return `${totalSeconds}s`
+  const minutes = Math.floor(totalSeconds / 60)
+  const seconds = totalSeconds % 60
+  if (minutes < 60) {
+    return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`
+  }
+  const hours = Math.floor(minutes / 60)
+  const remMinutes = minutes % 60
+  return remMinutes > 0 ? `${hours}h ${remMinutes}m` : `${hours}h`
+}
+
+export function formatRelativeTimestamp(iso?: string): string {
+  if (!iso) return "—"
+  const ts = Date.parse(iso)
+  if (Number.isNaN(ts)) return iso
+  const diffSec = Math.max(0, Math.floor((Date.now() - ts) / 1000))
+  if (diffSec < 60) return "刚刚"
+  if (diffSec < 3600) return `${Math.floor(diffSec / 60)} 分钟前`
+  if (diffSec < 86400) return `${Math.floor(diffSec / 3600)} 小时前`
+  if (diffSec < 86400 * 7) return `${Math.floor(diffSec / 86400)} 天前`
+  return new Date(ts).toLocaleString("zh-CN", {
+    month: "2-digit",
+    day: "2-digit",
+    hour: "2-digit",
+    minute: "2-digit",
+  })
+}
+
+export function latestRunByApplication(runs: readonly PipelineRun[]): Map<string, PipelineRun> {
+  const map = new Map<string, PipelineRun>()
+  for (const run of runs) {
+    const appIds =
+      run.matchedApplicationIds && run.matchedApplicationIds.length > 0
+        ? run.matchedApplicationIds
+        : run.applicationId
+          ? [run.applicationId]
+          : []
+    for (const appId of appIds) {
+      if (appId && !map.has(appId)) {
+        map.set(appId, run)
+      }
+    }
+  }
+  return map
 }

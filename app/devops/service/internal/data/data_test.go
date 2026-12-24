@@ -1,6 +1,10 @@
 package data_test
 
 import (
+	"encoding/base64"
+	"encoding/json"
+	"net/http"
+	"net/http/httptest"
 	"testing"
 
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
@@ -20,7 +24,7 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
-func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
+func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	pool, cleanup, err := k8s.NewPool(
 		t.Context(),
 		&k8spb.Cluster{
@@ -37,16 +41,18 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.NoError(t, err)
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithStatusSubresource(&devopsv1alpha1.RepoConnection{}, &devopsv1alpha1.Application{}).
+		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Application{}).
 		Build()
 
 	cfg := &conf.Devops{}
 	d, err := data.NewData(pool, cl, cfg, nil)
 	require.NoError(t, err)
 
-	rcRepo, err := data.NewRepoConnectionRepo(d)
+	rcRepo, err := data.NewRepoConnRepo(d)
 	require.NoError(t, err)
-	rcUC, err := biz.NewRepoConnectionUsecase(rcRepo, cfg)
+	gitProv, err := data.NewGitProvider(d)
+	require.NoError(t, err)
+	rcUC, err := biz.NewRepoConnUsecase(rcRepo, gitProv, cfg)
 	require.NoError(t, err)
 
 	appRepo, err := data.NewApplicationRepo(d)
@@ -54,16 +60,16 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	appUC, err := biz.NewApplicationUsecase(appRepo, cfg)
 	require.NoError(t, err)
 
-	rcPlan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConnection](devopsv1.RepoConnectionCRUDDescriptor())
+	rcPlan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConn](devopsv1.RepoConnCRUDDescriptor())
 	appPlan := corecrud.MustBuildResourcePlan[*devopsv1.Application](devopsv1.ApplicationCRUDDescriptor())
 
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
 	ns, err := k8s.WorkloadNamespaceName(projectID)
 	require.NoError(t, err)
 
-	// 1. Create RepoConnection using built-in Forgejo owner/repo shorthand.
-	rcName := devopsv1.NewRepoConnectionName(projectID, "sample-repo")
-	prepCreateRC, err := rcPlan.PrepareCreate(&devopsv1.RepoConnection{
+	// 1. Create RepoConn using built-in Forgejo owner/repo shorthand.
+	rcName := devopsv1.NewRepoConnName(projectID, "sample-repo")
+	prepCreateRC, err := rcPlan.PrepareCreate(&devopsv1.RepoConn{
 		DisplayName: proto.String("Sample Repo"),
 		RepoUrl:     proto.String("demo/sample-app.git"),
 		Credentials: &devopsv1.RepoCredentials{
@@ -73,7 +79,7 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 		WebhookSecret: proto.String("wh-123"),
 	})
 	require.NoError(t, err)
-	createdRC, err := rcUC.CreateRepoConnection(t.Context(), rcName, prepCreateRC)
+	createdRC, err := rcUC.CreateRepoConn(t.Context(), rcName, prepCreateRC, false)
 	require.NoError(t, err)
 	require.Equal(t, "https://git.plateau.localhost/demo/sample-app", createdRC.GetRepoUrl())
 	require.Equal(t, "forgejo", createdRC.GetProvider())
@@ -83,38 +89,79 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.Empty(t, createdRC.GetWebhookSecret())
 
 	// Reject duplicate repo_url in the same project.
-	dupName := devopsv1.NewRepoConnectionName(projectID, "sample-repo-2")
-	_, err = rcUC.CreateRepoConnection(t.Context(), dupName, prepCreateRC)
+	dupName := devopsv1.NewRepoConnName(projectID, "sample-repo-2")
+	_, err = rcUC.CreateRepoConn(t.Context(), dupName, prepCreateRC, false)
 	require.ErrorIs(t, err, biz.ErrAlreadyExists)
 
 	// Reject SSH repo URL.
-	sshPrep, err := rcPlan.PrepareCreate(&devopsv1.RepoConnection{
+	sshPrep, err := rcPlan.PrepareCreate(&devopsv1.RepoConn{
 		RepoUrl: proto.String("git@github.com:org/repo.git"),
 	})
 	require.NoError(t, err)
-	_, err = rcUC.CreateRepoConnection(t.Context(), dupName, sshPrep)
+	_, err = rcUC.CreateRepoConn(t.Context(), dupName, sshPrep, false)
 	require.ErrorIs(t, err, biz.ErrInvalidSpec)
 
-	// Derive connection ID automatically when repo_connection_id is omitted.
-	autoPrep, err := rcPlan.PrepareCreate(&devopsv1.RepoConnection{
+	// Derive connection ID automatically when repo_conn_id is omitted.
+	autoPrep, err := rcPlan.PrepareCreate(&devopsv1.RepoConn{
 		RepoUrl: proto.String("horonlee/Hello_App.git"),
 	})
 	require.NoError(t, err)
-	autoCreated, err := rcUC.CreateRepoConnection(
+	autoCreated, err := rcUC.CreateRepoConn(
 		t.Context(),
-		devopsv1.NewRepoConnectionName(projectID, ""),
+		devopsv1.NewRepoConnName(projectID, ""),
 		autoPrep,
+		false,
 	)
 	require.NoError(t, err)
 	require.Equal(
 		t,
-		devopsv1.NewRepoConnectionName(projectID, "horonlee-hello-app").MustFormat(),
+		devopsv1.NewRepoConnName(projectID, "horonlee-hello-app").MustFormat(),
 		autoCreated.GetName(),
 	)
 
+	t.Run("one_inaccessible_repo_does_not_hide_other_definitions", func(t *testing.T) {
+		git := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+			switch r.URL.Path {
+			case "/api/v1/repos/demo/sample-app":
+				_, _ = w.Write([]byte(`{"default_branch":"main"}`))
+			case "/api/v1/repos/demo/sample-app/contents/.tekton":
+				_, _ = w.Write([]byte(`[{"name":"build.yaml","type":"file"}]`))
+			case "/api/v1/repos/demo/sample-app/contents/.tekton/build.yaml":
+				raw := "kind: PipelineRun\nmetadata:\n  name: web-build\n"
+				_ = json.NewEncoder(w).Encode(map[string]string{"content": base64.StdEncoding.EncodeToString([]byte(raw))})
+			default:
+				http.Error(w, "internal git endpoint", http.StatusForbidden)
+			}
+		}))
+		t.Cleanup(git.Close)
+		local, err := data.NewData(pool, cl, &conf.Devops{ForgejoInternalUrl: proto.String(git.URL)}, nil)
+		require.NoError(t, err)
+		provider, err := data.NewGitProvider(local)
+		require.NoError(t, err)
+		repo, err := data.NewPipelineRepo(local, rcRepo, appRepo)
+		require.NoError(t, err)
+		pipelines, err := biz.NewPipelineUsecase(repo, provider, cfg)
+		require.NoError(t, err)
+		out, err := pipelines.ListPipelines(t.Context(), devopsv1.NewRepoConnName(projectID, "-"), "", "", false)
+		require.NoError(t, err)
+		require.Len(t, out.Pipelines, 1)
+		require.Equal(t, "web-build", out.Pipelines[0].GetPipelineName())
+		require.Len(t, out.RepoRefs, 2)
+		for _, ref := range out.RepoRefs {
+			if ref.GetRepoConnId() == "sample-repo" {
+				require.Equal(t, devopsv1.TektonDirectoryState_TEKTON_DIRECTORY_STATE_PRESENT, ref.GetTektonDirState())
+				continue
+			}
+			require.Equal(t, "horonlee-hello-app", ref.GetRepoConnId())
+			require.Equal(t, devopsv1.TektonDirectoryState_TEKTON_DIRECTORY_STATE_UNREACHABLE, ref.GetTektonDirState())
+			require.Contains(t, ref.GetTektonDirMessage(), "权限")
+			require.NotContains(t, ref.GetTektonDirMessage(), "internal git endpoint")
+		}
+	})
+
 	// 2. Partial update rotates webhook_secret while preserving token.
 	prepUpdRC, err := rcPlan.PrepareUpdate(
-		&devopsv1.RepoConnection{
+		&devopsv1.RepoConn{
 			Name:          createdRC.GetName(),
 			WebhookSecret: proto.String(""),
 			Etag:          createdRC.GetEtag(),
@@ -122,13 +169,14 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 		&fieldmaskpb.FieldMask{Paths: []string{"webhook_secret"}},
 	)
 	require.NoError(t, err)
-	updatedRC, err := rcUC.UpdateRepoConnection(t.Context(), rcName, prepUpdRC)
+	updatedRC, err := rcUC.UpdateRepoConn(t.Context(), rcName, prepUpdRC, false)
 	require.NoError(t, err)
 	require.True(t, updatedRC.GetHasToken())
 	require.False(t, updatedRC.GetHasWebhookSecret())
 
 	var sec corev1.Secret
 	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: ns, Name: "devops-repo-sample-repo"}, &sec))
+	require.Equal(t, "sample-repo", sec.Labels["plateau.dev/conn-name"])
 	require.Equal(t, "secret-pat", string(sec.Data["token"]))
 	require.NotContains(t, sec.Data, "webhookSecret")
 
@@ -137,15 +185,15 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	prepCreateApp, err := appPlan.PrepareCreate(&devopsv1.Application{
 		DisplayName: proto.String("Web API"),
 		Source: &devopsv1.SourceConfig{
-			ConnectionRef: proto.String("sample-repo"),
-			ContextDir:    proto.String("services/api"),
+			ConnRef:    proto.String("sample-repo"),
+			ContextDir: proto.String("services/api"),
 		},
 		Delivery: &devopsv1.DeliveryConfig{
 			Targets: []*devopsv1.DeliveryTarget{
 				{
-					Environment:   proto.String("dev"),
-					ConnectionRef: proto.String("sample-repo"),
-					Path:          proto.String("deploy/dev"),
+					Environment: proto.String("dev"),
+					ConnRef:     proto.String("sample-repo"),
+					Path:        proto.String("deploy/dev"),
 				},
 			},
 		},
@@ -153,12 +201,12 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.NoError(t, err)
 	createdApp, err := appUC.CreateApplication(t.Context(), appName, prepCreateApp)
 	require.NoError(t, err)
-	require.Equal(t, "registry.plateau.localhost/"+projectID+"/web-api", createdApp.GetArtifact().GetRepository())
+	require.Equal(t, "registry.plateau.localhost/"+projectID+"/web-api", createdApp.GetArtifact().GetRepo())
 	require.Equal(t, "https://registry.plateau.localhost", createdApp.GetRegistryUrl())
 	require.Len(t, createdApp.GetDelivery().GetTargets(), 1)
 	require.True(t, createdApp.GetDelivery().GetTargets()[0].GetAutoSync())
 
-	// 4. Partial leaf update on source.context_dir preserves source.connection_ref.
+	// 4. Partial leaf update on source.context_dir preserves source.conn_ref.
 	prepLeafApp, err := appPlan.PrepareUpdate(
 		&devopsv1.Application{
 			Name: createdApp.GetName(),
@@ -172,7 +220,7 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.NoError(t, err)
 	patchedApp, err := appUC.UpdateApplication(t.Context(), appName, prepLeafApp)
 	require.NoError(t, err)
-	require.Equal(t, "sample-repo", patchedApp.GetSource().GetConnectionRef())
+	require.Equal(t, "sample-repo", patchedApp.GetSource().GetConnRef())
 	require.Equal(t, "services/gateway", patchedApp.GetSource().GetContextDir())
 
 	// 5. Clearing optional submessage source turns CI+CD application into CD-only.
@@ -188,6 +236,7 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.NoError(t, err)
 	require.Nil(t, cdOnlyApp.GetSource())
 	require.Len(t, cdOnlyApp.GetDelivery().GetTargets(), 1)
+	require.Equal(t, "sample-repo", cdOnlyApp.GetDelivery().GetTargets()[0].GetConnRef())
 
 	// 6. ListApplications supports AIP-160 filter and fingerprinted keyset pagination.
 	listQ, err := appPlan.PrepareList(corecrud.ListInput{
@@ -201,8 +250,8 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.Len(t, listRes.Items(), 1)
 	require.Equal(t, createdApp.GetName(), listRes.Items()[0].GetName())
 
-	// 7. Reject deleting RepoConnection while referenced by live Application.
-	err = rcUC.DeleteRepoConnection(t.Context(), rcName, "", false)
+	// 7. Reject deleting RepoConn while referenced by live Application.
+	err = rcUC.DeleteRepoConn(t.Context(), rcName, "", false)
 	require.ErrorIs(t, err, biz.ErrInUse)
 
 	// 8. Delete Application with cascade=true writes annotation before deleting.
@@ -216,6 +265,6 @@ func TestRepoConnectionAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.Equal(t, "cascade", crApp.Annotations["devops.plateau.dev/delete-policy"])
 	require.False(t, crApp.DeletionTimestamp.IsZero())
 
-	// Now that the Application is deleting, RepoConnection can be deleted cleanly.
-	require.NoError(t, rcUC.DeleteRepoConnection(t.Context(), rcName, "", false))
+	// Now that the Application is deleting, RepoConn can be deleted cleanly.
+	require.NoError(t, rcUC.DeleteRepoConn(t.Context(), rcName, "", false))
 }

@@ -17,8 +17,8 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 	require.NoError(t, devopsv1alpha1.AddToScheme(scheme))
 	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("Application")))
 	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("ApplicationList")))
-	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("RepoConnection")))
-	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("RepoConnectionList")))
+	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("RepoConn")))
+	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("RepoConnList")))
 
 	t.Run("CI-only omits delivery and fake status", func(t *testing.T) {
 		ciApp := &devopsv1alpha1.Application{
@@ -32,11 +32,11 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 			},
 			Spec: devopsv1alpha1.ApplicationSpec{
 				Source: &devopsv1alpha1.SourceSpec{
-					ConnectionRef: "main-repo",
-					ContextDir:    "services/api",
+					ConnRef:    "main-repo",
+					ContextDir: "services/api",
 				},
 				Artifact: &devopsv1alpha1.ArtifactSpec{
-					Repository: "registry.plateau.localhost/01a2643d-51fe-7d22-b818-23bddb9903a8/sample-api",
+					Repo: "registry.plateau.localhost/01a2643d-51fe-7d22-b818-23bddb9903a8/sample-api",
 				},
 			},
 		}
@@ -53,8 +53,8 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 		require.NoError(t, json.Unmarshal(raw, &rawMap))
 		specMap, ok := rawMap["spec"].(map[string]any)
 		require.True(t, ok)
-		require.Contains(t, specMap, "source")
-		require.Contains(t, specMap, "artifact")
+		require.Equal(t, map[string]any{"connRef": "main-repo", "contextDir": "services/api"}, specMap["source"])
+		require.Equal(t, map[string]any{"repo": ciApp.Spec.Artifact.Repo}, specMap["artifact"])
 		require.NotContains(t, specMap, "delivery")
 		require.NotContains(t, rawMap, "status")
 	})
@@ -76,7 +76,7 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 						{
 							Environment:    "dev",
 							Location:       "local",
-							ConnectionRef:  "deploy-repo",
+							ConnRef:        "deploy-repo",
 							TargetRevision: "main",
 							Path:           "apps/sample/overlays/dev",
 							AutoSync:       &autoSyncFalse,
@@ -95,22 +95,23 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 		require.Nil(t, decoded.Spec.Artifact)
 		require.NotNil(t, decoded.Spec.Delivery)
 		require.Len(t, decoded.Spec.Delivery.Targets, 1)
+		require.Equal(t, "deploy-repo", decoded.Spec.Delivery.Targets[0].ConnRef)
 		require.NotNil(t, decoded.Spec.Delivery.Targets[0].AutoSync)
 		require.False(t, *decoded.Spec.Delivery.Targets[0].AutoSync)
 		require.Empty(t, decoded.Status.Conditions)
 	})
 
-	t.Run("RepoConnection deepcopy and JSON round-trip", func(t *testing.T) {
-		conn := &devopsv1alpha1.RepoConnection{
+	t.Run("RepoConn deepcopy and JSON round-trip", func(t *testing.T) {
+		conn := &devopsv1alpha1.RepoConn{
 			TypeMeta: metav1.TypeMeta{
 				APIVersion: devopsv1alpha1.GroupVersion.String(),
-				Kind:       "RepoConnection",
+				Kind:       "RepoConn",
 			},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "sample-app",
 				Namespace: "pcp-r6xx2dbd5vzbwpgt",
 			},
-			Spec: devopsv1alpha1.RepoConnectionSpec{
+			Spec: devopsv1alpha1.RepoConnSpec{
 				DisplayName: "Sample App",
 				RepoURL:     "https://git.plateau.localhost/demo/sample-app",
 				Provider:    "forgejo",

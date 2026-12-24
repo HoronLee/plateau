@@ -24,7 +24,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog"
 import { useTheme } from "@/lib/theme"
-import { getNavigationCommands } from "@/modules/registry"
+import { getNavigationCommands, type ApplicationNavigation } from "@/modules/registry"
 
 const projectItems = getNavigationCommands("project")
 const organizationItems = getNavigationCommands("organization")
@@ -36,6 +36,7 @@ export interface CommandPaletteProps {
   projects: Project[]
   activeOrgId?: string
   activeProjectId?: string
+  application?: ApplicationNavigation
   onSelectOrganization: (orgId: string) => void
   onSelectProject: (projectId: string) => void
   onRequestCreateOrg: () => void
@@ -49,6 +50,7 @@ export function CommandPalette({
   projects,
   activeOrgId,
   activeProjectId,
+  application,
   onSelectOrganization,
   onSelectProject,
   onRequestCreateOrg,
@@ -57,6 +59,11 @@ export function CommandPalette({
   const { setMode } = useTheme()
   const navigate = useNavigate()
   const navigationGroups = [
+    {
+      context: "应用",
+      params: application?.params,
+      items: application?.sections.flatMap((section) => section.items) ?? [],
+    },
     {
       context: "项目",
       params: activeProjectId ? { projectId: activeProjectId } : undefined,

@@ -50,64 +50,64 @@ func resolveApplicationFieldPath(path string) protoreflect.FieldDescriptor {
 
 // ApplicationFields contains every supported resource field path.
 var ApplicationFields = struct {
-	Name                ApplicationFieldPath
-	Uid                 ApplicationFieldPath
-	DisplayName         ApplicationFieldPath
-	Source              ApplicationFieldPath
-	SourceConnectionRef ApplicationFieldPath
-	SourceContextDir    ApplicationFieldPath
-	Artifact            ApplicationFieldPath
-	ArtifactRepository  ApplicationFieldPath
-	Delivery            ApplicationFieldPath
-	DeliveryTargets     ApplicationFieldPath
-	Generation          ApplicationFieldPath
-	ObservedGeneration  ApplicationFieldPath
-	Reconciling         ApplicationFieldPath
-	Conditions          ApplicationFieldPath
-	TargetStatuses      ApplicationFieldPath
-	RegistryUrl         ApplicationFieldPath
-	CreateTime          ApplicationFieldPath
-	Etag                ApplicationFieldPath
+	Name               ApplicationFieldPath
+	Uid                ApplicationFieldPath
+	DisplayName        ApplicationFieldPath
+	Source             ApplicationFieldPath
+	SourceConnRef      ApplicationFieldPath
+	SourceContextDir   ApplicationFieldPath
+	Artifact           ApplicationFieldPath
+	ArtifactRepo       ApplicationFieldPath
+	Delivery           ApplicationFieldPath
+	DeliveryTargets    ApplicationFieldPath
+	Generation         ApplicationFieldPath
+	ObservedGeneration ApplicationFieldPath
+	Reconciling        ApplicationFieldPath
+	Conditions         ApplicationFieldPath
+	TargetStatuses     ApplicationFieldPath
+	RegistryUrl        ApplicationFieldPath
+	CreateTime         ApplicationFieldPath
+	Etag               ApplicationFieldPath
 }{
-	Name:                ApplicationFieldPath{path: "name"},
-	Uid:                 ApplicationFieldPath{path: "uid"},
-	DisplayName:         ApplicationFieldPath{path: "display_name"},
-	Source:              ApplicationFieldPath{path: "source"},
-	SourceConnectionRef: ApplicationFieldPath{path: "source.connection_ref"},
-	SourceContextDir:    ApplicationFieldPath{path: "source.context_dir"},
-	Artifact:            ApplicationFieldPath{path: "artifact"},
-	ArtifactRepository:  ApplicationFieldPath{path: "artifact.repository"},
-	Delivery:            ApplicationFieldPath{path: "delivery"},
-	DeliveryTargets:     ApplicationFieldPath{path: "delivery.targets"},
-	Generation:          ApplicationFieldPath{path: "generation"},
-	ObservedGeneration:  ApplicationFieldPath{path: "observed_generation"},
-	Reconciling:         ApplicationFieldPath{path: "reconciling"},
-	Conditions:          ApplicationFieldPath{path: "conditions"},
-	TargetStatuses:      ApplicationFieldPath{path: "target_statuses"},
-	RegistryUrl:         ApplicationFieldPath{path: "registry_url"},
-	CreateTime:          ApplicationFieldPath{path: "create_time"},
-	Etag:                ApplicationFieldPath{path: "etag"},
+	Name:               ApplicationFieldPath{path: "name"},
+	Uid:                ApplicationFieldPath{path: "uid"},
+	DisplayName:        ApplicationFieldPath{path: "display_name"},
+	Source:             ApplicationFieldPath{path: "source"},
+	SourceConnRef:      ApplicationFieldPath{path: "source.conn_ref"},
+	SourceContextDir:   ApplicationFieldPath{path: "source.context_dir"},
+	Artifact:           ApplicationFieldPath{path: "artifact"},
+	ArtifactRepo:       ApplicationFieldPath{path: "artifact.repo"},
+	Delivery:           ApplicationFieldPath{path: "delivery"},
+	DeliveryTargets:    ApplicationFieldPath{path: "delivery.targets"},
+	Generation:         ApplicationFieldPath{path: "generation"},
+	ObservedGeneration: ApplicationFieldPath{path: "observed_generation"},
+	Reconciling:        ApplicationFieldPath{path: "reconciling"},
+	Conditions:         ApplicationFieldPath{path: "conditions"},
+	TargetStatuses:     ApplicationFieldPath{path: "target_statuses"},
+	RegistryUrl:        ApplicationFieldPath{path: "registry_url"},
+	CreateTime:         ApplicationFieldPath{path: "create_time"},
+	Etag:               ApplicationFieldPath{path: "etag"},
 }
 
 // ApplicationUpdateFields contains every mutable client-writable resource field path.
 var ApplicationUpdateFields = struct {
-	DisplayName         ApplicationFieldPath
-	Source              ApplicationFieldPath
-	SourceConnectionRef ApplicationFieldPath
-	SourceContextDir    ApplicationFieldPath
-	Artifact            ApplicationFieldPath
-	ArtifactRepository  ApplicationFieldPath
-	Delivery            ApplicationFieldPath
-	DeliveryTargets     ApplicationFieldPath
+	DisplayName      ApplicationFieldPath
+	Source           ApplicationFieldPath
+	SourceConnRef    ApplicationFieldPath
+	SourceContextDir ApplicationFieldPath
+	Artifact         ApplicationFieldPath
+	ArtifactRepo     ApplicationFieldPath
+	Delivery         ApplicationFieldPath
+	DeliveryTargets  ApplicationFieldPath
 }{
-	DisplayName:         ApplicationFieldPath{path: "display_name"},
-	Source:              ApplicationFieldPath{path: "source"},
-	SourceConnectionRef: ApplicationFieldPath{path: "source.connection_ref"},
-	SourceContextDir:    ApplicationFieldPath{path: "source.context_dir"},
-	Artifact:            ApplicationFieldPath{path: "artifact"},
-	ArtifactRepository:  ApplicationFieldPath{path: "artifact.repository"},
-	Delivery:            ApplicationFieldPath{path: "delivery"},
-	DeliveryTargets:     ApplicationFieldPath{path: "delivery.targets"},
+	DisplayName:      ApplicationFieldPath{path: "display_name"},
+	Source:           ApplicationFieldPath{path: "source"},
+	SourceConnRef:    ApplicationFieldPath{path: "source.conn_ref"},
+	SourceContextDir: ApplicationFieldPath{path: "source.context_dir"},
+	Artifact:         ApplicationFieldPath{path: "artifact"},
+	ArtifactRepo:     ApplicationFieldPath{path: "artifact.repo"},
+	Delivery:         ApplicationFieldPath{path: "delivery"},
+	DeliveryTargets:  ApplicationFieldPath{path: "delivery.targets"},
 }
 
 // ApplicationName is the typed parts value for a canonical Application resource name.

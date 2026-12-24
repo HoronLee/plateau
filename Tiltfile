@@ -51,6 +51,7 @@ KEEP_LOCAL_TLS_OBJECTS = [
     ('Issuer', 'plateau-local-ca-issuer'),
     ('Certificate', 'plateau-wildcard-tls'),
     ('Certificate', 'plateau-run-wildcard-tls'),
+    ('Bundle', 'plateau-local-root-ca'),
 ]
 
 rendered_objects = []
@@ -296,6 +297,7 @@ if overlay == 'local':
         'plateau-selfsigned-issuer:issuer',
         'plateau-local-root-ca:certificate',
         'plateau-local-ca-issuer:issuer',
+        'plateau-local-root-ca:bundle',
     ]
 
 k8s_resource(
@@ -420,7 +422,7 @@ k8s_resource(
     'plateau-controller-manager',
     objects=[
         'applications.devops.plateau.dev:customresourcedefinition',
-        'repoconnections.devops.plateau.dev:customresourcedefinition',
+        'repoconns.devops.plateau.dev:customresourcedefinition',
         'plateau-controller-manager:serviceaccount',
         'plateau-controller-manager:clusterrole',
         'plateau-controller-manager:clusterrolebinding',
@@ -453,7 +455,7 @@ k8s_resource(
 )
 k8s_resource(
     new_name='tekton-tasks',
-    objects=['buildkit-oci:task'],
+    objects=['buildkit-oci:task', 'git-clone:task'],
     labels=['devops'],
 )
 k8s_resource(

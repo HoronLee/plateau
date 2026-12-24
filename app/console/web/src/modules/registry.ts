@@ -1,16 +1,15 @@
 import {
+  ArrowLeft,
   AppWindow,
   Box,
   Boxes,
   Building2,
   Cloud,
   FolderKanban,
-  GitBranch,
   KeyRound,
   Layers,
   LayoutDashboard,
   ListChecks,
-  Package,
   PlayCircle,
   Rocket,
   Settings,
@@ -19,6 +18,7 @@ import {
   type LucideIcon,
 } from "lucide-react"
 
+import type { Application } from "@plateau/api/plateau/devops/v1"
 import type { FileRoutesByTo } from "@/routeTree.gen"
 
 export type ConsoleScope = "organization" | "project"
@@ -40,6 +40,7 @@ export type ConsoleNavItem = ConsolePage | (NavLabel & { disabledReason: string 
 export interface ConsoleNavSection {
   id: string
   label?: string
+  bottom?: boolean
   items: readonly ConsoleNavItem[]
 }
 
@@ -52,35 +53,75 @@ export interface ConsoleModuleGroup extends NavLabel {
 
 export type ConsoleEntry = ConsolePage | ConsoleModuleGroup
 
-const DEVOPS_SECTIONS: readonly ConsoleNavSection[] = [
-  {
-    id: "workspace",
-    items: [
-      { label: "应用工作台", icon: AppWindow, to: "/projects/$projectId/devops" },
-      { label: "仓库连接", icon: GitBranch, to: "/projects/$projectId/devops/repositories" },
-    ],
-  },
+const applications = { label: "应用", icon: AppWindow, to: "/projects/$projectId/devops/applications" } as const
+export const allApplications = { label: "全部应用", icon: ArrowLeft, to: applications.to } as const
+const runs = { label: "执行记录", icon: ListChecks, to: "/projects/$projectId/devops/runs" } as const
+const settings = { label: "设置", icon: Settings, to: "/projects/$projectId/devops/settings/repositories" } as const
+
+const devops: ConsoleModuleGroup = {
+  label: "DevOps",
+  icon: Layers,
+  quickAccess: true,
+  items: [applications, runs, settings],
+  sections: [
+    { id: "project", items: [applications, runs] },
+    { id: "settings", bottom: true, items: [settings] },
+  ],
+}
+
+const overview = {
+  label: "概览",
+  icon: LayoutDashboard,
+  to: "/projects/$projectId/devops/applications/$applicationId/overview",
+} as const
+
+interface ApplicationSection extends ConsoleNavSection {
+  items: readonly ConsolePage[]
+  available?: (app: Application) => boolean
+}
+
+const applicationSections: readonly ApplicationSection[] = [
+  { id: "overview", items: [overview] },
   {
     id: "ci",
-    label: "持续集成 CI",
+    label: "持续集成",
+    available: (app) => Boolean(app.source?.connRef),
     items: [
-      { label: "流水线运行", icon: PlayCircle, disabledReason: "即将支持" },
-      { label: "构建缓存与制品", icon: Package, disabledReason: "即将支持" },
+      { label: "流水线", icon: PlayCircle, to: "/projects/$projectId/devops/applications/$applicationId/pipelines" },
     ],
   },
   {
     id: "cd",
-    label: "持续部署 CD",
+    label: "持续部署",
+    available: (app) => Boolean(app.delivery?.targets?.length),
     items: [
-      { label: "部署环境", icon: Rocket, disabledReason: "即将支持" },
+      { label: "部署", icon: Rocket, to: "/projects/$projectId/devops/applications/$applicationId/deployments" },
+    ],
+  },
+  {
+    id: "settings",
+    bottom: true,
+    items: [
+      { label: "应用设置", icon: Settings, to: "/projects/$projectId/devops/applications/$applicationId/settings" },
     ],
   },
 ]
 
-const DEVOPS_ITEMS = DEVOPS_SECTIONS.flatMap((section) => section.items) as unknown as readonly [
-  defaultPage: ConsolePage,
-  ...rest: ConsoleNavItem[],
-]
+export function getApplicationSections(app?: Application) {
+  return applicationSections.filter((section) => !section.available || (app && section.available(app)))
+}
+
+export function getApplicationTarget(page: ConsolePage, app: Application) {
+  const section = applicationSections.find((item) => item.items.includes(page))
+  return section && (!section.available || section.available(app)) ? page.to : overview.to
+}
+
+export interface ApplicationNavigation {
+  params: { projectId: string; applicationId: string }
+  label: string
+  recent: readonly string[]
+  sections: readonly ApplicationSection[]
+}
 
 export const CONSOLE_MODULE_REGISTRY: Record<ConsoleScope, readonly ConsoleEntry[]> = {
   organization: [
@@ -96,13 +137,7 @@ export const CONSOLE_MODULE_REGISTRY: Record<ConsoleScope, readonly ConsoleEntry
   ],
   project: [
     { label: "概览", icon: LayoutDashboard, to: PROJECT_HOME },
-    {
-      label: "DevOps",
-      icon: Layers,
-      quickAccess: true,
-      sections: DEVOPS_SECTIONS,
-      items: DEVOPS_ITEMS,
-    },
+    devops,
     {
       label: "Cloud Run",
       icon: Cloud,
@@ -141,6 +176,13 @@ export function getModuleSections(group: ConsoleModuleGroup): readonly ConsoleNa
 }
 
 export function matchConsoleNavigation(scope: ConsoleScope, fullPath: string) {
+  // Match the file route template, not the pathname: /applications/new is a project page.
+  if (scope === "project") {
+    for (const section of applicationSections) {
+      const page = section.items.find((item) => isConsoleNavActive(fullPath, item.to))
+      if (page) return { entry: devops, page }
+    }
+  }
   let bestMatch: { entry: ConsoleEntry; page: ConsolePage; score: number } | undefined
   for (const entry of CONSOLE_MODULE_REGISTRY[scope]) {
     if ("items" in entry) {
@@ -168,7 +210,9 @@ export function getNavigationCommands(scope: ConsoleScope) {
     const [first, ...rest] = entry.items
     return [
       { label: `${entry.label} · ${first.label}`, icon: entry.icon, to: first.to },
-      ...rest.filter((item): item is ConsolePage => "to" in item),
+      ...rest.filter((item): item is ConsolePage => "to" in item).map((item) =>
+        item === settings ? { ...item, label: "DevOps · 设置 · 仓库连接" } : item
+      ),
     ]
   })
 }

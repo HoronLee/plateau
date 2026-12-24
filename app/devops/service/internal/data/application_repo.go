@@ -33,7 +33,7 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 	}
 	specMapper, err := crudmapper.NewSpecMapper[*devopsv1.Application, devopsv1alpha1.ApplicationSpec](
 		crudmapper.WithPostToSpecHook(func(_ *devopsv1.Application, spec *devopsv1alpha1.ApplicationSpec) error {
-			if spec.Artifact != nil && spec.Artifact.Repository == "" {
+			if spec.Artifact != nil && spec.Artifact.Repo == "" {
 				spec.Artifact = nil
 			}
 			if spec.Delivery != nil && len(spec.Delivery.Targets) == 0 {
@@ -63,7 +63,7 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 		crudmapper.WithStructPrefix("Spec", "Status"),
 		crudmapper.WithFieldMapping("Status.Targets", devopsv1.ApplicationFields.TargetStatuses),
 		crudmapper.WithPostToDTOHook(func(cr *devopsv1alpha1.Application, dto *devopsv1.Application) error {
-			if dto.GetArtifact().GetRepository() != "" {
+			if dto.GetArtifact().GetRepo() != "" {
 				dto.RegistryUrl = registryURL
 			}
 			if cr.Spec.Delivery != nil && dto.Delivery != nil {
@@ -94,11 +94,11 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 		slicecrud.Bind(devopsv1.ApplicationFields.DisplayName, func(cr devopsv1alpha1.Application) string {
 			return cr.Spec.DisplayName
 		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.ApplicationFields.SourceConnectionRef, func(cr devopsv1alpha1.Application) string {
+		slicecrud.Bind(devopsv1.ApplicationFields.SourceConnRef, func(cr devopsv1alpha1.Application) string {
 			if cr.Spec.Source == nil {
 				return ""
 			}
-			return cr.Spec.Source.ConnectionRef
+			return cr.Spec.Source.ConnRef
 		}).Filter().Order(),
 		slicecrud.Bind(devopsv1.ApplicationFields.SourceContextDir, func(cr devopsv1alpha1.Application) string {
 			if cr.Spec.Source == nil {
@@ -106,11 +106,11 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 			}
 			return cr.Spec.Source.ContextDir
 		}).Filter(),
-		slicecrud.Bind(devopsv1.ApplicationFields.ArtifactRepository, func(cr devopsv1alpha1.Application) string {
+		slicecrud.Bind(devopsv1.ApplicationFields.ArtifactRepo, func(cr devopsv1alpha1.Application) string {
 			if cr.Spec.Artifact == nil {
 				return ""
 			}
-			return cr.Spec.Artifact.Repository
+			return cr.Spec.Artifact.Repo
 		}).Filter().Order(),
 		slicecrud.Bind(devopsv1.ApplicationFields.CreateTime, func(cr devopsv1alpha1.Application) time.Time {
 			return cr.CreationTimestamp.Time
@@ -137,13 +137,13 @@ func (r *applicationRepo) HasLocation(locationID string) bool {
 	return ok
 }
 
-func (r *applicationRepo) RepoConnectionExists(ctx context.Context, projectID, connectionID string) (bool, error) {
+func (r *applicationRepo) RepoConnExists(ctx context.Context, projectID, connID string) (bool, error) {
 	ns, err := resolveProjectNamespace(projectID)
 	if err != nil {
 		return false, err
 	}
-	var conn devopsv1alpha1.RepoConnection
-	if err := r.data.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: connectionID}, &conn); err != nil {
+	var conn devopsv1alpha1.RepoConn
+	if err := r.data.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: connID}, &conn); err != nil {
 		if apierrors.IsNotFound(err) {
 			return false, nil
 		}

@@ -164,6 +164,41 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Application'
+    /v1/devops/projects/{project}/applications/{application}/starterPipeline:
+        get:
+            tags:
+                - PipelineService
+            description: GetStarterPipeline renders a ready-to-commit native Tekton PaC .tekton/ YAML starter for an application.
+            operationId: PipelineService_GetStarterPipeline
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+                - name: preset
+                  in: query
+                  schema:
+                    enum:
+                        - STARTER_PIPELINE_PRESET_UNSPECIFIED
+                        - STARTER_PIPELINE_PRESET_MAIN_BUILD_PUSH
+                        - STARTER_PIPELINE_PRESET_PULL_REQUEST_CHECK
+                    type: string
+                    format: enum
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/StarterPipeline'
     /v1/devops/projects/{project}/locations:
         get:
             tags:
@@ -223,12 +258,112 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Location'
-    /v1/devops/projects/{project}/repoConnections:
+    /v1/devops/projects/{project}/pipelineRuns:
         get:
             tags:
-                - RepoConnectionService
-            description: ListRepoConnections paginates repository connections belonging to a project.
-            operationId: RepoConnectionService_ListRepoConnections
+                - PipelineRunService
+            description: ListPipelineRuns paginates merged live and archived PipelineRuns belonging to a project.
+            operationId: PipelineRunService_ListPipelineRuns
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: applicationId
+                  in: query
+                  schema:
+                    type: string
+                - name: repoConnId
+                  in: query
+                  schema:
+                    type: string
+                - name: pipelineName
+                  in: query
+                  schema:
+                    type: string
+                - name: state
+                  in: query
+                  schema:
+                    enum:
+                        - PIPELINE_RUN_STATE_UNSPECIFIED
+                        - PIPELINE_RUN_STATE_QUEUED
+                        - PIPELINE_RUN_STATE_RUNNING
+                        - PIPELINE_RUN_STATE_SUCCEEDED
+                        - PIPELINE_RUN_STATE_FAILED
+                        - PIPELINE_RUN_STATE_CANCELLED
+                        - PIPELINE_RUN_STATE_TIMED_OUT
+                    type: string
+                    format: enum
+                - name: eventType
+                  in: query
+                  schema:
+                    type: string
+                - name: targetBranch
+                  in: query
+                  schema:
+                    type: string
+                - name: commitSha
+                  in: query
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPipelineRunsResponse'
+    /v1/devops/projects/{project}/pipelineRuns/{pipelineRun}:
+        get:
+            tags:
+                - PipelineRunService
+            description: GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+            operationId: PipelineRunService_GetPipelineRun
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pipelineRun
+                  in: path
+                  description: The pipelineRun id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/PipelineRun'
+    /v1/devops/projects/{project}/repoConns:
+        get:
+            tags:
+                - RepoConnService
+            description: ListRepoConns paginates repository connections belonging to a project.
+            operationId: RepoConnService_ListRepoConns
             parameters:
                 - name: project
                   in: path
@@ -255,12 +390,12 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/ListRepoConnectionsResponse'
+                                $ref: '#/components/schemas/ListRepoConnsResponse'
         post:
             tags:
-                - RepoConnectionService
-            description: CreateRepoConnection registers a Git repository connection under a project.
-            operationId: RepoConnectionService_CreateRepoConnection
+                - RepoConnService
+            description: CreateRepoConn registers a Git repository connection under a project.
+            operationId: RepoConnService_CreateRepoConn
             parameters:
                 - name: project
                   in: path
@@ -268,16 +403,21 @@ paths:
                   required: true
                   schema:
                     type: string
-                - name: repoConnectionId
+                - name: repoConnId
                   in: query
                   description: Optional client-specified connection ID; if omitted, derived from repository path segments (e.g. "owner-repo").
                   schema:
                     type: string
+                - name: autoSetupWebhook
+                  in: query
+                  description: When true, generates a webhook secret if absent and idempotently registers the PaC webhook on the remote repository.
+                  schema:
+                    type: boolean
             requestBody:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/RepoConnection'
+                            $ref: '#/components/schemas/RepoConn'
                 required: true
             responses:
                 "200":
@@ -285,13 +425,13 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/RepoConnection'
-    /v1/devops/projects/{project}/repoConnections/{repoConnection}:
+                                $ref: '#/components/schemas/RepoConn'
+    /v1/devops/projects/{project}/repoConns/{repoConn}:
         get:
             tags:
-                - RepoConnectionService
-            description: GetRepoConnection returns one repository connection by canonical resource name.
-            operationId: RepoConnectionService_GetRepoConnection
+                - RepoConnService
+            description: GetRepoConn returns one repository connection by canonical resource name.
+            operationId: RepoConnService_GetRepoConn
             parameters:
                 - name: project
                   in: path
@@ -299,9 +439,9 @@ paths:
                   required: true
                   schema:
                     type: string
-                - name: repoConnection
+                - name: repoConn
                   in: path
-                  description: The repoConnection id.
+                  description: The repoConn id.
                   required: true
                   schema:
                     type: string
@@ -311,12 +451,12 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/RepoConnection'
+                                $ref: '#/components/schemas/RepoConn'
         delete:
             tags:
-                - RepoConnectionService
-            description: DeleteRepoConnection removes an unreferenced repository connection and its managed credential Secret.
-            operationId: RepoConnectionService_DeleteRepoConnection
+                - RepoConnService
+            description: DeleteRepoConn removes an unreferenced repository connection and its managed credential Secret.
+            operationId: RepoConnService_DeleteRepoConn
             parameters:
                 - name: project
                   in: path
@@ -324,9 +464,9 @@ paths:
                   required: true
                   schema:
                     type: string
-                - name: repoConnection
+                - name: repoConn
                   in: path
-                  description: The repoConnection id.
+                  description: The repoConn id.
                   required: true
                   schema:
                     type: string
@@ -344,9 +484,9 @@ paths:
                     content: {}
         patch:
             tags:
-                - RepoConnectionService
-            description: UpdateRepoConnection applies partial updates or credential rotations to an existing repository connection.
-            operationId: RepoConnectionService_UpdateRepoConnection
+                - RepoConnService
+            description: UpdateRepoConn applies partial updates or credential rotations to an existing repository connection.
+            operationId: RepoConnService_UpdateRepoConn
             parameters:
                 - name: project
                   in: path
@@ -354,9 +494,9 @@ paths:
                   required: true
                   schema:
                     type: string
-                - name: repoConnection
+                - name: repoConn
                   in: path
-                  description: The repoConnection id.
+                  description: The repoConn id.
                   required: true
                   schema:
                     type: string
@@ -365,11 +505,16 @@ paths:
                   schema:
                     type: string
                     format: field-mask
+                - name: autoSetupWebhook
+                  in: query
+                  description: When true, generates a webhook secret if absent and idempotently updates the PaC webhook on the remote repository.
+                  schema:
+                    type: boolean
             requestBody:
                 content:
                     application/json:
                         schema:
-                            $ref: '#/components/schemas/RepoConnection'
+                            $ref: '#/components/schemas/RepoConn'
                 required: true
             responses:
                 "200":
@@ -377,7 +522,152 @@ paths:
                     content:
                         application/json:
                             schema:
-                                $ref: '#/components/schemas/RepoConnection'
+                                $ref: '#/components/schemas/RepoConn'
+    /v1/devops/projects/{project}/repoConns/{repoConn}/pipelines:
+        get:
+            tags:
+                - PipelineService
+            description: ListPipelines discovers .tekton/*.{yaml,yml} pipeline definitions for one RepoConn or across all connections ("-").
+            operationId: PipelineService_ListPipelines
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: repoConn
+                  in: path
+                  description: The repoConn id.
+                  required: true
+                  schema:
+                    type: string
+                - name: applicationId
+                  in: query
+                  schema:
+                    type: string
+                - name: ref
+                  in: query
+                  schema:
+                    type: string
+                - name: includeRawYaml
+                  in: query
+                  schema:
+                    type: boolean
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListPipelinesResponse'
+    /v1/devops/projects/{project}/repoConns/{repoConn}/pipelines/{pipeline}:
+        get:
+            tags:
+                - PipelineService
+            description: GetPipeline retrieves one .tekton/ pipeline definition including raw YAML and commit metadata.
+            operationId: PipelineService_GetPipeline
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: repoConn
+                  in: path
+                  description: The repoConn id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pipeline
+                  in: path
+                  description: The pipeline id.
+                  required: true
+                  schema:
+                    type: string
+                - name: ref
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Pipeline'
+    /v1/devops/projects/{project}/repoConns/{repoConn}:setupWebhook:
+        post:
+            tags:
+                - RepoConnService
+            description: SetupRepoWebhook idempotently creates or updates the remote Git PaC webhook for an existing connection.
+            operationId: RepoConnService_SetupRepoWebhook
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: repoConn
+                  in: path
+                  description: The repoConn id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/SetupRepoWebhookRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/RepoConn'
+    /v1/devops/projects/{project}/repoConns:discover:
+        post:
+            tags:
+                - RepoConnService
+            description: DiscoverRepos lists Git repositories accessible to the supplied or stored access token.
+            operationId: RepoConnService_DiscoverRepos
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/DiscoverReposRequest'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/DiscoverReposResponse'
 components:
     schemas:
         Application:
@@ -427,10 +717,10 @@ components:
             description: Application represents a project-scoped DevOps application spanning source, artifact, and delivery associations.
         ArtifactConfig:
             required:
-                - repository
+                - repo
             type: object
             properties:
-                repository:
+                repo:
                     type: string
             description: ArtifactConfig binds an application to its OCI image repository path.
         Condition:
@@ -470,7 +760,7 @@ components:
         DeliveryTarget:
             required:
                 - environment
-                - connectionRef
+                - connRef
                 - path
             type: object
             properties:
@@ -478,7 +768,7 @@ components:
                     type: string
                 location:
                     type: string
-                connectionRef:
+                connRef:
                     type: string
                 targetRevision:
                     type: string
@@ -500,6 +790,55 @@ components:
                     readOnly: true
                     type: string
             description: DeliveryTargetStatus exposes controller-derived Argo CD association identifiers for one environment.
+        DiscoverReposRequest:
+            required:
+                - parent
+            type: object
+            properties:
+                parent:
+                    type: string
+                provider:
+                    type: string
+                providerUrl:
+                    type: string
+                token:
+                    writeOnly: true
+                    type: string
+                repoConnId:
+                    type: string
+                query:
+                    type: string
+            description: DiscoverReposRequest lists accessible user and organization repositories for quick connection selection.
+        DiscoverReposResponse:
+            type: object
+            properties:
+                repos:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DiscoveredRepo'
+            description: DiscoverReposResponse returns accessible Git repositories matching the discovery query.
+        DiscoveredRepo:
+            type: object
+            properties:
+                fullName:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                repoUrl:
+                    readOnly: true
+                    type: string
+                defaultBranch:
+                    readOnly: true
+                    type: string
+                private:
+                    readOnly: true
+                    type: boolean
+                ownerName:
+                    readOnly: true
+                    type: string
+            description: DiscoveredRepo summarizes one Git repository returned by provider repository discovery.
         ListApplicationsResponse:
             type: object
             properties:
@@ -520,16 +859,42 @@ components:
                 nextPageToken:
                     type: string
             description: ListLocationsResponse returns a page of available locations.
-        ListRepoConnectionsResponse:
+        ListPipelineRunsResponse:
             type: object
             properties:
-                repoConnections:
+                pipelineRuns:
                     type: array
                     items:
-                        $ref: '#/components/schemas/RepoConnection'
+                        $ref: '#/components/schemas/PipelineRun'
                 nextPageToken:
                     type: string
-            description: ListRepoConnectionsResponse returns a page of repository connections.
+                resultsDegraded:
+                    type: boolean
+            description: ListPipelineRunsResponse returns a page of merged PipelineRuns and indicates whether archived history was degraded.
+        ListPipelinesResponse:
+            type: object
+            properties:
+                pipelines:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Pipeline'
+                nextPageToken:
+                    type: string
+                repoRefs:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/RepoRefSummary'
+            description: ListPipelinesResponse returns discovered .tekton/ pipeline definitions and per-repo ref summaries.
+        ListRepoConnsResponse:
+            type: object
+            properties:
+                repoConns:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/RepoConn'
+                nextPageToken:
+                    type: string
+            description: ListRepoConnsResponse returns a page of repository connections.
         Location:
             type: object
             properties:
@@ -552,7 +917,182 @@ components:
                     additionalProperties:
                         type: string
             description: Location represents an available regional cluster or deployment region scoped to a tenant project.
-        RepoConnection:
+        Pipeline:
+            type: object
+            properties:
+                name:
+                    type: string
+                pipelineId:
+                    readOnly: true
+                    type: string
+                pipelineName:
+                    readOnly: true
+                    type: string
+                filePath:
+                    readOnly: true
+                    type: string
+                repoConnId:
+                    readOnly: true
+                    type: string
+                repoUrl:
+                    readOnly: true
+                    type: string
+                ref:
+                    readOnly: true
+                    type: string
+                defaultBranch:
+                    readOnly: true
+                    type: string
+                commitSha:
+                    readOnly: true
+                    type: string
+                webUrl:
+                    readOnly: true
+                    type: string
+                trigger:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/PipelineTrigger'
+                matchedApplicationIds:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                sharedAcrossRepo:
+                    readOnly: true
+                    type: boolean
+                parseError:
+                    readOnly: true
+                    type: string
+                rawYaml:
+                    readOnly: true
+                    type: string
+            description: Pipeline represents one .tekton/*.{yaml,yml} Tekton PaC pipeline definition discovered in a Git repository.
+        PipelineRun:
+            type: object
+            properties:
+                name:
+                    type: string
+                uid:
+                    readOnly: true
+                    type: string
+                k8sName:
+                    readOnly: true
+                    type: string
+                pipelineName:
+                    readOnly: true
+                    type: string
+                pipelineFile:
+                    readOnly: true
+                    type: string
+                repoConnId:
+                    readOnly: true
+                    type: string
+                applicationId:
+                    readOnly: true
+                    type: string
+                matchedApplicationIds:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                state:
+                    readOnly: true
+                    enum:
+                        - PIPELINE_RUN_STATE_UNSPECIFIED
+                        - PIPELINE_RUN_STATE_QUEUED
+                        - PIPELINE_RUN_STATE_RUNNING
+                        - PIPELINE_RUN_STATE_SUCCEEDED
+                        - PIPELINE_RUN_STATE_FAILED
+                        - PIPELINE_RUN_STATE_CANCELLED
+                        - PIPELINE_RUN_STATE_TIMED_OUT
+                    type: string
+                    format: enum
+                statusReason:
+                    readOnly: true
+                    type: string
+                statusMessage:
+                    readOnly: true
+                    type: string
+                storageSource:
+                    readOnly: true
+                    enum:
+                        - PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED
+                        - PIPELINE_RUN_STORAGE_SOURCE_LIVE
+                        - PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED
+                    type: string
+                    format: enum
+                eventType:
+                    readOnly: true
+                    type: string
+                targetBranch:
+                    readOnly: true
+                    type: string
+                commitSha:
+                    readOnly: true
+                    type: string
+                commitTitle:
+                    readOnly: true
+                    type: string
+                commitUrl:
+                    readOnly: true
+                    type: string
+                pullRequestNumber:
+                    readOnly: true
+                    type: string
+                pullRequestUrl:
+                    readOnly: true
+                    type: string
+                actor:
+                    readOnly: true
+                    type: string
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                startTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                completeTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                durationMs:
+                    readOnly: true
+                    type: string
+            description: PipelineRun summarizes one Tekton PipelineRun execution keyed by its immutable UID.
+        PipelineTrigger:
+            type: object
+            properties:
+                events:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                targetBranches:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                pathChanges:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                pathChangeIgnores:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                celExpression:
+                    readOnly: true
+                    type: string
+                comment:
+                    readOnly: true
+                    type: string
+            description: PipelineTrigger holds parsed pipelinesascode.tekton.dev/* trigger annotations from a .tekton/ definition.
+        RepoConn:
             required:
                 - repoUrl
             type: object
@@ -588,7 +1128,7 @@ components:
                 hasWebhookSecret:
                     readOnly: true
                     type: boolean
-                pacRepositoryName:
+                pacRepoName:
                     readOnly: true
                     type: string
                 referencedBy:
@@ -619,7 +1159,7 @@ components:
                     format: date-time
                 etag:
                     type: string
-            description: RepoConnection represents a project-scoped Git repository binding shared by applications.
+            description: RepoConn represents a project-scoped Git repository binding shared by applications.
         RepoCredentials:
             type: object
             properties:
@@ -628,20 +1168,80 @@ components:
                 token:
                     type: string
             description: RepoCredentials carries write-only HTTPS Git authentication credentials.
-        SourceConfig:
-            required:
-                - connectionRef
+        RepoRefSummary:
             type: object
             properties:
-                connectionRef:
+                repoConnId:
+                    readOnly: true
+                    type: string
+                resolvedRef:
+                    readOnly: true
+                    type: string
+                defaultBranch:
+                    readOnly: true
+                    type: string
+                tektonDirState:
+                    readOnly: true
+                    enum:
+                        - TEKTON_DIRECTORY_STATE_UNSPECIFIED
+                        - TEKTON_DIRECTORY_STATE_PRESENT
+                        - TEKTON_DIRECTORY_STATE_MISSING
+                        - TEKTON_DIRECTORY_STATE_UNSUPPORTED_PROVIDER
+                        - TEKTON_DIRECTORY_STATE_UNREACHABLE
+                    type: string
+                    format: enum
+                tektonDirMessage:
+                    readOnly: true
+                    type: string
+            description: RepoRefSummary reports the resolved Git reference and default branch for one scanned RepoConn.
+        SetupRepoWebhookRequest:
+            required:
+                - name
+            type: object
+            properties:
+                name:
+                    type: string
+            description: SetupRepoWebhookRequest idempotently creates or updates the remote Git PaC webhook for an existing connection.
+        SourceConfig:
+            required:
+                - connRef
+            type: object
+            properties:
+                connRef:
                     type: string
                 contextDir:
                     type: string
-            description: SourceConfig binds an application to a source RepoConnection and optional working directory.
+            description: SourceConfig binds an application to a source RepoConn and optional working directory.
+        StarterPipeline:
+            type: object
+            properties:
+                filePath:
+                    readOnly: true
+                    type: string
+                pipelineName:
+                    readOnly: true
+                    type: string
+                presetLabel:
+                    readOnly: true
+                    type: string
+                rawYaml:
+                    readOnly: true
+                    type: string
+                repoWebUrl:
+                    readOnly: true
+                    type: string
+                defaultBranch:
+                    readOnly: true
+                    type: string
+            description: StarterPipeline contains a ready-to-commit .tekton/ YAML example populated with real application metadata.
 tags:
     - name: ApplicationService
       description: ApplicationService manages project-scoped DevOps applications spanning CI source, artifacts, and GitOps delivery.
     - name: LocationService
       description: LocationService exposes Kubernetes deployment target clusters enabled for DevOps under a tenant project.
-    - name: RepoConnectionService
-      description: RepoConnectionService manages explicit project-scoped Git repository connections and credentials.
+    - name: PipelineRunService
+      description: PipelineRunService exposes merged live Kubernetes and archived Tekton Results PipelineRun execution history.
+    - name: PipelineService
+      description: PipelineService exposes read-only discovery of .tekton/ pipeline definitions and starter templates.
+    - name: RepoConnService
+      description: RepoConnService manages explicit project-scoped Git repository connections and credentials.

@@ -105,6 +105,30 @@ func (m *Devops) validate(all bool) error {
 		// no validation rules for IdentityInternalUrl
 	}
 
+	if m.ForgejoInternalUrl != nil {
+		// no validation rules for ForgejoInternalUrl
+	}
+
+	if m.PacPublicWebhookUrl != nil {
+		// no validation rules for PacPublicWebhookUrl
+	}
+
+	if m.TektonResultsUrl != nil {
+		// no validation rules for TektonResultsUrl
+	}
+
+	if m.TektonResultsTlsSecretNamespace != nil {
+		// no validation rules for TektonResultsTlsSecretNamespace
+	}
+
+	if m.TektonResultsTlsSecretName != nil {
+		// no validation rules for TektonResultsTlsSecretName
+	}
+
+	if m.TektonResultsCaPath != nil {
+		// no validation rules for TektonResultsCaPath
+	}
+
 	if len(errors) > 0 {
 		return DevopsMultiError(errors)
 	}

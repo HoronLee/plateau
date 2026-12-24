@@ -4,5 +4,6 @@ kind: Kustomization
 resources:
   - ../vendor/forgejo
   - ../vendor/zot
+  - ../vendor/tekton/tasks
   - tekton-tasks/buildkit-oci.yaml
   - argocd.yaml

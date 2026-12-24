@@ -45,13 +45,13 @@ spec:
                 description: artifact optionally configures the OCI image repository
                   binding.
                 properties:
-                  repository:
-                    description: repository is the OCI image repository path (for
-                      example, registry.plateau.localhost/<project_id>/sample-app).
+                  repo:
+                    description: repo is the OCI image repository path (for example,
+                      registry.plateau.localhost/<project_id>/sample-app).
                     minLength: 1
                     type: string
                 required:
-                - repository
+                - repo
                 type: object
               delivery:
                 description: delivery optionally configures GitOps deployment environment
@@ -70,9 +70,9 @@ spec:
                             CD Application automatically syncs Git changes (defaults
                             to true).
                           type: boolean
-                        connectionRef:
-                          description: connectionRef names the same-namespace RepoConnection
-                            holding deployment manifests.
+                        connRef:
+                          description: connRef names the same-namespace RepoConn holding
+                            deployment manifests.
                           minLength: 1
                           type: string
                         environment:
@@ -94,7 +94,7 @@ spec:
                             or commit in the deployment repository.
                           type: string
                       required:
-                      - connectionRef
+                      - connRef
                       - environment
                       - path
                       type: object
@@ -111,9 +111,8 @@ spec:
                 description: source optionally configures source repository binding
                   for CI.
                 properties:
-                  connectionRef:
-                    description: connectionRef names a RepoConnection in the same
-                      namespace.
+                  connRef:
+                    description: connRef names a RepoConn in the same namespace.
                     minLength: 1
                     type: string
                   contextDir:
@@ -121,7 +120,7 @@ spec:
                       the repository for monorepo isolation.
                     type: string
                 required:
-                - connectionRef
+                - connRef
                 type: object
             type: object
           status:

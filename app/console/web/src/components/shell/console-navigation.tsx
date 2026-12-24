@@ -21,18 +21,21 @@ import {
   SheetTrigger,
 } from "@/components/ui/sheet"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip"
+import { ApplicationSwitcher } from "@/features/devops/components/application-switcher"
 import { cn } from "@/lib/utils"
 import {
+  allApplications,
   CONSOLE_MODULE_REGISTRY,
   getEntryTarget,
   getModuleSections,
+  type ApplicationNavigation,
   type ConsoleEntry,
   type ConsoleModuleGroup,
   type ConsolePage,
   type ConsoleScope,
 } from "@/modules/registry"
 
-type ScopeParams = { projectId: string } | { orgId: string }
+type ScopeParams = { projectId: string; applicationId?: string } | { orgId: string }
 
 interface MenuProps {
   open: boolean
@@ -196,6 +199,7 @@ export function ModuleNavigation({
   group,
   page,
   params,
+  application,
   collapsed,
   onToggle,
   ...menu
@@ -203,11 +207,13 @@ export function ModuleNavigation({
   group: ConsoleModuleGroup
   page: ConsolePage
   params: ScopeParams
+  application?: ApplicationNavigation
   collapsed: boolean
   onToggle: () => void
 }) {
   const toggleLabel = collapsed ? "展开侧边栏" : "收起侧边栏"
-  const sections = getModuleSections(group)
+  const sections = application?.sections ?? getModuleSections(group)
+  const pageParams = application?.params ?? params
 
   return (
     <>
@@ -217,9 +223,9 @@ export function ModuleNavigation({
           collapsed ? "w-14" : "w-56"
         )}
       >
-        <div className="sticky top-12 max-h-[calc(100dvh-3rem)] overflow-y-auto">
+        <div className="sticky top-12 flex h-[calc(100dvh-3rem)] flex-col overflow-y-auto">
           <div className={cn(
-            "flex h-12 items-center border-b border-sidebar-border",
+            "flex h-12 shrink-0 items-center border-b border-sidebar-border",
             collapsed ? "justify-center" : "justify-between pr-2 pl-5"
           )}>
             {!collapsed && (
@@ -245,15 +251,21 @@ export function ModuleNavigation({
               <TooltipContent side="right">{toggleLabel}</TooltipContent>
             </Tooltip>
           </div>
-          <nav aria-label={group.label} className="space-y-1 px-2.5 py-3">
+          <nav aria-label={group.label} className="flex flex-1 flex-col gap-1 px-2.5 py-3">
+            {application && (
+              <div className="mb-2 space-y-2 border-b border-sidebar-border pb-3">
+                <ModuleItem item={allApplications} active={false} params={params} mode={collapsed ? "collapsed" : "expanded"} />
+                <ApplicationSwitcher application={application} page={page} collapsed={collapsed} />
+              </div>
+            )}
             {sections.map((section, idx) => (
-              <div key={section.id} className="space-y-1">
+              <div key={section.id} className={cn("space-y-1", section.bottom && "mt-auto border-t border-sidebar-border pt-2")}>
                 {section.label && !collapsed && (
-                  <p className="px-2.5 pt-3 pb-1 text-[12px] font-medium text-muted-foreground">
+                  <p className="px-2.5 pt-3 pb-1 text-[13px] font-medium text-muted-foreground">
                     {section.label}
                   </p>
                 )}
-                {idx > 0 && collapsed && (
+                {idx > 0 && collapsed && !section.bottom && (
                   <div className="my-2 border-t border-sidebar-border" />
                 )}
                 {section.items.map((item) => (
@@ -261,7 +273,7 @@ export function ModuleNavigation({
                     key={item.label}
                     item={item}
                     active={item === page}
-                    params={params}
+                    params={pageParams}
                     mode={collapsed ? "collapsed" : "expanded"}
                   />
                 ))}
@@ -281,6 +293,12 @@ export function ModuleNavigation({
             </Button>
           </DropdownMenuTrigger>
           <DropdownMenuContent aria-label={group.label} className="w-56 border border-border ring-0 md:hidden">
+            {application && (
+              <>
+                <ModuleItem item={allApplications} active={false} params={params} mode="mobile" />
+                <DropdownMenuSeparator />
+              </>
+            )}
             {sections.map((section, idx) => (
               <Fragment key={section.id}>
                 {idx > 0 && <DropdownMenuSeparator />}
@@ -290,14 +308,19 @@ export function ModuleNavigation({
                   </DropdownMenuLabel>
                 )}
                 {section.items.map((item) => (
-                  <ModuleItem key={item.label} item={item} active={item === page} params={params} mode="mobile" />
+                  <ModuleItem key={item.label} item={item} active={item === page} params={pageParams} mode="mobile" />
                 ))}
               </Fragment>
             ))}
           </DropdownMenuContent>
         </DropdownMenu>
+        {application && (
+          <div className="min-w-0 max-w-[45%]">
+            <ApplicationSwitcher application={application} page={page} />
+          </div>
+        )}
         <span className="px-1 text-muted-foreground/60" aria-hidden="true">/</span>
-        <span className="truncate px-2 text-[13px] text-muted-foreground">{page.label}</span>
+        <span className="shrink-0 px-2 text-[13px] text-muted-foreground">{page.label}</span>
       </div>
     </>
   )

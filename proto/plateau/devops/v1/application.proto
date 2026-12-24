@@ -120,7 +120,7 @@ enum ApplicationErrorReason {
   APPLICATION_ERROR_REASON_UNSPECIFIED = 0;
   APPLICATION_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
   APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
-  APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND = 3 [(servora.errors.v1.code) = 404];
+  APPLICATION_ERROR_REASON_CONN_NOT_FOUND = 3 [(servora.errors.v1.code) = 404];
   APPLICATION_ERROR_REASON_ALREADY_EXISTS = 4 [(servora.errors.v1.code) = 409];
   APPLICATION_ERROR_REASON_ETAG_MISMATCH = 5 [(servora.errors.v1.code) = 409];
   APPLICATION_ERROR_REASON_CONFLICT = 6 [(servora.errors.v1.code) = 409];
@@ -128,9 +128,9 @@ enum ApplicationErrorReason {
   APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE = 8 [(servora.errors.v1.code) = 503];
 }
 
-// SourceConfig binds an application to a source RepoConnection and optional working directory.
+// SourceConfig binds an application to a source RepoConn and optional working directory.
 message SourceConfig {
-  optional string connection_ref = 1 [
+  optional string conn_ref = 1 [
     (google.api.field_behavior) = REQUIRED,
     (buf.validate.field).string = {
       min_len: 1
@@ -145,7 +145,7 @@ message SourceConfig {
 
 // ArtifactConfig binds an application to its OCI image repository path.
 message ArtifactConfig {
-  optional string repository = 1 [
+  optional string repo = 1 [
     (google.api.field_behavior) = REQUIRED,
     (buf.validate.field).string = {
       min_len: 1
@@ -167,7 +167,7 @@ message DeliveryTarget {
     (google.api.field_behavior) = OPTIONAL,
     (buf.validate.field).string.max_len = 63
   ];
-  optional string connection_ref = 3 [
+  optional string conn_ref = 3 [
     (google.api.field_behavior) = REQUIRED,
     (buf.validate.field).string = {
       min_len: 1

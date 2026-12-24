@@ -4,3 +4,4 @@ metadata:
   name: argocd
   labels:
     app.kubernetes.io/part-of: plateau
+    plateau.dev/managed-by: plateau

@@ -68,7 +68,8 @@ func newProjectNamespace(ns, projectID string) *corev1.Namespace {
 
 func reconcileTwice(t *testing.T, r interface {
 	Reconcile(context.Context, ctrl.Request) (ctrl.Result, error)
-}, key types.NamespacedName) {
+}, key types.NamespacedName,
+) {
 	t.Helper()
 	for range 2 {
 		_, err := r.Reconcile(t.Context(), ctrl.Request{NamespacedName: key})
@@ -76,7 +77,7 @@ func reconcileTwice(t *testing.T, r interface {
 	}
 }
 
-func TestRepoConnectionLifecycleAndReferenceProtection(t *testing.T) {
+func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 	scheme := newTestScheme(t)
 	const projectNS = "pcp-r6xx2dbd5vzbwpgt"
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
@@ -86,8 +87,8 @@ func TestRepoConnectionLifecycleAndReferenceProtection(t *testing.T) {
 			Name:      "devops-repo-monorepo",
 			Namespace: projectNS,
 			Labels: map[string]string{
-				devopscontroller.LabelManagedBy:      "plateau",
-				devopscontroller.LabelConnectionName: "monorepo",
+				devopscontroller.LabelManagedBy: "plateau",
+				devopscontroller.LabelConnName:  "monorepo",
 			},
 		},
 		Data: map[string][]byte{
@@ -96,13 +97,13 @@ func TestRepoConnectionLifecycleAndReferenceProtection(t *testing.T) {
 			devopscontroller.SecretKeyWebhookSecret: []byte("wh-secret-1"),
 		},
 	}
-	conn := &devopsv1alpha1.RepoConnection{
+	conn := &devopsv1alpha1.RepoConn{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "monorepo",
 			Namespace:  projectNS,
 			Generation: 1,
 		},
-		Spec: devopsv1alpha1.RepoConnectionSpec{
+		Spec: devopsv1alpha1.RepoConnSpec{
 			DisplayName: "Monorepo",
 			RepoURL:     "https://git.plateau.localhost/demo/monorepo",
 			Provider:    "forgejo",
@@ -113,16 +114,16 @@ func TestRepoConnectionLifecycleAndReferenceProtection(t *testing.T) {
 	appAPI := &devopsv1alpha1.Application{
 		ObjectMeta: metav1.ObjectMeta{Name: "api", Namespace: projectNS, Generation: 1},
 		Spec: devopsv1alpha1.ApplicationSpec{
-			Source: &devopsv1alpha1.SourceSpec{ConnectionRef: "monorepo", ContextDir: "apps/api"},
+			Source: &devopsv1alpha1.SourceSpec{ConnRef: "monorepo", ContextDir: "apps/api"},
 		},
 	}
 	appWorker := &devopsv1alpha1.Application{
 		ObjectMeta: metav1.ObjectMeta{Name: "worker", Namespace: projectNS, Generation: 1},
 		Spec: devopsv1alpha1.ApplicationSpec{
-			Source: &devopsv1alpha1.SourceSpec{ConnectionRef: "monorepo", ContextDir: "apps/worker"},
+			Source: &devopsv1alpha1.SourceSpec{ConnRef: "monorepo", ContextDir: "apps/worker"},
 			Delivery: &devopsv1alpha1.DeliverySpec{
 				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Environment: "dev", ConnectionRef: "monorepo", Path: "deploy/worker"},
+					{Environment: "dev", ConnRef: "monorepo", Path: "deploy/worker"},
 				},
 			},
 		},
@@ -130,11 +131,11 @@ func TestRepoConnectionLifecycleAndReferenceProtection(t *testing.T) {
 
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithStatusSubresource(&devopsv1alpha1.RepoConnection{}, &devopsv1alpha1.Application{}).
+		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Application{}).
 		WithObjects(newProjectNamespace(projectNS, projectID), gitSecret, conn, appAPI, appWorker).
 		Build()
 
-	rcRec := &devopscontroller.RepoConnectionReconciler{
+	rcRec := &devopscontroller.RepoConnReconciler{
 		Client:          cl,
 		Scheme:          scheme,
 		ArgoCDNamespace: devopscontroller.DefaultArgoCDNamespace,
@@ -142,12 +143,12 @@ func TestRepoConnectionLifecycleAndReferenceProtection(t *testing.T) {
 	connKey := types.NamespacedName{Namespace: projectNS, Name: "monorepo"}
 	reconcileTwice(t, rcRec, connKey)
 
-	var updatedConn devopsv1alpha1.RepoConnection
+	var updatedConn devopsv1alpha1.RepoConn
 	require.NoError(t, cl.Get(t.Context(), connKey, &updatedConn))
 	require.True(t, meta.IsStatusConditionTrue(updatedConn.Status.Conditions, "Ready"))
 	require.True(t, updatedConn.Status.HasToken)
 	require.True(t, updatedConn.Status.HasWebhookSecret)
-	require.Equal(t, "monorepo", updatedConn.Status.PaCRepositoryName)
+	require.Equal(t, "monorepo", updatedConn.Status.PaCRepoName)
 	require.Equal(t, []string{"api", "worker"}, updatedConn.Status.ReferencedBy)
 
 	// Verify PaC Repository and Argo CD repo Secret were created idempotently.
@@ -160,7 +161,7 @@ func TestRepoConnectionLifecycleAndReferenceProtection(t *testing.T) {
 	var argoSec corev1.Secret
 	argoSecKey := types.NamespacedName{
 		Namespace: devopscontroller.DefaultArgoCDNamespace,
-		Name:      devopscontroller.ArgoRepositorySecretName(projectNS, "monorepo"),
+		Name:      devopscontroller.ArgoRepoSecretName(projectNS, "monorepo"),
 	}
 	require.NoError(t, cl.Get(t.Context(), argoSecKey, &argoSec))
 	require.Equal(t, "repository", argoSec.Labels[devopscontroller.ArgoCDSecretTypeLabel])
@@ -195,13 +196,13 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 	const projectNS = "pcp-r6xx2dbd5vzbwpgt"
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
 
-	deployConn := &devopsv1alpha1.RepoConnection{
+	deployConn := &devopsv1alpha1.RepoConn{
 		ObjectMeta: metav1.ObjectMeta{
 			Name:       "deploy-repo",
 			Namespace:  projectNS,
 			Generation: 1,
 		},
-		Spec: devopsv1alpha1.RepoConnectionSpec{
+		Spec: devopsv1alpha1.RepoConnSpec{
 			RepoURL:  "https://git.plateau.localhost/demo/deploy-manifests",
 			Provider: "forgejo",
 		},
@@ -211,7 +212,7 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 		Spec: devopsv1alpha1.ApplicationSpec{
 			Delivery: &devopsv1alpha1.DeliverySpec{
 				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Environment: "dev", ConnectionRef: "deploy-repo", Path: "apps/keep/dev"},
+					{Environment: "dev", ConnRef: "deploy-repo", Path: "apps/keep/dev"},
 				},
 			},
 		},
@@ -221,7 +222,7 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 		Spec: devopsv1alpha1.ApplicationSpec{
 			Delivery: &devopsv1alpha1.DeliverySpec{
 				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Environment: "prod", ConnectionRef: "deploy-repo", Path: "apps/cascade/prod"},
+					{Environment: "prod", ConnRef: "deploy-repo", Path: "apps/cascade/prod"},
 				},
 			},
 		},
@@ -229,11 +230,11 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithStatusSubresource(&devopsv1alpha1.RepoConnection{}, &devopsv1alpha1.Application{}).
+		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Application{}).
 		WithObjects(newProjectNamespace(projectNS, projectID), deployConn, appKeep, appCascade).
 		Build()
 
-	rcRec := &devopscontroller.RepoConnectionReconciler{
+	rcRec := &devopscontroller.RepoConnReconciler{
 		Client:          cl,
 		Scheme:          scheme,
 		ArgoCDNamespace: devopscontroller.DefaultArgoCDNamespace,

@@ -1,0 +1,371 @@
+syntax = "proto3";
+
+package plateau.devops.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/empty.proto";
+import "google/protobuf/field_mask.proto";
+import "google/protobuf/timestamp.proto";
+import "plateau/devops/v1/types.proto";
+import "servora/errors/v1/errors.proto";
+import "servora/redact/v3/redact.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1;devopsv1";
+
+// RepoConnService manages explicit project-scoped Git repository connections and credentials.
+service RepoConnService {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {
+    mode: AUDIT_MODE_ENABLED
+    category: AUDIT_CATEGORY_RESOURCE
+  };
+
+  // CreateRepoConn registers a Git repository connection under a project.
+  rpc CreateRepoConn(CreateRepoConnRequest) returns (RepoConn) {
+    option (google.api.http) = {
+      post: "/v1/devops/{parent=projects/*}/repoConns"
+      body: "repo_conn"
+    };
+    option (google.api.method_signature) = "parent,repo_conn,repo_conn_id";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // GetRepoConn returns one repository connection by canonical resource name.
+  rpc GetRepoConn(GetRepoConnRequest) returns (RepoConn) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/repoConns/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/repoConns/{repo_conn}"
+        variable: "project"
+      }
+    };
+  }
+
+  // ListRepoConns paginates repository connections belonging to a project.
+  rpc ListRepoConns(ListRepoConnsRequest) returns (ListRepoConnsResponse) {
+    option (google.api.http) = {get: "/v1/devops/{parent=projects/*}/repoConns"};
+    option (google.api.method_signature) = "parent";
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // UpdateRepoConn applies partial updates or credential rotations to an existing repository connection.
+  rpc UpdateRepoConn(UpdateRepoConnRequest) returns (RepoConn) {
+    option (google.api.http) = {
+      patch: "/v1/devops/{repo_conn.name=projects/*/repoConns/*}"
+      body: "repo_conn"
+    };
+    option (google.api.method_signature) = "repo_conn,update_mask";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "repo_conn.name"
+        pattern: "projects/{project}/repoConns/{repo_conn}"
+        variable: "project"
+      }
+    };
+  }
+
+  // DeleteRepoConn removes an unreferenced repository connection and its managed credential Secret.
+  rpc DeleteRepoConn(DeleteRepoConnRequest) returns (google.protobuf.Empty) {
+    option (google.api.http) = {delete: "/v1/devops/{name=projects/*/repoConns/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/repoConns/{repo_conn}"
+        variable: "project"
+      }
+    };
+  }
+
+  // DiscoverRepos lists Git repositories accessible to the supplied or stored access token.
+  rpc DiscoverRepos(DiscoverReposRequest) returns (DiscoverReposResponse) {
+    option (google.api.http) = {
+      post: "/v1/devops/{parent=projects/*}/repoConns:discover"
+      body: "*"
+    };
+    option (google.api.method_signature) = "parent";
+    option (servora.security.audit.v1.rule) = {mode: AUDIT_MODE_DISABLED};
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}"
+      }
+    };
+  }
+
+  // SetupRepoWebhook idempotently creates or updates the remote Git PaC webhook for an existing connection.
+  rpc SetupRepoWebhook(SetupRepoWebhookRequest) returns (RepoConn) {
+    option (google.api.http) = {
+      post: "/v1/devops/{name=projects/*/repoConns/*}:setupWebhook"
+      body: "*"
+    };
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_manage_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/repoConns/{repo_conn}"
+        variable: "project"
+      }
+    };
+  }
+}
+
+// RepoConnErrorReason classifies domain failures returned by RepoConnService.
+enum RepoConnErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  REPO_CONN_ERROR_REASON_UNSPECIFIED = 0;
+  REPO_CONN_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  REPO_CONN_ERROR_REASON_ALREADY_EXISTS = 2 [(servora.errors.v1.code) = 409];
+  REPO_CONN_ERROR_REASON_ETAG_MISMATCH = 3 [(servora.errors.v1.code) = 409];
+  REPO_CONN_ERROR_REASON_CONFLICT = 4 [(servora.errors.v1.code) = 409];
+  REPO_CONN_ERROR_REASON_IN_USE = 5 [(servora.errors.v1.code) = 409];
+  REPO_CONN_ERROR_REASON_INVALID_SPEC = 6 [(servora.errors.v1.code) = 400];
+  REPO_CONN_ERROR_REASON_CLUSTER_UNAVAILABLE = 7 [(servora.errors.v1.code) = 503];
+  REPO_CONN_ERROR_REASON_GIT_AUTH_FAILED = 8 [(servora.errors.v1.code) = 400];
+  REPO_CONN_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE = 9 [(servora.errors.v1.code) = 502];
+  REPO_CONN_ERROR_REASON_WEBHOOK_UNSUPPORTED = 10 [(servora.errors.v1.code) = 400];
+}
+
+// RepoCredentials carries write-only HTTPS Git authentication credentials.
+message RepoCredentials {
+  optional string username = 1 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 256
+  ];
+  optional string token = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 4096,
+    (servora.redact.v3.value).string = "[REDACTED]"
+  ];
+}
+
+// RepoConn represents a project-scoped Git repository binding shared by applications.
+message RepoConn {
+  option (google.api.resource) = {
+    type: "devops.plateau.dev/RepoConn"
+    pattern: "projects/{project}/repoConns/{repo_conn}"
+    singular: "repoConn"
+    plural: "repoConns"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string uid = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional string display_name = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 64
+  ];
+  // Normalized HTTPS repository URL; accepts built-in Forgejo "owner/repo" shorthand on input.
+  optional string repo_url = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string.max_len = 1024
+  ];
+  // Git provider type: forgejo, github, gitlab, gitea, or generic.
+  optional string provider = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 32
+  ];
+  // Optional self-hosted Git provider base URL for PaC API calls.
+  optional string provider_url = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 512
+  ];
+  // Optional HTTPS Git authentication credentials; write-only and never returned on reads.
+  RepoCredentials credentials = 7 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = INPUT_ONLY,
+    (servora.redact.v3.value).message = {apply: true}
+  ];
+  // Optional webhook shared secret for Pipelines-as-Code verification; write-only.
+  optional string webhook_secret = 8 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = INPUT_ONLY,
+    (buf.validate.field).string.max_len = 1024,
+    (servora.redact.v3.value).string = "[REDACTED]"
+  ];
+  bool has_token = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool has_webhook_secret = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string pac_repo_name = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string referenced_by = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string webhook_url = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 generation = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 observed_generation = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool reconciling = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated Condition conditions = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp create_time = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string etag = 19;
+}
+
+// CreateRepoConnRequest creates a repository connection under a project.
+message CreateRepoConnRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  RepoConn repo_conn = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true,
+    (servora.redact.v3.value).message = {apply: true}
+  ];
+  // Optional client-specified connection ID; if omitted, derived from repository path segments (e.g. "owner-repo").
+  string repo_conn_id = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 40
+  ];
+  // When true, generates a webhook secret if absent and idempotently registers the PaC webhook on the remote repository.
+  bool auto_setup_webhook = 4 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// GetRepoConnRequest retrieves one repository connection by canonical resource name.
+message GetRepoConnRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/RepoConn"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// ListRepoConnsRequest paginates repository connections under a project.
+message ListRepoConnsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  int32 page_size = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 3 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 4 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListRepoConnsResponse returns a page of repository connections.
+message ListRepoConnsResponse {
+  repeated RepoConn repo_conns = 1;
+  string next_page_token = 2;
+}
+
+// UpdateRepoConnRequest applies partial configuration or credential updates to a repository connection.
+message UpdateRepoConnRequest {
+  RepoConn repo_conn = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).required = true,
+    (servora.redact.v3.value).message = {apply: true}
+  ];
+  google.protobuf.FieldMask update_mask = 2 [(google.api.field_behavior) = OPTIONAL];
+  // When true, generates a webhook secret if absent and idempotently updates the PaC webhook on the remote repository.
+  bool auto_setup_webhook = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DeleteRepoConnRequest deletes an unreferenced repository connection.
+message DeleteRepoConnRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/RepoConn"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string etag = 2 [(google.api.field_behavior) = OPTIONAL];
+  bool allow_missing = 3 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// DiscoveredRepo summarizes one Git repository returned by provider repository discovery.
+message DiscoveredRepo {
+  string full_name = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string repo_url = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string default_branch = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool private = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string owner_name = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// DiscoverReposRequest lists accessible user and organization repositories for quick connection selection.
+message DiscoverReposRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "resourcemanager.plateau.dev/Project"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  optional string provider = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 32
+  ];
+  optional string provider_url = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 512
+  ];
+  optional string token = 4 [
+    (google.api.field_behavior) = OPTIONAL,
+    (google.api.field_behavior) = INPUT_ONLY,
+    (buf.validate.field).string.max_len = 4096,
+    (servora.redact.v3.value).string = "[REDACTED]"
+  ];
+  optional string repo_conn_id = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 40
+  ];
+  optional string query = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 128
+  ];
+}
+
+// DiscoverReposResponse returns accessible Git repositories matching the discovery query.
+message DiscoverReposResponse {
+  repeated DiscoveredRepo repos = 1;
+}
+
+// SetupRepoWebhookRequest idempotently creates or updates the remote Git PaC webhook for an existing connection.
+message SetupRepoWebhookRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/RepoConn"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}

@@ -25,8 +25,10 @@ func NewGRPCServer(
 	auditor audit.Auditor,
 	authorizer *openfga.Authorizer,
 	locSvc *service.LocationService,
-	repoConnSvc *service.RepoConnectionService,
+	repoConnSvc *service.RepoConnService,
 	appSvc *service.ApplicationService,
+	pipelineSvc *service.PipelineService,
+	pipelineRunSvc *service.PipelineRunService,
 	l *slog.Logger,
 ) (*kgrpc.Server, error) {
 	return svrgrpc.NewServer(
@@ -39,8 +41,10 @@ func NewGRPCServer(
 		),
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			devopsv1.RegisterLocationServiceServer(s, locSvc)
-			devopsv1.RegisterRepoConnectionServiceServer(s, repoConnSvc)
+			devopsv1.RegisterRepoConnServiceServer(s, repoConnSvc)
 			devopsv1.RegisterApplicationServiceServer(s, appSvc)
+			devopsv1.RegisterPipelineServiceServer(s, pipelineSvc)
+			devopsv1.RegisterPipelineRunServiceServer(s, pipelineRunSvc)
 		}),
 	)
 }

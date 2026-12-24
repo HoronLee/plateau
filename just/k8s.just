@@ -9,31 +9,38 @@ ENVOY_GATEWAY_VERSION := env("ENVOY_GATEWAY_VERSION", "v1.10.0")
 KNATIVE_OPERATOR_VERSION := env("KNATIVE_OPERATOR_VERSION", "knative-v1.24.2")
 TEKTON_OPERATOR_VERSION := env("TEKTON_OPERATOR_VERSION", "v0.78.6")
 TEKTON_PAC_VERSION := env("TEKTON_PAC_VERSION", "v0.55.0")
+TEKTON_GIT_CLONE_VERSION := env("TEKTON_GIT_CLONE_VERSION", "v1.7.1")
 ARGOCD_OPERATOR_VERSION := env("ARGOCD_OPERATOR_VERSION", "v0.18.0")
 FORGEJO_CHART_VERSION := env("FORGEJO_CHART_VERSION", "17.3.4")
 ZOT_CHART_VERSION := env("ZOT_CHART_VERSION", "0.2.2")
+TRUST_MANAGER_CHART_VERSION := env("TRUST_MANAGER_CHART_VERSION", "v0.26.0")
 CERT_MANAGER_URL := "https://github.com/cert-manager/cert-manager/releases/download/" + CERT_MANAGER_VERSION + "/cert-manager.yaml"
 ENVOY_GATEWAY_URL := "https://github.com/envoyproxy/gateway/releases/download/" + ENVOY_GATEWAY_VERSION + "/install.yaml"
 KNATIVE_OPERATOR_URL := "https://github.com/knative/operator/releases/download/" + KNATIVE_OPERATOR_VERSION + "/operator.yaml"
 TEKTON_OPERATOR_URL := "https://github.com/tektoncd/operator/releases/download/" + TEKTON_OPERATOR_VERSION + "/release.yaml"
 TEKTON_PAC_URL := "https://github.com/tektoncd/pipelines-as-code/releases/download/" + TEKTON_PAC_VERSION + "/release.k8s.yaml"
+TEKTON_GIT_CLONE_URL := "https://raw.githubusercontent.com/tektoncd-catalog/git-clone/" + TEKTON_GIT_CLONE_VERSION + "/task/git-clone/git-clone.yaml"
 ARGOCD_OPERATOR_KUSTOMIZE := "https://github.com/argoproj-labs/argocd-operator//config/default?ref=" + ARGOCD_OPERATOR_VERSION
 FORGEJO_CHART_OCI := "oci://code.forgejo.org/forgejo-helm/forgejo"
 ZOT_CHART_URL := "https://github.com/project-zot/helm-charts/releases/download/zot-" + ZOT_CHART_VERSION + "/zot-" + ZOT_CHART_VERSION + ".tgz"
+TRUST_MANAGER_CHART_OCI := "oci://quay.io/jetstack/charts/trust-manager"
 
 [unix]
 vendor:
     #!/usr/bin/env bash
     set -euo pipefail
-    mkdir -p "{{ VENDOR_DIR }}/forgejo" "{{ VENDOR_DIR }}/zot" "{{ VENDOR_DIR }}/tekton" "{{ VENDOR_DIR }}/argocd"
+    mkdir -p "{{ VENDOR_DIR }}/forgejo" "{{ VENDOR_DIR }}/zot" "{{ VENDOR_DIR }}/tekton/tasks" "{{ VENDOR_DIR }}/argocd"
     tmp_zot="$(mktemp "${TMPDIR:-/tmp}/zot-chart.XXXXXX.tgz")"
     trap 'rm -f "$tmp_zot"' EXIT
     curl -fsSL "{{ CERT_MANAGER_URL }}" -o "{{ join(VENDOR_DIR, "cert-manager.yaml") }}"
     curl -fsSL "{{ ENVOY_GATEWAY_URL }}" -o "{{ join(VENDOR_DIR, "envoy-gateway.yaml") }}"
+    helm template trust-manager "{{ TRUST_MANAGER_CHART_OCI }}" --version "{{ TRUST_MANAGER_CHART_VERSION }}" -n cert-manager --include-crds --set app.trust.namespace=plateau --set defaultPackage.enabled=false > "{{ join(VENDOR_DIR, "trust-manager.yaml") }}"
     curl -fsSL "{{ KNATIVE_OPERATOR_URL }}" | grep -v '^rules: \[\] # Rules are automatically filled in by the controller manager\.$' > "{{ join(VENDOR_DIR, "knative-operator.yaml") }}"
     curl -fsSL "{{ TEKTON_OPERATOR_URL }}" -o "{{ join(VENDOR_DIR, "tekton/operator.yaml") }}"
     curl -fsSL "{{ TEKTON_PAC_URL }}" -o "{{ join(VENDOR_DIR, "tekton/pac.yaml") }}"
+    curl -fsSL "{{ TEKTON_GIT_CLONE_URL }}" -o "{{ join(VENDOR_DIR, "tekton/tasks/git-clone.yaml") }}"
     printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - pac.yaml\n' > "{{ join(VENDOR_DIR, "tekton/kustomization.yaml") }}"
+    printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nnamespace: plateau\nresources:\n  - git-clone.yaml\n' > "{{ join(VENDOR_DIR, "tekton/tasks/kustomization.yaml") }}"
     kubectl kustomize "{{ ARGOCD_OPERATOR_KUSTOMIZE }}" \
         | awk '/^  conversion:$/{skip=1; next} skip && /^  group: argoproj\.io$/{skip=0} !skip' \
         | sed -E 's|quay\.io/argoprojlabs/argocd-operator@sha256:[0-9a-f]+|quay.io/argoprojlabs/argocd-operator:{{ ARGOCD_OPERATOR_VERSION }}|g' \
@@ -44,24 +51,28 @@ vendor:
     curl -fsSL "{{ ZOT_CHART_URL }}" -o "$tmp_zot"
     helm template zot "$tmp_zot" -n plateau -f "{{ join(K8S_DIR, "devops/zot-values.yaml") }}" > "{{ join(VENDOR_DIR, "zot/install.yaml") }}"
     printf 'apiVersion: kustomize.config.k8s.io/v1beta1\nkind: Kustomization\nresources:\n  - install.yaml\n' > "{{ join(VENDOR_DIR, "zot/kustomization.yaml") }}"
-    echo "Vendored cert-manager {{ CERT_MANAGER_VERSION }}, envoy-gateway {{ ENVOY_GATEWAY_VERSION }}, knative-operator {{ KNATIVE_OPERATOR_VERSION }}, tekton-operator {{ TEKTON_OPERATOR_VERSION }}, tekton-pac {{ TEKTON_PAC_VERSION }}, argocd-operator {{ ARGOCD_OPERATOR_VERSION }}, forgejo chart {{ FORGEJO_CHART_VERSION }}, and zot chart {{ ZOT_CHART_VERSION }}"
+    echo "Vendored cert-manager {{ CERT_MANAGER_VERSION }}, trust-manager {{ TRUST_MANAGER_CHART_VERSION }}, envoy-gateway {{ ENVOY_GATEWAY_VERSION }}, knative-operator {{ KNATIVE_OPERATOR_VERSION }}, tekton-operator {{ TEKTON_OPERATOR_VERSION }}, tekton-pac {{ TEKTON_PAC_VERSION }}, tekton-git-clone {{ TEKTON_GIT_CLONE_VERSION }}, argocd-operator {{ ARGOCD_OPERATOR_VERSION }}, forgejo chart {{ FORGEJO_CHART_VERSION }}, and zot chart {{ ZOT_CHART_VERSION }}"
 
 [script("powershell.exe", "-NoLogo", "-NoProfile", "-Command")]
 [windows]
 vendor:
     $ErrorActionPreference = "Stop"
-    New-Item -ItemType Directory -Force -Path "{{ join(VENDOR_DIR, "forgejo") }}", "{{ join(VENDOR_DIR, "zot") }}", "{{ join(VENDOR_DIR, "tekton") }}", "{{ join(VENDOR_DIR, "argocd") }}" | Out-Null
+    New-Item -ItemType Directory -Force -Path "{{ join(VENDOR_DIR, "forgejo") }}", "{{ join(VENDOR_DIR, "zot") }}", "{{ join(VENDOR_DIR, "tekton/tasks") }}", "{{ join(VENDOR_DIR, "argocd") }}" | Out-Null
     $tmpZot = Join-Path ([System.IO.Path]::GetTempPath()) "zot-chart.tgz"
     $kustom = "apiVersion: kustomize.config.k8s.io/v1beta1`nkind: Kustomization`nresources:`n  - install.yaml`n"
     $tektonKustom = "apiVersion: kustomize.config.k8s.io/v1beta1`nkind: Kustomization`nresources:`n  - pac.yaml`n"
+    $tektonTasksKustom = "apiVersion: kustomize.config.k8s.io/v1beta1`nkind: Kustomization`nnamespace: plateau`nresources:`n  - git-clone.yaml`n"
     $argocdKustom = "apiVersion: kustomize.config.k8s.io/v1beta1`nkind: Kustomization`nresources:`n  - operator.yaml`n"
     try {
         Invoke-WebRequest -UseBasicParsing -Uri "{{ CERT_MANAGER_URL }}" -OutFile "{{ join(VENDOR_DIR, "cert-manager.yaml") }}"
         Invoke-WebRequest -UseBasicParsing -Uri "{{ ENVOY_GATEWAY_URL }}" -OutFile "{{ join(VENDOR_DIR, "envoy-gateway.yaml") }}"
+        helm template trust-manager "{{ TRUST_MANAGER_CHART_OCI }}" --version "{{ TRUST_MANAGER_CHART_VERSION }}" -n cert-manager --include-crds --set app.trust.namespace=plateau --set defaultPackage.enabled=false | Set-Content -Encoding utf8 "{{ join(VENDOR_DIR, "trust-manager.yaml") }}"
         (Invoke-WebRequest -UseBasicParsing -Uri "{{ KNATIVE_OPERATOR_URL }}").Content -split "`n" | Where-Object { $_ -notmatch '^rules: \[\] # Rules are automatically filled in by the controller manager\.\r?$' } | Set-Content -NoNewline:$false -Encoding utf8 "{{ join(VENDOR_DIR, "knative-operator.yaml") }}"
         Invoke-WebRequest -UseBasicParsing -Uri "{{ TEKTON_OPERATOR_URL }}" -OutFile "{{ join(VENDOR_DIR, "tekton/operator.yaml") }}"
         Invoke-WebRequest -UseBasicParsing -Uri "{{ TEKTON_PAC_URL }}" -OutFile "{{ join(VENDOR_DIR, "tekton/pac.yaml") }}"
+        Invoke-WebRequest -UseBasicParsing -Uri "{{ TEKTON_GIT_CLONE_URL }}" -OutFile "{{ join(VENDOR_DIR, "tekton/tasks/git-clone.yaml") }}"
         Set-Content -NoNewline -Encoding utf8 "{{ join(VENDOR_DIR, "tekton/kustomization.yaml") }}" $tektonKustom
+        Set-Content -NoNewline -Encoding utf8 "{{ join(VENDOR_DIR, "tekton/tasks/kustomization.yaml") }}" $tektonTasksKustom
         $argoRaw = (kubectl kustomize "{{ ARGOCD_OPERATOR_KUSTOMIZE }}") -join "`n"
         $argoClean = ($argoRaw -replace '(?ms)^  conversion:\r?\n.*?(?=^  group: argoproj\.io\r?$)', '') -replace 'quay\.io/argoprojlabs/argocd-operator@sha256:[0-9a-f]+', 'quay.io/argoprojlabs/argocd-operator:{{ ARGOCD_OPERATOR_VERSION }}'
         Set-Content -Encoding utf8 "{{ join(VENDOR_DIR, "argocd/operator.yaml") }}" $argoClean
@@ -71,7 +82,7 @@ vendor:
         Invoke-WebRequest -UseBasicParsing -Uri "{{ ZOT_CHART_URL }}" -OutFile $tmpZot
         helm template zot $tmpZot -n plateau -f "{{ join(K8S_DIR, "devops/zot-values.yaml") }}" | Set-Content -Encoding utf8 "{{ join(VENDOR_DIR, "zot/install.yaml") }}"
         Set-Content -NoNewline -Encoding utf8 "{{ join(VENDOR_DIR, "zot/kustomization.yaml") }}" $kustom
-        Write-Output "Vendored cert-manager {{ CERT_MANAGER_VERSION }}, envoy-gateway {{ ENVOY_GATEWAY_VERSION }}, knative-operator {{ KNATIVE_OPERATOR_VERSION }}, tekton-operator {{ TEKTON_OPERATOR_VERSION }}, tekton-pac {{ TEKTON_PAC_VERSION }}, argocd-operator {{ ARGOCD_OPERATOR_VERSION }}, forgejo chart {{ FORGEJO_CHART_VERSION }}, and zot chart {{ ZOT_CHART_VERSION }}"
+        Write-Output "Vendored cert-manager {{ CERT_MANAGER_VERSION }}, trust-manager {{ TRUST_MANAGER_CHART_VERSION }}, envoy-gateway {{ ENVOY_GATEWAY_VERSION }}, knative-operator {{ KNATIVE_OPERATOR_VERSION }}, tekton-operator {{ TEKTON_OPERATOR_VERSION }}, tekton-pac {{ TEKTON_PAC_VERSION }}, tekton-git-clone {{ TEKTON_GIT_CLONE_VERSION }}, argocd-operator {{ ARGOCD_OPERATOR_VERSION }}, forgejo chart {{ FORGEJO_CHART_VERSION }}, and zot chart {{ ZOT_CHART_VERSION }}"
     } finally {
         Remove-Item -Force -ErrorAction SilentlyContinue $tmpZot
     }
@@ -82,6 +93,9 @@ bootstrap overlay="local":
     set -euo pipefail
     kubectl apply --server-side -f "{{ join(VENDOR_DIR, "cert-manager.yaml") }}"
     kubectl wait --timeout=2m -n cert-manager deployment/cert-manager deployment/cert-manager-cainjector deployment/cert-manager-webhook --for=condition=Available
+    kubectl apply --server-side -f "{{ join(K8S_DIR, "apps/namespace.yaml") }}"
+    kubectl apply --server-side -f "{{ join(VENDOR_DIR, "trust-manager.yaml") }}"
+    kubectl wait --timeout=2m -n cert-manager deployment/trust-manager --for=condition=Available
     kubectl apply --server-side -f "{{ join(VENDOR_DIR, "envoy-gateway.yaml") }}"
     kubectl wait --timeout=2m -n envoy-gateway-system deployment/envoy-gateway --for=condition=Available
     kubectl apply --server-side -f "{{ join(VENDOR_DIR, "knative-operator.yaml") }}"
@@ -92,16 +106,13 @@ bootstrap overlay="local":
     kubectl wait --timeout=2m crd/tektonconfigs.operator.tekton.dev --for=condition=Established
     kubectl wait --timeout=2m -n tekton-operator deployment/tekton-operator deployment/tekton-operator-webhook --for=condition=Available
     if [ "{{ overlay }}" = "local" ]; then
-        kubectl apply --server-side -f "{{ join(K8S_DIR, "apps/namespace.yaml") }}"
         for ns in knative-serving tekton-pipelines pipelines-as-code argocd; do
             kubectl create namespace "$ns" --dry-run=client -o yaml | kubectl apply --server-side -f -
         done
+        kubectl label namespace plateau knative-serving pipelines-as-code argocd plateau.dev/managed-by=plateau --overwrite
         kubectl apply --server-side -f "{{ join(K8S_DIR, "overlays/local/tls.yaml") }}"
         kubectl wait --timeout=2m -n plateau certificate/plateau-local-root-ca --for=condition=Ready
-        ca_crt="$(kubectl -n plateau get secret plateau-local-root-ca -o jsonpath='{.data.ca\.crt}' | base64 -d)"
-        for ns in plateau knative-serving pipelines-as-code argocd; do
-            kubectl -n "$ns" create configmap plateau-local-root-ca --from-literal=ca.crt="$ca_crt" --dry-run=client -o yaml | kubectl apply --server-side -f -
-        done
+        kubectl wait --timeout=2m bundle/plateau-local-root-ca --for=condition=Synced
         kubectl -n tekton-pipelines create secret generic tekton-results-postgres \
             --from-literal=POSTGRES_USER=postgres \
             --from-literal=POSTGRES_PASSWORD=postgres \
@@ -131,6 +142,9 @@ bootstrap overlay="local":
     $ErrorActionPreference = "Stop"
     kubectl apply --server-side -f "{{ join(VENDOR_DIR, "cert-manager.yaml") }}"
     kubectl wait --timeout=2m -n cert-manager deployment/cert-manager deployment/cert-manager-cainjector deployment/cert-manager-webhook --for=condition=Available
+    kubectl apply --server-side -f "{{ join(K8S_DIR, "apps/namespace.yaml") }}"
+    kubectl apply --server-side -f "{{ join(VENDOR_DIR, "trust-manager.yaml") }}"
+    kubectl wait --timeout=2m -n cert-manager deployment/trust-manager --for=condition=Available
     kubectl apply --server-side -f "{{ join(VENDOR_DIR, "envoy-gateway.yaml") }}"
     kubectl wait --timeout=2m -n envoy-gateway-system deployment/envoy-gateway --for=condition=Available
     kubectl apply --server-side -f "{{ join(VENDOR_DIR, "knative-operator.yaml") }}"
@@ -141,17 +155,13 @@ bootstrap overlay="local":
     kubectl wait --timeout=2m crd/tektonconfigs.operator.tekton.dev --for=condition=Established
     kubectl wait --timeout=2m -n tekton-operator deployment/tekton-operator deployment/tekton-operator-webhook --for=condition=Available
     if ("{{ overlay }}" -eq "local") {
-        kubectl apply -f "{{ join(K8S_DIR, "apps/namespace.yaml") }}"
         foreach ($ns in @("knative-serving", "tekton-pipelines", "pipelines-as-code", "argocd")) {
             kubectl create namespace $ns --dry-run=client -o yaml | kubectl apply --server-side -f -
         }
+        kubectl label namespace plateau knative-serving pipelines-as-code argocd plateau.dev/managed-by=plateau --overwrite
         kubectl apply -f "{{ join(K8S_DIR, "overlays/local/tls.yaml") }}"
         kubectl wait --timeout=2m -n plateau certificate/plateau-local-root-ca --for=condition=Ready
-        $b64 = kubectl -n plateau get secret plateau-local-root-ca -o jsonpath='{.data.ca\.crt}'
-        $ca = [System.Text.Encoding]::UTF8.GetString([System.Convert]::FromBase64String($b64))
-        foreach ($ns in @("plateau", "knative-serving", "pipelines-as-code", "argocd")) {
-            kubectl -n $ns create configmap plateau-local-root-ca --from-literal="ca.crt=$ca" --dry-run=client -o yaml | kubectl apply --server-side -f -
-        }
+        kubectl wait --timeout=2m bundle/plateau-local-root-ca --for=condition=Synced
         kubectl -n tekton-pipelines create secret generic tekton-results-postgres --from-literal=POSTGRES_USER=postgres --from-literal=POSTGRES_PASSWORD=postgres --dry-run=client -o yaml | kubectl apply --server-side -f -
         kubectl -n tekton-pipelines create secret generic tekton-results-s3 --from-literal=S3_BUCKET_NAME=tekton-results --from-literal=S3_ENDPOINT=http://rustfs.plateau.svc.cluster.local:9000 --from-literal=S3_HOSTNAME_IMMUTABLE=true --from-literal=S3_REGION=us-east-1 --from-literal=S3_ACCESS_KEY_ID=rustfsplateau --from-literal=S3_SECRET_ACCESS_KEY=rustfsplateau --dry-run=client -o yaml | kubectl apply --server-side -f -
     }

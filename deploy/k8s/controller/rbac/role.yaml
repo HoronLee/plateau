@@ -41,7 +41,7 @@ rules:
   - devops.plateau.dev
   resources:
   - applications
-  - repoconnections
+  - repoconns
   verbs:
   - create
   - delete
@@ -54,14 +54,14 @@ rules:
   - devops.plateau.dev
   resources:
   - applications/finalizers
-  - repoconnections/finalizers
+  - repoconns/finalizers
   verbs:
   - update
 - apiGroups:
   - devops.plateau.dev
   resources:
   - applications/status
-  - repoconnections/status
+  - repoconns/status
   verbs:
   - get
   - patch

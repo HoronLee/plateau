@@ -15,6 +15,18 @@ resources:
 # 本地开发模式下放开 Go 服务与控制器的根文件系统写权限，配合 Tilt live_update 原地同步二进制与配置；
 # 同时为 Forgejo 及初始化 Job 注入集群自签本地根 CA，信任 https://id.plateau.localhost OIDC 发现端点。
 patches:
+  # 起步模板不固定证书文件名。仅本地使用 trust-manager 下发的开发根证书。
+  - target:
+      group: tekton.dev
+      kind: Task
+      name: git-clone
+    patch: |-
+      - op: test
+        path: /spec/params/7/name
+        value: crtFileName
+      - op: replace
+        path: /spec/params/7/default
+        value: ca.crt
   - target:
       group: apps
       version: v1
@@ -24,6 +36,32 @@ patches:
       - op: replace
         path: /spec/template/spec/containers/0/securityContext/readOnlyRootFilesystem
         value: false
+  - target:
+      group: apps
+      version: v1
+      kind: Deployment
+      name: devops-service
+    patch: |-
+      apiVersion: apps/v1
+      kind: Deployment
+      metadata:
+        name: devops-service
+      spec:
+        template:
+          spec:
+            containers:
+              - name: devops-service
+                env:
+                  - name: SSL_CERT_DIR
+                    value: /etc/ssl/certs:/etc/plateau-ca
+                volumeMounts:
+                  - name: local-root-ca
+                    mountPath: /etc/plateau-ca
+                    readOnly: true
+            volumes:
+              - name: local-root-ca
+                configMap:
+                  name: plateau-local-root-ca
   - target:
       group: apps
       version: v1

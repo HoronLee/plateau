@@ -26,8 +26,12 @@ var ProviderSet = wire.NewSet(
 	NewLocationHandler,
 	NewControlClient,
 	NewData,
-	NewRepoConnectionRepo,
+	NewGitProvider,
+	NewTektonResultsClient,
+	NewRepoConnRepo,
 	NewApplicationRepo,
+	NewPipelineRepo,
+	NewPipelineRunRepo,
 	fgapkg.New,
 	infranats.NewOptional,
 )

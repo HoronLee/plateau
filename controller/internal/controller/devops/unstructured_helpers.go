@@ -27,8 +27,8 @@ import (
 )
 
 const (
-	// RepoConnectionFinalizer guards in-use repository connections and cross-namespace derived resources.
-	RepoConnectionFinalizer = "devops.plateau.dev/repo-connection"
+	// RepoConnFinalizer guards in-use repository connections and cross-namespace derived resources.
+	RepoConnFinalizer = "devops.plateau.dev/repo-conn"
 	// ApplicationFinalizer guards cross-namespace Argo CD application cleanup.
 	ApplicationFinalizer = "devops.plateau.dev/application"
 
@@ -44,8 +44,8 @@ const (
 	LabelManagedBy = "plateau.dev/managed-by"
 	// LabelProjectNamespace records the owning tenant pcp-* namespace on cross-namespace Argo CD resources.
 	LabelProjectNamespace = "plateau.dev/project-namespace"
-	// LabelConnectionName records the owning RepoConnection name on derived secrets/repositories.
-	LabelConnectionName = "plateau.dev/connection-name"
+	// LabelConnName records the owning RepoConn name on derived secrets/repositories.
+	LabelConnName = "plateau.dev/conn-name"
 	// LabelApplicationName records the owning Plateau Application name on derived Argo Applications.
 	LabelApplicationName = "plateau.dev/application"
 	// LabelEnvironment records the delivery target environment on derived Argo Applications.
@@ -73,12 +73,12 @@ const (
 )
 
 var (
-	pacRepositoryGVK = schema.GroupVersionKind{
+	pacRepoGVK = schema.GroupVersionKind{
 		Group:   "pipelinesascode.tekton.dev",
 		Version: "v1alpha1",
 		Kind:    "Repository",
 	}
-	pacRepositoryListGVK = schema.GroupVersionKind{
+	pacRepoListGVK = schema.GroupVersionKind{
 		Group:   "pipelinesascode.tekton.dev",
 		Version: "v1alpha1",
 		Kind:    "RepositoryList",
@@ -100,9 +100,9 @@ var (
 	}
 )
 
-// ArgoRepositorySecretName deterministically names the argocd namespace Secret derived for one connection.
-func ArgoRepositorySecretName(projectNamespace, connectionName string) string {
-	return truncateDNS1123Name("plateau-repo-"+projectNamespace+"-"+connectionName, 63)
+// ArgoRepoSecretName deterministically names the argocd namespace Secret derived for one connection.
+func ArgoRepoSecretName(projectNamespace, connName string) string {
+	return truncateDNS1123Name("plateau-repo-"+projectNamespace+"-"+connName, 63)
 }
 
 // ArgoApplicationName deterministically names the argocd namespace Application for one delivery target.
@@ -122,14 +122,14 @@ func truncateDNS1123Name(raw string, maxLen int) string {
 	return prefix + "-" + suffix
 }
 
-func newPaCRepositoryObject(conn *devopsv1alpha1.RepoConnection, username string, hasToken, hasWebhook bool) *unstructured.Unstructured {
+func newPaCRepoObject(conn *devopsv1alpha1.RepoConn, username string, hasToken, hasWebhook bool) *unstructured.Unstructured {
 	obj := &unstructured.Unstructured{}
-	obj.SetGroupVersionKind(pacRepositoryGVK)
+	obj.SetGroupVersionKind(pacRepoGVK)
 	obj.SetName(conn.Name)
 	obj.SetNamespace(conn.Namespace)
 	obj.SetLabels(map[string]string{
-		LabelManagedBy:      "plateau",
-		LabelConnectionName: conn.Name,
+		LabelManagedBy: "plateau",
+		LabelConnName:  conn.Name,
 	})
 
 	spec := map[string]any{

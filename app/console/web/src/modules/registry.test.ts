@@ -14,6 +14,8 @@ import {
 import {
   CONSOLE_MODULE_REGISTRY,
   PROJECT_QUICK_ACCESS,
+  getApplicationSections,
+  getApplicationTarget,
   getEntryTarget,
   getModuleSections,
   getNavigationCommands,
@@ -34,7 +36,7 @@ test("global navigation and quick access share module targets, categories, and i
   )
   assert.deepEqual(PROJECT_QUICK_ACCESS, project.slice(1))
   assert.deepEqual(PROJECT_QUICK_ACCESS.map(getEntryTarget), [
-    "/projects/$projectId/devops",
+    "/projects/$projectId/devops/applications",
     "/projects/$projectId/cloudrun",
     "/projects/$projectId/iam",
   ])
@@ -50,27 +52,43 @@ test("overview has no sidebar and only matches the project index", () => {
   assert.equal(matchConsoleNavigation("project", "/orgs/$orgId/settings"), undefined)
 })
 
-test("DevOps routes match most specific page and expose grouped CI/CD sections", () => {
+test("DevOps project navigation keeps creation and repository settings outside application scope", () => {
   const base = "/projects/$projectId/devops"
-  const repoPath = `${base}/repositories`
-  const appDetail = `${base}/applications/$applicationId`
+  const list = matchConsoleNavigation("project", `${base}/applications/`)
+  assert.ok(list && "items" in list.entry)
+  assert.equal(list.page, list.entry.items[0])
+  assert.equal(matchConsoleNavigation("project", `${base}/applications/new`)?.page, list.page)
+  const settings = matchConsoleNavigation("project", `${base}/settings/repositories`)
+  const bottom = getModuleSections(list.entry).find((section) => section.bottom)
+  assert.equal(bottom?.items[0], settings?.page)
+  assert.equal(settings?.page.label, "设置")
+  assert.equal(matchConsoleNavigation("project", `${base}/runs`)?.page.label, "执行记录")
+  assert.ok(list.entry.items.every((item) => "to" in item && !item.to.includes("$applicationId")))
+})
 
-  const homeMatch = matchConsoleNavigation("project", base)
-  assert.ok(homeMatch && "items" in homeMatch.entry)
-  assert.equal(homeMatch.entry.label, "DevOps")
-  assert.equal(homeMatch.page.label, "应用工作台")
-  assert.equal(homeMatch.page.to, base)
-
-  const sections = getModuleSections(homeMatch.entry)
-  assert.deepEqual(sections.map((s) => s.label), [undefined, "持续集成 CI", "持续部署 CD"])
-
-  const detailMatch = matchConsoleNavigation("project", appDetail)
-  assert.equal(detailMatch?.page.label, "应用工作台")
-
-  const repoMatch = matchConsoleNavigation("project", repoPath)
-  assert.equal(repoMatch?.entry.label, "DevOps")
-  assert.equal(repoMatch?.page.label, "仓库连接")
-  assert.equal(repoMatch?.page.to, repoPath)
+test("switching applications keeps a supported page and falls back to overview otherwise", () => {
+  const base = "/projects/$projectId/devops/applications/$applicationId"
+  const source = { connRef: "repo" }
+  const delivery = { targets: [{ environment: "prod", connRef: "gitops", path: "api" }] }
+  const full = { source, delivery }
+  const sections = getApplicationSections(full)
+  assert.deepEqual(sections.flatMap((s) => s.label ? [s.label] : []), ["持续集成", "持续部署"])
+  for (const section of sections) {
+    for (const page of section.items) {
+      const match = matchConsoleNavigation("project", `${page.to}/`)
+      assert.equal(match?.entry.label, "DevOps")
+      assert.equal(match?.page, page)
+      assert.equal(getApplicationTarget(page, full), page.to)
+      for (const next of [{ source }, { delivery }]) {
+        const available = getApplicationSections(next).some((s) => s.items.includes(page))
+        assert.equal(getApplicationTarget(page, next), available ? page.to : `${base}/overview`)
+      }
+    }
+  }
+  assert.ok(!getApplicationSections({ delivery }).some((s) => s.id === "ci"))
+  assert.ok(!getApplicationSections({ source }).some((s) => s.id === "cd"))
+  assert.equal(matchConsoleNavigation("project", `${base}/pipelines`)?.page.label, "流水线")
+  assert.equal(matchConsoleNavigation("project", `${base}/deployments`)?.page.label, "部署")
 })
 
 test("Cloud Run service routes select one page, with no destinations for upcoming workloads", () => {
@@ -109,8 +127,9 @@ test("search includes each enabled target once, with module names and icons on d
   const commands = [...getNavigationCommands("project"), ...getNavigationCommands("organization")]
   assert.deepEqual(commands.map((item) => item.to), [
     "/projects/$projectId",
-    "/projects/$projectId/devops",
-    "/projects/$projectId/devops/repositories",
+    "/projects/$projectId/devops/applications",
+    "/projects/$projectId/devops/runs",
+    "/projects/$projectId/devops/settings/repositories",
     "/projects/$projectId/cloudrun",
     "/projects/$projectId/iam",
     "/projects/$projectId/service-accounts",

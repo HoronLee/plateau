@@ -51,35 +51,77 @@ var _authzRules = map[string]*v1.AuthzRule{
 		ResourceType: "project",
 		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}", Variable: "project"}},
 	},
-	"/plateau.devops.v1.RepoConnectionService/CreateRepoConnection": {
-		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "can_manage_devops",
-		ResourceType: "project",
-		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}", Variable: "project"}},
-	},
-	"/plateau.devops.v1.RepoConnectionService/DeleteRepoConnection": {
-		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
-		Action:       "can_manage_devops",
-		ResourceType: "project",
-		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/repoConnections/{repo_connection}", Variable: "project"}},
-	},
-	"/plateau.devops.v1.RepoConnectionService/GetRepoConnection": {
+	"/plateau.devops.v1.PipelineRunService/GetPipelineRun": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "can_view_devops",
 		ResourceType: "project",
-		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/repoConnections/{repo_connection}", Variable: "project"}},
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/pipelineRuns/{pipeline_run}", Variable: "project"}},
 	},
-	"/plateau.devops.v1.RepoConnectionService/ListRepoConnections": {
+	"/plateau.devops.v1.PipelineRunService/ListPipelineRuns": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "can_view_devops",
 		ResourceType: "project",
 		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}", Variable: "project"}},
 	},
-	"/plateau.devops.v1.RepoConnectionService/UpdateRepoConnection": {
+	"/plateau.devops.v1.PipelineService/GetPipeline": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/repoConns/{repo_conn}/pipelines/{pipeline}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.PipelineService/GetStarterPipeline": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "application", Pattern: "projects/{project}/applications/{application}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.PipelineService/ListPipelines": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}/repoConns/{repo_conn}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.RepoConnService/CreateRepoConn": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "can_manage_devops",
 		ResourceType: "project",
-		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "repo_connection.name", Pattern: "projects/{project}/repoConnections/{repo_connection}", Variable: "project"}},
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.RepoConnService/DeleteRepoConn": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_manage_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/repoConns/{repo_conn}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.RepoConnService/DiscoverRepos": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_manage_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.RepoConnService/GetRepoConn": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/repoConns/{repo_conn}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.RepoConnService/ListRepoConns": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.RepoConnService/SetupRepoWebhook": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_manage_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/repoConns/{repo_conn}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.RepoConnService/UpdateRepoConn": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_manage_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "repo_conn.name", Pattern: "projects/{project}/repoConns/{repo_conn}", Variable: "project"}},
 	},
 }
 

@@ -25,11 +25,11 @@ import (
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=applications/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=applications/finalizers,verbs=update
 
-// SourceSpec binds an Application to a same-namespace RepoConnection and optional working directory.
+// SourceSpec binds an Application to a same-namespace RepoConn and optional working directory.
 type SourceSpec struct {
-	// connectionRef names a RepoConnection in the same namespace.
+	// connRef names a RepoConn in the same namespace.
 	// +kubebuilder:validation:MinLength=1
-	ConnectionRef string `json:"connectionRef"`
+	ConnRef string `json:"connRef"`
 
 	// contextDir is the optional relative directory inside the repository for monorepo isolation.
 	// +optional
@@ -38,9 +38,9 @@ type SourceSpec struct {
 
 // ArtifactSpec binds an Application to its OCI image repository path.
 type ArtifactSpec struct {
-	// repository is the OCI image repository path (for example, registry.plateau.localhost/<project_id>/sample-app).
+	// repo is the OCI image repository path (for example, registry.plateau.localhost/<project_id>/sample-app).
 	// +kubebuilder:validation:MinLength=1
-	Repository string `json:"repository"`
+	Repo string `json:"repo"`
 }
 
 // DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
@@ -53,9 +53,9 @@ type DeliveryTarget struct {
 	// +optional
 	Location string `json:"location,omitempty"`
 
-	// connectionRef names the same-namespace RepoConnection holding deployment manifests.
+	// connRef names the same-namespace RepoConn holding deployment manifests.
 	// +kubebuilder:validation:MinLength=1
-	ConnectionRef string `json:"connectionRef"`
+	ConnRef string `json:"connRef"`
 
 	// targetRevision is the optional branch, tag, or commit in the deployment repository.
 	// +optional

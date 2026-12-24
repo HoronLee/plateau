@@ -137,8 +137,8 @@ func applicationError(ctx context.Context, err error) error {
 			return devopsv1.ErrorApplicationErrorReasonNotFound("application not found")
 		case errors.Is(err, biz.ErrLocationNotFound):
 			return devopsv1.ErrorApplicationErrorReasonLocationNotFound("%s", err.Error())
-		case errors.Is(err, biz.ErrConnectionNotFound):
-			return devopsv1.ErrorApplicationErrorReasonConnectionNotFound("%s", err.Error())
+		case errors.Is(err, biz.ErrConnNotFound):
+			return devopsv1.ErrorApplicationErrorReasonConnNotFound("%s", err.Error())
 		case errors.Is(err, biz.ErrAlreadyExists):
 			return devopsv1.ErrorApplicationErrorReasonAlreadyExists("application already exists")
 		case errors.Is(err, biz.ErrEtagMismatch):

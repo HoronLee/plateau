@@ -76,3 +76,22 @@ spec:
     name: plateau-local-ca-issuer
     kind: Issuer
     group: cert-manager.io
+---
+# 由 trust-manager 将本地根 CA 公钥分发到所有 Plateau 托管命名空间（含按需创建的 pcp-* 项目命名空间）。
+apiVersion: trust.cert-manager.io/v1alpha1
+kind: Bundle
+metadata:
+  name: plateau-local-root-ca
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  sources:
+    - secret:
+        name: plateau-local-root-ca
+        key: ca.crt
+  target:
+    configMap:
+      key: ca.crt
+    namespaceSelector:
+      matchLabels:
+        plateau.dev/managed-by: plateau

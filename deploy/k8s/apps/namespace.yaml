@@ -4,3 +4,4 @@ metadata:
   name: plateau
   labels:
     app.kubernetes.io/part-of: plateau
+    plateau.dev/managed-by: plateau

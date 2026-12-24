@@ -227,13 +227,13 @@ func (r *ApplicationReconciler) reconcileSource(ctx context.Context, app *devops
 		return cond, nil
 	}
 
-	var conn devopsv1alpha1.RepoConnection
-	key := types.NamespacedName{Namespace: app.Namespace, Name: app.Spec.Source.ConnectionRef}
+	var conn devopsv1alpha1.RepoConn
+	key := types.NamespacedName{Namespace: app.Namespace, Name: app.Spec.Source.ConnRef}
 	if err := r.Get(ctx, key, &conn); err != nil {
 		if apierrors.IsNotFound(err) {
 			cond.Status = metav1.ConditionFalse
-			cond.Reason = "ConnectionNotFound"
-			cond.Message = fmt.Sprintf("Source RepoConnection %q not found", key.Name)
+			cond.Reason = "ConnNotFound"
+			cond.Message = fmt.Sprintf("Source RepoConn %q not found", key.Name)
 			return cond, nil
 		}
 		cond.Status = metav1.ConditionFalse
@@ -243,14 +243,14 @@ func (r *ApplicationReconciler) reconcileSource(ctx context.Context, app *devops
 	}
 	if !meta.IsStatusConditionTrue(conn.Status.Conditions, "Ready") {
 		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ConnectionNotReady"
-		cond.Message = fmt.Sprintf("Source RepoConnection %q is not ready", key.Name)
+		cond.Reason = "ConnNotReady"
+		cond.Message = fmt.Sprintf("Source RepoConn %q is not ready", key.Name)
 		return cond, nil
 	}
 
 	cond.Status = metav1.ConditionTrue
-	cond.Reason = "ConnectionReady"
-	cond.Message = fmt.Sprintf("Source RepoConnection %q is ready", key.Name)
+	cond.Reason = "ConnReady"
+	cond.Message = fmt.Sprintf("Source RepoConn %q is ready", key.Name)
 	return cond, nil
 }
 
@@ -283,16 +283,16 @@ func (r *ApplicationReconciler) reconcileDelivery(
 
 	repoURLs := make(map[string]string, len(app.Spec.Delivery.Targets))
 	for _, target := range app.Spec.Delivery.Targets {
-		if _, loaded := repoURLs[target.ConnectionRef]; loaded {
+		if _, loaded := repoURLs[target.ConnRef]; loaded {
 			continue
 		}
-		var conn devopsv1alpha1.RepoConnection
-		key := types.NamespacedName{Namespace: app.Namespace, Name: target.ConnectionRef}
+		var conn devopsv1alpha1.RepoConn
+		key := types.NamespacedName{Namespace: app.Namespace, Name: target.ConnRef}
 		if err := r.Get(ctx, key, &conn); err != nil {
 			if apierrors.IsNotFound(err) {
 				cond.Status = metav1.ConditionFalse
-				cond.Reason = "ConnectionNotFound"
-				cond.Message = fmt.Sprintf("Delivery RepoConnection %q not found", key.Name)
+				cond.Reason = "ConnNotFound"
+				cond.Message = fmt.Sprintf("Delivery RepoConn %q not found", key.Name)
 				return cond, nil, nil
 			}
 			cond.Status = metav1.ConditionFalse
@@ -302,11 +302,11 @@ func (r *ApplicationReconciler) reconcileDelivery(
 		}
 		if !meta.IsStatusConditionTrue(conn.Status.Conditions, "Ready") {
 			cond.Status = metav1.ConditionFalse
-			cond.Reason = "ConnectionNotReady"
-			cond.Message = fmt.Sprintf("Delivery RepoConnection %q is not ready", key.Name)
+			cond.Reason = "ConnNotReady"
+			cond.Message = fmt.Sprintf("Delivery RepoConn %q is not ready", key.Name)
 			return cond, nil, nil
 		}
-		repoURLs[target.ConnectionRef] = conn.Spec.RepoURL
+		repoURLs[target.ConnRef] = conn.Spec.RepoURL
 	}
 
 	sourceRepos, err := r.collectProjectDeliverySourceRepos(ctx, app.Namespace, "")
@@ -326,7 +326,7 @@ func (r *ApplicationReconciler) reconcileDelivery(
 	keepNames := make(map[string]struct{}, len(app.Spec.Delivery.Targets))
 	statuses := make([]devopsv1alpha1.DeliveryTargetStatus, 0, len(app.Spec.Delivery.Targets))
 	for _, target := range app.Spec.Delivery.Targets {
-		repoURL := repoURLs[target.ConnectionRef]
+		repoURL := repoURLs[target.ConnRef]
 		desired := newArgoApplicationObject(r.argoNamespace(), app.Namespace, app.Name, target, repoURL)
 		if err := r.upsertArgoApplication(ctx, desired); err != nil {
 			cond.Status = metav1.ConditionFalse
@@ -362,7 +362,7 @@ func (r *ApplicationReconciler) collectProjectDeliverySourceRepos(
 	if err := r.List(ctx, &apps, client.InNamespace(projectNS)); err != nil {
 		return nil, err
 	}
-	var conns devopsv1alpha1.RepoConnectionList
+	var conns devopsv1alpha1.RepoConnList
 	if err := r.List(ctx, &conns, client.InNamespace(projectNS)); err != nil {
 		return nil, err
 	}
@@ -378,7 +378,7 @@ func (r *ApplicationReconciler) collectProjectDeliverySourceRepos(
 			continue
 		}
 		for _, target := range item.Spec.Delivery.Targets {
-			rawURL := strings.TrimRight(connURLs[target.ConnectionRef], "/")
+			rawURL := strings.TrimRight(connURLs[target.ConnRef], "/")
 			if rawURL == "" {
 				continue
 			}
@@ -511,13 +511,13 @@ func (r *ApplicationReconciler) registryHost() string {
 	return "registry.plateau.localhost"
 }
 
-// SetupWithManager registers ApplicationReconciler with Watches on RepoConnection and plateau-registry Secret.
+// SetupWithManager registers ApplicationReconciler with Watches on RepoConn and plateau-registry Secret.
 func (r *ApplicationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&devopsv1alpha1.Application{}).
 		Watches(
-			&devopsv1alpha1.RepoConnection{},
-			handler.EnqueueRequestsFromMapFunc(r.mapConnectionToApplications),
+			&devopsv1alpha1.RepoConn{},
+			handler.EnqueueRequestsFromMapFunc(r.mapConnToApplications),
 		).
 		Watches(
 			&corev1.Secret{},
@@ -527,7 +527,7 @@ func (r *ApplicationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 		Complete(r)
 }
 
-func (r *ApplicationReconciler) mapConnectionToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
+func (r *ApplicationReconciler) mapConnToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
 	var apps devopsv1alpha1.ApplicationList
 	if err := r.List(ctx, &apps, client.InNamespace(obj.GetNamespace())); err != nil {
 		return nil
@@ -535,10 +535,10 @@ func (r *ApplicationReconciler) mapConnectionToApplications(ctx context.Context,
 	var reqs []reconcile.Request
 	for i := range apps.Items {
 		app := &apps.Items[i]
-		matched := app.Spec.Source != nil && app.Spec.Source.ConnectionRef == obj.GetName()
+		matched := app.Spec.Source != nil && app.Spec.Source.ConnRef == obj.GetName()
 		if !matched && app.Spec.Delivery != nil {
 			for _, t := range app.Spec.Delivery.Targets {
-				if t.ConnectionRef == obj.GetName() {
+				if t.ConnRef == obj.GetName() {
 					matched = true
 					break
 				}

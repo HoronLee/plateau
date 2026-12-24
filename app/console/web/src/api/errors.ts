@@ -7,9 +7,17 @@ import {
   type ApplicationErrorReason,
 } from "@plateau/api/plateau/devops/v1/application.errors"
 import {
-  isRepoConnectionErrorReason,
-  type RepoConnectionErrorReason,
-} from "@plateau/api/plateau/devops/v1/repo_connection.errors"
+  isPipelineErrorReason,
+  type PipelineErrorReason,
+} from "@plateau/api/plateau/devops/v1/pipeline.errors"
+import {
+  isPipelineRunErrorReason,
+  type PipelineRunErrorReason,
+} from "@plateau/api/plateau/devops/v1/pipeline_run.errors"
+import {
+  isRepoConnErrorReason,
+  type RepoConnErrorReason,
+} from "@plateau/api/plateau/devops/v1/repo_conn.errors"
 import {
   isMembershipErrorReason,
   MembershipErrorReason,
@@ -141,27 +149,64 @@ const cloudRunMessages: Record<ServiceErrorReason, string | undefined> = {
   SERVICE_ERROR_REASON_LOG_UNAVAILABLE: "日志服务暂时不可用，请稍后重试。",
 }
 
-const repoConnectionMessages: Record<RepoConnectionErrorReason, string | undefined> = {
-  REPO_CONNECTION_ERROR_REASON_UNSPECIFIED: undefined,
-  REPO_CONNECTION_ERROR_REASON_NOT_FOUND: "未找到该仓库连接。",
-  REPO_CONNECTION_ERROR_REASON_ALREADY_EXISTS: "当前项目已存在同名连接 ID 或相同仓库地址。",
-  REPO_CONNECTION_ERROR_REASON_ETAG_MISMATCH: "仓库连接已被更新，请刷新后重试。",
-  REPO_CONNECTION_ERROR_REASON_CONFLICT: "仓库连接状态发生冲突，请刷新后重试。",
-  REPO_CONNECTION_ERROR_REASON_IN_USE: "该仓库连接仍被应用引用，请先解除关联后再删除。",
-  REPO_CONNECTION_ERROR_REASON_INVALID_SPEC: "仓库连接配置无效，请检查仓库地址与凭据格式。",
-  REPO_CONNECTION_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+const repoConnMessages: Record<RepoConnErrorReason, string | undefined> = {
+  REPO_CONN_ERROR_REASON_UNSPECIFIED: undefined,
+  REPO_CONN_ERROR_REASON_NOT_FOUND: "未找到该仓库连接。",
+  REPO_CONN_ERROR_REASON_ALREADY_EXISTS: "当前项目已存在同名连接 ID 或相同仓库地址。",
+  REPO_CONN_ERROR_REASON_ETAG_MISMATCH: "仓库连接已被更新，请刷新后重试。",
+  REPO_CONN_ERROR_REASON_CONFLICT: "仓库连接状态发生冲突，请刷新后重试。",
+  REPO_CONN_ERROR_REASON_IN_USE: "该仓库连接仍被应用引用，请先解除关联后再删除。",
+  REPO_CONN_ERROR_REASON_INVALID_SPEC: "仓库连接配置无效，请检查仓库地址与凭据格式。",
+  REPO_CONN_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+  REPO_CONN_ERROR_REASON_GIT_AUTH_FAILED: "访问令牌无效或权限不足。",
+  REPO_CONN_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE: "代码托管服务暂时不可达，请稍后重试。",
+  REPO_CONN_ERROR_REASON_WEBHOOK_UNSUPPORTED: "当前仓库暂不支持自动配置 Webhook，请手工配置或填写公开 Webhook 地址。",
+}
+
+const pipelineMessages: Record<PipelineErrorReason, string | undefined> = {
+  PIPELINE_ERROR_REASON_UNSPECIFIED: undefined,
+  PIPELINE_ERROR_REASON_NOT_FOUND: "未找到该流水线定义文件。",
+  PIPELINE_ERROR_REASON_APPLICATION_NOT_FOUND: "未找到指定的应用。",
+  PIPELINE_ERROR_REASON_REPO_CONN_NOT_FOUND: "未找到指定的仓库连接。",
+  PIPELINE_ERROR_REASON_INVALID_ARGUMENT: "流水线查询参数无效。",
+  PIPELINE_ERROR_REASON_GIT_PROVIDER_UNSUPPORTED: "当前托管平台不支持远端读取 .tekton/ 目录。",
+  PIPELINE_ERROR_REASON_GIT_AUTH_FAILED: "读取代码仓库失败，访问令牌无效或权限不足。",
+  PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE: "代码托管服务暂时不可达，请稍后重试。",
+  PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+}
+
+const pipelineRunMessages: Record<PipelineRunErrorReason, string | undefined> = {
+  PIPELINE_RUN_ERROR_REASON_UNSPECIFIED: undefined,
+  PIPELINE_RUN_ERROR_REASON_NOT_FOUND: "未找到该次执行记录。",
+  PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT: "执行记录筛选参数无效。",
+  PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+  PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE: "历史执行归档服务暂时不可用，请稍后重试。",
 }
 
 const applicationMessages: Record<ApplicationErrorReason, string | undefined> = {
   APPLICATION_ERROR_REASON_UNSPECIFIED: undefined,
   APPLICATION_ERROR_REASON_NOT_FOUND: "未找到该应用。",
   APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND: "所选目标集群不存在或未启用 DevOps。",
-  APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND: "所引用的仓库连接不存在，请刷新后重新选择。",
+  APPLICATION_ERROR_REASON_CONN_NOT_FOUND: "所引用的仓库连接不存在，请刷新后重新选择。",
   APPLICATION_ERROR_REASON_ALREADY_EXISTS: "当前项目已存在同名应用 ID，请更换后重试。",
   APPLICATION_ERROR_REASON_ETAG_MISMATCH: "应用配置已被更新，请刷新后重试。",
   APPLICATION_ERROR_REASON_CONFLICT: "应用状态发生冲突，请刷新后重试。",
   APPLICATION_ERROR_REASON_INVALID_SPEC: "应用配置无效，请检查源码、制品与部署目标设置。",
   APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+}
+
+const GIT_UPSTREAM_REASONS: ReadonlySet<string> = new Set([
+  "REPO_CONN_ERROR_REASON_GIT_AUTH_FAILED",
+  "REPO_CONN_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE",
+  "PIPELINE_ERROR_REASON_GIT_AUTH_FAILED",
+  "PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE",
+])
+
+// Git 托管平台返回的原因（如缺少的令牌权限）直接附在提示后，便于定位。
+function withGitUpstreamDetail(reason: string, message: string, detail?: string): string {
+  const trimmed = detail?.trim()
+  if (!trimmed || !GIT_UPSTREAM_REASONS.has(reason)) return message
+  return `${message.replace(/。$/, "")}：${trimmed}`
 }
 
 export function resolveConsoleError(
@@ -254,9 +299,25 @@ export function resolveConsoleError(
       reason,
     }
   }
-  if (isRepoConnectionErrorReason(reason) && repoConnectionMessages[reason]) {
+  if (isRepoConnErrorReason(reason) && repoConnMessages[reason]) {
     return {
-      message: repoConnectionMessages[reason],
+      message: withGitUpstreamDetail(reason, repoConnMessages[reason], classified.serverMessage),
+      isUnauthenticated: false,
+      isForbidden: classified.isForbidden,
+      reason,
+    }
+  }
+  if (isPipelineErrorReason(reason) && pipelineMessages[reason]) {
+    return {
+      message: withGitUpstreamDetail(reason, pipelineMessages[reason], classified.serverMessage),
+      isUnauthenticated: false,
+      isForbidden: classified.isForbidden,
+      reason,
+    }
+  }
+  if (isPipelineRunErrorReason(reason) && pipelineRunMessages[reason]) {
+    return {
+      message: pipelineRunMessages[reason],
       isUnauthenticated: false,
       isForbidden: classified.isForbidden,
       reason,

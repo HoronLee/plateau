@@ -12,8 +12,8 @@ import (
 )
 
 const (
-	labelManagedBy      = "plateau.dev/managed-by"
-	labelConnectionName = "plateau.dev/connection-name"
+	labelManagedBy = "plateau.dev/managed-by"
+	labelConnName  = "plateau.dev/conn-name"
 
 	annotationDeletePolicy = "devops.plateau.dev/delete-policy"
 	deletePolicyCascade    = "cascade"

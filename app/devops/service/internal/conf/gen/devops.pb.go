@@ -37,9 +37,21 @@ type Devops struct {
 	// 集群内 Identity 服务 HTTP 内部地址，供 /v2/token 校验机器账号 client_credentials。
 	IdentityInternalUrl *string `protobuf:"bytes,5,opt,name=identity_internal_url,json=identityInternalUrl,proto3,oneof" json:"identity_internal_url,omitempty"`
 	// Zot OCI Distribution /v2/token Bearer 换票签发配置。
-	ZotToken      *ZotToken `protobuf:"bytes,6,opt,name=zot_token,json=zotToken,proto3" json:"zot_token,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	ZotToken *ZotToken `protobuf:"bytes,6,opt,name=zot_token,json=zotToken,proto3" json:"zot_token,omitempty"`
+	// 集群内建 Forgejo HTTP 内部地址，匹配内建仓库主机时直连集群内 Service，避免绕行外部网关。
+	ForgejoInternalUrl *string `protobuf:"bytes,7,opt,name=forgejo_internal_url,json=forgejoInternalUrl,proto3,oneof" json:"forgejo_internal_url,omitempty"`
+	// 外部 Git 平台可公网访问的 PaC Webhook 入口地址；留空时外部仓库暂不支持自动注册 Webhook。
+	PacPublicWebhookUrl *string `protobuf:"bytes,8,opt,name=pac_public_webhook_url,json=pacPublicWebhookUrl,proto3,oneof" json:"pac_public_webhook_url,omitempty"`
+	// 集群内 Tekton Results REST API 基址，用于回查已清理的历史流水线执行记录；留空时仅读取集群实时对象。
+	TektonResultsUrl *string `protobuf:"bytes,9,opt,name=tekton_results_url,json=tektonResultsUrl,proto3,oneof" json:"tekton_results_url,omitempty"`
+	// Tekton Results TLS 证书所在命名空间，未显式配置 CA 文件路径时从集群内对应 Secret 读取验签证书。
+	TektonResultsTlsSecretNamespace *string `protobuf:"bytes,10,opt,name=tekton_results_tls_secret_namespace,json=tektonResultsTlsSecretNamespace,proto3,oneof" json:"tekton_results_tls_secret_namespace,omitempty"`
+	// Tekton Results TLS 证书 Secret 名称，用于验证 Results API 服务端证书，避免跳过 TLS 校验。
+	TektonResultsTlsSecretName *string `protobuf:"bytes,11,opt,name=tekton_results_tls_secret_name,json=tektonResultsTlsSecretName,proto3,oneof" json:"tekton_results_tls_secret_name,omitempty"`
+	// 可选的 Tekton Results CA 证书 PEM 文件路径，配置后优先于集群 Secret 加载。
+	TektonResultsCaPath *string `protobuf:"bytes,12,opt,name=tekton_results_ca_path,json=tektonResultsCaPath,proto3,oneof" json:"tekton_results_ca_path,omitempty"`
+	unknownFields       protoimpl.UnknownFields
+	sizeCache           protoimpl.SizeCache
 }
 
 func (x *Devops) Reset() {
@@ -112,6 +124,48 @@ func (x *Devops) GetZotToken() *ZotToken {
 		return x.ZotToken
 	}
 	return nil
+}
+
+func (x *Devops) GetForgejoInternalUrl() string {
+	if x != nil && x.ForgejoInternalUrl != nil {
+		return *x.ForgejoInternalUrl
+	}
+	return ""
+}
+
+func (x *Devops) GetPacPublicWebhookUrl() string {
+	if x != nil && x.PacPublicWebhookUrl != nil {
+		return *x.PacPublicWebhookUrl
+	}
+	return ""
+}
+
+func (x *Devops) GetTektonResultsUrl() string {
+	if x != nil && x.TektonResultsUrl != nil {
+		return *x.TektonResultsUrl
+	}
+	return ""
+}
+
+func (x *Devops) GetTektonResultsTlsSecretNamespace() string {
+	if x != nil && x.TektonResultsTlsSecretNamespace != nil {
+		return *x.TektonResultsTlsSecretNamespace
+	}
+	return ""
+}
+
+func (x *Devops) GetTektonResultsTlsSecretName() string {
+	if x != nil && x.TektonResultsTlsSecretName != nil {
+		return *x.TektonResultsTlsSecretName
+	}
+	return ""
+}
+
+func (x *Devops) GetTektonResultsCaPath() string {
+	if x != nil && x.TektonResultsCaPath != nil {
+		return *x.TektonResultsCaPath
+	}
+	return ""
 }
 
 // ZotToken 配置 Zot http.auth.bearer 换票端点的签名私钥、受众与短期令牌有效期。
@@ -191,7 +245,7 @@ var File_devops_proto protoreflect.FileDescriptor
 
 const file_devops_proto_rawDesc = "" +
 	"\n" +
-	"\fdevops.proto\x12\x1cplateau.internal.devops.conf\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"\xd9\x05\n" +
+	"\fdevops.proto\x12\x1cplateau.internal.devops.conf\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"\xda\v\n" +
 	"\x06Devops\x12]\n" +
 	"\x12forgejo_public_url\x18\x01 \x01(\tB*\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x1f\n" +
 	"\x1dhttps://git.plateau.localhostH\x00R\x10forgejoPublicUrl\x88\x01\x01\x12d\n" +
@@ -203,12 +257,32 @@ const file_devops_proto_rawDesc = "" +
 	" https://argocd.plateau.localhostH\x03R\x0fargocdPublicUrl\x88\x01\x01\x12c\n" +
 	"\x15identity_internal_url\x18\x05 \x01(\tB*\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x1f\n" +
 	"\x1dhttp://identity-service:20000H\x04R\x13identityInternalUrl\x88\x01\x01\x12C\n" +
-	"\tzot_token\x18\x06 \x01(\v2&.plateau.internal.devops.conf.ZotTokenR\bzotToken:\x04\x80\xce\x18\x01B\x15\n" +
+	"\tzot_token\x18\x06 \x01(\v2&.plateau.internal.devops.conf.ZotTokenR\bzotToken\x12v\n" +
+	"\x14forgejo_internal_url\x18\a \x01(\tB?\xbaH\x04r\x02\x10\x01\x8a\xce\x184\n" +
+	"2http://forgejo-http.plateau.svc.cluster.local:3000H\x05R\x12forgejoInternalUrl\x88\x01\x01\x12@\n" +
+	"\x16pac_public_webhook_url\x18\b \x01(\tB\x06\x8a\xce\x18\x02\n" +
+	"\x00H\x06R\x13pacPublicWebhookUrl\x88\x01\x01\x12\x83\x01\n" +
+	"\x12tekton_results_url\x18\t \x01(\tBP\x8a\xce\x18L\n" +
+	"Jhttps://tekton-results-api-service.tekton-pipelines.svc.cluster.local:8080H\aR\x10tektonResultsUrl\x88\x01\x01\x12i\n" +
+	"#tekton_results_tls_secret_namespace\x18\n" +
+	" \x01(\tB\x16\x8a\xce\x18\x12\n" +
+	"\x10tekton-pipelinesH\bR\x1ftektonResultsTlsSecretNamespace\x88\x01\x01\x12a\n" +
+	"\x1etekton_results_tls_secret_name\x18\v \x01(\tB\x18\x8a\xce\x18\x14\n" +
+	"\x12tekton-results-tlsH\tR\x1atektonResultsTlsSecretName\x88\x01\x01\x12@\n" +
+	"\x16tekton_results_ca_path\x18\f \x01(\tB\x06\x8a\xce\x18\x02\n" +
+	"\x00H\n" +
+	"R\x13tektonResultsCaPath\x88\x01\x01:\x04\x80\xce\x18\x01B\x15\n" +
 	"\x13_forgejo_public_urlB\x16\n" +
 	"\x14_registry_public_urlB\x12\n" +
 	"\x10_pac_webhook_urlB\x14\n" +
 	"\x12_argocd_public_urlB\x18\n" +
-	"\x16_identity_internal_url\"\xe2\x02\n" +
+	"\x16_identity_internal_urlB\x17\n" +
+	"\x15_forgejo_internal_urlB\x19\n" +
+	"\x17_pac_public_webhook_urlB\x15\n" +
+	"\x13_tekton_results_urlB&\n" +
+	"$_tekton_results_tls_secret_namespaceB!\n" +
+	"\x1f_tekton_results_tls_secret_nameB\x19\n" +
+	"\x17_tekton_results_ca_path\"\xe2\x02\n" +
 	"\bZotToken\x12/\n" +
 	"\aservice\x18\x01 \x01(\tB\x10\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x05\n" +
 	"\x03zotH\x00R\aservice\x88\x01\x01\x12[\n" +

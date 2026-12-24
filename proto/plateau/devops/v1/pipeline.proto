@@ -1,0 +1,212 @@
+syntax = "proto3";
+
+package plateau.devops.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1;devopsv1";
+
+// PipelineService exposes read-only discovery of .tekton/ pipeline definitions and starter templates.
+service PipelineService {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+
+  // ListPipelines discovers .tekton/*.{yaml,yml} pipeline definitions for one RepoConn or across all connections ("-").
+  rpc ListPipelines(ListPipelinesRequest) returns (ListPipelinesResponse) {
+    option (google.api.http) = {get: "/v1/devops/{parent=projects/*/repoConns/*}/pipelines"};
+    option (google.api.method_signature) = "parent";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}/repoConns/{repo_conn}"
+        variable: "project"
+      }
+    };
+  }
+
+  // GetPipeline retrieves one .tekton/ pipeline definition including raw YAML and commit metadata.
+  rpc GetPipeline(GetPipelineRequest) returns (Pipeline) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/repoConns/*/pipelines/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/repoConns/{repo_conn}/pipelines/{pipeline}"
+        variable: "project"
+      }
+    };
+  }
+
+  // GetStarterPipeline renders a ready-to-commit native Tekton PaC .tekton/ YAML starter for an application.
+  rpc GetStarterPipeline(GetStarterPipelineRequest) returns (StarterPipeline) {
+    option (google.api.http) = {get: "/v1/devops/{application=projects/*/applications/*}/starterPipeline"};
+    option (google.api.method_signature) = "application";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "application"
+        pattern: "projects/{project}/applications/{application}"
+        variable: "project"
+      }
+    };
+  }
+}
+
+// PipelineErrorReason classifies domain failures returned by PipelineService.
+enum PipelineErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  PIPELINE_ERROR_REASON_UNSPECIFIED = 0;
+  PIPELINE_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  PIPELINE_ERROR_REASON_APPLICATION_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
+  PIPELINE_ERROR_REASON_REPO_CONN_NOT_FOUND = 3 [(servora.errors.v1.code) = 404];
+  PIPELINE_ERROR_REASON_INVALID_ARGUMENT = 4 [(servora.errors.v1.code) = 400];
+  PIPELINE_ERROR_REASON_GIT_PROVIDER_UNSUPPORTED = 5 [(servora.errors.v1.code) = 400];
+  PIPELINE_ERROR_REASON_GIT_AUTH_FAILED = 6 [(servora.errors.v1.code) = 502];
+  PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE = 7 [(servora.errors.v1.code) = 503];
+  PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE = 8 [(servora.errors.v1.code) = 503];
+}
+
+// StarterPipelinePreset selects which starter Tekton PaC YAML template to render for an application.
+enum StarterPipelinePreset {
+  STARTER_PIPELINE_PRESET_UNSPECIFIED = 0;
+  STARTER_PIPELINE_PRESET_MAIN_BUILD_PUSH = 1;
+  STARTER_PIPELINE_PRESET_PULL_REQUEST_CHECK = 2;
+}
+
+// TektonDirectoryState describes the availability of the .tekton/ directory in a repository connection.
+enum TektonDirectoryState {
+  TEKTON_DIRECTORY_STATE_UNSPECIFIED = 0;
+  TEKTON_DIRECTORY_STATE_PRESENT = 1;
+  TEKTON_DIRECTORY_STATE_MISSING = 2;
+  TEKTON_DIRECTORY_STATE_UNSUPPORTED_PROVIDER = 3;
+  TEKTON_DIRECTORY_STATE_UNREACHABLE = 4;
+}
+
+// PipelineTrigger holds parsed pipelinesascode.tekton.dev/* trigger annotations from a .tekton/ definition.
+message PipelineTrigger {
+  repeated string events = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string target_branches = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string path_changes = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string path_change_ignores = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string cel_expression = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string comment = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// Pipeline represents one .tekton/*.{yaml,yml} Tekton PaC pipeline definition discovered in a Git repository.
+message Pipeline {
+  option (google.api.resource) = {
+    type: "devops.plateau.dev/Pipeline"
+    pattern: "projects/{project}/repoConns/{repo_conn}/pipelines/{pipeline}"
+    singular: "pipeline"
+    plural: "pipelines"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string pipeline_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string pipeline_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string file_path = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string repo_conn_id = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string repo_url = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string ref = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string default_branch = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string commit_sha = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string web_url = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  PipelineTrigger trigger = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string matched_application_ids = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool shared_across_repo = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string parse_error = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string raw_yaml = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// RepoRefSummary reports the resolved Git reference and default branch for one scanned RepoConn.
+message RepoRefSummary {
+  string repo_conn_id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string resolved_ref = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string default_branch = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  TektonDirectoryState tekton_dir_state = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string tekton_dir_message = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// ListPipelinesRequest discovers .tekton/ pipeline definitions under one RepoConn or "-" for all in a project.
+message ListPipelinesRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/RepoConn"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string application_id = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 63
+  ];
+  string ref = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 256
+  ];
+  bool include_raw_yaml = 4 [(google.api.field_behavior) = OPTIONAL];
+  int32 page_size = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 6 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 7 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListPipelinesResponse returns discovered .tekton/ pipeline definitions and per-repo ref summaries.
+message ListPipelinesResponse {
+  repeated Pipeline pipelines = 1;
+  string next_page_token = 2;
+  repeated RepoRefSummary repo_refs = 3;
+}
+
+// GetPipelineRequest fetches one .tekton/ pipeline definition with full raw YAML.
+message GetPipelineRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/Pipeline"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string ref = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 256
+  ];
+}
+
+// GetStarterPipelineRequest requests a rendered native Tekton PaC starter YAML for an application.
+message GetStarterPipelineRequest {
+  string application = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/Application"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  StarterPipelinePreset preset = 2 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// StarterPipeline contains a ready-to-commit .tekton/ YAML example populated with real application metadata.
+message StarterPipeline {
+  string file_path = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string pipeline_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string preset_label = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string raw_yaml = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string repo_web_url = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string default_branch = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}

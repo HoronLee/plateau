@@ -39,17 +39,17 @@ export type ApplicationErrorReason =
   | 'APPLICATION_ERROR_REASON_ALREADY_EXISTS'
   | 'APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE'
   | 'APPLICATION_ERROR_REASON_CONFLICT'
-  | 'APPLICATION_ERROR_REASON_CONNECTION_NOT_FOUND'
+  | 'APPLICATION_ERROR_REASON_CONN_NOT_FOUND'
   | 'APPLICATION_ERROR_REASON_ETAG_MISMATCH'
   | 'APPLICATION_ERROR_REASON_INVALID_SPEC'
   | 'APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND'
   | 'APPLICATION_ERROR_REASON_NOT_FOUND'
   | 'APPLICATION_ERROR_REASON_UNSPECIFIED';
-// SourceConfig binds an application to a source RepoConnection and optional working directory.
+// SourceConfig binds an application to a source RepoConn and optional working directory.
 export type SourceConfig = {
   //
   // Behaviors: REQUIRED
-  connectionRef?: string;
+  connRef?: string;
   //
   // Behaviors: OPTIONAL
   contextDir?: string;
@@ -59,7 +59,7 @@ export type SourceConfig = {
 export type ArtifactConfig = {
   //
   // Behaviors: REQUIRED
-  repository?: string;
+  repo?: string;
 };
 
 // DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
@@ -69,7 +69,7 @@ export type DeliveryTarget = {
   autoSync?: boolean;
   //
   // Behaviors: REQUIRED
-  connectionRef?: string;
+  connRef?: string;
   //
   // Behaviors: REQUIRED
   environment?: string;
@@ -506,16 +506,567 @@ export type plateaulocationv1_GetLocationRequest = {
   name?: string;
 };
 
-// RepoConnectionErrorReason classifies domain failures returned by RepoConnectionService.
-export type RepoConnectionErrorReason =
-  | 'REPO_CONNECTION_ERROR_REASON_ALREADY_EXISTS'
-  | 'REPO_CONNECTION_ERROR_REASON_CLUSTER_UNAVAILABLE'
-  | 'REPO_CONNECTION_ERROR_REASON_CONFLICT'
-  | 'REPO_CONNECTION_ERROR_REASON_ETAG_MISMATCH'
-  | 'REPO_CONNECTION_ERROR_REASON_IN_USE'
-  | 'REPO_CONNECTION_ERROR_REASON_INVALID_SPEC'
-  | 'REPO_CONNECTION_ERROR_REASON_NOT_FOUND'
-  | 'REPO_CONNECTION_ERROR_REASON_UNSPECIFIED';
+// PipelineErrorReason classifies domain failures returned by PipelineService.
+export type PipelineErrorReason =
+  | 'PIPELINE_ERROR_REASON_APPLICATION_NOT_FOUND'
+  | 'PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE'
+  | 'PIPELINE_ERROR_REASON_GIT_AUTH_FAILED'
+  | 'PIPELINE_ERROR_REASON_GIT_PROVIDER_UNSUPPORTED'
+  | 'PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE'
+  | 'PIPELINE_ERROR_REASON_INVALID_ARGUMENT'
+  | 'PIPELINE_ERROR_REASON_NOT_FOUND'
+  | 'PIPELINE_ERROR_REASON_REPO_CONN_NOT_FOUND'
+  | 'PIPELINE_ERROR_REASON_UNSPECIFIED';
+// StarterPipelinePreset selects which starter Tekton PaC YAML template to render for an application.
+export type StarterPipelinePreset =
+  | 'STARTER_PIPELINE_PRESET_MAIN_BUILD_PUSH'
+  | 'STARTER_PIPELINE_PRESET_PULL_REQUEST_CHECK'
+  | 'STARTER_PIPELINE_PRESET_UNSPECIFIED';
+// TektonDirectoryState describes the availability of the .tekton/ directory in a repository connection.
+export type TektonDirectoryState =
+  | 'TEKTON_DIRECTORY_STATE_MISSING'
+  | 'TEKTON_DIRECTORY_STATE_PRESENT'
+  | 'TEKTON_DIRECTORY_STATE_UNREACHABLE'
+  | 'TEKTON_DIRECTORY_STATE_UNSPECIFIED'
+  | 'TEKTON_DIRECTORY_STATE_UNSUPPORTED_PROVIDER';
+// PipelineTrigger holds parsed pipelinesascode.tekton.dev/* trigger annotations from a .tekton/ definition.
+export type PipelineTrigger = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  celExpression?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  comment?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  events?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  pathChangeIgnores?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  pathChanges?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetBranches?: string[];
+};
+
+// Pipeline represents one .tekton/*.{yaml,yml} Tekton PaC pipeline definition discovered in a Git repository.
+export type Pipeline = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitSha?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  defaultBranch?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  filePath?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  matchedApplicationIds?: string[];
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  parseError?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  rawYaml?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  ref?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoConnId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  sharedAcrossRepo?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  trigger?: PipelineTrigger;
+  //
+  // Behaviors: OUTPUT_ONLY
+  webUrl?: string;
+};
+
+// RepoRefSummary reports the resolved Git reference and default branch for one scanned RepoConn.
+export type RepoRefSummary = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  defaultBranch?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoConnId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  resolvedRef?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  tektonDirMessage?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  tektonDirState?: TektonDirectoryState;
+};
+
+// ListPipelinesRequest discovers .tekton/ pipeline definitions under one RepoConn or "-" for all in a project.
+export type ListPipelinesRequest = {
+  //
+  // Behaviors: OPTIONAL
+  applicationId?: string;
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  //
+  // Behaviors: OPTIONAL
+  includeRawYaml?: boolean;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+  //
+  // Behaviors: OPTIONAL
+  ref?: string;
+};
+
+// ListPipelinesResponse returns discovered .tekton/ pipeline definitions and per-repo ref summaries.
+export type ListPipelinesResponse = {
+  nextPageToken?: string;
+  pipelines?: Pipeline[];
+  repoRefs?: RepoRefSummary[];
+};
+
+// GetPipelineRequest fetches one .tekton/ pipeline definition with full raw YAML.
+export type GetPipelineRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+  //
+  // Behaviors: OPTIONAL
+  ref?: string;
+};
+
+// GetStarterPipelineRequest requests a rendered native Tekton PaC starter YAML for an application.
+export type GetStarterPipelineRequest = {
+  //
+  // Behaviors: REQUIRED
+  application?: string;
+  //
+  // Behaviors: OPTIONAL
+  preset?: StarterPipelinePreset;
+};
+
+// StarterPipeline contains a ready-to-commit .tekton/ YAML example populated with real application metadata.
+export type StarterPipeline = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  defaultBranch?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  filePath?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  presetLabel?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  rawYaml?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoWebUrl?: string;
+};
+
+// PipelineService exposes read-only discovery of .tekton/ pipeline definitions and starter templates.
+export interface PipelineService {
+  // ListPipelines discovers .tekton/*.{yaml,yml} pipeline definitions for one RepoConn or across all connections ("-").
+  ListPipelines(
+    request: ListPipelinesRequest,
+  ): Promise<ListPipelinesResponse>;
+  // GetPipeline retrieves one .tekton/ pipeline definition including raw YAML and commit metadata.
+  GetPipeline(
+    request: GetPipelineRequest,
+  ): Promise<Pipeline>;
+  // GetStarterPipeline renders a ready-to-commit native Tekton PaC .tekton/ YAML starter for an application.
+  GetStarterPipeline(
+    request: GetStarterPipelineRequest,
+  ): Promise<StarterPipeline>;
+}
+
+export function createPipelineServiceClient(
+  transport: ClientTransport,
+): PipelineService {
+  return {
+    ListPipelines(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/pipelines`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.applicationId !== undefined && request.applicationId !== null) {
+        queryParams.push(
+          `applicationId=${encodeURIComponent(request.applicationId.toString())}`,
+        );
+      }
+      if (request.ref !== undefined && request.ref !== null) {
+        queryParams.push(
+          `ref=${encodeURIComponent(request.ref.toString())}`,
+        );
+      }
+      if (request.includeRawYaml !== undefined && request.includeRawYaml !== null) {
+        queryParams.push(
+          `includeRawYaml=${encodeURIComponent(request.includeRawYaml.toString())}`,
+        );
+      }
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListPipelinesResponse>(uri, 'GET', body, {
+        service: 'PipelineService',
+        method: 'ListPipelines',
+      });
+    },
+    GetPipeline(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.ref !== undefined && request.ref !== null) {
+        queryParams.push(
+          `ref=${encodeURIComponent(request.ref.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<Pipeline>(uri, 'GET', body, {
+        service: 'PipelineService',
+        method: 'GetPipeline',
+      });
+    },
+    GetStarterPipeline(request) {
+      if (request.application === undefined || request.application === null || request.application === '') {
+        throw new Error('missing required field request.application');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.application)}/starterPipeline`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.preset !== undefined && request.preset !== null) {
+        queryParams.push(
+          `preset=${encodeURIComponent(request.preset.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<StarterPipeline>(uri, 'GET', body, {
+        service: 'PipelineService',
+        method: 'GetStarterPipeline',
+      });
+    },
+  };
+}
+// PipelineRunErrorReason classifies domain failures returned by PipelineRunService.
+export type PipelineRunErrorReason =
+  | 'PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE'
+  | 'PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT'
+  | 'PIPELINE_RUN_ERROR_REASON_NOT_FOUND'
+  | 'PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE'
+  | 'PIPELINE_RUN_ERROR_REASON_UNSPECIFIED';
+// PipelineRunState normalizes Tekton PipelineRun Succeeded conditions into explicit CI states.
+export type PipelineRunState =
+  | 'PIPELINE_RUN_STATE_CANCELLED'
+  | 'PIPELINE_RUN_STATE_FAILED'
+  | 'PIPELINE_RUN_STATE_QUEUED'
+  | 'PIPELINE_RUN_STATE_RUNNING'
+  | 'PIPELINE_RUN_STATE_SUCCEEDED'
+  | 'PIPELINE_RUN_STATE_TIMED_OUT'
+  | 'PIPELINE_RUN_STATE_UNSPECIFIED';
+// PipelineRunStorageSource indicates whether a PipelineRun record came from live Kubernetes or archived Tekton Results.
+export type PipelineRunStorageSource =
+  | 'PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED'
+  | 'PIPELINE_RUN_STORAGE_SOURCE_LIVE'
+  | 'PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED';
+// PipelineRun summarizes one Tekton PipelineRun execution keyed by its immutable UID.
+export type PipelineRun = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  actor?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  applicationId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitSha?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitTitle?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  completeTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  durationMs?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  eventType?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  k8sName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  matchedApplicationIds?: string[];
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineFile?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pullRequestNumber?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pullRequestUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoConnId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  startTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  state?: PipelineRunState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  statusMessage?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  statusReason?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  storageSource?: PipelineRunStorageSource;
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetBranch?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  uid?: string;
+};
+
+// ListPipelineRunsRequest filters and paginates PipelineRuns under a project.
+export type ListPipelineRunsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  applicationId?: string;
+  //
+  // Behaviors: OPTIONAL
+  commitSha?: string;
+  //
+  // Behaviors: OPTIONAL
+  eventType?: string;
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+  //
+  // Behaviors: OPTIONAL
+  pipelineName?: string;
+  //
+  // Behaviors: OPTIONAL
+  repoConnId?: string;
+  //
+  // Behaviors: OPTIONAL
+  state?: PipelineRunState;
+  //
+  // Behaviors: OPTIONAL
+  targetBranch?: string;
+};
+
+// ListPipelineRunsResponse returns a page of merged PipelineRuns and indicates whether archived history was degraded.
+export type ListPipelineRunsResponse = {
+  nextPageToken?: string;
+  pipelineRuns?: PipelineRun[];
+  resultsDegraded?: boolean;
+};
+
+// GetPipelineRunRequest retrieves one PipelineRun by canonical resource name containing its immutable UID.
+export type GetPipelineRunRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+// PipelineRunService exposes merged live Kubernetes and archived Tekton Results PipelineRun execution history.
+export interface PipelineRunService {
+  // ListPipelineRuns paginates merged live and archived PipelineRuns belonging to a project.
+  ListPipelineRuns(
+    request: ListPipelineRunsRequest,
+  ): Promise<ListPipelineRunsResponse>;
+  // GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+  GetPipelineRun(
+    request: GetPipelineRunRequest,
+  ): Promise<PipelineRun>;
+}
+
+export function createPipelineRunServiceClient(
+  transport: ClientTransport,
+): PipelineRunService {
+  return {
+    ListPipelineRuns(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/pipelineRuns`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.applicationId !== undefined && request.applicationId !== null) {
+        queryParams.push(
+          `applicationId=${encodeURIComponent(request.applicationId.toString())}`,
+        );
+      }
+      if (request.repoConnId !== undefined && request.repoConnId !== null) {
+        queryParams.push(
+          `repoConnId=${encodeURIComponent(request.repoConnId.toString())}`,
+        );
+      }
+      if (request.pipelineName !== undefined && request.pipelineName !== null) {
+        queryParams.push(
+          `pipelineName=${encodeURIComponent(request.pipelineName.toString())}`,
+        );
+      }
+      if (request.state !== undefined && request.state !== null) {
+        queryParams.push(
+          `state=${encodeURIComponent(request.state.toString())}`,
+        );
+      }
+      if (request.eventType !== undefined && request.eventType !== null) {
+        queryParams.push(
+          `eventType=${encodeURIComponent(request.eventType.toString())}`,
+        );
+      }
+      if (request.targetBranch !== undefined && request.targetBranch !== null) {
+        queryParams.push(
+          `targetBranch=${encodeURIComponent(request.targetBranch.toString())}`,
+        );
+      }
+      if (request.commitSha !== undefined && request.commitSha !== null) {
+        queryParams.push(
+          `commitSha=${encodeURIComponent(request.commitSha.toString())}`,
+        );
+      }
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListPipelineRunsResponse>(uri, 'GET', body, {
+        service: 'PipelineRunService',
+        method: 'ListPipelineRuns',
+      });
+    },
+    GetPipelineRun(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<PipelineRun>(path, 'GET', body, {
+        service: 'PipelineRunService',
+        method: 'GetPipelineRun',
+      });
+    },
+  };
+}
+// RepoConnErrorReason classifies domain failures returned by RepoConnService.
+export type RepoConnErrorReason =
+  | 'REPO_CONN_ERROR_REASON_ALREADY_EXISTS'
+  | 'REPO_CONN_ERROR_REASON_CLUSTER_UNAVAILABLE'
+  | 'REPO_CONN_ERROR_REASON_CONFLICT'
+  | 'REPO_CONN_ERROR_REASON_ETAG_MISMATCH'
+  | 'REPO_CONN_ERROR_REASON_GIT_AUTH_FAILED'
+  | 'REPO_CONN_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE'
+  | 'REPO_CONN_ERROR_REASON_IN_USE'
+  | 'REPO_CONN_ERROR_REASON_INVALID_SPEC'
+  | 'REPO_CONN_ERROR_REASON_NOT_FOUND'
+  | 'REPO_CONN_ERROR_REASON_UNSPECIFIED'
+  | 'REPO_CONN_ERROR_REASON_WEBHOOK_UNSUPPORTED';
 // RepoCredentials carries write-only HTTPS Git authentication credentials.
 export type RepoCredentials = {
   //
@@ -526,8 +1077,8 @@ export type RepoCredentials = {
   username?: string;
 };
 
-// RepoConnection represents a project-scoped Git repository binding shared by applications.
-export type RepoConnection = {
+// RepoConn represents a project-scoped Git repository binding shared by applications.
+export type RepoConn = {
   //
   // Behaviors: OUTPUT_ONLY
   conditions?: Condition[];
@@ -559,7 +1110,7 @@ export type RepoConnection = {
   observedGeneration?: string;
   //
   // Behaviors: OUTPUT_ONLY
-  pacRepositoryName?: string;
+  pacRepoName?: string;
   // Git provider type: forgejo, github, gitlab, gitea, or generic.
   //
   // Behaviors: OPTIONAL
@@ -590,29 +1141,33 @@ export type RepoConnection = {
   webhookUrl?: string;
 };
 
-// CreateRepoConnectionRequest creates a repository connection under a project.
-export type CreateRepoConnectionRequest = {
+// CreateRepoConnRequest creates a repository connection under a project.
+export type CreateRepoConnRequest = {
+  // When true, generates a webhook secret if absent and idempotently registers the PaC webhook on the remote repository.
+  //
+  // Behaviors: OPTIONAL
+  autoSetupWebhook?: boolean;
   //
   // Behaviors: REQUIRED
   parent?: string;
   //
   // Behaviors: REQUIRED
-  repoConnection?: RepoConnection;
+  repoConn?: RepoConn;
   // Optional client-specified connection ID; if omitted, derived from repository path segments (e.g. "owner-repo").
   //
   // Behaviors: OPTIONAL
-  repoConnectionId?: string;
+  repoConnId?: string;
 };
 
-// GetRepoConnectionRequest retrieves one repository connection by canonical resource name.
-export type GetRepoConnectionRequest = {
+// GetRepoConnRequest retrieves one repository connection by canonical resource name.
+export type GetRepoConnRequest = {
   //
   // Behaviors: REQUIRED
   name?: string;
 };
 
-// ListRepoConnectionsRequest paginates repository connections under a project.
-export type ListRepoConnectionsRequest = {
+// ListRepoConnsRequest paginates repository connections under a project.
+export type ListRepoConnsRequest = {
   //
   // Behaviors: OPTIONAL
   filter?: string;
@@ -627,24 +1182,28 @@ export type ListRepoConnectionsRequest = {
   parent?: string;
 };
 
-// ListRepoConnectionsResponse returns a page of repository connections.
-export type ListRepoConnectionsResponse = {
+// ListRepoConnsResponse returns a page of repository connections.
+export type ListRepoConnsResponse = {
   nextPageToken?: string;
-  repoConnections?: RepoConnection[];
+  repoConns?: RepoConn[];
 };
 
-// UpdateRepoConnectionRequest applies partial configuration or credential updates to a repository connection.
-export type UpdateRepoConnectionRequest = {
+// UpdateRepoConnRequest applies partial configuration or credential updates to a repository connection.
+export type UpdateRepoConnRequest = {
+  // When true, generates a webhook secret if absent and idempotently updates the PaC webhook on the remote repository.
+  //
+  // Behaviors: OPTIONAL
+  autoSetupWebhook?: boolean;
   //
   // Behaviors: REQUIRED
-  repoConnection?: RepoConnection;
+  repoConn?: RepoConn;
   //
   // Behaviors: OPTIONAL
   updateMask?: wellKnownFieldMask;
 };
 
-// DeleteRepoConnectionRequest deletes an unreferenced repository connection.
-export type DeleteRepoConnectionRequest = {
+// DeleteRepoConnRequest deletes an unreferenced repository connection.
+export type DeleteRepoConnRequest = {
   //
   // Behaviors: OPTIONAL
   allowMissing?: boolean;
@@ -656,74 +1215,143 @@ export type DeleteRepoConnectionRequest = {
   name?: string;
 };
 
-// RepoConnectionService manages explicit project-scoped Git repository connections and credentials.
-export interface RepoConnectionService {
-  // CreateRepoConnection registers a Git repository connection under a project.
-  CreateRepoConnection(
-    request: CreateRepoConnectionRequest,
-  ): Promise<RepoConnection>;
-  // GetRepoConnection returns one repository connection by canonical resource name.
-  GetRepoConnection(
-    request: GetRepoConnectionRequest,
-  ): Promise<RepoConnection>;
-  // ListRepoConnections paginates repository connections belonging to a project.
-  ListRepoConnections(
-    request: ListRepoConnectionsRequest,
-  ): Promise<ListRepoConnectionsResponse>;
-  // UpdateRepoConnection applies partial updates or credential rotations to an existing repository connection.
-  UpdateRepoConnection(
-    request: UpdateRepoConnectionRequest,
-  ): Promise<RepoConnection>;
-  // DeleteRepoConnection removes an unreferenced repository connection and its managed credential Secret.
-  DeleteRepoConnection(
-    request: DeleteRepoConnectionRequest,
+// DiscoveredRepo summarizes one Git repository returned by provider repository discovery.
+export type DiscoveredRepo = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  defaultBranch?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  fullName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  ownerName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  private?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoUrl?: string;
+};
+
+// DiscoverReposRequest lists accessible user and organization repositories for quick connection selection.
+export type DiscoverReposRequest = {
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+  //
+  // Behaviors: OPTIONAL
+  provider?: string;
+  //
+  // Behaviors: OPTIONAL
+  providerUrl?: string;
+  //
+  // Behaviors: OPTIONAL
+  query?: string;
+  //
+  // Behaviors: OPTIONAL
+  repoConnId?: string;
+  //
+  // Behaviors: OPTIONAL, INPUT_ONLY
+  token?: string;
+};
+
+// DiscoverReposResponse returns accessible Git repositories matching the discovery query.
+export type DiscoverReposResponse = {
+  repos?: DiscoveredRepo[];
+};
+
+// SetupRepoWebhookRequest idempotently creates or updates the remote Git PaC webhook for an existing connection.
+export type SetupRepoWebhookRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+// RepoConnService manages explicit project-scoped Git repository connections and credentials.
+export interface RepoConnService {
+  // CreateRepoConn registers a Git repository connection under a project.
+  CreateRepoConn(
+    request: CreateRepoConnRequest,
+  ): Promise<RepoConn>;
+  // GetRepoConn returns one repository connection by canonical resource name.
+  GetRepoConn(
+    request: GetRepoConnRequest,
+  ): Promise<RepoConn>;
+  // ListRepoConns paginates repository connections belonging to a project.
+  ListRepoConns(
+    request: ListRepoConnsRequest,
+  ): Promise<ListRepoConnsResponse>;
+  // UpdateRepoConn applies partial updates or credential rotations to an existing repository connection.
+  UpdateRepoConn(
+    request: UpdateRepoConnRequest,
+  ): Promise<RepoConn>;
+  // DeleteRepoConn removes an unreferenced repository connection and its managed credential Secret.
+  DeleteRepoConn(
+    request: DeleteRepoConnRequest,
   ): Promise<wellKnownEmpty>;
+  // DiscoverRepos lists Git repositories accessible to the supplied or stored access token.
+  DiscoverRepos(
+    request: DiscoverReposRequest,
+  ): Promise<DiscoverReposResponse>;
+  // SetupRepoWebhook idempotently creates or updates the remote Git PaC webhook for an existing connection.
+  SetupRepoWebhook(
+    request: SetupRepoWebhookRequest,
+  ): Promise<RepoConn>;
 }
 
-export function createRepoConnectionServiceClient(
+export function createRepoConnServiceClient(
   transport: ClientTransport,
-): RepoConnectionService {
+): RepoConnService {
   return {
-    CreateRepoConnection(request) {
-      if (request.repoConnection === undefined || request.repoConnection === null) {
-        throw new Error('missing required field request.repo_connection');
+    CreateRepoConn(request) {
+      if (request.repoConn === undefined || request.repoConn === null) {
+        throw new Error('missing required field request.repo_conn');
       }
       if (request.parent === undefined || request.parent === null || request.parent === '') {
         throw new Error('missing required field request.parent');
       }
-      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/repoConnections`;
-      const body = JSON.stringify(request?.repoConnection ?? {});
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/repoConns`;
+      const body = JSON.stringify(request?.repoConn ?? {});
       const queryParams: string[] = [];
-      if (request.repoConnectionId !== undefined && request.repoConnectionId !== null) {
+      if (request.repoConnId !== undefined && request.repoConnId !== null) {
         queryParams.push(
-          `repoConnectionId=${encodeURIComponent(request.repoConnectionId.toString())}`,
+          `repoConnId=${encodeURIComponent(request.repoConnId.toString())}`,
+        );
+      }
+      if (request.autoSetupWebhook !== undefined && request.autoSetupWebhook !== null) {
+        queryParams.push(
+          `autoSetupWebhook=${encodeURIComponent(request.autoSetupWebhook.toString())}`,
         );
       }
       let uri = path;
       if (queryParams.length > 0) {
         uri += `?${queryParams.join('&')}`;
       }
-      return transport.unary<RepoConnection>(uri, 'POST', body, {
-        service: 'RepoConnectionService',
-        method: 'CreateRepoConnection',
+      return transport.unary<RepoConn>(uri, 'POST', body, {
+        service: 'RepoConnService',
+        method: 'CreateRepoConn',
       });
     },
-    GetRepoConnection(request) {
+    GetRepoConn(request) {
       if (request.name === undefined || request.name === null || request.name === '') {
         throw new Error('missing required field request.name');
       }
       const path = `v1/devops/${encodeMultiSegmentPath(request.name)}`;
       const body = null;
-      return transport.unary<RepoConnection>(path, 'GET', body, {
-        service: 'RepoConnectionService',
-        method: 'GetRepoConnection',
+      return transport.unary<RepoConn>(path, 'GET', body, {
+        service: 'RepoConnService',
+        method: 'GetRepoConn',
       });
     },
-    ListRepoConnections(request) {
+    ListRepoConns(request) {
       if (request.parent === undefined || request.parent === null || request.parent === '') {
         throw new Error('missing required field request.parent');
       }
-      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/repoConnections`;
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/repoConns`;
       const body = null;
       const queryParams: string[] = [];
       if (request.pageSize !== undefined && request.pageSize !== null) {
@@ -745,33 +1373,38 @@ export function createRepoConnectionServiceClient(
       if (queryParams.length > 0) {
         uri += `?${queryParams.join('&')}`;
       }
-      return transport.unary<ListRepoConnectionsResponse>(uri, 'GET', body, {
-        service: 'RepoConnectionService',
-        method: 'ListRepoConnections',
+      return transport.unary<ListRepoConnsResponse>(uri, 'GET', body, {
+        service: 'RepoConnService',
+        method: 'ListRepoConns',
       });
     },
-    UpdateRepoConnection(request) {
-      if (request.repoConnection?.name === undefined || request.repoConnection?.name === null || request.repoConnection?.name === '') {
-        throw new Error('missing required field request.repo_connection.name');
+    UpdateRepoConn(request) {
+      if (request.repoConn?.name === undefined || request.repoConn?.name === null || request.repoConn?.name === '') {
+        throw new Error('missing required field request.repo_conn.name');
       }
-      const path = `v1/devops/${encodeMultiSegmentPath(request.repoConnection.name)}`;
-      const body = JSON.stringify(request?.repoConnection ?? {});
+      const path = `v1/devops/${encodeMultiSegmentPath(request.repoConn.name)}`;
+      const body = JSON.stringify(request?.repoConn ?? {});
       const queryParams: string[] = [];
       if (request.updateMask !== undefined && request.updateMask !== null) {
         queryParams.push(
           `updateMask=${encodeURIComponent(request.updateMask.toString())}`,
         );
       }
+      if (request.autoSetupWebhook !== undefined && request.autoSetupWebhook !== null) {
+        queryParams.push(
+          `autoSetupWebhook=${encodeURIComponent(request.autoSetupWebhook.toString())}`,
+        );
+      }
       let uri = path;
       if (queryParams.length > 0) {
         uri += `?${queryParams.join('&')}`;
       }
-      return transport.unary<RepoConnection>(uri, 'PATCH', body, {
-        service: 'RepoConnectionService',
-        method: 'UpdateRepoConnection',
+      return transport.unary<RepoConn>(uri, 'PATCH', body, {
+        service: 'RepoConnService',
+        method: 'UpdateRepoConn',
       });
     },
-    DeleteRepoConnection(request) {
+    DeleteRepoConn(request) {
       if (request.name === undefined || request.name === null || request.name === '') {
         throw new Error('missing required field request.name');
       }
@@ -793,8 +1426,30 @@ export function createRepoConnectionServiceClient(
         uri += `?${queryParams.join('&')}`;
       }
       return transport.unary<wellKnownEmpty>(uri, 'DELETE', body, {
-        service: 'RepoConnectionService',
-        method: 'DeleteRepoConnection',
+        service: 'RepoConnService',
+        method: 'DeleteRepoConn',
+      });
+    },
+    DiscoverRepos(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/repoConns:discover`;
+      const body = JSON.stringify(request);
+      return transport.unary<DiscoverReposResponse>(path, 'POST', body, {
+        service: 'RepoConnService',
+        method: 'DiscoverRepos',
+      });
+    },
+    SetupRepoWebhook(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}:setupWebhook`;
+      const body = JSON.stringify(request);
+      return transport.unary<RepoConn>(path, 'POST', body, {
+        service: 'RepoConnService',
+        method: 'SetupRepoWebhook',
       });
     },
   };
@@ -802,7 +1457,9 @@ export function createRepoConnectionServiceClient(
 export class ApiClient {
   private _applicationService?: ApplicationService;
   private _locationService?: LocationService;
-  private _repoConnectionService?: RepoConnectionService;
+  private _pipelineRunService?: PipelineRunService;
+  private _pipelineService?: PipelineService;
+  private _repoConnService?: RepoConnService;
   private readonly _transport: ClientTransport;
 
   constructor(transport: ClientTransport) {
@@ -817,8 +1474,16 @@ export class ApiClient {
     return this._locationService ??= createLocationServiceClient(this._transport);
   }
 
-  get repoConnectionService(): RepoConnectionService {
-    return this._repoConnectionService ??= createRepoConnectionServiceClient(this._transport);
+  get pipelineRunService(): PipelineRunService {
+    return this._pipelineRunService ??= createPipelineRunServiceClient(this._transport);
+  }
+
+  get pipelineService(): PipelineService {
+    return this._pipelineService ??= createPipelineServiceClient(this._transport);
+  }
+
+  get repoConnService(): RepoConnService {
+    return this._repoConnService ??= createRepoConnServiceClient(this._transport);
   }
 }
 

@@ -57,8 +57,8 @@ func (m *SourceConfig) validate(all bool) error {
 
 	var errors []error
 
-	if m.ConnectionRef != nil {
-		// no validation rules for ConnectionRef
+	if m.ConnRef != nil {
+		// no validation rules for ConnRef
 	}
 
 	if m.ContextDir != nil {
@@ -164,8 +164,8 @@ func (m *ArtifactConfig) validate(all bool) error {
 
 	var errors []error
 
-	if m.Repository != nil {
-		// no validation rules for Repository
+	if m.Repo != nil {
+		// no validation rules for Repo
 	}
 
 	if len(errors) > 0 {
@@ -276,8 +276,8 @@ func (m *DeliveryTarget) validate(all bool) error {
 		// no validation rules for Location
 	}
 
-	if m.ConnectionRef != nil {
-		// no validation rules for ConnectionRef
+	if m.ConnRef != nil {
+		// no validation rules for ConnRef
 	}
 
 	if m.TargetRevision != nil {

@@ -44,6 +44,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu"
+import { useApplicationNavigation } from "@/features/devops/application-navigation"
 import { saveRecentContext } from "@/lib/resource-names"
 import { cn } from "@/lib/utils"
 import {
@@ -62,6 +63,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   })
   const routeProjectId = "projectId" in params ? params.projectId : undefined
   const routeOrgId = "orgId" in params ? params.orgId : undefined
+  const applicationId = "applicationId" in params ? params.applicationId : undefined
   const navigate = useNavigate()
 
   const [sidebarCollapsed, setSidebarCollapsed] = useState<boolean>(() => {
@@ -78,6 +80,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
   const userQuery = useCurrentUserQuery()
   const orgsQuery = useOrganizationsQuery(false)
   const activeProjectQuery = useProjectQuery(routeProjectId)
+  const application = useApplicationNavigation(routeProjectId, applicationId, userQuery.data?.sub)
 
   const resolvedOrgId = routeOrgId ??
     OrganizationName.tryParse(activeProjectQuery.data?.parent ?? "")?.organization
@@ -316,6 +319,12 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
                   </DropdownMenuItem>
                 </DropdownMenuContent>
               </DropdownMenu>
+              {application && (
+                <span className="hidden min-w-0 items-center gap-2 text-muted-foreground lg:flex">
+                  <span aria-hidden="true">/</span>
+                  <span className="max-w-48 truncate text-foreground">{application.label}</span>
+                </span>
+              )}
             </nav>
           )}
         </div>
@@ -423,6 +432,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
             group={navigation.entry}
             page={navigation.page}
             params={scopeParams}
+            application={application}
             collapsed={sidebarCollapsed}
             onToggle={toggleSidebar}
             {...menuProps("module")}
@@ -444,6 +454,7 @@ export function ConsoleShell({ children }: { children: ReactNode }) {
         projects={projectsQuery.data ?? []}
         activeOrgId={resolvedOrgId}
         activeProjectId={routeProjectId}
+        application={application}
         onSelectOrganization={selectOrganization}
         onSelectProject={selectProject}
         onRequestCreateOrg={() => setCreateOrgOpen(true)}

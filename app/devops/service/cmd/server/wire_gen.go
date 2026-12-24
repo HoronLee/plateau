@@ -98,21 +98,28 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
-	repoConnectionRepo, err := data.NewRepoConnectionRepo(dataData)
+	repoConnRepo, err := data.NewRepoConnRepo(dataData)
 	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	repoConnectionUsecase, err := biz.NewRepoConnectionUsecase(repoConnectionRepo, devops)
+	gitProvider, err := data.NewGitProvider(dataData)
 	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	repoConnectionService, err := service.NewRepoConnectionService(repoConnectionUsecase)
+	repoConnUsecase, err := biz.NewRepoConnUsecase(repoConnRepo, gitProvider, devops)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	repoConnService, err := service.NewRepoConnService(repoConnUsecase)
 	if err != nil {
 		cleanup3()
 		cleanup2()
@@ -140,7 +147,56 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, repoConnectionService, applicationService, logger)
+	pipelineRepo, err := data.NewPipelineRepo(dataData, repoConnRepo, applicationRepo)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	pipelineUsecase, err := biz.NewPipelineUsecase(pipelineRepo, gitProvider, devops)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	pipelineService, err := service.NewPipelineService(pipelineUsecase)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	tektonResultsClient, err := data.NewTektonResultsClient(dataData)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	pipelineRunRepo, err := data.NewPipelineRunRepo(dataData, tektonResultsClient, pipelineRepo)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	pipelineRunUsecase, err := biz.NewPipelineRunUsecase(pipelineRunRepo)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	pipelineRunService, err := service.NewPipelineRunService(pipelineRunUsecase)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, repoConnService, applicationService, pipelineService, pipelineRunService, logger)
 	if err != nil {
 		cleanup3()
 		cleanup2()
@@ -154,7 +210,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, zotauthHandler, locationService, repoConnectionService, applicationService, logger)
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, zotauthHandler, locationService, repoConnService, applicationService, pipelineService, pipelineRunService, logger)
 	if err != nil {
 		cleanup3()
 		cleanup2()

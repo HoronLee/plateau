@@ -25,7 +25,7 @@ resources:
   controller: true
   domain: plateau.dev
   group: devops
-  kind: RepoConnection
+  kind: RepoConn
   path: github.com/HoronLee/plateau/controller/api/devops/v1alpha1
   version: v1alpha1
 version: "3"

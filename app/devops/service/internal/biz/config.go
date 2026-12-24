@@ -35,10 +35,16 @@ func NormalizeConfig(in *conf.Devops) (*conf.Devops, error) {
 		return nil, fmt.Errorf("apply devops config: %w", err)
 	}
 	cfg.ForgejoPublicUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetForgejoPublicUrl()), "/"))
+	cfg.ForgejoInternalUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetForgejoInternalUrl()), "/"))
 	cfg.RegistryPublicUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetRegistryPublicUrl()), "/"))
 	cfg.PacWebhookUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetPacWebhookUrl()), "/"))
+	cfg.PacPublicWebhookUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetPacPublicWebhookUrl()), "/"))
 	cfg.ArgocdPublicUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetArgocdPublicUrl()), "/"))
 	cfg.IdentityInternalUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetIdentityInternalUrl()), "/"))
+	cfg.TektonResultsUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetTektonResultsUrl()), "/"))
+	cfg.TektonResultsTlsSecretNamespace = proto.String(strings.TrimSpace(cfg.GetTektonResultsTlsSecretNamespace()))
+	cfg.TektonResultsTlsSecretName = proto.String(strings.TrimSpace(cfg.GetTektonResultsTlsSecretName()))
+	cfg.TektonResultsCaPath = proto.String(strings.TrimSpace(cfg.GetTektonResultsCaPath()))
 	return cfg, nil
 }
 

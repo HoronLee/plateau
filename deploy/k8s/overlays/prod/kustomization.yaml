@@ -11,6 +11,18 @@ resources:
 
 # 请在实际生产部署时将 example.com 替换为真实根域名，并按需指定镜像仓库与固定版本标签。
 patches:
+  # 空的可选工作区仍然是 bound；不要把 GIT_SSL_CAINFO 指向不存在的本地证书。
+  - target:
+      group: tekton.dev
+      kind: Task
+      name: git-clone
+    patch: |-
+      - op: test
+        path: /spec/params/7/name
+        value: crtFileName
+      - op: replace
+        path: /spec/params/7/default
+        value: ""
   - target:
       version: v1
       kind: ConfigMap

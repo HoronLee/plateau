@@ -213,12 +213,12 @@ func main() {
 		}
 	}
 
-	if err := (&devopscontroller.RepoConnectionReconciler{
+	if err := (&devopscontroller.RepoConnReconciler{
 		Client:          mgr.GetClient(),
 		Scheme:          mgr.GetScheme(),
 		ArgoCDNamespace: argoCDNamespace,
 	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "Unable to create controller", "controller", "RepoConnection")
+		setupLog.Error(err, "Unable to create controller", "controller", "RepoConn")
 		os.Exit(1)
 	}
 	if err := (&devopscontroller.ApplicationReconciler{

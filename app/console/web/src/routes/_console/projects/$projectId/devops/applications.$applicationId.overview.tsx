@@ -1,0 +1,165 @@
+import { createFileRoute, Link } from "@tanstack/react-router"
+import { ArrowRight, ExternalLink, GitBranch, Package, Settings } from "lucide-react"
+
+import { resolveConsoleError } from "@/api/errors"
+import { CopyableCode, PageHeader, StatusIndicator } from "@/components/brand/console-brand-mark"
+import { Button } from "@/components/ui/button"
+import { useApplication, usePipelineRuns, useRepoConns } from "@/features/devops/api"
+import {
+  applicationMode,
+  applicationModeLabel,
+  conditionStatusTone,
+  extractRepoConnId,
+  formatDurationMs,
+  formatRelativeTimestamp,
+  formatShortSha,
+  pipelineRunStateMeta,
+  resourceHealthStatus,
+  toRepoWebUrl,
+} from "@/features/devops/model"
+
+export const Route = createFileRoute("/_console/projects/$projectId/devops/applications/$applicationId/overview")({
+  component: DevOpsApplicationOverview,
+})
+
+function DevOpsApplicationOverview() {
+  const params = Route.useParams()
+  const { projectId, applicationId } = params
+  const query = useApplication(projectId, applicationId)
+  const app = query.data
+  const source = app?.source
+  const repos = useRepoConns(projectId)
+  const runs = usePipelineRuns(projectId, { applicationId, pageSize: 1, enabled: Boolean(source?.connRef) })
+
+  if (query.isError) return <p role="alert" className="text-sm text-status-danger">{resolveConsoleError(query.error).message}</p>
+  if (!app) return <p className="text-sm text-muted-foreground">正在加载应用…</p>
+
+  const latest = runs.data?.pipelineRuns[0]
+  const health = resourceHealthStatus(app.conditions, app.reconciling)
+  const repo = source && repos.data?.find((item) => extractRepoConnId(item.name) === source.connRef)
+  const sourceUrl = toRepoWebUrl(repo?.repoUrl)
+  const targets = app.delivery?.targets ?? []
+  const settings = (
+    <Link to="/projects/$projectId/devops/applications/$applicationId/settings" params={params} className="text-sm text-brand hover:underline">
+      应用设置
+    </Link>
+  )
+
+  return (
+    <div className="space-y-6">
+      <PageHeader
+        title={app.displayName || applicationId}
+        description={[app.displayName && app.displayName !== applicationId && applicationId, applicationModeLabel(applicationMode(app))].filter(Boolean).join(" · ")}
+        action={
+          <div className="flex items-center gap-3">
+            <StatusIndicator tone={health.tone} label={health.label} />
+            <Button asChild variant="outline" size="sm">
+              <Link to="/projects/$projectId/devops/applications/$applicationId/settings" params={params}>
+                <Settings aria-hidden="true" />应用设置
+              </Link>
+            </Button>
+          </div>
+        }
+      />
+      {source?.connRef && (
+        <section className="space-y-3">
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-lg font-semibold">最近构建</h2>
+            <Link to="/projects/$projectId/devops/applications/$applicationId/pipelines" params={params} className="inline-flex items-center gap-1 text-sm text-brand hover:underline">
+              查看流水线<ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          </div>
+          <div className="space-y-3 rounded-lg border border-border bg-card p-4">
+            {runs.isError ? (
+              <p role="alert" className="text-sm text-status-danger">{resolveConsoleError(runs.error).message}</p>
+            ) : runs.isPending ? (
+              <p className="text-sm text-muted-foreground">正在加载构建记录…</p>
+            ) : (
+              <>
+                {runs.data.resultsDegraded && <p role="status" className="text-sm text-status-warning">历史归档暂不可用，仅展示实时记录。</p>}
+                {latest ? (
+                  <div className="space-y-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <StatusIndicator {...pipelineRunStateMeta(latest.state)} />
+                      <span className="text-sm font-medium wrap-anywhere">{latest.commitTitle || latest.pipelineName || latest.uid}</span>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
+                      {latest.commitTitle && <span>{latest.pipelineName}</span>}
+                      {latest.targetBranch && <span className="inline-flex items-center gap-1 font-mono wrap-anywhere"><GitBranch className="size-3.5 shrink-0" aria-hidden="true" />{latest.targetBranch}</span>}
+                      {latest.commitSha && (latest.commitUrl ? (
+                        <a href={latest.commitUrl} target="_blank" rel="noopener noreferrer" className="font-mono text-brand hover:underline">{formatShortSha(latest.commitSha)}</a>
+                      ) : <span className="font-mono">{formatShortSha(latest.commitSha)}</span>)}
+                      <span>{formatRelativeTimestamp(latest.startTime || latest.createTime)}</span>
+                      {latest.durationMs && <span>耗时 {formatDurationMs(latest.durationMs)}</span>}
+                    </div>
+                  </div>
+                ) : <p className="text-sm text-muted-foreground">{runs.data.resultsDegraded ? "暂无实时构建记录" : "暂无构建记录"}</p>}
+              </>
+            )}
+            <div className="flex flex-wrap items-center gap-x-3 gap-y-1 border-t border-border pt-3 text-[13px]">
+              <span className="text-muted-foreground">源码</span>
+              {sourceUrl ? (
+                <a href={sourceUrl} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-brand hover:underline">
+                  {repo?.displayName || source.connRef}<ExternalLink className="size-3.5" aria-hidden="true" />
+                </a>
+              ) : <span>{source.connRef}</span>}
+              <span className="font-mono wrap-anywhere">{source.contextDir || "/"}</span>
+              <Link to="/projects/$projectId/devops/settings/repositories" params={{ projectId }} search={{ repo: source.connRef }} className="ml-auto text-brand hover:underline">仓库连接</Link>
+            </div>
+          </div>
+        </section>
+      )}
+      {app.artifact?.repo && (
+        <section className="flex flex-wrap items-center gap-3 text-sm">
+          <h2 className="inline-flex items-center gap-2 font-medium"><Package className="size-4" aria-hidden="true" />镜像仓库</h2>
+          <CopyableCode value={app.artifact.repo} className="max-w-full" />
+          {app.registryUrl && <a className="text-brand hover:underline" href={app.registryUrl} target="_blank" rel="noopener noreferrer">打开镜像库</a>}
+        </section>
+      )}
+      <section className="space-y-3">
+        <div className="flex items-center justify-between gap-2">
+          <h2 className="text-lg font-semibold">部署环境</h2>
+          {targets.length > 0 && (
+            <Link to="/projects/$projectId/devops/applications/$applicationId/deployments" params={params} className="inline-flex items-center gap-1 text-sm text-brand hover:underline">
+              查看部署<ArrowRight className="size-4" aria-hidden="true" />
+            </Link>
+          )}
+        </div>
+        {targets.length > 0 ? (
+          <ul className="divide-y divide-border rounded-lg border border-border bg-card">
+            {targets.map((target) => (
+              <li key={target.environment}>
+                <Link
+                  to="/projects/$projectId/devops/applications/$applicationId/deployments"
+                  params={params}
+                  search={{ environment: target.environment }}
+                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm hover:bg-muted/50"
+                >
+                  <span className="min-w-24 font-medium text-brand">{target.environment}</span>
+                  <span>{target.location || "local"}</span>
+                  <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground">{target.connRef} · {target.path}</span>
+                  <span className="text-[13px]">{target.autoSync === false ? "手动同步" : "自动同步"}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : <p className="text-sm text-muted-foreground">未配置部署环境，可在{settings}中关联。</p>}
+      </section>
+      {app.conditions?.length ? (
+        <details className="border-t border-border pt-4" open={health.tone === "danger"}>
+          <summary className="cursor-pointer text-sm font-medium">配置状态</summary>
+          <ul className="mt-2 divide-y divide-border">
+            {app.conditions.map((condition) => (
+              <li key={condition.type} className="flex flex-wrap items-center gap-2 py-2 text-[13px] wrap-anywhere">
+                <span className="font-mono">{condition.type}</span>
+                <StatusIndicator {...conditionStatusTone(condition.status)} />
+                <span>{condition.reason}</span>
+                <span className="text-muted-foreground">{condition.message}</span>
+              </li>
+            ))}
+          </ul>
+        </details>
+      ) : null}
+    </div>
+  )
+}

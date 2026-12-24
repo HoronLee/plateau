@@ -29,8 +29,10 @@ func NewHTTPServer(
 	authorizer *openfga.Authorizer,
 	zotHandler *zotauth.Handler,
 	locSvc *service.LocationService,
-	repoConnSvc *service.RepoConnectionService,
+	repoConnSvc *service.RepoConnService,
 	appSvc *service.ApplicationService,
+	pipelineSvc *service.PipelineService,
+	pipelineRunSvc *service.PipelineRunService,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
 	return svrhttp.NewServer(
@@ -54,8 +56,10 @@ func NewHTTPServer(
 				)(zotHandler),
 			)
 			devopsv1.RegisterLocationServiceHTTPServer(s, locSvc)
-			devopsv1.RegisterRepoConnectionServiceHTTPServer(s, repoConnSvc)
+			devopsv1.RegisterRepoConnServiceHTTPServer(s, repoConnSvc)
 			devopsv1.RegisterApplicationServiceHTTPServer(s, appSvc)
+			devopsv1.RegisterPipelineServiceHTTPServer(s, pipelineSvc)
+			devopsv1.RegisterPipelineRunServiceHTTPServer(s, pipelineRunSvc)
 		}),
 	)
 }

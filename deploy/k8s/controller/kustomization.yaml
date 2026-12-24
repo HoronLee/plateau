@@ -3,7 +3,7 @@ kind: Kustomization
 
 resources:
   - crd/bases/devops.plateau.dev_applications.yaml
-  - crd/bases/devops.plateau.dev_repoconnections.yaml
+  - crd/bases/devops.plateau.dev_repoconns.yaml
   - rbac/service_account.yaml
   - rbac/role.yaml
   - rbac/role_binding.yaml

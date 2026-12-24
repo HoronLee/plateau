@@ -59,7 +59,7 @@
 
 ```bash
 just init              # mise install + prek install + 前后端依赖安装
-just k8s::bootstrap    # 从 deploy/k8s/vendor/ 与 operators/ 离线幂等安装 cert-manager、Envoy Gateway 及 Knative / Tekton / Argo CD 三套 Operator 控制面
+just k8s::bootstrap    # 从 deploy/k8s/vendor/ 与 operators/ 离线幂等安装 cert-manager、trust-manager、Envoy Gateway 及 Knative / Tekton / Argo CD 三套 Operator 控制面
 just k8s::vendor       # 拉取上游控制器与官方 Helm Chart 清单更新 deploy/k8s/vendor/
 just k8s::validate     # 渲染校验 deploy/k8s/{operators/,}overlays/{local,prod} Kustomize 清单
 just k8s::trust-ca     # 将集群签发的本地开发根 CA 导入系统信任库

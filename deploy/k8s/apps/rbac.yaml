@@ -170,8 +170,11 @@ rules:
     resources: ["secrets"]
     verbs: ["get", "list", "create", "update", "patch", "delete"]
   - apiGroups: ["devops.plateau.dev"]
-    resources: ["repoconnections", "applications"]
+    resources: ["repoconns", "applications"]
     verbs: ["get", "list", "create", "update", "patch", "delete"]
+  - apiGroups: ["tekton.dev"]
+    resources: ["pipelineruns"]
+    verbs: ["list"]
 ---
 apiVersion: rbac.authorization.k8s.io/v1
 kind: ClusterRoleBinding
@@ -187,3 +190,18 @@ roleRef:
   apiGroup: rbac.authorization.k8s.io
   kind: ClusterRole
   name: plateau-devops-orchestrator
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: plateau-devops-tekton-results-readonly
+  labels:
+    app.kubernetes.io/part-of: plateau
+subjects:
+  - kind: ServiceAccount
+    name: devops-service
+    namespace: plateau
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: tekton-results-readonly

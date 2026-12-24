@@ -35,6 +35,30 @@ func (m *Devops) Apply() error {
 		value := "http://identity-service:20000"
 		m.IdentityInternalUrl = &value
 	}
+	if m.ForgejoInternalUrl == nil {
+		value := "http://forgejo-http.plateau.svc.cluster.local:3000"
+		m.ForgejoInternalUrl = &value
+	}
+	if m.PacPublicWebhookUrl == nil {
+		value := ""
+		m.PacPublicWebhookUrl = &value
+	}
+	if m.TektonResultsUrl == nil {
+		value := "https://tekton-results-api-service.tekton-pipelines.svc.cluster.local:8080"
+		m.TektonResultsUrl = &value
+	}
+	if m.TektonResultsTlsSecretNamespace == nil {
+		value := "tekton-pipelines"
+		m.TektonResultsTlsSecretNamespace = &value
+	}
+	if m.TektonResultsTlsSecretName == nil {
+		value := "tekton-results-tls"
+		m.TektonResultsTlsSecretName = &value
+	}
+	if m.TektonResultsCaPath == nil {
+		value := ""
+		m.TektonResultsCaPath = &value
+	}
 	if m.ZotToken != nil {
 		if err := m.ZotToken.Apply(); err != nil {
 			return fmt.Errorf("%s: %w", "zot_token", err)
