@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto、Go 服务、K8s 控制器与前端的数据所有权和契约一致性规范"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP-191 单包多 Service、资源名与 HTTP 路由防吞噬契约"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "Servora AuthN / AuthZ / Audit 安全规则与私有配置中文注释规范"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "ResourcePlan、slicecrud 与前端 .crud 消费规范"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "DevOps 无状态服务、CRD 控制器与授权体系架构约定"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "DevOps 后端分层、Secret 命名与控制器调谐约定"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 同源架构与模块导航注册表规范"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console React 19、TanStack Router/Query 与弹窗条件挂载规范"}
+{"file": ".trellis/tasks/archive/2026-12/12-18-devops-infra/evidence.md", "reason": "D0 实测 PaC 注解、BuildKit 参数与 Tekton Results REST 样本对照"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端四层布局与 data 层 *_repo.go 命名规范"}

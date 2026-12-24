@@ -20,7 +20,8 @@
   "subtasks": [],
   "children": [
     "12-18-devops-infra",
-    "12-23-devops-app-repo-auth"
+    "12-23-devops-app-repo-auth",
+    "12-24-devops-source-pipelines"
   ],
   "parent": "PlateauRoadMap",
   "relatedFiles": [],

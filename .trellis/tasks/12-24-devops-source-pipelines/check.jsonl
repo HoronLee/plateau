@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层契约与数据一致性复核"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "Proto AIP 契约与 HTTP 路由复核"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "AuthN / AuthZ / Audit 注解与配置校验复核"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "CRUD ResourcePlan 与 slicecrud 复核"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "DevOps 架构不变量复核"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "DevOps 后端与控制器规范复核"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 导航结构与架构规范复核"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console 前端交互与状态管理规范复核"}
+{"file": ".trellis/tasks/archive/2026-12/12-18-devops-infra/evidence.md", "reason": "D0 实测样本与验收项核对"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端布局与 *_repo.go 命名复核"}

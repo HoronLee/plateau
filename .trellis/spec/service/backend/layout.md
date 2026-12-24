@@ -21,5 +21,6 @@
 
 `service/`、`biz/`、`data/` 各自保持单层单包，不在三层内部再拆业务子目录（避免跨用例复用引发循环依赖或破坏同包事务辅助函数封装）：
 
-- 按领域前缀平铺：主文件命名为 `<domain>.go`（如 `authn.go`、`account.go`、`user.go`），同领域的规则、子流程或独立仓储拆分为 `<domain>_<topic>.go`（如 `authn_flow.go`、`user_initializer.go`），单测对应 `<domain>_test.go` 或 `<domain>_<topic>_test.go`。
+- 按领域前缀平铺：主文件命名为 `<domain>.go`（如 `authn.go`、`account.go`、`user.go`），同领域的规则、子流程拆分为 `<domain>_<topic>.go`（如 `authn_flow.go`、`user_initializer.go`），单测对应 `<domain>_test.go` 或 `<domain>_<topic>_test.go`。
+- `internal/data/` 层仓储区分：实现 `biz.XxxRepo` 接口的持久化仓储文件统一命名为 `<resource>_repo.go`（单测 `<resource>_repo_test.go`），以便与同包内不带 `_repo` 后缀的外部协议客户端、转换器及共享辅助文件（如 `data.go`、`k8s_common.go`、`git_provider.go`）清晰区分，并避免与 `biz/`、`service/` 层同名文件混淆；既有存量服务保持现状按需演进，新增服务与新增仓储统一采用 `_repo.go` 约定。
 - `data/schema/` 按 Ent 实体单数名一对一命名（如 `auth_flow.go`、`login_session.go`），不叠加领域前缀。

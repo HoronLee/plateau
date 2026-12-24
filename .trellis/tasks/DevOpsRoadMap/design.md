@@ -92,6 +92,8 @@ just controller::test
 
 应用创建时只填仓库地址。`owner/repo` 按安装时配置的内建 Forgejo 基址展开，`owner` 可为用户或组织，`repo` 是仓库名。外部仓库填完整 URL，保留 GitLab 子组路径。保存解析后的 URL，避免修改默认地址时已有应用指向其他仓库。仅在需要区分自建实例、Webhook 类型或私库集成时配置提供商与自动化凭据引用。凭据按连接绑定，禁止随意转发到其他主机。
 
+**仓库连接的渐进式接入层次**：首期夯实通用的 `Host URL + PAT + Webhook Secret` 方案，并在 `D2` 顺手补齐凭 PAT 拉取个人/组织可见仓库下拉点选及保存时自动幂等注册远端 PaC Webhook；后续面向企业自部署、商业版与公网托管形态再叠加第三方 Git OAuth 账号绑定与自配置 GitHub App / GitLab OAuth App（内置页内配置向导），兼顾内网零额外应用注册与公网一键授权体验。
+
 手动构建可以只在 YAML 里给检出任务填写地址。自动 CI 需要在读取 `.tekton/` 前通过 [PaC Repository](https://pipelinesascode.com/docs/guides/repository-crd/) 匹配事件和仓库。流水线直接用 [PaC 注入的 `{{ repo_url }}` 和 `{{ revision }}`](https://pipelinesascode.com/docs/guides/creating-pipelines/) 检出触发提交。仅使用 CD 时配置 Argo CD 的部署仓库即可。
 
 **Forgejo 与 Gitea**。[PaC Repository 规范](https://pipelinesascode.com/docs/api/repository-spec/)将 `gitea` 列为 `forgejo` 的兼容别名，两者共用[事件适配代码](https://github.com/tektoncd/pipelines-as-code/blob/main/pkg/provider/gitea/detect.go)。[Forgejo 适配目前处于技术预览](https://pipelinesascode.com/docs/providers/forgejo/)，仅更换 Git 服务无法取得另一套稳定适配器。保留内建 Forgejo，按固定版本[验收 PR、标签与状态回写](../archive/2026-12/12-18-devops-infra/implement.md#d-tekton-与构建)。
@@ -132,7 +134,7 @@ Kubernetes `Secret` 与 `ServiceAccount` 天然作用域为 `Namespace`，而 Pl
 
 | 功能组 | 菜单 | 典型操作 |
 | --- | --- | --- |
-| 持续集成 CI | 流水线、执行记录、制品 | 从定义或提交进入实际运行、定位失败步骤，按镜像摘要查看 Zot 与使用环境 |
+| 持续集成 CI | 流水线、制品 | 在类 GitHub Actions 单页双栏流水线视图中统一承载左栏定义/起步示例与右栏执行记录（减少冗余侧栏切换）并定位失败步骤，在制品页按镜像摘要查看 Zot 与使用环境 |
 | 持续部署 CD | 环境、部署、发布历史 | 查看目标、部署配置和发布记录，从 Argo CD 同步结果进入运行诊断，支持仅接入外部制品 |
 
 ### 首期执行可视化

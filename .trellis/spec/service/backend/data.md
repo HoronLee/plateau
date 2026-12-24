@@ -1,6 +1,6 @@
 # 持久化层
 
-仓储文件顺序：import → 私有 `xxxRepo` → `NewXxxRepo` → 实现 `biz.XxxRepo` 的方法。
+仓储文件命名与结构：新增服务与新增仓储实现统一命名为 `<resource>_repo.go`（对应 `<resource>_repo_test.go`），与同包内不带 `_repo` 后缀的外部客户端或公共辅助文件区分（存量老服务保持现状按需演进）；文件内顺序为 import → 私有 `xxxRepo` → `NewXxxRepo` → 实现 `biz.XxxRepo` 的方法。
 
 `data.go` 只承担共享资源、`NewData`、cleanup 和 ProviderSet；资源清理见 [启动装配](bootstrap.md)。Repo 用显式 Ent setter 写入，以 mapper 映射读取结果；仅在有恢复分支时使用 Try 变体。
 

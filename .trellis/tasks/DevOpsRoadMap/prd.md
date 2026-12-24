@@ -6,12 +6,12 @@
 
 ## 交付顺序
 
-下表是拆分后续任务的依据。**D0 已完成验收并归档**，后续从依赖已满足的第一行逐个选择下一个任务，讨论确认后补具体 PRD、设计和实施计划，验收后再更新进度。D2–D4 是 CI 路径，D5 可从 D1 直接开始，不要求接入内建 CI。
+下表是拆分后续任务的依据。**D0、D1 已完成验收并归档**，后续从依赖已满足的第一行逐个选择下一个任务，讨论确认后补具体 PRD、设计和实施计划，验收后再更新进度。D2–D4 是 CI 路径，D5 可从 D1 直接开始，不要求接入内建 CI。
 
 | 顺序 | 前置 | 可独立交付的范围 | 完成标准 |
 | --- | --- | --- | --- |
 | D0 基础设施（已完成） | 已有 Tilt 环境 | [12-18-devops-infra](../archive/2026-12/12-18-devops-infra/implement.md) 的 A–F：控制器工程、三套 Operator、仓库、构建和 GitOps 联调 | 已用上游工具跑通内网首发和失败回退，交付[可追踪的脱敏样本](../archive/2026-12/12-18-devops-infra/evidence.md) |
-| D1 应用、仓库连接与项目授权 | D0 | 纯无状态 `app/devops` 服务（`:20060/:20061`）、`devops.fga` 授权与审计、`RepoConnection` 与 `Application` 两套 CRD 及控制器调谐、Zot `auth.bearer` `/v2/token` 换票端点与项目级单镜像 Secret（`plateau-registry`）声明式自愈分发、Console 应用工作台与仓库连接页 | 项目内可管理显式仓库连接（派生 PaC `Repository` 与 Argo CD 仓库 Secret，被应用引用时禁止误删）并创建/查询/更新/解绑/删除应用（仅 CI、仅 CD 均可）。Zot 推拉统一经 `/v2/token` + OpenFGA 校验，项目封禁或删除即断权。重复调谐幂等，同仓多应用互不覆盖 |
+| D1 应用、仓库连接与项目授权（已完成） | D0 | [12-23-devops-app-repo-auth](../archive/2026-12/12-23-devops-app-repo-auth/prd.md)：纯无状态 `app/devops` 服务（`:20060/:20061`）、`devops.fga` 授权与审计、`RepoConnection` 与 `Application` 两套 CRD 及控制器调谐、Zot `auth.bearer` `/v2/token` 换票端点与项目级单镜像 Secret（`plateau-registry`）声明式自愈分发、Console 应用工作台与仓库连接页 | 项目内可管理显式仓库连接（派生 PaC `Repository` 与 Argo CD 仓库 Secret，被应用引用时禁止误删）并创建/查询/更新/解绑/删除应用（仅 CI、仅 CD 均可）。Zot 推拉统一经 `/v2/token` + OpenFGA 校验，项目封禁或删除即断权。重复调谐幂等，同仓多应用互不覆盖 |
 | D2 源码与流水线 | D1 | 基于已绑定 `RepoConnection` 识别仓库内原生 `.tekton/` 文件、触发条件、事件来源与执行历史概览，Console 流水线列表与定义查看 | 同仓两应用按路径触发。可查原始 YAML 和提交，能区分已知未匹配、待授权和执行失败；没有证据时只报告未发现执行 |
 | D3 执行详情与日志 | D2 | 类 Blue Ocean 只读阶段依赖图（DAG）、Task 与 Step 状态、耗时、错误定位、实时跟随和 Results/S3 历史回看，接入 PaC `custom-console-url-*` 跳回 Console | 并行、跳过、失败和同提交重跑正确展示。清理 Run 和 Pod 后可按 UID 查询留存期内的结果、搜索和复制日志。项目撤权后历史和实时访问均停止 |
 | D4 制品关联 | D3 | 按应用查询 Zot 镜像列表、复制拉取地址、关联构建和源码、跳转仓库 | 镜像按 Digest 标识，移动 Tag 不改变历史关联；不把构建缓存当作发布制品。失败构建不沿用上次制品 |
@@ -22,14 +22,14 @@
 
 D1–D6 分别拆分、各自验收。D6 是首期产品的整体验收点。D0 已有独立任务，不能以组件安装完成替代产品验收。
 
-- **入口**。项目下的应用工作台汇总状态；CI 下设流水线、执行记录、制品，CD 下设环境、部署、发布历史。Cloud Run 保持在「计算」下。页面职责见[首期执行可视化](design.md#首期执行可视化)。
+- **入口**。项目下的应用工作台汇总状态；CI 下设流水线、制品（流水线页采用类 GitHub Actions 单页双栏承载定义、起步示例与执行记录），CD 下设环境、部署、发布历史。Cloud Run 保持在「计算」下。页面职责见[首期执行可视化](design.md#首期执行可视化)。
 - **最少配置**。用已验证的[原生 PaC 示例](design.md#首期直接使用原生-tekton-配置)入门，参考 [CNB 构建实践](https://docs.cnb.cool/zh/build/quick-start.html)。不发明 `.plateau.yml`，不翻译 Actions 工作流，不要求先建可视化编辑器。已有 Actions 的团队可以保留外部 CI。
 - **交付核验**。使用[同一条版本追踪规则](design.md#跨组件版本追踪)核实运行版本。参考 [CNB 多环境审批](https://cnb.cool/examples/ecosystem/deploy-config)和 [KubeSphere 持续交付](https://kubesphere.io/zh/blogs/jenkins+argo-for-single-cluster-cd/)，通过 Git 评审和 Argo CD 同步发布，沿用项目现有的同步策略。
 
 ## 后续优先级与待决事项
 
 - **P1 常用操作**：手动运行、取消、重跑；从流水线页的「模板」按钮使用内置和自建模板。先验证授权和审计，再增加写操作。
-- **P2 扩展体验**：在 CI 增加「组件」页，分「社区」与「自制」。可视化配置编辑、复杂模板、审批设计器、研发效能分析和供应链签名放在功能主线之后。见[模板与组件设计](design.md#流水线模板与组件)。
+- **P2 扩展体验**：在 CI 增加「组件」页，分「社区」与「自制」；同时扩展 **Git 平台账号连接与多模式导入**——在长期保留 `Host URL + PAT + Webhook Secret`（D2 已支持凭 PAT 下拉列出个人/组织仓库与自动注册 PaC Webhook）的基础上，面向企业自部署、商业付费版与公网托管形态增加第三方 Git OAuth 账号绑定与自配置 GitHub App / GitLab OAuth App（配套控制台页内配置教程），实现免填 PAT 的一键选 Org 导仓与安装令牌自动续期。可视化配置编辑、复杂模板、审批设计器、研发效能分析和供应链签名放在功能主线之后。见[模板与组件设计](design.md#流水线模板与组件)。
 - **尚待决策**：是否允许从 Console 发起生产晋级和回退。首期按 Git 配置评审、合并和回退验收，不把控制台生产写入口设为必需，也不允许绕过 Git 改写同一工作负载。
 
 ## 可复用的后续场景
