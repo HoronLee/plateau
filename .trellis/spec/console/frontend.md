@@ -14,6 +14,13 @@
 - 桌面模块侧栏共享 `plateau_console_sidebar_collapsed`（`1` 为 `56px`，`0` 为 `224px`）。窄屏用模块名旁的下拉菜单，独立于折叠偏好且与全局抽屉互斥。导航开合不得重新挂载业务页、重置表单或重连日志。
 - 菜单沿用 `16px` Lucide 图标与 `currentColor`，纯图标控件需具备可访问名称。折叠菜单的 Tooltip 在悬停和键盘聚焦时均可见，箭头与浮层同色。提示与通知使用 `--popover`、`--popover-foreground`、`--border` 和至少 `13px` 的正文。Sonner 默认样式读取 `--normal-bg`、`--normal-text`、`--normal-border`，仅设置亮暗模式或工具类仍可能出现黑白底色；在全局通知组件映射这些变量，在亮暗模式与跟随浏览器时核对实际显示。
 
+## DevOps 项目与应用导航
+
+- `/projects/$projectId/devops` 的默认页是 `applications`。项目侧栏只列「应用」「执行记录」，底部「设置」进入 `settings/repositories`；新建应用页 `applications/new` 可以原地连接仓库，新增成功后只回填发起操作的字段，保留其余草稿。仓库连接归项目，可被多个应用复用。
+- `applications/$applicationId/{overview,pipelines,deployments,settings}` 使用应用侧栏，显示「全部应用」、应用切换器、概览与应用设置。源码应用显示「持续集成」下的流水线，关联部署目标的应用显示「持续部署」下的部署。分组不用英文后缀，不显示空组或未交付菜单。切换时在目标应用保留可用的页面，否则回概览；清除原应用的筛选、草稿和弹窗。最近访问按用户和项目隔离，只显示当前可见的应用。
+- `runs` 按项目查询执行记录，不读取 Git 定义。应用流水线使用路由中的应用 ID 限定 `ListPipelines` 和 `ListPipelineRuns`，流水线、分支和状态筛选随 URL 保存；不再选择应用。历史为主视图，按需打开定义与原始 YAML，定义入口提示异常数量。
+- `repoRefs` 中 `MISSING` 才引导起步；`UNREACHABLE` 展示读取失败和重试，`UNSUPPORTED_PROVIDER` 说明不支持。重试定义不影响历史。定义存在但没有运行时显示「未发现对应的执行记录」，不推断原因。单文件 `parseError` 不阻断其他定义，`resultsDegraded` 保留实时记录并提示归档暂不可用。查询失败不能当作空列表。
+
 ## Cloud Run 服务工作台
 
 - **范围**：`src/routes/_console/projects/$projectId/cloudrun/` 处理类型安全的参数、导航与装配，查询、表单和视图归 `src/features/cloudrun/`。日常迭代使用 `just web::console::dev`（Vite `:20042`），`CONSOLE_CLOUDRUN_PROXY_TARGET` 默认 `http://127.0.0.1:20050`；需要登录和网关验证时再用 `just dev` 启动 Tilt，访问 `https://console.plateau.localhost`。

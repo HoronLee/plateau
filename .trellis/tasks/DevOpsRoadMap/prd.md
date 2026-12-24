@@ -2,7 +2,7 @@
 
 [PlateauRoadMap](../PlateauRoadMap/prd.md) · [DevOps 技术与页面设计](design.md) · [基础设施归档记录](../archive/2026-12/12-18-devops-infra/implement.md) · [D0 脱敏证据样本](../archive/2026-12/12-18-devops-infra/evidence.md)
 
-首期以企业单体 HTTP 应用为例，数据库、会话和文件存储外置。让开发者从一次提交查到执行过程、制品和实际运行版本，能回答「为什么没触发」「哪一步失败」「旧版本是否仍在服务」。先实现执行可视化和诊断，流水线继续在 Git 中维护。
+首期以企业单体 HTTP 应用为例，数据库、会话和文件存储外置。让开发者从一次提交查到执行过程、制品和实际运行版本，能回答「哪些条件会触发构建」「哪一步失败」「旧版本是否仍在服务」。先实现执行可视化和故障定位，流水线继续在 Git 中维护。
 
 ## 交付顺序
 
@@ -11,25 +11,26 @@
 | 顺序 | 前置 | 可独立交付的范围 | 完成标准 |
 | --- | --- | --- | --- |
 | D0 基础设施（已完成） | 已有 Tilt 环境 | [12-18-devops-infra](../archive/2026-12/12-18-devops-infra/implement.md) 的 A–F：控制器工程、三套 Operator、仓库、构建和 GitOps 联调 | 已用上游工具跑通内网首发和失败回退，交付[可追踪的脱敏样本](../archive/2026-12/12-18-devops-infra/evidence.md) |
-| D1 应用、仓库连接与项目授权（已完成） | D0 | [12-23-devops-app-repo-auth](../archive/2026-12/12-23-devops-app-repo-auth/prd.md)：纯无状态 `app/devops` 服务（`:20060/:20061`）、`devops.fga` 授权与审计、`RepoConnection` 与 `Application` 两套 CRD 及控制器调谐、Zot `auth.bearer` `/v2/token` 换票端点与项目级单镜像 Secret（`plateau-registry`）声明式自愈分发、Console 应用工作台与仓库连接页 | 项目内可管理显式仓库连接（派生 PaC `Repository` 与 Argo CD 仓库 Secret，被应用引用时禁止误删）并创建/查询/更新/解绑/删除应用（仅 CI、仅 CD 均可）。Zot 推拉统一经 `/v2/token` + OpenFGA 校验，项目封禁或删除即断权。重复调谐幂等，同仓多应用互不覆盖 |
-| D2 源码与流水线 | D1 | 基于已绑定 `RepoConnection` 识别仓库内原生 `.tekton/` 文件、触发条件、事件来源与执行历史概览，Console 流水线列表与定义查看 | 同仓两应用按路径触发。可查原始 YAML 和提交，能区分已知未匹配、待授权和执行失败；没有证据时只报告未发现执行 |
+| D1 应用、仓库连接与项目授权（已完成） | D0 | [12-23-devops-app-repo-auth](../archive/2026-12/12-23-devops-app-repo-auth/prd.md)：纯无状态 `app/devops` 服务（`:20060/:20061`）、`devops.fga` 授权与审计、`RepoConn` 与 `Application` 两套 CRD 及控制器调谐、Zot `auth.bearer` `/v2/token` 换票端点与项目级单镜像 Secret（`plateau-registry`）声明式自愈分发、Console 应用工作台与仓库连接页 | 项目内可管理显式仓库连接（派生 PaC `Repository` 与 Argo CD 仓库 Secret，被应用引用时禁止误删）并创建/查询/更新/解绑/删除应用（仅 CI、仅 CD 均可）。Zot 推拉统一经 `/v2/token` + OpenFGA 校验，项目封禁或删除即断权。重复调谐幂等，同仓多应用互不覆盖 |
+| D2 源码与流水线 | D1 | 从 Git 导入应用并就地连接仓库，按应用查看 `.tekton/` 定义、触发条件和运行历史，在项目内集中查看执行记录 | 同仓两应用按路径触发，切换应用时保留所在功能页。可查原始 YAML 和提交，解析错误标在对应定义上；没有运行时显示空态 |
 | D3 执行详情与日志 | D2 | 类 Blue Ocean 只读阶段依赖图（DAG）、Task 与 Step 状态、耗时、错误定位、实时跟随和 Results/S3 历史回看，接入 PaC `custom-console-url-*` 跳回 Console | 并行、跳过、失败和同提交重跑正确展示。清理 Run 和 Pod 后可按 UID 查询留存期内的结果、搜索和复制日志。项目撤权后历史和实时访问均停止 |
 | D4 制品关联 | D3 | 按应用查询 Zot 镜像列表、复制拉取地址、关联构建和源码、跳转仓库 | 镜像按 Digest 标识，移动 Tag 不改变历史关联；不把构建缓存当作发布制品。失败构建不沿用上次制品 |
-| D5 环境与 GitOps 部署 | D1 | 环境管理、关联 Argo CD、部署与发布历史、运行诊断、原生界面跳转 | 只用部署仓库和外部镜像也能工作。分别观察 Deployment 和 Knative Service。能区分配置已同步、新版本已就绪和流量已切换 |
-| D6 端到端追踪 | D4、D5 | 在应用工作台联通交付各段，按环境反查源码，也能从制品反查使用环境 | 同一镜像从测试晋级生产可追溯。演练「新版本端口错误但旧版本仍在线」和 Git 回退。外部 CI 只展示可证实的关联，权限不足时不能借关联跳转读取其他项目数据 |
+| D5 环境与 GitOps 部署 | D1 | 独立管理项目级[环境](design.md#项目环境与部署目标d5)，多个应用可复用一个环境，一个应用可部署到多个环境。按应用或环境进入同一份部署详情，查看发布历史、运行诊断及 Argo CD | 可先建空环境；仍被引用时拒绝删除。仅使用部署仓库和外部镜像也能工作。分别观察 Deployment 和 Knative Service，区分配置已同步、新版本已就绪和流量已切换 |
+| D6 端到端追踪 | D4、D5 | 在应用概览联通交付各段，按环境反查源码，也能从制品反查使用环境 | 同一镜像从测试晋级生产可追溯。演练「新版本端口错误但旧版本仍在线」和 Git 回退。外部 CI 只展示可证实的关联，权限不足时不能借关联跳转读取其他项目数据 |
 
 ## 首期产品验收（P0）
 
 D1–D6 分别拆分、各自验收。D6 是首期产品的整体验收点。D0 已有独立任务，不能以组件安装完成替代产品验收。
 
-- **入口**。项目下的应用工作台汇总状态；CI 下设流水线、制品（流水线页采用类 GitHub Actions 单页双栏承载定义、起步示例与执行记录），CD 下设环境、部署、发布历史。Cloud Run 保持在「计算」下。页面职责见[首期执行可视化](design.md#首期执行可视化)。
+- **入口**。项目侧栏提供「应用」「执行记录」「环境」（D5），底部「设置」管理共享仓库连接。进入应用后切换为应用导航，按已启用能力展示「持续集成」「持续部署」，不展示未交付功能。发布历史在部署详情中查看。Cloud Run 保持在「计算」下。见[导航设计](design.md#console-导航与流水线模板)。
 - **最少配置**。用已验证的[原生 PaC 示例](design.md#首期直接使用原生-tekton-配置)入门，参考 [CNB 构建实践](https://docs.cnb.cool/zh/build/quick-start.html)。不发明 `.plateau.yml`，不翻译 Actions 工作流，不要求先建可视化编辑器。已有 Actions 的团队可以保留外部 CI。
 - **交付核验**。使用[同一条版本追踪规则](design.md#跨组件版本追踪)核实运行版本。参考 [CNB 多环境审批](https://cnb.cool/examples/ecosystem/deploy-config)和 [KubeSphere 持续交付](https://kubesphere.io/zh/blogs/jenkins+argo-for-single-cluster-cd/)，通过 Git 评审和 Argo CD 同步发布，沿用项目现有的同步策略。
 
 ## 后续优先级与待决事项
 
 - **P1 常用操作**：手动运行、取消、重跑；从流水线页的「模板」按钮使用内置和自建模板。先验证授权和审计，再增加写操作。
-- **P2 扩展体验**：在 CI 增加「组件」页，分「社区」与「自制」；同时扩展 **Git 平台账号连接与多模式导入**——在长期保留 `Host URL + PAT + Webhook Secret`（D2 已支持凭 PAT 下拉列出个人/组织仓库与自动注册 PaC Webhook）的基础上，面向企业自部署、商业付费版与公网托管形态增加第三方 Git OAuth 账号绑定与自配置 GitHub App / GitLab OAuth App（配套控制台页内配置教程），实现免填 PAT 的一键选 Org 导仓与安装令牌自动续期。可视化配置编辑、复杂模板、审批设计器、研发效能分析和供应链签名放在功能主线之后。见[模板与组件设计](design.md#流水线模板与组件)。
+- **P2 扩展体验**：在流水线内提供「组件」入口，分「社区」与「自制」；扩展 Git 平台账号连接，保留已有的凭令牌选仓与自动配置 Webhook，增加第三方 Git OAuth 与自配置 GitHub App / GitLab OAuth App。可视化配置编辑、复杂模板、审批设计器、研发效能分析和供应链签名放在功能主线之后。见[模板与组件设计](design.md#流水线模板与组件)。
+- [ ] **后续评估：按仓库启用 PaC [`status_checks.mode: per_pipelinerun`](https://github.com/tektoncd/pipelines-as-code/blob/v0.55.0/docs/content/docs/guides/repository-crd/status-checks.md)**。目前保持关闭。验证 Monorepo 的 PR 检查体验，尤其是 Forgejo 将跳过上报为 `success`（描述为 `Skipped`）时对必需检查的影响。Console 仍只展示真实执行记录。
 - **尚待决策**：是否允许从 Console 发起生产晋级和回退。首期按 Git 配置评审、合并和回退验收，不把控制台生产写入口设为必需，也不允许绕过 Git 改写同一工作负载。
 
 ## 可复用的后续场景
