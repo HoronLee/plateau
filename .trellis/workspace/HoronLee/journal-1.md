@@ -1357,3 +1357,42 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 48: 完成 DevOps D2 源码与流水线验收
+<!-- trellis-session: v=2 fp=a297ec3b74935ad7 -->
+
+**Date**: 2026-12-24
+**Task**: 完成 DevOps D2 源码与流水线验收
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+按应用导入 Git 仓库、查看流水线与执行历史；项目统一管理连接和跨应用执行记录。
+
+### Main Changes
+
+- 仓库契约统一为 RepoConn、connRef 与 artifact.repo，接入凭据选仓、自动 Webhook、原生 PaC 模板、按 UID 合并实时及归档记录。
+- Console 按项目与应用切换上下文，应用创建支持直接连接仓库；按分支、状态和应用筛选历史。仓库工具固定 gopls 0.25.0。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `82687e6b` | build(mise): pin gopls for project tooling |
+| `1d676ee2` | feat(devops)!: deliver source pipelines and history |
+| `84248f0c` | docs(devops): record D2 acceptance and D3 design |
+
+### Testing
+
+- [OK] 独立本地项目中，API 和 Worker 各自改动只触发一条构建，两个镜像均推送成功；清理单条运行后用原 UID 查询归档，撤权和软删后五个 CI 查询均立即返回 403。
+- [OK] 生成漂移、Proto、Kustomize、OpenFGA 36 项、DevOps 竞态与 lint、控制器 envtest、Console 73 项测试和全 Web 构建通过。验收明细见 D2 归档 implement.md。
+
+### Status
+
+[OK] **Completed**
+
+### Next Steps
+
+- D3 按项目与运行 UID 打开独立执行详情，展示阶段图、失败步骤和实时及历史日志。
