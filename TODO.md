@@ -19,6 +19,5 @@
 
 ## 基础设施与开发者工具演进（Infra & Tooling）
 
-- [x] 将重型 JVM `Kafka` 替换为轻量级云原生消息中间件 **NATS JetStream**（已完成 `servora/infra/nats`、`servora/transport/server/nats`、`plateau/security/audit/nats`、精简 `AuditEmitter` 配置、全 6 服务与 K8s/Tilt 清单迁移；母框架 `servora` 仍完整保留 Kafka 子模块）。
 - [ ] 云产品 API 稳定后，基于 Proto 注解构建 `protoc-gen-plateau-cli` 代码生成插件（类似 `protoc-gen-plateau-mcp`），自动生成面向租户开发者的 `plateau` Go CLI。
 - [ ] 当后续为 DevOps / OpenAPI 引入第三种服务端认证方式（如 PAT / API Key）或单端口需要混合凭据认证时，参考 `servora-admin/internal/security/authn/middleware.go` 将 `security/authn/{jwt,session}` 公共的 `ruleTable` 路由规则分发内核提取到 `security/authn/middleware.go`（当前仅 `jwt` 与 `session` 分服务独立使用，暂无需提前重构）。
