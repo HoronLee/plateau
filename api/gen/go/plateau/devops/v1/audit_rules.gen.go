@@ -39,6 +39,9 @@ var _auditRules = map[string]*v1.AuditRule{
 	"/plateau.devops.v1.PipelineRunService/ListPipelineRuns": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
+	"/plateau.devops.v1.PipelineRunService/WatchPipelineRunLogs": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
 	"/plateau.devops.v1.PipelineService/GetPipeline": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},

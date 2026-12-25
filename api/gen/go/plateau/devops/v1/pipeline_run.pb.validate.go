@@ -184,6 +184,42 @@ func (m *PipelineRun) validate(all bool) error {
 
 	// no validation rules for DurationMs
 
+	// no validation rules for TopologyAvailable
+
+	for idx, item := range m.GetTasks() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PipelineRunValidationError{
+						field:  fmt.Sprintf("Tasks[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PipelineRunValidationError{
+						field:  fmt.Sprintf("Tasks[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PipelineRunValidationError{
+					field:  fmt.Sprintf("Tasks[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
 	if len(errors) > 0 {
 		return PipelineRunMultiError(errors)
 	}
@@ -260,6 +296,387 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = PipelineRunValidationError{}
+
+// Validate checks the field values on PipelineTaskRun with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// first error encountered is returned, or nil if there are no violations.
+func (m *PipelineTaskRun) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PipelineTaskRun with the rules
+// defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// PipelineTaskRunMultiError, or nil if none found.
+func (m *PipelineTaskRun) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PipelineTaskRun) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for TaskName
+
+	// no validation rules for TaskRunName
+
+	// no validation rules for TaskRunUid
+
+	// no validation rules for DisplayName
+
+	// no validation rules for IsFinally
+
+	// no validation rules for State
+
+	// no validation rules for StatusReason
+
+	// no validation rules for StatusMessage
+
+	if all {
+		switch v := interface{}(m.GetStartTime()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PipelineTaskRunValidationError{
+					field:  "StartTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PipelineTaskRunValidationError{
+					field:  "StartTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetStartTime()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PipelineTaskRunValidationError{
+				field:  "StartTime",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetCompleteTime()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PipelineTaskRunValidationError{
+					field:  "CompleteTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PipelineTaskRunValidationError{
+					field:  "CompleteTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCompleteTime()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PipelineTaskRunValidationError{
+				field:  "CompleteTime",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for DurationMs
+
+	for idx, item := range m.GetSteps() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, PipelineTaskRunValidationError{
+						field:  fmt.Sprintf("Steps[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, PipelineTaskRunValidationError{
+						field:  fmt.Sprintf("Steps[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return PipelineTaskRunValidationError{
+					field:  fmt.Sprintf("Steps[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
+	if len(errors) > 0 {
+		return PipelineTaskRunMultiError(errors)
+	}
+
+	return nil
+}
+
+// PipelineTaskRunMultiError is an error wrapping multiple validation errors
+// returned by PipelineTaskRun.ValidateAll() if the designated constraints
+// aren't met.
+type PipelineTaskRunMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PipelineTaskRunMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PipelineTaskRunMultiError) AllErrors() []error { return m }
+
+// PipelineTaskRunValidationError is the validation error returned by
+// PipelineTaskRun.Validate if the designated constraints aren't met.
+type PipelineTaskRunValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PipelineTaskRunValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PipelineTaskRunValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PipelineTaskRunValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PipelineTaskRunValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PipelineTaskRunValidationError) ErrorName() string { return "PipelineTaskRunValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PipelineTaskRunValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPipelineTaskRun.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PipelineTaskRunValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PipelineTaskRunValidationError{}
+
+// Validate checks the field values on PipelineStep with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *PipelineStep) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on PipelineStep with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in PipelineStepMultiError, or
+// nil if none found.
+func (m *PipelineStep) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *PipelineStep) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for StepName
+
+	// no validation rules for State
+
+	// no validation rules for TerminationReason
+
+	// no validation rules for StatusMessage
+
+	if all {
+		switch v := interface{}(m.GetStartTime()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PipelineStepValidationError{
+					field:  "StartTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PipelineStepValidationError{
+					field:  "StartTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetStartTime()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PipelineStepValidationError{
+				field:  "StartTime",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	if all {
+		switch v := interface{}(m.GetCompleteTime()).(type) {
+		case interface{ ValidateAll() error }:
+			if err := v.ValidateAll(); err != nil {
+				errors = append(errors, PipelineStepValidationError{
+					field:  "CompleteTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		case interface{ Validate() error }:
+			if err := v.Validate(); err != nil {
+				errors = append(errors, PipelineStepValidationError{
+					field:  "CompleteTime",
+					reason: "embedded message failed validation",
+					cause:  err,
+				})
+			}
+		}
+	} else if v, ok := interface{}(m.GetCompleteTime()).(interface{ Validate() error }); ok {
+		if err := v.Validate(); err != nil {
+			return PipelineStepValidationError{
+				field:  "CompleteTime",
+				reason: "embedded message failed validation",
+				cause:  err,
+			}
+		}
+	}
+
+	// no validation rules for DurationMs
+
+	if m.ExitCode != nil {
+		// no validation rules for ExitCode
+	}
+
+	if len(errors) > 0 {
+		return PipelineStepMultiError(errors)
+	}
+
+	return nil
+}
+
+// PipelineStepMultiError is an error wrapping multiple validation errors
+// returned by PipelineStep.ValidateAll() if the designated constraints aren't met.
+type PipelineStepMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m PipelineStepMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m PipelineStepMultiError) AllErrors() []error { return m }
+
+// PipelineStepValidationError is the validation error returned by
+// PipelineStep.Validate if the designated constraints aren't met.
+type PipelineStepValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e PipelineStepValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e PipelineStepValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e PipelineStepValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e PipelineStepValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e PipelineStepValidationError) ErrorName() string { return "PipelineStepValidationError" }
+
+// Error satisfies the builtin error interface
+func (e PipelineStepValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sPipelineStep.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = PipelineStepValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = PipelineStepValidationError{}
 
 // Validate checks the field values on ListPipelineRunsRequest with the rules
 // defined in the proto definition for this message. If any rules are
@@ -630,3 +1047,233 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = GetPipelineRunRequestValidationError{}
+
+// Validate checks the field values on WatchPipelineRunLogsRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *WatchPipelineRunLogsRequest) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on WatchPipelineRunLogsRequest with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// WatchPipelineRunLogsRequestMultiError, or nil if none found.
+func (m *WatchPipelineRunLogsRequest) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *WatchPipelineRunLogsRequest) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for Name
+
+	// no validation rules for TaskName
+
+	// no validation rules for StepName
+
+	if m.Follow != nil {
+		// no validation rules for Follow
+	}
+
+	if m.TailLines != nil {
+		// no validation rules for TailLines
+	}
+
+	if len(errors) > 0 {
+		return WatchPipelineRunLogsRequestMultiError(errors)
+	}
+
+	return nil
+}
+
+// WatchPipelineRunLogsRequestMultiError is an error wrapping multiple
+// validation errors returned by WatchPipelineRunLogsRequest.ValidateAll() if
+// the designated constraints aren't met.
+type WatchPipelineRunLogsRequestMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m WatchPipelineRunLogsRequestMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m WatchPipelineRunLogsRequestMultiError) AllErrors() []error { return m }
+
+// WatchPipelineRunLogsRequestValidationError is the validation error returned
+// by WatchPipelineRunLogsRequest.Validate if the designated constraints
+// aren't met.
+type WatchPipelineRunLogsRequestValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e WatchPipelineRunLogsRequestValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e WatchPipelineRunLogsRequestValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e WatchPipelineRunLogsRequestValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e WatchPipelineRunLogsRequestValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e WatchPipelineRunLogsRequestValidationError) ErrorName() string {
+	return "WatchPipelineRunLogsRequestValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e WatchPipelineRunLogsRequestValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sWatchPipelineRunLogsRequest.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = WatchPipelineRunLogsRequestValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = WatchPipelineRunLogsRequestValidationError{}
+
+// Validate checks the field values on WatchPipelineRunLogsResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the first error encountered is returned, or nil if there are no violations.
+func (m *WatchPipelineRunLogsResponse) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on WatchPipelineRunLogsResponse with the
+// rules defined in the proto definition for this message. If any rules are
+// violated, the result is a list of violation errors wrapped in
+// WatchPipelineRunLogsResponseMultiError, or nil if none found.
+func (m *WatchPipelineRunLogsResponse) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *WatchPipelineRunLogsResponse) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for TaskName
+
+	// no validation rules for StepName
+
+	// no validation rules for StorageSource
+
+	// no validation rules for Eof
+
+	// no validation rules for Truncated
+
+	if len(errors) > 0 {
+		return WatchPipelineRunLogsResponseMultiError(errors)
+	}
+
+	return nil
+}
+
+// WatchPipelineRunLogsResponseMultiError is an error wrapping multiple
+// validation errors returned by WatchPipelineRunLogsResponse.ValidateAll() if
+// the designated constraints aren't met.
+type WatchPipelineRunLogsResponseMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m WatchPipelineRunLogsResponseMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m WatchPipelineRunLogsResponseMultiError) AllErrors() []error { return m }
+
+// WatchPipelineRunLogsResponseValidationError is the validation error returned
+// by WatchPipelineRunLogsResponse.Validate if the designated constraints
+// aren't met.
+type WatchPipelineRunLogsResponseValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e WatchPipelineRunLogsResponseValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e WatchPipelineRunLogsResponseValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e WatchPipelineRunLogsResponseValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e WatchPipelineRunLogsResponseValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e WatchPipelineRunLogsResponseValidationError) ErrorName() string {
+	return "WatchPipelineRunLogsResponseValidationError"
+}
+
+// Error satisfies the builtin error interface
+func (e WatchPipelineRunLogsResponseValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sWatchPipelineRunLogsResponse.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = WatchPipelineRunLogsResponseValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = WatchPipelineRunLogsResponseValidationError{}

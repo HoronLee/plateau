@@ -74,6 +74,8 @@ var PipelineRunFields = struct {
 	StartTime             PipelineRunFieldPath
 	CompleteTime          PipelineRunFieldPath
 	DurationMs            PipelineRunFieldPath
+	TopologyAvailable     PipelineRunFieldPath
+	Tasks                 PipelineRunFieldPath
 }{
 	Name:                  PipelineRunFieldPath{path: "name"},
 	Uid:                   PipelineRunFieldPath{path: "uid"},
@@ -99,6 +101,8 @@ var PipelineRunFields = struct {
 	StartTime:             PipelineRunFieldPath{path: "start_time"},
 	CompleteTime:          PipelineRunFieldPath{path: "complete_time"},
 	DurationMs:            PipelineRunFieldPath{path: "duration_ms"},
+	TopologyAvailable:     PipelineRunFieldPath{path: "topology_available"},
+	Tasks:                 PipelineRunFieldPath{path: "tasks"},
 }
 
 // PipelineRunUpdateFields contains every mutable client-writable resource field path.

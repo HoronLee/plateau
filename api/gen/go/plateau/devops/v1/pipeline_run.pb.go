@@ -196,6 +196,130 @@ func (PipelineRunStorageSource) EnumDescriptor() ([]byte, []int) {
 	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{2}
 }
 
+// PipelineTaskState normalizes Tekton TaskRun and skipped task states for execution graphs.
+type PipelineTaskState int32
+
+const (
+	PipelineTaskState_PIPELINE_TASK_STATE_UNSPECIFIED PipelineTaskState = 0
+	PipelineTaskState_PIPELINE_TASK_STATE_QUEUED      PipelineTaskState = 1
+	PipelineTaskState_PIPELINE_TASK_STATE_RUNNING     PipelineTaskState = 2
+	PipelineTaskState_PIPELINE_TASK_STATE_SUCCEEDED   PipelineTaskState = 3
+	PipelineTaskState_PIPELINE_TASK_STATE_FAILED      PipelineTaskState = 4
+	PipelineTaskState_PIPELINE_TASK_STATE_SKIPPED     PipelineTaskState = 5
+	PipelineTaskState_PIPELINE_TASK_STATE_CANCELLED   PipelineTaskState = 6
+	PipelineTaskState_PIPELINE_TASK_STATE_TIMED_OUT   PipelineTaskState = 7
+)
+
+// Enum value maps for PipelineTaskState.
+var (
+	PipelineTaskState_name = map[int32]string{
+		0: "PIPELINE_TASK_STATE_UNSPECIFIED",
+		1: "PIPELINE_TASK_STATE_QUEUED",
+		2: "PIPELINE_TASK_STATE_RUNNING",
+		3: "PIPELINE_TASK_STATE_SUCCEEDED",
+		4: "PIPELINE_TASK_STATE_FAILED",
+		5: "PIPELINE_TASK_STATE_SKIPPED",
+		6: "PIPELINE_TASK_STATE_CANCELLED",
+		7: "PIPELINE_TASK_STATE_TIMED_OUT",
+	}
+	PipelineTaskState_value = map[string]int32{
+		"PIPELINE_TASK_STATE_UNSPECIFIED": 0,
+		"PIPELINE_TASK_STATE_QUEUED":      1,
+		"PIPELINE_TASK_STATE_RUNNING":     2,
+		"PIPELINE_TASK_STATE_SUCCEEDED":   3,
+		"PIPELINE_TASK_STATE_FAILED":      4,
+		"PIPELINE_TASK_STATE_SKIPPED":     5,
+		"PIPELINE_TASK_STATE_CANCELLED":   6,
+		"PIPELINE_TASK_STATE_TIMED_OUT":   7,
+	}
+)
+
+func (x PipelineTaskState) Enum() *PipelineTaskState {
+	p := new(PipelineTaskState)
+	*p = x
+	return p
+}
+
+func (x PipelineTaskState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PipelineTaskState) Descriptor() protoreflect.EnumDescriptor {
+	return file_plateau_devops_v1_pipeline_run_proto_enumTypes[3].Descriptor()
+}
+
+func (PipelineTaskState) Type() protoreflect.EnumType {
+	return &file_plateau_devops_v1_pipeline_run_proto_enumTypes[3]
+}
+
+func (x PipelineTaskState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PipelineTaskState.Descriptor instead.
+func (PipelineTaskState) EnumDescriptor() ([]byte, []int) {
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{3}
+}
+
+// PipelineStepState classifies the execution state of one Tekton TaskRun step container.
+type PipelineStepState int32
+
+const (
+	PipelineStepState_PIPELINE_STEP_STATE_UNSPECIFIED PipelineStepState = 0
+	PipelineStepState_PIPELINE_STEP_STATE_WAITING     PipelineStepState = 1
+	PipelineStepState_PIPELINE_STEP_STATE_RUNNING     PipelineStepState = 2
+	PipelineStepState_PIPELINE_STEP_STATE_SUCCEEDED   PipelineStepState = 3
+	PipelineStepState_PIPELINE_STEP_STATE_FAILED      PipelineStepState = 4
+	PipelineStepState_PIPELINE_STEP_STATE_SKIPPED     PipelineStepState = 5
+)
+
+// Enum value maps for PipelineStepState.
+var (
+	PipelineStepState_name = map[int32]string{
+		0: "PIPELINE_STEP_STATE_UNSPECIFIED",
+		1: "PIPELINE_STEP_STATE_WAITING",
+		2: "PIPELINE_STEP_STATE_RUNNING",
+		3: "PIPELINE_STEP_STATE_SUCCEEDED",
+		4: "PIPELINE_STEP_STATE_FAILED",
+		5: "PIPELINE_STEP_STATE_SKIPPED",
+	}
+	PipelineStepState_value = map[string]int32{
+		"PIPELINE_STEP_STATE_UNSPECIFIED": 0,
+		"PIPELINE_STEP_STATE_WAITING":     1,
+		"PIPELINE_STEP_STATE_RUNNING":     2,
+		"PIPELINE_STEP_STATE_SUCCEEDED":   3,
+		"PIPELINE_STEP_STATE_FAILED":      4,
+		"PIPELINE_STEP_STATE_SKIPPED":     5,
+	}
+)
+
+func (x PipelineStepState) Enum() *PipelineStepState {
+	p := new(PipelineStepState)
+	*p = x
+	return p
+}
+
+func (x PipelineStepState) String() string {
+	return protoimpl.X.EnumStringOf(x.Descriptor(), protoreflect.EnumNumber(x))
+}
+
+func (PipelineStepState) Descriptor() protoreflect.EnumDescriptor {
+	return file_plateau_devops_v1_pipeline_run_proto_enumTypes[4].Descriptor()
+}
+
+func (PipelineStepState) Type() protoreflect.EnumType {
+	return &file_plateau_devops_v1_pipeline_run_proto_enumTypes[4]
+}
+
+func (x PipelineStepState) Number() protoreflect.EnumNumber {
+	return protoreflect.EnumNumber(x)
+}
+
+// Deprecated: Use PipelineStepState.Descriptor instead.
+func (PipelineStepState) EnumDescriptor() ([]byte, []int) {
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{4}
+}
+
 // PipelineRun summarizes one Tekton PipelineRun execution keyed by its immutable UID.
 type PipelineRun struct {
 	state                 protoimpl.MessageState   `protogen:"open.v1"`
@@ -223,6 +347,8 @@ type PipelineRun struct {
 	StartTime             *timestamppb.Timestamp   `protobuf:"bytes,22,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
 	CompleteTime          *timestamppb.Timestamp   `protobuf:"bytes,23,opt,name=complete_time,json=completeTime,proto3" json:"complete_time,omitempty"`
 	DurationMs            int64                    `protobuf:"varint,24,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	TopologyAvailable     bool                     `protobuf:"varint,25,opt,name=topology_available,json=topologyAvailable,proto3" json:"topology_available,omitempty"`
+	Tasks                 []*PipelineTaskRun       `protobuf:"bytes,26,rep,name=tasks,proto3" json:"tasks,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -425,6 +551,262 @@ func (x *PipelineRun) GetDurationMs() int64 {
 	return 0
 }
 
+func (x *PipelineRun) GetTopologyAvailable() bool {
+	if x != nil {
+		return x.TopologyAvailable
+	}
+	return false
+}
+
+func (x *PipelineRun) GetTasks() []*PipelineTaskRun {
+	if x != nil {
+		return x.Tasks
+	}
+	return nil
+}
+
+// PipelineTaskRun represents one declared or observed PipelineTask execution in a PipelineRun detail snapshot.
+type PipelineTaskRun struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	TaskName      string                 `protobuf:"bytes,1,opt,name=task_name,json=taskName,proto3" json:"task_name,omitempty"`
+	TaskRunName   string                 `protobuf:"bytes,2,opt,name=task_run_name,json=taskRunName,proto3" json:"task_run_name,omitempty"`
+	TaskRunUid    string                 `protobuf:"bytes,3,opt,name=task_run_uid,json=taskRunUid,proto3" json:"task_run_uid,omitempty"`
+	DisplayName   string                 `protobuf:"bytes,4,opt,name=display_name,json=displayName,proto3" json:"display_name,omitempty"`
+	IsFinally     bool                   `protobuf:"varint,5,opt,name=is_finally,json=isFinally,proto3" json:"is_finally,omitempty"`
+	RunAfter      []string               `protobuf:"bytes,6,rep,name=run_after,json=runAfter,proto3" json:"run_after,omitempty"`
+	State         PipelineTaskState      `protobuf:"varint,7,opt,name=state,proto3,enum=plateau.devops.v1.PipelineTaskState" json:"state,omitempty"`
+	StatusReason  string                 `protobuf:"bytes,8,opt,name=status_reason,json=statusReason,proto3" json:"status_reason,omitempty"`
+	StatusMessage string                 `protobuf:"bytes,9,opt,name=status_message,json=statusMessage,proto3" json:"status_message,omitempty"`
+	StartTime     *timestamppb.Timestamp `protobuf:"bytes,10,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	CompleteTime  *timestamppb.Timestamp `protobuf:"bytes,11,opt,name=complete_time,json=completeTime,proto3" json:"complete_time,omitempty"`
+	DurationMs    int64                  `protobuf:"varint,12,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	Steps         []*PipelineStep        `protobuf:"bytes,13,rep,name=steps,proto3" json:"steps,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *PipelineTaskRun) Reset() {
+	*x = PipelineTaskRun{}
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[1]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PipelineTaskRun) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PipelineTaskRun) ProtoMessage() {}
+
+func (x *PipelineTaskRun) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[1]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PipelineTaskRun.ProtoReflect.Descriptor instead.
+func (*PipelineTaskRun) Descriptor() ([]byte, []int) {
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{1}
+}
+
+func (x *PipelineTaskRun) GetTaskName() string {
+	if x != nil {
+		return x.TaskName
+	}
+	return ""
+}
+
+func (x *PipelineTaskRun) GetTaskRunName() string {
+	if x != nil {
+		return x.TaskRunName
+	}
+	return ""
+}
+
+func (x *PipelineTaskRun) GetTaskRunUid() string {
+	if x != nil {
+		return x.TaskRunUid
+	}
+	return ""
+}
+
+func (x *PipelineTaskRun) GetDisplayName() string {
+	if x != nil {
+		return x.DisplayName
+	}
+	return ""
+}
+
+func (x *PipelineTaskRun) GetIsFinally() bool {
+	if x != nil {
+		return x.IsFinally
+	}
+	return false
+}
+
+func (x *PipelineTaskRun) GetRunAfter() []string {
+	if x != nil {
+		return x.RunAfter
+	}
+	return nil
+}
+
+func (x *PipelineTaskRun) GetState() PipelineTaskState {
+	if x != nil {
+		return x.State
+	}
+	return PipelineTaskState_PIPELINE_TASK_STATE_UNSPECIFIED
+}
+
+func (x *PipelineTaskRun) GetStatusReason() string {
+	if x != nil {
+		return x.StatusReason
+	}
+	return ""
+}
+
+func (x *PipelineTaskRun) GetStatusMessage() string {
+	if x != nil {
+		return x.StatusMessage
+	}
+	return ""
+}
+
+func (x *PipelineTaskRun) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *PipelineTaskRun) GetCompleteTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompleteTime
+	}
+	return nil
+}
+
+func (x *PipelineTaskRun) GetDurationMs() int64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
+func (x *PipelineTaskRun) GetSteps() []*PipelineStep {
+	if x != nil {
+		return x.Steps
+	}
+	return nil
+}
+
+// PipelineStep describes one step inside a PipelineTaskRun without exposing internal Pod container prefixes.
+type PipelineStep struct {
+	state             protoimpl.MessageState `protogen:"open.v1"`
+	StepName          string                 `protobuf:"bytes,1,opt,name=step_name,json=stepName,proto3" json:"step_name,omitempty"`
+	State             PipelineStepState      `protobuf:"varint,2,opt,name=state,proto3,enum=plateau.devops.v1.PipelineStepState" json:"state,omitempty"`
+	ExitCode          *int32                 `protobuf:"varint,3,opt,name=exit_code,json=exitCode,proto3,oneof" json:"exit_code,omitempty"`
+	TerminationReason string                 `protobuf:"bytes,4,opt,name=termination_reason,json=terminationReason,proto3" json:"termination_reason,omitempty"`
+	StatusMessage     string                 `protobuf:"bytes,5,opt,name=status_message,json=statusMessage,proto3" json:"status_message,omitempty"`
+	StartTime         *timestamppb.Timestamp `protobuf:"bytes,6,opt,name=start_time,json=startTime,proto3" json:"start_time,omitempty"`
+	CompleteTime      *timestamppb.Timestamp `protobuf:"bytes,7,opt,name=complete_time,json=completeTime,proto3" json:"complete_time,omitempty"`
+	DurationMs        int64                  `protobuf:"varint,8,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
+}
+
+func (x *PipelineStep) Reset() {
+	*x = PipelineStep{}
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *PipelineStep) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*PipelineStep) ProtoMessage() {}
+
+func (x *PipelineStep) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use PipelineStep.ProtoReflect.Descriptor instead.
+func (*PipelineStep) Descriptor() ([]byte, []int) {
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *PipelineStep) GetStepName() string {
+	if x != nil {
+		return x.StepName
+	}
+	return ""
+}
+
+func (x *PipelineStep) GetState() PipelineStepState {
+	if x != nil {
+		return x.State
+	}
+	return PipelineStepState_PIPELINE_STEP_STATE_UNSPECIFIED
+}
+
+func (x *PipelineStep) GetExitCode() int32 {
+	if x != nil && x.ExitCode != nil {
+		return *x.ExitCode
+	}
+	return 0
+}
+
+func (x *PipelineStep) GetTerminationReason() string {
+	if x != nil {
+		return x.TerminationReason
+	}
+	return ""
+}
+
+func (x *PipelineStep) GetStatusMessage() string {
+	if x != nil {
+		return x.StatusMessage
+	}
+	return ""
+}
+
+func (x *PipelineStep) GetStartTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.StartTime
+	}
+	return nil
+}
+
+func (x *PipelineStep) GetCompleteTime() *timestamppb.Timestamp {
+	if x != nil {
+		return x.CompleteTime
+	}
+	return nil
+}
+
+func (x *PipelineStep) GetDurationMs() int64 {
+	if x != nil {
+		return x.DurationMs
+	}
+	return 0
+}
+
 // ListPipelineRunsRequest filters and paginates PipelineRuns under a project.
 type ListPipelineRunsRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
@@ -446,7 +828,7 @@ type ListPipelineRunsRequest struct {
 
 func (x *ListPipelineRunsRequest) Reset() {
 	*x = ListPipelineRunsRequest{}
-	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[1]
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[3]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -458,7 +840,7 @@ func (x *ListPipelineRunsRequest) String() string {
 func (*ListPipelineRunsRequest) ProtoMessage() {}
 
 func (x *ListPipelineRunsRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[1]
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[3]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -471,7 +853,7 @@ func (x *ListPipelineRunsRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPipelineRunsRequest.ProtoReflect.Descriptor instead.
 func (*ListPipelineRunsRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{1}
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{3}
 }
 
 func (x *ListPipelineRunsRequest) GetParent() string {
@@ -570,7 +952,7 @@ type ListPipelineRunsResponse struct {
 
 func (x *ListPipelineRunsResponse) Reset() {
 	*x = ListPipelineRunsResponse{}
-	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[2]
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[4]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -582,7 +964,7 @@ func (x *ListPipelineRunsResponse) String() string {
 func (*ListPipelineRunsResponse) ProtoMessage() {}
 
 func (x *ListPipelineRunsResponse) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[2]
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[4]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -595,7 +977,7 @@ func (x *ListPipelineRunsResponse) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use ListPipelineRunsResponse.ProtoReflect.Descriptor instead.
 func (*ListPipelineRunsResponse) Descriptor() ([]byte, []int) {
-	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{2}
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{4}
 }
 
 func (x *ListPipelineRunsResponse) GetPipelineRuns() []*PipelineRun {
@@ -619,7 +1001,7 @@ func (x *ListPipelineRunsResponse) GetResultsDegraded() bool {
 	return false
 }
 
-// GetPipelineRunRequest retrieves one PipelineRun by canonical resource name containing its immutable UID.
+// GetPipelineRunRequest retrieves one PipelineRun by immutable UID or Kubernetes name.
 type GetPipelineRunRequest struct {
 	state         protoimpl.MessageState `protogen:"open.v1"`
 	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
@@ -629,7 +1011,7 @@ type GetPipelineRunRequest struct {
 
 func (x *GetPipelineRunRequest) Reset() {
 	*x = GetPipelineRunRequest{}
-	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[3]
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[5]
 	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 	ms.StoreMessageInfo(mi)
 }
@@ -641,7 +1023,7 @@ func (x *GetPipelineRunRequest) String() string {
 func (*GetPipelineRunRequest) ProtoMessage() {}
 
 func (x *GetPipelineRunRequest) ProtoReflect() protoreflect.Message {
-	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[3]
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[5]
 	if x != nil {
 		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
 		if ms.LoadMessageInfo() == nil {
@@ -654,7 +1036,7 @@ func (x *GetPipelineRunRequest) ProtoReflect() protoreflect.Message {
 
 // Deprecated: Use GetPipelineRunRequest.ProtoReflect.Descriptor instead.
 func (*GetPipelineRunRequest) Descriptor() ([]byte, []int) {
-	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{3}
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{5}
 }
 
 func (x *GetPipelineRunRequest) GetName() string {
@@ -664,11 +1046,174 @@ func (x *GetPipelineRunRequest) GetName() string {
 	return ""
 }
 
+// WatchPipelineRunLogsRequest subscribes to live or archived logs for one task (or one specific step) in a PipelineRun.
+type WatchPipelineRunLogsRequest struct {
+	state         protoimpl.MessageState `protogen:"open.v1"`
+	Name          string                 `protobuf:"bytes,1,opt,name=name,proto3" json:"name,omitempty"`
+	TaskName      string                 `protobuf:"bytes,2,opt,name=task_name,json=taskName,proto3" json:"task_name,omitempty"`
+	StepName      string                 `protobuf:"bytes,3,opt,name=step_name,json=stepName,proto3" json:"step_name,omitempty"`
+	Follow        *bool                  `protobuf:"varint,4,opt,name=follow,proto3,oneof" json:"follow,omitempty"`
+	TailLines     *int32                 `protobuf:"varint,5,opt,name=tail_lines,json=tailLines,proto3,oneof" json:"tail_lines,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchPipelineRunLogsRequest) Reset() {
+	*x = WatchPipelineRunLogsRequest{}
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[6]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchPipelineRunLogsRequest) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchPipelineRunLogsRequest) ProtoMessage() {}
+
+func (x *WatchPipelineRunLogsRequest) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[6]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchPipelineRunLogsRequest.ProtoReflect.Descriptor instead.
+func (*WatchPipelineRunLogsRequest) Descriptor() ([]byte, []int) {
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{6}
+}
+
+func (x *WatchPipelineRunLogsRequest) GetName() string {
+	if x != nil {
+		return x.Name
+	}
+	return ""
+}
+
+func (x *WatchPipelineRunLogsRequest) GetTaskName() string {
+	if x != nil {
+		return x.TaskName
+	}
+	return ""
+}
+
+func (x *WatchPipelineRunLogsRequest) GetStepName() string {
+	if x != nil {
+		return x.StepName
+	}
+	return ""
+}
+
+func (x *WatchPipelineRunLogsRequest) GetFollow() bool {
+	if x != nil && x.Follow != nil {
+		return *x.Follow
+	}
+	return false
+}
+
+func (x *WatchPipelineRunLogsRequest) GetTailLines() int32 {
+	if x != nil && x.TailLines != nil {
+		return *x.TailLines
+	}
+	return 0
+}
+
+// WatchPipelineRunLogsResponse delivers one batched chunk of step log lines or an explicit end-of-stream marker.
+type WatchPipelineRunLogsResponse struct {
+	state         protoimpl.MessageState   `protogen:"open.v1"`
+	TaskName      string                   `protobuf:"bytes,1,opt,name=task_name,json=taskName,proto3" json:"task_name,omitempty"`
+	StepName      string                   `protobuf:"bytes,2,opt,name=step_name,json=stepName,proto3" json:"step_name,omitempty"`
+	Lines         []string                 `protobuf:"bytes,3,rep,name=lines,proto3" json:"lines,omitempty"`
+	StorageSource PipelineRunStorageSource `protobuf:"varint,4,opt,name=storage_source,json=storageSource,proto3,enum=plateau.devops.v1.PipelineRunStorageSource" json:"storage_source,omitempty"`
+	Eof           bool                     `protobuf:"varint,5,opt,name=eof,proto3" json:"eof,omitempty"`
+	Truncated     bool                     `protobuf:"varint,6,opt,name=truncated,proto3" json:"truncated,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *WatchPipelineRunLogsResponse) Reset() {
+	*x = WatchPipelineRunLogsResponse{}
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[7]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *WatchPipelineRunLogsResponse) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*WatchPipelineRunLogsResponse) ProtoMessage() {}
+
+func (x *WatchPipelineRunLogsResponse) ProtoReflect() protoreflect.Message {
+	mi := &file_plateau_devops_v1_pipeline_run_proto_msgTypes[7]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use WatchPipelineRunLogsResponse.ProtoReflect.Descriptor instead.
+func (*WatchPipelineRunLogsResponse) Descriptor() ([]byte, []int) {
+	return file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP(), []int{7}
+}
+
+func (x *WatchPipelineRunLogsResponse) GetTaskName() string {
+	if x != nil {
+		return x.TaskName
+	}
+	return ""
+}
+
+func (x *WatchPipelineRunLogsResponse) GetStepName() string {
+	if x != nil {
+		return x.StepName
+	}
+	return ""
+}
+
+func (x *WatchPipelineRunLogsResponse) GetLines() []string {
+	if x != nil {
+		return x.Lines
+	}
+	return nil
+}
+
+func (x *WatchPipelineRunLogsResponse) GetStorageSource() PipelineRunStorageSource {
+	if x != nil {
+		return x.StorageSource
+	}
+	return PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED
+}
+
+func (x *WatchPipelineRunLogsResponse) GetEof() bool {
+	if x != nil {
+		return x.Eof
+	}
+	return false
+}
+
+func (x *WatchPipelineRunLogsResponse) GetTruncated() bool {
+	if x != nil {
+		return x.Truncated
+	}
+	return false
+}
+
 var File_plateau_devops_v1_pipeline_run_proto protoreflect.FileDescriptor
 
 const file_plateau_devops_v1_pipeline_run_proto_rawDesc = "" +
 	"\n" +
-	"$plateau/devops/v1/pipeline_run.proto\x12\x11plateau.devops.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\xe3\t\n" +
+	"$plateau/devops/v1/pipeline_run.proto\x12\x11plateau.devops.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\xd8\n" +
+	"\n" +
 	"\vPipelineRun\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x16\n" +
 	"\x03uid\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x03uid\x12\x1f\n" +
@@ -701,8 +1246,42 @@ const file_plateau_devops_v1_pipeline_run_proto_rawDesc = "" +
 	"start_time\x18\x16 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\tstartTime\x12E\n" +
 	"\rcomplete_time\x18\x17 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\fcompleteTime\x12%\n" +
 	"\vduration_ms\x18\x18 \x01(\x03B\x04\xe2A\x01\x03R\n" +
-	"durationMs:n\xeaAk\n" +
-	"\x1edevops.plateau.dev/PipelineRun\x12.projects/{project}/pipelineRuns/{pipeline_run}*\fpipelineRuns2\vpipelineRun\"\xd9\x04\n" +
+	"durationMs\x123\n" +
+	"\x12topology_available\x18\x19 \x01(\bB\x04\xe2A\x01\x03R\x11topologyAvailable\x12>\n" +
+	"\x05tasks\x18\x1a \x03(\v2\".plateau.devops.v1.PipelineTaskRunB\x04\xe2A\x01\x03R\x05tasks:n\xeaAk\n" +
+	"\x1edevops.plateau.dev/PipelineRun\x12.projects/{project}/pipelineRuns/{pipeline_run}*\fpipelineRuns2\vpipelineRun\"\xfd\x04\n" +
+	"\x0fPipelineTaskRun\x12!\n" +
+	"\ttask_name\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\btaskName\x12(\n" +
+	"\rtask_run_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\vtaskRunName\x12&\n" +
+	"\ftask_run_uid\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\n" +
+	"taskRunUid\x12'\n" +
+	"\fdisplay_name\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\vdisplayName\x12#\n" +
+	"\n" +
+	"is_finally\x18\x05 \x01(\bB\x04\xe2A\x01\x03R\tisFinally\x12!\n" +
+	"\trun_after\x18\x06 \x03(\tB\x04\xe2A\x01\x03R\brunAfter\x12@\n" +
+	"\x05state\x18\a \x01(\x0e2$.plateau.devops.v1.PipelineTaskStateB\x04\xe2A\x01\x03R\x05state\x12)\n" +
+	"\rstatus_reason\x18\b \x01(\tB\x04\xe2A\x01\x03R\fstatusReason\x12+\n" +
+	"\x0estatus_message\x18\t \x01(\tB\x04\xe2A\x01\x03R\rstatusMessage\x12?\n" +
+	"\n" +
+	"start_time\x18\n" +
+	" \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\tstartTime\x12E\n" +
+	"\rcomplete_time\x18\v \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\fcompleteTime\x12%\n" +
+	"\vduration_ms\x18\f \x01(\x03B\x04\xe2A\x01\x03R\n" +
+	"durationMs\x12;\n" +
+	"\x05steps\x18\r \x03(\v2\x1f.plateau.devops.v1.PipelineStepB\x04\xe2A\x01\x03R\x05steps\"\xba\x03\n" +
+	"\fPipelineStep\x12!\n" +
+	"\tstep_name\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\bstepName\x12@\n" +
+	"\x05state\x18\x02 \x01(\x0e2$.plateau.devops.v1.PipelineStepStateB\x04\xe2A\x01\x03R\x05state\x12&\n" +
+	"\texit_code\x18\x03 \x01(\x05B\x04\xe2A\x01\x03H\x00R\bexitCode\x88\x01\x01\x123\n" +
+	"\x12termination_reason\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\x11terminationReason\x12+\n" +
+	"\x0estatus_message\x18\x05 \x01(\tB\x04\xe2A\x01\x03R\rstatusMessage\x12?\n" +
+	"\n" +
+	"start_time\x18\x06 \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\tstartTime\x12E\n" +
+	"\rcomplete_time\x18\a \x01(\v2\x1a.google.protobuf.TimestampB\x04\xe2A\x01\x03R\fcompleteTime\x12%\n" +
+	"\vduration_ms\x18\b \x01(\x03B\x04\xe2A\x01\x03R\n" +
+	"durationMsB\f\n" +
+	"\n" +
+	"_exit_code\"\xd9\x04\n" +
 	"\x17ListPipelineRunsRequest\x12K\n" +
 	"\x06parent\x18\x01 \x01(\tB3\xe2A\x01\x02\xfaA%\n" +
 	"#resourcemanager.plateau.dev/Project\xbaH\x04r\x02\x10\x01R\x06parent\x122\n" +
@@ -728,7 +1307,24 @@ const file_plateau_devops_v1_pipeline_run_proto_rawDesc = "" +
 	"\x10results_degraded\x18\x03 \x01(\bR\x0fresultsDegraded\"[\n" +
 	"\x15GetPipelineRunRequest\x12B\n" +
 	"\x04name\x18\x01 \x01(\tB.\xe2A\x01\x02\xfaA \n" +
-	"\x1edevops.plateau.dev/PipelineRun\xbaH\x04r\x02\x10\x01R\x04name*\xa5\x02\n" +
+	"\x1edevops.plateau.dev/PipelineRun\xbaH\x04r\x02\x10\x01R\x04name\"\xab\x02\n" +
+	"\x1bWatchPipelineRunLogsRequest\x12B\n" +
+	"\x04name\x18\x01 \x01(\tB.\xe2A\x01\x02\xfaA \n" +
+	"\x1edevops.plateau.dev/PipelineRun\xbaH\x04r\x02\x10\x01R\x04name\x12+\n" +
+	"\ttask_name\x18\x02 \x01(\tB\x0e\xe2A\x01\x02\xbaH\ar\x05\x10\x01\x18\x80\x02R\btaskName\x12)\n" +
+	"\tstep_name\x18\x03 \x01(\tB\f\xe2A\x01\x01\xbaH\x05r\x03\x18\x80\x02R\bstepName\x12!\n" +
+	"\x06follow\x18\x04 \x01(\bB\x04\xe2A\x01\x01H\x00R\x06follow\x88\x01\x01\x123\n" +
+	"\n" +
+	"tail_lines\x18\x05 \x01(\x05B\x0f\xe2A\x01\x01\xbaH\b\x1a\x06\x18І\x03(\x00H\x01R\ttailLines\x88\x01\x01B\t\n" +
+	"\a_followB\r\n" +
+	"\v_tail_lines\"\x96\x02\n" +
+	"\x1cWatchPipelineRunLogsResponse\x12!\n" +
+	"\ttask_name\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\btaskName\x12!\n" +
+	"\tstep_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\bstepName\x12\x1a\n" +
+	"\x05lines\x18\x03 \x03(\tB\x04\xe2A\x01\x03R\x05lines\x12X\n" +
+	"\x0estorage_source\x18\x04 \x01(\x0e2+.plateau.devops.v1.PipelineRunStorageSourceB\x04\xe2A\x01\x03R\rstorageSource\x12\x16\n" +
+	"\x03eof\x18\x05 \x01(\bB\x04\xe2A\x01\x03R\x03eof\x12\"\n" +
+	"\ttruncated\x18\x06 \x01(\bB\x04\xe2A\x01\x03R\ttruncated*\xa5\x02\n" +
 	"\x16PipelineRunErrorReason\x12)\n" +
 	"%PIPELINE_RUN_ERROR_REASON_UNSPECIFIED\x10\x00\x12.\n" +
 	"#PIPELINE_RUN_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x125\n" +
@@ -746,10 +1342,28 @@ const file_plateau_devops_v1_pipeline_run_proto_rawDesc = "" +
 	"\x18PipelineRunStorageSource\x12+\n" +
 	"'PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED\x10\x00\x12$\n" +
 	" PIPELINE_RUN_STORAGE_SOURCE_LIVE\x10\x01\x12(\n" +
-	"$PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED\x10\x022\x87\x04\n" +
+	"$PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED\x10\x02*\xa3\x02\n" +
+	"\x11PipelineTaskState\x12#\n" +
+	"\x1fPIPELINE_TASK_STATE_UNSPECIFIED\x10\x00\x12\x1e\n" +
+	"\x1aPIPELINE_TASK_STATE_QUEUED\x10\x01\x12\x1f\n" +
+	"\x1bPIPELINE_TASK_STATE_RUNNING\x10\x02\x12!\n" +
+	"\x1dPIPELINE_TASK_STATE_SUCCEEDED\x10\x03\x12\x1e\n" +
+	"\x1aPIPELINE_TASK_STATE_FAILED\x10\x04\x12\x1f\n" +
+	"\x1bPIPELINE_TASK_STATE_SKIPPED\x10\x05\x12!\n" +
+	"\x1dPIPELINE_TASK_STATE_CANCELLED\x10\x06\x12!\n" +
+	"\x1dPIPELINE_TASK_STATE_TIMED_OUT\x10\a*\xde\x01\n" +
+	"\x11PipelineStepState\x12#\n" +
+	"\x1fPIPELINE_STEP_STATE_UNSPECIFIED\x10\x00\x12\x1f\n" +
+	"\x1bPIPELINE_STEP_STATE_WAITING\x10\x01\x12\x1f\n" +
+	"\x1bPIPELINE_STEP_STATE_RUNNING\x10\x02\x12!\n" +
+	"\x1dPIPELINE_STEP_STATE_SUCCEEDED\x10\x03\x12\x1e\n" +
+	"\x1aPIPELINE_STEP_STATE_FAILED\x10\x04\x12\x1f\n" +
+	"\x1bPIPELINE_STEP_STATE_SKIPPED\x10\x052\xab\x06\n" +
 	"\x12PipelineRunService\x12\xe7\x01\n" +
 	"\x10ListPipelineRuns\x12*.plateau.devops.v1.ListPipelineRunsRequest\x1a+.plateau.devops.v1.ListPipelineRunsResponse\"z\xdaA\x06parent\xc2\xc1\x18:\b\x02\x12\x0fcan_view_devops\x1a\aproject2\x1c\n" +
-	"\x06parent\x12\x12projects/{project}\x82\xd3\xe4\x93\x02-\x12+/v1/devops/{parent=projects/*}/pipelineRuns\x12\xf8\x01\n" +
+	"\x06parent\x12\x12projects/{project}\x82\xd3\xe4\x93\x02-\x12+/v1/devops/{parent=projects/*}/pipelineRuns\x12\xa1\x02\n" +
+	"\x14WatchPipelineRunLogs\x12..plateau.devops.v1.WatchPipelineRunLogsRequest\x1a/.plateau.devops.v1.WatchPipelineRunLogsResponse\"\xa5\x01\xdaA\x04name\xc2\xc1\x18]\b\x02\x12\x0fcan_view_devops\x1a\aproject2?\n" +
+	"\x04name\x12.projects/{project}/pipelineRuns/{pipeline_run}\x1a\aproject\x82\xd3\xe4\x93\x027\x125/v1/devops/{name=projects/*/pipelineRuns/*}:watchLogs0\x01\x12\xf8\x01\n" +
 	"\x0eGetPipelineRun\x12(.plateau.devops.v1.GetPipelineRunRequest\x1a\x1e.plateau.devops.v1.PipelineRun\"\x9b\x01\xdaA\x04name\xc2\xc1\x18]\b\x02\x12\x0fcan_view_devops\x1a\aproject2?\n" +
 	"\x04name\x12.projects/{project}/pipelineRuns/{pipeline_run}\x1a\aproject\x82\xd3\xe4\x93\x02-\x12+/v1/devops/{name=projects/*/pipelineRuns/*}\x1a\f\xaa\xbb\x18\x02\b\x01\xea\xc7\x18\x02\b\x02BCZAgithub.com/HoronLee/plateau/api/gen/go/plateau/devops/v1;devopsv1b\x06proto3"
 
@@ -765,35 +1379,52 @@ func file_plateau_devops_v1_pipeline_run_proto_rawDescGZIP() []byte {
 	return file_plateau_devops_v1_pipeline_run_proto_rawDescData
 }
 
-var file_plateau_devops_v1_pipeline_run_proto_enumTypes = make([]protoimpl.EnumInfo, 3)
-var file_plateau_devops_v1_pipeline_run_proto_msgTypes = make([]protoimpl.MessageInfo, 4)
+var file_plateau_devops_v1_pipeline_run_proto_enumTypes = make([]protoimpl.EnumInfo, 5)
+var file_plateau_devops_v1_pipeline_run_proto_msgTypes = make([]protoimpl.MessageInfo, 8)
 var file_plateau_devops_v1_pipeline_run_proto_goTypes = []any{
-	(PipelineRunErrorReason)(0),      // 0: plateau.devops.v1.PipelineRunErrorReason
-	(PipelineRunState)(0),            // 1: plateau.devops.v1.PipelineRunState
-	(PipelineRunStorageSource)(0),    // 2: plateau.devops.v1.PipelineRunStorageSource
-	(*PipelineRun)(nil),              // 3: plateau.devops.v1.PipelineRun
-	(*ListPipelineRunsRequest)(nil),  // 4: plateau.devops.v1.ListPipelineRunsRequest
-	(*ListPipelineRunsResponse)(nil), // 5: plateau.devops.v1.ListPipelineRunsResponse
-	(*GetPipelineRunRequest)(nil),    // 6: plateau.devops.v1.GetPipelineRunRequest
-	(*timestamppb.Timestamp)(nil),    // 7: google.protobuf.Timestamp
+	(PipelineRunErrorReason)(0),          // 0: plateau.devops.v1.PipelineRunErrorReason
+	(PipelineRunState)(0),                // 1: plateau.devops.v1.PipelineRunState
+	(PipelineRunStorageSource)(0),        // 2: plateau.devops.v1.PipelineRunStorageSource
+	(PipelineTaskState)(0),               // 3: plateau.devops.v1.PipelineTaskState
+	(PipelineStepState)(0),               // 4: plateau.devops.v1.PipelineStepState
+	(*PipelineRun)(nil),                  // 5: plateau.devops.v1.PipelineRun
+	(*PipelineTaskRun)(nil),              // 6: plateau.devops.v1.PipelineTaskRun
+	(*PipelineStep)(nil),                 // 7: plateau.devops.v1.PipelineStep
+	(*ListPipelineRunsRequest)(nil),      // 8: plateau.devops.v1.ListPipelineRunsRequest
+	(*ListPipelineRunsResponse)(nil),     // 9: plateau.devops.v1.ListPipelineRunsResponse
+	(*GetPipelineRunRequest)(nil),        // 10: plateau.devops.v1.GetPipelineRunRequest
+	(*WatchPipelineRunLogsRequest)(nil),  // 11: plateau.devops.v1.WatchPipelineRunLogsRequest
+	(*WatchPipelineRunLogsResponse)(nil), // 12: plateau.devops.v1.WatchPipelineRunLogsResponse
+	(*timestamppb.Timestamp)(nil),        // 13: google.protobuf.Timestamp
 }
 var file_plateau_devops_v1_pipeline_run_proto_depIdxs = []int32{
-	1, // 0: plateau.devops.v1.PipelineRun.state:type_name -> plateau.devops.v1.PipelineRunState
-	2, // 1: plateau.devops.v1.PipelineRun.storage_source:type_name -> plateau.devops.v1.PipelineRunStorageSource
-	7, // 2: plateau.devops.v1.PipelineRun.create_time:type_name -> google.protobuf.Timestamp
-	7, // 3: plateau.devops.v1.PipelineRun.start_time:type_name -> google.protobuf.Timestamp
-	7, // 4: plateau.devops.v1.PipelineRun.complete_time:type_name -> google.protobuf.Timestamp
-	1, // 5: plateau.devops.v1.ListPipelineRunsRequest.state:type_name -> plateau.devops.v1.PipelineRunState
-	3, // 6: plateau.devops.v1.ListPipelineRunsResponse.pipeline_runs:type_name -> plateau.devops.v1.PipelineRun
-	4, // 7: plateau.devops.v1.PipelineRunService.ListPipelineRuns:input_type -> plateau.devops.v1.ListPipelineRunsRequest
-	6, // 8: plateau.devops.v1.PipelineRunService.GetPipelineRun:input_type -> plateau.devops.v1.GetPipelineRunRequest
-	5, // 9: plateau.devops.v1.PipelineRunService.ListPipelineRuns:output_type -> plateau.devops.v1.ListPipelineRunsResponse
-	3, // 10: plateau.devops.v1.PipelineRunService.GetPipelineRun:output_type -> plateau.devops.v1.PipelineRun
-	9, // [9:11] is the sub-list for method output_type
-	7, // [7:9] is the sub-list for method input_type
-	7, // [7:7] is the sub-list for extension type_name
-	7, // [7:7] is the sub-list for extension extendee
-	0, // [0:7] is the sub-list for field type_name
+	1,  // 0: plateau.devops.v1.PipelineRun.state:type_name -> plateau.devops.v1.PipelineRunState
+	2,  // 1: plateau.devops.v1.PipelineRun.storage_source:type_name -> plateau.devops.v1.PipelineRunStorageSource
+	13, // 2: plateau.devops.v1.PipelineRun.create_time:type_name -> google.protobuf.Timestamp
+	13, // 3: plateau.devops.v1.PipelineRun.start_time:type_name -> google.protobuf.Timestamp
+	13, // 4: plateau.devops.v1.PipelineRun.complete_time:type_name -> google.protobuf.Timestamp
+	6,  // 5: plateau.devops.v1.PipelineRun.tasks:type_name -> plateau.devops.v1.PipelineTaskRun
+	3,  // 6: plateau.devops.v1.PipelineTaskRun.state:type_name -> plateau.devops.v1.PipelineTaskState
+	13, // 7: plateau.devops.v1.PipelineTaskRun.start_time:type_name -> google.protobuf.Timestamp
+	13, // 8: plateau.devops.v1.PipelineTaskRun.complete_time:type_name -> google.protobuf.Timestamp
+	7,  // 9: plateau.devops.v1.PipelineTaskRun.steps:type_name -> plateau.devops.v1.PipelineStep
+	4,  // 10: plateau.devops.v1.PipelineStep.state:type_name -> plateau.devops.v1.PipelineStepState
+	13, // 11: plateau.devops.v1.PipelineStep.start_time:type_name -> google.protobuf.Timestamp
+	13, // 12: plateau.devops.v1.PipelineStep.complete_time:type_name -> google.protobuf.Timestamp
+	1,  // 13: plateau.devops.v1.ListPipelineRunsRequest.state:type_name -> plateau.devops.v1.PipelineRunState
+	5,  // 14: plateau.devops.v1.ListPipelineRunsResponse.pipeline_runs:type_name -> plateau.devops.v1.PipelineRun
+	2,  // 15: plateau.devops.v1.WatchPipelineRunLogsResponse.storage_source:type_name -> plateau.devops.v1.PipelineRunStorageSource
+	8,  // 16: plateau.devops.v1.PipelineRunService.ListPipelineRuns:input_type -> plateau.devops.v1.ListPipelineRunsRequest
+	11, // 17: plateau.devops.v1.PipelineRunService.WatchPipelineRunLogs:input_type -> plateau.devops.v1.WatchPipelineRunLogsRequest
+	10, // 18: plateau.devops.v1.PipelineRunService.GetPipelineRun:input_type -> plateau.devops.v1.GetPipelineRunRequest
+	9,  // 19: plateau.devops.v1.PipelineRunService.ListPipelineRuns:output_type -> plateau.devops.v1.ListPipelineRunsResponse
+	12, // 20: plateau.devops.v1.PipelineRunService.WatchPipelineRunLogs:output_type -> plateau.devops.v1.WatchPipelineRunLogsResponse
+	5,  // 21: plateau.devops.v1.PipelineRunService.GetPipelineRun:output_type -> plateau.devops.v1.PipelineRun
+	19, // [19:22] is the sub-list for method output_type
+	16, // [16:19] is the sub-list for method input_type
+	16, // [16:16] is the sub-list for extension type_name
+	16, // [16:16] is the sub-list for extension extendee
+	0,  // [0:16] is the sub-list for field type_name
 }
 
 func init() { file_plateau_devops_v1_pipeline_run_proto_init() }
@@ -801,13 +1432,15 @@ func file_plateau_devops_v1_pipeline_run_proto_init() {
 	if File_plateau_devops_v1_pipeline_run_proto != nil {
 		return
 	}
+	file_plateau_devops_v1_pipeline_run_proto_msgTypes[2].OneofWrappers = []any{}
+	file_plateau_devops_v1_pipeline_run_proto_msgTypes[6].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_plateau_devops_v1_pipeline_run_proto_rawDesc), len(file_plateau_devops_v1_pipeline_run_proto_rawDesc)),
-			NumEnums:      3,
-			NumMessages:   4,
+			NumEnums:      5,
+			NumMessages:   8,
 			NumExtensions: 0,
 			NumServices:   1,
 		},

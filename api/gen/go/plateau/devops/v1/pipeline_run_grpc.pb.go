@@ -19,8 +19,9 @@ import (
 const _ = grpc.SupportPackageIsVersion9
 
 const (
-	PipelineRunService_ListPipelineRuns_FullMethodName = "/plateau.devops.v1.PipelineRunService/ListPipelineRuns"
-	PipelineRunService_GetPipelineRun_FullMethodName   = "/plateau.devops.v1.PipelineRunService/GetPipelineRun"
+	PipelineRunService_ListPipelineRuns_FullMethodName     = "/plateau.devops.v1.PipelineRunService/ListPipelineRuns"
+	PipelineRunService_WatchPipelineRunLogs_FullMethodName = "/plateau.devops.v1.PipelineRunService/WatchPipelineRunLogs"
+	PipelineRunService_GetPipelineRun_FullMethodName       = "/plateau.devops.v1.PipelineRunService/GetPipelineRun"
 )
 
 // PipelineRunServiceClient is the client API for PipelineRunService service.
@@ -31,7 +32,10 @@ const (
 type PipelineRunServiceClient interface {
 	// ListPipelineRuns paginates merged live and archived PipelineRuns belonging to a project.
 	ListPipelineRuns(ctx context.Context, in *ListPipelineRunsRequest, opts ...grpc.CallOption) (*ListPipelineRunsResponse, error)
-	// GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+	// WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
+	// Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+	WatchPipelineRunLogs(ctx context.Context, in *WatchPipelineRunLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchPipelineRunLogsResponse], error)
+	// GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
 	GetPipelineRun(ctx context.Context, in *GetPipelineRunRequest, opts ...grpc.CallOption) (*PipelineRun, error)
 }
 
@@ -53,6 +57,25 @@ func (c *pipelineRunServiceClient) ListPipelineRuns(ctx context.Context, in *Lis
 	return out, nil
 }
 
+func (c *pipelineRunServiceClient) WatchPipelineRunLogs(ctx context.Context, in *WatchPipelineRunLogsRequest, opts ...grpc.CallOption) (grpc.ServerStreamingClient[WatchPipelineRunLogsResponse], error) {
+	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
+	stream, err := c.cc.NewStream(ctx, &PipelineRunService_ServiceDesc.Streams[0], PipelineRunService_WatchPipelineRunLogs_FullMethodName, cOpts...)
+	if err != nil {
+		return nil, err
+	}
+	x := &grpc.GenericClientStream[WatchPipelineRunLogsRequest, WatchPipelineRunLogsResponse]{ClientStream: stream}
+	if err := x.ClientStream.SendMsg(in); err != nil {
+		return nil, err
+	}
+	if err := x.ClientStream.CloseSend(); err != nil {
+		return nil, err
+	}
+	return x, nil
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type PipelineRunService_WatchPipelineRunLogsClient = grpc.ServerStreamingClient[WatchPipelineRunLogsResponse]
+
 func (c *pipelineRunServiceClient) GetPipelineRun(ctx context.Context, in *GetPipelineRunRequest, opts ...grpc.CallOption) (*PipelineRun, error) {
 	cOpts := append([]grpc.CallOption{grpc.StaticMethod()}, opts...)
 	out := new(PipelineRun)
@@ -71,7 +94,10 @@ func (c *pipelineRunServiceClient) GetPipelineRun(ctx context.Context, in *GetPi
 type PipelineRunServiceServer interface {
 	// ListPipelineRuns paginates merged live and archived PipelineRuns belonging to a project.
 	ListPipelineRuns(context.Context, *ListPipelineRunsRequest) (*ListPipelineRunsResponse, error)
-	// GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+	// WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
+	// Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+	WatchPipelineRunLogs(*WatchPipelineRunLogsRequest, grpc.ServerStreamingServer[WatchPipelineRunLogsResponse]) error
+	// GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
 	GetPipelineRun(context.Context, *GetPipelineRunRequest) (*PipelineRun, error)
 	mustEmbedUnimplementedPipelineRunServiceServer()
 }
@@ -85,6 +111,9 @@ type UnimplementedPipelineRunServiceServer struct{}
 
 func (UnimplementedPipelineRunServiceServer) ListPipelineRuns(context.Context, *ListPipelineRunsRequest) (*ListPipelineRunsResponse, error) {
 	return nil, status.Error(codes.Unimplemented, "method ListPipelineRuns not implemented")
+}
+func (UnimplementedPipelineRunServiceServer) WatchPipelineRunLogs(*WatchPipelineRunLogsRequest, grpc.ServerStreamingServer[WatchPipelineRunLogsResponse]) error {
+	return status.Error(codes.Unimplemented, "method WatchPipelineRunLogs not implemented")
 }
 func (UnimplementedPipelineRunServiceServer) GetPipelineRun(context.Context, *GetPipelineRunRequest) (*PipelineRun, error) {
 	return nil, status.Error(codes.Unimplemented, "method GetPipelineRun not implemented")
@@ -128,6 +157,17 @@ func _PipelineRunService_ListPipelineRuns_Handler(srv interface{}, ctx context.C
 	return interceptor(ctx, in, info, handler)
 }
 
+func _PipelineRunService_WatchPipelineRunLogs_Handler(srv interface{}, stream grpc.ServerStream) error {
+	m := new(WatchPipelineRunLogsRequest)
+	if err := stream.RecvMsg(m); err != nil {
+		return err
+	}
+	return srv.(PipelineRunServiceServer).WatchPipelineRunLogs(m, &grpc.GenericServerStream[WatchPipelineRunLogsRequest, WatchPipelineRunLogsResponse]{ServerStream: stream})
+}
+
+// This type alias is provided for backwards compatibility with existing code that references the prior non-generic stream type by name.
+type PipelineRunService_WatchPipelineRunLogsServer = grpc.ServerStreamingServer[WatchPipelineRunLogsResponse]
+
 func _PipelineRunService_GetPipelineRun_Handler(srv interface{}, ctx context.Context, dec func(interface{}) error, interceptor grpc.UnaryServerInterceptor) (interface{}, error) {
 	in := new(GetPipelineRunRequest)
 	if err := dec(in); err != nil {
@@ -162,6 +202,12 @@ var PipelineRunService_ServiceDesc = grpc.ServiceDesc{
 			Handler:    _PipelineRunService_GetPipelineRun_Handler,
 		},
 	},
-	Streams:  []grpc.StreamDesc{},
+	Streams: []grpc.StreamDesc{
+		{
+			StreamName:    "WatchPipelineRunLogs",
+			Handler:       _PipelineRunService_WatchPipelineRunLogs_Handler,
+			ServerStreams: true,
+		},
+	},
 	Metadata: "plateau/devops/v1/pipeline_run.proto",
 }

@@ -35,7 +35,24 @@ service PipelineRunService {
     };
   }
 
-  // GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+  // WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
+  // Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+  rpc WatchPipelineRunLogs(WatchPipelineRunLogsRequest) returns (stream WatchPipelineRunLogsResponse) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/pipelineRuns/*}:watchLogs"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/pipelineRuns/{pipeline_run}"
+        variable: "project"
+      }
+    };
+  }
+
+  // GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
   rpc GetPipelineRun(GetPipelineRunRequest) returns (PipelineRun) {
     option (google.api.http) = {get: "/v1/devops/{name=projects/*/pipelineRuns/*}"};
     option (google.api.method_signature) = "name";
@@ -81,6 +98,28 @@ enum PipelineRunStorageSource {
   PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED = 2;
 }
 
+// PipelineTaskState normalizes Tekton TaskRun and skipped task states for execution graphs.
+enum PipelineTaskState {
+  PIPELINE_TASK_STATE_UNSPECIFIED = 0;
+  PIPELINE_TASK_STATE_QUEUED = 1;
+  PIPELINE_TASK_STATE_RUNNING = 2;
+  PIPELINE_TASK_STATE_SUCCEEDED = 3;
+  PIPELINE_TASK_STATE_FAILED = 4;
+  PIPELINE_TASK_STATE_SKIPPED = 5;
+  PIPELINE_TASK_STATE_CANCELLED = 6;
+  PIPELINE_TASK_STATE_TIMED_OUT = 7;
+}
+
+// PipelineStepState classifies the execution state of one Tekton TaskRun step container.
+enum PipelineStepState {
+  PIPELINE_STEP_STATE_UNSPECIFIED = 0;
+  PIPELINE_STEP_STATE_WAITING = 1;
+  PIPELINE_STEP_STATE_RUNNING = 2;
+  PIPELINE_STEP_STATE_SUCCEEDED = 3;
+  PIPELINE_STEP_STATE_FAILED = 4;
+  PIPELINE_STEP_STATE_SKIPPED = 5;
+}
+
 // PipelineRun summarizes one Tekton PipelineRun execution keyed by its immutable UID.
 message PipelineRun {
   option (google.api.resource) = {
@@ -114,6 +153,37 @@ message PipelineRun {
   google.protobuf.Timestamp start_time = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
   google.protobuf.Timestamp complete_time = 23 [(google.api.field_behavior) = OUTPUT_ONLY];
   int64 duration_ms = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool topology_available = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated PipelineTaskRun tasks = 26 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// PipelineTaskRun represents one declared or observed PipelineTask execution in a PipelineRun detail snapshot.
+message PipelineTaskRun {
+  string task_name = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string task_run_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string task_run_uid = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string display_name = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool is_finally = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string run_after = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  PipelineTaskState state = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string status_reason = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string status_message = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp start_time = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp complete_time = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 duration_ms = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated PipelineStep steps = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// PipelineStep describes one step inside a PipelineTaskRun without exposing internal Pod container prefixes.
+message PipelineStep {
+  string step_name = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  PipelineStepState state = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  optional int32 exit_code = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string termination_reason = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string status_message = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp start_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp complete_time = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int64 duration_ms = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // ListPipelineRunsRequest filters and paginates PipelineRuns under a project.
@@ -167,11 +237,49 @@ message ListPipelineRunsResponse {
   bool results_degraded = 3;
 }
 
-// GetPipelineRunRequest retrieves one PipelineRun by canonical resource name containing its immutable UID.
+// GetPipelineRunRequest retrieves one PipelineRun by immutable UID or Kubernetes name.
 message GetPipelineRunRequest {
   string name = 1 [
     (google.api.field_behavior) = REQUIRED,
     (google.api.resource_reference) = {type: "devops.plateau.dev/PipelineRun"},
     (buf.validate.field).string.min_len = 1
   ];
+}
+
+// WatchPipelineRunLogsRequest subscribes to live or archived logs for one task (or one specific step) in a PipelineRun.
+message WatchPipelineRunLogsRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/PipelineRun"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string task_name = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 256
+    }
+  ];
+  string step_name = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 256
+  ];
+  optional bool follow = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 tail_lines = 5 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 50000
+    }
+  ];
+}
+
+// WatchPipelineRunLogsResponse delivers one batched chunk of step log lines or an explicit end-of-stream marker.
+message WatchPipelineRunLogsResponse {
+  string task_name = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string step_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string lines = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  PipelineRunStorageSource storage_source = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool eof = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool truncated = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }

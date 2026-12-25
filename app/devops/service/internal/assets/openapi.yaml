@@ -336,7 +336,7 @@ paths:
         get:
             tags:
                 - PipelineRunService
-            description: GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+            description: GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
             operationId: PipelineRunService_GetPipelineRun
             parameters:
                 - name: project
@@ -358,6 +358,51 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/PipelineRun'
+    /v1/devops/projects/{project}/pipelineRuns/{pipelineRun}:watchLogs:
+        get:
+            tags:
+                - PipelineRunService
+            description: |-
+                WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
+                 Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+            operationId: PipelineRunService_WatchPipelineRunLogs
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pipelineRun
+                  in: path
+                  description: The pipelineRun id.
+                  required: true
+                  schema:
+                    type: string
+                - name: taskName
+                  in: query
+                  schema:
+                    type: string
+                - name: stepName
+                  in: query
+                  schema:
+                    type: string
+                - name: follow
+                  in: query
+                  schema:
+                    type: boolean
+                - name: tailLines
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WatchPipelineRunLogsResponse'
     /v1/devops/projects/{project}/repoConns:
         get:
             tags:
@@ -1061,7 +1106,113 @@ components:
                 durationMs:
                     readOnly: true
                     type: string
+                topologyAvailable:
+                    readOnly: true
+                    type: boolean
+                tasks:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PipelineTaskRun'
             description: PipelineRun summarizes one Tekton PipelineRun execution keyed by its immutable UID.
+        PipelineStep:
+            type: object
+            properties:
+                stepName:
+                    readOnly: true
+                    type: string
+                state:
+                    readOnly: true
+                    enum:
+                        - PIPELINE_STEP_STATE_UNSPECIFIED
+                        - PIPELINE_STEP_STATE_WAITING
+                        - PIPELINE_STEP_STATE_RUNNING
+                        - PIPELINE_STEP_STATE_SUCCEEDED
+                        - PIPELINE_STEP_STATE_FAILED
+                        - PIPELINE_STEP_STATE_SKIPPED
+                    type: string
+                    format: enum
+                exitCode:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                terminationReason:
+                    readOnly: true
+                    type: string
+                statusMessage:
+                    readOnly: true
+                    type: string
+                startTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                completeTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                durationMs:
+                    readOnly: true
+                    type: string
+            description: PipelineStep describes one step inside a PipelineTaskRun without exposing internal Pod container prefixes.
+        PipelineTaskRun:
+            type: object
+            properties:
+                taskName:
+                    readOnly: true
+                    type: string
+                taskRunName:
+                    readOnly: true
+                    type: string
+                taskRunUid:
+                    readOnly: true
+                    type: string
+                displayName:
+                    readOnly: true
+                    type: string
+                isFinally:
+                    readOnly: true
+                    type: boolean
+                runAfter:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                state:
+                    readOnly: true
+                    enum:
+                        - PIPELINE_TASK_STATE_UNSPECIFIED
+                        - PIPELINE_TASK_STATE_QUEUED
+                        - PIPELINE_TASK_STATE_RUNNING
+                        - PIPELINE_TASK_STATE_SUCCEEDED
+                        - PIPELINE_TASK_STATE_FAILED
+                        - PIPELINE_TASK_STATE_SKIPPED
+                        - PIPELINE_TASK_STATE_CANCELLED
+                        - PIPELINE_TASK_STATE_TIMED_OUT
+                    type: string
+                    format: enum
+                statusReason:
+                    readOnly: true
+                    type: string
+                statusMessage:
+                    readOnly: true
+                    type: string
+                startTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                completeTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                durationMs:
+                    readOnly: true
+                    type: string
+                steps:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/PipelineStep'
+            description: PipelineTaskRun represents one declared or observed PipelineTask execution in a PipelineRun detail snapshot.
         PipelineTrigger:
             type: object
             properties:
@@ -1234,6 +1385,35 @@ components:
                     readOnly: true
                     type: string
             description: StarterPipeline contains a ready-to-commit .tekton/ YAML example populated with real application metadata.
+        WatchPipelineRunLogsResponse:
+            type: object
+            properties:
+                taskName:
+                    readOnly: true
+                    type: string
+                stepName:
+                    readOnly: true
+                    type: string
+                lines:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                storageSource:
+                    readOnly: true
+                    enum:
+                        - PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED
+                        - PIPELINE_RUN_STORAGE_SOURCE_LIVE
+                        - PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED
+                    type: string
+                    format: enum
+                eof:
+                    readOnly: true
+                    type: boolean
+                truncated:
+                    readOnly: true
+                    type: boolean
+            description: WatchPipelineRunLogsResponse delivers one batched chunk of step log lines or an explicit end-of-stream marker.
 tags:
     - name: ApplicationService
       description: ApplicationService manages project-scoped DevOps applications spanning CI source, artifacts, and GitOps delivery.

@@ -73,6 +73,8 @@ export const PipelineRunFields = {
   startTime: "start_time",
   completeTime: "complete_time",
   durationMs: "duration_ms",
+  topologyAvailable: "topology_available",
+  tasks: "tasks",
 } as const;
 
 export const PipelineRunUpdateFields = {

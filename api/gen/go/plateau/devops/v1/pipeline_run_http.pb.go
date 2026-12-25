@@ -19,18 +19,31 @@ const _ = http.SupportPackageIsVersion3
 
 const OperationPipelineRunServiceGetPipelineRun = "/plateau.devops.v1.PipelineRunService/GetPipelineRun"
 const OperationPipelineRunServiceListPipelineRuns = "/plateau.devops.v1.PipelineRunService/ListPipelineRuns"
+const OperationPipelineRunServiceWatchPipelineRunLogs = "/plateau.devops.v1.PipelineRunService/WatchPipelineRunLogs"
 
 type PipelineRunServiceHTTPServer interface {
-	// GetPipelineRun GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+	// GetPipelineRun GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
 	GetPipelineRun(context.Context, *GetPipelineRunRequest) (*PipelineRun, error)
 	// ListPipelineRuns ListPipelineRuns paginates merged live and archived PipelineRuns belonging to a project.
 	ListPipelineRuns(context.Context, *ListPipelineRunsRequest) (*ListPipelineRunsResponse, error)
+	// WatchPipelineRunLogs WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
+	// Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+	WatchPipelineRunLogs(*WatchPipelineRunLogsRequest, PipelineRunService_WatchPipelineRunLogsServer) error
 }
 
 func RegisterPipelineRunServiceHTTPServer(s *http.Server, srv PipelineRunServiceHTTPServer) {
 	r := s.Route("/")
 	r.Handle("GET", "/v1/devops/{parent:projects/[^/]+}/pipelineRuns", _PipelineRunService_ListPipelineRuns0_HTTP_Handler(srv))
+	r.Handle("GET", "/v1/devops/{name:projects/[^/]+/pipelineRuns/[^/]+}:watchLogs", _PipelineRunService_WatchPipelineRunLogs0_HTTP_Handler(srv))
 	r.Handle("GET", "/v1/devops/{name:projects/[^/]+/pipelineRuns/[^/]+}", _PipelineRunService_GetPipelineRun0_HTTP_Handler(srv))
+}
+
+type PipelineRunService_WatchPipelineRunLogsHTTPServer struct {
+	http.ServerStream
+}
+
+func (x *PipelineRunService_WatchPipelineRunLogsHTTPServer) Send(m *WatchPipelineRunLogsResponse) error {
+	return x.ServerStream.Send(m)
 }
 
 func _PipelineRunService_ListPipelineRuns0_HTTP_Handler(srv PipelineRunServiceHTTPServer) func(ctx http.Context) error {
@@ -52,6 +65,26 @@ func _PipelineRunService_ListPipelineRuns0_HTTP_Handler(srv PipelineRunServiceHT
 		}
 		reply := out.(*ListPipelineRunsResponse)
 		return ctx.Result(200, reply)
+	}
+}
+
+func _PipelineRunService_WatchPipelineRunLogs0_HTTP_Handler(srv PipelineRunServiceHTTPServer) func(ctx http.Context) error {
+	return func(ctx http.Context) error {
+		var in WatchPipelineRunLogsRequest
+		if err := ctx.BindQuery(&in); err != nil {
+			return err
+		}
+		if err := ctx.BindVars(&in); err != nil {
+			return err
+		}
+		stream := http.NewServerSentEventServerStream(ctx)
+		http.SetOperation(ctx, OperationPipelineRunServiceWatchPipelineRunLogs)
+		h := ctx.Middleware(func(ctx context.Context, req interface{}) (interface{}, error) {
+			stream.SetContext(ctx)
+			return nil, srv.WatchPipelineRunLogs(req.(*WatchPipelineRunLogsRequest), &PipelineRunService_WatchPipelineRunLogsHTTPServer{ServerStream: stream})
+		})
+		_, err := h(ctx, &in)
+		return stream.Close(err)
 	}
 }
 
@@ -78,10 +111,13 @@ func _PipelineRunService_GetPipelineRun0_HTTP_Handler(srv PipelineRunServiceHTTP
 }
 
 type PipelineRunServiceHTTPClient interface {
-	// GetPipelineRun GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+	// GetPipelineRun GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
 	GetPipelineRun(ctx context.Context, req *GetPipelineRunRequest, opts ...http.CallOption) (rsp *PipelineRun, err error)
 	// ListPipelineRuns ListPipelineRuns paginates merged live and archived PipelineRuns belonging to a project.
 	ListPipelineRuns(ctx context.Context, req *ListPipelineRunsRequest, opts ...http.CallOption) (rsp *ListPipelineRunsResponse, err error)
+	// WatchPipelineRunLogs WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
+	// Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+	WatchPipelineRunLogs(ctx context.Context, req *WatchPipelineRunLogsRequest, opts ...http.CallOption) (PipelineRunService_WatchPipelineRunLogsClient, error)
 }
 
 type PipelineRunServiceHTTPClientImpl struct {
@@ -92,7 +128,19 @@ func NewPipelineRunServiceHTTPClient(client *http.Client) PipelineRunServiceHTTP
 	return &PipelineRunServiceHTTPClientImpl{client}
 }
 
-// GetPipelineRun GetPipelineRun returns one PipelineRun by immutable Kubernetes UID across live cluster and Tekton Results.
+type PipelineRunService_WatchPipelineRunLogsHTTPClient struct {
+	http.ClientStream
+}
+
+func (x *PipelineRunService_WatchPipelineRunLogsHTTPClient) Recv() (*WatchPipelineRunLogsResponse, error) {
+	m := new(WatchPipelineRunLogsResponse)
+	if err := x.ClientStream.Recv(m); err != nil {
+		return nil, err
+	}
+	return m, nil
+}
+
+// GetPipelineRun GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
 func (c *PipelineRunServiceHTTPClientImpl) GetPipelineRun(ctx context.Context, in *GetPipelineRunRequest, opts ...http.CallOption) (*PipelineRun, error) {
 	var out PipelineRun
 	pattern := "/v1/devops/{name=projects/*/pipelineRuns/*}"
@@ -124,4 +172,22 @@ func (c *PipelineRunServiceHTTPClientImpl) ListPipelineRuns(ctx context.Context,
 		return nil, err
 	}
 	return &out, nil
+}
+
+// WatchPipelineRunLogs WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
+// Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+func (c *PipelineRunServiceHTTPClientImpl) WatchPipelineRunLogs(ctx context.Context, in *WatchPipelineRunLogsRequest, opts ...http.CallOption) (PipelineRunService_WatchPipelineRunLogsClient, error) {
+	pattern := "/v1/devops/{name=projects/*/pipelineRuns/*}:watchLogs"
+	path := http.BuildPath(pattern, in, http.WithQueryParams())
+	opts = append([]http.CallOption{
+		http.Accept("text/event-stream"),
+		http.ContentType("application/protojson"),
+		http.Operation(OperationPipelineRunServiceWatchPipelineRunLogs),
+		http.PathTemplate(pattern),
+	}, opts...)
+	stream, err := c.cc.ServerSentEvent(ctx, "GET", path, nil, opts...)
+	if err != nil {
+		return nil, err
+	}
+	return &PipelineRunService_WatchPipelineRunLogsHTTPClient{ClientStream: stream}, nil
 }

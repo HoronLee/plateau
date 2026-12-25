@@ -36,6 +36,9 @@ var _authnRules = map[string]*v1.AuthnRule{
 	"/plateau.devops.v1.PipelineRunService/ListPipelineRuns": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
+	"/plateau.devops.v1.PipelineRunService/WatchPipelineRunLogs": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
 	"/plateau.devops.v1.PipelineService/GetPipeline": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
