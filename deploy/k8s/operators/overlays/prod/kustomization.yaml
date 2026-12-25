@@ -16,3 +16,23 @@ patches:
         path: /spec/config/domain
         value:
           run.example.com: ""
+  - target:
+      version: v1
+      kind: ConfigMap
+      name: pipelines-as-code
+      namespace: pipelines-as-code
+    patch: |-
+      apiVersion: v1
+      kind: ConfigMap
+      metadata:
+        name: pipelines-as-code
+        namespace: pipelines-as-code
+      data:
+        trusted-provider-hostnames: git.example.com
+        tekton-dashboard-url: ""
+        custom-console-name: Plateau Cloud Console
+        custom-console-url: https://console.example.com
+        custom-console-url-namespace: https://console.example.com/projects/{{ plateau_project_id }}/devops/runs
+        custom-console-url-pr-details: https://console.example.com/projects/{{ plateau_project_id }}/devops/runs/{{ pr }}
+        custom-console-url-pr-tasklog: https://console.example.com/projects/{{ plateau_project_id }}/devops/runs/{{ pr }}?task={{ task }}
+        custom-console-url-pr-steplog: https://console.example.com/projects/{{ plateau_project_id }}/devops/runs/{{ pr }}?task={{ task }}&step={{ step }}

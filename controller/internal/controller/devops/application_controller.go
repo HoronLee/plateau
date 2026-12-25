@@ -186,10 +186,8 @@ func (r *ApplicationReconciler) reconcileRegistrySecret(ctx context.Context, app
 	}
 
 	sec := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      RegistrySecretName,
-			Namespace: app.Namespace,
-		},
+		Name:      RegistrySecretName,
+		Namespace: app.Namespace,
 	}
 	_, err = controllerutil.CreateOrUpdate(ctx, r.Client, sec, func() error {
 		if sec.Labels == nil {
@@ -545,9 +543,7 @@ func (r *ApplicationReconciler) mapConnToApplications(ctx context.Context, obj c
 			}
 		}
 		if matched {
-			reqs = append(reqs, reconcile.Request{
-				NamespacedName: types.NamespacedName{Namespace: app.Namespace, Name: app.Name},
-			})
+			reqs = append(reqs, reconcile.Request{Namespace: app.Namespace, Name: app.Name})
 		}
 	}
 	return reqs
@@ -566,9 +562,7 @@ func (r *ApplicationReconciler) mapRegistrySecretToApplications(ctx context.Cont
 		if !apps.Items[i].DeletionTimestamp.IsZero() {
 			continue
 		}
-		reqs = append(reqs, reconcile.Request{
-			NamespacedName: types.NamespacedName{Namespace: apps.Items[i].Namespace, Name: apps.Items[i].Name},
-		})
+		reqs = append(reqs, reconcile.Request{Namespace: apps.Items[i].Namespace, Name: apps.Items[i].Name})
 		break
 	}
 	return reqs

@@ -48,7 +48,8 @@ spec:
           type: Inline
           inline: '{"code":429,"reason":"RATE_LIMITED","message":"too many requests"}'
 ---
-# 控制面长连接流式路由超时豁免策略（覆盖全局 30s 与 Envoy 默认 15s 请求总超时，供 MCP Streamable HTTP SSE 及后续容器日志 SSE 路由复用）
+# 控制面长连接流式路由超时豁免策略（覆盖全局 30s 与 Envoy 默认 15s 请求总超时，普通一元请求由各 Kratos 服务进程内 30s 超时管控；
+# 通过 StrategicMerge 继承父级 Gateway 的建连超时、本地限流与 401/429 JSON 响应覆写，避免按业务维护多条 *-stream 规则）
 apiVersion: gateway.envoyproxy.io/v1alpha1
 kind: BackendTrafficPolicy
 metadata:
@@ -57,6 +58,7 @@ metadata:
   labels:
     app.kubernetes.io/part-of: plateau
 spec:
+  mergeType: StrategicMerge
   targetRefs:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
@@ -64,11 +66,9 @@ spec:
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: console-app-route
-      sectionName: cloudrun-stream
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: cloud-api-route
-      sectionName: cloudrun-stream
     - group: gateway.networking.k8s.io
       kind: HTTPRoute
       name: git-route

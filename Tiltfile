@@ -472,7 +472,12 @@ k8s_resource(
 if overlay == 'local':
     local_resource(
         'tekton-dashboard',
-        serve_cmd='kubectl -n tekton-pipelines port-forward --address 127.0.0.1 svc/tekton-dashboard 19097:9097',
+        cmd="pkill -f '[k]ubectl -n tekton-pipelines port-forward --address 127.0.0.1 svc/tekton-dashboard 19097:9097' || true",
+        serve_cmd='exec kubectl -n tekton-pipelines port-forward --address 127.0.0.1 svc/tekton-dashboard 19097:9097',
+        readiness_probe=probe(
+            period_secs=5,
+            http_get=http_get_action(port=19097, host='127.0.0.1', path='/readiness'),
+        ),
         links=['http://localhost:19097'],
         labels=['devops'],
     )

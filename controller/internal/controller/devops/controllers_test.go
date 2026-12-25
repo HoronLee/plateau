@@ -157,6 +157,15 @@ func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 	require.NoError(t, cl.Get(t.Context(), connKey, pacObj))
 	urlVal, _, _ := unstructured.NestedString(pacObj.Object, "spec", "url")
 	require.Equal(t, "https://git.plateau.localhost/demo/monorepo", urlVal)
+	params, found, paramErr := unstructured.NestedSlice(pacObj.Object, "spec", "params")
+	require.NoError(t, paramErr)
+	require.True(t, found)
+	require.Equal(t, []any{
+		map[string]any{
+			"name":  "plateau_project_id",
+			"value": projectID,
+		},
+	}, params)
 
 	var argoSec corev1.Secret
 	argoSecKey := types.NamespacedName{

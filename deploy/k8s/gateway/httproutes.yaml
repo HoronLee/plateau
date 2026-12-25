@@ -139,21 +139,6 @@ spec:
       backendRefs:
         - name: resourcemanager-service
           port: 20030
-    - name: cloudrun-stream
-      matches:
-        - path:
-            type: PathPrefix
-            value: /v1/cloudrun
-          headers:
-            - type: Exact
-              name: Accept
-              value: text/event-stream
-        - path:
-            type: RegularExpression
-            value: ^/v1/cloudrun/.+:watchLogs$
-      backendRefs:
-        - name: cloudrun-service
-          port: 20050
     - matches:
         - path:
             type: PathPrefix
@@ -205,21 +190,6 @@ spec:
       backendRefs:
         - name: resourcemanager-service
           port: 20030
-    - name: cloudrun-stream
-      matches:
-        - path:
-            type: PathPrefix
-            value: /v1/cloudrun
-          headers:
-            - type: Exact
-              name: Accept
-              value: text/event-stream
-        - path:
-            type: RegularExpression
-            value: ^/v1/cloudrun/.+:watchLogs$
-      backendRefs:
-        - name: cloudrun-service
-          port: 20050
     - matches:
         - path:
             type: PathPrefix

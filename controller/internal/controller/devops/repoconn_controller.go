@@ -288,7 +288,23 @@ func (r *RepoConnReconciler) reconcilePaCRepo(
 		}
 	}
 
-	desired := newPaCRepoObject(conn, username, hasToken, hasWebhook)
+	var ns corev1.Namespace
+	var projectID string
+	if err := r.Get(ctx, types.NamespacedName{Name: conn.Namespace}, &ns); err != nil {
+		if !apierrors.IsNotFound(err) {
+			cond.Status = metav1.ConditionFalse
+			cond.Reason = "ReconcileError"
+			cond.Message = err.Error()
+			return "", cond, err
+		}
+	} else {
+		projectID = strings.TrimSpace(ns.Annotations[AnnotationProjectID])
+		if projectID == "" {
+			projectID = strings.TrimSpace(ns.Labels[AnnotationProjectID])
+		}
+	}
+
+	desired := newPaCRepoObject(conn, projectID, username, hasToken, hasWebhook)
 	existing := &unstructured.Unstructured{}
 	existing.SetGroupVersionKind(pacRepoGVK)
 	key := types.NamespacedName{Namespace: conn.Namespace, Name: conn.Name}
@@ -415,10 +431,8 @@ func (r *RepoConnReconciler) deletePaCRepo(ctx context.Context, conn *devopsv1al
 
 func (r *RepoConnReconciler) deleteArgoRepoSecret(ctx context.Context, conn *devopsv1alpha1.RepoConn) error {
 	sec := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      ArgoRepoSecretName(conn.Namespace, conn.Name),
-			Namespace: r.argoNamespace(),
-		},
+		Name:      ArgoRepoSecretName(conn.Namespace, conn.Name),
+		Namespace: r.argoNamespace(),
 	}
 	return client.IgnoreNotFound(r.Delete(ctx, sec))
 }
@@ -469,10 +483,8 @@ func (r *RepoConnReconciler) mapNamespaceConns(ctx context.Context, obj client.O
 	reqs := make([]reconcile.Request, 0, len(list.Items))
 	for i := range list.Items {
 		reqs = append(reqs, reconcile.Request{
-			NamespacedName: types.NamespacedName{
-				Namespace: list.Items[i].Namespace,
-				Name:      list.Items[i].Name,
-			},
+			Namespace: list.Items[i].Namespace,
+			Name:      list.Items[i].Name,
 		})
 	}
 	return reqs
@@ -491,10 +503,8 @@ func (r *RepoConnReconciler) mapSecretToConns(ctx context.Context, obj client.Ob
 		item := &list.Items[i]
 		if item.Spec.SecretRef != nil && item.Spec.SecretRef.Name == obj.GetName() {
 			reqs = append(reqs, reconcile.Request{
-				NamespacedName: types.NamespacedName{
-					Namespace: item.Namespace,
-					Name:      item.Name,
-				},
+				Namespace: item.Namespace,
+				Name:      item.Name,
 			})
 		}
 	}

@@ -122,7 +122,7 @@ func truncateDNS1123Name(raw string, maxLen int) string {
 	return prefix + "-" + suffix
 }
 
-func newPaCRepoObject(conn *devopsv1alpha1.RepoConn, username string, hasToken, hasWebhook bool) *unstructured.Unstructured {
+func newPaCRepoObject(conn *devopsv1alpha1.RepoConn, projectID, username string, hasToken, hasWebhook bool) *unstructured.Unstructured {
 	obj := &unstructured.Unstructured{}
 	obj.SetGroupVersionKind(pacRepoGVK)
 	obj.SetName(conn.Name)
@@ -134,6 +134,14 @@ func newPaCRepoObject(conn *devopsv1alpha1.RepoConn, username string, hasToken, 
 
 	spec := map[string]any{
 		"url": conn.Spec.RepoURL,
+	}
+	if projectID != "" {
+		spec["params"] = []any{
+			map[string]any{
+				"name":  "plateau_project_id",
+				"value": projectID,
+			},
+		}
 	}
 
 	gitProvider := map[string]any{}

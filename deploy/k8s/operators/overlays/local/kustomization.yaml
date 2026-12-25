@@ -65,7 +65,13 @@ patches:
         namespace: pipelines-as-code
       data:
         trusted-provider-hostnames: git.plateau.localhost
-        tekton-dashboard-url: http://localhost:19097
+        tekton-dashboard-url: ""
+        custom-console-name: Plateau Cloud Console
+        custom-console-url: https://console.plateau.localhost
+        custom-console-url-namespace: https://console.plateau.localhost/projects/{{ plateau_project_id }}/devops/runs
+        custom-console-url-pr-details: https://console.plateau.localhost/projects/{{ plateau_project_id }}/devops/runs/{{ pr }}
+        custom-console-url-pr-tasklog: https://console.plateau.localhost/projects/{{ plateau_project_id }}/devops/runs/{{ pr }}?task={{ task }}
+        custom-console-url-pr-steplog: https://console.plateau.localhost/projects/{{ plateau_project_id }}/devops/runs/{{ pr }}?task={{ task }}&step={{ step }}
   - target:
       group: apps
       version: v1
