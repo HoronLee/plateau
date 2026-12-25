@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto、Go 服务、K8s 控制器、Envoy Gateway 与前端的数据归属与契约一致性规范"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP-191 单包多 Service、资源名与 :watchLogs 路由防吞噬顺序约定"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "Servora AuthN / AuthZ / Audit 安全注解与私有配置规范"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端四层布局、错误处理与 Wire 装配约定"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "DevOps 无状态服务、CRD 控制器与 OpenFGA 授权体系规范"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "DevOps 后端分层、Secret 命名与控制器调谐约定"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 同源架构与模块二级导航注册表规范"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console React 19、TanStack Router 文件路由与 TanStack Query 状态约定"}
+{"file": ".trellis/tasks/archive/2026-12/12-18-devops-infra/evidence.md", "reason": "D0 实测 Tekton Results REST / Logs API 路径、归档日志前缀与 PaC 样本对照"}

@@ -1,0 +1,9 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层契约与数据一致性复核"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "Proto AIP 契约与 :watchLogs HTTP 路由防吞噬复核"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "AuthN / AuthZ / Audit 注解复核"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端布局与 SSE 流生命周期管理规范"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "DevOps 架构不变量与底层运维信息屏蔽复核"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "DevOps 后端与控制器规范复核"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 双入口导航结构与完整应用菜单归属复核"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console 前端交互、SSE 清理与主线程性能复核"}
+{"file": ".trellis/tasks/archive/2026-12/12-18-devops-infra/evidence.md", "reason": "D0 实测样本与归档回查验收项核对"}

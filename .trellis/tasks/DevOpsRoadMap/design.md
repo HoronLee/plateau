@@ -20,6 +20,10 @@
 
 Plateau Application 的资源名为 `projects/{project}/applications/{application}`，显式仓库连接的资源名为 `projects/{project}/repoConns/{repo_conn}`。两者均作为 `devops.plateau.dev/v1alpha1` 命名空间级 CR 存放在管理集群对应项目的 `pcp-*` 命名空间内，地域放在环境的部署目标中。一个应用可以交付到多个集群，多个应用可以直接引用同一个 `RepoConn`。项目归属取自受管 Namespace 与 ResourceManager 的映射，用户不能通过任意填写集群或 Namespace 获取权限。
 
+**原子化应用粒度与外部编排解耦**。一个 Plateau `Application` 固定代表一个独立构建、独立版本、独立部署与回滚的原子服务单元，不在 `Application` 内部嵌套 `components[]` 子层级。同一业务系统的多个微服务直接作为同一 `Project` 下的多个 `Application` 管理，后续按需通过轻量标签或分组属性归类。首期内置 Argo CD 完成 Kubernetes 交付，不引入 KubeVela、`Cluster Gateway` 或 `Topology Policy` 作为平台内置依赖，多集群继续在自研 `infra/k8s` 上渐进解耦产品地域（`Location`）与物理集群。未来云应用商店或对接自部署 KubeVela 时，由上层组合多个原子 `Application` 渲染 OAM（1 个 Plateau `Application` 对应 1 个 OAM `Component`）；面向无 Kubernetes 集群的普通服务器与云资源交付，后续直接在受控任务中通过 SSH / Docker Compose 或 Terraform Provider 扩展，未落地前遵循 YAGNI 不预留空壳类型字段。
+
+**资源建模与新增 CRD 判据**。生命周期与父资源同生共死、不被其他资源共享的配置仅作为现有 CR 的子字段；只有同时满足「拥有独立生命周期且被多处共享引用（需 `Finalizer` 引用保护）」与「需要 Kubernetes Controller 持续 Watch 并调谐派生集群资源」两个条件时才新建独立 CRD；跨项目高频复杂检索、审批单据与统计流水使用 PostgreSQL。
+
 | Application 草案 | 表达的关系 | 实际配置或状态的维护方 |
 | --- | --- | --- |
 | `spec.source` | 引用的同项目 `RepoConn`（或公开仓直填 URL）与工作子目录 `contextDir` | `RepoConn` 统一将内建 Forgejo 简写展开为规范化完整 URL 并持有同命名空间 K8s Secret 引用，供 Monorepo 多应用直接下拉复用 |
@@ -114,7 +118,7 @@ just controller::test
 沿用[平台三类主体](../PlateauRoadMap/design.md#2-三主体正交身份openfga-状态排除与-aip-多段资源名鉴权)。自然人使用 Identity 登录，自动化调用 Plateau API 时可使用项目 `service_account`。平台微服务间调用使用 `service`。DevOps 先检查项目权限及资源归属，再用受限的下游凭据执行操作。审计记录发起人、项目、操作和运行标识。
 
 - **Tekton**。CI 独立于应用运行空间。Kubernetes ServiceAccount 按构建权限划分，PR 验证任务拿不到生产部署、仓库管理或制品推送凭据。受信任构建仅能写本项目的镜像路径。限制用户流水线可选择的 ServiceAccount、Secret、工作空间与特权执行能力，避免任意修改 `.tekton/` 后获得更高权限。
-- **Argo CD**。可接[已有 OIDC 身份源](https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/)，用 [RBAC](https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/) 与 `AppProject` 限制仓库、集群、Namespace 和资源种类。同步控制器使用受限集群凭据。生产审批、同步与读取日志分别授权，限制部署到管理 Namespace。
+- **Argo CD**。可接[已有 OIDC 身份源](https://argo-cd.readthedocs.io/en/stable/operator-manual/user-management/)，用 [RBAC](https://argo-cd.readthedocs.io/en/stable/operator-manual/rbac/) 与 `AppProject` 限制仓库、集群、Namespace 和资源种类。当前 `defaultPolicy` 置空（仅本地管理员绑定全局 `role:admin`，普通成员默认无越权可见性但也尚未映射项目角色），D5 在调谐项目级 `AppProject/pcp-<16位>` 时一并同步 `spec.roles` 与目标集群地址，使项目成员登录 Argo CD 原生界面仅看到所属项目的应用。同步控制器使用受限集群凭据。生产审批、同步与读取日志分别授权，限制部署到管理 Namespace。
 - **Zot**。采用标准 [Docker Registry v2 / OCI Distribution Token 换票协议](https://distribution.github.io/distribution/spec/auth/token/)（Zot `http.auth.bearer`：`realm` + `service` + 验签公钥 `cert`，与 `openid` 原生 UI 登录共存）。Zot 自身 `ConfigMap/zot-config` 保持永久静态，不维护动态 `htpasswd` 或按项目追加 `accessControl` 规则。构建推送与工作负载拉取直接复用项目级 `service_account` 凭据（`client_id:client_secret`），由平台 `/v2/token` 换票端点校验身份并实时查询 OpenFGA（`project#can_edit` 签发 `pull,push`，`project#can_view` 仅签发 `pull`）后签发带 `access` 列表的短期 Bearer JWT；自动继承 `resourcemanager.fga` 对软删项目读写拦截与冻结组织写拦截，验证禁止跨项目推拉、列举和删除。
 - **操作入口**。自部署环境下开发者和项目管理员均可使用 Forgejo、Argo CD 和 Zot 原生 Web UI，操作范围由各系统实际授权决定。开发期与 DevOps Console 同时开启，对照同一应用的镜像摘要、同步结果和健康状态。[Tekton Dashboard](https://tekton.dev/docs/dashboard/install/) 缺少内建认证授权，限定本地开发和运维访问，项目管理员也没有产品入口。Console 通过业务 API 查询 CI，无需代理 Dashboard。
 
@@ -153,7 +157,7 @@ DevOps 以项目为入口，选中应用后用应用导航替换项目侧栏，�
 | 应用与概览 | 搜索应用、查看最近构建、仓库目录、环境和制品，进入应用设置修改或解绑。独立创建页支持从 Git 导入或使用已有镜像，在当前流程复用或新建仓库连接 | 不要求先离开页面配置仓库。连接成功后回填发起操作的字段并保留草稿。可按权限跳转 Forgejo、Zot、Argo CD；项目成员无 Tekton Dashboard 入口 |
 | 应用流水线 | 执行历史优先。分支、流水线、状态可筛选；「查看定义」展示解析错误数量、仓库、Git 引用、路径、触发条件和原始 YAML。复杂 CEL 保留原文 | 以应用路由确定查询范围，不重复选择应用。区分当前分支定义与当时的执行快照，不从最新文件推断历史拓扑 |
 | 项目执行记录 | 跨应用查看事件、触发人、开始时间、耗时与结果，可按应用、分支、状态筛选 | 仅查询实际运行，不读取仓库定义。重跑独立展示；D3 执行详情按项目与运行 UID 定位，不强制归属单个应用 |
-| 执行详情（D3） | 点击应用最近构建、流水线或项目执行记录的标题进入 `/projects/$projectId/devops/runs/$uid` 独立页面，保留来源导航、筛选与返回路径。提交号仍跳 Git。只读依赖图展示并行、耗时和跳过状态；支持 `task`、`step` 深链接，失败时默认定位失败步骤与日志 | 以该次执行的快照和实际状态为准，快照缺失时回退步骤列表；支持实时跟随、历史回看、搜索和复制。不新增侧栏入口，不实现 DAG 编辑器 |
+| 执行详情（D3） | 应用内最近构建与流水线页进入 `/projects/$projectId/devops/applications/$applicationId/pipelines/$uid`；Forgejo 回跳先落入 `/projects/$projectId/devops/runs/$pr`，解析出唯一归属应用后自动 `replace` 至对应应用详情路由以展示完整应用菜单，跨应用记录或未绑定应用留在 `/projects/$projectId/devops/runs/$uid`。提交号仍跳 Git。采用上下融合布局（顶部只读横向依赖图 + 下方选中任务可折叠步骤终端，工具栏以单个上下双箭头按钮切换展开/收起全部步骤）；支持 `task`、`step` 深链接，失败时默认定位失败步骤与日志 | 以该次执行的快照和实际状态为准，快照缺失时回退任务列表；支持实时跟随、历史回看、搜索和复制。不新增侧栏入口，不实现 DAG 编辑器 |
 | 制品 | 仓库、Tag、Digest、构建时间、源码与执行记录、使用环境。可复制带摘要的拉取命令、跳转 Zot | 只列应用制品，过滤构建缓存；镜像扫描、存储策略及仓库治理留在原生 UI |
 | 环境与部署 | 创建或关联目标环境，展示目标集群、清单路径、同步策略、期望版本、实际版本及访问地址。发布历史显示配置提交、同步结果、运行诊断和对应时间 | 区分 Git 已合并、Argo CD 已同步、工作负载已就绪、实际流量已切换。完整资源树、Manifest Diff 和深度运维跳转 Argo CD |
 
