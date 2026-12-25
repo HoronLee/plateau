@@ -14,7 +14,7 @@ import { StarterPipelineDialog, StarterPipelinePanel } from "@/features/devops/c
 import { summarizePipelineSources } from "@/features/devops/model"
 import { applicationPipelineFilters, type ApplicationPipelineFilters } from "@/features/devops/run-filters"
 
-export const Route = createFileRoute("/_console/projects/$projectId/devops/applications/$applicationId/pipelines")({
+export const Route = createFileRoute("/_console/projects/$projectId/devops/applications/$applicationId/pipelines/")({
   validateSearch: applicationPipelineFilters,
   component: ApplicationPipelinesPage,
 })
@@ -132,7 +132,7 @@ function ApplicationPipelines({ projectId, applicationId, repoConnId, filters, d
         </PipelineDefinitions>
       </RunControls>
       {!showStarter && notice}
-      <RunHistory projectId={projectId} page={page}>
+      <RunHistory projectId={projectId} applicationId={applicationId} page={page}>
         {showStarter ? (
           <div className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
             <h2 className="text-lg font-semibold">添加第一条流水线</h2>

@@ -127,6 +127,23 @@
   outline-offset: 2px;
 }
 
+.devops-log-terminal {
+  --term-chrome: var(--color-dark-chrome);
+  --term-surface: var(--color-dark-on-primary);
+  --term-row-hover: var(--color-dark-surface);
+  --term-hairline: var(--color-dark-hairline);
+  --term-hairline-strong: var(--color-dark-hairline-strong);
+  --term-fg: var(--color-dark-text-primary);
+  --term-muted: var(--color-dark-text-muted);
+  --term-accent: var(--color-dark-primary);
+  --term-success: var(--color-dark-success);
+  --term-success-bg: var(--color-dark-success-subtle);
+  --term-warning: var(--color-dark-warning);
+  --term-warning-bg: var(--color-dark-warning-subtle);
+  --term-danger: var(--color-dark-danger);
+  --term-danger-bg: var(--color-dark-danger-subtle);
+}
+
 @media (prefers-reduced-motion: reduce) {
   *,
   *::before,

@@ -9,7 +9,7 @@ import { RunHistory, useRunPage } from "@/features/devops/components/run-history
 import { extractApplicationId } from "@/features/devops/model"
 import { projectRunFilters, type ProjectRunFilters } from "@/features/devops/run-filters"
 
-export const Route = createFileRoute("/_console/projects/$projectId/devops/runs")({
+export const Route = createFileRoute("/_console/projects/$projectId/devops/runs/")({
   validateSearch: projectRunFilters,
   component: ProjectRunsPage,
 })

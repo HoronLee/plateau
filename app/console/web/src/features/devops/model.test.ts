@@ -1,17 +1,25 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import type { Application, RepoConn } from "@plateau/api/plateau/devops/v1"
+import type { Application, PipelineTaskRun, RepoConn } from "@plateau/api/plateau/devops/v1"
 
+import { parseAnsiSegments, stripAnsi } from "./ansi.ts"
 import {
   applicationMode,
+  computeDagColumns,
   deriveRepoConnId,
   filterApplications,
   filterRepoConns,
   formatDurationMs,
   formatShortSha,
+  formatStepExitBadge,
   inspectRepoUrlInput,
   latestRunByApplication,
+  normalizeStepParam,
   pipelineRunStateMeta,
+  pipelineStepStateMeta,
+  pipelineTaskStateMeta,
+  resolveCanonicalRunApplication,
+  resolveSelectedTaskAndStep,
   resourceHealthStatus,
   summarizePipelineSources,
   toRepoWebUrl,
@@ -168,11 +176,98 @@ test("pipeline run formatting helpers handle states, durations, SHAs, and latest
   assert.equal(formatDurationMs(42_000), "42s")
   assert.equal(formatDurationMs(125_000), "2m 5s")
   assert.equal(formatDurationMs(3_660_000), "1h 1m")
+  assert.equal(formatDurationMs(400), "<1s")
   assert.equal(formatDurationMs(0), "—")
+  assert.equal(formatDurationMs(0, true), "<1s")
 
   const latest = latestRunByApplication([
     { uid: "r2", applicationId: "api", matchedApplicationIds: ["api"], state: "PIPELINE_RUN_STATE_SUCCEEDED" },
     { uid: "r1", applicationId: "api", matchedApplicationIds: ["api"], state: "PIPELINE_RUN_STATE_FAILED" },
   ])
   assert.equal(latest.get("api")?.uid, "r2")
+})
+
+test("computeDagColumns layers parallel tasks by runAfter and isolates finally tasks", () => {
+  const tasks: PipelineTaskRun[] = [
+    { taskName: "fetch", state: "PIPELINE_TASK_STATE_SUCCEEDED" },
+    { taskName: "lint", runAfter: ["fetch"], state: "PIPELINE_TASK_STATE_SUCCEEDED" },
+    { taskName: "test", runAfter: ["fetch"], state: "PIPELINE_TASK_STATE_FAILED" },
+    { taskName: "build", runAfter: ["lint", "test"], state: "PIPELINE_TASK_STATE_SKIPPED" },
+    { taskName: "notify", isFinally: true, state: "PIPELINE_TASK_STATE_SUCCEEDED" },
+  ]
+  const layout = computeDagColumns(tasks)
+  assert.deepEqual(
+    layout.regularColumns.map((col) => col.map((t) => t.taskName)),
+    [["fetch"], ["lint", "test"], ["build"]]
+  )
+  assert.deepEqual(layout.finallyTasks.map((t) => t.taskName), ["notify"])
+  assert.deepEqual(layout.edges, [
+    { from: "fetch", to: "lint" },
+    { from: "fetch", to: "test" },
+    { from: "lint", to: "build" },
+    { from: "test", to: "build" },
+  ])
+})
+
+test("resolveSelectedTaskAndStep matches taskRunName, strips step- prefix, and defaults to failed task/step", () => {
+  const tasks: PipelineTaskRun[] = [
+    {
+      taskName: "fetch",
+      taskRunName: "ci-abc-fetch",
+      state: "PIPELINE_TASK_STATE_SUCCEEDED",
+      steps: [{ stepName: "clone", state: "PIPELINE_STEP_STATE_SUCCEEDED", exitCode: 0 }],
+    },
+    {
+      taskName: "build",
+      taskRunName: "ci-abc-build",
+      state: "PIPELINE_TASK_STATE_FAILED",
+      steps: [
+        { stepName: "prepare", state: "PIPELINE_STEP_STATE_SUCCEEDED", exitCode: 0 },
+        { stepName: "compile", state: "PIPELINE_STEP_STATE_FAILED", exitCode: 137, terminationReason: "OOMKilled" },
+      ],
+    },
+  ]
+
+  // Default focus picks the first failed task and its failed step.
+  const auto = resolveSelectedTaskAndStep(tasks)
+  assert.equal(auto.normalizedTaskName, "build")
+  assert.deepEqual(auto.defaultExpandedSteps, ["compile"])
+  assert.equal(formatStepExitBadge(tasks[1].steps![1]), "内存超限 · 退出码 137")
+
+  // PaC deep-link ?task=<taskRunName>&step=step-clone resolves cleanly.
+  const deep = resolveSelectedTaskAndStep(tasks, "ci-abc-fetch", "step-clone")
+  assert.equal(deep.normalizedTaskName, "fetch")
+  assert.deepEqual(deep.defaultExpandedSteps, ["clone"])
+  assert.equal(normalizeStepParam("step-build-and-push"), "build-and-push")
+
+  assert.equal(pipelineTaskStateMeta("PIPELINE_TASK_STATE_SKIPPED").label, "已跳过")
+  assert.equal(pipelineStepStateMeta("PIPELINE_STEP_STATE_FAILED").tone, "danger")
+})
+
+test("resolveCanonicalRunApplication returns unique app only when unambiguous", () => {
+  assert.equal(
+    resolveCanonicalRunApplication({ uid: "1", matchedApplicationIds: ["api"] }),
+    "api"
+  )
+  assert.equal(
+    resolveCanonicalRunApplication({ uid: "2", matchedApplicationIds: ["api", "worker"] }),
+    undefined
+  )
+  assert.equal(
+    resolveCanonicalRunApplication({ uid: "3", applicationId: "web" }),
+    "web"
+  )
+  assert.equal(resolveCanonicalRunApplication({ uid: "4" }), undefined)
+})
+
+test("parseAnsiSegments and stripAnsi map colors to theme tokens without raw escapes", () => {
+  const raw = "\u001b[1;32mPASS\u001b[0m \u001b[31mFAIL\u001b[0m plain"
+  assert.equal(stripAnsi(raw), "PASS FAIL plain")
+  const segments = parseAnsiSegments(raw)
+  assert.deepEqual(segments, [
+    { text: "PASS", colorVar: "var(--color-dark-success)", bold: true, dim: false },
+    { text: " ", colorVar: undefined, bold: false, dim: false },
+    { text: "FAIL", colorVar: "var(--color-dark-danger)", bold: false, dim: false },
+    { text: " plain", colorVar: undefined, bold: false, dim: false },
+  ])
 })

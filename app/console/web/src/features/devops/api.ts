@@ -18,6 +18,7 @@ import {
   type UpdateRepoConnRequest,
 } from "@plateau/api/plateau/devops/v1"
 import { ApplicationName } from "@plateau/api/plateau/devops/v1/application.crud"
+import { PipelineRunName } from "@plateau/api/plateau/devops/v1/pipeline_run.crud"
 import { RepoConnName } from "@plateau/api/plateau/devops/v1/repo_conn.crud"
 import type { Location } from "@plateau/api/plateau/location/v1"
 import {
@@ -26,7 +27,7 @@ import {
 } from "@plateau/api/plateau/resourcemanager/v1/membership.crud"
 import { OrganizationName } from "@plateau/api/plateau/resourcemanager/v1/organization.crud"
 import { ProjectName } from "@plateau/api/plateau/resourcemanager/v1/project.crud"
-import { createTransport } from "@servora/proto-utils/client"
+import { createTransport, type SSEOptions } from "@servora/proto-utils/client"
 import { buildFilter } from "@servora/proto-utils/crud"
 
 import { consoleHttpClient, createResourceManagerApi, handleIfUnauthenticated } from "@/api/client"
@@ -40,8 +41,8 @@ import {
 import { availableLocations } from "@/features/cloudrun/quota"
 import { canManageServices, isTemporaryReadError } from "@/features/cloudrun/service-model"
 
-export function createDevOpsApi(signal?: AbortSignal) {
-  return createApiClient(createTransport(consoleHttpClient, { signal }))
+export function createDevOpsApi(signal?: AbortSignal, sse?: SSEOptions) {
+  return createApiClient(createTransport(consoleHttpClient, { signal, sse }))
 }
 
 export const devopsKeys = {
@@ -56,6 +57,7 @@ export const devopsKeys = {
     ["devops", "starterPipeline", application, preset] as const,
   pipelineRuns: (project: string, params: PipelineRunsQueryParams) =>
     ["devops", project, "pipelineRuns", params] as const,
+  pipelineRun: (name: string) => ["devops", "pipelineRun", name] as const,
 }
 
 export interface PipelineRunsQueryParams {
@@ -269,6 +271,27 @@ export function usePipelineRuns(
           run.state === "PIPELINE_RUN_STATE_RUNNING"
       )
       return hasActive && (!state.error || isTemporaryReadError(state.error)) ? 3000 : false
+    },
+  })
+}
+
+export function usePipelineRun(projectId?: string, runId?: string) {
+  const name =
+    projectId && runId
+      ? PipelineRunName.format({ project: projectId, pipeline_run: runId })
+      : ""
+  return useQuery({
+    queryKey: devopsKeys.pipelineRun(name),
+    enabled: Boolean(name),
+    queryFn: ({ signal }) =>
+      createDevOpsApi(signal)
+        .pipelineRunService.GetPipelineRun({ name })
+        .catch(onRequestError),
+    refetchInterval: ({ state }) => {
+      const active =
+        state.data?.state === "PIPELINE_RUN_STATE_QUEUED" ||
+        state.data?.state === "PIPELINE_RUN_STATE_RUNNING"
+      return active && (!state.error || isTemporaryReadError(state.error)) ? 3000 : false
     },
   })
 }

@@ -81,7 +81,17 @@ function DevOpsApplicationOverview() {
                   <div className="space-y-2">
                     <div className="flex flex-wrap items-center gap-2">
                       <StatusIndicator {...pipelineRunStateMeta(latest.state)} />
-                      <span className="text-sm font-medium wrap-anywhere">{latest.commitTitle || latest.pipelineName || latest.uid}</span>
+                      {latest.uid ? (
+                        <Link
+                          to="/projects/$projectId/devops/applications/$applicationId/pipelines/$runId"
+                          params={{ projectId, applicationId, runId: latest.uid }}
+                          className="text-sm font-medium wrap-anywhere text-foreground hover:text-brand hover:underline"
+                        >
+                          {latest.commitTitle || latest.pipelineName || latest.uid}
+                        </Link>
+                      ) : (
+                        <span className="text-sm font-medium wrap-anywhere">{latest.commitTitle || latest.pipelineName || latest.uid}</span>
+                      )}
                     </div>
                     <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[13px] text-muted-foreground">
                       {latest.commitTitle && <span>{latest.pipelineName}</span>}

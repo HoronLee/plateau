@@ -22,10 +22,10 @@
 - `.trellis/spec/cloudrun/architecture.md`（同步移除 `cloudrun-stream` 旧描述）
 
 ### 实施步骤
-1. [ ] 扩展 `deploy/k8s/apps/rbac.yaml` 中 `ClusterRole/plateau-devops-orchestrator`：将 `tekton.dev` `pipelineruns` 扩展为 `pipelineruns`、`taskruns`（`get`、`list`），并新增 core `pods`（`get`、`list`）与 `pods/log`（`get`）。
-2. [ ] 简化网关流式策略：在 `deploy/k8s/gateway/traffic-policy.yaml` 中为 `plateau-streaming-traffic-policy` 增加 `mergeType: StrategicMerge`（继承父级 `connectTimeout: 5s`、`rateLimit` 与 `401/429` JSON `responseOverride`），移除 `console-app-route` 与 `cloud-api-route` 的 `sectionName: cloudrun-stream` 改为整条 `HTTPRoute` 挂接；在 `deploy/k8s/gateway/httproutes.yaml` 中删除两处 `cloudrun-stream` 规则，不新增 `devops-stream`，仅保留各服务单条 `/v1/<service>` 前缀规则，并同步更新 `.trellis/spec/cloudrun/architecture.md`。
-3. [ ] 对 `RepoConnReconciler.reconcilePaCRepo` 与 `newPaCRepoObject` 执行 GitNexus `impact` 分析后，在 `repoconn_controller.go` 中读取所在 `Namespace` 的 `plateau.dev/project-id` 注解（回退标签）并传入 `newPaCRepoObject` 生成 `spec.params: [{name: "plateau_project_id", value: projectID}]`；在 `controllers_test.go` 补充 `envtest` 断言验证参数注入与幂等更新。
-4. [ ] 在 `deploy/k8s/operators/overlays/{local,prod}/kustomization.yaml` 补齐 `ConfigMap/pipelines-as-code` 的 `custom-console-*` 模板（清空 `tekton-dashboard-url`），分别指向 `https://console.plateau.localhost` 与 `https://console.example.com`。
+1. [x] 扩展 `deploy/k8s/apps/rbac.yaml` 中 `ClusterRole/plateau-devops-orchestrator`：将 `tekton.dev` `pipelineruns` 扩展为 `pipelineruns`、`taskruns`（`get`、`list`），并新增 core `pods`（`get`、`list`）与 `pods/log`（`get`）。
+2. [x] 简化网关流式策略：在 `deploy/k8s/gateway/traffic-policy.yaml` 中为 `plateau-streaming-traffic-policy` 增加 `mergeType: StrategicMerge`（继承父级 `connectTimeout: 5s`、`rateLimit` 与 `401/429` JSON `responseOverride`），移除 `console-app-route` 与 `cloud-api-route` 的 `sectionName: cloudrun-stream` 改为整条 `HTTPRoute` 挂接；在 `deploy/k8s/gateway/httproutes.yaml` 中删除两处 `cloudrun-stream` 规则，不新增 `devops-stream`，仅保留各服务单条 `/v1/<service>` 前缀规则，并同步更新 `.trellis/spec/cloudrun/architecture.md`。
+3. [x] 对 `RepoConnReconciler.reconcilePaCRepo` 与 `newPaCRepoObject` 执行 GitNexus `impact` 分析后，在 `repoconn_controller.go` 中读取所在 `Namespace` 的 `plateau.dev/project-id` 注解（回退标签）并传入 `newPaCRepoObject` 生成 `spec.params: [{name: "plateau_project_id", value: projectID}]`；在 `controllers_test.go` 补充 `envtest` 断言验证参数注入与幂等更新。
+4. [x] 在 `deploy/k8s/operators/overlays/{local,prod}/kustomization.yaml` 补齐 `ConfigMap/pipelines-as-code` 的 `custom-console-*` 模板（清空 `tekton-dashboard-url`），分别指向 `https://console.plateau.localhost` 与 `https://console.example.com`。
 
 ### 阶段验证
 ```bash
@@ -42,11 +42,11 @@ just controller::test
 - 生成产物：`api/gen/go/plateau/devops/v1/**`、`api/gen/ts/plateau/devops/v1/**`、`app/devops/service/internal/assets/openapi.yaml`
 
 ### 实施步骤
-1. [ ] 在 `proto/plateau/devops/v1/pipeline_run.proto` 中：
+1. [x] 在 `proto/plateau/devops/v1/pipeline_run.proto` 中：
    - 在 `GetPipelineRun` **之前**声明 `WatchPipelineRunLogs`（`GET /v1/devops/{name=projects/*/pipelineRuns/*}:watchLogs`，`returns (stream WatchPipelineRunLogsResponse)`），挂载 `can_view_devops` 鉴权注解；
    - 在 `PipelineRun` 追加 `bool topology_available = 25` 与 `repeated PipelineTaskRun tasks = 26`；
    - 新增 `PipelineTaskState`、`PipelineStepState`、`PipelineTaskRun`、`PipelineStep`、`WatchPipelineRunLogsRequest`、`WatchPipelineRunLogsResponse`。
-2. [ ] 执行 `just gen` 与 `just service::devops::openapi`（或 `just gen-check` 验证所有关联产物）。
+2. [x] 执行 `just gen` 与 `just service::devops::openapi`（或 `just gen-check` 验证所有关联产物）。
 
 ### 阶段验证
 ```bash
@@ -70,13 +70,13 @@ GOWORK=off GOMAXPROCS=4 GOMEMLIMIT=4GiB just gen-check
 - 单元测试：`app/devops/service/internal/data/pipeline_run_detail_test.go`、`pipeline_run_logs_test.go`、`tekton_results_test.go`、`app/devops/service/internal/service/pipeline_run_test.go`
 
 ### 实施步骤
-1. [ ] 修改既有 `PipelineRunRepo` / `PipelineRunUsecase` / `PipelineRunService` 前执行 GitNexus `impact` 分析，确认调用方与签名变更（鉴权沿用 Servora 生成中间件，无需向 `PipelineRunService` 额外注入 `Authorizer`）。
-2. [ ] 扩展 `TektonResultsClient`：支持 `ListResultRecords(ctx, ns, resultUID)` 一次性取回 `PipelineRun` + `TaskRun` + `Log` 记录，以及 `OpenLogStream(ctx, ns, resultUID, logUID)` 流式读取 S3 归档日志正文。
-3. [ ] 实现 `pipeline_run_detail.go` 拓扑与步骤归集，覆盖：并行分支、隐式 `$(tasks.x.results.y)` 依赖、`finally` 收尾任务、`when` 跳过与前置失败跳过、`OOMKilled (137)`、容器 `ImagePullBackOff` 诊断、`topology_available=false` 降级，以及绝不泄露 `pcp-*`/`Pod`/`ServiceAccount`/`step-` 前缀。
-4. [ ] 实现 `pipeline_run_logs.go` 双源日志流与 `service/pipeline_run.go` 的 `WatchPipelineRunLogs`：
+1. [x] 修改既有 `PipelineRunRepo` / `PipelineRunUsecase` / `PipelineRunService` 前执行 GitNexus `impact` 分析，确认调用方与签名变更（鉴权沿用 Servora 生成中间件，无需向 `PipelineRunService` 额外注入 `Authorizer`）。
+2. [x] 扩展 `TektonResultsClient`：支持 `ListResultRecords(ctx, ns, resultUID)` 一次性取回 `PipelineRun` + `TaskRun` + `Log` 记录，以及 `OpenLogStream(ctx, ns, resultUID, logUID)` 流式读取 S3 归档日志正文。
+3. [x] 实现 `pipeline_run_detail.go` 拓扑与步骤归集，覆盖：并行分支、隐式 `$(tasks.x.results.y)` 依赖、`finally` 收尾任务、`when` 跳过与前置失败跳过、`OOMKilled (137)`、容器 `ImagePullBackOff` 诊断、`topology_available=false` 降级，以及绝不泄露 `pcp-*`/`Pod`/`ServiceAccount`/`step-` 前缀。
+4. [x] 实现 `pipeline_run_logs.go` 双源日志流与 `service/pipeline_run.go` 的 `WatchPipelineRunLogs`：
    - 确认 `:watchLogs` 在 HTTP 路由中不被 `GetPipelineRun` 吞噬；
    - 实现容器排队等待、`svrhttp.StreamContext` 客户端断连/停机取消、1 分钟 SSE KeepAlive、活跃到归档 `NotFound` 自动回退以及 `[step]` 行拆流。
-5. [ ] 补充覆盖并行/跳过/无拓扑/OOM/归档拆流/路由防吞噬/入口 `401/403` 鉴权的 Go 单元测试。
+5. [x] 补充覆盖并行/跳过/无拓扑/OOM/归档拆流/路由防吞噬/入口 `401/403` 鉴权的 Go 单元测试。
 
 ### 阶段验证
 ```bash
@@ -108,10 +108,10 @@ GOWORK=off GOMAXPROCS=4 GOMEMLIMIT=4GiB golangci-lint run --concurrency=2 ./app/
 - 导航测试更新：`app/console/web/src/modules/registry.test.ts`（验证双详情路由分别高亮「流水线」与「执行记录」）
 
 ### 实施步骤
-1. [ ] 重命名两条列表路由为 `.index.tsx` 并新增两条 `$runId.tsx` 详情路由，运行路由生成确认无路径冲突，同时补充 `registry.test.ts` 断言。
-2. [ ] 在 `features/devops/model.ts` 实现并测试纯逻辑：DAG 拓扑分列、`?task=`（兼容 `taskName`/`taskRunName`）与 `?step=`（自动剥离 `step-`）解析、Forgejo 自动归属重定向判定、ANSI SGR 解析与纯文本剥离。
-3. [ ] 实现 `use-pipeline-run-logs.ts`、`run-dag.tsx`、`run-step-terminal.tsx` 与 `run-detail.tsx`，严格落实方案 A 布局与单个上下双箭头切换展开/收起全部步骤。
-4. [ ] 更新 `run-history.tsx` 与应用概览最近构建链接，使应用内与项目级执行记录均可直达对应详情路由。
+1. [x] 重命名两条列表路由为 `.index.tsx` 并新增两条 `$runId.tsx` 详情路由，运行路由生成确认无路径冲突，同时补充 `registry.test.ts` 断言。
+2. [x] 在 `features/devops/model.ts` 实现并测试纯逻辑：DAG 拓扑分列、`?task=`（兼容 `taskName`/`taskRunName`）与 `?step=`（自动剥离 `step-`）解析、Forgejo 自动归属重定向判定、ANSI SGR 解析与纯文本剥离。
+3. [x] 实现 `use-pipeline-run-logs.ts`、`run-dag.tsx`、`run-step-terminal.tsx` 与 `run-detail.tsx`，严格落实方案 A 布局与单个上下双箭头切换展开/收起全部步骤。
+4. [x] 更新 `run-history.tsx` 与应用概览最近构建链接，使应用内与项目级执行记录均可直达对应详情路由。
 
 ### 阶段验证
 ```bash
@@ -151,3 +151,28 @@ NUXT_TELEMETRY_DISABLED=1 just web::build
 
 - 若 PaC 回跳地址需要临时切回本地调试环境，仅需回退 `deploy/k8s/operators/overlays/local/kustomization.yaml` 中的 `ConfigMap/pipelines-as-code` patch，不影响已存在的 `Repository` 参数或 D0–D2 数据。
 - `plateau-streaming-traffic-policy` 路由级合并策略、只读 RBAC 与新增 Proto 字段/RPC 均无需数据库迁移或清理 PVC，回退只需还原对应清单与代码提交。
+
+---
+
+## 2026-12-25 本地验收记录
+
+在本地 Tilt Kubernetes 集群（租户项目 `01a29dcc-f961-7985-818e-2e4e2eb38be5`，命名空间 `pcp-2g6zrt4bwvbe3fhw`）通过 Envoy Gateway（`https://api.plateau.localhost`）完成全链路实证，所有令牌与凭据均未落盘：
+
+1. **统一流式策略与 PaC 回跳参数**：
+   - `BackendTrafficPolicy/plateau-streaming-traffic-policy` 状态为 `Accepted=True` 且 `Merged=True`（与 `plateau/plateau-gateway-traffic-policy` 策略合并生效），`httproutes.yaml` 无按业务拆分的 `*-stream` 规则。
+   - `ConfigMap/pipelines-as-code` 已生效 `custom-console-url-pr-details: https://console.plateau.localhost/projects/{{ plateau_project_id }}/devops/runs/{{ pr }}` 且清空 `tekton-dashboard-url`。
+   - `plateau-controller-manager` 启动后自动将 `[{"name":"plateau_project_id","value":"01a29dcc-f961-7985-818e-2e4e2eb38be5"}]` 注入既有 PaC `Repository/horonlee-hello-app`。
+2. **权限拦截与既有运行实时流**：
+   - 未认证访问 `GetPipelineRun` 与 `:watchLogs` 均返回 `401`；跨项目主体访问均返回 `403`。
+   - 以 `k8s_name`（`hello-app-push-qq2ld`）调用 `GetPipelineRun` 返回规范化 UID `fa042fc1-55d0-40fa-973b-228ca12df709` 与完整任务列表；`:watchLogs` 经网关流式返回 `fetch-repository` / `clone` 步骤实时日志与 `eof: true`。
+3. **并行 + 隐式依赖 + 条件跳过 + 上游失败跳过 + `finally` + 非零退出码**：
+   - 创建临时 `PipelineRun/d3-e2e-complex-1`（UID `3463ebc3-deba-4212-bc55-5108cb5de53f`）：验证 `lint` 与 `unit-test` 并行且自动提取 `$(tasks.fetch.results.commit)` 隐式依赖、`tag-only` 标为 `SKIPPED (WhenExpressions)`、`build` 规范化标为 `SKIPPED (UpstreamFailed)`（实测捕获 Tekton v1.6.10 原生 `PipelineRun was stopping` 并补齐单测）、`cleanup` 标为 `isFinally: true`、`unit-test/run-tests` 保留 `exitCode: 42` 与 ANSI 输出，响应中零泄露 `pcp-*`、Pod 名与 `step-` 前缀。
+4. **启动前镜像拉取故障诊断**：
+   - 创建临时 `PipelineRun/d3-e2e-badimg`（UID `50c43a35-81bf-4d33-bcba-999dcb0b94e2`）：`GetPipelineRun` 返回 `TaskRunImagePullFailed` 故障说明且零内部名泄露，`:watchLogs?taskName=bad-pull&follow=false` 自动回退并正常返回 `eof: true` 不挂起。
+5. **删除集群资源后 Tekton Results / RustFS S3 归档回查与同 SHA 重跑隔离**：
+   - 同 SHA 创建第二次重跑 `PipelineRun/d3-e2e-rerun-2`（UID `5cf31a52-4788-4bbf-8d91-a5c4b10d540e`），待 `tekton-results-watcher` 落盘 S3 日志后删除全部 3 个临时 `PipelineRun`。
+   - 删除后分别按两个独立 UID 调用 `GetPipelineRun` 与 `:watchLogs`，均返回 `PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED`、完整 6 节点拓扑与按 `prepare` / `run-tests` 剥离前缀拆流的独立 S3 日志，零跨次串扰。
+6. **提交前打磨与强类型重构复核**：
+   - 后端引入官方 `github.com/tektoncd/pipeline v1.19.0` 替换 `unstructured.Unstructured` 解析（`tektonv1.AddToScheme`、`tektonv1.PipelineTaskResultRefs`、`tektonv1.WhenExpressionsSkip` / `ParentTasksSkip` / `StoppingSkip`），去除多余防御代码并合并归档拆流循环；
+   - Console 补充执行阶段区标题栏与并行列标注、移除步骤终端收起后的空黑框占位、亚秒级已完成步骤耗时显示 `<1s`、日志搜索自动展开命中步骤；
+   - 经 Tilt 热更新 `devops-service` 与 `console-web` 后，再次通过 `https://api.plateau.localhost` 复测 `GetPipelineRun` 与 `:watchLogs` 全部返回 `200 OK`。

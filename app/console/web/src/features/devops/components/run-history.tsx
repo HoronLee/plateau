@@ -70,12 +70,22 @@ function GitReference({ url, children }: { url?: string; children: ReactNode }) 
   ) : <span className="inline-flex items-center gap-1">{children}</span>
 }
 
-function RunRow({ projectId, run }: { projectId: string; run: PipelineRun }) {
+function RunRow({
+  projectId,
+  applicationId,
+  run,
+}: {
+  projectId: string
+  applicationId?: string
+  run: PipelineRun
+}) {
   const start = run.startTime || run.createTime
   const applications = run.matchedApplicationIds?.length
     ? run.matchedApplicationIds
     : run.applicationId ? [run.applicationId] : []
   const pipeline = run.pipelineName || run.k8sName
+  const runId = run.uid || run.k8sName
+  const title = run.commitTitle || pipeline
 
   return (
     <TableRow className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 @3xl:table-row">
@@ -90,7 +100,30 @@ function RunRow({ projectId, run }: { projectId: string; run: PipelineRun }) {
         </div>
       </TableCell>
       <TableCell className="col-span-2 min-w-0 space-y-1 p-0 wrap-anywhere whitespace-normal @3xl:max-w-80 @3xl:p-3">
-        <div className="font-medium">{run.commitTitle || pipeline}</div>
+        <div className="font-medium">
+          {runId ? (
+            applicationId ? (
+              <Link
+                to="/projects/$projectId/devops/applications/$applicationId/pipelines/$runId"
+                params={{ projectId, applicationId, runId }}
+                className="text-foreground hover:text-brand hover:underline"
+              >
+                {title}
+              </Link>
+            ) : (
+              <Link
+                to="/projects/$projectId/devops/runs/$runId"
+                params={{ projectId, runId }}
+                search={{ from: "runs" }}
+                className="text-foreground hover:text-brand hover:underline"
+              >
+                {title}
+              </Link>
+            )
+          ) : (
+            title
+          )}
+        </div>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[13px] text-muted-foreground">
           {run.commitTitle && pipeline && <span>{pipeline}</span>}
           {run.commitSha && (
@@ -138,8 +171,9 @@ function RunRow({ projectId, run }: { projectId: string; run: PipelineRun }) {
   )
 }
 
-export function RunHistory({ projectId, page, children }: {
+export function RunHistory({ projectId, applicationId, page, children }: {
   projectId: string
+  applicationId?: string
   page: RunPage
   children?: ReactNode
 }) {
@@ -177,7 +211,12 @@ export function RunHistory({ projectId, page, children }: {
             </TableHeader>
             <TableBody className="block @3xl:table-row-group">
               {query.data.pipelineRuns.map((run) => (
-                <RunRow key={run.uid || run.name} projectId={projectId} run={run} />
+                <RunRow
+                  key={run.uid || run.name}
+                  projectId={projectId}
+                  applicationId={applicationId}
+                  run={run}
+                />
               ))}
             </TableBody>
           </Table>

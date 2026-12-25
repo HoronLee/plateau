@@ -139,19 +139,26 @@ function DevOpsApplicationsPage() {
                     <TableCell className="max-lg:col-span-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-2">
                       <span className="text-[13px] text-muted-foreground lg:hidden">最近构建</span>
                       {app.source?.connRef ? (
-                        <Link
-                          to="/projects/$projectId/devops/applications/$applicationId/pipelines"
-                          params={params}
-                          className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground hover:text-brand lg:flex-col lg:items-start"
-                          aria-label={`查看 ${id} 的流水线`}
-                        >
-                          {runs.isError ? "构建状态不可用" : run ? (
-                            <>
-                              <StatusIndicator {...pipelineRunStateMeta(run.state)} />
-                              <span>{run.commitSha && `${formatShortSha(run.commitSha)} · `}{formatRelativeTimestamp(run.startTime || run.createTime)}</span>
-                            </>
-                          ) : runs.isPending ? "加载中…" : "查看流水线"}
-                        </Link>
+                        run?.uid ? (
+                          <Link
+                            to="/projects/$projectId/devops/applications/$applicationId/pipelines/$runId"
+                            params={{ ...params, runId: run.uid }}
+                            className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground hover:text-brand lg:flex-col lg:items-start"
+                            aria-label={`查看 ${id} 最近一次构建`}
+                          >
+                            <StatusIndicator {...pipelineRunStateMeta(run.state)} />
+                            <span>{run.commitSha && `${formatShortSha(run.commitSha)} · `}{formatRelativeTimestamp(run.startTime || run.createTime)}</span>
+                          </Link>
+                        ) : (
+                          <Link
+                            to="/projects/$projectId/devops/applications/$applicationId/pipelines"
+                            params={params}
+                            className="inline-flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground hover:text-brand lg:flex-col lg:items-start"
+                            aria-label={`查看 ${id} 的流水线`}
+                          >
+                            {runs.isError ? "构建状态不可用" : runs.isPending ? "加载中…" : "查看流水线"}
+                          </Link>
+                        )
                       ) : "—"}
                     </TableCell>
                     <TableCell className="pr-4 max-lg:col-span-2 max-lg:flex max-lg:flex-wrap max-lg:items-center max-lg:gap-2">

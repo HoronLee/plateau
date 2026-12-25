@@ -3,6 +3,10 @@ import type {
   Condition,
   PipelineRun,
   PipelineRunState,
+  PipelineStep,
+  PipelineStepState,
+  PipelineTaskRun,
+  PipelineTaskState,
   RepoConn,
   RepoRefSummary,
 } from "@plateau/api/plateau/devops/v1"
@@ -307,10 +311,13 @@ export function formatShortSha(sha?: string): string {
   return trimmed.slice(0, 7)
 }
 
-export function formatDurationMs(ms?: number | string): string {
+export function formatDurationMs(ms?: number | string, completed = false): string {
   const value = typeof ms === "string" ? Number(ms) : ms
-  if (!value || !Number.isFinite(value) || value <= 0) return "—"
-  const totalSeconds = Math.max(1, Math.round(value / 1000))
+  if (!value || !Number.isFinite(value) || value <= 0) {
+    return completed ? "<1s" : "—"
+  }
+  if (value < 1000) return "<1s"
+  const totalSeconds = Math.round(value / 1000)
   if (totalSeconds < 60) return `${totalSeconds}s`
   const minutes = Math.floor(totalSeconds / 60)
   const seconds = totalSeconds % 60
@@ -355,4 +362,240 @@ export function latestRunByApplication(runs: readonly PipelineRun[]): Map<string
     }
   }
   return map
+}
+
+export function isPipelineRunActive(state?: PipelineRunState): boolean {
+  return (
+    state === "PIPELINE_RUN_STATE_QUEUED" ||
+    state === "PIPELINE_RUN_STATE_RUNNING"
+  )
+}
+
+export function isPipelineTaskActive(state?: PipelineTaskState): boolean {
+  return (
+    state === "PIPELINE_TASK_STATE_QUEUED" ||
+    state === "PIPELINE_TASK_STATE_RUNNING"
+  )
+}
+
+export function pipelineTaskStateMeta(state?: PipelineTaskState): {
+  tone: SemanticStatusTone
+  label: string
+} {
+  switch (state) {
+    case "PIPELINE_TASK_STATE_QUEUED":
+      return { tone: "neutral", label: "排队中" }
+    case "PIPELINE_TASK_STATE_RUNNING":
+      return { tone: "warning", label: "运行中" }
+    case "PIPELINE_TASK_STATE_SUCCEEDED":
+      return { tone: "success", label: "成功" }
+    case "PIPELINE_TASK_STATE_FAILED":
+      return { tone: "danger", label: "失败" }
+    case "PIPELINE_TASK_STATE_SKIPPED":
+      return { tone: "neutral", label: "已跳过" }
+    case "PIPELINE_TASK_STATE_CANCELLED":
+      return { tone: "neutral", label: "已取消" }
+    case "PIPELINE_TASK_STATE_TIMED_OUT":
+      return { tone: "danger", label: "超时" }
+    default:
+      return { tone: "neutral", label: "未知" }
+  }
+}
+
+export function pipelineStepStateMeta(state?: PipelineStepState): {
+  tone: SemanticStatusTone
+  label: string
+} {
+  switch (state) {
+    case "PIPELINE_STEP_STATE_WAITING":
+      return { tone: "neutral", label: "等待中" }
+    case "PIPELINE_STEP_STATE_RUNNING":
+      return { tone: "warning", label: "运行中" }
+    case "PIPELINE_STEP_STATE_SUCCEEDED":
+      return { tone: "success", label: "成功" }
+    case "PIPELINE_STEP_STATE_FAILED":
+      return { tone: "danger", label: "失败" }
+    case "PIPELINE_STEP_STATE_SKIPPED":
+      return { tone: "neutral", label: "已跳过" }
+    default:
+      return { tone: "neutral", label: "未知" }
+  }
+}
+
+const FATAL_STEP_REASONS = new Set([
+  "ErrImagePull",
+  "ImagePullBackOff",
+  "TaskRunImagePullFailed",
+  "InvalidImageName",
+  "CreateContainerConfigError",
+  "CreateContainerError",
+  "RunContainerError",
+  "CrashLoopBackOff",
+])
+
+export function formatStepExitBadge(step: PipelineStep): string | undefined {
+  if (step.terminationReason === "OOMKilled") {
+    return step.exitCode !== undefined
+      ? `内存超限 · 退出码 ${step.exitCode}`
+      : "内存超限"
+  }
+  if (
+    step.state === "PIPELINE_STEP_STATE_FAILED" &&
+    step.exitCode !== undefined &&
+    step.exitCode !== 0
+  ) {
+    return `退出码 ${step.exitCode}`
+  }
+  if (step.terminationReason && FATAL_STEP_REASONS.has(step.terminationReason)) {
+    return step.terminationReason
+  }
+  return undefined
+}
+
+export function resolveCanonicalRunApplication(run?: PipelineRun): string | undefined {
+  if (!run) return undefined
+  const matched = (run.matchedApplicationIds ?? []).filter(Boolean)
+  if (matched.length === 1) return matched[0]
+  if (matched.length > 1) return undefined
+  const primary = run.applicationId?.trim()
+  return primary || undefined
+}
+
+export function normalizeStepParam(step?: string): string | undefined {
+  const cleaned = step?.trim().replace(/^step-/, "") ?? ""
+  return cleaned || undefined
+}
+
+export function resolveSelectedTaskAndStep(
+  tasks: readonly PipelineTaskRun[],
+  searchTask?: string,
+  searchStep?: string
+): {
+  task?: PipelineTaskRun
+  normalizedTaskName?: string
+  defaultExpandedSteps: string[]
+} {
+  if (tasks.length === 0) {
+    return { defaultExpandedSteps: [] }
+  }
+
+  const wantedTask = searchTask?.trim()
+  const matchedBySearch = wantedTask
+    ? tasks.find(
+        (item) => item.taskName === wantedTask || item.taskRunName === wantedTask
+      )
+    : undefined
+
+  const task =
+    matchedBySearch ??
+    tasks.find(
+      (item) =>
+        item.state === "PIPELINE_TASK_STATE_FAILED" ||
+        item.state === "PIPELINE_TASK_STATE_TIMED_OUT"
+    ) ??
+    tasks.find((item) => item.state === "PIPELINE_TASK_STATE_RUNNING") ??
+    tasks[0]
+
+  const steps = task.steps ?? []
+  const wantedStep = normalizeStepParam(searchStep)
+  if (wantedStep && steps.some((step) => step.stepName === wantedStep)) {
+    return {
+      task,
+      normalizedTaskName: task.taskName,
+      defaultExpandedSteps: [wantedStep],
+    }
+  }
+
+  const focused = steps
+    .filter(
+      (step) =>
+        step.state === "PIPELINE_STEP_STATE_FAILED" ||
+        step.state === "PIPELINE_STEP_STATE_RUNNING"
+    )
+    .map((step) => step.stepName ?? "")
+    .filter(Boolean)
+
+  if (focused.length > 0) {
+    return {
+      task,
+      normalizedTaskName: task.taskName,
+      defaultExpandedSteps: focused,
+    }
+  }
+
+  const fallbackStep =
+    [...steps]
+      .reverse()
+      .find((step) => step.state === "PIPELINE_STEP_STATE_SUCCEEDED")
+      ?.stepName ?? steps[0]?.stepName
+
+  return {
+    task,
+    normalizedTaskName: task.taskName,
+    defaultExpandedSteps: fallbackStep ? [fallbackStep] : [],
+  }
+}
+
+export interface DagEdge {
+  from: string
+  to: string
+}
+
+export interface DagLayout {
+  regularColumns: PipelineTaskRun[][]
+  finallyTasks: PipelineTaskRun[]
+  edges: DagEdge[]
+}
+
+export function computeDagColumns(tasks: readonly PipelineTaskRun[]): DagLayout {
+  const regularTasks: PipelineTaskRun[] = []
+  const finallyTasks: PipelineTaskRun[] = []
+  for (const task of tasks) {
+    if (task.isFinally) finallyTasks.push(task)
+    else regularTasks.push(task)
+  }
+
+  const byName = new Map<string, PipelineTaskRun>()
+  for (const task of regularTasks) {
+    if (task.taskName) byName.set(task.taskName, task)
+  }
+
+  const memo = new Map<string, number>()
+  const visiting = new Set<string>()
+
+  function depthOf(name: string): number {
+    const cached = memo.get(name)
+    if (cached !== undefined) return cached
+    if (visiting.has(name)) return 0
+    visiting.add(name)
+    const node = byName.get(name)
+    let depth = 0
+    for (const dep of node?.runAfter ?? []) {
+      if (byName.has(dep) && dep !== name) {
+        depth = Math.max(depth, depthOf(dep) + 1)
+      }
+    }
+    visiting.delete(name)
+    memo.set(name, depth)
+    return depth
+  }
+
+  const regularColumns: PipelineTaskRun[][] = []
+  const edges: DagEdge[] = []
+
+  for (const task of regularTasks) {
+    const name = task.taskName ?? ""
+    const col = name ? depthOf(name) : 0
+    while (regularColumns.length <= col) {
+      regularColumns.push([])
+    }
+    regularColumns[col].push(task)
+    for (const dep of task.runAfter ?? []) {
+      if (name && byName.has(dep) && dep !== name) {
+        edges.push({ from: dep, to: name })
+      }
+    }
+  }
+
+  return { regularColumns, finallyTasks, edges }
 }

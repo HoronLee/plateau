@@ -63,6 +63,7 @@ test("DevOps project navigation keeps creation and repository settings outside a
   assert.equal(bottom?.items[0], settings?.page)
   assert.equal(settings?.page.label, "设置")
   assert.equal(matchConsoleNavigation("project", `${base}/runs`)?.page.label, "执行记录")
+  assert.equal(matchConsoleNavigation("project", `${base}/runs/uid-123`)?.page.label, "执行记录")
   assert.ok(list.entry.items.every((item) => "to" in item && !item.to.includes("$applicationId")))
 })
 
@@ -88,6 +89,7 @@ test("switching applications keeps a supported page and falls back to overview o
   assert.ok(!getApplicationSections({ delivery }).some((s) => s.id === "ci"))
   assert.ok(!getApplicationSections({ source }).some((s) => s.id === "cd"))
   assert.equal(matchConsoleNavigation("project", `${base}/pipelines`)?.page.label, "流水线")
+  assert.equal(matchConsoleNavigation("project", `${base}/pipelines/uid-123`)?.page.label, "流水线")
   assert.equal(matchConsoleNavigation("project", `${base}/deployments`)?.page.label, "部署")
 })
 
