@@ -14,6 +14,7 @@ import (
 	corecrud "github.com/Servora-Kit/servora/crud"
 	slicecrud "github.com/Servora-Kit/servora/crud/slice"
 	terrors "github.com/Servora-Kit/servora/transport/errors"
+	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
 
@@ -134,6 +135,42 @@ func (s *PipelineRunService) ListPipelineRuns(ctx context.Context, req *devopsv1
 		NextPageToken:   page.NextPageToken(),
 		ResultsDegraded: out.ResultsDegraded,
 	}, nil
+}
+
+func (s *PipelineRunService) WatchPipelineRunLogs(
+	req *devopsv1.WatchPipelineRunLogsRequest,
+	stream devopsv1.PipelineRunService_WatchPipelineRunLogsServer,
+) error {
+	ctx, cancel := svrhttp.StreamContext(stream.Context())
+	defer cancel()
+
+	prName, err := devopsv1.ParsePipelineRunName(req.GetName())
+	if err != nil {
+		return err
+	}
+	if prName.ContainsWildcard() {
+		return devopsv1.ErrorPipelineRunErrorReasonInvalidArgument("pipelineRun name must not contain wildcards")
+	}
+
+	var tailLines int32
+	if req.TailLines != nil {
+		tailLines = *req.TailLines
+	}
+
+	keepAlive := svrhttp.NewSSEKeepAlive(ctx, stream, time.Minute)
+	err = s.uc.WatchPipelineRunLogs(ctx, prName, biz.PipelineRunLogQuery{
+		TaskName:  req.GetTaskName(),
+		StepName:  req.GetStepName(),
+		Follow:    req.Follow,
+		TailLines: tailLines,
+	}, keepAlive.Ping, stream.Send)
+	if err != nil {
+		if errors.Is(ctx.Err(), context.Canceled) {
+			return nil
+		}
+		return pipelineRunError(ctx, err)
+	}
+	return nil
 }
 
 func (s *PipelineRunService) GetPipelineRun(ctx context.Context, req *devopsv1.GetPipelineRunRequest) (*devopsv1.PipelineRun, error) {

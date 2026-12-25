@@ -8,18 +8,21 @@ import (
 	"net/http/httptest"
 	"testing"
 
+	"time"
+
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
 	"github.com/HoronLee/plateau/infra/k8s"
 	"github.com/stretchr/testify/require"
+	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"google.golang.org/protobuf/proto"
 	corev1 "k8s.io/api/core/v1"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime/schema"
+	"k8s.io/apimachinery/pkg/types"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
+	"knative.dev/pkg/apis"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
@@ -133,39 +136,40 @@ func TestPipelineRunRepoDualSourceMerge(t *testing.T) {
 
 	scheme, err := NewScheme()
 	require.NoError(t, err)
-	scheme.AddKnownTypeWithName(schema.GroupVersionKind{Group: "tekton.dev", Version: "v1", Kind: "PipelineRun"}, &unstructured.Unstructured{})
-	scheme.AddKnownTypeWithName(tektonPipelineRunListGVK, &unstructured.UnstructuredList{})
 
 	// Live CR overrides uid-live-and-archived with SUCCEEDED state.
-	livePR := &unstructured.Unstructured{
-		Object: map[string]any{
-			"apiVersion": "tekton.dev/v1",
-			"kind":       "PipelineRun",
-			"metadata": map[string]any{
-				"name":              "api-push-11111",
-				"namespace":         ns,
-				"uid":               "uid-live-and-archived",
-				"creationTimestamp": "2026-12-24T02:00:00Z",
-				"labels": map[string]any{
-					"devops.plateau.dev/application":        "api",
-					"pipelinesascode.tekton.dev/repository": "monorepo",
-				},
-				"annotations": map[string]any{
-					"pipelinesascode.tekton.dev/original-prname": "api-push",
-					"pipelinesascode.tekton.dev/event-type":      "push",
-					"pipelinesascode.tekton.dev/branch":          "refs/heads/feature/api",
-					"pipelinesascode.tekton.dev/sha":             "aaaa1111bbbb2222",
-				},
+	tCreate, _ := time.Parse(time.RFC3339, "2026-12-24T02:00:00Z")
+	tStart, _ := time.Parse(time.RFC3339, "2026-12-24T02:00:01Z")
+	tDone, _ := time.Parse(time.RFC3339, "2026-12-24T02:00:31Z")
+	livePR := &tektonv1.PipelineRun{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:              "api-push-11111",
+			Namespace:         ns,
+			UID:               types.UID("uid-live-and-archived"),
+			CreationTimestamp: metav1.NewTime(tCreate),
+			Labels: map[string]string{
+				"devops.plateau.dev/application":        "api",
+				"pipelinesascode.tekton.dev/repository": "monorepo",
 			},
-			"status": map[string]any{
-				"startTime":      "2026-12-24T02:00:01Z",
-				"completionTime": "2026-12-24T02:00:31Z",
-				"conditions": []any{
-					map[string]any{"type": "Succeeded", "status": "True", "reason": "Succeeded"},
-				},
+			Annotations: map[string]string{
+				"pipelinesascode.tekton.dev/original-prname": "api-push",
+				"pipelinesascode.tekton.dev/event-type":      "push",
+				"pipelinesascode.tekton.dev/branch":          "refs/heads/feature/api",
+				"pipelinesascode.tekton.dev/sha":             "aaaa1111bbbb2222",
+			},
+		},
+		Status: tektonv1.PipelineRunStatus{
+			PipelineRunStatusFields: tektonv1.PipelineRunStatusFields{
+				StartTime:      &metav1.Time{Time: tStart},
+				CompletionTime: &metav1.Time{Time: tDone},
 			},
 		},
 	}
+	livePR.Status.SetCondition(&apis.Condition{
+		Type:   apis.ConditionSucceeded,
+		Status: corev1.ConditionTrue,
+		Reason: "Succeeded",
+	})
 
 	conn := &devopsv1alpha1.RepoConn{
 		ObjectMeta: metav1.ObjectMeta{Name: "monorepo", Namespace: ns},
@@ -260,14 +264,12 @@ func TestClassifyPipelineRunState(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			raw := map[string]any{
-				"status": map[string]any{
-					"conditions": []any{
-						map[string]any{"type": "Succeeded", "status": tc.status, "reason": tc.reason},
-					},
-				},
+			cond := &apis.Condition{
+				Type:   apis.ConditionSucceeded,
+				Status: corev1.ConditionStatus(tc.status),
+				Reason: tc.reason,
 			}
-			got, _, _ := classifyPipelineRunState(raw, tc.started)
+			got, _, _ := classifyPipelineRunState(cond, tc.started)
 			require.Equal(t, tc.expected, got)
 		})
 	}

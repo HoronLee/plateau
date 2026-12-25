@@ -26,10 +26,25 @@ type PipelineRunListOutput struct {
 	ResultsDegraded bool
 }
 
+// PipelineRunLogQuery holds streaming log filter options for WatchPipelineRunLogs.
+type PipelineRunLogQuery struct {
+	TaskName  string
+	StepName  string
+	Follow    *bool
+	TailLines int32
+}
+
 // PipelineRunRepo abstracts merged live K8s and archived Tekton Results PipelineRun reads.
 type PipelineRunRepo interface {
 	ListPipelineRuns(ctx context.Context, projectID string) (*PipelineRunListOutput, error)
 	GetPipelineRun(ctx context.Context, name devopsv1.PipelineRunName) (*devopsv1.PipelineRun, error)
+	WatchPipelineRunLogs(
+		ctx context.Context,
+		name devopsv1.PipelineRunName,
+		query PipelineRunLogQuery,
+		onWait func() error,
+		send func(*devopsv1.WatchPipelineRunLogsResponse) error,
+	) error
 }
 
 // PipelineRunUsecase provides filtered read access to merged live and archived PipelineRuns.
@@ -95,10 +110,29 @@ func (uc *PipelineRunUsecase) ListPipelineRuns(
 	}, nil
 }
 
-// GetPipelineRun reads one PipelineRun by immutable UID across live K8s and Tekton Results.
+// GetPipelineRun reads one PipelineRun by immutable UID or Kubernetes name across live K8s and Tekton Results.
 func (uc *PipelineRunUsecase) GetPipelineRun(
 	ctx context.Context,
 	name devopsv1.PipelineRunName,
 ) (*devopsv1.PipelineRun, error) {
 	return uc.repo.GetPipelineRun(ctx, name)
+}
+
+// WatchPipelineRunLogs streams live Pod step logs or archived Tekton Results S3 logs for one task.
+func (uc *PipelineRunUsecase) WatchPipelineRunLogs(
+	ctx context.Context,
+	name devopsv1.PipelineRunName,
+	query PipelineRunLogQuery,
+	onWait func() error,
+	send func(*devopsv1.WatchPipelineRunLogsResponse) error,
+) error {
+	query.TaskName = strings.TrimSpace(query.TaskName)
+	query.StepName = strings.TrimPrefix(strings.TrimSpace(query.StepName), "step-")
+	if query.TaskName == "" {
+		return InvalidSpecf("task_name is required")
+	}
+	if query.TailLines < 0 {
+		return InvalidSpecf("tail_lines must be non-negative")
+	}
+	return uc.repo.WatchPipelineRunLogs(ctx, name, query, onWait, send)
 }

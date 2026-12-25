@@ -12,19 +12,13 @@ import (
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
+	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
-	"k8s.io/apimachinery/pkg/apis/meta/v1/unstructured"
-	"k8s.io/apimachinery/pkg/runtime/schema"
+	"knative.dev/pkg/apis"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
-
-var tektonPipelineRunListGVK = schema.GroupVersionKind{
-	Group:   "tekton.dev",
-	Version: "v1",
-	Kind:    "PipelineRunList",
-}
 
 type pipelineRunRepo struct {
 	data    *Data
@@ -100,30 +94,60 @@ func (r *pipelineRunRepo) GetPipelineRun(ctx context.Context, name devopsv1.Pipe
 		return nil, err
 	}
 
-	liveList, err := r.listLivePipelineRuns(ctx, ns)
+	pr, source, err := r.resolvePipelineRunObject(ctx, ns, name.PipelineRun)
 	if err != nil {
 		return nil, err
 	}
-	for i := range liveList {
-		if string(liveList[i].GetUID()) == name.PipelineRun {
-			return normalizePipelineRun(name.Project, &liveList[i], devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_LIVE, conns, apps), nil
-		}
-	}
-
-	archived, err := r.results.GetPipelineRun(ctx, ns, name.PipelineRun)
-	if err != nil {
-		if errors.Is(err, biz.ErrNotFound) {
-			return nil, biz.ErrNotFound
-		}
+	dto := normalizePipelineRun(name.Project, pr, source, conns, apps)
+	if err := r.attachPipelineRunDetail(ctx, ns, pr, source, dto); err != nil {
 		return nil, err
 	}
-	return normalizePipelineRun(name.Project, archived, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED, conns, apps), nil
+	return dto, nil
 }
 
-func (r *pipelineRunRepo) listLivePipelineRuns(ctx context.Context, ns string) ([]unstructured.Unstructured, error) {
-	list := &unstructured.UnstructuredList{}
-	list.SetGroupVersionKind(tektonPipelineRunListGVK)
-	if err := r.data.client.List(ctx, list, ctrlclient.InNamespace(ns)); err != nil {
+func (r *pipelineRunRepo) resolvePipelineRunObject(
+	ctx context.Context,
+	ns, id string,
+) (*tektonv1.PipelineRun, devopsv1.PipelineRunStorageSource, error) {
+	id = strings.TrimSpace(id)
+	if id == "" {
+		return nil, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED, biz.ErrNotFound
+	}
+
+	liveList, err := r.listLivePipelineRuns(ctx, ns)
+	if err != nil {
+		return nil, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED, err
+	}
+	var liveByName *tektonv1.PipelineRun
+	for i := range liveList {
+		if string(liveList[i].UID) == id {
+			found := liveList[i]
+			return &found, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_LIVE, nil
+		}
+		if liveList[i].Name == id {
+			if liveByName == nil || liveList[i].CreationTimestamp.After(liveByName.CreationTimestamp.Time) {
+				candidate := liveList[i]
+				liveByName = &candidate
+			}
+		}
+	}
+	if liveByName != nil {
+		return liveByName, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_LIVE, nil
+	}
+
+	archived, err := r.results.GetPipelineRun(ctx, ns, id)
+	if err != nil {
+		if errors.Is(err, biz.ErrNotFound) {
+			return nil, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED, biz.ErrNotFound
+		}
+		return nil, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED, err
+	}
+	return archived, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED, nil
+}
+
+func (r *pipelineRunRepo) listLivePipelineRuns(ctx context.Context, ns string) ([]tektonv1.PipelineRun, error) {
+	var list tektonv1.PipelineRunList
+	if err := r.data.client.List(ctx, &list, ctrlclient.InNamespace(ns)); err != nil {
 		if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
 			return nil, nil
 		}
@@ -149,15 +173,15 @@ func (r *pipelineRunRepo) loadProjectContext(
 
 func normalizePipelineRun(
 	projectID string,
-	obj *unstructured.Unstructured,
+	pr *tektonv1.PipelineRun,
 	source devopsv1.PipelineRunStorageSource,
 	conns []devopsv1alpha1.RepoConn,
 	apps []*devopsv1.Application,
 ) *devopsv1.PipelineRun {
-	uid := strings.TrimSpace(string(obj.GetUID()))
-	k8sName := strings.TrimSpace(obj.GetName())
-	labels := obj.GetLabels()
-	anns := obj.GetAnnotations()
+	uid := strings.TrimSpace(string(pr.UID))
+	k8sName := strings.TrimSpace(pr.Name)
+	labels := pr.Labels
+	anns := pr.Annotations
 
 	pipelineName := firstNonEmpty(
 		anns["pipelinesascode.tekton.dev/original-prname"],
@@ -184,46 +208,14 @@ func normalizePipelineRun(
 		primaryApp = matchedApps[0]
 	}
 
-	createTime := obj.GetCreationTimestamp().Time
-	startTime := parseUnstructuredRFC3339(obj.Object, "status", "startTime")
-	completeTime := parseUnstructuredRFC3339(obj.Object, "status", "completionTime")
-	state, statusReason, statusMsg := classifyPipelineRunState(obj.Object, !startTime.IsZero())
-
-	var durationMs int64
-	if !startTime.IsZero() {
-		end := completeTime
-		if end.IsZero() && (state == devopsv1.PipelineRunState_PIPELINE_RUN_STATE_RUNNING || state == devopsv1.PipelineRunState_PIPELINE_RUN_STATE_QUEUED) {
-			end = time.Now().UTC()
-		}
-		if !end.IsZero() && !end.Before(startTime) {
-			durationMs = end.Sub(startTime).Milliseconds()
-		}
+	var startTime, completeTime time.Time
+	if pr.Status.StartTime != nil {
+		startTime = pr.Status.StartTime.Time
 	}
-
-	eventType := firstNonEmpty(
-		anns["pipelinesascode.tekton.dev/event-type"],
-		labels["pipelinesascode.tekton.dev/event-type"],
-	)
-	targetBranch := strings.TrimPrefix(firstNonEmpty(
-		anns["pipelinesascode.tekton.dev/branch"],
-		labels["pipelinesascode.tekton.dev/branch"],
-		anns["pipelinesascode.tekton.dev/source-branch"],
-	), "refs/heads/")
-	commitSHA := firstNonEmpty(
-		anns["pipelinesascode.tekton.dev/sha"],
-		labels["pipelinesascode.tekton.dev/sha"],
-	)
-	commitTitle := strings.TrimSpace(anns["pipelinesascode.tekton.dev/sha-title"])
-	commitURL := strings.TrimSpace(anns["pipelinesascode.tekton.dev/sha-url"])
-	prNumber := firstNonEmpty(
-		anns["pipelinesascode.tekton.dev/pull-request"],
-		labels["pipelinesascode.tekton.dev/pull-request"],
-	)
-	prURL := strings.TrimSpace(anns["pipelinesascode.tekton.dev/pull-request-url"])
-	actor := firstNonEmpty(
-		anns["pipelinesascode.tekton.dev/sender"],
-		labels["pipelinesascode.tekton.dev/sender"],
-	)
+	if pr.Status.CompletionTime != nil {
+		completeTime = pr.Status.CompletionTime.Time
+	}
+	state, statusReason, statusMsg := classifyPipelineRunState(pr.Status.GetCondition(apis.ConditionSucceeded), !startTime.IsZero())
 
 	dto := &devopsv1.PipelineRun{
 		Uid:                   uid,
@@ -237,21 +229,21 @@ func normalizePipelineRun(
 		StatusReason:          statusReason,
 		StatusMessage:         statusMsg,
 		StorageSource:         source,
-		EventType:             eventType,
-		TargetBranch:          targetBranch,
-		CommitSha:             commitSHA,
-		CommitTitle:           commitTitle,
-		CommitUrl:             commitURL,
-		PullRequestNumber:     prNumber,
-		PullRequestUrl:        prURL,
-		Actor:                 actor,
-		DurationMs:            durationMs,
+		EventType:             firstNonEmpty(anns["pipelinesascode.tekton.dev/event-type"], labels["pipelinesascode.tekton.dev/event-type"]),
+		TargetBranch:          strings.TrimPrefix(firstNonEmpty(anns["pipelinesascode.tekton.dev/branch"], labels["pipelinesascode.tekton.dev/branch"], anns["pipelinesascode.tekton.dev/source-branch"]), "refs/heads/"),
+		CommitSha:             firstNonEmpty(anns["pipelinesascode.tekton.dev/sha"], labels["pipelinesascode.tekton.dev/sha"]),
+		CommitTitle:           strings.TrimSpace(anns["pipelinesascode.tekton.dev/sha-title"]),
+		CommitUrl:             strings.TrimSpace(anns["pipelinesascode.tekton.dev/sha-url"]),
+		PullRequestNumber:     firstNonEmpty(anns["pipelinesascode.tekton.dev/pull-request"], labels["pipelinesascode.tekton.dev/pull-request"]),
+		PullRequestUrl:        strings.TrimSpace(anns["pipelinesascode.tekton.dev/pull-request-url"]),
+		Actor:                 firstNonEmpty(anns["pipelinesascode.tekton.dev/sender"], labels["pipelinesascode.tekton.dev/sender"]),
+		DurationMs:            computeDurationMs(startTime, completeTime, isPipelineRunStateActive(state)),
 	}
 	if uid != "" {
 		dto.Name = devopsv1.NewPipelineRunName(projectID, uid).MustFormat()
 	}
-	if !createTime.IsZero() {
-		dto.CreateTime = timestamppb.New(createTime)
+	if !pr.CreationTimestamp.IsZero() {
+		dto.CreateTime = timestamppb.New(pr.CreationTimestamp.Time)
 	}
 	if !startTime.IsZero() {
 		dto.StartTime = timestamppb.New(startTime)
@@ -262,51 +254,31 @@ func normalizePipelineRun(
 	return dto
 }
 
-func classifyPipelineRunState(raw map[string]any, hasStartTime bool) (devopsv1.PipelineRunState, string, string) {
-	conds, found, _ := unstructured.NestedSlice(raw, "status", "conditions")
-	if !found || len(conds) == 0 {
+func classifyPipelineRunState(cond *apis.Condition, hasStartTime bool) (devopsv1.PipelineRunState, string, string) {
+	if cond == nil {
 		if hasStartTime {
 			return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_RUNNING, "Running", ""
 		}
 		return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_QUEUED, "Queued", ""
 	}
-	for _, entry := range conds {
-		m, ok := entry.(map[string]any)
-		if !ok {
-			continue
-		}
-		condType, _ := m["type"].(string)
-		if condType != "Succeeded" {
-			continue
-		}
-		status, _ := m["status"].(string)
-		reason, _ := m["reason"].(string)
-		msg, _ := m["message"].(string)
-		lowerReason := strings.ToLower(reason)
-
-		switch status {
-		case "True":
-			return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_SUCCEEDED, reason, msg
-		case "False":
-			switch {
-			case strings.Contains(lowerReason, "cancel"):
-				return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_CANCELLED, reason, msg
-			case strings.Contains(lowerReason, "timeout") || strings.Contains(lowerReason, "timedout"):
-				return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_TIMED_OUT, reason, msg
-			default:
-				return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_FAILED, reason, msg
-			}
+	lowerReason := strings.ToLower(cond.Reason)
+	switch {
+	case cond.IsTrue():
+		return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_SUCCEEDED, cond.Reason, cond.Message
+	case cond.IsFalse():
+		switch {
+		case strings.Contains(lowerReason, "cancel"):
+			return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_CANCELLED, cond.Reason, cond.Message
+		case strings.Contains(lowerReason, "timeout") || strings.Contains(lowerReason, "timedout"):
+			return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_TIMED_OUT, cond.Reason, cond.Message
 		default:
-			if !hasStartTime || strings.Contains(lowerReason, "pending") || strings.Contains(lowerReason, "queued") {
-				return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_QUEUED, reason, msg
-			}
-			return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_RUNNING, reason, msg
+			return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_FAILED, cond.Reason, cond.Message
 		}
+	case !hasStartTime || strings.Contains(lowerReason, "pending") || strings.Contains(lowerReason, "queued"):
+		return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_QUEUED, cond.Reason, cond.Message
+	default:
+		return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_RUNNING, cond.Reason, cond.Message
 	}
-	if hasStartTime {
-		return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_RUNNING, "Running", ""
-	}
-	return devopsv1.PipelineRunState_PIPELINE_RUN_STATE_QUEUED, "Queued", ""
 }
 
 func matchRepoConnID(conns []devopsv1alpha1.RepoConn, labels, anns map[string]string) string {
@@ -322,8 +294,7 @@ func matchRepoConnID(conns []devopsv1alpha1.RepoConn, labels, anns map[string]st
 		}
 	}
 
-	repoURL := strings.TrimSpace(anns["pipelinesascode.tekton.dev/repo-url"])
-	if repoURL != "" {
+	if repoURL := strings.TrimSpace(anns["pipelinesascode.tekton.dev/repo-url"]); repoURL != "" {
 		norm := strings.ToLower(stripGitSuffixURL(repoURL))
 		for i := range conns {
 			if strings.ToLower(stripGitSuffixURL(conns[i].Spec.RepoURL)) == norm {
@@ -347,16 +318,18 @@ func matchRepoConnID(conns []devopsv1alpha1.RepoConn, labels, anns map[string]st
 	return pacRepo
 }
 
-func parseUnstructuredRFC3339(obj map[string]any, fields ...string) time.Time {
-	raw, found, _ := unstructured.NestedString(obj, fields...)
-	if !found || strings.TrimSpace(raw) == "" {
-		return time.Time{}
+func computeDurationMs(start, finish time.Time, active bool) int64 {
+	if start.IsZero() {
+		return 0
 	}
-	t, err := time.Parse(time.RFC3339Nano, strings.TrimSpace(raw))
-	if err != nil {
-		return time.Time{}
+	end := finish
+	if end.IsZero() && active {
+		end = time.Now().UTC()
 	}
-	return t
+	if end.IsZero() || end.Before(start) {
+		return 0
+	}
+	return end.Sub(start).Milliseconds()
 }
 
 func stripRandomGenerateSuffix(name string) string {

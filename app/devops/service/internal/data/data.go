@@ -16,6 +16,7 @@ import (
 	infranats "github.com/Servora-Kit/servora/infra/nats"
 	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/google/wire"
+	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"k8s.io/apimachinery/pkg/runtime"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
@@ -77,7 +78,7 @@ func NewLocationHandler(pool *k8s.Pool) (*location.Handler, error) {
 	return location.NewHandler(pool, biz.ProductDevOps)
 }
 
-// NewControlClient constructs the management-cluster controller-runtime client registered with DevOps CRDs.
+// NewControlClient constructs the management-cluster controller-runtime client registered with DevOps and Tekton CRDs.
 func NewControlClient(pool *k8s.Pool) (ctrlclient.Client, error) {
 	if pool == nil {
 		return nil, fmt.Errorf("devops data: k8s pool is nil")
@@ -86,10 +87,10 @@ func NewControlClient(pool *k8s.Pool) (ctrlclient.Client, error) {
 	if err != nil {
 		return nil, fmt.Errorf("devops data: resolve control cluster rest config: %w", err)
 	}
-	return svrk8s.NewRuntimeClient(rc, devopsv1alpha1.AddToScheme)
+	return svrk8s.NewRuntimeClient(rc, devopsv1alpha1.AddToScheme, tektonv1.AddToScheme)
 }
 
-// NewScheme registers core/v1 and devops.plateau.dev/v1alpha1 into a Kubernetes runtime Scheme.
+// NewScheme registers core/v1, devops.plateau.dev/v1alpha1, and tekton.dev/v1 into a Kubernetes runtime Scheme.
 func NewScheme() (*runtime.Scheme, error) {
-	return svrk8s.NewScheme(devopsv1alpha1.AddToScheme)
+	return svrk8s.NewScheme(devopsv1alpha1.AddToScheme, tektonv1.AddToScheme)
 }
