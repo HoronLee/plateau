@@ -1396,3 +1396,29 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Next Steps
 
 - D3 按项目与运行 UID 打开独立执行详情，展示阶段图、失败步骤和实时及历史日志。
+
+
+## Session 49: 完成 DevOps D3 执行详情与日志交付验收
+<!-- trellis-session: v=2 fp=dc06fcb9417fb730 -->
+
+**Date**: 2026-12-25
+**Task**: 完成 DevOps D3 执行详情与日志交付验收
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+实现网关统一流式策略与 PaC Console 回跳参数注入，扩展 PipelineRun 拓扑与 WatchPipelineRunLogs 契约，基于 Tekton v1 官方强类型实现双源拓扑装配与实时/S3 归档步骤日志拆流，交付 Console 方案 A 横向阶段图与可折叠步骤终端，并加固 Tiltfile tekton-dashboard 端口转发。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `ed749187` | feat(k8s,controller): 统一网关流式策略、扩展只读 RBAC 并注入 PaC 回跳参数 |
+| `f771df85` | feat(api): 扩展 PipelineRun 执行拓扑模型与 WatchPipelineRunLogs 流式契约 |
+| `04ea8891` | feat(devops): 引入 Tekton v1 强类型实现执行拓扑装配与双源步骤日志流 |
+| `e9805be9` | feat(console): 实现执行详情阶段图、可折叠步骤终端并同步规范文档 |
+
+### Status
+
+[OK] **Completed**
