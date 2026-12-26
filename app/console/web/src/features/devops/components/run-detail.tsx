@@ -7,18 +7,22 @@ import {
   GitBranch,
   GitCommitHorizontal,
   GitPullRequest,
+  Package,
   RefreshCw,
   User,
 } from "lucide-react"
 import { useCallback, useEffect, useMemo, useState } from "react"
 
-import { StatusIndicator } from "@/components/brand/console-brand-mark"
+import { CopyableCode, StatusIndicator } from "@/components/brand/console-brand-mark"
 import { Button } from "@/components/ui/button"
 import { RequestError } from "@/features/cloudrun/components/status-badges"
 import { usePipelineRun } from "../api"
 import {
+  buildImagePullRef,
+  extractImageRepo,
   formatDurationMs,
   formatRelativeTimestamp,
+  formatShortDigest,
   formatShortSha,
   isPipelineRunActive,
   normalizeStepParam,
@@ -212,6 +216,15 @@ export function RunDetailView({
     : run.applicationId
       ? [run.applicationId]
       : []
+  const producedDigest =
+    run.state === "PIPELINE_RUN_STATE_SUCCEEDED" ? run.imageDigest?.trim() ?? "" : ""
+  const producedRepo = extractImageRepo(run.imageUrl)
+  const producedPullRef = producedDigest
+    ? producedRepo
+      ? buildImagePullRef(producedRepo, { digest: producedDigest })
+      : producedDigest
+    : ""
+  const artifactAppId = applicationId || resolveCanonicalRunApplication(run)
 
   return (
     <div className="min-w-0 space-y-4">
@@ -320,6 +333,26 @@ export function RunDetailView({
           )}
         </div>
 
+        {producedDigest && (
+          <div className="flex flex-wrap items-center gap-2 rounded-md border border-border bg-card px-3 py-2 text-[13px]">
+            <Package className="size-4 shrink-0 text-brand" aria-hidden="true" />
+            <span className="font-medium text-foreground">产出制品</span>
+            <CopyableCode
+              value={producedPullRef}
+              displayValue={formatShortDigest(producedDigest)}
+            />
+            {artifactAppId && (
+              <Link
+                to="/projects/$projectId/devops/applications/$applicationId/artifacts"
+                params={{ projectId, applicationId: artifactAppId }}
+                className="ml-auto text-brand hover:underline"
+              >
+                查看制品
+              </Link>
+            )}
+          </div>
+        )}
+
         {(run.state === "PIPELINE_RUN_STATE_FAILED" ||
           run.state === "PIPELINE_RUN_STATE_TIMED_OUT") &&
           run.statusMessage && (
@@ -379,7 +412,7 @@ function BackNavLink({
       className="inline-flex items-center gap-1.5 text-sm text-muted-foreground hover:text-foreground"
     >
       <ArrowLeft className="size-4" aria-hidden="true" />
-      返回执行记录
+      返回流水线
     </Link>
   )
 }

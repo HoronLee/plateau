@@ -58,6 +58,25 @@ export const devopsKeys = {
   pipelineRuns: (project: string, params: PipelineRunsQueryParams) =>
     ["devops", project, "pipelineRuns", params] as const,
   pipelineRun: (name: string) => ["devops", "pipelineRun", name] as const,
+  artifactRepos: (project: string, params: ArtifactReposQueryParams) =>
+    ["devops", project, "artifactRepos", params] as const,
+  applicationArtifacts: (
+    project: string,
+    applicationId: string,
+    params: ApplicationArtifactsQueryParams
+  ) => ["devops", project, "applicationArtifacts", applicationId, params] as const,
+}
+
+export interface ArtifactReposQueryParams {
+  query?: string
+  pageSize?: number
+  pageToken?: string
+}
+
+export interface ApplicationArtifactsQueryParams {
+  query?: string
+  pageSize?: number
+  pageToken?: string
 }
 
 export interface PipelineRunsQueryParams {
@@ -292,6 +311,68 @@ export function usePipelineRun(projectId?: string, runId?: string) {
         state.data?.state === "PIPELINE_RUN_STATE_QUEUED" ||
         state.data?.state === "PIPELINE_RUN_STATE_RUNNING"
       return active && (!state.error || isTemporaryReadError(state.error)) ? 3000 : false
+    },
+  })
+}
+
+export function useArtifactRepos(
+  projectId: string,
+  params: ArtifactReposQueryParams & { enabled?: boolean } = {}
+) {
+  const parent = ProjectName.format({ project: projectId })
+  const keyParams: ArtifactReposQueryParams = {
+    query: params.query?.trim() || undefined,
+    pageSize: params.pageSize ?? 50,
+    pageToken: params.pageToken,
+  }
+  return useQuery({
+    queryKey: devopsKeys.artifactRepos(projectId, keyParams),
+    enabled: params.enabled ?? true,
+    staleTime: 15_000,
+    queryFn: async ({ signal }) => {
+      const resp = await createDevOpsApi(signal)
+        .artifactService.ListArtifactRepos({ parent, ...keyParams })
+        .catch(onRequestError)
+      return {
+        repos: resp.repos ?? [],
+        nextPageToken: resp.nextPageToken ?? "",
+        registryDegraded: Boolean(resp.registryDegraded),
+        registryUrl: resp.registryUrl ?? "",
+      }
+    },
+  })
+}
+
+export function useApplicationArtifacts(
+  projectId: string,
+  applicationId: string,
+  params: ApplicationArtifactsQueryParams & { enabled?: boolean } = {}
+) {
+  const parent = ApplicationName.format({
+    project: projectId,
+    application: applicationId,
+  })
+  const keyParams: ApplicationArtifactsQueryParams = {
+    query: params.query?.trim() || undefined,
+    pageSize: params.pageSize ?? 25,
+    pageToken: params.pageToken,
+  }
+  return useQuery({
+    queryKey: devopsKeys.applicationArtifacts(projectId, applicationId, keyParams),
+    enabled: (params.enabled ?? true) && Boolean(projectId && applicationId),
+    staleTime: 15_000,
+    queryFn: async ({ signal }) => {
+      const resp = await createDevOpsApi(signal)
+        .artifactService.ListArtifacts({ parent, ...keyParams })
+        .catch(onRequestError)
+      return {
+        artifacts: resp.artifacts ?? [],
+        nextPageToken: resp.nextPageToken ?? "",
+        repo: resp.repo ?? "",
+        registryWebUrl: resp.registryWebUrl ?? "",
+        registryExternal: Boolean(resp.registryExternal),
+        registryDegraded: Boolean(resp.registryDegraded),
+      }
     },
   })
 }

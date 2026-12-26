@@ -8,10 +8,14 @@ import { useApplication, usePipelineRuns, useRepoConns } from "@/features/devops
 import {
   applicationMode,
   applicationModeLabel,
+  buildApplicationRegistryWebUrl,
+  buildImagePullRef,
   conditionStatusTone,
+  extractImageRepo,
   extractRepoConnId,
   formatDurationMs,
   formatRelativeTimestamp,
+  formatShortDigest,
   formatShortSha,
   pipelineRunStateMeta,
   resourceHealthStatus,
@@ -38,6 +42,7 @@ function DevOpsApplicationOverview() {
   const health = resourceHealthStatus(app.conditions, app.reconciling)
   const repo = source && repos.data?.find((item) => extractRepoConnId(item.name) === source.connRef)
   const sourceUrl = toRepoWebUrl(repo?.repoUrl)
+  const registryWebUrl = buildApplicationRegistryWebUrl(app.registryUrl, app.artifact?.repo)
   const targets = app.delivery?.targets ?? []
   const settings = (
     <Link to="/projects/$projectId/devops/applications/$applicationId/settings" params={params} className="text-sm text-brand hover:underline">
@@ -102,6 +107,31 @@ function DevOpsApplicationOverview() {
                       <span>{formatRelativeTimestamp(latest.startTime || latest.createTime)}</span>
                       {latest.durationMs && <span>耗时 {formatDurationMs(latest.durationMs)}</span>}
                     </div>
+                    {latest.state === "PIPELINE_RUN_STATE_SUCCEEDED" && latest.imageDigest && (
+                      <div className="flex flex-wrap items-center gap-2 pt-1 text-[13px]">
+                        <span className="inline-flex items-center gap-1 text-muted-foreground">
+                          <Package className="size-3.5 shrink-0" aria-hidden="true" />
+                          产出制品
+                        </span>
+                        <CopyableCode
+                          value={
+                            extractImageRepo(latest.imageUrl) || app.artifact?.repo
+                              ? buildImagePullRef(extractImageRepo(latest.imageUrl) || app.artifact?.repo, {
+                                  digest: latest.imageDigest,
+                                })
+                              : latest.imageDigest
+                          }
+                          displayValue={formatShortDigest(latest.imageDigest)}
+                        />
+                        <Link
+                          to="/projects/$projectId/devops/applications/$applicationId/artifacts"
+                          params={params}
+                          className="text-brand hover:underline"
+                        >
+                          查看制品
+                        </Link>
+                      </div>
+                    )}
                   </div>
                 ) : <p className="text-sm text-muted-foreground">{runs.data.resultsDegraded ? "暂无实时构建记录" : "暂无构建记录"}</p>}
               </>
@@ -123,7 +153,14 @@ function DevOpsApplicationOverview() {
         <section className="flex flex-wrap items-center gap-3 text-sm">
           <h2 className="inline-flex items-center gap-2 font-medium"><Package className="size-4" aria-hidden="true" />镜像仓库</h2>
           <CopyableCode value={app.artifact.repo} className="max-w-full" />
-          {app.registryUrl && <a className="text-brand hover:underline" href={app.registryUrl} target="_blank" rel="noopener noreferrer">打开镜像库</a>}
+          <Link
+            to="/projects/$projectId/devops/applications/$applicationId/artifacts"
+            params={params}
+            className="text-brand hover:underline"
+          >
+            制品列表
+          </Link>
+          {registryWebUrl && <a className="text-brand hover:underline" href={registryWebUrl} target="_blank" rel="noopener noreferrer">打开镜像库</a>}
         </section>
       )}
       <section className="space-y-3">

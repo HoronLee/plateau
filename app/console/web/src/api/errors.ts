@@ -7,6 +7,10 @@ import {
   type ApplicationErrorReason,
 } from "@plateau/api/plateau/devops/v1/application.errors"
 import {
+  isArtifactErrorReason,
+  type ArtifactErrorReason,
+} from "@plateau/api/plateau/devops/v1/artifact.errors"
+import {
   isPipelineErrorReason,
   type PipelineErrorReason,
 } from "@plateau/api/plateau/devops/v1/pipeline.errors"
@@ -195,6 +199,15 @@ const applicationMessages: Record<ApplicationErrorReason, string | undefined> = 
   APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
 }
 
+const artifactMessages: Record<ArtifactErrorReason, string | undefined> = {
+  ARTIFACT_ERROR_REASON_UNSPECIFIED: undefined,
+  ARTIFACT_ERROR_REASON_NOT_FOUND: "未找到该制品记录。",
+  ARTIFACT_ERROR_REASON_APPLICATION_NOT_FOUND: "未找到指定的应用。",
+  ARTIFACT_ERROR_REASON_INVALID_ARGUMENT: "制品查询参数无效。",
+  ARTIFACT_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+  ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE: "镜像库服务暂时不可用，请稍后重试。",
+}
+
 const GIT_UPSTREAM_REASONS: ReadonlySet<string> = new Set([
   "REPO_CONN_ERROR_REASON_GIT_AUTH_FAILED",
   "REPO_CONN_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE",
@@ -326,6 +339,14 @@ export function resolveConsoleError(
   if (isApplicationErrorReason(reason) && applicationMessages[reason]) {
     return {
       message: applicationMessages[reason],
+      isUnauthenticated: false,
+      isForbidden: classified.isForbidden,
+      reason,
+    }
+  }
+  if (isArtifactErrorReason(reason) && artifactMessages[reason]) {
+    return {
+      message: artifactMessages[reason],
       isUnauthenticated: false,
       isForbidden: classified.isForbidden,
       reason,

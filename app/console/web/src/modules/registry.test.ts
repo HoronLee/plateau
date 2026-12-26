@@ -62,8 +62,9 @@ test("DevOps project navigation keeps creation and repository settings outside a
   const bottom = getModuleSections(list.entry).find((section) => section.bottom)
   assert.equal(bottom?.items[0], settings?.page)
   assert.equal(settings?.page.label, "设置")
-  assert.equal(matchConsoleNavigation("project", `${base}/runs`)?.page.label, "执行记录")
-  assert.equal(matchConsoleNavigation("project", `${base}/runs/uid-123`)?.page.label, "执行记录")
+  assert.equal(matchConsoleNavigation("project", `${base}/runs`)?.page.label, "流水线")
+  assert.equal(matchConsoleNavigation("project", `${base}/runs/uid-123`)?.page.label, "流水线")
+  assert.equal(matchConsoleNavigation("project", `${base}/artifacts`)?.page.label, "制品")
   assert.ok(list.entry.items.every((item) => "to" in item && !item.to.includes("$applicationId")))
 })
 
@@ -88,8 +89,14 @@ test("switching applications keeps a supported page and falls back to overview o
   }
   assert.ok(!getApplicationSections({ delivery }).some((s) => s.id === "ci"))
   assert.ok(!getApplicationSections({ source }).some((s) => s.id === "cd"))
+  const artifactOnly = getApplicationSections({ artifact: { repo: "registry.plateau.localhost/p/app" }, delivery })
+  assert.deepEqual(
+    artifactOnly.find((s) => s.id === "ci")?.items.map((item) => item.label),
+    ["制品"]
+  )
   assert.equal(matchConsoleNavigation("project", `${base}/pipelines`)?.page.label, "流水线")
   assert.equal(matchConsoleNavigation("project", `${base}/pipelines/uid-123`)?.page.label, "流水线")
+  assert.equal(matchConsoleNavigation("project", `${base}/artifacts`)?.page.label, "制品")
   assert.equal(matchConsoleNavigation("project", `${base}/deployments`)?.page.label, "部署")
 })
 
@@ -131,6 +138,7 @@ test("search includes each enabled target once, with module names and icons on d
     "/projects/$projectId",
     "/projects/$projectId/devops/applications",
     "/projects/$projectId/devops/runs",
+    "/projects/$projectId/devops/artifacts",
     "/projects/$projectId/devops/settings/repositories",
     "/projects/$projectId/cloudrun",
     "/projects/$projectId/iam",

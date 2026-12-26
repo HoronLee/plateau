@@ -5,11 +5,18 @@ import type { Application, PipelineTaskRun, RepoConn } from "@plateau/api/platea
 import { parseAnsiSegments, stripAnsi } from "./ansi.ts"
 import {
   applicationMode,
+  applicationModeLabel,
+  buildApplicationRegistryWebUrl,
+  buildImagePullRef,
+  buildRegistryTagWebUrl,
   computeDagColumns,
   deriveRepoConnId,
+  extractImageRepo,
   filterApplications,
   filterRepoConns,
+  formatBytes,
   formatDurationMs,
+  formatShortDigest,
   formatShortSha,
   formatStepExitBadge,
   inspectRepoUrlInput,
@@ -48,6 +55,46 @@ test("applicationMode distinguishes CI-only, CD-only, and CI+CD apps", () => {
   assert.equal(applicationMode(ciOnly), "ci")
   assert.equal(applicationMode(cdOnly), "cd")
   assert.equal(applicationMode(full), "ci-cd")
+  assert.equal(applicationModeLabel("ci-cd"), "CI / CD")
+})
+
+test("artifact helpers format digests, sizes, and immutable pull references", () => {
+  const digest = "sha256:0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef"
+  assert.equal(formatShortDigest(digest), "sha256:0123456789ab")
+  assert.equal(formatShortDigest(""), "—")
+  assert.equal(formatBytes(0), "—")
+  assert.equal(formatBytes("512"), "512 B")
+  assert.equal(formatBytes(1536), "1.50 KB")
+  assert.equal(formatBytes(15 * 1024 * 1024), "15.0 MB")
+  assert.equal(formatBytes(250 * 1024 * 1024), "250 MB")
+  assert.equal(
+    extractImageRepo("registry.plateau.localhost:5000/p1/api:v1.0.0"),
+    "registry.plateau.localhost:5000/p1/api"
+  )
+  assert.equal(
+    buildImagePullRef("registry.plateau.localhost/p1/api:latest", { digest }),
+    `registry.plateau.localhost/p1/api@${digest}`
+  )
+  assert.equal(
+    buildImagePullRef("registry.plateau.localhost/p1/api", { tag: "v1.2.0" }),
+    "registry.plateau.localhost/p1/api:v1.2.0"
+  )
+  assert.equal(
+    buildRegistryTagWebUrl("https://registry.plateau.localhost/image/p1%2Fapi", "v1.2.0"),
+    "https://registry.plateau.localhost/image/p1%2Fapi/tag/v1.2.0"
+  )
+  assert.equal(buildRegistryTagWebUrl("https://registry.plateau.localhost/image/p1%2Fapi", ""), undefined)
+  assert.equal(
+    buildApplicationRegistryWebUrl(
+      "https://registry.plateau.localhost",
+      "registry.plateau.localhost/p1/hello-app"
+    ),
+    "https://registry.plateau.localhost/image/p1%2Fhello-app"
+  )
+  assert.equal(
+    buildApplicationRegistryWebUrl("https://registry.plateau.localhost", "ghcr.io/acme/hello-app"),
+    undefined
+  )
 })
 
 test("inspectRepoUrlInput recognizes Forgejo shorthand, HTTP URLs, and rejects SSH", () => {

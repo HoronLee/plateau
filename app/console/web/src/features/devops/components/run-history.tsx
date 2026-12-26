@@ -73,19 +73,22 @@ function GitReference({ url, children }: { url?: string; children: ReactNode }) 
 function RunRow({
   projectId,
   applicationId,
+  applications,
   run,
 }: {
   projectId: string
   applicationId?: string
+  applications?: ReadonlyMap<string, string>
   run: PipelineRun
 }) {
   const start = run.startTime || run.createTime
-  const applications = run.matchedApplicationIds?.length
+  const matchedApps = run.matchedApplicationIds?.length
     ? run.matchedApplicationIds
     : run.applicationId ? [run.applicationId] : []
   const pipeline = run.pipelineName || run.k8sName
   const runId = run.uid || run.k8sName
   const title = run.commitTitle || pipeline
+  const showAppColumn = !applicationId
 
   return (
     <TableRow className="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-2 p-3 @3xl:table-row">
@@ -99,6 +102,26 @@ function RunRow({
           )}
         </div>
       </TableCell>
+      {showAppColumn && (
+        <TableCell className="col-span-2 min-w-0 p-0 text-[13px] whitespace-normal @3xl:max-w-44 @3xl:p-3">
+          {matchedApps.length === 0 ? (
+            <span className="text-muted-foreground">未关联</span>
+          ) : (
+            <div className="flex flex-wrap items-center gap-1.5">
+              {matchedApps.map((appId) => (
+                <Link
+                  key={appId}
+                  to="/projects/$projectId/devops/applications/$applicationId/pipelines"
+                  params={{ projectId, applicationId: appId }}
+                  className="font-medium text-brand hover:underline"
+                >
+                  {applications?.get(appId) || appId}
+                </Link>
+              ))}
+            </div>
+          )}
+        </TableCell>
+      )}
       <TableCell className="col-span-2 min-w-0 space-y-1 p-0 wrap-anywhere whitespace-normal @3xl:max-w-80 @3xl:p-3">
         <div className="font-medium">
           {runId ? (
@@ -124,37 +147,34 @@ function RunRow({
             title
           )}
         </div>
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 font-mono text-[13px] text-muted-foreground">
-          {run.commitTitle && pipeline && <span>{pipeline}</span>}
+        {run.commitTitle && pipeline && (
+          <div className="font-mono text-[13px] text-muted-foreground">{pipeline}</div>
+        )}
+      </TableCell>
+      <TableCell className="col-span-2 min-w-0 p-0 font-mono text-[13px] wrap-anywhere whitespace-normal @3xl:max-w-52 @3xl:p-3">
+        <div className="flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+          {run.targetBranch && (
+            <span className="inline-flex max-w-full items-center gap-1">
+              <GitBranch className="size-3.5 shrink-0" />{run.targetBranch}
+            </span>
+          )}
           {run.commitSha && (
             <GitReference url={run.commitUrl}>
               <GitCommitHorizontal className="size-4" />
               <span title={run.commitSha}>{formatShortSha(run.commitSha)}</span>
             </GitReference>
           )}
-          {applications.length === 0 && <span className="font-sans">未关联应用</span>}
-          {applications.map((applicationId) => (
-            <Link key={applicationId} to="/projects/$projectId/devops/applications/$applicationId/overview"
-              params={{ projectId, applicationId }} className="text-brand hover:underline">
-              {applicationId}
-            </Link>
-          ))}
         </div>
-      </TableCell>
-      <TableCell className="col-span-2 min-w-0 p-0 font-mono text-[13px] wrap-anywhere whitespace-normal @3xl:max-w-48 @3xl:p-3">
-        {run.targetBranch && (
-          <span className="mr-2 inline-flex max-w-full items-center gap-1 align-middle">
-            <GitBranch className="size-3.5 shrink-0" />{run.targetBranch}
-          </span>
+        {(run.eventType || run.pullRequestNumber) && (
+          <div className="mt-1 flex flex-wrap items-center gap-2 text-muted-foreground">
+            {run.eventType}
+            {run.pullRequestNumber && (
+              <GitReference url={run.pullRequestUrl}>
+                <GitPullRequest className="size-3.5" />#{run.pullRequestNumber}
+              </GitReference>
+            )}
+          </div>
         )}
-        <div className="inline-flex flex-wrap items-center gap-2 align-middle text-muted-foreground @3xl:mt-1 @3xl:flex">
-          {run.eventType}
-          {run.pullRequestNumber && (
-            <GitReference url={run.pullRequestUrl}>
-              <GitPullRequest className="size-3.5" />#{run.pullRequestNumber}
-            </GitReference>
-          )}
-        </div>
       </TableCell>
       <TableCell className="col-span-2 p-0 text-[13px] wrap-anywhere whitespace-normal text-muted-foreground @3xl:max-w-36 @3xl:p-3">
         {run.actor ? (
@@ -171,14 +191,16 @@ function RunRow({
   )
 }
 
-export function RunHistory({ projectId, applicationId, page, children }: {
+export function RunHistory({ projectId, applicationId, applications, page, children }: {
   projectId: string
   applicationId?: string
+  applications?: ReadonlyMap<string, string>
   page: RunPage
   children?: ReactNode
 }) {
   const { query, pageNumber, hasPrevious, previousPage, nextPage } = page
   const hasNext = query.isSuccess && Boolean(query.data.nextPageToken)
+  const showAppColumn = !applicationId
 
   return (
     <section aria-label="执行记录" className="min-w-0 space-y-3">
@@ -203,10 +225,11 @@ export function RunHistory({ projectId, applicationId, page, children }: {
             <TableHeader className="sr-only bg-muted/60 @3xl:not-sr-only @3xl:table-header-group">
               <TableRow>
                 <TableHead className="px-3">状态</TableHead>
-                <TableHead className="px-3">提交与流水线</TableHead>
-                <TableHead className="px-3">分支与事件</TableHead>
+                {showAppColumn && <TableHead className="px-3">应用</TableHead>}
+                <TableHead className="px-3">提交</TableHead>
+                <TableHead className="px-3">分支</TableHead>
                 <TableHead className="px-3">触发人</TableHead>
-                <TableHead className="px-3 text-right">时间与耗时</TableHead>
+                <TableHead className="px-3 text-right">时间</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody className="block @3xl:table-row-group">
@@ -215,6 +238,7 @@ export function RunHistory({ projectId, applicationId, page, children }: {
                   key={run.uid || run.name}
                   projectId={projectId}
                   applicationId={applicationId}
+                  applications={applications}
                   run={run}
                 />
               ))}

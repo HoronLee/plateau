@@ -23,13 +23,13 @@ flowchart LR
 
 | 层次与文件 | 职责 | 说明 |
 | --- | --- | --- |
-| `internal/conf/devops.proto` | 私有运行时配置 | 新增字段 `13`：`optional string registry_internal_url`（默认 `http://zot.plateau.svc.cluster.local:5000`，使用中文注释），与 `forgejo_internal_url` 对称 |
+| `internal/conf/devops.proto` | 私有运行时配置 | 新增字段 `13`：`optional string registry_url`（默认 `http://zot.plateau.svc.cluster.local:5000`，使用中文注释），与 `forgejo_internal_url` 对称 |
 | `internal/biz/oci_token.go` | 签名器 + 换票领域用例 | `OCITokenSigner`（`NewOCITokenSignerFromPEM`、`LoadOCITokenSignerFromFiles`、`Issue`、`IssueInternalReadToken`）、`AccessEntry`、`Claims`、`IdentityTokenExchanger` 接口及 `OCITokenUsecase`（`ExchangeBearerToken`）。`cmd/keygen/main.go` 改为直接调用 `biz.LoadOCITokenSignerFromFiles` |
 | `internal/data/identity_token.go` | Identity 出站客户端 | 实现 `biz.IdentityTokenExchanger`，通过 `loopback.NewHTTPClient(5 * time.Second)` 调用 `identity_internal_url + "/oauth/token"` 换取 `sa_*` 令牌 |
 | `internal/service/oci_token.go` | HTTP 入站协议适配 | `OCITokenService` 实现 `http.Handler`（`ServeHTTP`）：校验 `GET`、解析 `BasicAuth` 与 `scope` 参数、输出 OCI JSON 与 `WWW-Authenticate` 响应头，注册于 `internal/service/service.go` |
 | `internal/server/server.go` 与 `http.go` | 纯传输层装配 | `server.go` 删除 `NewZotTokenHandler` 恢复纯 `ProviderSet`；`http.go` 注入 `*service.OCITokenService` 并在 `WithServices` 中保留一行 `s.Handle("/v2/token", audit.HTTPHandler(...)(ociTokenSvc))` |
 | `internal/biz/oci_registry.go` | 镜像库查询接口与领域模型 | 定义 `OCIRegistry` 接口、`RegistryRepoSummary`、`RegistryImage`、仓库地址规范化与 `<project_id>/buildcache/**` 过滤纯函数 |
-| `internal/data/oci_registry.go` | 镜像库出站客户端实现 | 识别内建 Zot 主机并路由至 `registry_internal_url`，优先走 Zot GraphQL `/v2/_zot/ext/search`，保留标准 OCI Distribution v2 兜底与未来外部 Docker Hub / Harbor / GHCR 扩展结构 |
+| `internal/data/oci_registry.go` | 镜像库出站客户端实现 | 识别内建 Zot 主机并路由至 `registry_url`，优先走 Zot GraphQL `/v2/_zot/ext/search`，保留标准 OCI Distribution v2 兜底与未来外部 Docker Hub / Harbor / GHCR 扩展结构 |
 | `internal/assets/assets.go` 与 `internal/assets/tekton/*.yaml.tmpl` | 起步流水线静态嵌入模板 | 对齐 `app/identity/service/internal/assets/assets.go` 惯例，统一导出 `TektonFS`（`common.yaml.tmpl`、`main-push.yaml.tmpl`、`pr-check.yaml.tmpl`），保持 `internal/biz/` 为纯 Go 代码 |
 | `internal/biz/pipeline_starter.go` | 起步流水线模板渲染器 | 约 25 行标准库 `text/template`（`.Delims("[[", "]]")` + `ParseFS` + `ExecuteTemplate`）替代 `pipeline.go` 中的 `fmt.Sprintf` 拼接，不做多余的自定义组装引擎 |
 
@@ -39,7 +39,7 @@ flowchart LR
 
 ### 2.1 `zot-values.yaml` 静态最小权限读策略
 
-查看 `deploy/k8s/devops/zot-values.yaml` 与生成的 `deploy/k8s/vendor/zot/install.yaml`，当前 `http.accessControl.repositories["**"]` 中 `defaultPolicy` 与 `anonymousPolicy` 均为空数组。为使 `devops-service` 能在集群内读取项目仓库索引（`RepoListWithNewestImage` 与 `ImageListForRepo`）且绝不获得写/删权限，在 `repositories["**"]` 新增一条静态只读策略：
+查看 `deploy/k8s/devops/zot-values.yaml` 与生成的 `deploy/k8s/vendor/zot/install.yaml`，当前 `http.accessControl.repositories["**"]` 中 `defaultPolicy` 与 `anonymousPolicy` 均为空数组。为使 `devops-service` 能在集群内读取项目仓库索引（`RepoListWithNewestImage` 与 `ImageList`）且绝不获得写/删权限，在 `repositories["**"]` 新增一条静态只读策略：
 
 ```json
 "accessControl": {
@@ -66,13 +66,15 @@ flowchart LR
 1. 外部入站端点 `GET /v2/token` 仅允许签发 `"user:" + actor.ID` 或 `"service_account:" + actor.ID` 两种 `sub`，任何外部调用方在协议层均无法获得 `sub: "service:devops"` 令牌。
 2. 签发私钥 `zot-token.key` 仅挂载在 `devops-service` Pod 内；内部只读票据通过 `IssueInternalReadToken(access)` 签发（有效期 `60s`，仅附带 `pull` 动作）。
 3. `devops-service` 在入口处先经 OpenFGA 校验 `project#can_view_devops`，并在 Go 层严格限定所有查询与返回结果必须满足 `strings.HasPrefix(repoName, projectID+"/")` 且不为 `<project_id>/buildcache` 或 `<project_id>/buildcache/...`。
+4. `deploy/k8s/overlays/prod/kustomization.yaml` 中的 `ConfigMap/zot-config` 生产覆写保持同等的 `service:devops` 只读策略。
+5. **Envoy Gateway 编码斜杠透传（`ClientTrafficPolicy`）**：Zot Web UI 使用 `/image/<project>%2F<app>` 与 `/image/<project>%2F<app>/tag/<tag>` 单段编码路径参数；Envoy Gateway 默认的 `escapedSlashesAction: UnescapeAndRedirect` 会返回 `HTTP 307` 将 `%2F` 解码为 `/`，导致 Zot SPA 路由失配并回跳 `/home`。在 `deploy/k8s/gateway/traffic-policy.yaml` 为 `Gateway/plateau-gateway`（`sectionName: https`）增加 `ClientTrafficPolicy/plateau-gateway-client-traffic-policy` 设置 `path.escapedSlashesAction: KeepUnchanged`（同步在 `Tiltfile` 归入 `envoy-gateway-routes`），确保从 Console 深链跳转与在 Zot 页内直接刷新均原样保留 `%2F`。
 
 ### 2.2 Zot 查询策略与标准 OCI v2 兜底
 
 在 `internal/data/oci_registry.go` 中实现：
 1. **单仓库镜像列表（`ListRepoImages(ctx, projectID, repoPath)`）**：
    - 先校验 `repoPath` 归属内建 Zot 且匹配 `projectID + "/"` 前缀（非 `buildcache`）；
-   - 向 `registry_internal_url + "/v2/_zot/ext/search"` 发起 GraphQL `ImageListForRepo(repo: $repo)` 查询，一次性取回该仓库所有标签对应的 `Tag`、`Digest`、`Size`、`LastUpdated` 与 `Manifests { Digest Size LastUpdated Platform { Os Arch } }`；
+   - 向 `registry_url + "/v2/_zot/ext/search"` 发起 GraphQL `ImageList(repo: $repo)` 查询，一次性取回该仓库所有标签对应的 `Tag`、`Digest`、`Size`、`LastUpdated` 与 `Manifests { Digest Size LastUpdated Platform { Os Arch } }`；
    - 按顶层不可变 `Digest` 合并多个指向同一镜像的 `Tag`（保留有序去重 `Tags` 列表，合并多架构 `Platform` 如 `linux/amd64, linux/arm64`，取最新 `LastUpdated`）；
    - 当 GraphQL 扩展不可用或未开启时，自动回退至标准 OCI Distribution v2（`GET /v2/<repo>/tags/list` + 并发受限的 `GET /v2/<repo>/manifests/<tag>`，读取 `Docker-Content-Digest`、`manifests[]/layers[]` 体积与 `platform`），该兜底路径亦为未来接入 Docker Hub / Harbor / GHCR 的复用基础。
 2. **项目级仓库总览（`ListProjectRepos(ctx, projectID)`）**：
@@ -255,10 +257,10 @@ app/devops/service/internal/assets/tekton/
 
 - **项目级 DevOps 侧栏**：
   - `应用`（`/projects/$projectId/devops/applications`）
-  - `执行记录`（`/projects/$projectId/devops/runs`）
+  - `流水线`（`/projects/$projectId/devops/runs`）
   - `制品`（`/projects/$projectId/devops/artifacts`，**D4 新增**）
   - 底部 `设置`（`/projects/$projectId/devops/settings/repositories`）
-  - **两层交互一致性**：点击项目左栏任一菜单均保持在项目侧栏；只有点击表格中具体某一行（应用、执行记录或制品仓库）才进入对应应用侧栏。
+  - **两层交互一致性**：点击项目左栏任一菜单均保持在项目侧栏；只有点击表格中具体某一行（应用、流水线执行记录或制品仓库）才进入对应应用侧栏。
 - **应用级侧栏**：
   - 支持条目级 `available?: (app: Application) => boolean` 过滤（空分组自动隐藏）：
   - `持续集成` 分组：
@@ -269,8 +271,8 @@ app/devops/service/internal/assets/tekton/
 ### 5.2 前端新增路由与组件
 
 - 路由文件：
-  - `app/console/web/src/routes/_console/projects/$projectId/devops/artifacts.index.tsx`（项目级制品页，横向表格列：`仓库` | `应用` | `最新版本` | `最近构建` | `推送时间` | 右侧操作）
-  - `app/console/web/src/routes/_console/projects/$projectId/devops/applications.$applicationId.artifacts.tsx`（应用级制品页，横向表格列：`版本` | `构建` | `架构` | `大小` | `推送时间` | 右侧操作；支持展开同 `Digest` 多次构建、点击 Tag 复制标签地址、主按钮复制 `@sha256:...` 不可变拉取地址、外部镜像库提示、Zot 原生外链）
+  - `app/console/web/src/routes/_console/projects/$projectId/devops/artifacts.index.tsx`（项目级制品页，横向表格列：`应用` | `最新版本` | `大小` | `最近构建` | `推送时间` | 右侧操作）
+  - `app/console/web/src/routes/_console/projects/$projectId/devops/applications.$applicationId.artifacts.tsx`（应用级制品页，横向表格列：`版本` | `架构` | `大小` | `构建` | `推送时间` | 右侧操作；支持展开同 `Digest` 多次构建、点击 Tag 复制标签地址、主按钮复制 `@sha256:...` 不可变拉取地址、外部镜像库提示、Zot 原生外链）
 - 业务模块：
   - `app/console/web/src/features/devops/api.ts`：新增 `useArtifactRepos`、`useApplicationArtifacts` hooks。
   - `app/console/web/src/features/devops/model.ts`：新增 `formatShortDigest`、`formatBytes`、`buildImagePullRef` 等纯函数及单测（`model.test.ts`）。

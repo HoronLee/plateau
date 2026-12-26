@@ -21,7 +21,7 @@
 - 删除 `app/devops/service/internal/zotauth/` 目录（不在 `security/` 或其他位置新建额外子包），使 `app/devops/service/internal/` 严格保持标准 6 目录（`assets`、`biz`、`conf`、`data`、`server`、`service`）。
 - 按入站签票与出站查询拆清职责：
   - **入站换票（`oci_token.go`）**：HTTP 协议解析与 `WWW-Authenticate` / OCI Token JSON 响应落在 `internal/service/oci_token.go`，签名器与 OpenFGA 换票用例落在 `internal/biz/oci_token.go`（`cmd/keygen` 直接复用），向 Identity `/oauth/token` 校验 `sa_*` 机器账号的出站 HTTP 请求落在 `internal/data/identity_token.go`；`internal/server/server.go` 恢复纯 `ProviderSet`，`http.go` 仅保留一行路由挂载。
-  - **出站镜像库客户端（`oci_registry.go`）**：在 `internal/biz/oci_registry.go` 定义仓库查询接口、在 `internal/data/oci_registry.go` 实现（对称 `git_provider.go`）；首期通过 `registry_internal_url` 集群内直连内建 Zot，并保留标准 OCI Distribution v2 能力，便于后续扩展 Docker Hub、外部 Harbor 与 GHCR。
+  - **出站镜像库客户端（`oci_registry.go`）**：在 `internal/biz/oci_registry.go` 定义仓库查询接口、在 `internal/data/oci_registry.go` 实现（对称 `git_provider.go`）；首期通过 `registry_url` 集群内直连内建 Zot，并保留标准 OCI Distribution v2 能力，便于后续扩展 Docker Hub、外部 Harbor 与 GHCR。
 
 ### 2. 起步 `.tekton/` 流水线模板 `go:embed` 化与产物结果导出
 - 将 `app/devops/service/internal/biz/pipeline.go` 中的 `RenderStarterPipeline` 从大段 `fmt.Sprintf` 迁移至 `app/devops/service/internal/assets/tekton/`（`common.yaml.tmpl`、`main-push.yaml.tmpl`、`pr-check.yaml.tmpl`），由 `internal/assets/assets.go` 统一 `//go:embed` 导出 `TektonFS`，保持 `internal/biz/` 为纯 Go 代码。
@@ -40,7 +40,7 @@
 
 ### 5. Console 双层级横向制品视图及执行详情、概览联动
 - **导航层级对齐**：
-  - 项目级 DevOps 左栏新增「制品」（`/projects/$projectId/devops/artifacts`），与「应用」「执行记录」保持一致的两层交互：点击左栏菜单始终留在项目侧栏展示跨应用视图，点击表中具体应用行才进入该应用侧栏；
+  - 项目级 DevOps 左栏新增「制品」（`/projects/$projectId/devops/artifacts`），与「应用」「流水线」保持一致的两层交互：点击左栏菜单始终留在项目侧栏展示跨应用视图，点击表中具体应用行才进入该应用侧栏；
   - 应用级左栏「持续集成」下新增「制品」（`/projects/$projectId/devops/applications/$applicationId/artifacts`），只要应用配置了 `artifact.repo` 或 `source.connRef` 即展示，仅外部 CI 推送至内建 Zot 的应用也可独立查看制品。
 - **横向表格列表**：项目级与应用级制品页均采用紧凑横向表格行（窄屏自适应单列横条），支持关键字实时搜索、一键复制 `<repo>@sha256:...` 与 `<repo>:<tag>` 拉取地址、展开同 Digest 多次重跑构建、跳转 Zot 原生页面、点击构建进 D3 执行详情以及点击提交跳 Git。
 - **详情与概览联动**：
@@ -62,7 +62,7 @@
    - 故意触发失败构建，执行详情与制品列表均不沿用上次成功制品；
    - 未写顶层 `pipelineSpec.results` 的旧流水线（仅 `TaskRun` 输出 `IMAGE_DIGEST`）以及外部直接 `docker push` 到 `<project_id>/<app>` 的镜像均能正确关联或展示为「外部推送」。
 5. **外部镜像库降级体验**：应用 `artifact.repo` 指向非内建 Zot 地址时，应用制品页明确提示仅展示平台构建记录产出的镜像摘要，不请求外网未知仓库，也不报错崩溃。
-6. **双层导航直觉与联动**：项目左栏点击「执行记录」与「制品」均留在项目侧栏，点击具体行进入对应应用侧栏；应用详情与概览页均能一键复制带 `@sha256:` 的完整拉取地址并跳转对应制品页或 Zot 原生界面。
+6. **双层导航直觉与联动**：项目左栏点击「流水线」与「制品」均留在项目侧栏，点击具体行进入对应应用侧栏；应用详情与概览页均能一键复制带 `@sha256:` 的完整拉取地址并跳转对应制品页或 Zot 原生界面。
 7. **权限隔离与项目软删拦截**：撤除成员项目权限或软删项目后，调用 `ListArtifactRepos`、`ListArtifacts` 立即返回 `403`，无法跨项目列举或读取其他项目的 Zot 仓库。
 8. **工程质量门禁与文案检查**：DevOps 前端无「XX与XX」并列表头；`just k8s::validate`、`just fmt-proto-check`、`just lint-proto`、`just api-ts-check`、`GOWORK=off just gen-check`、`GOWORK=off CGO_ENABLED=0 go build ./...`、`go test -race`、`golangci-lint`、`just web::lint`、`just web::test`、`just web::build` 与 GitNexus 变更分析全部通过。
 

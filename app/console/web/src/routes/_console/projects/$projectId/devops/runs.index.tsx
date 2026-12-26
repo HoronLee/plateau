@@ -62,14 +62,14 @@ function ProjectRuns({ projectId, filters, applications, children }: {
 
   return (
     <div className="min-w-0 space-y-4">
-      <PageHeader title="执行记录" action={
+      <PageHeader title="流水线" action={
         <RunRefresh refreshing={page.query.isFetching} onRefresh={page.query.refetch} />
       } />
       <RunControls label="应用" options={applications} value={filters.app} onSelect={(app) => update({ app })}
         branches={branches} filters={filters} onFilter={update}
         onReset={() => void navigate({ search: {}, replace: true })} />
       {children}
-      <RunHistory projectId={projectId} page={page} />
+      <RunHistory projectId={projectId} applications={applications} page={page} />
     </div>
   )
 }

@@ -10,6 +10,7 @@ import {
   Layers,
   LayoutDashboard,
   ListChecks,
+  Package,
   PlayCircle,
   Rocket,
   Settings,
@@ -55,16 +56,17 @@ export type ConsoleEntry = ConsolePage | ConsoleModuleGroup
 
 const applications = { label: "应用", icon: AppWindow, to: "/projects/$projectId/devops/applications" } as const
 export const allApplications = { label: "全部应用", icon: ArrowLeft, to: applications.to } as const
-const runs = { label: "执行记录", icon: ListChecks, to: "/projects/$projectId/devops/runs" } as const
+const runs = { label: "流水线", icon: PlayCircle, to: "/projects/$projectId/devops/runs" } as const
+const artifacts = { label: "制品", icon: Package, to: "/projects/$projectId/devops/artifacts" } as const
 const settings = { label: "设置", icon: Settings, to: "/projects/$projectId/devops/settings/repositories" } as const
 
 const devops: ConsoleModuleGroup = {
   label: "DevOps",
   icon: Layers,
   quickAccess: true,
-  items: [applications, runs, settings],
+  items: [applications, runs, artifacts, settings],
   sections: [
-    { id: "project", items: [applications, runs] },
+    { id: "project", items: [applications, runs, artifacts] },
     { id: "settings", bottom: true, items: [settings] },
   ],
 }
@@ -75,8 +77,12 @@ const overview = {
   to: "/projects/$projectId/devops/applications/$applicationId/overview",
 } as const
 
+interface ApplicationPage extends ConsolePage {
+  available?: (app: Application) => boolean
+}
+
 interface ApplicationSection extends ConsoleNavSection {
-  items: readonly ConsolePage[]
+  items: readonly ApplicationPage[]
   available?: (app: Application) => boolean
 }
 
@@ -85,9 +91,19 @@ const applicationSections: readonly ApplicationSection[] = [
   {
     id: "ci",
     label: "持续集成",
-    available: (app) => Boolean(app.source?.connRef),
     items: [
-      { label: "流水线", icon: PlayCircle, to: "/projects/$projectId/devops/applications/$applicationId/pipelines" },
+      {
+        label: "流水线",
+        icon: PlayCircle,
+        to: "/projects/$projectId/devops/applications/$applicationId/pipelines",
+        available: (app) => Boolean(app.source?.connRef),
+      },
+      {
+        label: "制品",
+        icon: Package,
+        to: "/projects/$projectId/devops/applications/$applicationId/artifacts",
+        available: (app) => Boolean(app.artifact?.repo || app.source?.connRef),
+      },
     ],
   },
   {
@@ -107,13 +123,25 @@ const applicationSections: readonly ApplicationSection[] = [
   },
 ]
 
-export function getApplicationSections(app?: Application) {
-  return applicationSections.filter((section) => !section.available || (app && section.available(app)))
+export function getApplicationSections(app?: Application): ApplicationSection[] {
+  return applicationSections.flatMap((section) => {
+    if (section.available && (!app || !section.available(app))) {
+      return []
+    }
+    const items = section.items.filter((item) => !item.available || (app && item.available(app)))
+    return items.length > 0 ? [{ ...section, items }] : []
+  })
 }
 
 export function getApplicationTarget(page: ConsolePage, app: Application) {
-  const section = applicationSections.find((item) => item.items.includes(page))
-  return section && (!section.available || section.available(app)) ? page.to : overview.to
+  for (const section of applicationSections) {
+    const matched = section.items.find((item) => item === page || item.to === page.to)
+    if (!matched) continue
+    const sectionOk = !section.available || section.available(app)
+    const itemOk = !matched.available || matched.available(app)
+    return sectionOk && itemOk ? matched.to : overview.to
+  }
+  return overview.to
 }
 
 export interface ApplicationNavigation {

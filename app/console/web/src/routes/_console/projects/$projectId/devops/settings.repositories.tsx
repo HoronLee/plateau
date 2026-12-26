@@ -173,7 +173,7 @@ function DevOpsReposPage() {
                 <TableHead>状态</TableHead>
                 <TableHead>连接</TableHead>
                 <TableHead>仓库地址</TableHead>
-                <TableHead>托管平台与凭据</TableHead>
+                <TableHead>托管平台</TableHead>
                 <TableHead>关联应用</TableHead>
                 {writer.writable && <TableHead className="text-right">操作</TableHead>}
               </TableRow>

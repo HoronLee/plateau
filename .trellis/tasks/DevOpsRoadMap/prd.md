@@ -6,7 +6,7 @@
 
 ## 交付顺序
 
-**D0 至 D3 已验收并归档，下一项是 D4 制品关联。** 开发者现在可以按应用或项目查看真实构建历史、阶段拓扑和实时/归档日志；下一步在 Console 内打通项目级与应用级 OCI 镜像制品关联。D5 可从 D1 独立开始，不要求接入内建 CI。
+**D0 至 D4 已验收并归档，下一项是 D5 环境与 GitOps 部署。** 开发者现在可以按项目或应用查看真实构建历史、阶段拓扑、步骤日志及按 Digest 关联的 OCI 镜像制品；下一步独立管理项目级环境与 Argo CD 部署详情。
 
 | 顺序 | 前置 | 可独立交付的范围 | 完成标准 |
 | --- | --- | --- | --- |
@@ -14,7 +14,7 @@
 | D1 应用、仓库连接与项目授权（已完成） | D0 | [12-23-devops-app-repo-auth](../archive/2026-12/12-23-devops-app-repo-auth/prd.md)：纯无状态 `app/devops` 服务（`:20060/:20061`）、`devops.fga` 授权与审计、`RepoConn` 与 `Application` 两套 CRD 及控制器调谐、Zot `auth.bearer` `/v2/token` 换票端点与项目级单镜像 Secret（`plateau-registry`）声明式自愈分发、Console 应用工作台与仓库连接页 | 项目内可管理显式仓库连接（派生 PaC `Repository` 与 Argo CD 仓库 Secret，被应用引用时禁止误删）并创建/查询/更新/解绑/删除应用（仅 CI、仅 CD 均可）。Zot 推拉统一经 `/v2/token` + OpenFGA 校验，项目封禁或删除即断权。重复调谐幂等，同仓多应用互不覆盖 |
 | D2 源码与流水线（已完成） | D1 | 从 Git 导入应用并就地连接仓库，按应用查看 `.tekton/` 定义、触发条件和运行历史，在项目内集中查看执行记录 | [本地验收](../archive/2026-12/12-24-devops-source-pipelines/implement.md#2026-12-24-本地验收记录)：同仓双应用独立触发，实时和归档记录可按 UID 回查，撤权和项目软删立即拒绝 CI 查询 |
 | D3 执行详情与日志（已完成） | D2 | [12-25-devops-run-detail-logs](../archive/2026-12/12-25-devops-run-detail-logs/prd.md)：类 Blue Ocean 只读阶段依赖图（DAG）、Task 与 Step 状态、耗时、错误定位、实时跟随和 Results/S3 历史回看，接入 PaC `custom-console-url-*` 跳回 Console | 并行、跳过、失败和同提交重跑正确展示。清理 Run 和 Pod 后可按 UID 查询留存期内的结果、搜索和复制日志。项目撤权后历史和实时访问均停止 |
-| D4 制品关联 | D3 | [12-26-devops-artifacts](../12-26-devops-artifacts/prd.md)：项目级各应用最新制品总览与应用级 Zot 镜像列表、复制拉取地址、关联构建和源码、跳转仓库 | 镜像按 Digest 标识，移动 Tag 不改变历史关联；不把构建缓存当作发布制品。失败构建不沿用上次制品 |
+| D4 制品关联（已完成） | D3 | [12-26-devops-artifacts](../archive/2026-12/12-26-devops-artifacts/prd.md)：项目级各应用最新制品总览与应用级 Zot 镜像列表、复制拉取地址、关联构建和源码、跳转仓库 | 镜像按 Digest 标识，移动 Tag 不改变历史关联；不把构建缓存当作发布制品。失败构建不沿用上次制品 |
 | D5 环境与 GitOps 部署 | D1 | 独立管理项目级[环境](design.md#项目环境与部署目标d5)，多个应用可复用一个环境，一个应用可部署到多个环境。按应用或环境进入同一份部署详情，查看发布历史、运行诊断及 Argo CD；同步项目级 `AppProject` 角色与目标集群地址 | 可先建空环境；仍被引用时拒绝删除。仅使用部署仓库和外部镜像也能工作。普通项目成员登录 Argo CD 原生界面仅可见所属项目的应用。分别观察 Deployment 和 Knative Service，区分配置已同步、新版本已就绪和流量已切换 |
 | D6 端到端追踪 | D4、D5 | 在应用概览联通交付各段，按环境反查源码，也能从制品反查使用环境 | 同一镜像从测试晋级生产可追溯。演练「新版本端口错误但旧版本仍在线」和 Git 回退。外部 CI 只展示可证实的关联，权限不足时不能借关联跳转读取其他项目数据 |
 
@@ -22,7 +22,7 @@
 
 D1–D6 分别拆分、各自验收。D6 是首期产品的整体验收点。D0 已有独立任务，不能以组件安装完成替代产品验收。
 
-- **入口**。项目侧栏提供「应用」「执行记录」「制品」（D4）「环境」（D5），底部「设置」管理共享仓库连接。进入应用后切换为应用导航，按已启用能力展示「持续集成」「持续部署」，不展示未交付功能。发布历史在部署详情中查看。Cloud Run 保持在「计算」下。见[导航设计](design.md#console-导航与流水线模板)。
+- **入口**。项目侧栏提供「应用」「流水线」「制品」（D4）「环境」（D5），底部「设置」管理共享仓库连接。进入应用后切换为应用导航，按已启用能力展示「持续集成」「持续部署」，不展示未交付功能。发布历史在部署详情中查看。Cloud Run 保持在「计算」下。见[导航设计](design.md#console-导航与流水线模板)。
 - **最少配置**。用已验证的[原生 PaC 示例](design.md#首期直接使用原生-tekton-配置)入门，参考 [CNB 构建实践](https://docs.cnb.cool/zh/build/quick-start.html)。不发明 `.plateau.yml`，不翻译 Actions 工作流，不要求先建可视化编辑器。已有 Actions 的团队可以保留外部 CI。
 - **交付核验**。使用[同一条版本追踪规则](design.md#跨组件版本追踪)核实运行版本。参考 [CNB 多环境审批](https://cnb.cool/examples/ecosystem/deploy-config)和 [KubeSphere 持续交付](https://kubesphere.io/zh/blogs/jenkins+argo-for-single-cluster-cd/)，通过 Git 评审和 Argo CD 同步发布，沿用项目现有的同步策略。
 

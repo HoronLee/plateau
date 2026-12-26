@@ -62,7 +62,7 @@ export function applicationMode(app?: Application): ApplicationMode {
 export function applicationModeLabel(mode: ApplicationMode): string {
   switch (mode) {
     case "ci-cd":
-      return "构建与部署"
+      return "CI / CD"
     case "ci":
       return "仅构建"
     case "cd":
@@ -309,6 +309,85 @@ export function formatShortSha(sha?: string): string {
   const trimmed = sha?.trim() ?? ""
   if (!trimmed) return "—"
   return trimmed.slice(0, 7)
+}
+
+export function formatShortDigest(digest?: string): string {
+  const trimmed = digest?.trim() ?? ""
+  if (!trimmed) return "—"
+  return trimmed.length > 19 ? trimmed.slice(0, 19) : trimmed
+}
+
+export function formatBytes(bytes?: number | string): string {
+  const value = typeof bytes === "string" ? Number(bytes) : bytes
+  if (!value || !Number.isFinite(value) || value <= 0) return "—"
+  const units = ["B", "KB", "MB", "GB", "TB"]
+  let size = value
+  let unitIndex = 0
+  while (size >= 1024 && unitIndex < units.length - 1) {
+    size /= 1024
+    unitIndex++
+  }
+  const digits = unitIndex === 0 ? 0 : size >= 100 ? 0 : size >= 10 ? 1 : 2
+  return `${size.toFixed(digits)} ${units[unitIndex]}`
+}
+
+export function extractImageRepo(imageUrl?: string): string {
+  let s = imageUrl?.trim() ?? ""
+  if (!s) return ""
+  s = s.replace(/^https?:\/\//i, "").replace(/\/+$/g, "")
+  const at = s.indexOf("@")
+  if (at >= 0) s = s.slice(0, at)
+  const lastSlash = s.lastIndexOf("/")
+  const colon = s.lastIndexOf(":")
+  if (colon > lastSlash) s = s.slice(0, colon)
+  return s.replace(/\/+$/g, "")
+}
+
+export function buildImagePullRef(
+  repo?: string,
+  opts?: { digest?: string; tag?: string }
+): string {
+  const cleanRepo = extractImageRepo(repo)
+  if (!cleanRepo) return ""
+  const digest = opts?.digest?.trim()
+  if (digest) return `${cleanRepo}@${digest}`
+  const tag = opts?.tag?.trim()
+  if (tag) return `${cleanRepo}:${tag}`
+  return cleanRepo
+}
+
+export function buildRegistryTagWebUrl(
+  registryRepoWebUrl?: string,
+  tag?: string
+): string | undefined {
+  const base = toRepoWebUrl(registryRepoWebUrl)
+  const cleanTag = tag?.trim() ?? ""
+  if (!base || !cleanTag) return undefined
+  return `${base}/tag/${encodeURIComponent(cleanTag)}`
+}
+
+export function buildApplicationRegistryWebUrl(
+  registryUrl?: string,
+  artifactRepo?: string
+): string | undefined {
+  const base = toRepoWebUrl(registryUrl)
+  if (!base) return undefined
+  const cleanRepo = extractImageRepo(artifactRepo)
+  if (!cleanRepo) return base
+  try {
+    const parsed = new URL(base)
+    const slash = cleanRepo.indexOf("/")
+    if (slash <= 0) return base
+    const repoHost = cleanRepo.slice(0, slash).toLowerCase()
+    const repoPath = cleanRepo.slice(slash + 1).replace(/^\/+|\/+$/g, "")
+    if (repoHost !== parsed.host.toLowerCase()) {
+      return undefined
+    }
+    if (!repoPath) return base
+    return `${parsed.origin}/image/${encodeURIComponent(repoPath)}`
+  } catch {
+    return undefined
+  }
 }
 
 export function formatDurationMs(ms?: number | string, completed = false): string {
