@@ -61,6 +61,12 @@ data:
           },
           "repositories": {
             "**": {
+              "policies": [
+                {
+                  "users": ["service:devops"],
+                  "actions": ["read"]
+                }
+              ],
               "defaultPolicy": [],
               "anonymousPolicy": []
             }
@@ -133,7 +139,7 @@ spec:
   template:
     metadata:
       annotations:
-        checksum/configFiles: 05cdc9e00409845a55d36fff3af52657952f89aadbe2ec74f87c750a797d723f
+        checksum/configFiles: 3ef689fd0299e3f96464180050d418095938e7a6a896d1ccd4f0ed59c3a0896f
       labels:
         app.kubernetes.io/name: zot
         app.kubernetes.io/instance: zot

@@ -83,3 +83,23 @@ spec:
       requestTimeout: 0s
       maxStreamDuration: 0s
       streamIdleTimeout: 300s
+---
+# 控制面边缘连接路径保留策略：
+# Envoy 默认将请求路径中的 %2F / %2f 执行 307 解码重定向（UnescapeAndRedirect），
+# 会破坏 Zot Web UI（/image/<project>%2F<app>）、Forgejo API 与对象存储等遵循 RFC 3986 的编码路径段匹配；
+# 显式保留编码斜杠原样透传（KeepUnchanged）。
+apiVersion: gateway.envoyproxy.io/v1alpha1
+kind: ClientTrafficPolicy
+metadata:
+  name: plateau-gateway-client-traffic-policy
+  namespace: plateau
+  labels:
+    app.kubernetes.io/part-of: plateau
+spec:
+  targetRefs:
+    - group: gateway.networking.k8s.io
+      kind: Gateway
+      name: plateau-gateway
+      sectionName: https
+  path:
+    escapedSlashesAction: KeepUnchanged

@@ -65,6 +65,12 @@ configFiles:
           },
           "repositories": {
             "**": {
+              "policies": [
+                {
+                  "users": ["service:devops"],
+                  "actions": ["read"]
+                }
+              ],
               "defaultPolicy": [],
               "anonymousPolicy": []
             }

@@ -287,6 +287,7 @@ gateway_objects = [
     'cloud-api-jwt-policy:securitypolicy',
     'plateau-gateway-traffic-policy:backendtrafficpolicy',
     'plateau-streaming-traffic-policy:backendtrafficpolicy',
+    'plateau-gateway-client-traffic-policy:clienttrafficpolicy',
     'plateau-wildcard-tls:certificate',
     'plateau-run-wildcard-tls:certificate',
 ]
