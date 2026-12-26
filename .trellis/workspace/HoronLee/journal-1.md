@@ -1422,3 +1422,30 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 50: D4 制品关联实施、联调验收与规范同步
+<!-- trellis-session: v=2 fp=051a0f5a53a935c6 -->
+
+**Date**: 2026-12-26
+**Task**: D4 制品关联实施、联调验收与规范同步
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+完成 DevOps D4 制品关联：配置 Zot 集群内只读策略与网关编码斜杠透传，重构 OCI 令牌标准分层与 go:embed 起步流水线模板，实现双级构建产物提取与按不可变 Digest 聚合的 ArtifactService，落地 Console 项目级与应用级制品视图、表格列序打磨与 Zot 深链直达，并通过本地集群全链路人工验收与全量工程门禁。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `2117b6ea` | chore(task): 新增 D4 制品关联规划并同步路线图导航 |
+| `9e96eb43` | feat(k8s): 配置 Zot 内部只读策略并保留网关编码斜杠路径 |
+| `aa0466ac` | feat(api): 新增 ArtifactService 只读契约并扩展构建产物字段 |
+| `1e6cf447` | feat(devops): 重构 OCI 令牌分层、嵌入流水线模板并实现制品聚合 |
+| `aa039ed2` | feat(console): 实现双层级制品视图、Zot 深链跳转并同步规范文档 |
+
+### Status
+
+[OK] **Completed**
