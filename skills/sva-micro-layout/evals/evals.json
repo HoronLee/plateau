@@ -1,0 +1,56 @@
+{
+  "skill_name": "sva-micro-layout",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们团队准备基于 Servora 从零搭一个多微服务 SaaS 后端仓库（Go module 名打算用 github.com/acme/nexus），规划先做一个账号服务 iam（带前端登录页）和一个账单服务 billing，另外两个服务都要用到自研的租户上下文身份解析和短信网关封装。我打算建个顶层 pkg/common 放这些公共代码，每个服务的公开 proto 放各自的 app/<svc>/service/api 下。请帮我规划完整的仓库目录结构、端口分配、核心根配置文件（go.mod、buf.yaml、buf 生成模板、pnpm-workspace）职责，并指出我上面想法里不符合最佳实践的地方。",
+      "expected_output": "规划出单根 go.mod 多微服务单仓顶层目录（proto、api/gen/{go,ts}、app、cmd、deploy/docker 复用 Dockerfile、just、manifests），明确纠偏两个误区（禁止 pkg/common 大杂烩，改为按职责建顶层共享包如 security/ 与 infra/ 或优先复用 servora 子模块；禁止 app/<svc>/service/api/，公开 proto 集中在根 proto/nexus/<domain>/v1/），给出 20000–20009（iam）与 20010–20019（billing）的 10 端口分段方案，并列出 go.mod tool 块、Buf v2 多模块与 4 套生成模板、pnpm-workspace 与 @nexus/api 包职责及 GOWORK=off / CGO_ENABLED=0 门禁要点。",
+      "files": [],
+      "expectations": [
+        "采用仓库唯一根 go.mod（不在各服务下拆子 go.mod），在 tool 块统一固定 protoc 插件/wire/ent，并说明门禁须在 GOWORK=off（及生产构建 CGO_ENABLED=0）下运行",
+        "明确纠偏 pkg/common 误区：禁止创建 pkg/ 或 common/ 泛化大杂烩目录，改为优先复用 servora 子模块并按明确职责建立顶层共享包（如 security/、infra/）",
+        "明确纠偏 app/<svc>/service/api 误区：禁止在服务目录放公开 api/，所有公开源 proto 集中在根 proto/nexus/<domain>/v1/，生成物统一输出至 api/gen/{go,ts}",
+        "按 20000–20999 每应用 10 端口（+0 HTTP、+1 gRPC、+2 Web）为核心服务正排分配端口（iam 为 20000/20001/20002，billing 为 20010/20011）",
+        "规划根 buf.yaml 与四套生成模板（go/conf/typescript/openapi）、根 pnpm-workspace.yaml（纳管 @nexus/api 与 app/*/web）以及 deploy/docker/ 复用型 go-service.Dockerfile"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "我们的 Servora 微服务仓库已经跑起来了 identity（20000 段）和 resourcemanager（20030 段）。现在要新增一个核心平台微服务 notification：既对外提供 HTTP REST API（需要 OpenAPI 文档）也提供内部 gRPC，带自己的原生 Web 通知中心页面，还需要配一个服务私有的 SMTP 重试与默认发件人配置 proto，但暂时不接 Ent 数据库。请按规范给出新增这个服务需要创建和修改的所有文件路径、端口分配、关键配置片段（buf.yaml、私有配置 proto、justfile、services.just/webs.just 注册要点）和最后必须跑的验证命令。",
+      "expected_output": "为核心服务 notification 分配下一空闲顺排段 20040–20049（20040 HTTP、20041 gRPC、20042 Web），给出完整目录与修改文件清单：proto/<project>/notification/v1/ 公开契约、app/notification/service/internal/conf/notification.proto（中文注释 + servora.conf.v1.section）并在根 buf.yaml modules 显式追加该路径、app/notification/service/internal/assets/assets.go 嵌入 openapi.yaml、省略 data/schema 与 generate.go（不用 Ent）、服务 justfile 声明 OPENAPI_PROTO_PATHS、app/notification/web/ 纳入根 pnpm-workspace 并消费 @<project>/api、更新 just/services.just 全部聚合 recipe 与 just/webs.just、复用 deploy/docker/go-service.Dockerfile，最后给出 just gen、just --fmt、GOWORK=off CGO_ENABLED=0 go build、go test -race、just gen-check 和 just lint 验证闭环。",
+      "files": [],
+      "expectations": [
+        "为核心服务 notification 分配不冲突的顺排 10 端口段（如 20040–20049：20040 HTTP、20041 gRPC、20042 Web）并提醒在根 AGENTS.md 登记",
+        "私有配置定义于 app/notification/service/internal/conf/notification.proto（使用中文注释与 servora.conf.v1.section），且明确在根 buf.yaml 的 modules 中显式追加 app/notification/service/internal/conf",
+        "在 app/notification/service/justfile 中声明 OPENAPI_PROTO_PATHS，并提供 internal/assets/assets.go 使用 //go:embed openapi.yaml 内嵌文档",
+        "因不使用 Ent 数据库，明确省略 internal/data/schema/、internal/data/ent/ 与 internal/data/generate.go",
+        "更新 just/services.just 全部聚合 recipe 与 just/webs.just，复用 deploy/docker/go-service.Dockerfile，并给出 just gen、GOWORK=off CGO_ENABLED=0 go build、just gen-check、just lint 验证命令"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "在现有 Servora 微服务项目里要同时新增两个应用：一个是纯内部消费消息队列并提供只读 gRPC 查询的 webhook-worker 服务（没有对外 HTTP 文档，也没有服务私有配置 proto，只用标准 bootstrap、数据库和 NATS 配置，目前核心服务最大用到 20060 段）；另一个是面向外部访客的独立营销展示站点 landing（带后端和前端，属于外围站点应用，目前 20990 段已经被 blog 占了）。请给出这两个应用的端口规划、目录文件清单，以及它们在 buf.yaml、internal/assets、justfile 与部署注册上的具体差异。",
+      "expected_output": "正确区分正排与倒排端口段：webhook-worker 分配核心顺排下一段 20070–20079（20070 预留或内部运维、20071 gRPC、20072 预留），landing 分配外围倒排下一段 20980–20989（20980 HTTP、20981 gRPC、20982 Web）；明确 webhook-worker 因无私有配置不建 internal/conf/ 也不改 buf.yaml、因纯内部服务不建 internal/assets/ 且 service/justfile 只需一行 import '../../../just/service.just' 跳过 OpenAPI；而 landing 对外提供 HTTP 文档与前端，需配置 OPENAPI_PROTO_PATHS、internal/assets/assets.go、app/landing/web/ 与 just/webs.just 注册；两者均不新建子 go.mod 或独立 Go Dockerfile。",
+      "files": [],
+      "expectations": [
+        "正确区分正排与倒排端口：核心服务 webhook-worker 顺排取 20070–20079（gRPC 20071），外围站点 landing 从 20990 倒排取 20980–20989（20980 HTTP、20981 gRPC、20982 Web）",
+        "webhook-worker 因无私有配置，明确不创建 internal/conf/ 目录且不修改根 buf.yaml",
+        "webhook-worker 因系纯内部服务，明确不创建 internal/assets/ 且服务 justfile 仅需 import '../../../just/service.just' 跳过 OpenAPI；而 landing 声明 OPENAPI_PROTO_PATHS 并创建 internal/assets/assets.go",
+        "两者后端均注册进 just/services.just 且不建独立子 go.mod 或独立 Go Dockerfile；仅 landing 创建 app/landing/web/ 并注册进 just/webs.just"
+      ]
+    },
+    {
+      "id": 4,
+      "prompt": "我们的 Servora 多微服务单仓已有两个 Go 服务（纯内部 gRPC 服务 audit；带对外 HTTP OpenAPI、Ent 数据库和离线 cmd/keygen 工具的核心服务 identity）和两个前端应用（纳入根 pnpm-workspace.yaml 的原生前端 console；排除在根 workspace 外、自带独立 lockfile 的后台模板 admin）。请帮我设计根 justfile、just/{settings,service,services,webs}.just 以及这四个应用各自的 justfile，重点解决：1) 全仓执行 just gen / just build 时不重复跑 N 次公开 proto 生成，但单跑某一个服务时仍能自动先生成根 API；2) 给出 gen-check 零漂移校验门禁的写法；3) 说明开启 set export 与 set dotenv-override 后在环境变量和嵌套调用上需要注意哪些坑。",
+      "expected_output": "给出三层模块化 Just 结构（just/settings.just、just/service.just、just/services.just、just/webs.just 与根 justfile），用私有 _gen / _build 与公开 gen / build 拆分实现全仓只生成一次公开 proto 而单服务仍可独立运行；展示 audit（1 行 import）、identity（覆写 OPENAPI_PROTO_PATHS + ent 别名 + keygen 命令）、console（ROOT_DIR 下 pnpm --filter 且无 install）和 admin（COMPONENT_DIR 下直接 pnpm 并暴露 install 接入 webs.just 与根 init）四份差异化 justfile；给出 GOWORK=off 下同时检查 git diff 与未跟踪文件的 gen-check 实现，并清晰说明 set export 顶层变量防撞名（如 BUILD_CGO_ENABLED、VERSION_ENV、OPENFGA_API_URL）、嵌套子 just 显式传 --dotenv-path 以及修改后执行 just --fmt --check --unstable。",
+      "files": [],
+      "expectations": [
+        "采用三层模块化 Just 结构（settings.just、service.just、services.just、webs.just 与根 justfile），并通过拆分私有 _gen / _build 与公开 gen: api _gen / build: gen _build 实现全仓只跑一次公开 proto 生成且单服务独立可用",
+        "正确区分两个后端服务 justfile 与 services.just 聚合：audit 仅 1 行 import '../../../just/service.just' 自动跳过 OpenAPI/Ent，identity 覆写 OPENAPI_PROTO_PATHS 并扩展 keygen 命令，且两者均注册到 services.just 的全部 8 条聚合目标",
+        "正确区分两类前端 justfile 与 webs.just：原生前端 console 在 ROOT_DIR 使用 pnpm --filter 且不定义 install；独立 lockfile 前端 admin 在 COMPONENT_DIR 执行 pnpm 并暴露 install 注册进 just/webs.just 供根 just init 调用",
+        "给出 gen-check 门禁实现：强制 GOWORK=off 重新执行 just gen，并同时校验生成路径的 git diff --exit-code 与 git ls-files --others --exclude-standard",
+        "明确说明三大实战避坑点：set export 下顶层变量名避免与运行时/工具环境变量撞名（如用 BUILD_CGO_ENABLED 而非直接导出 CGO_ENABLED 或空串配置项）、自定义 ENV_FILE 嵌套调子 just 必须显式传 --dotenv-path，以及修改后跑 just --fmt --check --unstable 校验格式"
+      ]
+    }
+  ]
+}

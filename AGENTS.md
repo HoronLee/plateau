@@ -38,6 +38,7 @@
 - `manifests/` 平台授权模型与通用脚本（`openfga/`、`scripts/{openfga,ci}/`；K8s 中间件初始化脚本与本地内部 OTel Collector 配置归口于 `deploy/k8s/infra/configs/`，工作负载集群节点 OTel 采集编排归口于 `deploy/k8s/otel/`）
 - `deploy/` 容器化构建与 Kubernetes 部署编排（`docker/` 框架级多阶段 Dockerfile，`k8s/` 原生 Kustomize 分层含 `vendor/`、`operators/`、`infra/`、`otel/`、`apps/`、`controller/`、`devops/`、`gateway/` 与 `overlays/{local,prod}/`）
 - `docs/adr/` 架构决策记录
+- `skills/` 可向 Servora 上游沉淀的通用工程与微服务架构 Agent Skills 单一事实源（`sva-micro-layout`、`sva-svc-layout`，通过相对软链接挂载至 `.agents/skills/`、`.claude/skills/`、`.omp/skills/`）
 - `justfile` 项目级 Just 命令入口
 - `Tiltfile` 本地与远程开发集群全栈编排入口（宿主机增量交叉编译 + 容器内秒级热更新，默认跳过暂停维护的 `blog` 与 `meilisearch`，可通过 `just dev -- --blog` 或未跟踪的 `tilt_config.json` `enable_blog: true` 按需开启）
 - `mise.toml` 固定 CLI 工具版本（buf、gopls、golangci-lint、helm、just、fga、kubectl、kubebuilder、controller-gen、setup-envtest、tilt、prek、node、pnpm）；Go 版本以 `go.mod` 为准

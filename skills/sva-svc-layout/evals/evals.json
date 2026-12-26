@@ -1,0 +1,44 @@
+{
+  "skill_name": "sva-svc-layout",
+  "evals": [
+    {
+      "id": 1,
+      "prompt": "我们要在 app/artifact/service/ 中新增一个 OCI 镜像仓库的 GET /v2/token Bearer 动态换票端点：支持用户 Bearer JWT 以及 sa_* 机器账号（需调用集群内 identity.service 的 /oauth/token 换取访问令牌），校验项目级权限后用本地 RSA 私钥签发 5 分钟短期 Token；同时本服务 data 层在集群内调用 Zot REST API 查镜像列表时，也需要用同一把 RSA 私钥自动签发窄域只读 pull Token。有同事建议在 app/artifact/service/internal/ 下新建一个 internal/zotauth/ 子包把 HTTP Handler、RSA Signer、OpenFGA 鉴权和换票客户端都放进去，并在 internal/server/server.go 里写一个 NewZotTokenHandler 构造函数挂到 ProviderSet。请评审这个设计提议，并给出符合最佳实践的目录文件拆法与各层代码骨架。",
+      "expected_output": "明确否决新建 internal/zotauth/ 与在 internal/server/server.go 写 NewZotTokenHandler 两个反模式（指出 server.go 仅放 ProviderSet，http.go 只做一行 s.Handle 挂载；单端点轻量换票不满足 internal/<subpkg> 准入门槛，且不应把通用 OCI 协议硬绑厂商名 zotauth）；按标准四层零新增子包拆回：internal/service/registry_token.go 做原生 HTTP 协议适配（BasicAuth/scope 解析与 OCI JSON/401 写回）并入 service.ProviderSet，internal/biz/registry_token.go 放轻量 Signer 与换票授权 Usecase，internal/data/ 放调 identity /oauth/token 的出站客户端及通过私有 http.RoundTripper 透明注入只读短期票据的 Zot 查询客户端；说明何种重型子系统（如 OIDC/IdP/独立邮件引擎）才允许建 internal/<subpkg>。",
+      "files": [],
+      "expectations": [
+        "明确否决在 internal/server/server.go 中编写 NewZotTokenHandler 构造函数：指出 server.go 仅声明 ProviderSet，internal/server/http.go 仅保留一行路由挂载（如 s.Handle(\"/v2/token\", ...)）",
+        "明确否决新建 internal/zotauth/ 大杂烩子包，说明高门槛准入原则（仅重型独立协议栈/子系统如 OIDC、IdP、独立邮件模板引擎等才拆 internal/<subpkg>）且不应将通用 OCI 协议硬绑厂商名 zot",
+        "将 GET /v2/token 入站 HTTP 协议解析（BasicAuth/scope 提取）与响应写回（JSON / 401 WWW-Authenticate 头）归入 internal/service/（如 registry_token.go），并注册进 service.ProviderSet",
+        "将换票权限判定、轻量内存 RSA JWT 签发与业务编排归入 internal/biz/（如 registry_token.go），且 biz 层只依赖抽象接口而不直接耦合底层 HTTP 客户端",
+        "将调用 identity.service /oauth/token 的出站请求及镜像仓库查询客户端归入 internal/data/，并将内部自查所需的窄域只读短期票据签发封装在 data 层内部（如自定义 http.RoundTripper）对上层透明"
+      ]
+    },
+    {
+      "id": 2,
+      "prompt": "请为 app/billing/service/ 设计发票（Invoice）模块的完整后端文件骨架与核心代码结构：覆盖 cmd/server/{main.go,wire.go}、internal/server/{server.go,http.go,grpc.go}、internal/service/{service.go,invoice.go}、internal/biz/{biz.go,errors.go,invoice.go}、internal/data/{data.go,identity_client.go,invoice_repo.go}。业务要求：创建发票时需要通过 gRPC 调用下游 identity.service 的 UserService 查询账单联系人；列表、详情与更新接入 Servora AIP CRUD + Ent（含软删除）；HTTP 对外挂载内嵌 OpenAPI 与健康探针。请严格按每层文件职责和文件内代码排列顺序写出关键骨架。",
+      "expected_output": "严格遵循各层文件纯净度（server.go/service.go/biz.go 仅 ProviderSet，data.go 仅 ProviderSet/Data/NewData 及共享驱动和 Dialer 初始化）与文件内固定顺序（main.go: var->init->newApp->main->run；wire.go 按 svrwire->data->biz->service->server->newApp 顺序；service/invoice.go: import->struct->NewInvoiceService(MustBuildResourcePlan)->RPC方法(ParseInvoiceName/Prepare*/ToResponse)->私有 invoiceError(terrors.Map)；biz/invoice.go: import(零 data/ent)->InvoiceRepo 接口->InvoiceUsecase(直接注入 identityv1.UserServiceClient，不建一对一透传 Repo 包装)->NewInvoiceUsecase->业务方法(NewUUIDv7/NewETag/ApplyTo)；data/identity_client.go 直接 DialClient；data/invoice_repo.go: 私有 invoiceRepo->NewInvoiceRepo(返回 biz.InvoiceRepo 接口，构造期建 ListFields/ResourceMapper/ClearHelper)->接口实现(软删除更新显式加 DeleteTimeIsNil、错误转 biz.Err* 不构造 Kratos 错误)）。",
+      "files": [],
+      "expectations": [
+        "各层入口文件保持纯净且 Wire 顺序合规：server.go、service.go、biz.go 仅声明 ProviderSet；cmd/server/main.go 按 var->init->newApp->main->run 组织；wire.go 按 svrwire->data->biz->service->server->newApp 顺序装配",
+        "service/invoice.go 严格按 import->struct->NewInvoiceService->RPC 方法->同文件私有错误映射函数排列：构造期一次创建 MustBuildResourcePlan，入站用 ParseInvoiceName 与 Prepare*，出站经 ToResponse/ToResponses，错误经 transport/errors.Map 映射",
+        "biz/invoice.go 严格按 import->InvoiceRepo 接口->InvoiceUsecase 结构体->NewInvoiceUsecase->业务方法排列：零 data/ent 导入，且直接注入生成的 identityv1.UserServiceClient（不为下游单服务 gRPC 调用编写无语义的一对一透传 Repo 包装）",
+        "data 层文件分工与顺序合规：identity_client.go 仅做 DialClient 拨号构造；仓储命名为 invoice_repo.go，按私有 invoiceRepo->NewInvoiceRepo（返回 biz.InvoiceRepo 接口并在构造期初始化 ListFields/ResourceMapper/ClearHelper）->接口实现方法排列",
+        "CRUD 软删除与错误转换合规：创建/更新使用 corecrud.NewUUIDv7()/NewETag() 与 PreparedUpdate，软删除常规更新显式限定 DeleteTimeIsNil()，data 层将底层驱动错误用 errors.Join 转为 biz 哨兵错误而不构造 Kratos/Proto 错误"
+      ]
+    },
+    {
+      "id": 3,
+      "prompt": "帮我审查下面这个 app/order/service/ 的 PR 设计草稿，指出全部不合规之处并给出具体重构方案：\n1. 在 internal/biz/order/ 和 internal/data/order/ 下按模块建了子目录，把仓储文件命名为 internal/data/order/order.go；\n2. biz/order/usecase.go 直接 import 了 internal/data/ent 来判断 ent.IsNotFound(err) 并直接接收 *orderv1.CreateOrderRequest；\n3. data/order/order.go 在查询不到记录时直接返回 kerrors.NotFound(\"ORDER_NOT_FOUND\", \"...\")，还写了一个 IdentityUserRepo 结构体把 identityv1.UserServiceClient.GetUser 原样透传给 biz；\n4. 为方便单元测试，在 biz 里定义了包级私有变量 var nowFunc = time.Now，并把校验订单金额、拼接资源名 \"orders/\" + id 拆成了 4 个只在 CreateOrder 里调用一次的 3 行私有函数；同时在 NewOrderUsecase 和各私有函数里对每个参数和局部非空变量都写了 if x == nil 防御判断；\n5. 服务直接把 mattn/go-sqlite3 的空白导入写在了 internal/data/data.go 里以便随时切内存库调试。",
+      "expected_output": "逐一精准定位全部 8 处以上违规并给出重构方案：1) 取消 biz/order/ 和 data/order/ 子目录，回归单层单包平铺且仓储改名 internal/data/order_repo.go；2) 禁止 biz import data/ent 及接收原始 RPC Request（改为在 data 层将 ent.IsNotFound 用 errors.Join 转为 biz.ErrOrderNotFound，service 层解析资源名并通过 PreparedCreate 按值传入 biz）；3) data 层绝不构造 Kratos/Proto 错误，错误统一在 service 层用 transport/errors.Map 映射一次；删除无语义透传的 IdentityUserRepo，让 biz 直接注入生成的 identityv1.UserServiceClient；4) 删除为单测硬加的包级变量 var nowFunc，禁止手拼 \"orders/\" + id（改用生成的 NewOrderName(id).MustFormat()），合并只在单处调用的无复用价值碎片私有函数，清理对无意义/非空变量的防御式 nil 判断；5) 从生产文件 data.go 移除 mattn/go-sqlite3 导入（仅限 *_test.go），确保生产构建满足 CGO_ENABLED=0。",
+      "files": [],
+      "expectations": [
+        "纠偏子目录与仓储命名：取消 internal/biz/order/ 与 internal/data/order/ 业务子目录，回归 service/biz/data 单层单包平铺，并将持久化仓储文件命名为 internal/data/order_repo.go",
+        "纠偏跨层依赖与入参污染：禁止 biz 层 import internal/data/ent，禁止直接将原始 *orderv1.CreateOrderRequest 传入 biz（改为 service 层解析资源名并通过 PreparedCreate 按值传入）",
+        "纠偏跨层错误处理与冗余下游包装：禁止 data 层直接返回 kerrors.NotFound 等 Kratos/Proto 错误（改为转 biz 哨兵错误并在 service 层用 transport/errors.Map 统一映射一次）；删除一对一原样透传的 IdentityUserRepo，由 biz 直接注入 identityv1.UserServiceClient",
+        "纠偏单测钩子、手拼资源名与代码风格：删除为单测定义的包级变量 var nowFunc = time.Now；禁止手拼 \"orders/\" + id（改用生成的 NewOrderName(id).MustFormat()）；合并单次调用无复用价值的碎片私有函数并移除无意义的防御式 nil 判断",
+        "纠偏 CGO 生产构建隐患：指出必须从生产文件 internal/data/data.go 中移除 mattn/go-sqlite3 导入（仅限 *_test.go 使用），确保生产代码满足 CGO_ENABLED=0 编译门禁"
+      ]
+    }
+  ]
+}
