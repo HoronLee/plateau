@@ -274,3 +274,103 @@ func TestClassifyPipelineRunState(t *testing.T) {
 		})
 	}
 }
+
+func TestPipelineRunArtifactDualLevelExtraction(t *testing.T) {
+	const (
+		projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
+		digestL1  = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
+		digestL2  = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
+	)
+	ns, err := k8s.WorkloadNamespaceName(projectID)
+	require.NoError(t, err)
+
+	// 1. Live run with top-level PipelineRun.Status.Results (Level 1).
+	prL1 := &tektonv1.PipelineRun{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-l1", Namespace: ns, UID: "uid-l1"},
+		Status: tektonv1.PipelineRunStatus{
+			PipelineRunStatusFields: tektonv1.PipelineRunStatusFields{
+				Results: []tektonv1.PipelineRunResult{
+					{Name: "IMAGE_URL", Value: tektonv1.ParamValue{Type: tektonv1.ParamTypeString, StringVal: "registry.plateau.localhost/" + projectID + "/app:v1"}},
+					{Name: "IMAGE_DIGEST", Value: tektonv1.ParamValue{Type: tektonv1.ParamTypeString, StringVal: digestL1}},
+				},
+			},
+		},
+	}
+	prL1.Status.SetCondition(&apis.Condition{Type: apis.ConditionSucceeded, Status: corev1.ConditionTrue, Reason: "Succeeded"})
+
+	// 2. Live run without top-level results -> Level 2 TaskRun fallback.
+	prL2 := &tektonv1.PipelineRun{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-l2", Namespace: ns, UID: "uid-l2"},
+	}
+	prL2.Status.SetCondition(&apis.Condition{Type: apis.ConditionSucceeded, Status: corev1.ConditionTrue, Reason: "Succeeded"})
+	trL2 := &tektonv1.TaskRun{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:            "app-l2-build",
+			Namespace:       ns,
+			UID:             "tr-l2",
+			Labels:          map[string]string{"tekton.dev/pipelineRun": "app-l2", "tekton.dev/pipelineTask": "build-and-push"},
+			OwnerReferences: []metav1.OwnerReference{{UID: "uid-l2"}},
+		},
+		Status: tektonv1.TaskRunStatus{
+			TaskRunStatusFields: tektonv1.TaskRunStatusFields{
+				Results: []tektonv1.TaskRunResult{
+					{Name: "CACHE_REF", Value: tektonv1.ParamValue{Type: tektonv1.ParamTypeString, StringVal: "registry.plateau.localhost/" + projectID + "/buildcache/app:main"}},
+					{Name: "IMAGE_URL", Value: tektonv1.ParamValue{Type: tektonv1.ParamTypeString, StringVal: "registry.plateau.localhost/" + projectID + "/app:v2"}},
+					{Name: "IMAGE_DIGEST", Value: tektonv1.ParamValue{Type: tektonv1.ParamTypeString, StringVal: digestL2 + "\n"}},
+				},
+			},
+		},
+	}
+	trL2.Status.SetCondition(&apis.Condition{Type: apis.ConditionSucceeded, Status: corev1.ConditionTrue, Reason: "Succeeded"})
+
+	// 3. Failed run must never populate image_url or image_digest.
+	prFailed := &tektonv1.PipelineRun{
+		ObjectMeta: metav1.ObjectMeta{Name: "app-failed", Namespace: ns, UID: "uid-failed"},
+		Status: tektonv1.PipelineRunStatus{
+			PipelineRunStatusFields: tektonv1.PipelineRunStatusFields{
+				Results: []tektonv1.PipelineRunResult{
+					{Name: "IMAGE_URL", Value: tektonv1.ParamValue{Type: tektonv1.ParamTypeString, StringVal: "registry.plateau.localhost/" + projectID + "/app:bad"}},
+					{Name: "IMAGE_DIGEST", Value: tektonv1.ParamValue{Type: tektonv1.ParamTypeString, StringVal: digestL1}},
+				},
+			},
+		},
+	}
+	prFailed.Status.SetCondition(&apis.Condition{Type: apis.ConditionSucceeded, Status: corev1.ConditionFalse, Reason: "Failed"})
+
+	pool, cleanup, err := k8s.NewPool(
+		t.Context(),
+		&k8spb.Cluster{Namespace: proto.String("plateau"), LocalFallback: proto.Bool(true)},
+		nil,
+		k8s.WithManagementClient(k8sfake.NewClientset()),
+	)
+	require.NoError(t, err)
+	t.Cleanup(cleanup)
+
+	scheme, err := NewScheme()
+	require.NoError(t, err)
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithObjects(prL1, prL2, trL2, prFailed).Build()
+	d, err := NewData(pool, cl, &conf.Devops{TektonResultsUrl: proto.String("")}, nil)
+	require.NoError(t, err)
+	rcRepo, _ := NewRepoConnRepo(d)
+	appRepo, _ := NewApplicationRepo(d)
+	pipeRepo, _ := NewPipelineRepo(d, rcRepo, appRepo)
+	resultsClient, _ := NewTektonResultsClient(d)
+	runRepo, _ := NewPipelineRunRepo(d, resultsClient, pipeRepo)
+
+	out, err := runRepo.ListPipelineRuns(t.Context(), projectID)
+	require.NoError(t, err)
+	byUID := map[string]*devopsv1.PipelineRun{}
+	for _, item := range out.Items {
+		byUID[item.GetUid()] = item
+	}
+	require.Equal(t, digestL1, byUID["uid-l1"].GetImageDigest())
+	require.Equal(t, "registry.plateau.localhost/"+projectID+"/app:v1", byUID["uid-l1"].GetImageUrl())
+	require.Equal(t, digestL2, byUID["uid-l2"].GetImageDigest())
+	require.Equal(t, "registry.plateau.localhost/"+projectID+"/app:v2", byUID["uid-l2"].GetImageUrl())
+	require.Empty(t, byUID["uid-failed"].GetImageDigest())
+	require.Empty(t, byUID["uid-failed"].GetImageUrl())
+
+	gotL2, err := runRepo.GetPipelineRun(t.Context(), devopsv1.NewPipelineRunName(projectID, "uid-l2"))
+	require.NoError(t, err)
+	require.Equal(t, digestL2, gotL2.GetImageDigest())
+}

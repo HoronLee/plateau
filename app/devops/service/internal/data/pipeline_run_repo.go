@@ -20,6 +20,8 @@ import (
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
+const maxArchivedArtifactFallbackRuns = 20
+
 type pipelineRunRepo struct {
 	data    *Data
 	results *TektonResultsClient
@@ -59,10 +61,12 @@ func (r *pipelineRunRepo) ListPipelineRuns(ctx context.Context, projectID string
 	archivedList, degraded := r.results.ListPipelineRuns(ctx, ns)
 
 	byUID := make(map[string]*devopsv1.PipelineRun, len(liveList)+len(archivedList))
+	prByUID := make(map[string]*tektonv1.PipelineRun, len(liveList)+len(archivedList))
 	for i := range archivedList {
 		dto := normalizePipelineRun(projectID, &archivedList[i], devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED, conns, apps)
 		if dto.GetUid() != "" {
 			byUID[dto.GetUid()] = dto
+			prByUID[dto.GetUid()] = &archivedList[i]
 		}
 	}
 	// Live Kubernetes objects take precedence over archived Tekton Results snapshots for the same UID.
@@ -70,8 +74,11 @@ func (r *pipelineRunRepo) ListPipelineRuns(ctx context.Context, projectID string
 		dto := normalizePipelineRun(projectID, &liveList[i], devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_LIVE, conns, apps)
 		if dto.GetUid() != "" {
 			byUID[dto.GetUid()] = dto
+			prByUID[dto.GetUid()] = &liveList[i]
 		}
 	}
+
+	r.enrichListArtifactsFromTaskRuns(ctx, ns, byUID, prByUID)
 
 	items := make([]*devopsv1.PipelineRun, 0, len(byUID))
 	for _, dto := range byUID {
@@ -251,7 +258,164 @@ func normalizePipelineRun(
 	if !completeTime.IsZero() {
 		dto.CompleteTime = timestamppb.New(completeTime)
 	}
+	if state == devopsv1.PipelineRunState_PIPELINE_RUN_STATE_SUCCEEDED {
+		dto.ImageUrl, dto.ImageDigest = extractPipelineRunArtifact(pr)
+	}
 	return dto
+}
+
+func (r *pipelineRunRepo) enrichListArtifactsFromTaskRuns(
+	ctx context.Context,
+	ns string,
+	byUID map[string]*devopsv1.PipelineRun,
+	prByUID map[string]*tektonv1.PipelineRun,
+) {
+	var needLive []string
+	var needArchived []string
+	for uid, dto := range byUID {
+		if dto.GetState() != devopsv1.PipelineRunState_PIPELINE_RUN_STATE_SUCCEEDED || dto.GetImageDigest() != "" {
+			continue
+		}
+		switch dto.GetStorageSource() {
+		case devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_LIVE:
+			needLive = append(needLive, uid)
+		case devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED:
+			needArchived = append(needArchived, uid)
+		}
+	}
+
+	if len(needLive) > 0 {
+		var trList tektonv1.TaskRunList
+		if err := r.data.client.List(ctx, &trList, ctrlclient.InNamespace(ns)); err == nil {
+			for _, uid := range needLive {
+				pr := prByUID[uid]
+				matched := filterMatchingTaskRuns(pr, trList.Items)
+				imgURL, imgDigest := extractTaskRunsArtifact(matched)
+				if imgDigest != "" {
+					byUID[uid].ImageUrl = imgURL
+					byUID[uid].ImageDigest = imgDigest
+				}
+			}
+		} else if !apierrors.IsNotFound(err) && !meta.IsNoMatchError(err) {
+			r.data.log.Warn("list live taskruns for artifact fallback failed", "namespace", ns, "error", err)
+		}
+	}
+
+	if len(needArchived) > 0 {
+		slices.SortFunc(needArchived, func(a, b string) int {
+			da, db := byUID[a], byUID[b]
+			var ta, tb time.Time
+			if da.GetCompleteTime() != nil {
+				ta = da.GetCompleteTime().AsTime()
+			} else if da.GetCreateTime() != nil {
+				ta = da.GetCreateTime().AsTime()
+			}
+			if db.GetCompleteTime() != nil {
+				tb = db.GetCompleteTime().AsTime()
+			} else if db.GetCreateTime() != nil {
+				tb = db.GetCreateTime().AsTime()
+			}
+			if !ta.Equal(tb) {
+				if ta.After(tb) {
+					return -1
+				}
+				return 1
+			}
+			return strings.Compare(b, a)
+		})
+		if len(needArchived) > maxArchivedArtifactFallbackRuns {
+			needArchived = needArchived[:maxArchivedArtifactFallbackRuns]
+		}
+		for _, uid := range needArchived {
+			pr := prByUID[uid]
+			records, err := r.results.ListResultRecords(ctx, ns, resolveResultUID(pr))
+			if err != nil || records == nil {
+				continue
+			}
+			var imgURL, imgDigest string
+			if records.PipelineRun != nil {
+				imgURL, imgDigest = extractPipelineRunArtifact(records.PipelineRun)
+			}
+			if imgDigest == "" {
+				matched := filterMatchingTaskRuns(pr, records.TaskRuns)
+				imgURL, imgDigest = extractTaskRunsArtifact(matched)
+			}
+			if imgDigest != "" {
+				byUID[uid].ImageUrl = imgURL
+				byUID[uid].ImageDigest = imgDigest
+			}
+		}
+	}
+}
+
+func extractPipelineRunArtifact(pr *tektonv1.PipelineRun) (string, string) {
+	if pr == nil || len(pr.Status.Results) == 0 {
+		return "", ""
+	}
+	var rawURL, rawDigest string
+	for _, res := range pr.Status.Results {
+		switch strings.ToUpper(strings.TrimSpace(res.Name)) {
+		case "IMAGE_URL":
+			rawURL = strings.TrimSpace(res.Value.StringVal)
+		case "IMAGE_DIGEST":
+			rawDigest = strings.TrimSpace(res.Value.StringVal)
+		}
+	}
+	return normalizeExtractedArtifact(rawURL, rawDigest)
+}
+
+func extractTaskRunsArtifact(taskRuns []tektonv1.TaskRun) (string, string) {
+	var bestURL, bestDigest string
+	var bestTime time.Time
+	var bestName string
+
+	for i := range taskRuns {
+		tr := &taskRuns[i]
+		cond := tr.Status.GetCondition(apis.ConditionSucceeded)
+		if cond == nil || !cond.IsTrue() {
+			continue
+		}
+		var rawURL, rawDigest string
+		for _, res := range tr.Status.Results {
+			switch strings.ToUpper(strings.TrimSpace(res.Name)) {
+			case "IMAGE_URL":
+				rawURL = strings.TrimSpace(res.Value.StringVal)
+			case "IMAGE_DIGEST":
+				rawDigest = strings.TrimSpace(res.Value.StringVal)
+			}
+		}
+		imgURL, imgDigest := normalizeExtractedArtifact(rawURL, rawDigest)
+		if imgDigest == "" {
+			continue
+		}
+		var finish time.Time
+		if tr.Status.CompletionTime != nil {
+			finish = tr.Status.CompletionTime.Time
+		} else {
+			finish = tr.CreationTimestamp.Time
+		}
+		if bestDigest == "" || finish.After(bestTime) || (finish.Equal(bestTime) && tr.Name > bestName) {
+			bestURL, bestDigest = imgURL, imgDigest
+			bestTime, bestName = finish, tr.Name
+		}
+	}
+	return bestURL, bestDigest
+}
+
+func normalizeExtractedArtifact(rawURL, rawDigest string) (string, string) {
+	rawURL = strings.TrimSpace(rawURL)
+	if biz.IsBuildCacheRepoPath(rawURL) {
+		return "", ""
+	}
+	digest, ok := biz.ValidateOCIDigest(rawDigest)
+	if !ok && rawURL != "" {
+		_, _, urlDigest := biz.ParseImageReference(rawURL)
+		digest, ok = biz.ValidateOCIDigest(urlDigest)
+	}
+	if !ok {
+		return "", ""
+	}
+	return rawURL, digest
 }
 
 func classifyPipelineRunState(cond *apis.Condition, hasStartTime bool) (devopsv1.PipelineRunState, string, string) {

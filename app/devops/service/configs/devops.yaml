@@ -2,6 +2,7 @@ devops:
   forgejo_public_url: "${FORGEJO_PUBLIC_ORIGIN:https://git.plateau.localhost}"
   forgejo_internal_url: "${FORGEJO_INTERNAL_ORIGIN:http://forgejo-http.plateau.svc.cluster.local:3000}"
   registry_public_url: "${REGISTRY_PUBLIC_ORIGIN:https://registry.plateau.localhost}"
+  registry_url: "${REGISTRY_URL:http://zot.plateau.svc.cluster.local:5000}"
   pac_webhook_url: "${PAC_WEBHOOK_URL:http://pipelines-as-code-controller.pipelines-as-code.svc.cluster.local:8080}"
   pac_public_webhook_url: "${PAC_PUBLIC_WEBHOOK_URL:}"
   argocd_public_url: "${ARGOCD_PUBLIC_ORIGIN:https://argocd.plateau.localhost}"

@@ -3,10 +3,13 @@ package biz
 
 import "github.com/google/wire"
 
-// ProviderSet wires DevOps domain usecases.
+// ProviderSet wires DevOps domain usecases and token signing helpers.
 var ProviderSet = wire.NewSet(
+	NewOCITokenSigner,
+	NewOCITokenUsecase,
 	NewRepoConnUsecase,
 	NewApplicationUsecase,
 	NewPipelineUsecase,
 	NewPipelineRunUsecase,
+	NewArtifactUsecase,
 )

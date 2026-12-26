@@ -164,6 +164,53 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/Application'
+    /v1/devops/projects/{project}/applications/{application}/artifacts:
+        get:
+            tags:
+                - ArtifactService
+            description: ListArtifacts lists digest-grouped OCI artifacts and their linked successful CI runs for one application.
+            operationId: ArtifactService_ListArtifacts
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+                - name: query
+                  in: query
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListArtifactsResponse'
     /v1/devops/projects/{project}/applications/{application}/starterPipeline:
         get:
             tags:
@@ -199,6 +246,39 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/StarterPipeline'
+    /v1/devops/projects/{project}/artifactRepos:
+        get:
+            tags:
+                - ArtifactService
+            description: ListArtifactRepos lists project-level OCI repositories and each repository's latest artifact summary.
+            operationId: ArtifactService_ListArtifactRepos
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: query
+                  in: query
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListArtifactReposResponse'
     /v1/devops/projects/{project}/locations:
         get:
             tags:
@@ -760,6 +840,87 @@ components:
                 etag:
                     type: string
             description: Application represents a project-scoped DevOps application spanning source, artifact, and delivery associations.
+        Artifact:
+            type: object
+            properties:
+                name:
+                    type: string
+                digest:
+                    readOnly: true
+                    type: string
+                repo:
+                    readOnly: true
+                    type: string
+                tags:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                platform:
+                    readOnly: true
+                    type: string
+                sizeBytes:
+                    readOnly: true
+                    type: string
+                inRegistry:
+                    readOnly: true
+                    type: boolean
+                pushTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                runs:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ArtifactBuildRun'
+            description: Artifact represents one immutable OCI image digest and all tags and CI runs associated with it.
+        ArtifactBuildRun:
+            type: object
+            properties:
+                pipelineRunUid:
+                    readOnly: true
+                    type: string
+                k8sName:
+                    readOnly: true
+                    type: string
+                pipelineName:
+                    readOnly: true
+                    type: string
+                targetBranch:
+                    readOnly: true
+                    type: string
+                commitSha:
+                    readOnly: true
+                    type: string
+                commitTitle:
+                    readOnly: true
+                    type: string
+                commitUrl:
+                    readOnly: true
+                    type: string
+                actor:
+                    readOnly: true
+                    type: string
+                buildTag:
+                    readOnly: true
+                    type: string
+                completeTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                durationMs:
+                    readOnly: true
+                    type: string
+                storageSource:
+                    readOnly: true
+                    enum:
+                        - PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED
+                        - PIPELINE_RUN_STORAGE_SOURCE_LIVE
+                        - PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED
+                    type: string
+                    format: enum
+            description: ArtifactBuildRun summarizes one successful CI PipelineRun that produced an immutable artifact digest.
         ArtifactConfig:
             required:
                 - repo
@@ -768,6 +929,36 @@ components:
                 repo:
                     type: string
             description: ArtifactConfig binds an application to its OCI image repository path.
+        ArtifactRepoSummary:
+            type: object
+            properties:
+                repo:
+                    readOnly: true
+                    type: string
+                repoPath:
+                    readOnly: true
+                    type: string
+                applicationId:
+                    readOnly: true
+                    type: string
+                applicationDisplayName:
+                    readOnly: true
+                    type: string
+                registryExternal:
+                    readOnly: true
+                    type: boolean
+                registryWebUrl:
+                    readOnly: true
+                    type: string
+                artifactCount:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                latestArtifact:
+                    readOnly: true
+                    allOf:
+                        - $ref: '#/components/schemas/Artifact'
+            description: ArtifactRepoSummary summarizes one OCI image repository under a project along with its newest artifact.
         Condition:
             type: object
             properties:
@@ -894,6 +1085,38 @@ components:
                 nextPageToken:
                     type: string
             description: ListApplicationsResponse returns a page of DevOps applications.
+        ListArtifactReposResponse:
+            type: object
+            properties:
+                repos:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/ArtifactRepoSummary'
+                nextPageToken:
+                    type: string
+                registryDegraded:
+                    type: boolean
+                registryUrl:
+                    type: string
+            description: ListArtifactReposResponse returns paginated OCI repositories for a project.
+        ListArtifactsResponse:
+            type: object
+            properties:
+                artifacts:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Artifact'
+                nextPageToken:
+                    type: string
+                repo:
+                    type: string
+                registryWebUrl:
+                    type: string
+                registryExternal:
+                    type: boolean
+                registryDegraded:
+                    type: boolean
+            description: ListArtifactsResponse returns paginated digest-grouped artifacts for one application.
         ListLocationsResponse:
             type: object
             properties:
@@ -1114,6 +1337,12 @@ components:
                     type: array
                     items:
                         $ref: '#/components/schemas/PipelineTaskRun'
+                imageUrl:
+                    readOnly: true
+                    type: string
+                imageDigest:
+                    readOnly: true
+                    type: string
             description: PipelineRun summarizes one Tekton PipelineRun execution keyed by its immutable UID.
         PipelineStep:
             type: object
@@ -1417,6 +1646,8 @@ components:
 tags:
     - name: ApplicationService
       description: ApplicationService manages project-scoped DevOps applications spanning CI source, artifacts, and GitOps delivery.
+    - name: ArtifactService
+      description: ArtifactService exposes read-only OCI image repositories and immutable digest-level artifacts linked to CI builds.
     - name: LocationService
       description: LocationService exposes Kubernetes deployment target clusters enabled for DevOps under a tenant project.
     - name: PipelineRunService

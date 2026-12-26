@@ -1,0 +1,107 @@
+[[/*
+Upstream syntax references (Tekton Pipelines v1.6.10, Pipelines-as-Code v0.55.0):
+- Tekton cluster resolver & shared task contracts:
+  https://tekton.dev/docs/pipelines/cluster-resolver/
+  https://raw.githubusercontent.com/tektoncd-catalog/git-clone/v1.7.1/task/git-clone/git-clone.yaml
+  deploy/k8s/devops/tekton-tasks/buildkit-oci.yaml
+- PaC PipelineRun authoring & dynamic variables ({{ git_auth_secret }}):
+  https://pipelinesascode.com/docs/guides/creating-pipelines/
+  https://github.com/tektoncd/pipelines-as-code/tree/v0.55.0/docs/content/docs/guides
+*/ -]]
+[[ define "task-git-clone" ]]
+      - name: fetch-repository
+        taskRef:
+          resolver: cluster
+          params:
+            - name: kind
+              value: task
+            - name: name
+              value: git-clone
+            - name: namespace
+              value: plateau
+        workspaces:
+          - name: output
+            workspace: source
+          - name: basic-auth
+            workspace: basic-auth
+          - name: ssl-ca-directory
+            workspace: local-root-ca
+        params:
+          - name: url
+            value: $(params.repo_url)
+          - name: revision
+            value: $(params.revision)[[- end ]]
+[[ define "task-verify-source" ]]
+      - name: verify-source
+        runAfter:
+          - fetch-repository
+        workspaces:
+          - name: source
+            workspace: source
+        taskSpec:
+          workspaces:
+            - name: source
+          steps:
+            - name: check
+              image: alpine:3.21
+              workingDir: $(workspaces.source.path)/[[ .ContextParam ]]
+              script: |
+                #!/bin/sh
+                set -eu
+                echo "Verified pull request source in $(pwd)"
+                ls -la[[- end ]]
+[[ define "task-buildkit-oci" ]]
+      - name: build-and-push
+        runAfter:
+          - fetch-repository
+        taskRef:
+          resolver: cluster
+          params:
+            - name: kind
+              value: task
+            - name: name
+              value: buildkit-oci
+            - name: namespace
+              value: plateau
+        workspaces:
+          - name: source
+            workspace: source
+          - name: dockerconfig
+            workspace: registry-creds
+          - name: ssl-ca-directory
+            workspace: local-root-ca
+        params:
+          - name: REGISTRY
+            value: "[[ .RegistryHost ]]"
+          - name: PROJECT
+            value: "[[ .ProjectID ]]"
+          - name: APPLICATION
+            value: "[[ .AppID ]]"
+          - name: IMAGE_TAG
+            value: "$(params.revision)"
+          - name: CONTEXT
+            value: "[[ .ContextParam ]]"
+          - name: DOCKERFILE
+            value: "Dockerfile"[[- end ]]
+[[ define "workspace-source" ]]
+    - name: source
+      volumeClaimTemplate:
+        spec:
+          accessModes:
+            - ReadWriteOnce
+          resources:
+            requests:
+              storage: 1Gi[[- end ]]
+[[ define "workspace-basic-auth" ]]
+    - name: basic-auth
+      secret:
+        secretName: "{{ git_auth_secret }}"[[- end ]]
+[[ define "workspace-registry-creds" ]]
+    - name: registry-creds
+      secret:
+        secretName: plateau-registry[[- end ]]
+[[ define "workspace-local-root-ca" ]]
+    - name: local-root-ca
+      configMap:
+        name: plateau-local-root-ca
+        optional: true[[- end ]]

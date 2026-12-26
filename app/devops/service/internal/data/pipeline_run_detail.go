@@ -56,6 +56,16 @@ func (r *pipelineRunRepo) attachPipelineRunDetail(
 	}
 
 	dto.TopologyAvailable, dto.Tasks = assemblePipelineRunTasks(ns, pr, dto.GetState(), taskRuns, podsByName)
+	if dto.GetState() == devopsv1.PipelineRunState_PIPELINE_RUN_STATE_SUCCEEDED && dto.GetImageDigest() == "" {
+		imgURL, imgDigest := extractPipelineRunArtifact(pr)
+		if imgDigest == "" {
+			imgURL, imgDigest = extractTaskRunsArtifact(taskRuns)
+		}
+		if imgDigest != "" {
+			dto.ImageUrl = imgURL
+			dto.ImageDigest = imgDigest
+		}
+	}
 	return nil
 }
 

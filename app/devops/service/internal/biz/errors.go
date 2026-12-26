@@ -21,6 +21,10 @@ var (
 	ErrGitUpstreamUnavailable = errors.New("git provider upstream unavailable")
 	ErrWebhookUnsupported     = errors.New("automatic webhook setup is not supported for this repository")
 	ErrResultsUnavailable     = errors.New("tekton results archive is temporarily unavailable")
+	ErrInvalidCredentials     = errors.New("invalid credentials")
+	ErrIdentityUnavailable    = errors.New("identity token exchange unavailable")
+	ErrAuthzUnavailable       = errors.New("authorization service temporarily unavailable")
+	ErrRegistryUnavailable    = errors.New("oci registry temporarily unavailable")
 )
 
 // InvalidSpecf wraps a descriptive domain validation message around ErrInvalidSpec.

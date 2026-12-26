@@ -34,6 +34,7 @@ func TestConfigScan(t *testing.T) {
 		"FORGEJO_PUBLIC_ORIGIN",
 		"FORGEJO_INTERNAL_ORIGIN",
 		"REGISTRY_PUBLIC_ORIGIN",
+		"REGISTRY_URL",
 		"PAC_WEBHOOK_URL",
 		"PAC_PUBLIC_WEBHOOK_URL",
 		"ARGOCD_PUBLIC_ORIGIN",
@@ -92,6 +93,7 @@ func TestConfigScan(t *testing.T) {
 		require.Equal(t, "https://git.plateau.localhost", devopsCfg.GetForgejoPublicUrl())
 		require.Equal(t, "http://forgejo-http.plateau.svc.cluster.local:3000", devopsCfg.GetForgejoInternalUrl())
 		require.Equal(t, "https://registry.plateau.localhost", devopsCfg.GetRegistryPublicUrl())
+		require.Equal(t, "http://zot.plateau.svc.cluster.local:5000", devopsCfg.GetRegistryUrl())
 		require.Equal(t, "http://pipelines-as-code-controller.pipelines-as-code.svc.cluster.local:8080", devopsCfg.GetPacWebhookUrl())
 		require.Empty(t, devopsCfg.GetPacPublicWebhookUrl())
 		require.Equal(t, "https://argocd.plateau.localhost", devopsCfg.GetArgocdPublicUrl())

@@ -1,4 +1,4 @@
-package zotauth_test
+package biz_test
 
 import (
 	"context"
@@ -6,18 +6,15 @@ import (
 	"crypto/rsa"
 	"crypto/x509"
 	"crypto/x509/pkix"
-	"encoding/json"
 	"encoding/pem"
 	"math/big"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
 	"time"
 
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
-	"github.com/HoronLee/plateau/app/devops/service/internal/zotauth"
+	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	security "github.com/HoronLee/plateau/security"
 	plateaujwt "github.com/HoronLee/plateau/security/authn/jwt"
 	jwtkeypb "github.com/Servora-Kit/servora/api/go/servora/security/jwt/v1"
@@ -37,7 +34,23 @@ func (f *fakeAuthz) Check(_ context.Context, actor security.Actor, action, resou
 	return f.allow[key], nil
 }
 
-func generateTestRSAKeyAndCert(t *testing.T) (*rsa.PrivateKey, *x509.Certificate, string, string) {
+type fakeIdentityExchanger struct {
+	tokens map[string]string
+	err    error
+}
+
+func (f *fakeIdentityExchanger) ExchangeServiceAccountToken(_ context.Context, clientID, clientSecret string) (string, error) {
+	if f.err != nil {
+		return "", f.err
+	}
+	tok, ok := f.tokens[clientID+":"+clientSecret]
+	if !ok {
+		return "", biz.ErrInvalidCredentials
+	}
+	return tok, nil
+}
+
+func generateTestRSAKeyAndCert(t *testing.T) (*x509.Certificate, string, string) {
 	t.Helper()
 	priv, err := rsa.GenerateKey(rand.Reader, 2048)
 	require.NoError(t, err)
@@ -63,7 +76,7 @@ func generateTestRSAKeyAndCert(t *testing.T) (*rsa.PrivateKey, *x509.Certificate
 	require.NoError(t, err)
 	require.NoError(t, os.WriteFile(keyPath, pem.EncodeToMemory(&pem.Block{Type: "PRIVATE KEY", Bytes: keyDER}), 0o600))
 	require.NoError(t, os.WriteFile(certPath, pem.EncodeToMemory(&pem.Block{Type: "CERTIFICATE", Bytes: der}), 0o644))
-	return priv, cert, keyPath, certPath
+	return cert, keyPath, certPath
 }
 
 func newTestIdentityJWTAuthn(t *testing.T) (*plateaujwt.Authenticator, func(actorType security.ActorType, subject string) string) {
@@ -120,9 +133,9 @@ func newTestIdentityJWTAuthn(t *testing.T) (*plateaujwt.Authenticator, func(acto
 	return authn, mint
 }
 
-func parseSignedZotToken(t *testing.T, tokenStr string, cert *x509.Certificate) *zotauth.Claims {
+func parseSignedOCIToken(t *testing.T, tokenStr string, cert *x509.Certificate) *biz.OCITokenClaims {
 	t.Helper()
-	claims := &zotauth.Claims{}
+	claims := &biz.OCITokenClaims{}
 	parsed, err := jwt.ParseWithClaims(tokenStr, claims, func(_ *jwt.Token) (any, error) {
 		return cert.PublicKey, nil
 	}, jwt.WithValidMethods([]string{"RS256"}), jwt.WithAudience("zot"), jwt.WithIssuer("https://registry.plateau.localhost"))
@@ -131,31 +144,43 @@ func parseSignedZotToken(t *testing.T, tokenStr string, cert *x509.Certificate) 
 	return claims
 }
 
-func TestZotTokenHandler_ServiceAccountAndHumanScopes(t *testing.T) {
-	_, cert, keyPath, certPath := generateTestRSAKeyAndCert(t)
-	signer, err := zotauth.LoadSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
+func TestOCITokenSigner_IssueInternalReadToken(t *testing.T) {
+	cert, keyPath, certPath := generateTestRSAKeyAndCert(t)
+	signer, err := biz.LoadOCITokenSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
+	require.NoError(t, err)
+
+	tok, err := signer.IssueInternalReadToken([]biz.OCIAccessEntry{
+		{Type: "repository", Name: "", Actions: []string{"pull"}},
+		{Type: "repository", Name: "proj-1/app", Actions: []string{"pull", "push", "delete"}},
+		{Type: "registry", Name: "catalog", Actions: []string{"*"}},
+		{Type: "repository", Name: "proj-1/write-only", Actions: []string{"push"}},
+	})
+	require.NoError(t, err)
+
+	claims := parseSignedOCIToken(t, tok, cert)
+	require.Equal(t, "service:devops", claims.Subject)
+	require.Equal(t, 60*time.Second, claims.ExpiresAt.Sub(claims.IssuedAt.Time))
+	require.Equal(t, []biz.OCIAccessEntry{
+		{Type: "repository", Name: "", Actions: []string{"pull"}},
+		{Type: "repository", Name: "proj-1/app", Actions: []string{"pull"}},
+		{Type: "registry", Name: "catalog", Actions: []string{"*"}},
+	}, claims.Access)
+}
+
+func TestOCITokenUsecase_ExchangeBearerToken(t *testing.T) {
+	cert, keyPath, certPath := generateTestRSAKeyAndCert(t)
+	signer, err := biz.LoadOCITokenSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
 	require.NoError(t, err)
 
 	jwtAuthn, mintIdentityToken := newTestIdentityJWTAuthn(t)
 	saToken := mintIdentityToken(security.ActorTypeServiceAccount, "sa-id-1")
 	viewerToken := mintIdentityToken(security.ActorTypeHuman, "user-viewer-1")
 
-	idServer := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		require.Equal(t, "/oauth/token", r.URL.Path)
-		require.Equal(t, http.MethodPost, r.Method)
-		require.NoError(t, r.ParseForm())
-		require.Equal(t, "client_credentials", r.PostForm.Get("grant_type"))
-		require.Equal(t, "https://api.plateau.localhost", r.PostForm.Get("resource"))
-		u, p, ok := r.BasicAuth()
-		if !ok || u != "sa_proj1" || p != "valid-sa-secret" {
-			w.WriteHeader(http.StatusUnauthorized)
-			return
-		}
-		w.Header().Set("Content-Type", "application/json")
-		_ = json.NewEncoder(w).Encode(map[string]string{"access_token": saToken})
-	}))
-	t.Cleanup(idServer.Close)
-
+	exchanger := &fakeIdentityExchanger{
+		tokens: map[string]string{
+			"sa_proj1:valid-sa-secret": saToken,
+		},
+	}
 	authz := &fakeAuthz{
 		allow: map[string]bool{
 			"service_account:sa-id-1|can_view_devops|project:proj-1":   true,
@@ -165,75 +190,44 @@ func TestZotTokenHandler_ServiceAccountAndHumanScopes(t *testing.T) {
 		},
 	}
 
-	handler, err := zotauth.NewHandler(signer, jwtAuthn, authz, zotauth.Config{
-		IdentityInternalURL: idServer.URL,
-		CloudAPIAudience:    "https://api.plateau.localhost",
-		HTTPClient:          idServer.Client(),
-	}, nil)
+	uc, err := biz.NewOCITokenUsecase(signer, jwtAuthn, authz, exchanger, nil)
 	require.NoError(t, err)
-
-	t.Run("missing credentials returns 401 with Bearer challenge", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/v2/token?service=zot&scope=repository:proj-1/app:pull", nil)
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		require.Equal(t, http.StatusUnauthorized, rec.Code)
-		require.Contains(t, rec.Header().Get("WWW-Authenticate"), `Bearer realm="https://registry.plateau.localhost/v2/token",service="zot"`)
-	})
 
 	t.Run("service account editor gets pull+push on own project and empty on other project", func(t *testing.T) {
 		authz.calls = 0
-		req := httptest.NewRequest(
-			http.MethodGet,
-			"/v2/token?service=zot&scope=repository:proj-1/sample-app:pull,push&scope=repository:proj-1/buildcache/sample-app:pull,push&scope=repository:proj-2/secret:pull,push",
-			nil,
-		)
-		req.SetBasicAuth("sa_proj1", "valid-sa-secret")
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		require.Equal(t, http.StatusOK, rec.Code)
-		require.Equal(t, "no-store", rec.Header().Get("Cache-Control"))
+		res, err := uc.ExchangeBearerToken(t.Context(), "sa_proj1", "valid-sa-secret", []string{
+			"repository:proj-1/sample-app:pull,push",
+			"repository:proj-1/buildcache/sample-app:pull,push",
+			"repository:proj-2/secret:pull,push",
+		})
+		require.NoError(t, err)
+		require.Equal(t, 300, res.ExpiresIn)
 
-		var body map[string]any
-		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-		tokenStr, ok := body["token"].(string)
-		require.True(t, ok)
-		require.Equal(t, tokenStr, body["access_token"])
-
-		claims := parseSignedZotToken(t, tokenStr, cert)
+		claims := parseSignedOCIToken(t, res.Token, cert)
 		require.Equal(t, "service_account:sa-id-1", claims.Subject)
 		require.Len(t, claims.Access, 3)
 		require.Equal(t, []string{"pull", "push"}, claims.Access[0].Actions)
 		require.Equal(t, []string{"pull", "push"}, claims.Access[1].Actions)
 		require.Empty(t, claims.Access[2].Actions)
-		// Per-request cache should deduplicate proj-1 view/manage checks across the two proj-1 scopes.
 		require.Equal(t, 4, authz.calls)
 	})
 
 	t.Run("human viewer is downgraded from pull,push to pull only", func(t *testing.T) {
-		req := httptest.NewRequest(
-			http.MethodGet,
-			"/v2/token?service=zot&scope=repository:proj-1/sample-app:pull,push&scope=repository:invalidroot:pull",
-			nil,
-		)
-		req.SetBasicAuth("token", viewerToken)
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		require.Equal(t, http.StatusOK, rec.Code)
+		res, err := uc.ExchangeBearerToken(t.Context(), "token", viewerToken, []string{
+			"repository:proj-1/sample-app:pull,push",
+			"repository:invalidroot:pull",
+		})
+		require.NoError(t, err)
 
-		var body map[string]any
-		require.NoError(t, json.Unmarshal(rec.Body.Bytes(), &body))
-		claims := parseSignedZotToken(t, body["token"].(string), cert)
+		claims := parseSignedOCIToken(t, res.Token, cert)
 		require.Equal(t, "user:user-viewer-1", claims.Subject)
 		require.Len(t, claims.Access, 2)
 		require.Equal(t, []string{"pull"}, claims.Access[0].Actions)
 		require.Empty(t, claims.Access[1].Actions)
 	})
 
-	t.Run("bad service account secret returns 401", func(t *testing.T) {
-		req := httptest.NewRequest(http.MethodGet, "/v2/token?service=zot&scope=repository:proj-1/app:pull", nil)
-		req.SetBasicAuth("sa_proj1", "wrong-secret")
-		rec := httptest.NewRecorder()
-		handler.ServeHTTP(rec, req)
-		require.Equal(t, http.StatusUnauthorized, rec.Code)
+	t.Run("bad service account secret returns ErrInvalidCredentials", func(t *testing.T) {
+		_, err := uc.ExchangeBearerToken(t.Context(), "sa_proj1", "wrong-secret", []string{"repository:proj-1/app:pull"})
+		require.ErrorIs(t, err, biz.ErrInvalidCredentials)
 	})
 }

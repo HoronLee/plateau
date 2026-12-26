@@ -196,21 +196,63 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, repoConnService, applicationService, pipelineService, pipelineRunService, logger)
+	ociTokenSigner, err := biz.NewOCITokenSigner(devops)
 	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	zotauthHandler, err := server.NewZotTokenHandler(devops, jwtAuthnConfig, authenticator, authorizer, logger)
+	ociRegistry, err := data.NewOCIRegistry(devops, ociTokenSigner, logger)
 	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, zotauthHandler, locationService, repoConnService, applicationService, pipelineService, pipelineRunService, logger)
+	artifactUsecase, err := biz.NewArtifactUsecase(pipelineRepo, pipelineRunRepo, ociRegistry, devops)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	artifactService, err := service.NewArtifactService(artifactUsecase)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, repoConnService, applicationService, pipelineService, pipelineRunService, artifactService, logger)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	identityTokenExchanger, err := data.NewIdentityTokenExchanger(devops, jwtAuthnConfig)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	ociTokenUsecase, err := biz.NewOCITokenUsecase(ociTokenSigner, authenticator, authorizer, identityTokenExchanger, logger)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	ociTokenService, err := service.NewOCITokenService(ociTokenUsecase, logger)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, ociTokenService, locationService, repoConnService, applicationService, pipelineService, pipelineRunService, artifactService, logger)
 	if err != nil {
 		cleanup3()
 		cleanup2()

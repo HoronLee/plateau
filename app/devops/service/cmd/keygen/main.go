@@ -17,7 +17,6 @@ import (
 
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	devopsconf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
-	"github.com/HoronLee/plateau/app/devops/service/internal/zotauth"
 	"github.com/HoronLee/plateau/security/keyfile"
 	svrconfig "github.com/Servora-Kit/servora/config"
 	securityjwt "github.com/Servora-Kit/servora/security/jwt"
@@ -123,7 +122,7 @@ func ensureKeypair(keyPath, certPath string, force bool) (bool, string, error) {
 		if !keyExists || !certExists {
 			return false, "", fmt.Errorf("incomplete Zot token keypair (%s exists=%t, %s exists=%t); use -force to regenerate", keyPath, keyExists, certPath, certExists)
 		}
-		signer, loadErr := zotauth.LoadSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
+		signer, loadErr := biz.LoadOCITokenSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
 		if loadErr != nil {
 			return false, "", fmt.Errorf("existing Zot token keypair is invalid (use -force to overwrite): %w", loadErr)
 		}
@@ -154,7 +153,7 @@ func ensureKeypair(keyPath, certPath string, force bool) (bool, string, error) {
 		return false, "", err
 	}
 	if _, err := keyfile.WriteAtomic(certPath, 0o644, certPEM, func(candidate string) (string, error) {
-		_, verifyErr := zotauth.LoadSignerFromFiles(keyPath, candidate, "https://registry.plateau.localhost", "zot", 5*time.Minute)
+		_, verifyErr := biz.LoadOCITokenSignerFromFiles(keyPath, candidate, "https://registry.plateau.localhost", "zot", 5*time.Minute)
 		return "", verifyErr
 	}); err != nil {
 		return false, "", err

@@ -6,7 +6,6 @@ import (
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/assets"
 	"github.com/HoronLee/plateau/app/devops/service/internal/service"
-	"github.com/HoronLee/plateau/app/devops/service/internal/zotauth"
 	"github.com/HoronLee/plateau/security/audit"
 	"github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
@@ -27,12 +26,13 @@ func NewHTTPServer(
 	jwtAuthn *jwt.Authenticator,
 	auditor audit.Auditor,
 	authorizer *openfga.Authorizer,
-	zotHandler *zotauth.Handler,
+	ociTokenSvc *service.OCITokenService,
 	locSvc *service.LocationService,
 	repoConnSvc *service.RepoConnService,
 	appSvc *service.ApplicationService,
 	pipelineSvc *service.PipelineService,
 	pipelineRunSvc *service.PipelineRunService,
+	artifactSvc *service.ArtifactService,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
 	return svrhttp.NewServer(
@@ -53,13 +53,14 @@ func NewHTTPServer(
 					"plateau.devops.zot.token.v1",
 					audit.CategoryAuthn,
 					audit.WithHTTPOnlyErrors(),
-				)(zotHandler),
+				)(ociTokenSvc),
 			)
 			devopsv1.RegisterLocationServiceHTTPServer(s, locSvc)
 			devopsv1.RegisterRepoConnServiceHTTPServer(s, repoConnSvc)
 			devopsv1.RegisterApplicationServiceHTTPServer(s, appSvc)
 			devopsv1.RegisterPipelineServiceHTTPServer(s, pipelineSvc)
 			devopsv1.RegisterPipelineRunServiceHTTPServer(s, pipelineRunSvc)
+			devopsv1.RegisterArtifactServiceHTTPServer(s, artifactSvc)
 		}),
 	)
 }

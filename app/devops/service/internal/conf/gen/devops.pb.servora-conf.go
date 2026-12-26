@@ -59,6 +59,10 @@ func (m *Devops) Apply() error {
 		value := ""
 		m.TektonResultsCaPath = &value
 	}
+	if m.RegistryUrl == nil {
+		value := "http://zot.plateau.svc.cluster.local:5000"
+		m.RegistryUrl = &value
+	}
 	if m.ZotToken != nil {
 		if err := m.ZotToken.Apply(); err != nil {
 			return fmt.Errorf("%s: %w", "zot_token", err)

@@ -1,0 +1,51 @@
+[[/*
+Upstream syntax references (Tekton Pipelines v1.6.10, Pipelines-as-Code v0.55.0):
+- PaC PipelineRun authoring & dynamic variables ({{ repo_url }}, {{ revision }}, {{ git_auth_secret }}):
+  https://pipelinesascode.com/docs/guides/creating-pipelines/
+  https://github.com/tektoncd/pipelines-as-code/tree/v0.55.0/docs/content/docs/guides
+- PaC event / branch / path matching annotations:
+  https://pipelinesascode.com/docs/guides/event-matching/
+- Tekton PipelineRun & cluster resolver:
+  https://tekton.dev/docs/pipelines/pipelineruns/
+  https://tekton.dev/docs/pipelines/cluster-resolver/
+  https://raw.githubusercontent.com/tektoncd-catalog/git-clone/v1.7.1/task/git-clone/git-clone.yaml
+*/ -]]
+apiVersion: tekton.dev/v1
+kind: PipelineRun
+metadata:
+  name: [[ .PipelineName ]]
+  labels:
+    devops.plateau.dev/application: [[ .AppID ]]
+  annotations:
+    pipelinesascode.tekton.dev/on-event: "[pull_request]"
+    pipelinesascode.tekton.dev/on-target-branch: [[ printf "\"[%s]\"" .DefaultBranch ]]
+[[- if .ContextDir ]]
+    pipelinesascode.tekton.dev/on-path-change: [[ printf "\"[%s/***]\"" .ContextDir ]]
+[[- end ]]
+    pipelinesascode.tekton.dev/max-keep-runs: "5"
+spec:
+  taskRunTemplate:
+    podTemplate:
+      securityContext:
+        fsGroup: 65532
+  params:
+    - name: repo_url
+      value: "{{ repo_url }}"
+    - name: revision
+      value: "{{ revision }}"
+  pipelineSpec:
+    params:
+      - name: repo_url
+      - name: revision
+    workspaces:
+      - name: source
+      - name: basic-auth
+      - name: local-root-ca
+        optional: true
+    tasks:
+[[- template "task-git-clone" . ]]
+[[- template "task-verify-source" . ]]
+  workspaces:
+[[- template "workspace-source" . ]]
+[[- template "workspace-basic-auth" . ]]
+[[- template "workspace-local-root-ca" . ]]

@@ -27,6 +27,8 @@ var ProviderSet = wire.NewSet(
 	NewLocationHandler,
 	NewControlClient,
 	NewData,
+	NewIdentityTokenExchanger,
+	NewOCIRegistry,
 	NewGitProvider,
 	NewTektonResultsClient,
 	NewRepoConnRepo,

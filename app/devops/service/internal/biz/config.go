@@ -37,6 +37,7 @@ func NormalizeConfig(in *conf.Devops) (*conf.Devops, error) {
 	cfg.ForgejoPublicUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetForgejoPublicUrl()), "/"))
 	cfg.ForgejoInternalUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetForgejoInternalUrl()), "/"))
 	cfg.RegistryPublicUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetRegistryPublicUrl()), "/"))
+	cfg.RegistryUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetRegistryUrl()), "/"))
 	cfg.PacWebhookUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetPacWebhookUrl()), "/"))
 	cfg.PacPublicWebhookUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetPacPublicWebhookUrl()), "/"))
 	cfg.ArgocdPublicUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetArgocdPublicUrl()), "/"))

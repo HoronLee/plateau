@@ -129,6 +129,10 @@ func (m *Devops) validate(all bool) error {
 		// no validation rules for TektonResultsCaPath
 	}
 
+	if m.RegistryUrl != nil {
+		// no validation rules for RegistryUrl
+	}
+
 	if len(errors) > 0 {
 		return DevopsMultiError(errors)
 	}

@@ -13,7 +13,7 @@ import (
 	"testing"
 	"time"
 
-	"github.com/HoronLee/plateau/app/devops/service/internal/zotauth"
+	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 )
 
 func TestKeygenGenerateIdempotentCorruptAndForceRotate(t *testing.T) {
@@ -63,7 +63,7 @@ func TestKeygenGenerateIdempotentCorruptAndForceRotate(t *testing.T) {
 		}
 	}
 
-	signer1, err := zotauth.LoadSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
+	signer1, err := biz.LoadOCITokenSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
 	if err != nil {
 		t.Fatalf("LoadSignerFromFiles failed: %v", err)
 	}
@@ -118,7 +118,7 @@ func TestKeygenGenerateIdempotentCorruptAndForceRotate(t *testing.T) {
 	if err := execute([]string{"-signing-key", keyPath, "-cert", certPath, "-force"}, &out, io.Discard); err != nil {
 		t.Fatalf("force rotate failed: %v", err)
 	}
-	signer2, err := zotauth.LoadSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
+	signer2, err := biz.LoadOCITokenSignerFromFiles(keyPath, certPath, "https://registry.plateau.localhost", "zot", 5*time.Minute)
 	if err != nil {
 		t.Fatalf("LoadSignerFromFiles after rotate failed: %v", err)
 	}

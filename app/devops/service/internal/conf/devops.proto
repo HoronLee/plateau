@@ -64,6 +64,12 @@ message Devops {
 
   // 可选的 Tekton Results CA 证书 PEM 文件路径，配置后优先于集群 Secret 加载。
   optional string tekton_results_ca_path = 12 [(servora.conf.v1.field) = {default: ""}];
+
+  // 平台内建 Zot OCI 镜像仓库集群内 HTTP 访问地址，供 devops-service 直连查询制品元数据。
+  optional string registry_url = 13 [
+    (servora.conf.v1.field) = {default: "http://zot.plateau.svc.cluster.local:5000"},
+    (buf.validate.field).string.min_len = 1
+  ];
 }
 
 // ZotToken 配置 Zot http.auth.bearer 换票端点的签名私钥、受众与短期令牌有效期。
