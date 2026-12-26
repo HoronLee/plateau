@@ -22,7 +22,8 @@
     "12-18-devops-infra",
     "12-23-devops-app-repo-auth",
     "12-24-devops-source-pipelines",
-    "12-25-devops-run-detail-logs"
+    "12-25-devops-run-detail-logs",
+    "12-26-devops-artifacts"
   ],
   "parent": "PlateauRoadMap",
   "relatedFiles": [],

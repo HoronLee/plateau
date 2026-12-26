@@ -1,0 +1,12 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto、Go 服务、Zot 配置与前端的数据归属与契约一致性规范"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP-191 单包多 Service、资源名与错误原因契约约定"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "Servora AuthN / AuthZ / Audit 注解与私有配置 Proto 中文注释规范"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端标准目录与依赖注入约定"}
+{"file": ".trellis/spec/service/backend/layers.md", "reason": "service -> biz <- data 严格分层约束，消除越层子包"}
+{"file": ".trellis/spec/service/backend/server.md", "reason": "internal/server 纯传输装配与路由挂载规范"}
+{"file": ".trellis/spec/service/backend/service.md", "reason": "internal/service 入站 HTTP/gRPC 协议适配规范"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "DevOps 无状态架构、三级凭据与 Zot 换票安全模型"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "DevOps 后端仓储、Tekton Results 双源读取与 Zot 换票约束"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 同源架构与模块导航注册表规范"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console 前端组件、双层导航与极简文案约定"}
+{"file": ".trellis/tasks/archive/2026-12/12-18-devops-infra/evidence.md", "reason": "D0 实测 Zot 镜像、buildcache 路径与 Tekton IMAGE_DIGEST 样本对照"}

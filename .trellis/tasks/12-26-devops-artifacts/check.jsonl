@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层契约、权限与数据一致性复核"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "Proto AIP 契约与分页排序语义复核"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "AuthN / AuthZ / Audit 安全注解与私有配置中文注释复核"}
+{"file": ".trellis/spec/service/backend/layers.md", "reason": "标准分层与 zotauth 清理复核"}
+{"file": ".trellis/spec/service/backend/server.md", "reason": "internal/server 纯装配无业务 Handler 复核"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "DevOps 安全隔离、buildcache 过滤与不可变 Digest 语义复核"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "DevOps 后端单测、降级与 OpenFGA 拦截复核"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 项目级与应用级双层导航一致性复核"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console 前端文案无并列式 AI 腔与横向表格交互复核"}
+{"file": ".trellis/tasks/archive/2026-12/12-18-devops-infra/evidence.md", "reason": "D0 实测样本与 Tag 漂移/失败构建反例核对"}
