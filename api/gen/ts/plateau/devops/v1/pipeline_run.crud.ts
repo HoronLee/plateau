@@ -75,6 +75,8 @@ export const PipelineRunFields = {
   durationMs: "duration_ms",
   topologyAvailable: "topology_available",
   tasks: "tasks",
+  imageUrl: "image_url",
+  imageDigest: "image_digest",
 } as const;
 
 export const PipelineRunUpdateFields = {

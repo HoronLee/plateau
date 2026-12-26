@@ -220,6 +220,10 @@ func (m *PipelineRun) validate(all bool) error {
 
 	}
 
+	// no validation rules for ImageUrl
+
+	// no validation rules for ImageDigest
+
 	if len(errors) > 0 {
 		return PipelineRunMultiError(errors)
 	}

@@ -398,6 +398,692 @@ export function createApplicationServiceClient(
 // An empty JSON object
 type wellKnownEmpty = Record<never, never>;
 
+// PipelineRunErrorReason classifies domain failures returned by PipelineRunService.
+export type PipelineRunErrorReason =
+  | 'PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE'
+  | 'PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT'
+  | 'PIPELINE_RUN_ERROR_REASON_NOT_FOUND'
+  | 'PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE'
+  | 'PIPELINE_RUN_ERROR_REASON_UNSPECIFIED';
+// PipelineRunState normalizes Tekton PipelineRun Succeeded conditions into explicit CI states.
+export type PipelineRunState =
+  | 'PIPELINE_RUN_STATE_CANCELLED'
+  | 'PIPELINE_RUN_STATE_FAILED'
+  | 'PIPELINE_RUN_STATE_QUEUED'
+  | 'PIPELINE_RUN_STATE_RUNNING'
+  | 'PIPELINE_RUN_STATE_SUCCEEDED'
+  | 'PIPELINE_RUN_STATE_TIMED_OUT'
+  | 'PIPELINE_RUN_STATE_UNSPECIFIED';
+// PipelineRunStorageSource indicates whether a PipelineRun record came from live Kubernetes or archived Tekton Results.
+export type PipelineRunStorageSource =
+  | 'PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED'
+  | 'PIPELINE_RUN_STORAGE_SOURCE_LIVE'
+  | 'PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED';
+// PipelineTaskState normalizes Tekton TaskRun and skipped task states for execution graphs.
+export type PipelineTaskState =
+  | 'PIPELINE_TASK_STATE_CANCELLED'
+  | 'PIPELINE_TASK_STATE_FAILED'
+  | 'PIPELINE_TASK_STATE_QUEUED'
+  | 'PIPELINE_TASK_STATE_RUNNING'
+  | 'PIPELINE_TASK_STATE_SKIPPED'
+  | 'PIPELINE_TASK_STATE_SUCCEEDED'
+  | 'PIPELINE_TASK_STATE_TIMED_OUT'
+  | 'PIPELINE_TASK_STATE_UNSPECIFIED';
+// PipelineStepState classifies the execution state of one Tekton TaskRun step container.
+export type PipelineStepState =
+  | 'PIPELINE_STEP_STATE_FAILED'
+  | 'PIPELINE_STEP_STATE_RUNNING'
+  | 'PIPELINE_STEP_STATE_SKIPPED'
+  | 'PIPELINE_STEP_STATE_SUCCEEDED'
+  | 'PIPELINE_STEP_STATE_UNSPECIFIED'
+  | 'PIPELINE_STEP_STATE_WAITING';
+// PipelineRun summarizes one Tekton PipelineRun execution keyed by its immutable UID.
+export type PipelineRun = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  actor?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  applicationId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitSha?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitTitle?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  completeTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  durationMs?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  eventType?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  imageDigest?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  imageUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  k8sName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  matchedApplicationIds?: string[];
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineFile?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pullRequestNumber?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pullRequestUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoConnId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  startTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  state?: PipelineRunState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  statusMessage?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  statusReason?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  storageSource?: PipelineRunStorageSource;
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetBranch?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  tasks?: PipelineTaskRun[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  topologyAvailable?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  uid?: string;
+};
+
+// PipelineTaskRun represents one declared or observed PipelineTask execution in a PipelineRun detail snapshot.
+export type PipelineTaskRun = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  completeTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  displayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  durationMs?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  isFinally?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  runAfter?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  startTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  state?: PipelineTaskState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  statusMessage?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  statusReason?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  steps?: PipelineStep[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  taskName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  taskRunName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  taskRunUid?: string;
+};
+
+// PipelineStep describes one step inside a PipelineTaskRun without exposing internal Pod container prefixes.
+export type PipelineStep = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  completeTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  durationMs?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  exitCode?: number;
+  //
+  // Behaviors: OUTPUT_ONLY
+  startTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  state?: PipelineStepState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  statusMessage?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  stepName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  terminationReason?: string;
+};
+
+// ListPipelineRunsRequest filters and paginates PipelineRuns under a project.
+export type ListPipelineRunsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  applicationId?: string;
+  //
+  // Behaviors: OPTIONAL
+  commitSha?: string;
+  //
+  // Behaviors: OPTIONAL
+  eventType?: string;
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+  //
+  // Behaviors: OPTIONAL
+  pipelineName?: string;
+  //
+  // Behaviors: OPTIONAL
+  repoConnId?: string;
+  //
+  // Behaviors: OPTIONAL
+  state?: PipelineRunState;
+  //
+  // Behaviors: OPTIONAL
+  targetBranch?: string;
+};
+
+// ListPipelineRunsResponse returns a page of merged PipelineRuns and indicates whether archived history was degraded.
+export type ListPipelineRunsResponse = {
+  nextPageToken?: string;
+  pipelineRuns?: PipelineRun[];
+  resultsDegraded?: boolean;
+};
+
+// GetPipelineRunRequest retrieves one PipelineRun by immutable UID or Kubernetes name.
+export type GetPipelineRunRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+// WatchPipelineRunLogsRequest subscribes to live or archived logs for one task (or one specific step) in a PipelineRun.
+export type WatchPipelineRunLogsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  follow?: boolean;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+  //
+  // Behaviors: OPTIONAL
+  stepName?: string;
+  //
+  // Behaviors: OPTIONAL
+  tailLines?: number;
+  //
+  // Behaviors: REQUIRED
+  taskName?: string;
+};
+
+// WatchPipelineRunLogsResponse delivers one batched chunk of step log lines or an explicit end-of-stream marker.
+export type WatchPipelineRunLogsResponse = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  eof?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  lines?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  stepName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  storageSource?: PipelineRunStorageSource;
+  //
+  // Behaviors: OUTPUT_ONLY
+  taskName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  truncated?: boolean;
+};
+
+// PipelineRunService exposes merged live Kubernetes and archived Tekton Results PipelineRun execution history.
+export interface PipelineRunService {
+  // ListPipelineRuns paginates merged live and archived PipelineRuns belonging to a project.
+  ListPipelineRuns(
+    request: ListPipelineRunsRequest,
+  ): Promise<ListPipelineRunsResponse>;
+  // WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
+  // Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+  WatchPipelineRunLogs(
+    request: WatchPipelineRunLogsRequest,
+  ): ServerStream<WatchPipelineRunLogsResponse>;
+  // GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
+  GetPipelineRun(
+    request: GetPipelineRunRequest,
+  ): Promise<PipelineRun>;
+}
+
+export function createPipelineRunServiceClient(
+  transport: ClientTransport,
+): PipelineRunService {
+  return {
+    ListPipelineRuns(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/pipelineRuns`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.applicationId !== undefined && request.applicationId !== null) {
+        queryParams.push(
+          `applicationId=${encodeURIComponent(request.applicationId.toString())}`,
+        );
+      }
+      if (request.repoConnId !== undefined && request.repoConnId !== null) {
+        queryParams.push(
+          `repoConnId=${encodeURIComponent(request.repoConnId.toString())}`,
+        );
+      }
+      if (request.pipelineName !== undefined && request.pipelineName !== null) {
+        queryParams.push(
+          `pipelineName=${encodeURIComponent(request.pipelineName.toString())}`,
+        );
+      }
+      if (request.state !== undefined && request.state !== null) {
+        queryParams.push(
+          `state=${encodeURIComponent(request.state.toString())}`,
+        );
+      }
+      if (request.eventType !== undefined && request.eventType !== null) {
+        queryParams.push(
+          `eventType=${encodeURIComponent(request.eventType.toString())}`,
+        );
+      }
+      if (request.targetBranch !== undefined && request.targetBranch !== null) {
+        queryParams.push(
+          `targetBranch=${encodeURIComponent(request.targetBranch.toString())}`,
+        );
+      }
+      if (request.commitSha !== undefined && request.commitSha !== null) {
+        queryParams.push(
+          `commitSha=${encodeURIComponent(request.commitSha.toString())}`,
+        );
+      }
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListPipelineRunsResponse>(uri, 'GET', body, {
+        service: 'PipelineRunService',
+        method: 'ListPipelineRuns',
+      });
+    },
+    WatchPipelineRunLogs(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}:watchLogs`;
+      const queryParams: string[] = [];
+      if (request.taskName !== undefined && request.taskName !== null) {
+        queryParams.push(
+          `taskName=${encodeURIComponent(request.taskName.toString())}`,
+        );
+      }
+      if (request.stepName !== undefined && request.stepName !== null) {
+        queryParams.push(
+          `stepName=${encodeURIComponent(request.stepName.toString())}`,
+        );
+      }
+      if (request.follow !== undefined && request.follow !== null) {
+        queryParams.push(
+          `follow=${encodeURIComponent(request.follow.toString())}`,
+        );
+      }
+      if (request.tailLines !== undefined && request.tailLines !== null) {
+        queryParams.push(
+          `tailLines=${encodeURIComponent(request.tailLines.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.serverStream<WatchPipelineRunLogsResponse>(uri, {
+        service: 'PipelineRunService',
+        method: 'WatchPipelineRunLogs',
+      });
+    },
+    GetPipelineRun(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<PipelineRun>(path, 'GET', body, {
+        service: 'PipelineRunService',
+        method: 'GetPipelineRun',
+      });
+    },
+  };
+}
+// ArtifactErrorReason classifies domain failures returned by ArtifactService.
+export type ArtifactErrorReason =
+  | 'ARTIFACT_ERROR_REASON_APPLICATION_NOT_FOUND'
+  | 'ARTIFACT_ERROR_REASON_CLUSTER_UNAVAILABLE'
+  | 'ARTIFACT_ERROR_REASON_INVALID_ARGUMENT'
+  | 'ARTIFACT_ERROR_REASON_NOT_FOUND'
+  | 'ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE'
+  | 'ARTIFACT_ERROR_REASON_UNSPECIFIED';
+// ArtifactBuildRun summarizes one successful CI PipelineRun that produced an immutable artifact digest.
+export type ArtifactBuildRun = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  actor?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  buildTag?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitSha?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitTitle?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  commitUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  completeTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  durationMs?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  k8sName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pipelineRunUid?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  storageSource?: PipelineRunStorageSource;
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetBranch?: string;
+};
+
+// Artifact represents one immutable OCI image digest and all tags and CI runs associated with it.
+export type Artifact = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  digest?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  inRegistry?: boolean;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  platform?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  pushTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repo?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  runs?: ArtifactBuildRun[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  sizeBytes?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  tags?: string[];
+};
+
+// ArtifactRepoSummary summarizes one OCI image repository under a project along with its newest artifact.
+export type ArtifactRepoSummary = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  applicationDisplayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  applicationId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  artifactCount?: number;
+  //
+  // Behaviors: OUTPUT_ONLY
+  latestArtifact?: Artifact;
+  //
+  // Behaviors: OUTPUT_ONLY
+  registryExternal?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  registryWebUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repo?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoPath?: string;
+};
+
+// ListArtifactReposRequest lists project-level OCI repositories with optional keyword filtering.
+export type ListArtifactReposRequest = {
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+  //
+  // Behaviors: OPTIONAL
+  query?: string;
+};
+
+// ListArtifactReposResponse returns paginated OCI repositories for a project.
+export type ListArtifactReposResponse = {
+  nextPageToken?: string;
+  registryDegraded?: boolean;
+  registryUrl?: string;
+  repos?: ArtifactRepoSummary[];
+};
+
+// ListArtifactsRequest lists digest-grouped OCI artifacts for a single DevOps application.
+export type ListArtifactsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+  //
+  // Behaviors: OPTIONAL
+  query?: string;
+};
+
+// ListArtifactsResponse returns paginated digest-grouped artifacts for one application.
+export type ListArtifactsResponse = {
+  artifacts?: Artifact[];
+  nextPageToken?: string;
+  registryDegraded?: boolean;
+  registryExternal?: boolean;
+  registryWebUrl?: string;
+  repo?: string;
+};
+
+// ArtifactService exposes read-only OCI image repositories and immutable digest-level artifacts linked to CI builds.
+export interface ArtifactService {
+  // ListArtifactRepos lists project-level OCI repositories and each repository's latest artifact summary.
+  ListArtifactRepos(
+    request: ListArtifactReposRequest,
+  ): Promise<ListArtifactReposResponse>;
+  // ListArtifacts lists digest-grouped OCI artifacts and their linked successful CI runs for one application.
+  ListArtifacts(
+    request: ListArtifactsRequest,
+  ): Promise<ListArtifactsResponse>;
+}
+
+export function createArtifactServiceClient(
+  transport: ClientTransport,
+): ArtifactService {
+  return {
+    ListArtifactRepos(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/artifactRepos`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.query !== undefined && request.query !== null) {
+        queryParams.push(
+          `query=${encodeURIComponent(request.query.toString())}`,
+        );
+      }
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListArtifactReposResponse>(uri, 'GET', body, {
+        service: 'ArtifactService',
+        method: 'ListArtifactRepos',
+      });
+    },
+    ListArtifacts(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/artifacts`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.query !== undefined && request.query !== null) {
+        queryParams.push(
+          `query=${encodeURIComponent(request.query.toString())}`,
+        );
+      }
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListArtifactsResponse>(uri, 'GET', body, {
+        service: 'ArtifactService',
+        method: 'ListArtifacts',
+      });
+    },
+  };
+}
 // LocationService exposes Kubernetes deployment target clusters enabled for DevOps under a tenant project.
 export interface LocationService {
   // ListLocations returns DevOps target clusters available to a tenant project.
@@ -799,433 +1485,6 @@ export function createPipelineServiceClient(
       return transport.unary<StarterPipeline>(uri, 'GET', body, {
         service: 'PipelineService',
         method: 'GetStarterPipeline',
-      });
-    },
-  };
-}
-// PipelineRunErrorReason classifies domain failures returned by PipelineRunService.
-export type PipelineRunErrorReason =
-  | 'PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE'
-  | 'PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT'
-  | 'PIPELINE_RUN_ERROR_REASON_NOT_FOUND'
-  | 'PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE'
-  | 'PIPELINE_RUN_ERROR_REASON_UNSPECIFIED';
-// PipelineRunState normalizes Tekton PipelineRun Succeeded conditions into explicit CI states.
-export type PipelineRunState =
-  | 'PIPELINE_RUN_STATE_CANCELLED'
-  | 'PIPELINE_RUN_STATE_FAILED'
-  | 'PIPELINE_RUN_STATE_QUEUED'
-  | 'PIPELINE_RUN_STATE_RUNNING'
-  | 'PIPELINE_RUN_STATE_SUCCEEDED'
-  | 'PIPELINE_RUN_STATE_TIMED_OUT'
-  | 'PIPELINE_RUN_STATE_UNSPECIFIED';
-// PipelineRunStorageSource indicates whether a PipelineRun record came from live Kubernetes or archived Tekton Results.
-export type PipelineRunStorageSource =
-  | 'PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED'
-  | 'PIPELINE_RUN_STORAGE_SOURCE_LIVE'
-  | 'PIPELINE_RUN_STORAGE_SOURCE_UNSPECIFIED';
-// PipelineTaskState normalizes Tekton TaskRun and skipped task states for execution graphs.
-export type PipelineTaskState =
-  | 'PIPELINE_TASK_STATE_CANCELLED'
-  | 'PIPELINE_TASK_STATE_FAILED'
-  | 'PIPELINE_TASK_STATE_QUEUED'
-  | 'PIPELINE_TASK_STATE_RUNNING'
-  | 'PIPELINE_TASK_STATE_SKIPPED'
-  | 'PIPELINE_TASK_STATE_SUCCEEDED'
-  | 'PIPELINE_TASK_STATE_TIMED_OUT'
-  | 'PIPELINE_TASK_STATE_UNSPECIFIED';
-// PipelineStepState classifies the execution state of one Tekton TaskRun step container.
-export type PipelineStepState =
-  | 'PIPELINE_STEP_STATE_FAILED'
-  | 'PIPELINE_STEP_STATE_RUNNING'
-  | 'PIPELINE_STEP_STATE_SKIPPED'
-  | 'PIPELINE_STEP_STATE_SUCCEEDED'
-  | 'PIPELINE_STEP_STATE_UNSPECIFIED'
-  | 'PIPELINE_STEP_STATE_WAITING';
-// PipelineRun summarizes one Tekton PipelineRun execution keyed by its immutable UID.
-export type PipelineRun = {
-  //
-  // Behaviors: OUTPUT_ONLY
-  actor?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  applicationId?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  commitSha?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  commitTitle?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  commitUrl?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  completeTime?: wellKnownTimestamp;
-  //
-  // Behaviors: OUTPUT_ONLY
-  createTime?: wellKnownTimestamp;
-  //
-  // Behaviors: OUTPUT_ONLY
-  durationMs?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  eventType?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  k8sName?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  matchedApplicationIds?: string[];
-  //
-  // Behaviors: IDENTIFIER
-  name?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  pipelineFile?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  pipelineName?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  pullRequestNumber?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  pullRequestUrl?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  repoConnId?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  startTime?: wellKnownTimestamp;
-  //
-  // Behaviors: OUTPUT_ONLY
-  state?: PipelineRunState;
-  //
-  // Behaviors: OUTPUT_ONLY
-  statusMessage?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  statusReason?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  storageSource?: PipelineRunStorageSource;
-  //
-  // Behaviors: OUTPUT_ONLY
-  targetBranch?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  tasks?: PipelineTaskRun[];
-  //
-  // Behaviors: OUTPUT_ONLY
-  topologyAvailable?: boolean;
-  //
-  // Behaviors: OUTPUT_ONLY
-  uid?: string;
-};
-
-// PipelineTaskRun represents one declared or observed PipelineTask execution in a PipelineRun detail snapshot.
-export type PipelineTaskRun = {
-  //
-  // Behaviors: OUTPUT_ONLY
-  completeTime?: wellKnownTimestamp;
-  //
-  // Behaviors: OUTPUT_ONLY
-  displayName?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  durationMs?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  isFinally?: boolean;
-  //
-  // Behaviors: OUTPUT_ONLY
-  runAfter?: string[];
-  //
-  // Behaviors: OUTPUT_ONLY
-  startTime?: wellKnownTimestamp;
-  //
-  // Behaviors: OUTPUT_ONLY
-  state?: PipelineTaskState;
-  //
-  // Behaviors: OUTPUT_ONLY
-  statusMessage?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  statusReason?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  steps?: PipelineStep[];
-  //
-  // Behaviors: OUTPUT_ONLY
-  taskName?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  taskRunName?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  taskRunUid?: string;
-};
-
-// PipelineStep describes one step inside a PipelineTaskRun without exposing internal Pod container prefixes.
-export type PipelineStep = {
-  //
-  // Behaviors: OUTPUT_ONLY
-  completeTime?: wellKnownTimestamp;
-  //
-  // Behaviors: OUTPUT_ONLY
-  durationMs?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  exitCode?: number;
-  //
-  // Behaviors: OUTPUT_ONLY
-  startTime?: wellKnownTimestamp;
-  //
-  // Behaviors: OUTPUT_ONLY
-  state?: PipelineStepState;
-  //
-  // Behaviors: OUTPUT_ONLY
-  statusMessage?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  stepName?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  terminationReason?: string;
-};
-
-// ListPipelineRunsRequest filters and paginates PipelineRuns under a project.
-export type ListPipelineRunsRequest = {
-  //
-  // Behaviors: OPTIONAL
-  applicationId?: string;
-  //
-  // Behaviors: OPTIONAL
-  commitSha?: string;
-  //
-  // Behaviors: OPTIONAL
-  eventType?: string;
-  //
-  // Behaviors: OPTIONAL
-  filter?: string;
-  //
-  // Behaviors: OPTIONAL
-  orderBy?: string;
-  //
-  // Behaviors: OPTIONAL
-  pageSize?: number;
-  //
-  // Behaviors: OPTIONAL
-  pageToken?: string;
-  //
-  // Behaviors: REQUIRED
-  parent?: string;
-  //
-  // Behaviors: OPTIONAL
-  pipelineName?: string;
-  //
-  // Behaviors: OPTIONAL
-  repoConnId?: string;
-  //
-  // Behaviors: OPTIONAL
-  state?: PipelineRunState;
-  //
-  // Behaviors: OPTIONAL
-  targetBranch?: string;
-};
-
-// ListPipelineRunsResponse returns a page of merged PipelineRuns and indicates whether archived history was degraded.
-export type ListPipelineRunsResponse = {
-  nextPageToken?: string;
-  pipelineRuns?: PipelineRun[];
-  resultsDegraded?: boolean;
-};
-
-// GetPipelineRunRequest retrieves one PipelineRun by immutable UID or Kubernetes name.
-export type GetPipelineRunRequest = {
-  //
-  // Behaviors: REQUIRED
-  name?: string;
-};
-
-// WatchPipelineRunLogsRequest subscribes to live or archived logs for one task (or one specific step) in a PipelineRun.
-export type WatchPipelineRunLogsRequest = {
-  //
-  // Behaviors: OPTIONAL
-  follow?: boolean;
-  //
-  // Behaviors: REQUIRED
-  name?: string;
-  //
-  // Behaviors: OPTIONAL
-  stepName?: string;
-  //
-  // Behaviors: OPTIONAL
-  tailLines?: number;
-  //
-  // Behaviors: REQUIRED
-  taskName?: string;
-};
-
-// WatchPipelineRunLogsResponse delivers one batched chunk of step log lines or an explicit end-of-stream marker.
-export type WatchPipelineRunLogsResponse = {
-  //
-  // Behaviors: OUTPUT_ONLY
-  eof?: boolean;
-  //
-  // Behaviors: OUTPUT_ONLY
-  lines?: string[];
-  //
-  // Behaviors: OUTPUT_ONLY
-  stepName?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  storageSource?: PipelineRunStorageSource;
-  //
-  // Behaviors: OUTPUT_ONLY
-  taskName?: string;
-  //
-  // Behaviors: OUTPUT_ONLY
-  truncated?: boolean;
-};
-
-// PipelineRunService exposes merged live Kubernetes and archived Tekton Results PipelineRun execution history.
-export interface PipelineRunService {
-  // ListPipelineRuns paginates merged live and archived PipelineRuns belonging to a project.
-  ListPipelineRuns(
-    request: ListPipelineRunsRequest,
-  ): Promise<ListPipelineRunsResponse>;
-  // WatchPipelineRunLogs streams live Pod stdout/stderr or archived Tekton Results S3 step logs for one task.
-  // Declared before GetPipelineRun so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
-  WatchPipelineRunLogs(
-    request: WatchPipelineRunLogsRequest,
-  ): ServerStream<WatchPipelineRunLogsResponse>;
-  // GetPipelineRun returns one PipelineRun with stage topology and steps by immutable UID or Kubernetes name.
-  GetPipelineRun(
-    request: GetPipelineRunRequest,
-  ): Promise<PipelineRun>;
-}
-
-export function createPipelineRunServiceClient(
-  transport: ClientTransport,
-): PipelineRunService {
-  return {
-    ListPipelineRuns(request) {
-      if (request.parent === undefined || request.parent === null || request.parent === '') {
-        throw new Error('missing required field request.parent');
-      }
-      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/pipelineRuns`;
-      const body = null;
-      const queryParams: string[] = [];
-      if (request.applicationId !== undefined && request.applicationId !== null) {
-        queryParams.push(
-          `applicationId=${encodeURIComponent(request.applicationId.toString())}`,
-        );
-      }
-      if (request.repoConnId !== undefined && request.repoConnId !== null) {
-        queryParams.push(
-          `repoConnId=${encodeURIComponent(request.repoConnId.toString())}`,
-        );
-      }
-      if (request.pipelineName !== undefined && request.pipelineName !== null) {
-        queryParams.push(
-          `pipelineName=${encodeURIComponent(request.pipelineName.toString())}`,
-        );
-      }
-      if (request.state !== undefined && request.state !== null) {
-        queryParams.push(
-          `state=${encodeURIComponent(request.state.toString())}`,
-        );
-      }
-      if (request.eventType !== undefined && request.eventType !== null) {
-        queryParams.push(
-          `eventType=${encodeURIComponent(request.eventType.toString())}`,
-        );
-      }
-      if (request.targetBranch !== undefined && request.targetBranch !== null) {
-        queryParams.push(
-          `targetBranch=${encodeURIComponent(request.targetBranch.toString())}`,
-        );
-      }
-      if (request.commitSha !== undefined && request.commitSha !== null) {
-        queryParams.push(
-          `commitSha=${encodeURIComponent(request.commitSha.toString())}`,
-        );
-      }
-      if (request.pageSize !== undefined && request.pageSize !== null) {
-        queryParams.push(
-          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
-        );
-      }
-      if (request.pageToken !== undefined && request.pageToken !== null) {
-        queryParams.push(
-          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
-        );
-      }
-      if (request.filter !== undefined && request.filter !== null) {
-        queryParams.push(
-          `filter=${encodeURIComponent(request.filter.toString())}`,
-        );
-      }
-      if (request.orderBy !== undefined && request.orderBy !== null) {
-        queryParams.push(
-          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
-        );
-      }
-      let uri = path;
-      if (queryParams.length > 0) {
-        uri += `?${queryParams.join('&')}`;
-      }
-      return transport.unary<ListPipelineRunsResponse>(uri, 'GET', body, {
-        service: 'PipelineRunService',
-        method: 'ListPipelineRuns',
-      });
-    },
-    WatchPipelineRunLogs(request) {
-      if (request.name === undefined || request.name === null || request.name === '') {
-        throw new Error('missing required field request.name');
-      }
-      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}:watchLogs`;
-      const queryParams: string[] = [];
-      if (request.taskName !== undefined && request.taskName !== null) {
-        queryParams.push(
-          `taskName=${encodeURIComponent(request.taskName.toString())}`,
-        );
-      }
-      if (request.stepName !== undefined && request.stepName !== null) {
-        queryParams.push(
-          `stepName=${encodeURIComponent(request.stepName.toString())}`,
-        );
-      }
-      if (request.follow !== undefined && request.follow !== null) {
-        queryParams.push(
-          `follow=${encodeURIComponent(request.follow.toString())}`,
-        );
-      }
-      if (request.tailLines !== undefined && request.tailLines !== null) {
-        queryParams.push(
-          `tailLines=${encodeURIComponent(request.tailLines.toString())}`,
-        );
-      }
-      let uri = path;
-      if (queryParams.length > 0) {
-        uri += `?${queryParams.join('&')}`;
-      }
-      return transport.serverStream<WatchPipelineRunLogsResponse>(uri, {
-        service: 'PipelineRunService',
-        method: 'WatchPipelineRunLogs',
-      });
-    },
-    GetPipelineRun(request) {
-      if (request.name === undefined || request.name === null || request.name === '') {
-        throw new Error('missing required field request.name');
-      }
-      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}`;
-      const body = null;
-      return transport.unary<PipelineRun>(path, 'GET', body, {
-        service: 'PipelineRunService',
-        method: 'GetPipelineRun',
       });
     },
   };
@@ -1632,6 +1891,7 @@ export function createRepoConnServiceClient(
 }
 export class ApiClient {
   private _applicationService?: ApplicationService;
+  private _artifactService?: ArtifactService;
   private _locationService?: LocationService;
   private _pipelineRunService?: PipelineRunService;
   private _pipelineService?: PipelineService;
@@ -1644,6 +1904,10 @@ export class ApiClient {
 
   get applicationService(): ApplicationService {
     return this._applicationService ??= createApplicationServiceClient(this._transport);
+  }
+
+  get artifactService(): ArtifactService {
+    return this._artifactService ??= createArtifactServiceClient(this._transport);
   }
 
   get locationService(): LocationService {

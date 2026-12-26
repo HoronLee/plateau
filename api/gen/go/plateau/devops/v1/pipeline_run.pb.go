@@ -349,6 +349,8 @@ type PipelineRun struct {
 	DurationMs            int64                    `protobuf:"varint,24,opt,name=duration_ms,json=durationMs,proto3" json:"duration_ms,omitempty"`
 	TopologyAvailable     bool                     `protobuf:"varint,25,opt,name=topology_available,json=topologyAvailable,proto3" json:"topology_available,omitempty"`
 	Tasks                 []*PipelineTaskRun       `protobuf:"bytes,26,rep,name=tasks,proto3" json:"tasks,omitempty"`
+	ImageUrl              string                   `protobuf:"bytes,27,opt,name=image_url,json=imageUrl,proto3" json:"image_url,omitempty"`
+	ImageDigest           string                   `protobuf:"bytes,28,opt,name=image_digest,json=imageDigest,proto3" json:"image_digest,omitempty"`
 	unknownFields         protoimpl.UnknownFields
 	sizeCache             protoimpl.SizeCache
 }
@@ -563,6 +565,20 @@ func (x *PipelineRun) GetTasks() []*PipelineTaskRun {
 		return x.Tasks
 	}
 	return nil
+}
+
+func (x *PipelineRun) GetImageUrl() string {
+	if x != nil {
+		return x.ImageUrl
+	}
+	return ""
+}
+
+func (x *PipelineRun) GetImageDigest() string {
+	if x != nil {
+		return x.ImageDigest
+	}
+	return ""
 }
 
 // PipelineTaskRun represents one declared or observed PipelineTask execution in a PipelineRun detail snapshot.
@@ -1212,8 +1228,7 @@ var File_plateau_devops_v1_pipeline_run_proto protoreflect.FileDescriptor
 
 const file_plateau_devops_v1_pipeline_run_proto_rawDesc = "" +
 	"\n" +
-	"$plateau/devops/v1/pipeline_run.proto\x12\x11plateau.devops.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\xd8\n" +
-	"\n" +
+	"$plateau/devops/v1/pipeline_run.proto\x12\x11plateau.devops.v1\x1a\x1bbuf/validate/validate.proto\x1a\x1cgoogle/api/annotations.proto\x1a\x17google/api/client.proto\x1a\x1fgoogle/api/field_behavior.proto\x1a\x19google/api/resource.proto\x1a\x1fgoogle/protobuf/timestamp.proto\x1a\x1eservora/errors/v1/errors.proto\x1a+servora/security/audit/v1/annotations.proto\x1a+servora/security/authn/v1/annotations.proto\x1a+servora/security/authz/v1/annotations.proto\"\xa4\v\n" +
 	"\vPipelineRun\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x16\n" +
 	"\x03uid\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x03uid\x12\x1f\n" +
@@ -1248,7 +1263,9 @@ const file_plateau_devops_v1_pipeline_run_proto_rawDesc = "" +
 	"\vduration_ms\x18\x18 \x01(\x03B\x04\xe2A\x01\x03R\n" +
 	"durationMs\x123\n" +
 	"\x12topology_available\x18\x19 \x01(\bB\x04\xe2A\x01\x03R\x11topologyAvailable\x12>\n" +
-	"\x05tasks\x18\x1a \x03(\v2\".plateau.devops.v1.PipelineTaskRunB\x04\xe2A\x01\x03R\x05tasks:n\xeaAk\n" +
+	"\x05tasks\x18\x1a \x03(\v2\".plateau.devops.v1.PipelineTaskRunB\x04\xe2A\x01\x03R\x05tasks\x12!\n" +
+	"\timage_url\x18\x1b \x01(\tB\x04\xe2A\x01\x03R\bimageUrl\x12'\n" +
+	"\fimage_digest\x18\x1c \x01(\tB\x04\xe2A\x01\x03R\vimageDigest:n\xeaAk\n" +
 	"\x1edevops.plateau.dev/PipelineRun\x12.projects/{project}/pipelineRuns/{pipeline_run}*\fpipelineRuns2\vpipelineRun\"\xfd\x04\n" +
 	"\x0fPipelineTaskRun\x12!\n" +
 	"\ttask_name\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\btaskName\x12(\n" +
