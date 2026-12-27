@@ -1449,3 +1449,39 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 51: 初始化 framework 独立分支与本地 HTTP 开发环境
+<!-- trellis-session: v=2 fp=17f6fbe1bf9cbde0 -->
+
+**Date**: 2026-12-27
+**Task**: 初始化 framework 独立分支与本地 HTTP 开发环境
+**Package**: plateau
+**Branch**: `framework`
+
+### Summary
+
+framework 保留 Identity、Admin、Audit 和两个 Web，使用 dekit 进行宿主机开发，使用 Compose 和 Caddy 进行单机交付。
+
+### Main Changes
+
+- 移除云平台应用、Kubernetes 依赖和租户管理。保留 Actor、MCP、OpenFGA 和 NATS + ClickHouse 审计。
+- 由 Go Admin 维护独立 OIDC 会话；本地只在回环地址使用 HTTP，生产保留 HTTPS 与 Secure Cookie。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `4dbb6915` | refactor(framework): 裁剪云平台业务与 Kubernetes 专属依赖 |
+| `b5082e17` | feat(framework): 恢复 Admin 独立会话与 OIDC 登录 |
+| `fb239f18` | feat(framework): 接入 dekit、Docker Compose 与 Caddy 单机交付 |
+| `d07ba1cd` | feat(framework): 本地开发默认使用回环 HTTP |
+
+### Testing
+
+- [OK] 浏览器验证两种环境的登录、登出、SSO、Cookie 隔离和 MCP 鉴权；验证容器重启与审计回查。
+- [OK] Go 编译、静态检查、前端认证测试、OpenFGA、生成一致性和推送钩子通过。
+
+### Status
+
+[OK] **Completed**
