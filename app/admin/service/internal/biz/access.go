@@ -25,8 +25,6 @@ const (
 	PermManageClients = "manage_clients"
 	PermManageIdps    = "manage_idps"
 	PermReadAudit     = "read_audit"
-	PermViewTenants   = "view_tenants"
-	PermManageTenants = "manage_tenants"
 )
 
 var adminPermissionOrder = []string{
@@ -36,8 +34,6 @@ var adminPermissionOrder = []string{
 	PermManageClients,
 	PermManageIdps,
 	PermReadAudit,
-	PermViewTenants,
-	PermManageTenants,
 }
 
 // AccessUsecase evaluates real-time OpenFGA permissions and resolves current administrator profile from Identity.
@@ -75,10 +71,8 @@ func (uc *AccessUsecase) GetAccess(ctx context.Context, actor security.Actor) (*
 		return nil, ErrUnauthenticated
 	}
 
-	if !uc.seed.Seeded() {
-		if seedErr := uc.seed.Ensure(ctx); seedErr != nil {
-			uc.log.WarnContext(ctx, "bootstrap admin seed sync failed during access check", "err", seedErr)
-		}
+	if err := uc.ensureSeed(ctx); err != nil {
+		return nil, err
 	}
 
 	perms, err := uc.Permissions(ctx, actor)
@@ -89,6 +83,41 @@ func (uc *AccessUsecase) GetAccess(ctx context.Context, actor security.Actor) (*
 		return nil, ErrAccessDenied
 	}
 
+	user, err := uc.activeUser(ctx, actor)
+	if err != nil {
+		return nil, err
+	}
+	return &adminv1.GetAccessResponse{User: user, Permissions: perms}, nil
+}
+
+// CheckAccess validates a new or existing application session without fetching unrelated permissions.
+func (uc *AccessUsecase) CheckAccess(ctx context.Context, actor security.Actor) error {
+	if actor.Type != security.ActorTypeHuman || !actor.Valid() {
+		return ErrUnauthenticated
+	}
+	if err := uc.ensureSeed(ctx); err != nil {
+		return err
+	}
+	allowed, err := uc.authorizer.Check(ctx, actor, PermAccessAdmin, PlatformResourceType, PlatformResourceID)
+	if err != nil {
+		return err
+	}
+	if !allowed {
+		return ErrAccessDenied
+	}
+	_, err = uc.activeUser(ctx, actor)
+	return err
+}
+
+func (uc *AccessUsecase) ensureSeed(ctx context.Context) error {
+	if err := uc.seed.Ensure(ctx); err != nil {
+		uc.log.WarnContext(ctx, "bootstrap admin seed sync failed during access check", "err", err)
+		return err
+	}
+	return nil
+}
+
+func (uc *AccessUsecase) activeUser(ctx context.Context, actor security.Actor) (*identityv1.User, error) {
 	name, err := identityv1.NewUserName(actor.ID).Format()
 	if err != nil {
 		return nil, ErrUnauthenticated
@@ -100,14 +129,11 @@ func (uc *AccessUsecase) GetAccess(ctx context.Context, actor security.Actor) (*
 		}
 		return nil, err
 	}
-	if user.GetStatus() != identityv1.UserStatus_USER_STATUS_ACTIVE {
+	if user.GetUserId() != actor.ID || user.GetStatus() != identityv1.UserStatus_USER_STATUS_ACTIVE ||
+		user.GetDeleteTime() != nil || !user.GetEmailVerified() || len(user.GetRequiredActions()) != 0 {
 		return nil, ErrAccessDenied
 	}
-
-	return &adminv1.GetAccessResponse{
-		User:        user,
-		Permissions: perms,
-	}, nil
+	return user, nil
 }
 
 // Permissions queries OpenFGA BatchCheck for all Admin permission codes in deterministic order.

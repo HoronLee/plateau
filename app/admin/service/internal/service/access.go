@@ -19,7 +19,7 @@ type AccessService struct {
 	uc *biz.AccessUsecase
 }
 
-// NewAccessService constructs AccessService for stateless admin access inspection.
+// NewAccessService constructs AccessService for real-time admin access inspection.
 func NewAccessService(uc *biz.AccessUsecase) (*AccessService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("admin access service: usecase is nil")

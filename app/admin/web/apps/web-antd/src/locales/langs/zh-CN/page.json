@@ -14,9 +14,6 @@
   "overview": {
     "title": "总览"
   },
-  "tenants": {
-    "title": "租户管理"
-  },
   "users": {
     "title": "用户管理"
   }

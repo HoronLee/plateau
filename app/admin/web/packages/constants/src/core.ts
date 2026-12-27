@@ -3,7 +3,7 @@ import type { SupportedLanguagesType } from '@vben-core/typings';
 /**
  * @zh_CN 登录页面 url 地址
  */
-export const LOGIN_PATH = '/auth/login';
+export const LOGIN_PATH = '/login';
 
 /**
  * 语言选项；value 默认为 string 以支持运行时注册自定义语言（见 setSupportLanguages）

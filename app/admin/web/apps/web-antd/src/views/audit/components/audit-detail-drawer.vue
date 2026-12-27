@@ -183,7 +183,7 @@ async function fetchTraceTimeline(traceId: string, force = false) {
       return;
     }
     if (resolved.category === 'forbidden') {
-      await authStore.ensureAccess(true);
+      await authStore.refreshAccessAfterForbidden();
     }
     timelineError.value = resolved.message;
   } finally {
@@ -233,7 +233,7 @@ async function fetchEventByName(resourceName: string, forceTimeline = false) {
       return;
     }
     if (resolved.category === 'forbidden') {
-      await authStore.ensureAccess(true);
+      await authStore.refreshAccessAfterForbidden();
     }
     detailError.value = resolved.message;
   } finally {

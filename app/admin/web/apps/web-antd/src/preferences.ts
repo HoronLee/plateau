@@ -3,6 +3,7 @@ import { defineOverridesPreferences } from '@vben/preferences';
 export const overridesPreferences = defineOverridesPreferences({
   app: {
     accessMode: 'frontend',
+    defaultAvatar: '',
     defaultHomePath: '/overview',
     enableRefreshToken: false,
     loginExpiredMode: 'page',
@@ -10,6 +11,9 @@ export const overridesPreferences = defineOverridesPreferences({
   },
   copyright: {
     enable: false,
+  },
+  logo: {
+    source: '/favicon.ico',
   },
   shortcutKeys: {
     globalLockScreen: false,

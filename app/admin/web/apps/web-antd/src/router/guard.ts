@@ -1,11 +1,9 @@
 import type { Router } from 'vue-router';
 
-import { LOGIN_PATH } from '@vben/constants';
 import { preferences } from '@vben/preferences';
 import { useAccessStore } from '@vben/stores';
 import { startProgress, stopProgress } from '@vben/utils';
 
-import { sanitizeReturnTo } from '#/api';
 import { accessRoutes, coreRouteNames } from '#/router/routes';
 import { useAuthStore } from '#/store';
 
@@ -31,41 +29,19 @@ function setupCommonGuard(router: Router) {
 }
 
 function setupAccessGuard(router: Router) {
-  router.beforeEach(async (to, from) => {
+  router.beforeEach(async (to) => {
+    // 登录、回调错误及退出结果页不探测会话，只有用户主动登录才启动 SSO。
+    if (coreRouteNames.includes(to.name as string) || to.meta.ignoreAccess) {
+      return true;
+    }
+
     const accessStore = useAccessStore();
     const authStore = useAuthStore();
-
-    if (coreRouteNames.includes(to.name as string)) {
-      if (to.path === LOGIN_PATH) {
-        // 携带认证错误提示参数时直接展示登录页提示，避免重探测死循环
-        if (to.query.error) {
-          return true;
-        }
-        if (authStore.accessStatus === 'authenticated') {
-          const rawRedirect = Array.isArray(to.query.redirect)
-            ? to.query.redirect[0]
-            : to.query.redirect;
-          return sanitizeReturnTo(rawRedirect);
-        }
-      }
-      return true;
-    }
-
-    if (to.meta.ignoreAccess) {
-      return true;
-    }
-
     const status = await authStore.ensureAccess();
 
     if (status === 'unauthenticated') {
-      return {
-        path: LOGIN_PATH,
-        query:
-          to.fullPath === preferences.app.defaultHomePath
-            ? {}
-            : { redirect: to.fullPath },
-        replace: true,
-      };
+      authStore.redirectToLogin(to.fullPath);
+      return false;
     }
 
     if (status === 'forbidden') {
@@ -97,17 +73,8 @@ function setupAccessGuard(router: Router) {
     accessStore.setAccessRoutes(accessibleRoutes);
     accessStore.setIsAccessChecked(true);
 
-    const rawFromRedirect = Array.isArray(from.query.redirect)
-      ? from.query.redirect[0]
-      : from.query.redirect;
-    let redirectPath =
-      to.path === '/' ? preferences.app.defaultHomePath : to.fullPath;
-    if (rawFromRedirect) {
-      redirectPath = sanitizeReturnTo(rawFromRedirect);
-    }
-
     return {
-      ...router.resolve(redirectPath),
+      ...router.resolve(to.fullPath),
       replace: true,
     };
   });

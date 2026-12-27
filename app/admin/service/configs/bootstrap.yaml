@@ -6,49 +6,43 @@ server:
       addr: "0.0.0.0:20020"
       timeout: 30s
 
+database:
+  dsn: "${ADMIN_DATABASE_SOURCE:postgres://postgres:postgres@127.0.0.1:5432/admin?sslmode=disable}"
+
 client:
   services:
     - name: identity.service
       endpoints:
         - protocol: grpc
-          endpoint: "${IDENTITY_GRPC_ENDPOINT:discovery:///identity.service}"
+          endpoint: "${IDENTITY_GRPC_ENDPOINT:127.0.0.1:20001}"
           timeout: 5s
     - name: audit.service
       endpoints:
         - protocol: grpc
-          endpoint: "${AUDIT_GRPC_ENDPOINT:discovery:///audit.service}"
-          timeout: 5s
-    - name: resourcemanager.service
-      endpoints:
-        - protocol: grpc
-          endpoint: "${RESOURCEMANAGER_GRPC_ENDPOINT:discovery:///resourcemanager.service}"
+          endpoint: "${AUDIT_GRPC_ENDPOINT:127.0.0.1:20011}"
           timeout: 5s
 
 app:
   name: admin.service
   version: "${APP_VERSION:dev}"
   env: "${APP_ENV:dev}"
-  external_url: "${ADMIN_PUBLIC_ORIGIN:https://admin.plateau.localhost}"
+  external_url: "${ADMIN_PUBLIC_ORIGIN:https://admin.framework.localhost}"
 
 obs:
-  otlp:
-    endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:otel-collector:4317}"
-    insecure: true
   log:
     level: "${LOG_LEVEL:LOG_LEVEL_INFO}"
     backends:
       - stdout: {}
-      - otel: {}
+      - file:
+          path: ./logs/admin.log
+          max_size: 100
+          max_backups: 7
+          max_age: 30
+          compress: true
   trace:
-    enable: true
-    sampling_ratio: 1.0
+    enable: false
   metrics:
     prometheus:
-      enable: true
+      enable: false
     otlp:
-      enable: true
-      export_interval: 15s
-
-registry:
-  k8s:
-    enable: true
+      enable: false

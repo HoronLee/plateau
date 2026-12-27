@@ -21,6 +21,10 @@ var _auditRules = map[string]*v1.AuditRule{
 	"/plateau.admin.v1.AuditService/ListServices": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
+	"/plateau.admin.v1.AuthService/Logout": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_AUTHN,
+	},
 	"/plateau.admin.v1.IdentityProviderService/CreateIdentityProvider": {
 		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
 		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
@@ -78,32 +82,6 @@ var _auditRules = map[string]*v1.AuditRule{
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
 	"/plateau.admin.v1.OAuthClientService/UpdateOAuthClient": {
-		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
-		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
-	},
-	"/plateau.admin.v1.TenantService/FreezeOrganization": {
-		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
-		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
-	},
-	"/plateau.admin.v1.TenantService/GetOrganization": {
-		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
-	},
-	"/plateau.admin.v1.TenantService/GetProject": {
-		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
-	},
-	"/plateau.admin.v1.TenantService/ListOrganizationMembers": {
-		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
-	},
-	"/plateau.admin.v1.TenantService/ListOrganizations": {
-		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
-	},
-	"/plateau.admin.v1.TenantService/ListProjectMembers": {
-		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
-	},
-	"/plateau.admin.v1.TenantService/ListProjects": {
-		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
-	},
-	"/plateau.admin.v1.TenantService/UnfreezeOrganization": {
 		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
 		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
 	},

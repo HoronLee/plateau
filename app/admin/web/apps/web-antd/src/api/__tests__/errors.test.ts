@@ -1,19 +1,13 @@
 import { AdminAuditErrorReason } from '@plateau/api/plateau/admin/v1/audit.errors';
 import { AdminIdentityProviderErrorReason } from '@plateau/api/plateau/admin/v1/idp.errors';
 import { AdminClientErrorReason } from '@plateau/api/plateau/admin/v1/oauth_client.errors';
-import { AdminTenantErrorReason } from '@plateau/api/plateau/admin/v1/tenant.errors';
 import { AdminUserErrorReason } from '@plateau/api/plateau/admin/v1/user.errors';
 import { CrudErrorReason } from '@servora/proto-utils/error-reasons/servora/crud/v1/errors';
 import { SecurityErrorReason } from '@servora/proto-utils/error-reasons/servora/security/errors/v1/errors';
 import { ApiError } from '@servora/proto-utils/errors';
 import { describe, expect, it } from 'vitest';
 
-import {
-  buildOidcLoginUrl,
-  createAdminApi,
-  GATEWAY_LOGOUT_PATH,
-  sanitizeReturnTo,
-} from '../client';
+import { buildOidcLoginUrl, createAdminApi, sanitizeReturnTo } from '../client';
 import { resolveAdminApiError } from '../errors';
 import { createIdentityProvidersApi } from '../identity-providers';
 import { createOAuthClientsApi } from '../oauth-clients';
@@ -39,28 +33,38 @@ function httpError(
 }
 
 describe('oidc login URL builder', () => {
-  it('allows valid in-site relative paths and rejects open redirects or gateway/auth loops', () => {
-    expect(GATEWAY_LOGOUT_PATH).toBe('/oauth2/logout');
+  it('preserves the requested page without allowing external or recursive redirects', () => {
     expect(sanitizeReturnTo('/users?view=deleted')).toBe('/users?view=deleted');
     expect(sanitizeReturnTo(undefined)).toBe('/overview');
     expect(sanitizeReturnTo('https://evil.example/phish')).toBe('/overview');
     expect(sanitizeReturnTo('//evil.example/phish')).toBe('/overview');
     expect(sanitizeReturnTo(String.raw`/\evil.example`)).toBe('/overview');
-    expect(sanitizeReturnTo('/auth/login?error=access_denied')).toBe(
+    expect(sanitizeReturnTo('/login?error=access_denied')).toBe('/overview');
+    expect(sanitizeReturnTo('/LOGIN/')).toBe('/overview');
+    expect(sanitizeReturnTo('/users/../login')).toBe('/overview');
+    expect(sanitizeReturnTo('/%2fevil.example')).toBe('/overview');
+    expect(sanitizeReturnTo('/mcp')).toBe('/overview');
+    expect(sanitizeReturnTo('/.well-known/oauth-protected-resource')).toBe(
       '/overview',
     );
-    expect(sanitizeReturnTo('/oauth2/logout')).toBe('/overview');
-    expect(sanitizeReturnTo('/oauth2/callback?code=xyz')).toBe('/overview');
     expect(sanitizeReturnTo('/forbidden')).toBe('/overview');
     expect(sanitizeReturnTo('/service-unavailable?redirect=/users')).toBe(
       '/overview',
     );
     expect(sanitizeReturnTo('/v1/admin/access')).toBe('/overview');
-    expect(buildOidcLoginUrl()).toBe('/');
-    expect(buildOidcLoginUrl('/users?view=deleted')).toBe(
-      '/users?view=deleted',
+    expect(buildOidcLoginUrl()).toBe(
+      '/v1/admin/auth/login?return_to=%2Foverview',
     );
-    expect(buildOidcLoginUrl('/oauth2/logout')).toBe('/overview');
+    const page = '/users?view=deleted&filter=a%26b#details';
+    const login = new URL(
+      buildOidcLoginUrl(page),
+      'https://admin.framework.localhost',
+    );
+    expect(login.pathname).toBe('/v1/admin/auth/login');
+    expect(login.searchParams.get('return_to')).toBe(page);
+    expect(buildOidcLoginUrl('/v1/admin/auth/callback?code=xyz')).toBe(
+      '/v1/admin/auth/login?return_to=%2Foverview',
+    );
     expect(typeof createAdminApi().access.GetAccess).toBe('function');
   });
 });
@@ -138,6 +142,15 @@ describe('resolveAdminApiError', () => {
       category: 'unavailable',
       preserveSession: true,
     });
+
+    expect(
+      resolveAdminApiError(
+        httpError(
+          503,
+          SecurityErrorReason.SECURITY_ERROR_REASON_UNAUTHENTICATED,
+        ),
+      ),
+    ).toMatchObject({ category: 'unavailable', preserveSession: true });
   });
 
   it('distinguishes protection, conflict, not-found, and mail failure reasons accurately', () => {
@@ -494,77 +507,6 @@ describe('resolveAdminApiError', () => {
       preserveSession: true,
     });
     expect(idpDownstream.message).not.toContain('upstream_secret_value');
-  });
-
-  it('maps all AdminTenantErrorReason codes while preserving session and redacting internals', () => {
-    const api = createAdminApi();
-    expect(typeof api.tenants.ListOrganizations).toBe('function');
-    expect(typeof api.tenants.FreezeOrganization).toBe('function');
-
-    expect(
-      resolveAdminApiError(
-        httpError(
-          404,
-          AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_ORGANIZATION_NOT_FOUND,
-        ),
-      ),
-    ).toMatchObject({
-      category: 'not_found',
-      preserveSession: true,
-      shouldRefreshRecord: true,
-    });
-
-    expect(
-      resolveAdminApiError(
-        httpError(
-          404,
-          AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_PROJECT_NOT_FOUND,
-        ),
-      ),
-    ).toMatchObject({
-      category: 'not_found',
-      preserveSession: true,
-      shouldRefreshRecord: true,
-    });
-
-    expect(
-      resolveAdminApiError(
-        httpError(
-          409,
-          AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_INVALID_STATE,
-        ),
-      ),
-    ).toMatchObject({
-      category: 'invalid_state',
-      preserveSession: true,
-      shouldRefreshRecord: true,
-    });
-
-    expect(
-      resolveAdminApiError(
-        httpError(
-          409,
-          AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_ETAG_MISMATCH,
-        ),
-      ),
-    ).toMatchObject({
-      category: 'etag_mismatch',
-      preserveSession: true,
-      shouldRefreshRecord: true,
-    });
-
-    const tenantDownstream = resolveAdminApiError(
-      httpError(
-        503,
-        AdminTenantErrorReason.ADMIN_TENANT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE,
-        'resourcemanager grpc dial failed secret=rm_internal_key',
-      ),
-    );
-    expect(tenantDownstream).toMatchObject({
-      category: 'unavailable',
-      preserveSession: true,
-    });
-    expect(tenantDownstream.message).not.toContain('rm_internal_key');
   });
 
   it('redacts unknown exceptions without echoing raw message or stack', () => {

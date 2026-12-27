@@ -23,6 +23,8 @@ export default defineConfig(async () => {
         dedupe: ['@horonlee/plateau-utils', '@servora/proto-utils'],
       },
       server: {
+        allowedHosts: ['admin.framework.localhost'],
+        ws: { clientPort: 443, protocol: 'wss' },
         port: 20_022,
         strictPort: true,
         proxy: {

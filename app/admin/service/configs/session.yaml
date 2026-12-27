@@ -1,0 +1,9 @@
+session:
+  # Fixed expiry: a read in flight during logout must not upsert the destroyed session.
+  lifetime: 28800s
+  cookie:
+    name: __Host-admin_session
+    path: /
+    secure: true
+    http_only: true
+    same_site: SAME_SITE_LAX

@@ -15,9 +15,7 @@ const authStore = useAuthStore();
 const retrying = ref(false);
 
 const subtitle = computed(
-  () =>
-    authStore.accessErrorMessage ||
-    '下游身份或权限服务暂时不可用，当前网关登录态仍有效，恢复后可直接重试。',
+  () => authStore.accessErrorMessage || '暂时无法确认管理权限，请稍后重试。',
 );
 
 const targetPath = computed(() => {

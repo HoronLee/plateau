@@ -1,0 +1,31 @@
+syntax = "proto3";
+
+package plateau.admin.v1;
+
+import "google/api/annotations.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/admin/v1;adminv1";
+
+// AuthService 管理当前浏览器的 Admin 会话。
+service AuthService {
+  // Logout 仅结束当前 Admin 会话，不退出账号中心。
+  rpc Logout(LogoutRequest) returns (LogoutResponse) {
+    option (google.api.http) = {
+      post: "/v1/admin/auth/logout"
+      body: "*"
+    };
+    option (servora.security.authn.v1.rule) = {mode: AUTHN_MODE_REQUIRED};
+    option (servora.security.authz.v1.rule) = {mode: AUTHZ_MODE_NONE};
+    option (servora.security.audit.v1.rule) = {
+      mode: AUDIT_MODE_ENABLED
+      category: AUDIT_CATEGORY_AUTHN
+    };
+  }
+}
+
+message LogoutRequest {}
+
+message LogoutResponse {}

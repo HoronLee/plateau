@@ -85,7 +85,7 @@ const redirectPlaceholder = computed(() => {
   if (form.value.applicationType === 'APPLICATION_TYPE_NATIVE') {
     return '每行填写一个回调地址，例如：\nmyapp://callback\nhttp://127.0.0.1:8080/callback';
   }
-  return '每行填写一个精确匹配的回调地址，例如：\nhttps://app.example.com/auth/callback\nhttps://app.plateau.localhost/auth/callback';
+  return '每行填写一个精确匹配的回调地址，例如：\nhttps://app.example.com/auth/callback\nhttps://app.framework.localhost/auth/callback';
 });
 
 function selectPreset(presetKey: OAuthClientPresetKey) {
@@ -301,7 +301,7 @@ const [Drawer, drawerApi] = useVbenDrawer({
             </p>
             <p v-else class="text-muted-foreground m-0 text-xs">
               支持小写字母、数字与连字符，如
-              <code class="font-mono">blog-web</code>，创建后固定不变。
+              <code class="font-mono">portal-web</code>，创建后固定不变。
             </p>
           </div>
         </div>

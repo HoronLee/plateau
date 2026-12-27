@@ -4,7 +4,6 @@ import { useRoute } from 'vue-router';
 
 import { Alert, Button } from 'ant-design-vue';
 
-import { sanitizeReturnTo } from '#/api';
 import { useAuthStore } from '#/store';
 
 defineOptions({ name: 'AdminOidcLogin' });
@@ -42,9 +41,9 @@ const callbackNotice = computed<CallbackNotice | null>(() => {
     }
     case 'login_failed': {
       return {
-        description: '登录握手已过期或未完成，请重新点击下方按钮发起认证。',
-        message: '登录握手未完成',
-        type: 'info',
+        description: '登录请求已过期或未完成，请重新登录。',
+        message: '登录失败',
+        type: 'error',
       };
     }
     case 'service_unavailable': {
@@ -60,23 +59,12 @@ const callbackNotice = computed<CallbackNotice | null>(() => {
   }
 });
 
-const targetReturnTo = computed(() => {
-  const rawRedirect = Array.isArray(route.query.redirect)
+function handleOidcLogin() {
+  const target = Array.isArray(route.query.redirect)
     ? route.query.redirect[0]
     : route.query.redirect;
-  if (!rawRedirect) {
-    return '/';
-  }
-  try {
-    return sanitizeReturnTo(decodeURIComponent(rawRedirect));
-  } catch {
-    return '/';
-  }
-});
-
-function handleOidcLogin() {
   redirecting.value = true;
-  authStore.startOidcLogin(targetReturnTo.value);
+  authStore.startOidcLogin(target);
 }
 </script>
 
@@ -87,8 +75,7 @@ function handleOidcLogin() {
         管理员登录
       </h2>
       <p class="text-muted-foreground text-sm">
-        仅限配置授权的平台管理员访问，身份凭证由 Plateau Account Center
-        统一验证。
+        使用有管理权限的账号登录。若账号中心仍处于登录状态，可直接进入后台。
       </p>
     </div>
 
@@ -98,6 +85,13 @@ function handleOidcLogin() {
       :message="callbackNotice.message"
       show-icon
       :type="callbackNotice.type"
+    />
+    <Alert
+      v-else-if="authStore.loggedOut"
+      description="账号中心仍可保持登录。如需切换账号，请先在账号中心退出。"
+      message="已退出管理后台"
+      show-icon
+      type="success"
     />
 
     <Button

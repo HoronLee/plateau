@@ -12,12 +12,13 @@ import (
 	adminconf "github.com/HoronLee/plateau/app/admin/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/admin/service/internal/data"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
+	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
-	k8sreg "github.com/Servora-Kit/servora/registry/k8s"
 	"github.com/go-kratos/kratos/v3"
 	"github.com/go-kratos/kratos/v3/transport/http"
 
@@ -53,12 +54,13 @@ func run() error {
 		flagconf,
 		bootstrap.Name(Name),
 		bootstrap.Version(Version),
-		bootstrap.WithRegistry(k8sreg.Driver()),
 	)
 	if err != nil {
 		return err
 	}
 	serverCfg := &serverv1.Server{}
+	dbCfg := &dbv1.Database{}
+	sessionCfg := &sessionpb.Session{}
 	clientCfg := &clientv1.Client{}
 	adminCfg := &adminconf.Admin{}
 	oidcClientCfg := &oidcpb.OIDCClient{}
@@ -66,11 +68,11 @@ func run() error {
 	natsCfg := &natspb.NATS{}
 	auditCfg := &auditpb.AuditEmitter{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
-	if err := bootstrap.Scan(rt, serverCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg, jwtAuthnCfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, dbCfg, sessionCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg, jwtAuthnCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan Admin configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, serverCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg, jwtAuthnCfg)
+		return wireApp(rt, serverCfg, dbCfg, sessionCfg, clientCfg, adminCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg, jwtAuthnCfg)
 	})
 }

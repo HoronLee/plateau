@@ -2,12 +2,14 @@ import type * as VueRouterModule from 'vue-router';
 
 import type { AdminApi } from '#/api/client';
 
-import { useAccessStore, useUserStore } from '@vben/stores';
+import { createApp } from 'vue';
+
+import { initStores, useAccessStore, useUserStore } from '@vben/stores';
 
 import { AdminUserErrorReason } from '@plateau/api/plateau/admin/v1/user.errors';
 import { SecurityErrorReason } from '@servora/proto-utils/error-reasons/servora/security/errors/v1/errors';
 import { ApiError } from '@servora/proto-utils/errors';
-import { createPinia, setActivePinia } from 'pinia';
+import { message } from 'ant-design-vue';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import * as apiModule from '#/api/client';
@@ -15,6 +17,7 @@ import * as apiModule from '#/api/client';
 import { resolveUserDisplayName, useAuthStore } from '../auth';
 
 const getAccessMock = vi.fn();
+const logoutMock = vi.fn();
 const replaceMock = vi.fn();
 
 vi.mock('vue-router', async (importOriginal) => {
@@ -29,8 +32,9 @@ vi.mock('vue-router', async (importOriginal) => {
 });
 
 describe('useAuthStore', () => {
-  beforeEach(() => {
-    setActivePinia(createPinia());
+  beforeEach(async () => {
+    await initStores(createApp({}), { namespace: 'admin-test' });
+    logoutMock.mockReset();
     getAccessMock.mockReset();
     replaceMock.mockReset();
     vi.spyOn(apiModule, 'createAdminApi').mockReturnValue({
@@ -38,9 +42,9 @@ describe('useAuthStore', () => {
         GetAccess: getAccessMock,
       },
       audit: {} as AdminApi['audit'],
+      auth: { Logout: logoutMock },
       identityProviders: {} as AdminApi['identityProviders'],
       oauthClients: {} as AdminApi['oauthClients'],
-      tenants: {} as AdminApi['tenants'],
       users: {} as AdminApi['users'],
     });
   });
@@ -62,8 +66,8 @@ describe('useAuthStore', () => {
         'manage_users',
         'expunge_users',
         'manage_idps',
-        'view_tenants',
-        'manage_tenants',
+        'manage_clients',
+        'read_audit',
       ],
       user: {
         email: 'admin@plateau.local',
@@ -83,16 +87,16 @@ describe('useAuthStore', () => {
     expect(authStore.hasPermission('manage_users')).toBe(true);
     expect(authStore.hasPermission('expunge_users')).toBe(true);
     expect(authStore.hasPermission('manage_idps')).toBe(true);
-    expect(authStore.hasPermission('view_tenants')).toBe(true);
-    expect(authStore.hasPermission('manage_tenants')).toBe(true);
+    expect(authStore.hasPermission('manage_clients')).toBe(true);
+    expect(authStore.hasPermission('read_audit')).toBe(true);
     expect(userStore.userInfo?.realName).toBe('Platform Admin');
     expect(accessStore.accessCodes).toEqual([
       'access_admin',
       'manage_users',
       'expunge_users',
       'manage_idps',
-      'view_tenants',
-      'manage_tenants',
+      'manage_clients',
+      'read_audit',
     ]);
   });
 
@@ -157,7 +161,7 @@ describe('useAuthStore', () => {
     expect(authStore.currentUser?.userId).toBe('u_admin');
   });
 
-  it('handles 401 via gateway full-page navigation and navigates to /oauth2/logout on logout', async () => {
+  it('starts one Admin login on concurrent 401 responses and preserves the current page', async () => {
     getAccessMock.mockRejectedValueOnce(
       new ApiError({
         httpStatus: 401,
@@ -178,13 +182,86 @@ describe('useAuthStore', () => {
 
     const navigateLogin = vi.fn();
     authStore.redirectToLogin(undefined, navigateLogin);
-    expect(navigateLogin).toHaveBeenCalledWith('/users?view=deleted');
+    authStore.redirectToLogin(undefined, navigateLogin);
+    expect(navigateLogin).toHaveBeenCalledTimes(1);
+    expect(navigateLogin).toHaveBeenCalledWith(
+      '/v1/admin/auth/login?return_to=%2Fusers%3Fview%3Ddeleted',
+    );
+  });
 
-    const navigateLogout = vi.fn();
-    await authStore.logout(navigateLogout);
-    expect(navigateLogout).toHaveBeenCalledWith('/oauth2/logout');
+  it('waits for logout, clears access and stays on the local login page despite late responses', async () => {
+    const authStore = useAuthStore();
+    const access = {
+      permissions: ['access_admin', 'manage_users'],
+      user: { userId: 'u_admin' },
+    };
+    getAccessMock.mockResolvedValueOnce(access);
+    await authStore.ensureAccess();
+    const check = Promise.withResolvers<typeof access>();
+    getAccessMock.mockReturnValueOnce(check.promise);
+    const pendingAccess = authStore.ensureAccess(true);
+    const request = Promise.withResolvers<undefined>();
+    logoutMock.mockReturnValueOnce(request.promise);
+    const logout = authStore.logout();
+    await authStore.logout();
+    expect(logoutMock).toHaveBeenCalledTimes(1);
+    expect(logoutMock).toHaveBeenCalledWith({});
+    expect(replaceMock).not.toHaveBeenCalled();
+    expect(authStore.currentUser?.userId).toBe('u_admin');
+    request.resolve(undefined);
+    await logout;
+    check.resolve(access);
+    await pendingAccess;
+    expect(replaceMock).toHaveBeenCalledWith('/login');
+    expect(useAccessStore().accessCodes).toEqual([]);
+    expect(useUserStore().userInfo).toBeNull();
+    const navigate = vi.fn();
+    authStore.redirectToLogin(undefined, navigate);
+    expect(navigate).not.toHaveBeenCalled();
+    authStore.startOidcLogin(undefined, navigate);
+    expect(navigate).toHaveBeenCalledWith(
+      '/v1/admin/auth/login?return_to=%2Foverview',
+    );
     expect(authStore.accessStatus).toBe('unauthenticated');
     expect(authStore.currentUser).toBeNull();
+  });
+
+  it('treats an expired session during logout as signed out without starting SSO', async () => {
+    const authStore = useAuthStore();
+    logoutMock.mockRejectedValueOnce(
+      new ApiError({
+        httpStatus: 401,
+        kind: 'http',
+        message: 'HTTP 401',
+        method: 'Logout',
+        service: 'AuthService',
+      }),
+    );
+    await authStore.logout();
+    expect(replaceMock).toHaveBeenCalledWith('/login');
+    expect(authStore.loggedOut).toBe(true);
+    expect(getAccessMock).not.toHaveBeenCalled();
+  });
+
+  it('does not report a successful logout when the service is unreachable', async () => {
+    const authStore = useAuthStore();
+    getAccessMock.mockResolvedValueOnce({
+      permissions: ['access_admin'],
+      user: { userId: 'u_admin' },
+    });
+    await authStore.ensureAccess();
+    logoutMock.mockRejectedValueOnce(new Error('network unavailable'));
+    const notify = vi.spyOn(message, 'error');
+    try {
+      await authStore.logout();
+      expect(notify).toHaveBeenCalledWith('退出管理后台失败，请稍后重试。');
+      expect(replaceMock).not.toHaveBeenCalled();
+      expect(authStore.currentUser?.userId).toBe('u_admin');
+      expect(authStore.logoutLoading).toBe(false);
+    } finally {
+      message.destroy();
+      notify.mockRestore();
+    }
   });
 
   it('invalidates accessStore.isAccessChecked when refreshed access permissions change', async () => {

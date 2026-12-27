@@ -36,7 +36,6 @@ const canManageClients = computed(() =>
 );
 const canManageIdps = computed(() => authStore.hasPermission('manage_idps'));
 const canReadAudit = computed(() => authStore.hasPermission('read_audit'));
-const canViewTenants = computed(() => authStore.hasPermission('view_tenants'));
 
 const PERMISSION_CATALOG = [
   {
@@ -62,14 +61,6 @@ const PERMISSION_CATALOG = [
   {
     code: 'read_audit',
     label: '审计日志查阅',
-  },
-  {
-    code: 'view_tenants',
-    label: '租户只读巡检',
-  },
-  {
-    code: 'manage_tenants',
-    label: '租户冻结治理',
   },
 ] as const;
 
@@ -119,10 +110,6 @@ function goToIdentityProviders() {
 
 function goToAuditLogs() {
   router.push('/audit');
-}
-
-function goToTenants() {
-  router.push('/tenants');
 }
 </script>
 
@@ -197,7 +184,7 @@ function goToTenants() {
       </Card>
 
       <Card :bordered="false" title="平台管理与合规审计快捷入口">
-        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-4">
+        <div class="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
           <Card size="small" title="正常用户列表">
             <p class="text-muted-foreground mb-4 text-sm">
               按邮箱、状态与用户 ID 查询全局账号，查看详情、编辑 7
@@ -259,22 +246,6 @@ function goToTenants() {
             >
               <Button :disabled="!canManageIdps" @click="goToIdentityProviders">
                 管理身份提供商
-              </Button>
-            </Tooltip>
-          </Card>
-
-          <Card size="small" title="租户管理">
-            <p class="text-muted-foreground mb-4 text-sm">
-              全平台只读巡检 SaaS
-              组织、下属项目与成员角色绑定，支持对活跃组织执行冻结与解冻治理并留痕审计。
-            </p>
-            <Tooltip
-              :title="
-                canViewTenants ? undefined : '当前账号缺少 view_tenants 权限'
-              "
-            >
-              <Button :disabled="!canViewTenants" @click="goToTenants">
-                进入租户管理
               </Button>
             </Tooltip>
           </Card>

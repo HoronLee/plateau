@@ -38,8 +38,8 @@ type OIDCClient struct {
 	Scopes       []string             `protobuf:"bytes,6,rep,name=scopes,proto3" json:"scopes,omitempty"`
 	HttpTimeout  *durationpb.Duration `protobuf:"bytes,7,opt,name=http_timeout,json=httpTimeout,proto3" json:"http_timeout,omitempty"`
 	HandshakeTtl *durationpb.Duration `protobuf:"bytes,8,opt,name=handshake_ttl,json=handshakeTtl,proto3" json:"handshake_ttl,omitempty"`
-	// 可选集群内部后端通信基址（如 http://identity-service:20000）：配置后将 OIDC 发现、换票、JWKS 与 UserInfo 请求
-	// 直发集群内服务端点，同时保持面向浏览器的跳转地址与令牌 iss 校验仍使用公开 issuer。
+	// 可选的内部通信基址（如 http://identity:20000），用于 OIDC 发现、换票、JWKS 和 UserInfo 请求。
+	// 面向浏览器的跳转地址与令牌 iss 校验仍使用公开 issuer。
 	InternalUrl   string `protobuf:"bytes,9,opt,name=internal_url,json=internalUrl,proto3" json:"internal_url,omitempty"`
 	unknownFields protoimpl.UnknownFields
 	sizeCache     protoimpl.SizeCache

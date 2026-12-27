@@ -18,10 +18,11 @@ import (
 	"github.com/HoronLee/plateau/app/admin/service/internal/biz"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
-	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authn/session"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	crudpb "github.com/Servora-Kit/servora/api/go/servora/crud/v1"
 	securityerrorspb "github.com/Servora-Kit/servora/api/go/servora/security/errors/v1"
+	httpsession "github.com/Servora-Kit/servora/security/session"
 	_ "github.com/Servora-Kit/servora/transport/server/http"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 	khttp "github.com/go-kratos/kratos/v3/transport/http"
@@ -460,26 +461,27 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	jwtEnv := newTestHumanJWTEnv(t)
+	browser := newTestBrowser(t)
 	recAuditor := &authCaptureAuditor{}
 
 	srv := khttp.NewServer(
+		khttp.Filter(httpsession.LoadAndSave(browser.manager)),
 		khttp.Middleware(
-			authnjwt.ServerFor[authnjwt.HumanClaims](jwtEnv.authn, rules.WithFuncs(adminv1.AuthnRules)),
+			session.Server(browser.authn, rules.WithFuncs(adminv1.AuthnRules)),
 			audit.Server(recAuditor, rules.WithFuncs(adminv1.AuditRules)),
 			openfga.Server(authorizer, rules.WithFuncs(adminv1.AuthzRules)),
 		),
 	)
 	adminv1.RegisterOAuthClientServiceHTTPServer(srv, svc)
 
-	execHTTP := func(method, path, body, token string) *httptest.ResponseRecorder {
+	execHTTP := func(method, path, body string, cookie *http.Cookie) *httptest.ResponseRecorder {
 		req := httptest.NewRequest(method, adminOrigin+path, strings.NewReader(body))
 		if method != http.MethodGet && method != http.MethodHead {
 			req.Header.Set("Content-Type", "application/json")
 			req.Header.Set("Origin", adminOrigin)
 		}
-		if token != "" {
-			req.Header.Set("Authorization", "Bearer "+token)
+		if cookie != nil {
+			req.AddCookie(cookie)
 		}
 		w := httptest.NewRecorder()
 		srv.ServeHTTP(w, req)
@@ -487,12 +489,12 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 	}
 
 	// 1. Unauthenticated request -> 401.
-	if w := execHTTP(http.MethodGet, "/v1/admin/oauth-clients", "", ""); w.Code != http.StatusUnauthorized {
+	if w := execHTTP(http.MethodGet, "/v1/admin/oauth-clients", "", nil); w.Code != http.StatusUnauthorized {
 		t.Fatalf("unauthenticated status = %d, want 401", w.Code)
 	}
 
 	// 2. Non-authorized user -> 403 + authz denied audit event even on AUDIT_MODE_DISABLED endpoint.
-	viewerCookie := jwtEnv.mintToken("viewer-1")
+	viewerCookie := browser.cookie(t, "viewer-1")
 	if w := execHTTP(http.MethodGet, "/v1/admin/oauth-clients", "", viewerCookie); w.Code != http.StatusForbidden {
 		t.Fatalf("unauthorized viewer status = %d, want 403", w.Code)
 	}
@@ -504,7 +506,7 @@ func TestOAuthClientServiceHTTPMiddlewareAuditAndRedaction(t *testing.T) {
 
 	// 3. Authorized admin read-only endpoints -> 200 OK & zero audit events.
 	recAuditor.events = nil
-	adminCookie := jwtEnv.mintToken("admin-1")
+	adminCookie := browser.cookie(t, "admin-1")
 	if w := execHTTP(http.MethodGet, "/v1/admin/oauth-clients?pageSize=20&includeTotal=true", "", adminCookie); w.Code != http.StatusOK {
 		t.Fatalf("ListOAuthClients status = %d body = %s", w.Code, w.Body.String())
 	}

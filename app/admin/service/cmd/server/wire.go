@@ -13,8 +13,10 @@ import (
 	"github.com/HoronLee/plateau/app/admin/service/internal/server"
 	"github.com/HoronLee/plateau/app/admin/service/internal/service"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
+	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
+	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	clientv1 "github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
@@ -26,6 +28,8 @@ import (
 func wireApp(
 	*bootstrap.Runtime,
 	*serverv1.Server,
+	*dbv1.Database,
+	*sessionpb.Session,
 	*clientv1.Client,
 	*adminconf.Admin,
 	*oidcpb.OIDCClient,

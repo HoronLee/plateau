@@ -29,9 +29,7 @@ import (
 	"github.com/HoronLee/plateau/app/admin/service/internal/data"
 	"github.com/HoronLee/plateau/app/admin/service/internal/service"
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
-	"github.com/HoronLee/plateau/security"
 	auditnats "github.com/HoronLee/plateau/security/audit/nats"
-	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
 	"github.com/HoronLee/plateau/security/authz/openfga"
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
@@ -41,7 +39,6 @@ import (
 	pkgch "github.com/Servora-Kit/servora/infra/clickhouse"
 	infranats "github.com/Servora-Kit/servora/infra/nats"
 	"github.com/go-kratos/kratos/v3"
-	"github.com/golang-jwt/jwt/v5"
 	"github.com/google/uuid"
 	natsserver "github.com/nats-io/nats-server/v2/server"
 	fgaclient "github.com/openfga/go-sdk/client"
@@ -66,7 +63,7 @@ func buildAuditBinary(t *testing.T) string {
 	}
 	cmd := exec.Command("go", "build", "-o", binPath, "./app/audit/service/cmd/server")
 	cmd.Dir = repoRoot
-	cmd.Env = append(os.Environ(), "CC=/usr/bin/clang")
+	cmd.Env = append(os.Environ(), "GOWORK=off", "CGO_ENABLED=0")
 	out, err := cmd.CombinedOutput()
 	if err != nil {
 		t.Fatalf("build audit server binary: %v\n%s", err, string(out))
@@ -164,7 +161,7 @@ func startRealIdentityWithAudit(
 	fgaURL, storeID, modelID string,
 	smtpAddr, adminCallbackURI string,
 	natsURL, auditSubject, traceEndpoint string,
-) (string, string, *rsa.PrivateKey) {
+) (string, string) {
 	t.Helper()
 	confDir := t.TempDir()
 	secretsDir := t.TempDir()
@@ -282,14 +279,14 @@ obs:
 			if res.StatusCode == http.StatusOK {
 				if grpcConn, dialErr := net.DialTimeout("tcp", iamGRPCAddr, 100*time.Millisecond); dialErr == nil {
 					_ = grpcConn.Close()
-					return iamOrigin, identityBootstrapPassword, rsaKey
+					return iamOrigin, identityBootstrapPassword
 				}
 			}
 		}
 		time.Sleep(50 * time.Millisecond)
 	}
 	t.Fatalf("Identity server did not become ready in time; logs:\n%s", logs.String())
-	return "", "", nil
+	return "", ""
 }
 
 func startRealAuditProcess(
@@ -422,6 +419,7 @@ func buildAuditEnabledAdminInstance(
 	iamOrigin, iamGRPCAddr, auditGRPCAddr string,
 	fgaURL, storeID, modelID string,
 	natsURL, auditSubject, traceEndpoint string,
+	adminDSN string,
 	listener *httptest.Server,
 ) *adminInstance {
 	t.Helper()
@@ -454,12 +452,6 @@ func buildAuditEnabledAdminInstance(
 					{Protocol: "grpc", Endpoint: auditGRPCAddr, Timeout: durationpb.New(5 * time.Second)},
 				},
 			},
-			{
-				Name: "resourcemanager.service",
-				Endpoints: []*clientv1.Client_Endpoint{
-					{Protocol: "grpc", Endpoint: "127.0.0.1:1", Timeout: durationpb.New(5 * time.Second)},
-				},
-			},
 		},
 	}
 
@@ -470,7 +462,7 @@ func buildAuditEnabledAdminInstance(
 		HttpTimeout:  durationpb.New(5 * time.Second),
 	}
 
-	dialer, closeDialer, err := data.NewDialer(dialCfg, obsCfg, nil, oidcCfg, nil, logger)
+	dialer, closeDialer, err := data.NewDialer(dialCfg, obsCfg, nil, oidcCfg, logger)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -502,10 +494,6 @@ func buildAuditEnabledAdminInstance(
 		t.Fatal(err)
 	}
 	auditRepo, err := data.NewAuditEventRepo(d)
-	if err != nil {
-		t.Fatal(err)
-	}
-	tenantRepo, err := data.NewTenantRepo(d)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -565,11 +553,8 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	tenantUC, err := biz.NewTenantUsecase(tenantRepo)
-	if err != nil {
-		t.Fatal(err)
-	}
-	httpJWTAuthn := mustNewTestHTTPJWTAuthn(t, iamOrigin, oidcCfg)
+	manager := newAdminSessionStore(t, adminDSN)
+	app, authn, authSvc := newBrowserAuth(t, manager, adminOrigin, oidcCfg, accessUC)
 	accessSvc, err := service.NewAccessService(accessUC)
 	if err != nil {
 		t.Fatal(err)
@@ -590,25 +575,23 @@ func buildAuditEnabledAdminInstance(
 	if err != nil {
 		t.Fatal(err)
 	}
-	tenantSvc, err := service.NewTenantService(tenantUC)
-	if err != nil {
-		t.Fatal(err)
-	}
-	mcpSrv := mustNewTestMCPServer(t, iamOrigin, adminOrigin, obsCfg, realAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, tenantSvc, logger)
+	mcpSrv := mustNewTestMCPServer(t, iamOrigin, adminOrigin, obsCfg, realAuditor, authorizer, userSvc, oauthClientSvc, idpSvc, auditSvc, logger)
 
 	httpServer, err := NewHTTPServer(
 		&serverv1.Server{Http: &serverv1.Server_HTTP{Listen: &serverv1.Server_Listen{Timeout: durationpb.New(15 * time.Second)}}},
 		obsCfg,
+		app,
 		nil,
-		httpJWTAuthn,
+		manager,
+		authn,
 		realAuditor,
 		authorizer,
+		authSvc,
 		accessSvc,
 		userSvc,
 		oauthClientSvc,
 		idpSvc,
 		auditSvc,
-		tenantSvc,
 		mcpSrv,
 		logger,
 	)
@@ -623,16 +606,18 @@ func buildAuditEnabledAdminInstance(
 	listener.Start()
 
 	return &adminInstance{
-		server: listener,
-		origin: adminOrigin,
-		seed:   seedInit,
-		init:   startupInit,
-		logs:   logs,
+		server:  listener,
+		origin:  adminOrigin,
+		seed:    seedInit,
+		init:    startupInit,
+		logs:    logs,
+		manager: manager,
 	}
 }
 
 func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	iamDSN := prepareIsolatedSchema(t, "IDENTITY_TEST_POSTGRES_DSN", defaultIdentityDSN, "identity_aud_e2e")
+	adminDSN := prepareIsolatedSchema(t, "ADMIN_TEST_POSTGRES_DSN", defaultAdminDSN, "admin_aud_e2e")
 	natsURL, auditStream, auditSubject, chAddr, chUser, chPass, chDB := prepareAuditInfra(t)
 	fgaURL, storeID, modelID, fgaSDK := createTempOpenFGAStore(t)
 
@@ -665,14 +650,14 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 	adminListener := httptest.NewUnstartedServer(nil)
 	t.Cleanup(adminListener.Close)
 	adminOrigin := "http://" + adminListener.Listener.Addr().String()
-	envoyCallbackURI := adminOrigin + "/oauth2/callback"
+	adminCallbackURI := adminOrigin + adminCallbackPath
 
 	iamHTTPAddr := reserveTCPAddr(t)
 	iamGRPCAddr := reserveTCPAddr(t)
-	iamOrigin, initialPassword, iamRSAKey := startRealIdentityWithAudit(
+	iamOrigin, initialPassword := startRealIdentityWithAudit(
 		t, iamBin, iamHTTPAddr, iamGRPCAddr, iamDSN,
 		fgaURL, storeID, modelID, smtp.addr,
-		envoyCallbackURI,
+		adminCallbackURI,
 		natsURL, auditSubject, traceSinkAddr,
 	)
 
@@ -690,6 +675,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		iamOrigin, iamGRPCAddr, auditGRPCAddr,
 		fgaURL, storeID, modelID,
 		natsURL, auditSubject, traceSinkAddr,
+		adminDSN,
 		adminListener,
 	)
 	if err := adminApp.init.Initialize(t.Context()); err != nil {
@@ -706,7 +692,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t.Fatalf("unauthenticated ListEvents status = %d, want 401", unauthAuditRes.StatusCode)
 	}
 
-	// 2. Failed Identity login (wrong password) + Auth Flow CompleteUpdatePassword + Envoy OIDC token exchange.
+	// 2. Failed Identity login followed by a successful Auth Flow and Admin OIDC callback.
 	const wrongPass = "{{SECRET_0008wrongpass}}"
 	badFlowRes, badFlowRaw := doJSON(t, http.MethodPost, iamOrigin+"/v1/identity/authn/flows", iamOrigin, "{}")
 	if badFlowRes.StatusCode != http.StatusOK {
@@ -729,7 +715,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 
 	// Trigger Identity /authorize before Identity session exists -> unauthenticated /authorize/callback 302 /login must NOT emit noise.
 	preAuthURL := fmt.Sprintf("%s/authorize?response_type=code&client_id=admin&redirect_uri=%s&scope=openid+profile+email&state=pre-login&code_challenge=E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM&code_challenge_method=S256",
-		iamOrigin, url.QueryEscape(envoyCallbackURI))
+		iamOrigin, url.QueryEscape(adminCallbackURI))
 	iamAuthRes, err := noRedirect.Get(preAuthURL)
 	if err != nil {
 		t.Fatal(err)
@@ -748,9 +734,9 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t.Fatalf("expected 302 /login redirect on unauthenticated Identity callback, got %d %q", unauthIAMCBRes.StatusCode, unauthIAMCBRes.Header.Get("Location"))
 	}
 
-	// Complete initial password change on Identity and exchange an aud="admin" OIDC access token.
+	// Complete the initial Identity credential change and establish an Admin session.
 	iamCookie := performIdentityAuthFlowLogin(t, iamOrigin, adminBootstrapEml, initialPassword, adminNewPassword)
-	adminToken := exchangeEnvoyOIDCToken(t, iamOrigin, envoyCallbackURI, iamCookie)
+	adminToken := loginAdmin(t, adminOrigin, iamOrigin, iamCookie, "", "/", "/")
 
 	// 3. Read-only endpoints (GetAccess, ListUsers, ListOAuthClients) must succeed and produce zero audit events.
 	if sRes, _ := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", adminToken, ""); sRes.StatusCode != http.StatusOK {
@@ -825,41 +811,8 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		t.Fatalf("CreateOAuthClientSecret decode err=%v body=%s", err, string(rotSecRaw))
 	}
 
-	// Mint a non-admin JWT signed by Identity's signing key and verify GET /v1/admin/access and GET /v1/admin/audit/events return 403 and emit authz.denied events.
-	jwksRes, err := http.Get(iamOrigin + "/keys")
-	if err != nil {
-		t.Fatal(err)
-	}
-	var jwksDoc struct {
-		Keys []struct {
-			Kid string `json:"kid"`
-		} `json:"keys"`
-	}
-	_ = json.NewDecoder(jwksRes.Body).Decode(&jwksDoc)
-	_ = jwksRes.Body.Close()
-	if len(jwksDoc.Keys) == 0 || jwksDoc.Keys[0].Kid == "" {
-		t.Fatal("missing kid in Identity /keys")
-	}
-	now := time.Now()
-	nonAdminJWT := jwt.NewWithClaims(jwt.SigningMethodRS256, authnjwt.AccessClaims{
-		RegisteredClaims: jwt.RegisteredClaims{
-			Issuer:    iamOrigin,
-			Subject:   createdBob.GetUser().GetUserId(),
-			Audience:  jwt.ClaimStrings{"admin"},
-			IssuedAt:  jwt.NewNumericDate(now),
-			ExpiresAt: jwt.NewNumericDate(now.Add(10 * time.Minute)),
-			ID:        uuid.NewString(),
-		},
-		ClientID:  "admin",
-		TokenUse:  "access",
-		ActorType: security.ActorTypeHuman,
-	})
-	nonAdminJWT.Header["kid"] = jwksDoc.Keys[0].Kid
-	nonAdminJWT.Header["typ"] = "JWT"
-	nonAdminToken, err := nonAdminJWT.SignedString(iamRSAKey)
-	if err != nil {
-		t.Fatal(err)
-	}
+	// Simulate a previously issued cookie for a user who no longer has administrative rights.
+	nonAdminToken := existingSession(t, adminApp.manager, createdBob.GetUser().GetUserId()).Value
 	if accessDeniedRes, _ := doAdminJSON(t, http.MethodGet, adminOrigin+"/v1/admin/access", nonAdminToken, ""); accessDeniedRes.StatusCode != http.StatusForbidden {
 		t.Fatalf("non-admin GetAccess status = %d, want 403", accessDeniedRes.StatusCode)
 	}
@@ -881,6 +834,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 				hasAdminClientCreate := false
 				hasAuthzDenied := false
 				hasAccessDenied := false
+				hasAdminCallback := false
 				for _, ev := range allEvents {
 					if ev.GetOperation() == "/plateau.admin.v1.UserService/UpdateUser" && ev.GetService() == "//admin.service" {
 						hasAdminUpdate = true
@@ -894,11 +848,14 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 					if ev.GetOperation() == "/plateau.admin.v1.AuditService/ListEvents" && ev.GetEventType() == "plateau.security.authz.denied.v1" {
 						hasAuthzDenied = true
 					}
+					if ev.GetOperation() == "GET /v1/admin/auth/callback" && ev.GetSuccess() {
+						hasAdminCallback = true
+					}
 					if ev.GetOperation() == "/plateau.admin.v1.AccessService/GetAccess" && ev.GetEventType() == "plateau.security.authz.denied.v1" {
 						hasAccessDenied = true
 					}
 				}
-				if hasAdminUpdate && hasIAMUpdate && hasAdminClientCreate && hasAuthzDenied && hasAccessDenied {
+				if hasAdminUpdate && hasIAMUpdate && hasAdminClientCreate && hasAuthzDenied && hasAccessDenied && hasAdminCallback {
 					break
 				}
 			}
@@ -911,7 +868,7 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 
 	// Verify AC-P1 & AC-P2 across persisted ClickHouse events:
 	var adminUpdateEv, iamUpdateEv *auditv1.Event
-	var hasOIDCAuthorize, hasAccessDenied, hasFailedLogin bool
+	var hasOIDCAuthorize, hasAdminCallback, hasAccessDenied, hasFailedLogin bool
 	for _, ev := range allEvents {
 		// Successful read-only RPCs and token exchanges must NEVER appear!
 		switch ev.GetOperation() {
@@ -939,6 +896,9 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		}
 		if ev.GetOperation() == "GET /authorize/callback" && ev.GetSuccess() {
 			hasOIDCAuthorize = true
+		}
+		if ev.GetOperation() == "GET /v1/admin/auth/callback" && ev.GetSuccess() && ev.GetActorType() == "human" {
+			hasAdminCallback = true
 		}
 		if ev.GetOperation() == "/plateau.identity.v1.AuthnService/SubmitPassword" && !ev.GetSuccess() && ev.GetActorType() == "anonymous" {
 			hasFailedLogin = true
@@ -971,8 +931,8 @@ func TestCrossServiceAuditEndToEnd(t *testing.T) {
 		}
 	}
 
-	if !hasOIDCAuthorize || !hasAccessDenied || !hasFailedLogin {
-		t.Fatalf("missing key authn/authz audit events: oidcAuthorize=%v accessDenied=%v failedLogin=%v", hasOIDCAuthorize, hasAccessDenied, hasFailedLogin)
+	if !hasOIDCAuthorize || !hasAdminCallback || !hasAccessDenied || !hasFailedLogin {
+		t.Fatalf("missing authn/authz events: oidcAuthorize=%v adminCallback=%v accessDenied=%v failedLogin=%v", hasOIDCAuthorize, hasAdminCallback, hasAccessDenied, hasFailedLogin)
 	}
 	if adminUpdateEv == nil || iamUpdateEv == nil {
 		t.Fatalf("missing cross-service UpdateUser events: admin=%v identity=%v", adminUpdateEv, iamUpdateEv)

@@ -35,7 +35,7 @@ describe('buildOAuthClientsListRequest', () => {
     const req = buildOAuthClientsListRequest(
       {
         applicationType: 'APPLICATION_TYPE_WEB',
-        keyword: ' blog ',
+        keyword: ' portal ',
         orderBy: 'update_time_desc',
         source: 'CLIENT_SOURCE_DYNAMIC',
         status: 'CLIENT_STATUS_ACTIVE',
@@ -46,7 +46,7 @@ describe('buildOAuthClientsListRequest', () => {
 
     expect(req).toEqual({
       filter:
-        '(actor_type = CLIENT_ACTOR_TYPE_SERVICE AND (display_name = "*blog*" OR client_id = "*blog*") AND source = CLIENT_SOURCE_DYNAMIC AND status = CLIENT_STATUS_ACTIVE AND application_type = APPLICATION_TYPE_WEB)',
+        '(actor_type = CLIENT_ACTOR_TYPE_SERVICE AND (display_name = "*portal*" OR client_id = "*portal*") AND source = CLIENT_SOURCE_DYNAMIC AND status = CLIENT_STATUS_ACTIVE AND application_type = APPLICATION_TYPE_WEB)',
       includeTotal: true,
       orderBy: 'update_time desc',
       pageSize: 20,
@@ -146,13 +146,13 @@ describe('client_id, callback URI, and protocol form validation', () => {
   it('validates custom client_id slug and callback URIs across WEB, USER_AGENT, and NATIVE', () => {
     expect(
       validateCallbackUri(
-        'https://blog.example.com/auth/callback',
+        'https://portal.example.com/auth/callback',
         'APPLICATION_TYPE_WEB',
       ),
     ).toBeNull();
     expect(
       validateCallbackUri(
-        'http://blog.plateau.localhost:8080/callback',
+        'http://app.localhost:8080/callback',
         'APPLICATION_TYPE_USER_AGENT',
       ),
     ).toBeNull();
@@ -180,13 +180,13 @@ describe('client_id, callback URI, and protocol form validation', () => {
     ).toContain('禁止使用明文 http://');
     expect(
       validateCallbackUri(
-        'https://blog.example.com/*/callback',
+        'https://portal.example.com/*/callback',
         'APPLICATION_TYPE_WEB',
       ),
     ).toContain('通配符');
     expect(
       validateCallbackUri(
-        'https://blog.example.com/callback#frag',
+        'https://portal.example.com/callback#frag',
         'APPLICATION_TYPE_WEB',
       ),
     ).toContain('#fragment');
@@ -201,9 +201,7 @@ describe('client_id, callback URI, and protocol form validation', () => {
     );
 
     expect(validateLogoUri('https://cdn.example.com/logo.png')).toBeNull();
-    expect(
-      validateLogoUri('http://admin.plateau.localhost:8080/logo.svg'),
-    ).toBeNull();
+    expect(validateLogoUri('http://admin.localhost:8080/logo.svg')).toBeNull();
     expect(validateLogoUri('http://cdn.example.com/logo.png')).toContain(
       'https://',
     );
@@ -266,14 +264,14 @@ describe('buildCreateOAuthClientRequest and buildUpdateOAuthClientRequest', () =
   it('builds create request cleanly for confidential Web and public SPA', () => {
     const webForm = {
       ...createInitialCreateFormValues('traditional_web'),
-      description: '  Blog SSR App  ',
-      displayName: '  Plateau Blog  ',
+      description: '  Portal SSR App  ',
+      displayName: '  Customer Portal  ',
       initialSecretName: '  primary-prod  ',
       logoUri: ' https://cdn.example.com/logo.png ',
-      oauthClientId: ' blog-web ',
-      postLogoutRedirectUrisText: 'https://blog.example.com/\n',
+      oauthClientId: ' portal-web ',
+      postLogoutRedirectUrisText: 'https://portal.example.com/\n',
       redirectUrisText:
-        'https://blog.example.com/cb\nhttps://blog.example.com/cb\n',
+        'https://portal.example.com/cb\nhttps://portal.example.com/cb\n',
       trusted: false,
     };
 
@@ -283,16 +281,16 @@ describe('buildCreateOAuthClientRequest and buildUpdateOAuthClientRequest', () =
         allowedGrantTypes: ['authorization_code', 'refresh_token'],
         allowedScopes: ['openid', 'profile', 'email', 'offline_access'],
         applicationType: 'APPLICATION_TYPE_WEB',
-        description: 'Blog SSR App',
-        displayName: 'Plateau Blog',
+        description: 'Portal SSR App',
+        displayName: 'Customer Portal',
         logoUri: 'https://cdn.example.com/logo.png',
-        postLogoutRedirectUris: ['https://blog.example.com/'],
-        redirectUris: ['https://blog.example.com/cb'],
+        postLogoutRedirectUris: ['https://portal.example.com/'],
+        redirectUris: ['https://portal.example.com/cb'],
         tokenEndpointAuthMethod:
           'TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC',
         trusted: false,
       },
-      oauthClientId: 'blog-web',
+      oauthClientId: 'portal-web',
     });
 
     const spaForm = {
@@ -312,19 +310,19 @@ describe('buildCreateOAuthClientRequest and buildUpdateOAuthClientRequest', () =
       allowedGrantTypes: ['authorization_code', 'refresh_token'],
       allowedScopes: ['openid', 'profile'],
       applicationType: 'APPLICATION_TYPE_WEB',
-      clientId: 'blog-web',
+      clientId: 'portal-web',
       description: 'Old description',
-      displayName: 'Blog',
+      displayName: 'Portal',
       logoUri: 'https://cdn.example.com/old.png',
-      name: 'oauthClients/blog-web',
-      redirectUris: ['https://blog.example.com/cb'],
+      name: 'oauthClients/portal-web',
+      redirectUris: ['https://portal.example.com/cb'],
       tokenEndpointAuthMethod: 'TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC',
       trusted: true,
     });
 
     expect(
       buildUpdateOAuthClientRequest(
-        'oauthClients/blog-web',
+        'oauthClients/portal-web',
         'W/"etag-1"',
         initial,
         { ...initial },
@@ -332,27 +330,27 @@ describe('buildCreateOAuthClientRequest and buildUpdateOAuthClientRequest', () =
     ).toBeNull();
 
     const updated = buildUpdateOAuthClientRequest(
-      'oauthClients/blog-web',
+      'oauthClients/portal-web',
       'W/"etag-1"',
       initial,
       {
         ...initial,
         description: '   ', // cleared optional field
-        displayName: 'Blog Portal',
+        displayName: 'Customer Portal',
         redirectUrisText:
-          'https://blog.example.com/cb\nhttps://blog.example.com/cb2',
+          'https://portal.example.com/cb\nhttps://portal.example.com/cb2',
         trusted: false,
       },
     );
 
     expect(updated).toEqual({
       oauthClient: {
-        displayName: 'Blog Portal',
+        displayName: 'Customer Portal',
         etag: 'W/"etag-1"',
-        name: 'oauthClients/blog-web',
+        name: 'oauthClients/portal-web',
         redirectUris: [
-          'https://blog.example.com/cb',
-          'https://blog.example.com/cb2',
+          'https://portal.example.com/cb',
+          'https://portal.example.com/cb2',
         ],
         trusted: false,
       },
@@ -466,8 +464,8 @@ describe('multi-secret rotation rules, badges, and delete confirmation', () => {
   });
 
   it('resolves resource names, badges, delete confirmation, and cursor pagination accurately', () => {
-    expect(resolveOAuthClientResourceName({ clientId: 'blog-web' })).toBe(
-      'oauthClients/blog-web',
+    expect(resolveOAuthClientResourceName({ clientId: 'portal-web' })).toBe(
+      'oauthClients/portal-web',
     );
     expect(
       getClientArchitectureBadge({
@@ -491,8 +489,8 @@ describe('multi-secret rotation rules, badges, and delete confirmation', () => {
       }).text,
     ).toBe('第三方需授权');
 
-    expect(isDeleteClientIdConfirmed(' blog-web ', 'blog-web')).toBe(true);
-    expect(isDeleteClientIdConfirmed('BLOG-WEB', 'blog-web')).toBe(false);
+    expect(isDeleteClientIdConfirmed(' portal-web ', 'portal-web')).toBe(true);
+    expect(isDeleteClientIdConfirmed('PORTAL-WEB', 'portal-web')).toBe(false);
     expect(isDeleteClientIdConfirmed('', '')).toBe(false);
 
     const cols = getOAuthClientsGridColumns() ?? [];

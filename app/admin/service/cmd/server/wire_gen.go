@@ -18,9 +18,12 @@ import (
 	"github.com/HoronLee/plateau/app/admin/service/internal/startup"
 	nats2 "github.com/HoronLee/plateau/security/audit/nats"
 	"github.com/HoronLee/plateau/security/authn/jwt"
+	"github.com/HoronLee/plateau/security/authn/session"
 	openfga2 "github.com/HoronLee/plateau/security/authz/openfga"
+	"github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
+	"github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/client/v1"
 	"github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
@@ -35,193 +38,61 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, client *clientv1.Client, admin *conf.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, natspbNATS *natspb.NATS, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, database *dbv1.Database, sessionv1Session *sessionv1.Session, client *clientv1.Client, admin *conf.Admin, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, natspbNATS *natspb.NATS, auditEmitter *auditpb.AuditEmitter, jwtAuthnConfig *jwtv1.JwtAuthnConfig) (*kratos.App, func(), error) {
 	observability := runtime.Obs
+	app := runtime.App
 	metrics := runtime.Metrics
-	httpjwtAuthenticator, cleanup, err := server.NewHTTPJWTAuthenticator(jwtAuthnConfig, oidcClient)
+	db, cleanup, err := data.NewSQLDB(database)
 	if err != nil {
 		return nil, nil, err
 	}
-	logger := runtime.Logger
-	jetStream, cleanup2, err := nats.NewOptional(natspbNATS, logger)
+	sessionManager, cleanup2, err := data.NewHTTPSessionManager(sessionv1Session, database, db)
 	if err != nil {
+		cleanup()
+		return nil, nil, err
+	}
+	v, err := session.NewUserAuthenticator(sessionManager)
+	if err != nil {
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	logger := runtime.Logger
+	jetStream, cleanup3, err := nats.NewOptional(natspbNATS, logger)
+	if err != nil {
+		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	auditor, err := nats2.NewDefault(auditEmitter, jetStream, logger)
 	if err != nil {
+		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	openFgaClient, err := openfga.New(openFGA)
 	if err != nil {
+		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	authorizer, err := openfga2.NewDefault(openFgaClient)
 	if err != nil {
+		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	discovery := runtime.Discovery
-	dialer, cleanup3, err := data.NewDialer(client, observability, metrics, oidcClient, discovery, logger)
+	dialer, cleanup4, err := data.NewDialer(client, observability, metrics, oidcClient, logger)
 	if err != nil {
+		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
 	dataData, err := data.NewData(dialer, openFgaClient)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	identityUserRepo, err := data.NewIdentityUserRepo(dataData)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	adminSeedRepo, err := data.NewAdminSeedRepo(dataData)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	seedInitializer, err := biz.NewSeedInitializer(admin, identityUserRepo, adminSeedRepo, logger)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	accessUsecase, err := biz.NewAccessUsecase(authorizer, identityUserRepo, seedInitializer, logger)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	accessService, err := service.NewAccessService(accessUsecase)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	userUsecase, err := biz.NewUserUsecase(identityUserRepo, authorizer, logger)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	userService, err := service.NewUserService(userUsecase)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	oAuthClientServiceClient, err := data.NewIdentityOAuthClient(dataData)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(oAuthClientServiceClient)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	oAuthClientService, err := service.NewOAuthClientService(oAuthClientUsecase)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	identityProviderRepo, err := data.NewIdentityProviderRepo(dataData)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	identityProviderUsecase, err := biz.NewIdentityProviderUsecase(identityProviderRepo)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	identityProviderService, err := service.NewIdentityProviderService(identityProviderUsecase)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	auditEventRepo, err := data.NewAuditEventRepo(dataData)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	auditUsecase, err := biz.NewAuditUsecase(auditEventRepo)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	auditService, err := service.NewAuditService(auditUsecase)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	tenantRepo, err := data.NewTenantRepo(dataData)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	tenantUsecase, err := biz.NewTenantUsecase(tenantRepo)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	tenantService, err := service.NewTenantService(tenantUsecase)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	app := runtime.App
-	authenticator, cleanup4, err := jwt.NewDefault(jwtAuthnConfig)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	mcpServer, err := server.NewMCPServer(observability, app, jwtAuthnConfig, metrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, auditService, tenantService, logger)
 	if err != nil {
 		cleanup4()
 		cleanup3()
@@ -229,8 +100,162 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, client
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, httpjwtAuthenticator, auditor, authorizer, accessService, userService, oAuthClientService, identityProviderService, auditService, tenantService, mcpServer, logger)
+	identityUserRepo, err := data.NewIdentityUserRepo(dataData)
 	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	adminSeedRepo, err := data.NewAdminSeedRepo(dataData)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	seedInitializer, err := biz.NewSeedInitializer(admin, identityUserRepo, adminSeedRepo, logger)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	accessUsecase, err := biz.NewAccessUsecase(authorizer, identityUserRepo, seedInitializer, logger)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	authService, err := service.NewAuthService(accessUsecase, oidcClient, app, sessionManager)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	accessService, err := service.NewAccessService(accessUsecase)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	userUsecase, err := biz.NewUserUsecase(identityUserRepo, authorizer, logger)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	userService, err := service.NewUserService(userUsecase)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	oAuthClientServiceClient, err := data.NewIdentityOAuthClient(dataData)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	oAuthClientUsecase, err := biz.NewOAuthClientUsecase(oAuthClientServiceClient)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	oAuthClientService, err := service.NewOAuthClientService(oAuthClientUsecase)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	identityProviderRepo, err := data.NewIdentityProviderRepo(dataData)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	identityProviderUsecase, err := biz.NewIdentityProviderUsecase(identityProviderRepo)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	identityProviderService, err := service.NewIdentityProviderService(identityProviderUsecase)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	auditEventRepo, err := data.NewAuditEventRepo(dataData)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	auditUsecase, err := biz.NewAuditUsecase(auditEventRepo)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	auditService, err := service.NewAuditService(auditUsecase)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	authenticator, cleanup5, err := jwt.NewDefault(jwtAuthnConfig)
+	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	mcpServer, err := server.NewMCPServer(observability, app, jwtAuthnConfig, metrics, authenticator, auditor, authorizer, userService, oAuthClientService, identityProviderService, auditService, logger)
+	if err != nil {
+		cleanup5()
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, app, metrics, sessionManager, v, auditor, authorizer, authService, accessService, userService, oAuthClientService, identityProviderService, auditService, mcpServer, logger)
+	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -239,6 +264,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, client
 	}
 	initializer, err := startup.NewInitializer(seedInitializer)
 	if err != nil {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()
@@ -247,6 +273,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, client
 	}
 	kratosApp := newApp(runtime, httpServer, initializer, dataData)
 	return kratosApp, func() {
+		cleanup5()
 		cleanup4()
 		cleanup3()
 		cleanup2()

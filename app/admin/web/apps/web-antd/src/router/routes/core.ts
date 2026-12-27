@@ -39,12 +39,11 @@ const coreRoutes: RouteRecordRaw[] = [
       title: 'Authentication',
     },
     name: 'Authentication',
-    path: '/auth',
-    redirect: LOGIN_PATH,
+    path: LOGIN_PATH,
     children: [
       {
         name: 'Login',
-        path: 'login',
+        path: '',
         component: () => import('#/views/_core/authentication/login.vue'),
         meta: {
           title: $t('page.auth.login'),

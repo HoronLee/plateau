@@ -92,8 +92,8 @@ describe('preset scenarios and callback URL preview', () => {
 
   it('derives Identity callback URL from admin origin, loopback port, or explicit Identity origin', () => {
     expect(
-      resolveIdentityPublicOrigin('http://admin.plateau.localhost:8080'),
-    ).toBe('http://id.plateau.localhost:8080');
+      resolveIdentityPublicOrigin('https://admin.framework.localhost'),
+    ).toBe('https://id.framework.localhost');
     expect(resolveIdentityPublicOrigin('http://127.0.0.1:20022')).toBe(
       'http://127.0.0.1:20000',
     );
@@ -105,13 +105,13 @@ describe('preset scenarios and callback URL preview', () => {
     ).toBe('https://sso.example.com');
 
     const ready = buildPreviewCallbackUrl(' corp-sso ', {
-      currentOrigin: 'http://admin.plateau.localhost:8080',
+      currentOrigin: 'https://admin.framework.localhost',
     });
     expect(ready).toMatchObject({
       callbackPath: '/v1/identity/authn/idp/corp-sso/callback',
       canCopy: true,
       previewUrl:
-        'http://id.plateau.localhost:8080/v1/identity/authn/idp/corp-sso/callback',
+        'https://id.framework.localhost/v1/identity/authn/idp/corp-sso/callback',
       status: 'ready',
     });
 
@@ -123,7 +123,7 @@ describe('preset scenarios and callback URL preview', () => {
 describe('form validation and request builders', () => {
   it('validates OIDC issuer HTTPS requirement, custom idp_id slug, scopes, and secret rules', () => {
     expect(validateOidcIssuer('https://accounts.google.com')).toBeNull();
-    expect(validateOidcIssuer('http://id.plateau.localhost:8080')).toBeNull();
+    expect(validateOidcIssuer('http://id.localhost:8080')).toBeNull();
     expect(validateOidcIssuer('http://idp.example.com')).toContain('https://');
     expect(validateOidcIssuer('https://idp.example.com?foo=1')).toContain(
       '查询参数',

@@ -18,10 +18,6 @@ const subtitle = computed(
     '当前账号未获授平台管理员访问权限，无法进入管理工作台。',
 );
 
-async function handleLogoutAndSwitch() {
-  await authStore.logout();
-}
-
 async function handleRetryAccess() {
   checking.value = true;
   try {
@@ -45,13 +41,18 @@ async function handleRetryAccess() {
       <template #extra>
         <div class="flex flex-wrap justify-center gap-3">
           <Button
+            :disabled="checking"
             :loading="authStore.logoutLoading"
             type="primary"
-            @click="handleLogoutAndSwitch"
+            @click="authStore.logout()"
           >
-            退出当前账号并切换管理员登录
+            退出管理后台
           </Button>
-          <Button :loading="checking" @click="handleRetryAccess">
+          <Button
+            :disabled="authStore.logoutLoading"
+            :loading="checking"
+            @click="handleRetryAccess"
+          >
             重新检查权限
           </Button>
         </div>

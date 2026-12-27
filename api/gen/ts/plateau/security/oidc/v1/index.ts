@@ -9,8 +9,8 @@ export type OIDCClient = {
   cookieSecret?: string;
   handshakeTtl?: wellKnownDuration;
   httpTimeout?: wellKnownDuration;
-  // 可选集群内部后端通信基址（如 http://identity-service:20000）：配置后将 OIDC 发现、换票、JWKS 与 UserInfo 请求
-  // 直发集群内服务端点，同时保持面向浏览器的跳转地址与令牌 iss 校验仍使用公开 issuer。
+  // 可选的内部通信基址（如 http://identity:20000），用于 OIDC 发现、换票、JWKS 和 UserInfo 请求。
+  // 面向浏览器的跳转地址与令牌 iss 校验仍使用公开 issuer。
   internalUrl?: string;
   issuer?: string;
   // 浏览器 OIDC 登录必填；纯机器客户端可留空。

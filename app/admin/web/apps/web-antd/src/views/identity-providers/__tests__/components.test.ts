@@ -261,9 +261,7 @@ vi.mock('#/adapter/vxe-table', () => ({
 }));
 
 vi.mock('#/api', () => ({
-  buildOidcLoginUrl: vi.fn((v?: null | string) => v || '/'),
   createAdminApi: vi.fn(),
-  GATEWAY_LOGOUT_PATH: '/oauth2/logout',
   createIdentityProvider: createIdentityProviderMock,
   deleteIdentityProvider: deleteIdentityProviderMock,
   disableIdentityProvider: disableIdentityProviderMock,
@@ -277,7 +275,6 @@ vi.mock('#/api', () => ({
     shouldRefreshRecord: false,
     silent: false,
   })),
-  sanitizeReturnTo: vi.fn((v: string) => v || '/overview'),
   updateIdentityProvider: updateIdentityProviderMock,
 }));
 
@@ -384,7 +381,7 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
 
       const createdProvider: IdentityProvider = {
         callbackUrl:
-          'http://id.plateau.localhost:8080/v1/identity/authn/idp/github-org/callback',
+          'https://id.framework.localhost/v1/identity/authn/idp/github-org/callback',
         clientId: 'Iv1.123456',
         clientSecretPrefix: 'ghs_••••',
         displayName: 'GitHub 企业组织',
@@ -433,7 +430,7 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
     const existingProvider: IdentityProvider = {
       allowAutoSignup: true,
       callbackUrl:
-        'http://id.plateau.localhost:8080/v1/identity/authn/idp/corp-sso/callback',
+        'https://id.framework.localhost/v1/identity/authn/idp/corp-sso/callback',
       clientId: 'corp-client',
       clientSecretPrefix: 'sec_abcd',
       displayName: '企业 OIDC',
@@ -622,7 +619,7 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
 
     const createdProvider: IdentityProvider = {
       callbackUrl:
-        'http://id.plateau.localhost:8080/v1/identity/authn/idp/idp_auto123/callback',
+        'https://id.framework.localhost/v1/identity/authn/idp/idp_auto123/callback',
       clientId: 'cli_1',
       displayName: 'Auto IdP',
       etag: 'W/"1"',
@@ -692,7 +689,7 @@ describe('identity provider drawers, delete modal, and page interactions', () =>
         ...host.querySelectorAll<HTMLInputElement>('input[readonly]'),
       ].map((el) => el.value);
       expect(readonlyValues).toContain(
-        'http://id.plateau.localhost:8080/v1/identity/authn/idp/idp_auto123/callback',
+        'https://id.framework.localhost/v1/identity/authn/idp/idp_auto123/callback',
       );
     } finally {
       app.unmount();

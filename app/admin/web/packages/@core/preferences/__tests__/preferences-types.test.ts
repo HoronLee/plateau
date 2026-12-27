@@ -6,7 +6,7 @@ import { updateCustomPreferences } from '../src';
 
 interface ProjectPreferences {
   defaultTableSize: number;
-  tenantMode: 'multi' | 'single';
+  selectionMode: 'multi' | 'single';
 }
 
 describe('custom preferences types', () => {

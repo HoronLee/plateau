@@ -33,10 +33,11 @@ func (s *stubAccessUserRepo) GetUser(ctx context.Context, req *identityv1.GetUse
 		return s.getFn(ctx, req)
 	}
 	return &identityv1.User{
-		Name:   req.GetName(),
-		UserId: "u-admin",
-		Email:  proto.String("admin@plateau.local"),
-		Status: identityv1.UserStatus_USER_STATUS_ACTIVE,
+		Name:          req.GetName(),
+		UserId:        "u-admin",
+		Email:         proto.String("admin@plateau.local"),
+		EmailVerified: true,
+		Status:        identityv1.UserStatus_USER_STATUS_ACTIVE,
 	}, nil
 }
 
@@ -152,6 +153,19 @@ func TestAccessUsecaseGetAccessAndLazyBootstrapSeed(t *testing.T) {
 	}
 	if _, err := uc.GetAccess(t.Context(), security.Actor{Type: security.ActorTypeHuman, ID: "u-admin"}); !errors.Is(err, ErrAccessDenied) {
 		t.Fatalf("GetAccess(disabled user) err = %v, want ErrAccessDenied", err)
+	}
+
+	for _, user := range []*identityv1.User{
+		{UserId: "u-admin", Status: identityv1.UserStatus_USER_STATUS_ACTIVE},
+		{UserId: "u-admin", Status: identityv1.UserStatus_USER_STATUS_ACTIVE, EmailVerified: true, RequiredActions: []identityv1.UserRequiredAction{identityv1.UserRequiredAction_USER_REQUIRED_ACTION_UPDATE_PASSWORD}},
+		{UserId: "u-other", Status: identityv1.UserStatus_USER_STATUS_ACTIVE, EmailVerified: true},
+	} {
+		userRepo.getFn = func(context.Context, *identityv1.GetUserRequest) (*identityv1.User, error) {
+			return user, nil
+		}
+		if _, err := uc.GetAccess(t.Context(), security.Actor{Type: security.ActorTypeHuman, ID: "u-admin"}); !errors.Is(err, ErrAccessDenied) {
+			t.Fatalf("GetAccess(ineligible user %v) err = %v, want ErrAccessDenied", user, err)
+		}
 	}
 
 	userRepo.getFn = func(context.Context, *identityv1.GetUserRequest) (*identityv1.User, error) {

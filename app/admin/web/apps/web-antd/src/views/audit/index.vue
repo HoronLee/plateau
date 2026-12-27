@@ -401,7 +401,7 @@ async function executeListQuery(
         return await executeListQuery(formValues, true);
       } else if (resolved.category === 'forbidden') {
         bannerError.value = resolved.message;
-        await authStore.ensureAccess(true);
+        await authStore.refreshAccessAfterForbidden();
       } else if (
         resolved.category === 'unavailable' ||
         resolved.category === 'network' ||
