@@ -1,37 +1,39 @@
 # syntax=docker/dockerfile:1
 
-ARG GO_VERSION=1.27.4
+ARG GO_VERSION=1.27.5
 ARG ALPINE_VERSION=3.25.0
 
 # ------------------------------------------------------------------------------
 # Stage 1: 在构建机原生架构交叉编译（零 QEMU 模拟开销）
 # ------------------------------------------------------------------------------
-FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine3.24 AS builder
+FROM --platform=$BUILDPLATFORM golang:${GO_VERSION}-alpine AS builder
 
 ARG TARGETOS
 ARG TARGETARCH
 ARG SERVICE
 ARG VERSION=dev
 
+ENV GOWORK=off
 WORKDIR /src
 
-RUN test -n "${SERVICE}" || (echo "build-arg SERVICE is required (e.g. identity, admin, audit, blog)" >&2 && exit 1)
+RUN test -n "${SERVICE}" || (echo "build-arg SERVICE is required (e.g. identity, admin, audit)" >&2 && exit 1)
 
 COPY go.mod go.sum ./
-RUN --mount=type=cache,target=/go/pkg/mod \
-    go mod download
-
-COPY . .
+COPY api/gen/go ./api/gen/go
+COPY infra ./infra
+COPY security ./security
+COPY transport ./transport
+COPY app/${SERVICE}/service ./app/${SERVICE}/service
 
 RUN --mount=type=cache,target=/go/pkg/mod \
     --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 GOOS="${TARGETOS}" GOARCH="${TARGETARCH}" \
-    go build -trimpath \
+    go build -mod=readonly -trimpath \
       -ldflags="-s -w -X main.Version=${VERSION} -X main.Name=${SERVICE}.service" \
       -o /out/bin/ "./app/${SERVICE}/service/cmd/..."
 
 # ------------------------------------------------------------------------------
-# Stage 2: 最小化非 root 运行镜像（支持 Kubernetes HTTP/gRPC 健康探针）
+# Stage 2: 最小化非 root 运行镜像，预建挂载点以初始化空卷的权限
 # ------------------------------------------------------------------------------
 FROM alpine:${ALPINE_VERSION} AS runtime
 
@@ -47,8 +49,8 @@ LABEL org.opencontainers.image.title="plateau-${SERVICE}-service" \
 RUN apk add --no-cache ca-certificates tzdata \
  && addgroup -S -g 10001 plateau \
  && adduser -S -u 10001 -G plateau -H -s /sbin/nologin plateau \
- && mkdir -p /run/secrets \
- && chown 10001:10001 /run/secrets
+ && mkdir -p /run/secrets /run/openfga /app/logs \
+ && chown 10001:10001 /run/secrets /run/openfga /app/logs
 
 WORKDIR /app
 

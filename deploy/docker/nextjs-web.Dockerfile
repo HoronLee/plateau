@@ -1,10 +1,10 @@
 # syntax=docker/dockerfile:1
 
-ARG NODE_VERSION=26-alpine3.24
+ARG NODE_VERSION=26-alpine
 ARG PNPM_VERSION=12.25.1
 
 # ------------------------------------------------------------------------------
-# Stage 1: Node + Corepack + pnpm 基础层
+# Stage 1: Node + pnpm 基础层
 # ------------------------------------------------------------------------------
 FROM node:${NODE_VERSION} AS base
 
@@ -14,11 +14,11 @@ ENV PNPM_HOME="/pnpm" \
     PATH="/pnpm:$PATH" \
     NEXT_TELEMETRY_DISABLED=1
 
-RUN apk add --no-cache libc6-compat \
+RUN apk add --no-cache gcompat \
  && npm install -g "pnpm@${PNPM_VERSION}"
 
 # ------------------------------------------------------------------------------
-# Stage 2: 仅按锁文件预取依赖，源码变更不破坏网络缓存
+# Stage 2: 仅按锁文件与目标应用清单安装依赖
 # ------------------------------------------------------------------------------
 FROM base AS deps
 
@@ -29,15 +29,12 @@ WORKDIR /workspace
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 
-RUN --mount=type=cache,id=pnpm-root,target=/pnpm/store \
-    pnpm fetch --frozen-lockfile --store-dir=/pnpm/store
-
 COPY api/gen/package.json ./api/gen/package.json
 COPY web/packages/plateau-utils/package.json ./web/packages/plateau-utils/package.json
 COPY app/${APP}/web/package.json ./app/${APP}/web/package.json
 
 RUN --mount=type=cache,id=pnpm-root,target=/pnpm/store \
-    pnpm install --frozen-lockfile --offline --ignore-scripts --store-dir=/pnpm/store --filter "${PACKAGE}..."
+    pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store --filter "${PACKAGE}..."
 
 # ------------------------------------------------------------------------------
 # Stage 3: 构建共享包与 Next.js standalone 产物
@@ -46,10 +43,6 @@ FROM deps AS builder
 
 ARG APP=identity
 ARG PACKAGE=@plateau/identity-web
-ARG IDENTITY_BACKEND_ORIGIN=http://identity-service:20000
-
-ENV IDENTITY_BACKEND_ORIGIN="${IDENTITY_BACKEND_ORIGIN}"
-
 COPY api/gen ./api/gen
 COPY web/packages ./web/packages
 COPY app/${APP}/web ./app/${APP}/web
@@ -74,7 +67,7 @@ LABEL org.opencontainers.image.title="plateau-${APP}-web" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 
-RUN apk add --no-cache libc6-compat \
+RUN apk add --no-cache gcompat \
  && addgroup -S -g 10001 plateau \
  && adduser -S -u 10001 -G plateau -H -s /sbin/nologin plateau
 

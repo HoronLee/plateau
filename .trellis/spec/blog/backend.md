@@ -1,4 +1,4 @@
-# 博客后端分层、授权与检索同步
+# 历史资料（不适用于 framework）：博客后端分层、授权与检索同步
 
 分层遵循 [共享微服务规范](../service/backend/index.md)，领域归属见 [架构](architecture.md)。
 

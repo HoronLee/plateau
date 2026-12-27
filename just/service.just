@@ -74,7 +74,7 @@ wire:
 gen-ent:
     @{{ if path_exists(ENT_GENERATOR) { "go generate ./internal/data" } else { "echo No Ent generator found for " + SERVICE_NAME + ", skipping" } }}
 
-_gen: gen-conf openapi wire gen-ent
+_gen: gen-conf openapi gen-ent wire
 
 gen: api _gen
 

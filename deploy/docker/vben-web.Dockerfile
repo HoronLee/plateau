@@ -1,8 +1,8 @@
 # syntax=docker/dockerfile:1
 
-ARG NODE_VERSION=26-alpine3.24
+ARG NODE_VERSION=26-alpine
 ARG PNPM_VERSION=12.25.1
-ARG NGINX_UNPRIVILEGED_VERSION=1.31-alpine
+ARG CADDY_VERSION=2.11-alpine
 
 # ------------------------------------------------------------------------------
 # Stage 1: 构建根仓共享契约包 (@plateau/api, @horonlee/plateau-utils)
@@ -20,14 +20,11 @@ WORKDIR /workspace
 
 COPY pnpm-lock.yaml pnpm-workspace.yaml ./
 
-RUN --mount=type=cache,id=pnpm-root,target=/pnpm/store \
-    pnpm fetch --frozen-lockfile --store-dir=/pnpm/store
-
 COPY api/gen/package.json ./api/gen/package.json
 COPY web/packages/plateau-utils/package.json ./web/packages/plateau-utils/package.json
 
 RUN --mount=type=cache,id=pnpm-root,target=/pnpm/store \
-    pnpm install --frozen-lockfile --offline --ignore-scripts --store-dir=/pnpm/store \
+    pnpm install --frozen-lockfile --ignore-scripts --store-dir=/pnpm/store \
       --filter @plateau/api --filter @horonlee/plateau-utils
 
 COPY api/gen ./api/gen
@@ -53,9 +50,9 @@ RUN --mount=type=cache,id=pnpm-vben,target=/pnpm/store-vben \
  && NODE_OPTIONS=--max-old-space-size=8192 pnpm run "${VBEN_BUILD_SCRIPT}"
 
 # ------------------------------------------------------------------------------
-# Stage 3: 非特权 Nginx 静态托管（UID 101，监听 8080，零 Node.js 运行时）
+# Stage 3: 官方 Caddy 同时提供 HTTPS 反向代理和 Vben 静态资源
 # ------------------------------------------------------------------------------
-FROM nginx/nginx-unprivileged:${NGINX_UNPRIVILEGED_VERSION} AS runner
+FROM caddy:${CADDY_VERSION} AS runner
 
 ARG APP=admin
 ARG VBEN_APP_DIR=apps/web-antd
@@ -67,11 +64,6 @@ LABEL org.opencontainers.image.title="plateau-${APP}-web" \
       org.opencontainers.image.version="${VERSION}" \
       org.opencontainers.image.revision="${REVISION}"
 
-COPY --chmod=0444 deploy/docker/spa.nginx.conf /etc/nginx/conf.d/default.conf
-COPY --from=builder --chown=101:101 /workspace/app/${APP}/web/${VBEN_APP_DIR}/dist /usr/share/nginx/html
-
-EXPOSE 8080
-
-STOPSIGNAL SIGQUIT
-
-CMD ["nginx", "-g", "daemon off;"]
+COPY deploy/compose/caddy/Caddyfile.prod /etc/caddy/Caddyfile
+COPY deploy/compose/caddy/routes.caddy /etc/caddy/routes.caddy
+COPY --from=builder /workspace/app/${APP}/web/${VBEN_APP_DIR}/dist /srv

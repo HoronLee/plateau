@@ -1,0 +1,19 @@
+# Keep protocol paths out of both the dev servers and the SPA fallback.
+(identity_api) {
+	@identity path /v1 /v1/* /cap /cap/* /docs /docs/* /.well-known /.well-known/* /keys /authorize /authorize/* /oauth /oauth/* /userinfo /revoke /end_session
+	handle @identity {
+		reverse_proxy {args[0]}
+	}
+}
+
+(admin_api) {
+	@admin path /v1/admin /v1/admin/* /docs /docs/* /mcp /mcp/* /.well-known/oauth-protected-resource /.well-known/oauth-protected-resource/*
+	handle @admin {
+		reverse_proxy {args[0]}
+	}
+
+	@unrouted path /v1 /v1/* /.well-known /.well-known/*
+	handle @unrouted {
+		respond 404
+	}
+}

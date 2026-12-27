@@ -17,7 +17,9 @@ LABEL org.opencontainers.image.title="plateau-openfga-setup" \
 
 RUN apk add --no-cache bash jq curl \
  && addgroup -S -g 10001 plateau \
- && adduser -S -u 10001 -G plateau -H -s /sbin/nologin plateau
+ && adduser -S -u 10001 -G plateau -H -s /sbin/nologin plateau \
+ && mkdir -p /run/openfga \
+ && chown 10001:10001 /run/openfga
 
 WORKDIR /app
 

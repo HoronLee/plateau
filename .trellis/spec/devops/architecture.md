@@ -1,4 +1,4 @@
-# DevOps 领域所有权与系统架构
+# 历史资料（不适用于 framework）：DevOps 领域所有权与系统架构
 
 - `app/devops/service`（服务名 `devops.service`）占用 `20060–20069`（HTTP `:20060`、gRPC `:20061`、`:20062` 预留）。D1、D2 直接消费现有数据源，没有独立的 PostgreSQL 表。后续按资源生命周期、事务、查询与调谐需求评估存储；服务副本无状态与使用数据库可以并存。服务私有配置定义于 `app/devops/service/internal/conf/devops.proto`（全量中文注释）。公开网关 `https://api.plateau.localhost` 与控制台 `https://console.plateau.localhost` 均转发 `/v1/devops`，`https://registry.plateau.localhost/v2/token`（精确匹配 `Exact /v2/token`）转发至 `devops-service:20060`。
 - `proto/plateau/devops/v1/{types,location,repo_conn,application,pipeline,pipeline_run}.proto` 定义 `LocationService`、`RepoConnService`（含 `DiscoverRepos` 与 `SetupRepoWebhook`）、`ApplicationService`、`PipelineService`（只读 `.tekton/` 发现与起步模板渲染）与 `PipelineRunService`（不可变 UID 合并查询活跃 K8s CR 与 Tekton Results 归档记录）。`RepoConn`、`Application` 与 `PipelineRun` 均挂于项目直属路径，`Pipeline` 挂于 `projects/{project}/repoConns/{repo_conn}/pipelines/{pipeline}`（支持 AIP-159 `repoConns/-` 通配），集群目标通过 `LocationService` 发现。

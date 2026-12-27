@@ -18,7 +18,7 @@
 每次认证必须从工厂得到已初始化、非 `nil` 的 claims 指针，不能并发复用 claims。流程为解析 Bearer -> 验签 -> `typ=JWT` -> issuer/audience/exp/iat 校验 -> 映射非匿名 Actor。
 
 - 声明结构体实现 `ActorClaims[T]` 后，直接通过 `jwt.AuthenticateFor[T]` / `jwt.AuthenticateClaimsFor[T]` / `jwt.ServerFor[T]` 装配；若声明实现 `GetClientID() string`，`jwt.Server` 自动调用 `security.WithClientID` 注入请求 `ctx`。
-- [claims.go](../../../../security/authn/jwt/claims.go) 提供公共内嵌结构 `AccessClaims`（强制 `token_use=access`、`iat != nil`、`jti != ""`）以及三套云平台标准声明：`ServiceClaims`（`actor_type=service` 且 `sub == client_id != ""`）、`HumanClaims`（`actor_type=human` 且 `sub != ""`）与 `TenantClaims`（接纳 `human` 或 `service_account` 且 `sub != ""`，拒绝内部 `service` 令牌及 ID Token）。
+- [claims.go](../../../../security/authn/jwt/claims.go) 提供 `AccessClaims`（强制 `token_use=access`、`iat != nil`、`jti != ""`）。Identity 与 Audit 的内部管理 gRPC 使用 `ServiceClaims`（`actor_type=service` 且 `sub == client_id != ""`）。Admin 的 `/mcp` 单独使用 `HumanClaims`（`actor_type=human` 且 `sub != ""`）与 MCP 资源受众，不接受后台 Cookie。`TenantClaims` 是可复用的扩展类型，不是这两类入口的认证策略。
 
 ## Session profile
 

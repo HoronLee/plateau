@@ -199,7 +199,15 @@ case "$command_name" in
         exit 1
       }
     fi
-    model_id="$(write_model)"
+    # 仅复用属于当前 Store 的模型。显式更新模型使用 apply。
+    if [[ "$store_id" == "$(config_value FGA_STORE_ID)" ]]; then
+      model_id="$(config_value FGA_MODEL_ID)"
+    fi
+    if [[ -n "$model_id" ]]; then
+      fga_call model get --store-id "$store_id" --model-id "$model_id" --field id >/dev/null
+    else
+      model_id="$(write_model)"
+    fi
     write_env "$model_id"
     printf 'OpenFGA store ready: %s\nOpenFGA model ready: %s\n' "$store_id" "$model_id"
     ;;

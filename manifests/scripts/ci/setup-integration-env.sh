@@ -123,7 +123,7 @@ pg_user="${POSTGRES_USER:-postgres}"
 pg_password="${POSTGRES_PASSWORD:-postgres}"
 pg_port="${POSTGRES_PORT:-5432}"
 identity_dsn="${IDENTITY_TEST_POSTGRES_DSN:-postgres://${pg_user}:${pg_password}@127.0.0.1:${pg_port}/identity?sslmode=disable}"
-ent_dsn="${PLATEAU_ENT_POSTGRES_DSN:-${identity_dsn}}"
+admin_dsn="${ADMIN_TEST_POSTGRES_DSN:-postgres://${pg_user}:${pg_password}@127.0.0.1:${pg_port}/admin?sslmode=disable}"
 
 emit_var() {
   local key="$1" value="$2"
@@ -136,7 +136,7 @@ emit_var() {
 }
 
 emit_var "IDENTITY_TEST_POSTGRES_DSN" "$identity_dsn"
-emit_var "PLATEAU_ENT_POSTGRES_DSN" "$ent_dsn"
+emit_var "ADMIN_TEST_POSTGRES_DSN" "$admin_dsn"
 emit_var "FGA_API_URL" "$api_url"
 emit_var "IDENTITY_TEST_FGA_URL" "$api_url"
 emit_var "IDENTITY_TEST_FGA_STORE_ID" "$store_id"

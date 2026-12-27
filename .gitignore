@@ -1,5 +1,6 @@
 # 本地配置与密钥
 /.env
+/deploy/compose/.env.prod
 .env.local
 .env.*.local
 *.key
@@ -8,8 +9,7 @@
 *.cert
 /configs/keys/
 /app/*/service/configs/secrets/
-/tilt_config.json
-/.tiltbuild/
+/.dekit/
 
 # Go 工作区与服务产物
 /go.work

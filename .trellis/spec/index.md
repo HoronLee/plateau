@@ -1,4 +1,4 @@
-# Plateau 开发规范索引
+# Plateau Framework 开发规范索引
 
 按职责组织开发规范，任务显式组合相关正文。规范保持精简，只保留可复用约束；不记录业务接口、字段、调用实例或验收历史，修订已有规则优先于增量追加。
 
@@ -22,11 +22,13 @@
 
 | Package | 入口与职责 |
 | --- | --- |
-| plateau | [project](plateau/project/index.md)、[security](plateau/security/index.md)、[infra](plateau/infra/index.md)、[codegen](plateau/codegen/index.md) |
+| plateau | [project](plateau/project/index.md)、[security](plateau/security/index.md)、[infra](plateau/infra/index.md)、[codegen](plateau/codegen/index.md)、[CRUD 分工](plateau/crud/index.md) |
 | api | [Proto 契约与生成](api/proto/index.md) |
 | web | [平台前端工具包 `@horonlee/plateau-utils`](web/plateau-utils/index.md) |
 | service | [共通微服务](service/backend/index.md) |
-| servora | [framework](servora/framework/index.md)（含 CRUD、25 个职责化子模块、零业务身份安全工具）、[proto](servora/proto/index.md)、[cmd](servora/cmd/index.md)、[web](servora/web/index.md)（`@servora/proto-utils`） |
-| 应用 | [identity](identity/index.md)、[admin](admin/index.md)、[console](console/index.md)、[audit](audit/index.md)、[blog](blog/index.md)、[resourcemanager](resourcemanager/index.md)、[cloudrun](cloudrun/index.md)、[devops](devops/index.md)（按 `app/<应用>` 对应同名规范目录） |
+| servora | [上游规范](servora/index.md)：框架运行时、Proto、生成器和 `@servora/proto-utils`。仅供协同开发，构建本项目不依赖上游检出。 |
+| 应用 | [identity](identity/index.md)、[admin](admin/index.md)、[audit](audit/index.md) |
+
+本表及其主题链接是 `framework` 的有效入口。标有“历史资料”的文件仅供旧任务追溯，不作为本分支配置、实现或验收依据。
 
 [通用思考指南](guides/index.md) 提供跨层检查与复用思路；具体规则以所属主题为准，新增职责时同步导航，不复制默认模板。

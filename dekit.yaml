@@ -1,0 +1,34 @@
+tasks:
+  infra:
+    type: job
+    cmd: just dev-infra
+
+  identity:
+    cmd: just service::identity::run
+    deps: [infra]
+    ready: {http: "http://127.0.0.1:20000/readyz"}
+    autostart: true
+
+  audit:
+    cmd: just service::audit::run
+    deps: [identity]
+    ready: {http: "http://127.0.0.1:20010/readyz"}
+    autostart: true
+
+  admin:
+    cmd: just service::admin::run
+    deps: [identity, audit]
+    ready: {http: "http://127.0.0.1:20020/readyz"}
+    autostart: true
+
+  identity-web:
+    cmd: just web::identity::dev
+    deps: [identity]
+    ready: {http: "http://127.0.0.1:20002/api/healthz"}
+    autostart: true
+
+  admin-web:
+    cmd: just web::admin::dev
+    deps: [admin]
+    ready: {http: "http://127.0.0.1:20022/"}
+    autostart: true

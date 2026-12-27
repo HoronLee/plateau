@@ -17,22 +17,20 @@ worktrees/
 # 文档与测试缓存
 docs/
 coverage.out
-*.log
+**/*.log
 *.test
 .cache/
 
-# 本地环境与敏感密钥/证书（严禁进入构建上下文；保留前端打包所需的 .env.production）
-/.env
-/.env.*
-!/.env.example
-**/.env.local
-**/.env.*.local
-tilt_config.json
-deploy/k8s/
-*.key
-*.pem
-*.crt
-*.cert
+# 只有 Vben 的公开构建参数进入上下文，排除所有本地、部署环境文件和密钥。
+**/.env
+**/.env.*
+!app/admin/web/apps/web-antd/.env
+!app/admin/web/apps/web-antd/.env.production
+**/.npmrc
+**/*.key
+**/*.pem
+**/*.crt
+**/*.cert
 configs/keys/
 app/*/service/configs/secrets/
 
@@ -47,9 +45,9 @@ app/*/service/server
 # 前端依赖与构建缓存
 **/node_modules/
 **/.next/
-**/.nuxt/
-**/.output/
 **/.turbo/
+**/.pnpm-store/
+**/.vite/
 **/dist/
 tmp/
-*.tsbuildinfo
+**/*.tsbuildinfo

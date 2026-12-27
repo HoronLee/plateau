@@ -1,0 +1,4 @@
+{"file": ".trellis/spec/admin/backend.md", "reason": "核对 Admin 登录、MCP 受众隔离和移除 ResourceManager 对后台的影响。"}
+{"file": ".trellis/spec/audit/backend.md", "reason": "核对审计写入、持久化和内部查询中需要保留的能力。"}
+{"file": ".trellis/spec/admin/frontend.md", "reason": "对照原管理端的权限、401、403 和依赖错误行为，按设计替换网关登录与租户入口。"}
+{"file": ".trellis/spec/identity/oidc.md", "reason": "核对应用回调、服务凭据、资源受众与协议路由。"}

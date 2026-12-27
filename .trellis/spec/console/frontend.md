@@ -1,4 +1,4 @@
-# 云控制台前端壳层与工程规范
+# 历史资料（不适用于 framework）：云控制台前端壳层与工程规范
 
 适用于 `app/console/web`（Vite 6 + React 19 + `@tanstack/react-router` 文件路由 + `@tanstack/react-query` + Tailwind CSS v4 + `shadcn/ui` `radix-nova`），纳入根 `pnpm-workspace.yaml` 统一管理；架构范围见 [架构](architecture.md)。
 

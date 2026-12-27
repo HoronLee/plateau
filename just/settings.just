@@ -6,5 +6,7 @@ set unstable
 set lists
 set allow-duplicate-variables
 
+export GOWORK := "off"
+
 [windows]
 set shell := ["powershell.exe", "-NoLogo", "-NoProfile", "-Command"]

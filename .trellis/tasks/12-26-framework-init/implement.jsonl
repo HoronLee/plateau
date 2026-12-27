@@ -1,0 +1,5 @@
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "区分 Servora 的通用能力与 Plateau 的 Actor、身份策略及 MCP。"}
+{"file": ".trellis/spec/identity/startup.md", "reason": "沿用客户端注册、初始管理员创建和幂等启动约定。"}
+{"file": ".trellis/spec/identity/sessions.md", "reason": "区分账号中心登录、应用会话和退出时的撤销范围。"}
+{"file": ".trellis/spec/api/proto/index.md", "reason": "裁剪公开契约和重新生成保留服务的产物。"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "按现有服务分层、配置与启动模式接入 Admin 会话。"}

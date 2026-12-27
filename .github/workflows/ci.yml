@@ -2,15 +2,15 @@ name: CI
 
 on:
   pull_request:
-    branches: [main]
+    branches: [framework]
   push:
-    branches: [main]
+    branches: [framework]
   merge_group:
   workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
-  cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
+  cancel-in-progress: ${{ github.ref != 'refs/heads/framework' }}
 
 permissions:
   contents: read
@@ -28,7 +28,7 @@ jobs:
       go: ${{ github.event_name != 'pull_request' || steps.filter.outputs.go == 'true' }}
       proto: ${{ github.event_name != 'pull_request' || steps.filter.outputs.proto == 'true' }}
       openfga: ${{ github.event_name != 'pull_request' || steps.filter.outputs.openfga == 'true' }}
-      k8s: ${{ github.event_name != 'pull_request' || steps.filter.outputs.k8s == 'true' }}
+      compose: ${{ github.event_name != 'pull_request' || steps.filter.outputs.compose == 'true' }}
       web: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web == 'true' }}
       web_contract: ${{ github.event_name != 'pull_request' || steps.filter.outputs.web_contract == 'true' }}
       admin: ${{ github.event_name != 'pull_request' || steps.filter.outputs.admin == 'true' }}
@@ -45,10 +45,7 @@ jobs:
               - '**/*.go'
               - 'app/*/service/**'
               - 'cmd/**'
-              - 'controller/**'
-              - 'crud/**'
               - 'infra/**'
-              - 'internal/**'
               - 'security/**'
               - 'transport/**'
               - '!**/*.proto'
@@ -61,16 +58,16 @@ jobs:
             openfga:
               - 'manifests/openfga/**'
               - 'manifests/scripts/openfga/**'
-              - 'deploy/k8s/infra/configs/create-databases.sh'
-            k8s:
-              - 'deploy/k8s/**'
-              - 'Tiltfile'
-              - 'just/k8s.just'
+            compose:
+              - 'docker-compose.yaml'
+              - '.env.example'
+              - 'dekit.yaml'
+              - 'deploy/**'
+              - '.dockerignore'
             web:
               - 'api/gen/ts/**'
               - 'api/gen/package.json'
               - 'api/gen/tsconfig.json'
-              - 'crud/testdata/*.json'
               - 'web/**'
               - 'app/*/web/**'
               - '!app/admin/web/**'
@@ -91,8 +88,6 @@ jobs:
               - 'justfile'
               - 'just/**'
               - 'prek.toml'
-              - 'Tiltfile'
-              - 'deploy/k8s/**'
               - 'go.mod'
               - 'go.sum'
               - 'manifests/scripts/ci/**'
@@ -113,18 +108,47 @@ jobs:
       - name: Run pre-commit hooks
         run: prek run --all-files --stage pre-commit --skip app/admin/web/ --show-diff-on-failure
 
-  k8s-validate:
-    name: k8s-validate
+  compose-validate:
+    name: compose-validate
     needs: changes
-    if: needs.changes.outputs.k8s == 'true' || needs.changes.outputs.ci == 'true'
+    if: needs.changes.outputs.compose == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
 
-      - uses: jdx/mise-action@v5
+      - name: Validate development stack and Caddy routes
+        run: |
+          docker compose --env-file .env.example config --quiet
+          for mode in dev prod; do
+            docker compose --env-file .env.example run --rm --no-deps \
+              -e IDENTITY_PUBLIC_ORIGIN=https://id.framework.localhost \
+              -e ADMIN_PUBLIC_ORIGIN=https://admin.framework.localhost \
+              caddy caddy validate --config "/etc/caddy/Caddyfile.$mode" --adapter caddyfile
+          done
 
-      - name: Validate Kustomize overlays
-        run: just k8s::validate
+      - name: Validate production stack with isolated credentials
+        env:
+          PROD_DOMAIN: framework.localhost
+          PROD_ADMIN_EMAIL: admin@example.org
+          PROD_SMTP_HOST: smtp.example.org
+          PROD_SMTP_USERNAME: mailer
+          PROD_MAIL_FROM_ADDRESS: mailer@example.org
+        run: |
+          template=deploy/compose/.env.prod.example
+          while IFS='=' read -r key _; do
+            case "$key" in
+              PROD_*_PASSWORD|PROD_*_SECRET|PROD_*_TOKEN)
+                value=$(openssl rand -hex 32)
+                export "$key=$value"
+                ;;
+            esac
+          done < "$template"
+          prod=(docker compose --env-file "$template" -f deploy/compose/docker-compose.prod.yaml)
+          "${prod[@]}" config --quiet
+          if PROD_ADMIN_CLIENT_SECRET= "${prod[@]}" config --quiet; then
+            echo '::error::Production must require an independent Admin client secret'
+            exit 1
+          fi
 
   go:
     name: go
@@ -145,7 +169,7 @@ jobs:
         uses: actions/cache@v6
         with:
           path: ~/.cache/golangci-lint
-          key: golangci-lint-${{ runner.os }}-${{ hashFiles('mise.toml', 'go.sum', '.golangci.yml', '.golangci.yaml') }}
+          key: golangci-lint-${{ runner.os }}-${{ hashFiles('mise.toml', 'go.sum') }}
           restore-keys: |
             golangci-lint-${{ runner.os }}-
 
@@ -158,9 +182,7 @@ jobs:
         run: just lint-go
 
       - name: Test
-        run: |
-          export KUBEBUILDER_ASSETS="$(setup-envtest use 1.37.x -p path)"
-          just test -coverprofile=coverage.out
+        run: just test -coverprofile=coverage.out
 
       - name: Coverage summary
         if: always()
@@ -209,18 +231,17 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
 
       - uses: jdx/mise-action@v5
+
+      - name: Build local Proto modules
+        run: buf build
 
       - name: Lint proto
         run: just lint-proto --error-format=github-actions
 
       - name: Check proto formatting
         run: just fmt-proto-check --error-format=github-actions
-
-      # 0.x 阶段关闭自动 breaking 拦截，待 v1.0.0 发布前恢复
 
   gen:
     name: gen
@@ -248,22 +269,8 @@ jobs:
   integration:
     name: integration
     needs: changes
-    if: needs.changes.outputs.go == 'true' || needs.changes.outputs.proto == 'true' || needs.changes.outputs.openfga == 'true' || needs.changes.outputs.ci == 'true'
+    if: needs.changes.outputs.go == 'true' || needs.changes.outputs.proto == 'true' || needs.changes.outputs.openfga == 'true' || needs.changes.outputs.compose == 'true' || needs.changes.outputs.ci == 'true'
     runs-on: ubuntu-latest
-    services:
-      postgres:
-        image: postgres:18-alpine
-        env:
-          POSTGRES_USER: postgres
-          POSTGRES_PASSWORD: postgres
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd="pg_isready -U postgres -d postgres"
-          --health-interval=5s
-          --health-timeout=3s
-          --health-retries=10
     steps:
       - uses: actions/checkout@v7
 
@@ -274,35 +281,14 @@ jobs:
 
       - uses: jdx/mise-action@v5
 
-      - name: Provision PostgreSQL databases and start Redis
-        run: |
-          docker run -d --name redis --network host \
-            redis:8.12.0-alpine redis-server --requirepass redis
-          docker run --rm --network host \
-            -e PGHOST=127.0.0.1 \
-            -e PGPORT=5432 \
-            -e PGUSER=postgres \
-            -e PGPASSWORD=postgres \
-            -e PGDATABASE=postgres \
-            -v "${GITHUB_WORKSPACE}/deploy/k8s/infra/configs:/provision:ro" \
-            postgres:18-alpine /bin/sh /provision/create-databases.sh
-
-      - name: Start OpenFGA
-        run: |
-          docker run --rm --network host \
-            openfga/openfga:v1.23.0 migrate \
-            --datastore-engine postgres \
-            --datastore-uri "postgres://postgres:postgres@127.0.0.1:5432/openfga?sslmode=disable"
-          docker run -d --name openfga --network host \
-            openfga/openfga:v1.23.0 run \
-            --datastore-engine postgres \
-            --datastore-uri "postgres://postgres:postgres@127.0.0.1:5432/openfga?sslmode=disable"
+      - name: Provision PostgreSQL, OpenFGA, Redis and ClickHouse
+        run: docker compose --env-file .env.example up -d --wait --wait-timeout 120 openfga redis clickhouse
 
       - name: Validate and test OpenFGA model
         run: just openfga-model-test
 
       - name: Prepare integration environment
-        run: bash manifests/scripts/ci/setup-integration-env.sh --api-url http://127.0.0.1:8080 --github-env
+        run: bash manifests/scripts/ci/setup-integration-env.sh --github-env
 
       - name: Run integration tests
         run: |
@@ -336,9 +322,13 @@ jobs:
             fi
           } >> "$GITHUB_STEP_SUMMARY"
 
-      - name: Dump OpenFGA logs on failure
+      - name: Show integration dependencies on failure
         if: failure()
-        run: docker logs openfga || true
+        run: docker compose --env-file .env.example logs --tail 30
+
+      - name: Stop integration dependencies
+        if: always()
+        run: docker compose --env-file .env.example down
 
   web:
     name: web
@@ -434,14 +424,14 @@ jobs:
   ci-ok:
     name: ci-ok
     if: always()
-    needs: [changes, prek, k8s-validate, go, proto, gen, integration, web, admin-web]
+    needs: [changes, prek, compose-validate, go, proto, gen, integration, web, admin-web]
     runs-on: ubuntu-latest
     steps:
       - name: Verify required jobs
         env:
           CHANGES_RESULT: ${{ needs.changes.result }}
           PREK_RESULT: ${{ needs.prek.result }}
-          K8S_VALIDATE_RESULT: ${{ needs.k8s-validate.result }}
+          COMPOSE_VALIDATE_RESULT: ${{ needs.compose-validate.result }}
           GO_RESULT: ${{ needs.go.result }}
           PROTO_RESULT: ${{ needs.proto.result }}
           GEN_RESULT: ${{ needs.gen.result }}
@@ -453,7 +443,7 @@ jobs:
           for entry in \
             "changes:${CHANGES_RESULT}" \
             "prek:${PREK_RESULT}" \
-            "k8s-validate:${K8S_VALIDATE_RESULT}" \
+            "compose-validate:${COMPOSE_VALIDATE_RESULT}" \
             "go:${GO_RESULT}" \
             "proto:${PROTO_RESULT}" \
             "gen:${GEN_RESULT}" \

@@ -1,4 +1,4 @@
-# 云控制台应用规范
+# 历史资料（不适用于 framework）：云控制台应用规范
 
 适用于 `app/console/`（当前包含纯静态前端 `app/console/web`），面向平台租户的统一云平台工作台（**Plateau Cloud Console**），不承担平台超级管理员运维职能。
 

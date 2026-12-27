@@ -1,11 +1,46 @@
-# 管理服务调用与授权
+# Admin 登录、会话与授权
 
-分层遵循 [共享微服务规范](../service/backend/index.md)，领域归属见 [架构](architecture.md)。
+## 1. 适用范围
 
-- 公开契约位于 `proto/plateau/admin/v1/{access,audit,idp,oauth_client,tenant,user}.proto`（AIP-191 单包多 service `plateau.admin.v1`，`authn/authz/audit` 规则聚合为单一 `adminv1.*Rules`）。通过被管理服务公开契约（Identity `UserService`、`OAuthClientService`、`IdentityProviderService` gRPC、Audit `plateau.audit.v1.EventService` gRPC 与 ResourceManager `OrganizationService`、`ProjectService`、`MembershipService` gRPC）编排调用，不跨服务访问内部 usecase 或数据表；`AuditService` 查询链路直接透传 `*auditv1.Event` 零重复结构体，分页默认页大小与上限统一委托 `audit.service`；`OAuthClientService` 与 `IdentityProviderService` 直接复用 `OAuthClient`、`OAuthClientSecret`、`IdentityProvider`，客户端密钥全程通过 `servora.redact.v3` 在审计与日志层脱敏；`TenantService` 直接复用 `Organization`、`Project`、`OrganizationMember`、`ProjectMember` 零重复结构体，提供只读巡检与组织冻结/解冻（允许冻结理由留空以不向组织成员展示具体原因）。状态转换和身份生命周期留在领域所有者。
-- `admin.service` 为彻底无状态、零本地数据库的编排服务（不连接 PostgreSQL、不持有本地 Ent 或 SCS 会话表；运行时配置统一拍平于 `app/admin/service/configs/`，服务发现启用 `registry.k8s.enable: true`）。浏览器侧 OIDC 登录（Authorization Code + PKCE、加密会话 Cookie、刷新续期、`/oauth2/callback` 与 `/oauth2/logout`）由前置 Envoy Gateway `SecurityPolicy` 托管，并通过 `forwardAccessToken: true` 向后端注入 `Authorization: Bearer <access_token>`。Admin HTTP 服务经 `HTTPJWTAuthenticator`（克隆 `jwt_authn.yaml` 配置并将校验受众覆写为 `oidc_client.yaml` 的 `client_id`，默认 `"admin"`）挂载 `jwt.ServerFor[jwt.HumanClaims]` 校验人类身份；`AccessService.GetAccess`（`GET /v1/admin/access`，`AUTHN_MODE_REQUIRED` + `AUTHZ_MODE_NONE`）直接复用 `plateau.identity.v1.User`，实时查询操作者在 `platform:default` 的权限码列表（缺失 `access_admin` 或账号非 `USER_STATUS_ACTIVE` 时返回 `403 SECURITY_ERROR_REASON_PERMISSION_DENIED`），组装返回 `{ user, permissions }`。
-- 两层授权各自独立，不可互相替代：
-  - 对人：Admin HTTP 入口通过 `security/authz/openfga` 在 `platform:default` 检查操作者的 `access_admin`、`manage_users`、`expunge_users`、`manage_clients`、`manage_idps`、`read_audit`、`view_tenants`、`manage_tenants` 权限，并在禁用/删除/永久删除用户前执行防自操作（`SELF_ACTION_FORBIDDEN`）与同级管理员保护（检查目标用户的 `super_admin` 关系，命中返回 `TARGET_IS_ADMIN`）。
-  - 对服务间调用：通过 `servora/transport/client/grpc.Dialer` 挂载 `security/oidc.NewServiceTokenMiddleware`（`oidc_client.yaml` 通过集群内部地址 `http://identity-service:20000` 换取共享三受众 `[identity, audit, resourcemanager]` 的 `client_credentials` 令牌且立即响应单次请求取消），由接收服务独立验证服务身份与操作权限（见 [授权](../identity/authorization.md) 与 [服务令牌](../identity/oidc.md)）。`service` 层统一经 `transport/errors.Map` 保留上游取消/超时（`499`/`504`）与下游 `400` 诊断信息，并将下游服务凭据、服务权限或网络故障隔离为 `503`（`SECURITY_ERROR_REASON_UNAVAILABLE` 及 `ADMIN_USER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE` / `ADMIN_CLIENT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE` / `ADMIN_IDENTITY_PROVIDER_ERROR_REASON_DOWNSTREAM_UNAVAILABLE` / `ADMIN_AUDIT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE` / `ADMIN_TENANT_ERROR_REASON_DOWNSTREAM_UNAVAILABLE`），绝不向浏览器误报 `401/403`。
-- 冷启动管理员资格通过 `admin.yaml`（私有配置位于 `app/admin/service/internal/conf/admin.proto`）的 `bootstrap_admin_email` 按“已有超级管理员则跳过”方式协调：写元组前先经 OpenFGA `Read` 检查 `platform:default` 的 `super_admin` 关系是否已存在任意成员（已有则跳过并标记完成，避免权限交接后重启服务重新赋权），仅在完全无超级管理员时以原生 `on_duplicate: ignore` 幂等写入 `user:<id> super_admin platform:default` 兜底；`BeforeStart` 启动期对 Identity / OpenFGA 连通性或凭据故障仍直接快速失败，仅当无超级管理员且目标人类账号尚未在 Identity 注册时允许继续启动，并在首次调用 `AccessService.GetAccess` 时自动补齐授权。静态配置拥有的资源遵循所属服务的 [启动生命周期](../identity/startup.md)。
-- `/mcp` 与 `/v1/admin/*` 双受众 JWT 严格隔离：`UserService`、`OAuthClientService`、`IdentityProviderService`、`AuditService`、`TenantService` 全量启用 `MCP_MODE_ENABLED`（`AccessService` 排除），`server.ProviderSet` 同时装配面向 `/mcp` 的 `*jwt.Authenticator`（校验 `jwt_authn.yaml` 中 `aud == "<admin_public_origin>/mcp"`）与面向 `/v1/admin/*` 的 `*HTTPJWTAuthenticator`（校验 `aud == oidc_client.client_id` 即 `"admin"`）；网关侧 `/mcp` 与 RFC 9728 元数据路径挂载于独立的 `admin-mcp-route`（不附加浏览器 OIDC 策略），`internal/server/mcp.go` 通过 `platmcp.NewServer(platmcp.WithApp, platmcp.WithObservability, platmcp.WithJWTAuthn, platmcp.WithInstructions, platmcp.WithMiddleware, platmcp.WithOperationFilter, platmcp.WithServices)` 声明式构造独立 Kratos 中间件链与 OpenFGA 过滤器；Kratos YAML 环境变量须写成完整默认值 `${ADMIN_MCP_RESOURCE_URI:https://admin.plateau.localhost/mcp}`，禁止在 `${VAR:...}` 右花括号后拼接路径后缀。详见 [`docs/mcp.md`](../../../docs/mcp.md)。
+改浏览器登录、授权、MCP、服务调用或管理员种子时，同时核对 [Identity](../identity/oidc.md)、[前端](frontend.md) 和 [OpenFGA](../plateau/infra/openfga.md)。遵循[后端分层](../service/backend/index.md)。
+
+## 2. HTTP 接口
+
+| 入口 | 行为 |
+| --- | --- |
+| `GET /v1/admin/auth/login?return_to=<relative>` | Go Admin 发起授权码登录。返回目标仅限安全的站内相对地址，禁止跨站、协议相对及反斜杠绕过。 |
+| `GET /v1/admin/auth/callback` | 校验单次握手、`state`、issuer、S256 PKCE、签名及 `nonce`；成功后轮换会话 ID 返回站内页面，失败进 `/login?error=<code>`。 |
+| `GET /v1/admin/access` | `AccessService.GetAccess` 要求认证，实时检查用户状态和 `platform:default` 权限，返回用户与权限码；不缓存授权快照。 |
+| `POST /v1/admin/auth/logout` | 同源 `application/json`、请求体 `{}`；销毁本应用会话，返回非重定向响应。不登出账号中心。 |
+| `/mcp` 与 `/.well-known/oauth-protected-resource[/mcp]` | 独立 Bearer 链和公开资源发现，不触发网页登录。 |
+
+## 3. 数据与信任边界
+
+- Caddy 先匹配 API、MCP 和资源发现再回退到静态 SPA。登录逻辑在 Go，使用 `security/oidc` 与 Servora Session；`ADMIN_DATABASE_SOURCE` 指向独立 PostgreSQL 库。`__Host-` Cookie 设 `Secure`、`HttpOnly`、`Path=/`，不设 `Domain`；同源与 JSON 写保护不能绕过。`security/authn/session` 从可信会话生成 Actor。
+- 公开地址由 `ADMIN_PUBLIC_ORIGIN`、`IDENTITY_PUBLIC_ORIGIN` 指定。`ADMIN_OIDC_REDIRECT_URI` 与注册的回调完全一致。`IDENTITY_INTERNAL_ORIGIN` 和 `IDENTITY_JWKS_URI` 仅改变后端通信路径。客户端密钥 `IDENTITY_ADMIN_CLIENT_SECRET` 不下发浏览器。
+- 人类权限：`access_admin`、`manage_users`、`expunge_users`、`manage_clients`、`manage_idps`、`read_audit`。禁用、删除和永久删除前执行防自操作与同级管理员保护。用户、客户端和身份源由 Identity 拥有，审计记录由 Audit 拥有；复用生成的资源类型，分页约束委托资源服务，密钥在审计与日志中脱敏。
+- 服务权限：Admin 通过 `transport/client/grpc` 和 `security/oidc.NewServiceTokenMiddleware` 用 `client_credentials` 取得受众 `[identity, audit]` 的服务令牌。Identity 与 Audit 独立验证 JWT 和 `service_*` 权限。不要透传浏览器凭据或访问下游表。
+- MCP 只接受 `ADMIN_MCP_RESOURCE_URI` 对应的人类访问令牌。用户、OAuth 客户端、身份源与审计操作按 Proto 注解注册，排除 `GetAccess`。`tools/list` 过滤可见性、`tools/call` 重新授权并审计，见 [MCP](../../../docs/mcp.md)。
+- 初始管理员按配置邮箱查找。已有任一 `super_admin` 时跳过；空集合才幂等协调 `user:<id> super_admin platform:default`。目标尚未注册可在首次 `GetAccess` 补齐；连接或凭据故障阻止初始化。权限交接后重启不得重新授予原账号。
+
+## 4. 错误矩阵
+
+| 条件 | 对外行为 |
+| --- | --- |
+| 受保护 API 缺少或丢失有效会话 | `401`；由前端决定整页登录，API 不返回登录 HTML。 |
+| 缺 `access_admin`、账号非活跃或操作无权 | `403`；不反复登录。 |
+| 跨源写或非 JSON 写 | 在业务执行前拒绝，分别为 `403` / `415`。 |
+| 下游服务凭据、权限或连接失败 | `503`，不能误报浏览器 `401/403`。`transport/errors.Map` 保留取消、超时语义及可公开的参数诊断。 |
+| MCP 仅带 Cookie、令牌受众错误或服务令牌 | `401` 与 Bearer challenge，不返回网页登录重定向。 |
+
+## 5. 典型用例
+
+首次登录轮换会话后可读用户；后台退出后旧 Cookie 不能读，用户主动再登录时账号中心会话仍可 SSO。撤销操作权限后下一次读取应反映变化。回调被重放或 `state` 不匹配时不得建立新会话。
+
+## 6. 必测断言
+
+覆盖回调失败、恶意返回地址、会话 Cookie 属性、跨站写、退出后复用旧 Cookie、权限实时变化、下游故障分类、MCP 发现与令牌隔离。对照 `app/admin/service/internal/server/` 集成用例和 `app/admin/web/apps/web-antd/src/store/__tests__/auth.test.ts`；经 Caddy 完成登录、用户查询和审计回查。
+
+## 7. 反例与正例
+
+错误：把 `access_admin` 写入 Cookie 并用它授权 MCP。正确：浏览器只携带会话标识；MCP 另验资源令牌，两条链分别向 OpenFGA 检查当前操作。

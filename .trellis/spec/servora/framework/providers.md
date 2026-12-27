@@ -47,7 +47,7 @@
   - `pgx://...` -> `sqlDriver="pgx"`、`entDialect="postgres"`，前缀归一化为 `postgres://...`；
   - `mysql://user:pass@host:port/db?...` -> `sqlDriver="mysql"`、`entDialect="mysql"`，自动转换为 `go-sql-driver/mysql` 原生 `user:pass@tcp(host:port)/db?...`（若 `mysql://` 后已是 `user:pass@tcp(...)/db` 或 `user:pass@unix(/path/mysql.sock)/db` 原生语法则直接剥离 `mysql://` 保留）；
   - `sqlite://...`、`sqlite3://...` -> `sqlDriver="sqlite3"`、`entDialect="sqlite3"`，剥离协议头后透传（如 `sqlite://file:test?mode=memory&cache=shared` -> `file:test?mode=memory&cache=shared`）。
-- **环境变量命名**：各服务统一采用 `<SERVICE>_DATABASE_DSN`（如 `IDENTITY_DATABASE_DSN`、`RESOURCEMANAGER_DATABASE_DSN`、`CLOUDRUN_DATABASE_DSN`、`BLOG_DATABASE_DSN`）。
+- **环境变量命名**：`database.dsn` 的变量由消费方定义；Plateau Framework 使用 `IDENTITY_DATABASE_SOURCE` 与 `ADMIN_DATABASE_SOURCE`，均传完整 DSN。
 - **连接池复用**：需要同时向 Ent 与 `session/postgres` 提供 `*sql.DB` 的服务，必须在 `data.NewSQLDB` 中直接委托 `entgo.OpenDB(cfg, entgo.WithRequiredDialect(dialect.Postgres))`，随后通过 `entgo.NewDriver(cfg, entgo.WithDB(db))` 借用该连接池，禁止在业务服务内手写重复的 `sql.Open("pgx", ...)` + `PingContext` 样板。调用方仍须在服务内空白导入对应 SQL 驱动（如 `_ "github.com/jackc/pgx/v5/stdlib"`）。
 
 ### 4. Validation & Error Matrix

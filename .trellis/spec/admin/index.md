@@ -1,6 +1,6 @@
 # 平台管理应用规范
 
-适用于 `app/admin/`，面向平台管理与运维，不承载业务租户工作台。
+适用于 `app/admin/` 的 Go 服务和 Vben 静态 SPA。登录、退出和权限变更同时检查两端与 [Identity 的 OIDC 契约](../identity/oidc.md)。
 
 | 层/职责 | 规范 |
 | --- | --- |

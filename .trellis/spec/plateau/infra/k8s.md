@@ -1,4 +1,4 @@
-# Kubernetes 多集群连接池、工作负载 Namespace 与 Locations 处理器
+# 历史资料（不适用于 framework）：Kubernetes 多集群连接池、工作负载 Namespace 与 Locations 处理器
 
 适用于平台级 `infra/k8s`（单集群/多集群客户端构造、Labeled Cluster Secret 热加载连接池、租户项目工作负载 Namespace 按需幂等初始化）以及后端中立的 `infra/location`（平台原生零 `Any` 的 `plateau.location.v1` 共享只读地域处理器）。
 
@@ -10,7 +10,7 @@
 
 ### 2. Signatures
 
-- 配置源：[config.proto](../../../../proto/plateau/infra/k8s/v1/config.proto)（`package plateau.infra.k8s.v1`，`message Cluster`，`section = true` 对应 `cluster:` 段，仅含 `kubeconfig`、`namespace`、`local_fallback`）。
+- 配置源：[config.proto](https://github.com/HoronLee/plateau/blob/c6b745ca537efcd87c6372250f8e28625ea3034f/proto/plateau/infra/k8s/v1/config.proto)（`package plateau.infra.k8s.v1`，`message Cluster`，`section = true` 对应 `cluster:` 段，仅含 `kubeconfig`、`namespace`、`local_fallback`）。
 - 基础客户端与连接池（`infra/k8s`）：
   - `NewRESTConfig(cfg *k8spb.Cluster, opts ...Option) (*rest.Config, error)`
   - `RESTConfigFromKubeconfig(raw []byte, opts ...Option) (*rest.Config, error)`
@@ -26,7 +26,7 @@
   - `WorkloadNamespaceName(projectID string) (string, error)`
   - `(*Pool).EnsureWorkloadNamespace(ctx context.Context, locationID, product, projectID string) (string, error)`
   - `ProtoTimestamp(t time.Time) *timestamppb.Timestamp`
-- 后端中立地域只读处理器（`infra/location`，契约源 [location.proto](../../../../proto/plateau/location/v1/location.proto)）：
+- 后端中立地域只读处理器（`infra/location`，契约源 [location.proto](https://github.com/HoronLee/plateau/blob/c6b745ca537efcd87c6372250f8e28625ea3034f/proto/plateau/location/v1/location.proto)）：
   - `type Provider interface { ListLocations(product string) []Descriptor; GetLocation(locationID, product string) (Descriptor, bool) }`
   - `type MetadataBuilder func(desc Descriptor) (map[string]string, error)`
   - `NewHandler(provider Provider, product string, opts ...Option) (*Handler, error)`

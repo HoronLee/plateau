@@ -7,15 +7,12 @@ OpenFGA 官方 SDK 客户端构造（`github.com/Servora-Kit/servora/infra/openf
 
 ## 平台授权模型、关系与部署
 
-模型集中在 `manifests/openfga/fga.mod` 下，由 `platform.fga`、`blog.fga`、`resourcemanager.fga` 与 `cloudrun.fga` 组成：
-- **`platform.fga`（单实例 `platform:default`，声明顶层类型 `user`、`service_account`、`service`）**：集中定义平台人类运营角色（`super_admin`、`operator` 派生 `access_admin`、`manage_users`、`expunge_users`、`manage_clients`、`manage_idps`、`read_audit`、`view_tenants`、`manage_tenants`）与平台核心内部 S2S 通道白名单（`[service]` 专属 `service_*` 关系）；人类、租户机器账号与内部服务主体互不冒充。
-- **`blog.fga`**：站点顶层 `blog` 通过 `platform: [platform]` 显式挂接 `platform:default`，与 `resourcemanager` 租户树横向隔离。
-- **`resourcemanager.fga`（`organization -> project` 两层多租户树与状态排除）**：
-  - `organization` 挂接 `platform: [platform]`，声明纯人类租户角色 `owner` -> `admin` -> `member`（仅 `[user]`）、冻结标记 `frozen` 与受控操作关系（`can_view`、`can_inspect`、`can_manage`、`can_manage_members`、`can_create_project`、`can_delete`、`can_freeze`）；
-  - `project` 挂接 `organization: [organization]`，声明软删标记 `deleted`、`write_blocked: deleted or frozen from organization` 及角色 `admin: [user, service_account] or admin from organization` -> `editor` -> `viewer`，通过 `but not` 自动传播租户状态阻断；
-  - 仅 Org `owner`/`admin` 自动继承下属项目 `admin`，普通 Org `member` 对未显式授权的 `project` 无读取权限；平台 `operator` / `super_admin` 仅能通过 `can_inspect` 查看元数据及通过 `can_freeze` 冻结/解冻，绝不隐式获得客户项目的业务读写权限。
+[fga.mod](../../../../manifests/openfga/fga.mod) 组合 [platform.fga](../../../../manifests/openfga/platform.fga)。关系收敛在 `platform:default`：
+
+- `operator` 可进入后台、管理用户与查看审计；`super_admin` 继承这些能力，并可永久删除用户、管理 OAuth 客户端和身份提供商。权限码以 [Admin](../../admin/backend.md) 与模型为准。
+- `[service]` 关系只授权内部服务。`service_manage_users` 包含读取，但不包含 `service_expunge_users`；客户端管理、身份源管理和审计查询分别授权。注册 OAuth 客户端不会自动写入权限。
 
 关系元组按职责分层维护，SDK 构造函数不自动同步授权关系，模型测试夹具也不等同于运行环境关系已写入：
-- **Store 与模型层**（`init` / `apply`）：模型修改先 `just openfga-model-validate` / `just openfga-model-test`，再向明确环境 apply；`init` 与 `apply` 均不自动写入关系元组。
+- **Store 与模型层**（`init` / `apply`）：`FGA_API_URL`、`FGA_STORE_ID`、`FGA_MODEL_ID` 必须对应同一环境；`init` 复用已有 Store 和已持久化的模型 ID。改模型后先 `just openfga-model-validate` / `just openfga-model-test`，再对目标开发环境显式 `just openfga-model-apply`，让各服务重新读取结果。`init` 和 `apply` 均不自动写元组。
 - **平台静态服务元组层**（`sync-tuples`）：声明于 `manifests/openfga/tuples/platform-services.yaml`，通过 `just openfga-tuple-sync` 幂等写入；本地开发可通过 `just openfga-setup` 一键串联。
-- **动态人类与业务元组层**：由拥有对应业务流程的应用（如 `admin.service` 启动期 `SeedInitializer` 及管理 API）写入与撤销。
+- **动态用户关系层**：由拥有相应流程的应用写入与撤销；Admin 只在缺失超级管理员时协调初始资格。生产初始化使用独立数据卷，不读取或回写开发 `.env`。

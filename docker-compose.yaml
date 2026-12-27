@@ -1,0 +1,134 @@
+name: framework-dev
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:?}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?}
+      POSTGRES_DB: postgres
+    ports:
+      - 127.0.0.1:${POSTGRES_PORT:-5432}:5432
+    volumes:
+      - postgres:/var/lib/postgresql
+    healthcheck:
+      test: [CMD-SHELL, 'pg_isready -h 127.0.0.1 -U "$$POSTGRES_USER" -d postgres']
+      interval: 2s
+      timeout: 3s
+      retries: 30
+
+  postgres-provision:
+    image: postgres:18-alpine
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGHOST: postgres
+      PGUSER: ${POSTGRES_USER:?}
+      PGPASSWORD: ${POSTGRES_PASSWORD:?}
+      PGDATABASE: postgres
+      POSTGRES_SERVICE_DATABASES: openfga,identity,admin
+    volumes:
+      - ./deploy/compose/postgres/create-databases.sh:/create-databases.sh:ro
+    command: [sh, /create-databases.sh]
+
+  openfga-migrate:
+    image: openfga/openfga:v1.23.0
+    depends_on:
+      postgres-provision: {condition: service_completed_successfully}
+    environment: &fga-database
+      OPENFGA_DATASTORE_ENGINE: postgres
+      OPENFGA_DATASTORE_URI: postgres://${POSTGRES_USER:?}:${POSTGRES_PASSWORD:?}@postgres:5432/openfga?sslmode=disable
+    command: migrate
+
+  openfga:
+    image: openfga/openfga:v1.23.0
+    depends_on:
+      openfga-migrate: {condition: service_completed_successfully}
+    environment:
+      <<: *fga-database
+      OPENFGA_PLAYGROUND_ENABLED: "false"
+    command: run
+    ports:
+      - 127.0.0.1:${OPENFGA_HTTP_PORT:-18080}:8080
+    healthcheck:
+      test: [CMD, /usr/local/bin/grpc_health_probe, -addr=127.0.0.1:8081]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  redis:
+    image: redis:8.12.0-alpine
+    environment:
+      REDISCLI_AUTH: ${IDENTITY_REDIS_PASSWORD:?}
+    command: [redis-server, --requirepass, "${IDENTITY_REDIS_PASSWORD:?}"]
+    ports:
+      - 127.0.0.1:${REDIS_PORT:-6379}:6379
+    volumes:
+      - redis:/data
+    healthcheck:
+      test: [CMD, redis-cli, ping]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+  nats:
+    image: nats:2.15.4-alpine
+    command: [-js, -sd, /data, -m, "8222"]
+    ports:
+      - 127.0.0.1:${NATS_PORT:-4222}:4222
+    volumes:
+      - nats:/data
+    healthcheck:
+      test: [CMD, wget, -qO-, "http://127.0.0.1:8222/healthz?js-enabled-only=true"]
+      interval: 2s
+      timeout: 3s
+      retries: 20
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11
+    environment:
+      CLICKHOUSE_DB: ${CLICKHOUSE_DB:?}
+      CLICKHOUSE_USER: ${CLICKHOUSE_USER:?}
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:?}
+    ports:
+      - 127.0.0.1:${CLICKHOUSE_PORT:-19000}:9000
+    volumes:
+      - clickhouse:/var/lib/clickhouse
+    healthcheck:
+      test: [CMD-SHELL, 'clickhouse-client --host 127.0.0.1 --user "$$CLICKHOUSE_USER" --database "$$CLICKHOUSE_DB" --query "SELECT 1"']
+      interval: 3s
+      timeout: 5s
+      retries: 30
+
+  mailpit:
+    image: axllent/mailpit:v1.34.1
+    ports:
+      - 127.0.0.1:${IDENTITY_SMTP_PORT:-1025}:1025
+      - 127.0.0.1:${MAILPIT_HTTP_PORT:-8025}:8025
+
+  caddy:
+    image: caddy:2.11-alpine
+    command: [caddy, run, --config, /etc/caddy/Caddyfile.dev, --adapter, caddyfile]
+    ports:
+      - 127.0.0.1:80:80
+      - 127.0.0.1:443:443
+    extra_hosts:
+      - host.docker.internal:host-gateway
+    environment:
+      IDENTITY_PUBLIC_ORIGIN: ${IDENTITY_PUBLIC_ORIGIN:?}
+      ADMIN_PUBLIC_ORIGIN: ${ADMIN_PUBLIC_ORIGIN:?}
+    volumes:
+      - ./deploy/compose/caddy:/etc/caddy:ro
+      - caddy:/data
+    healthcheck:
+      test: [CMD, wget, -qO-, http://127.0.0.1:2019/config/]
+      interval: 2s
+      timeout: 3s
+      retries: 15
+
+volumes:
+  postgres:
+  redis:
+  nats:
+  clickhouse:
+  caddy:

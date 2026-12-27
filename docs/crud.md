@@ -66,8 +66,9 @@ message User {
 生成命令：
 
 ```bash
-just gen        # 生成全仓 Go / TS / OpenAPI 产物
-just gen-check  # GOWORK=off 下校验生成产物无漂移
+GOWORK=off just api        # 仅公开 Go / TS 契约
+GOWORK=off just gen        # 全量生成，含公开契约与服务私有产物
+GOWORK=off just gen-check  # 在干净候选版本上校验生成漂移
 ```
 
 Go 伴随文件 `*_crud.pb.go` 提供：
@@ -206,13 +207,16 @@ fields, err := entcrud.NewListFields[*ent.User](
 当 `WriteMask` 选中某个 optional 字段但消息中该字段未设置时，`*entcrud.ClearHelper` 默认对同名可空 Ent 列调用 `ClearField`，特殊存储语义通过声明式绑定覆盖：
 
 ```go
-clearHelper, err := entcrud.NewClearHelper(
-    entcrud.RenameClear(postv1.PostUpdateFields.Category, post.FieldCategoryID),
-    entcrud.ClearValue(postv1.PostUpdateFields.Summary, ""),
-    entcrud.ClearValue(pagev1.PageUpdateFields.SortOrder, int32(0)),
+clear, err := entcrud.NewClearHelper(
+    entcrud.RenameClear(identityv1.OAuthClientUpdateFields.Description, oauthclient.FieldDescription),
+    entcrud.RenameClear(identityv1.OAuthClientUpdateFields.LogoUri, oauthclient.FieldLogoURI),
+    entcrud.ClearValue(identityv1.OAuthClientUpdateFields.Trusted, false),
 )
 
-if err := r.clear.Apply(prepared.Resource(), prepared.WriteMask(), upd.Mutation()); err != nil {
+if err != nil {
+    return err
+}
+if err := clear.Apply(prepared.Resource(), prepared.WriteMask(), upd.Mutation()); err != nil {
     return err
 }
 ```
@@ -267,18 +271,13 @@ const page2 = nextCursorPage(page1.state)
 ## 验证命令
 
 ```bash
+export GOWORK=off
 just gen-check
 just lint
 just test
 just web::lint
 just web::test
-pnpm --dir app/admin/web run check
-pnpm --dir app/admin/web test:unit
+just web::build
 ```
 
-框架层 PostgreSQL 方言契约验证（在 `../servora/infra/entgo` 下执行）：
-
-```bash
-SERVORA_ENT_POSTGRES_DSN='postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable' \
-  go test -count=1 ./crud -run '^TestPostgresLiveContract$'
-```
+仓储映射及可空字段清理见 [Identity OAuth 客户端](../app/identity/service/internal/data/oauth_client.go)。需要验证真实 PostgreSQL 行为时，按 [Identity 集成测试](identity.md#验证) 配置独立测试库。

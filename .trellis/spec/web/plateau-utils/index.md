@@ -1,6 +1,6 @@
 # 平台前端工具包 `@horonlee/plateau-utils`
 
-适用于修改 `web/packages/plateau-utils/`，或在应用中接入 `@horonlee/plateau-utils`（`.` / `./lro`、`./error-reasons/*`）的任务。通用浏览器通信客户端（`.` / `./client`：HTTP/SSE/WebSocket、`classifyApiError`）、AIP CRUD 查询构建（`./crud`）以及通用 `CrudErrorReason` / `SecurityErrorReason` 已归口至 [`@servora/proto-utils`](../../servora/web/index.md)；`@horonlee/plateau-utils`（`0.2.0+`）保留公开包与原有发布流程，专注于承载云平台专属与孵化期前端共享能力（当前为强类型 LRO SSE 订阅与 `plateau/lro/v1/errors` 错误枚举）。
+适用于修改 `web/packages/plateau-utils/` 或接入 `@horonlee/plateau-utils`（`.` / `./lro`、`./error-reasons/*`）。此包提供强类型 LRO SSE 订阅与 `plateau/lro/v1/errors` 错误枚举。通用 HTTP/SSE/WebSocket、AIP CRUD、`CrudErrorReason` 与 `SecurityErrorReason` 由 [`@servora/proto-utils`](../../servora/web/index.md) 提供。
 
 ## 开发前检查
 
@@ -10,7 +10,7 @@
 ## 质量检查
 
 - 修改源码后运行 `pnpm --filter @horonlee/plateau-utils test`、`pnpm --filter @horonlee/plateau-utils typecheck` 与 `pnpm --filter @horonlee/plateau-utils pack --dry-run`。
-- 对外发布继续通过 Git tag `plateau-utils/v<version>` 触发 `.github/workflows/publish-plateau-utils.yml`：校验提交位于 `origin/main`、已通过 `ci.yml` 且与 `package.json` `version` 一致后，通过 NPM OIDC `--provenance` 发布（`prepublishOnly` 保持 `npm run clean && npm run build`）。
+- 使用根 pnpm workspace 本地构建，Admin 的 `link:` 依赖也须能解析 `dist`。本分支的 CI 不发布 npm 包。
 
 ## 主题索引
 

@@ -1,4 +1,4 @@
-# DevOps 后端与控制器编码约定
+# 历史资料（不适用于 framework）：DevOps 后端与控制器编码约定
 
 ## 无状态服务分层（`app/devops/service`）
 

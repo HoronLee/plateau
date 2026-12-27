@@ -1,4 +1,4 @@
-# CloudRun 后端编排、流式鉴权与一致性规范
+# 历史资料（不适用于 framework）：CloudRun 后端编排、流式鉴权与一致性规范
 
 分层遵循 [共享微服务规范](../service/backend/index.md)，领域归属见 [架构](architecture.md)。
 

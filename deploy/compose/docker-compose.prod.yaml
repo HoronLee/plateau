@@ -1,0 +1,313 @@
+# From the repository root, after filling in deploy/compose/.env.prod:
+# docker compose --env-file deploy/compose/.env.prod -f deploy/compose/docker-compose.prod.yaml up -d --build --wait
+name: framework-prod
+
+x-health: &health
+  interval: 5s
+  timeout: 3s
+  start_period: 10s
+  retries: 12
+
+x-go-build: &go-build
+  context: ../..
+  dockerfile: deploy/docker/go-service.Dockerfile
+
+x-identity-build: &identity-build
+  <<: *go-build
+  args:
+    SERVICE: identity
+
+x-origins: &origins
+  IDENTITY_PUBLIC_ORIGIN: https://id.${PROD_DOMAIN:?required}
+  ADMIN_PUBLIC_ORIGIN: https://admin.${PROD_DOMAIN:?required}
+
+x-admin-client: &admin-client
+  <<: *origins
+  IDENTITY_BOOTSTRAP_USER_EMAIL: ${PROD_ADMIN_EMAIL:?required}
+  IDENTITY_ADMIN_CLIENT_SECRET: ${PROD_ADMIN_CLIENT_SECRET:?required}
+  ADMIN_OIDC_REDIRECT_URI: https://admin.${PROD_DOMAIN:?required}/v1/admin/auth/callback
+  ADMIN_MCP_RESOURCE_URI: https://admin.${PROD_DOMAIN:?required}/mcp
+
+x-app-env: &app-env
+  APP_ENV: prod
+  API_DOCS_ENABLE: "false"
+  FGA_API_URL: http://openfga:8080
+  NATS_URL: nats://nats:4222
+  NATS_TOKEN: ${PROD_NATS_TOKEN:?required}
+
+x-app: &app
+  restart: unless-stopped
+  stop_grace_period: 30s
+  # Compose resolves env_file before init jobs run. Read only the two generated
+  # IDs from the read-only volume at process start, never source a shell file.
+  command:
+    - /bin/sh
+    - -ec
+    - |
+      while IFS='=' read -r key value; do
+        case "$$key" in
+          FGA_STORE_ID|FGA_MODEL_ID) export "$$key=$$value" ;;
+        esac
+      done < /run/openfga/ids.env
+      : "$${FGA_STORE_ID:?missing OpenFGA store ID}" "$${FGA_MODEL_ID:?missing OpenFGA model ID}"
+      exec /app/bin/server -conf /app/configs
+
+x-fga-db: &fga-db
+  OPENFGA_DATASTORE_ENGINE: postgres
+  OPENFGA_DATASTORE_URI: postgres://openfga:${PROD_OPENFGA_DB_PASSWORD:?required}@postgres:5432/openfga?sslmode=disable
+
+x-clickhouse: &clickhouse
+  CLICKHOUSE_DB: audit
+  CLICKHOUSE_USER: audit
+  CLICKHOUSE_PASSWORD: ${PROD_CLICKHOUSE_PASSWORD:?required}
+
+services:
+  postgres:
+    image: postgres:18-alpine
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      POSTGRES_PASSWORD: ${PROD_POSTGRES_PASSWORD:?required}
+    volumes:
+      - postgres-data:/var/lib/postgresql
+    healthcheck:
+      <<: *health
+      test: [CMD, pg_isready, -h, 127.0.0.1, -U, postgres, -d, postgres]
+
+  postgres-provision:
+    image: postgres:18-alpine
+    user: postgres
+    networks: [backend]
+    depends_on:
+      postgres: {condition: service_healthy}
+    environment:
+      PGHOST: postgres
+      PGUSER: postgres
+      PGDATABASE: postgres
+      PGPASSWORD: ${PROD_POSTGRES_PASSWORD:?required}
+      IDENTITY_DB_PASSWORD: ${PROD_IDENTITY_DB_PASSWORD:?required}
+      ADMIN_DB_PASSWORD: ${PROD_ADMIN_DB_PASSWORD:?required}
+      OPENFGA_DB_PASSWORD: ${PROD_OPENFGA_DB_PASSWORD:?required}
+    volumes:
+      - ./postgres/create-databases.sh:/provision/create-databases.sh:ro
+    command: [/bin/sh, /provision/create-databases.sh]
+
+  redis:
+    image: redis:8.12.0-alpine
+    restart: unless-stopped
+    networks: [backend]
+    user: redis
+    environment:
+      REDISCLI_AUTH: ${PROD_REDIS_PASSWORD:?required}
+    # Read the configuration on stdin so the secret is not a process argument.
+    command:
+      - /bin/sh
+      - -ec
+      - |
+        exec redis-server - <<EOF
+        appendonly yes
+        requirepass "$$REDISCLI_AUTH"
+        EOF
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      <<: *health
+      test: [CMD-SHELL, 'redis-cli ping | grep -qx PONG']
+
+  nats:
+    image: nats:2.15.4-alpine
+    restart: unless-stopped
+    networks: [backend]
+    environment:
+      NATS_TOKEN: ${PROD_NATS_TOKEN:?required}
+    volumes:
+      - ./nats.conf:/etc/nats/nats-server.conf:ro
+      - nats-data:/data
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, 'http://127.0.0.1:8222/healthz?js-enabled-only=true']
+
+  clickhouse:
+    image: clickhouse/clickhouse-server:26.11
+    restart: unless-stopped
+    networks: [backend]
+    environment: *clickhouse
+    volumes:
+      - clickhouse-data:/var/lib/clickhouse
+    healthcheck:
+      <<: *health
+      test: [CMD-SHELL, 'clickhouse-client --host 127.0.0.1 --user "$$CLICKHOUSE_USER" --database "$$CLICKHOUSE_DB" --query "SELECT 1"']
+
+  openfga-migrate:
+    image: openfga/openfga:v1.23.0
+    networks: [backend]
+    depends_on:
+      postgres-provision: {condition: service_completed_successfully}
+    environment: *fga-db
+    command: [migrate]
+
+  openfga:
+    image: openfga/openfga:v1.23.0
+    restart: unless-stopped
+    networks: [backend]
+    depends_on:
+      openfga-migrate: {condition: service_completed_successfully}
+    environment:
+      <<: *fga-db
+      OPENFGA_PLAYGROUND_ENABLED: "false"
+    command: [run]
+    healthcheck:
+      <<: *health
+      test: [CMD, /usr/local/bin/grpc_health_probe, '-addr=127.0.0.1:8081']
+
+  openfga-setup:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/openfga-setup.Dockerfile
+    networks: [backend]
+    depends_on:
+      openfga: {condition: service_healthy}
+    environment:
+      FGA_API_URL: http://openfga:8080
+      FGA_STORE_NAME: framework
+      OPENFGA_ENV_FILE: /run/openfga/ids.env
+    volumes:
+      - openfga-ids:/run/openfga
+
+  identity-keygen:
+    build: *identity-build
+    network_mode: none
+    command: [/app/bin/keygen, -signing-key, /run/secrets/oidc-signing.pem, -crypto-key, /run/secrets/oidc-crypto.key]
+    volumes:
+      - identity-keys:/run/secrets
+
+  identity:
+    <<: *app
+    build: *identity-build
+    networks: [edge, backend]
+    depends_on:
+      identity-keygen: {condition: service_completed_successfully}
+      openfga-setup: {condition: service_completed_successfully}
+      redis: {condition: service_healthy}
+      nats: {condition: service_healthy}
+    environment:
+      <<: [*app-env, *admin-client]
+      IDENTITY_DATABASE_SOURCE: postgres://identity:${PROD_IDENTITY_DB_PASSWORD:?required}@postgres:5432/identity?sslmode=disable
+      IDENTITY_REDIS_ADDR: redis:6379
+      IDENTITY_REDIS_PASSWORD: ${PROD_REDIS_PASSWORD:?required}
+      IDENTITY_BOOTSTRAP_USER_PASSWORD: ${PROD_ADMIN_PASSWORD:?required}
+      IDENTITY_CAP_SIGNING_SECRET: ${PROD_CAP_SIGNING_SECRET:?required}
+      IDENTITY_OIDC_SIGNING_KEY_PATH: /run/secrets/oidc-signing.pem
+      IDENTITY_OIDC_CRYPTO_KEY_PATH: /run/secrets/oidc-crypto.key
+      IDENTITY_SMTP_HOST: ${PROD_SMTP_HOST:?required}
+      IDENTITY_SMTP_PORT: ${PROD_SMTP_PORT:?required}
+      IDENTITY_SMTP_USERNAME: ${PROD_SMTP_USERNAME:?required}
+      IDENTITY_SMTP_PASSWORD: ${PROD_SMTP_PASSWORD:?required}
+      IDENTITY_SMTP_TLS: "true"
+      IDENTITY_SMTP_SKIP_VERIFY_SSL: "false"
+      IDENTITY_MAIL_FROM_ADDRESS: ${PROD_MAIL_FROM_ADDRESS:?required}
+    volumes:
+      - identity-keys:/run/secrets:ro
+      - openfga-ids:/run/openfga:ro
+      - identity-logs:/app/logs
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:20000/readyz]
+
+  audit:
+    <<: *app
+    build:
+      <<: *go-build
+      args:
+        SERVICE: audit
+    networks: [backend]
+    depends_on:
+      identity: {condition: service_healthy}
+      nats: {condition: service_healthy}
+      clickhouse: {condition: service_healthy}
+    environment:
+      <<: [*app-env, *clickhouse]
+      CLICKHOUSE_ADDR: clickhouse:9000
+      IDENTITY_PUBLIC_ORIGIN: https://id.${PROD_DOMAIN:?required}
+      IDENTITY_JWKS_URI: http://identity:20000/keys
+    volumes:
+      - openfga-ids:/run/openfga:ro
+      - audit-logs:/app/logs
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:20010/readyz]
+
+  admin:
+    <<: *app
+    build:
+      <<: *go-build
+      args:
+        SERVICE: admin
+    networks: [edge, backend]
+    depends_on:
+      identity: {condition: service_healthy}
+      audit: {condition: service_healthy}
+    environment:
+      <<: [*app-env, *admin-client]
+      ADMIN_DATABASE_SOURCE: postgres://admin:${PROD_ADMIN_DB_PASSWORD:?required}@postgres:5432/admin?sslmode=disable
+      ADMIN_OIDC_COOKIE_SECRET: ${PROD_ADMIN_OIDC_COOKIE_SECRET:?required}
+      IDENTITY_INTERNAL_ORIGIN: http://identity:20000
+      IDENTITY_JWKS_URI: http://identity:20000/keys
+      IDENTITY_GRPC_ENDPOINT: dns:///identity:20001
+      AUDIT_GRPC_ENDPOINT: dns:///audit:20011
+    volumes:
+      - openfga-ids:/run/openfga:ro
+      - admin-logs:/app/logs
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:20020/readyz]
+
+  identity-web:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/nextjs-web.Dockerfile
+    restart: unless-stopped
+    networks: [edge]
+    healthcheck:
+      <<: *health
+      test: [CMD, wget, -qO, /dev/null, http://127.0.0.1:20002/api/healthz]
+
+  caddy:
+    build:
+      context: ../..
+      dockerfile: deploy/docker/vben-web.Dockerfile
+    restart: unless-stopped
+    networks: [edge]
+    depends_on:
+      identity: {condition: service_healthy}
+      identity-web: {condition: service_healthy}
+      admin: {condition: service_healthy}
+    environment: *origins
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - caddy-data:/data
+      - caddy-config:/config
+    healthcheck:
+      <<: *health
+      test: [CMD-SHELL, 'test -s /srv/index.html && wget -qO /dev/null http://127.0.0.1:2019/config/']
+
+networks:
+  edge:
+  backend:
+    internal: true
+
+volumes:
+  postgres-data:
+  redis-data:
+  nats-data:
+  clickhouse-data:
+  openfga-ids:
+  identity-keys:
+  identity-logs:
+  audit-logs:
+  admin-logs:
+  caddy-data:
+  caddy-config:

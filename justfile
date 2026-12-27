@@ -1,7 +1,5 @@
 import "just/settings.just"
 
-mod controller 'just/controller.just'
-mod k8s 'just/k8s.just'
 mod service 'just/services.just'
 mod web 'just/webs.just'
 
@@ -186,16 +184,24 @@ breaking *args:
 clean: service::clean
 
 [working-directory(ROOT_DIR)]
-dev *args:
-    @tilt up {{ args }}
+dev:
+    @dekit up
+    @dekit wait +autostart --timeout 5m
 
 [working-directory(ROOT_DIR)]
-dev-down *args:
-    @tilt down {{ args }}
+dev-ui:
+    @dekit attach
 
 [working-directory(ROOT_DIR)]
-dev-reset:
-    @tilt down -- --purge-data
+dev-down:
+    @dekit down
+    @docker compose --env-file "{{ ENV_FILE }}" down
+
+[working-directory(ROOT_DIR)]
+dev-infra:
+    @docker compose --env-file "{{ ENV_FILE }}" up --detach --wait --wait-timeout 120
+    @just openfga-setup
+    @just service::identity::keygen
 
 openfga-model-validate:
     @fga model validate --file "{{ OPENFGA_MODEL }}"

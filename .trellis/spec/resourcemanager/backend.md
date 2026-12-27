@@ -1,4 +1,4 @@
-# ResourceManager 后端分层、鉴权与同步规范
+# 历史资料（不适用于 framework）：ResourceManager 后端分层、鉴权与同步规范
 
 分层遵循 [共享微服务规范](../service/backend/index.md)，领域归属见 [架构](architecture.md)。
 

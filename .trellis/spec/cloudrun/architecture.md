@@ -1,4 +1,4 @@
-# CloudRun 领域所有权与多集群拓扑
+# 历史资料（不适用于 framework）：CloudRun 领域所有权与多集群拓扑
 
 - `app/cloudrun/service`（服务名 `cloudrun.service`）占用 `20050–20059`（HTTP `:20050`、gRPC `:20051`、`:20052` 预留），独占 PostgreSQL `cloudrun` 库（仅维护 `services` 目录单表，存储目录元数据与 `etag`）。规格与保留期由 `internal/conf/cloudrun.proto` 定义。公开网关 `https://api.plateau.localhost` 与控制台 `https://console.plateau.localhost` 均暴露 `/v1/cloudrun`，路由级 `plateau-streaming-traffic-policy`（`mergeType: StrategicMerge`）统一为 SSE 流豁免网关 30 秒总超时，普通一元请求由各服务进程内 30 秒超时管控。
 - `proto/plateau/cloudrun/v1/{location,service,revision}.proto` 定义 `LocationService`、`ServiceService` 和 `RevisionService`。地域复用 `plateau.location.v1` 与 `*location.Handler`。服务主入口可用性、`traffic_statuses` 与最新部署结果分别投影，发布和切流沿用声明式调谐。

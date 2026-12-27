@@ -1,6 +1,6 @@
 # AuthZ：OpenFGA 授权语义
 
-适用于云平台 OpenFGA 授权能力与路由适配。SDK 客户端构造归 `servora/infra/openfga`，平台授权模型归 [OpenFGA 模型规范](../infra/openfga.md)，引擎无关的 `AuthzRule` 目标裸 ID 提取与静态操作预分类归 [Servora `security/authz`](../../servora/framework/security.md)。
+适用于项目 OpenFGA 授权能力与路由适配。SDK 客户端构造归 `servora/infra/openfga`，平台授权模型归 [OpenFGA 模型规范](../infra/openfga.md)，引擎无关的 `AuthzRule` 目标裸 ID 提取与静态操作预分类归 [Servora `security/authz`](../../servora/framework/security.md)。
 
 ## 具体能力
 

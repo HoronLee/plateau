@@ -1,4 +1,4 @@
-# 博客前端渲染与工作台规范
+# 历史资料（不适用于 framework）：博客前端渲染与工作台规范
 
 适用于 `app/blog/web`（Nuxt 4，纳入根 `pnpm-workspace.yaml`），负责公开阅读端 SSR 页面、XML 订阅源与 `/studio` 创作管理工作台；领域范围见 [架构](architecture.md)。
 

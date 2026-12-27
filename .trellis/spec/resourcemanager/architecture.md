@@ -1,4 +1,4 @@
-# ResourceManager 领域所有权与租户模型
+# 历史资料（不适用于 framework）：ResourceManager 领域所有权与租户模型
 
 - `app/resourcemanager/service`（服务名 `resourcemanager.service`）独占 PostgreSQL `resourcemanager` 库 5 张表（`organizations`、`projects`、`organization_members`、`project_members`、`service_accounts`），固定端口段 `20030–20039`（HTTP `:20030`、gRPC `:20031`、Web `:20032` 预留），对外经单一云控制面网关域名 `https://api.plateau.localhost`（`cloud-api-route` 转发 `/v1/resourcemanager`，`cloud-api-docs-route` 转发 `/docs/resourcemanager`）及租户云控制台同源路由 `https://console.plateau.localhost/v1/resourcemanager` 暴露。
 - 公开契约遵循 AIP-191 单包多 service，位于 `proto/plateau/resourcemanager/v1/{organization,project,membership,service_account}.proto`（package `plateau.resourcemanager.v1`）；当前无服务私有配置 Proto（`just gen-conf` 自动跳过），所有组织固定挂接常量平台根 `platform:default`。资源名形态：`organizations/{organization}`、`projects/{project}`（携带不可变 `parent`）、`organizations/{organization}/members/{user}`（组织成员仅限人类）、`projects/{project}/members/{member}`（复合段 `human-<id>` / `service_account-<id>`，支持多角色集合 `roles`）、`projects/{project}/serviceAccounts/{service_account}`（严格归属单个 `Project`）以及独立密钥子资源 `projects/{project}/serviceAccounts/{service_account}/keys/{key}`。

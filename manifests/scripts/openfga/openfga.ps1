@@ -135,7 +135,14 @@ if ($Command -eq 'init') {
     if ([string]::IsNullOrWhiteSpace($StoreId)) {
         $StoreId = Get-JsonId (Invoke-Fga @('store', 'create', '--name', $StoreName)) 'store'
     }
-    $modelId = Write-Model
+    if ($StoreId -eq (Get-ConfigValue 'FGA_STORE_ID')) {
+        $ModelId = Get-ConfigValue 'FGA_MODEL_ID'
+    }
+    if ([string]::IsNullOrWhiteSpace($ModelId)) {
+        $ModelId = Write-Model
+    } else {
+        $null = Invoke-Fga @('model', 'get', '--store-id', $StoreId, '--model-id', $ModelId, '--field', 'id')
+    }
     Write-InitEnvironment $modelId
     Write-Output "OpenFGA store ready: $StoreId"
     Write-Output "OpenFGA model ready: $modelId"

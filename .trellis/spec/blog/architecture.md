@@ -1,4 +1,4 @@
-# 博客领域所有权与资源划分
+# 历史资料（不适用于 framework）：博客领域所有权与资源划分
 
 - 博客应用独占 `app/blog/` 领域数据与状态流转（PostgreSQL `blog` 库 12 张单数无前缀表、Meilisearch `<prefix>posts` 索引、Redis `blog:rl:*` 限流键及 S3 `blog` 存储桶），端口段固定为 `20990–20999`（倒排段；HTTP `:20990`、gRPC `:20991`、Web `:20992`，公开网关域名 `https://blog.plateau.localhost`，本地对象存储网关域名 `https://s3.plateau.localhost`）。
 - 公开契约位于 `proto/plateau/blog/v1/{attachment,auth,category,comment,link,page,post,profile,site,tag}.proto`（AIP-191 单包多 service `plateau.blog.v1`，按资源分文件且不含 `_service` 后缀；私有配置位于 `app/blog/service/internal/conf/blog.proto`），覆盖 `Profile`、`Site`、`Category`、`Tag`、`Post`、`Attachment`、`Page`、`LinkGroup` / `FriendLink`、`Comment`，同资源公开查询与管理方法归属同一资源 Service 并通过方法级 `security.v1.rule` 区分权限。

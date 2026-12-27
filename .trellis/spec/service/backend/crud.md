@@ -1,6 +1,6 @@
 # 公共 CRUD 消费机制
 
-适用于消费生成 CRUD 伴随代码（`*_crud.pb.go` / `*.crud.ts`）的服务。底层运行时契约以 [Servora CRUD 规范](../../servora/framework/crud.md)（`github.com/Servora-Kit/servora/crud`、`crud/slice`、`crud/mapper`、`infra/{entgo,k8s,clickhouse,gorm}/crud`）为准；这里定义服务内 `service -> biz -> data` 与前端的标准消费方式。
+适用于消费生成 CRUD 伴随代码（`*_crud.pb.go` / `*.crud.ts`）的服务。底层运行时契约以 [Servora CRUD 规范](../../servora/framework/crud.md) 为准；这里定义服务内 `service -> biz <- data` 与前端的标准消费方式。
 
 ## 一次构造，逐请求使用
 
@@ -15,7 +15,6 @@
 - 当持久化存储将 Proto 枚举存为字符串列时，`biz` 统一定义成对的 `<Enum>ToStorage(E) (string, error)` 与 `<Enum>FromStorage(string) (E, error)`，同时供 `entcrud.WithEnum` / `chcrud.WithEnum` / `gormcrud.WithEnum` / `slicecrud.BindEnum` 与 `crudmapper.WithEnum` 复用，避免在 `biz` 与 `data` 多处重复编写 `switch`。
 - `data` 在构造期按后端选择对应适配器初始化 `*ListFields`、`*crudmapper.ResourceMapper`、`*crudmapper.SpecMapper` 或 `*ClearHelper`：
   - **Ent（PostgreSQL）**：将业务作用域写入 Ent Query Builder，调用 `entcrud.List(ctx, q, query, r.listFields, scopeFingerprint)` 并通过 `corecrud.MapListResult` 转换 DTO；更新事务内结合 `r.clear.Apply(...)` 与显式 setter 写入。
-  - **Kubernetes CRD**：使用 `k8scrud.{Get,Create,ListNamespace,Update,Delete}` 执行持久化与 `ResourceVersion` 并发检查，用 `crudmapper.ResourceMapper`（配合 `k8scrud.WithObjectMeta`、`WithConditionStatus`、`WithStructPrefix("Spec", "Status")`）完成读投影、用 `crudmapper.SpecMapper` 完成写向 `Spec` 投影，并用 `slicecrud.List` 对命名空间内拉回的资源切片执行 AIP-160 过滤、排序与游标分页。
   - **ClickHouse**：通过 `chcrud.NewListFields[Row]` 与 `chcrud.List(ctx, conn, tableSpec, query, r.listFields, scopeFingerprint)` 执行参数化 SQL 分页查询，结合 `corecrud.MapListResult` 投影为 DTO。
   - **GORM**：通过 `gormcrud.NewListFields[PO]`、`gormcrud.List` 与 `gormcrud.ClearHelper.ClearMap` 完成查询分页与零值/`NULL` 更新。
 
