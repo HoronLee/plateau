@@ -119,12 +119,12 @@ jobs:
       - name: Validate development stack and Caddy routes
         run: |
           docker compose --env-file .env.example config --quiet
-          for mode in dev prod; do
-            docker compose --env-file .env.example run --rm --no-deps \
-              -e IDENTITY_PUBLIC_ORIGIN=https://id.framework.localhost \
-              -e ADMIN_PUBLIC_ORIGIN=https://admin.framework.localhost \
-              caddy caddy validate --config "/etc/caddy/Caddyfile.$mode" --adapter caddyfile
-          done
+          docker compose --env-file .env.example run --rm --no-deps \
+            caddy caddy validate --config /etc/caddy/Caddyfile.dev --adapter caddyfile
+          docker compose --env-file .env.example run --rm --no-deps \
+            -e IDENTITY_PUBLIC_ORIGIN=https://id.framework.localhost \
+            -e ADMIN_PUBLIC_ORIGIN=https://admin.framework.localhost \
+            caddy caddy validate --config /etc/caddy/Caddyfile.prod --adapter caddyfile
 
       - name: Validate production stack with isolated credentials
         env:

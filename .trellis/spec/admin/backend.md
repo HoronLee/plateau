@@ -16,7 +16,7 @@
 
 ## 3. 数据与信任边界
 
-- Caddy 先匹配 API、MCP 和资源发现再回退到静态 SPA。登录逻辑在 Go，使用 `security/oidc` 与 Servora Session；`ADMIN_DATABASE_SOURCE` 指向独立 PostgreSQL 库。`__Host-` Cookie 设 `Secure`、`HttpOnly`、`Path=/`，不设 `Domain`；同源与 JSON 写保护不能绕过。`security/authn/session` 从可信会话生成 Actor。
+- Caddy 先匹配 API、MCP 和资源发现再回退到静态 SPA。登录逻辑在 Go，使用 `security/oidc` 与 Servora Session；`ADMIN_DATABASE_SOURCE` 指向独立 PostgreSQL 库。生产使用带 `Secure` 的 `__Host-admin_session`，本机 HTTP 由开发环境覆盖为 `admin_session`。两者都设 `HttpOnly`、`Path=/`，不设 `Domain`；同源与 JSON 写保护不能绕过。`security/authn/session` 从可信会话生成 Actor。
 - 公开地址由 `ADMIN_PUBLIC_ORIGIN`、`IDENTITY_PUBLIC_ORIGIN` 指定。`ADMIN_OIDC_REDIRECT_URI` 与注册的回调完全一致。`IDENTITY_INTERNAL_ORIGIN` 和 `IDENTITY_JWKS_URI` 仅改变后端通信路径。客户端密钥 `IDENTITY_ADMIN_CLIENT_SECRET` 不下发浏览器。
 - 人类权限：`access_admin`、`manage_users`、`expunge_users`、`manage_clients`、`manage_idps`、`read_audit`。禁用、删除和永久删除前执行防自操作与同级管理员保护。用户、客户端和身份源由 Identity 拥有，审计记录由 Audit 拥有；复用生成的资源类型，分页约束委托资源服务，密钥在审计与日志中脱敏。
 - 服务权限：Admin 通过 `transport/client/grpc` 和 `security/oidc.NewServiceTokenMiddleware` 用 `client_credentials` 取得受众 `[identity, audit]` 的服务令牌。Identity 与 Audit 独立验证 JWT 和 `service_*` 权限。不要透传浏览器凭据或访问下游表。

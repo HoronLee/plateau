@@ -77,6 +77,6 @@ just lint                           # 全项目只读质量检查
 
 ## 配置约定
 
-- 单一 `configs/` 目录。宿主机使用回环地址，容器使用 Compose DNS。`IDENTITY_GRPC_ENDPOINT`、`AUDIT_GRPC_ENDPOINT` 配置直连目标。OIDC 后端通信使用 `IDENTITY_INTERNAL_ORIGIN`、`IDENTITY_JWKS_URI`；issuer、callback 和 MCP 受众仍用公开 HTTPS 地址。
+- 单一 `configs/` 目录。宿主机使用回环地址，容器使用 Compose DNS。`IDENTITY_GRPC_ENDPOINT`、`AUDIT_GRPC_ENDPOINT` 配置直连目标。OIDC 后端通信使用 `IDENTITY_INTERNAL_ORIGIN`、`IDENTITY_JWKS_URI`；issuer、callback 和 MCP 受众使用浏览器入口的协议和主机，本机回环可用 HTTP，生产必须用 HTTPS。
 - Identity 和 Admin 使用各自的 `IDENTITY_DATABASE_SOURCE`、`ADMIN_DATABASE_SOURCE`。需要 Ent 的服务在启动期 `Schema.Create`，会话与业务表归服务所有。开发与交付走同一初始化逻辑。
 - 私有配置包使用 `plateau.internal.<service>.conf`。中间件与底层安全配置消费 `buf.build/servora/servora`，项目安全组件配置在 `proto/plateau/security/`。

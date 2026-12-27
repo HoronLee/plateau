@@ -111,7 +111,6 @@ services:
     command: [caddy, run, --config, /etc/caddy/Caddyfile.dev, --adapter, caddyfile]
     ports:
       - 127.0.0.1:80:80
-      - 127.0.0.1:443:443
     extra_hosts:
       - host.docker.internal:host-gateway
     environment:
@@ -119,7 +118,6 @@ services:
       ADMIN_PUBLIC_ORIGIN: ${ADMIN_PUBLIC_ORIGIN:?}
     volumes:
       - ./deploy/compose/caddy:/etc/caddy:ro
-      - caddy:/data
     healthcheck:
       test: [CMD, wget, -qO-, http://127.0.0.1:2019/config/]
       interval: 2s
@@ -131,4 +129,3 @@ volumes:
   redis:
   nats:
   clickhouse:
-  caddy:

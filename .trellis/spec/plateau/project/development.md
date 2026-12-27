@@ -17,7 +17,7 @@
 ## 3. 配置与依赖
 
 - [开发 Compose](../../../../docker-compose.yaml) 与 [dekit](../../../../dekit.yaml) 共用根 `.env`。数据库就绪后建库；OpenFGA 导入模型、同步服务元组后让后续进程读取最新的 `FGA_API_URL`、`FGA_STORE_ID`、`FGA_MODEL_ID`。Identity 签发和公钥可用后再启动依赖服务。运行环境和私钥不入库。
-- [生产 Compose](../../../../deploy/compose/docker-compose.prod.yaml) 的环境、密钥和卷独立。仅 Caddy 公开 80/443；开发经宿主机网关到应用，容器之间用服务名。Go 开发默认值使用本地端口；`IDENTITY_GRPC_ENDPOINT`、`AUDIT_GRPC_ENDPOINT` 直连目标，`IDENTITY_INTERNAL_ORIGIN` 和 `IDENTITY_JWKS_URI` 指定后端访问路径。`IDENTITY_PUBLIC_ORIGIN`、`ADMIN_PUBLIC_ORIGIN`、`ADMIN_OIDC_REDIRECT_URI` 和 `ADMIN_MCP_RESOURCE_URI` 使用公开 HTTPS 地址。
+- 开发 Caddy 只发布 `127.0.0.1:80`，通过宿主机网关访问应用。[生产 Compose](../../../../deploy/compose/docker-compose.prod.yaml) 公开 80/443，容器之间用服务名，环境、密钥和卷独立。`IDENTITY_PUBLIC_ORIGIN`、`ADMIN_PUBLIC_ORIGIN`、`ADMIN_OIDC_REDIRECT_URI` 和 `ADMIN_MCP_RESOURCE_URI` 使用本机回环 HTTP 或生产 HTTPS。`SESSION_COOKIE_SECURE=false` 和无 `__Host-` 前缀的会话名只在开发 `.env` 指定。`IDENTITY_GRPC_ENDPOINT`、`AUDIT_GRPC_ENDPOINT` 直连目标，`IDENTITY_INTERNAL_ORIGIN` 和 `IDENTITY_JWKS_URI` 指定后端访问路径。
 - 单一 `configs/`；URL 和路径均将完整值放在 `${KEY:default}` 中，防止 Kratos 展开后截掉后缀。字符串数组中避免使用会被解析成 bool/int 的默认值。Just 的 `set export` 会把顶层变量导出给子进程，避免与业务变量同名；嵌套调用自定义环境时显式传递 `--dotenv-path`。
 - 三项 Go 服务默认输出标准输出和滚动文件，不推送 OTLP。审计独立走 JetStream → Audit → ClickHouse，见 [Audit 规范](../../audit/backend.md)。
 

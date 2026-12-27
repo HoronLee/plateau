@@ -8,12 +8,12 @@ Identity HTTP 提供登录、注销、账户与 OIDC 协议入口；`UserService
 
 | 配置 | 开发值或用途 |
 | --- | --- |
-| `IDENTITY_PUBLIC_ORIGIN` | `https://id.framework.localhost`，浏览器入口、OIDC issuer 和令牌校验的共同基准 |
-| `ADMIN_PUBLIC_ORIGIN` | `https://admin.framework.localhost`，Vben 和后台 API 同源 |
-| `ADMIN_OIDC_REDIRECT_URI` | `https://admin.framework.localhost/v1/admin/auth/callback`，必须与 Identity 注册值一致 |
+| `IDENTITY_PUBLIC_ORIGIN` | `http://id.framework.localhost`，浏览器入口、OIDC issuer 和令牌校验的共同基准 |
+| `ADMIN_PUBLIC_ORIGIN` | `http://admin.framework.localhost`，Vben 和后台 API 同源 |
+| `ADMIN_OIDC_REDIRECT_URI` | `http://admin.framework.localhost/v1/admin/auth/callback`，必须与 Identity 注册值一致 |
 | `IDENTITY_ADMIN_CLIENT_SECRET` | 静态 `admin` 客户端与 Go Admin 共用，不传给浏览器 |
 | `ADMIN_OIDC_COOKIE_SECRET` | Admin 的短期握手 Cookie 密钥，至少 32 字节，不复用客户端密钥 |
-| `ADMIN_MCP_RESOURCE_URI` | `https://admin.framework.localhost/mcp`，独立的人类访问令牌受众 |
+| `ADMIN_MCP_RESOURCE_URI` | `http://admin.framework.localhost/mcp`，独立的人类访问令牌受众 |
 | `IDENTITY_INTERNAL_ORIGIN` / `IDENTITY_JWKS_URI` | `http://127.0.0.1:20000` / `http://127.0.0.1:20000/keys`。仅供后端访问，不代替公开 issuer |
 | `IDENTITY_GRPC_ENDPOINT` / `AUDIT_GRPC_ENDPOINT` | `127.0.0.1:20001` / `127.0.0.1:20011`；交付用 `dns:///identity:20001` 和 `dns:///audit:20011` |
 | `IDENTITY_DATABASE_SOURCE` / `ADMIN_DATABASE_SOURCE` | 两个独立 PostgreSQL 库的完整 DSN，各自持有会话表 |
@@ -22,7 +22,7 @@ Identity HTTP 提供登录、注销、账户与 OIDC 协议入口；`UserService
 
 1. 访问后台受保护页面时，Vben 调用 `GET /v1/admin/access`。无有效会话返回 `401`，前端整页跳转到 `GET /v1/admin/auth/login?return_to=<站内相对路径>`。无访问权为 `403`，依赖故障为 `503`，两者都不循环登录。
 2. Go Admin 作为 OIDC 客户端发起授权码流程，使用 S256 PKCE、`state`、`nonce`。回调校验握手、issuer 和令牌，检查当前账号及权限；成功后轮换会话 ID，只在服务端会话中存稳定主体标识。失败时回到 `/login?error=<code>`，等待用户操作。
-3. Identity 和 Admin 分别使用 `__Host-identity_session`、`__Host-admin_session`，均为 `Secure`、`HttpOnly`、`Path=/`，无 `Domain`。浏览器不持有后台服务令牌。Admin 从会话生成 Actor，按当前账号和 OpenFGA 关系授权，不依赖浏览器的权限快照。
+3. 本机 HTTP 通过 `.env` 设置 `SESSION_COOKIE_SECURE=false`，`IDENTITY_SESSION_COOKIE_NAME=identity_session`、`ADMIN_SESSION_COOKIE_NAME=admin_session`。生产环境不传这三个覆盖项，使用 `Secure` 的 `__Host-identity_session` 和 `__Host-admin_session`。两种环境均为 `HttpOnly`、`SameSite=Lax`、`Path=/`，不设置 `Domain`。Admin 从会话生成 Actor，实时校验账号和权限，浏览器不持有服务令牌。
 
 | 操作 | 实际撤销范围 |
 | --- | --- |
@@ -108,4 +108,4 @@ Admin 的 `security/oidc.NewServiceTokenMiddleware` 用 `client_credentials` 取
 )
 ```
 
-浏览器验证、证书导入和停止步骤见 [README](../README.md)。
+浏览器验证和停止步骤见 [README](../README.md)。

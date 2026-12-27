@@ -23,7 +23,7 @@ const nextConfig: NextConfig = {
   allowedDevOrigins: development
     ? [
         new URL(
-          process.env.IDENTITY_PUBLIC_ORIGIN ?? "https://id.framework.localhost"
+          process.env.IDENTITY_PUBLIC_ORIGIN ?? "http://id.framework.localhost"
         ).hostname,
       ]
     : undefined,

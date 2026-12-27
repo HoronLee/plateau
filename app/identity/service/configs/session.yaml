@@ -2,4 +2,5 @@ session:
   lifetime: 2592000s # 30 天
   idle_timeout: 604800s # 7 天
   cookie:
-    name: __Host-identity_session
+    name: "${IDENTITY_SESSION_COOKIE_NAME:__Host-identity_session}"
+    secure: "${SESSION_COOKIE_SECURE:true}"

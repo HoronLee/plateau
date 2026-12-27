@@ -8,13 +8,13 @@
 
 | 应用 | 职责 | 开发入口 |
 | --- | --- | --- |
-| Identity + Next.js 账号中心 | 登录、个人账号、外部身份源、OIDC 签发 | [id.framework.localhost](https://id.framework.localhost) |
-| Admin + Vben | 总览、用户、OAuth 客户端、身份提供商、审计日志及 [MCP](docs/mcp.md) | [admin.framework.localhost](https://admin.framework.localhost) |
+| Identity + Next.js 账号中心 | 登录、个人账号、外部身份源、OIDC 签发 | [id.framework.localhost](http://id.framework.localhost) |
+| Admin + Vben | 总览、用户、OAuth 客户端、身份提供商、审计日志及 [MCP](docs/mcp.md) | [admin.framework.localhost](http://admin.framework.localhost) |
 | Audit | 从 NATS JetStream 消费事件，去重写入 ClickHouse，经内部 gRPC 查询 | 仅从后台访问，无公网业务接口 |
 
 ## 本地开发
 
-准备 Git、[Go](go.mod)、Docker（含支持 `--wait` 的 Compose v2）、Bash、`jq` 和已[启用的 mise](https://mise.jdx.dev/getting-started.html#activate-mise)。以下命令均在 `framework` 仓库根目录执行。切换工作树前先停止另一套环境；Caddy 使用 80/443，应用使用[固定端口](AGENTS.md#本地端口)。请勿将开发环境暴露到公网。
+准备 Git、[Go](go.mod)、Docker（含支持 `--wait` 的 Compose v2）、Bash、`jq` 和已[启用的 mise](https://mise.jdx.dev/getting-started.html#activate-mise)。以下命令均在 `framework` 仓库根目录执行。开发网关只在 `127.0.0.1:80` 提供 HTTP，应用使用[固定端口](AGENTS.md#本地端口)。开发配置仅供本机使用。
 
 ```bash
 export GOWORK=off
@@ -27,28 +27,15 @@ just dev
 
 `just init` 安装工具、Git 钩子以及根和 Admin 两个 pnpm 工作区的依赖，不创建或改写 `.env`。使用 [开发模板](.env.example) 中的固定凭据，个人改动只写 `.env`。`just dev` 后台启动 [Docker 依赖](docker-compose.yaml)，建库、初始化 OpenFGA、回写本地 Store 和模型 ID，并准备 Identity 密钥。[dekit](dekit.yaml) 管理三个 Go 服务与两个 Web 进程，等应用就绪后命令才成功返回。重复执行复用现有进程。
 
-### 信任本机开发证书
-
-首次启动后，从**本机** Caddy 导出根证书。只信任自己控制的开发环境，不要复制或分享 CA 私钥。
-
-```bash
-mkdir -p .cache
-docker compose cp caddy:/data/caddy/pki/authorities/local/root.crt .cache/framework-dev.crt
-```
-
-- macOS：`sudo security add-trusted-cert -d -r trustRoot -k /Library/Keychains/System.keychain .cache/framework-dev.crt`
-- Debian / Ubuntu：`sudo install -m 0644 .cache/framework-dev.crt /usr/local/share/ca-certificates/framework-dev.crt && sudo update-ca-certificates`
-- 其他系统或使用独立证书库的浏览器：按 [Caddy 文档](https://caddyserver.com/docs/running#local-https-with-docker) 将导出的证书导入受信任的根证书库。
-
-如有代理，将 `localhost`、`.localhost` 和 `127.0.0.1` 排除。使用上表 HTTPS 入口，不要直接在 Web 开发端口登录。
+如有代理，将 `localhost`、`.localhost` 和 `127.0.0.1` 排除。请从上表的 HTTP 入口登录，不要直连 Web 开发端口。已有 HTTPS 版 `.env` 的项目，先执行 `just dev-down`，再从 `.env.example` 同步两个公开地址、OIDC 回调、MCP 地址和三项会话 Cookie 设置，保留其他个人配置和密钥。
 
 ### 登录与退出
 
-打开[管理后台](https://admin.framework.localhost)，用 `.env` 的 `IDENTITY_BOOTSTRAP_USER_EMAIL`（默认 `admin@framework.local`）与 `IDENTITY_BOOTSTRAP_USER_PASSWORD` 登录，按提示完成首次改密。重启不会覆盖已有密码。开发邮件在 [Mailpit](http://127.0.0.1:8025) 查看。
+打开[管理后台](http://admin.framework.localhost)，用 `.env` 的 `IDENTITY_BOOTSTRAP_USER_EMAIL`（默认 `admin@framework.local`）与 `IDENTITY_BOOTSTRAP_USER_PASSWORD` 登录，按提示完成首次改密。重启不会覆盖已有密码。开发邮件在 [Mailpit](http://127.0.0.1:8025) 查看。
 
 - **退出后台**只结束当前 Admin 会话，停留在 `/login`。再次点击登录时，账号中心仍有有效会话就能直接 SSO。
 - **退出账号中心**撤销当前浏览器的 Identity 登录和关联令牌会话，不保证结束其他应用已建立的本地会话。共享设备上请分别退出。OIDC `/end_session` 仅撤销对应客户端的 OAuth 会话。
-- Caddy 只做 HTTPS、静态资源和代理。[Go Admin](docs/identity.md) 处理登录和回调。Cookie 不跨主机，也不能授权 `/mcp`。
+- Caddy 负责路由、静态资源和生产 HTTPS。[Go Admin](docs/identity.md) 处理登录和回调。Cookie 不跨主机，也不能授权 `/mcp`。
 
 ### 日常操作与排障
 
@@ -84,7 +71,7 @@ docker compose --env-file deploy/compose/.env.prod -f deploy/compose/docker-comp
 
 缺少必填项时先补全配置，不要回退到开发值。[生产编排](deploy/compose/docker-compose.prod.yaml) 通过服务名直连，初始化任务将 Identity 密钥和 OpenFGA ID 分别保存在专用卷中。Caddy 提供 Vben 静态文件，账号中心由独立 Web 容器提供。访问 `https://admin.<域名>`，用 `PROD_ADMIN_EMAIL` 和 `PROD_ADMIN_PASSWORD` 首次登录。
 
-本机演练可用 `PROD_DOMAIN=framework.localhost`，先 `just dev-down` 释放端口。演练使用独立 CA：用下方命令前缀将 `down` 换成 `cp caddy:/data/caddy/pki/authorities/local/root.crt .cache/framework-prod.crt`，按上文信任该证书；注意使用不同的证书文件名。
+本机演练可用 `PROD_DOMAIN=framework.localhost`，先执行 `just dev-down` 释放端口。
 
 ```bash
 # 停止交付栈，保留数据库、密钥与证书等卷

@@ -16,10 +16,10 @@
 | --- | --- | --- |
 | 进程 | dekit 调用 `just service::<name>::run`、`just web::<name>::dev` | Compose 运行三个 Go 服务、Identity Web 和含 Vben 静态资源的 Caddy |
 | 地址 | Go 进程使用宿主机回环端口；Caddy 容器经宿主机网关访问应用 | 应用之间只用 Compose 网络服务名与容器端口 |
-| 外部入口 | `https://id.framework.localhost`、`https://admin.framework.localhost`，Caddy 使用 80/443 | 客户域名，正式 HTTPS；与开发使用不同的配置和数据卷 |
+| 外部入口 | `http://id.framework.localhost`、`http://admin.framework.localhost`，Caddy 仅发布 `127.0.0.1:80` | 客户域名，正式 HTTPS；与开发使用不同的配置和数据卷 |
 | 变量 | 根 `.env`，手动复制；Just 和 Compose 从同一文件读取 | 独立 `.env.prod`，直接用 Compose `--env-file`，不从已加载开发配置的 Just 进程继承凭据 |
 
-三个服务从 `cmd/server/main.go` 和 `configs/bootstrap.yaml` 去掉 `registry/k8s` 注册及启用项。`app/admin/service/configs/bootstrap.yaml:14` 的 `discovery:///` 改为直接端点，不引入新注册中心。固定 Identity HTTP/gRPC/Web 为 `20000/20001/20002`，Audit 内部 HTTP/gRPC 为 `20010/20011`，Admin HTTP/Web 为 `20020/20022`。对外的 OIDC issuer、回调、MCP resource URI 始终使用对应的公开 HTTPS 地址；内部的令牌交换、JWKS 与 gRPC 可走内网，不能改变 issuer 或受众校验。
+三个服务从 `cmd/server/main.go` 和 `configs/bootstrap.yaml` 去掉 `registry/k8s` 注册及启用项。`app/admin/service/configs/bootstrap.yaml:14` 的 `discovery:///` 改为直接端点，不引入新注册中心。固定 Identity HTTP/gRPC/Web 为 `20000/20001/20002`，Audit 内部 HTTP/gRPC 为 `20010/20011`，Admin HTTP/Web 为 `20020/20022`。对外的 OIDC issuer、回调、MCP resource URI 应与浏览器入口一致（回环 HTTP、生产 HTTPS）；内部的令牌交换、JWKS 与 gRPC 可走内网，不能改变 issuer 或受众校验。
 
 开发和交付都用 Compose 管理 PostgreSQL、Redis、NATS JetStream、ClickHouse、OpenFGA 与 Caddy。开发可用 Mailpit。数据库初始化、OpenFGA 模型及元组加载按依赖顺序完成；OpenFGA 回写后让后续宿主机进程读取最新 `.env`。开发用固定凭据与签名私钥分开，缺少本地签名材料时复用既有生成入口，已存在时复用。初始管理员只按现有规则首次创建，不在重启时重置密码或重新赋权。生产密钥单独提供，不复制开发文件进镜像。
 
@@ -29,7 +29,7 @@
 
 1. Caddy 按主机和路径分流。Identity 的 API、CAP、OIDC 及发现端点对照 `deploy/k8s/gateway/httproutes.yaml` 迁移，其余请求交给账号中心 Web。Admin 的 `/v1/admin/*`、MCP 及发现端点先于 SPA 回退处理。开发支持前端热更新；生产复用 Vben 构建步骤，将静态文件放入原版 Caddy 运行镜像。Caddy 不做认证，不向 Audit 暴露公网路由。
 2. Vben 继续通过 `GET /v1/admin/access` 获取当前用户与实时权限。未登录时显式跳转 Go Admin 的 `/v1/admin/auth/login`，只允许安全的站内返回地址。`403` 显示无权限，依赖不可用不转登录页。替换 `app/admin/web/apps/web-antd/src/store/auth.ts:171`、`:192` 的网关跳转，避免在静态部署下反复重载同一页面。
-3. 参考 `1eb000c` 的 `AuthService`，使用现有 `security/oidc` 完成授权码、S256 PKCE、state 和 nonce 校验。将 `/v1/admin/auth/callback` 同步到 Identity 的 Admin 客户端、环境变量与代理路由。登录后轮换会话 ID，通过 Servora Session 和独立的 Admin PostgreSQL 会话表存储登录态；只写本主机 `__Host-`、`Secure`、`HttpOnly`、`Path=/` Cookie，不设置 `Domain`。保留同源写请求防护。用 `security/authn/session` 生成 Actor，沿用 OpenFGA 与审计中间件，不恢复旧 `GetSession` 或缓存权限快照。
+3. 参考 `1eb000c` 的 `AuthService`，使用现有 `security/oidc` 完成授权码、S256 PKCE、state 和 nonce 校验。将 `/v1/admin/auth/callback` 同步到 Identity 的 Admin 客户端、环境变量与代理路由。登录后轮换会话 ID，通过 Servora Session 和独立的 Admin PostgreSQL 会话表存储登录态；会话 Cookie 设 `HttpOnly`、`Path=/`，不设置 `Domain`。开发 `.env` 覆盖 Cookie 名和 Secure 属性，生产保留 `__Host-` 和 `Secure`。保留同源写请求防护。用 `security/authn/session` 生成 Actor，沿用 OpenFGA 与审计中间件，不恢复旧 `GetSession` 或缓存权限快照。
 4. `POST /v1/admin/auth/logout` 结束本应用会话，清理浏览器状态，展示退出结果；再登录才发起 SSO。既不把后台退出解释为撤销所有设备，也不让浏览器 Cookie 进入 MCP 鉴权链。
 5. `/mcp` 沿用独立 JWT 校验及 OpenFGA 过滤，资源发现返回元数据。Admin 访问 Identity 和 Audit 继续用 `client_credentials`，用户与服务权限分别验证。审计保持 `NATS JetStream → Audit → ClickHouse`，查询通过内部 gRPC，保留当前保留期限和去重语义。
 

@@ -12,4 +12,4 @@
 - 内部服务通过 `security/authn/jwt.ServerFor[jwt.ServiceClaims]` 要求 `actor_type=service` 且 `sub=client_id`，拒绝人类和 `service_account` 令牌。Admin 的 MCP 只接受资源受众匹配的人类令牌；浏览器调用 Admin 管理 API 则使用应用会话，见 [Admin](../admin/backend.md)。
 - token 校验仅产生身份，不产生额外管理权限；接收服务独立执行 [授权](authorization.md)。
 - `internal/oidc` 不依赖 `audit.Auditor` 或 `cloudevents`；`oidc.RegisterHTTPServer` 在路由外包 `security/audit.HTTPHandler`，内部仅通过 `ctx` 补充身份、客户端和错误标记。常规未登录 `302 /login` 和成功的 `/oauth/token` 请求不产生审计事件。
-- `configs/oidc.yaml` 仅预置 `admin`。`IDENTITY_ADMIN_CLIENT_SECRET` 与 Admin 对齐；`ADMIN_OIDC_REDIRECT_URI` 为 `https://admin.framework.localhost/v1/admin/auth/callback`（交付替换为正式域名）。`client_credentials` 的 `audiences` 仅 `[identity, audit]`；`allowed_resources` 登记 `ADMIN_MCP_RESOURCE_URI`，默认 `https://admin.framework.localhost/mcp`，不混入服务受众。
+- `configs/oidc.yaml` 仅预置 `admin`。`IDENTITY_ADMIN_CLIENT_SECRET` 与 Admin 对齐；开发环境的 `ADMIN_OIDC_REDIRECT_URI` 为 `http://admin.framework.localhost/v1/admin/auth/callback`，`ADMIN_MCP_RESOURCE_URI` 为 `http://admin.framework.localhost/mcp`，生产均用正式 HTTPS 地址。`client_credentials` 的 `audiences` 仅 `[identity, audit]`；`allowed_resources` 登记 MCP 资源，不混入服务受众。

@@ -24,7 +24,6 @@ export default defineConfig(async () => {
       },
       server: {
         allowedHosts: ['admin.framework.localhost'],
-        ws: { clientPort: 443, protocol: 'wss' },
         port: 20_022,
         strictPort: true,
         proxy: {

@@ -1,19 +1,17 @@
 {
-	skip_install_trust
+	auto_https off
 }
 
 import routes.caddy
 
-{$IDENTITY_PUBLIC_ORIGIN:https://id.framework.localhost} {
-	tls internal
+{$IDENTITY_PUBLIC_ORIGIN:http://id.framework.localhost} {
 	import identity_api host.docker.internal:20000
 	handle {
 		reverse_proxy host.docker.internal:20002
 	}
 }
 
-{$ADMIN_PUBLIC_ORIGIN:https://admin.framework.localhost} {
-	tls internal
+{$ADMIN_PUBLIC_ORIGIN:http://admin.framework.localhost} {
 	import admin_api host.docker.internal:20020
 	handle {
 		reverse_proxy host.docker.internal:20022

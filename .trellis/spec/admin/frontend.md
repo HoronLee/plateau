@@ -4,7 +4,7 @@
 
 ## 登录与退出
 
-- 通过 `https://admin.framework.localhost` 使用同源 `/v1/admin/*`。调用 `GET /v1/admin/access` 加载身份与实时权限，只存内存 Pinia，不写入 Web Storage。菜单与按钮显隐不替代服务端授权。
+- 通过 `http://admin.framework.localhost` 使用同源 `/v1/admin/*`。调用 `GET /v1/admin/access` 加载身份与实时权限，只存内存 Pinia，不写入 Web Storage。菜单与按钮显隐不替代服务端授权。
 - 受保护页面收到 `401` 时整页导航到 `/v1/admin/auth/login`，通过 `URLSearchParams` 编码站内 `return_to`；`403` 显示无权访问，`503` 保留登录状态并提示服务不可用。禁止将所有失败归为需要重新认证。
 - 回调错误留在 `/login?error=<code>`。退出时先同源 POST `/v1/admin/auth/logout`（`application/json`，`{}`），成功后清理本地状态，停留在 `/login`。两种场景都要等用户主动发起登录，不在登录页自动重新进入 SSO。
 

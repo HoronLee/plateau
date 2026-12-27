@@ -25,7 +25,7 @@
 ### R2 · 宿主机开发与单机交付
 
 - [dekit](https://dekit.run/docs/cli) 替代 process-compose。Compose 启动容器依赖，dekit 复用 Just 命令管理宿主机的三个 Go 服务和两个前端。生产全栈由 Docker Compose 运行，不要求 dekit、开发工具链、Kubernetes 或 Consul。宿主机使用本地端口，容器使用服务名。
-- 两个工作树交替运行，不要求并发启动。复用 `80/443` 与现有应用端口，不额外分配端口或做自动避让。
+- 两个工作树交替运行，应用端口不变。开发网关只在 `127.0.0.1:80` 提供 HTTP，不生成本地证书；生产仍使用 80/443 和 HTTPS。
 - `just dev` 后台启动全栈，初始化成功且服务就绪后返回；失败或超时返回非零并指出阻塞任务。重复执行复用现有进程。`just dev-ui` 附加同一套进程，退出界面不停止服务；`just dev-down` 停止环境并保留持久化数据。
 - 人和 Agent 共用开发环境。通过 dekit CLI 查询结构化状态、依赖、限量日志，重启指定服务并等待新进程就绪；能区分依赖未就绪、进程退出和超时。
 - 人工执行 `cp .env.example .env`。仓库提供固定、可用的开发管理员、数据库、Redis 和 OAuth 客户端凭据，不随机生成这些值。`just init` 只安装工具和依赖，不创建、复制或覆盖 `.env`。个人修改与 [OpenFGA 初始化回写](../../../manifests/scripts/openfga/openfga.sh#L146) 只进本地文件。
@@ -33,7 +33,7 @@
 
 ### R3 · Caddy 与应用会话
 
-- 官方原版 Caddy 负责统一 HTTPS 入口、静态资源和反向代理。网关不处理 OIDC、会话、刷新或注入 JWT。一个客户委派的三级域名下可划分不同主机，各主机 Cookie 独立，后台页面和 API 同源。
+- 官方原版 Caddy 负责统一入口、静态资源和反向代理。网关不处理 OIDC、会话、刷新或注入 JWT。一个客户委派的三级域名下可划分不同主机，各主机 Cookie 独立，后台页面和 API 同源。仅本地回环使用普通名称的非 Secure 会话 Cookie，生产保留 `__Host-` 和 `Secure`。
 - Identity 继续用 [Servora Session](../../spec/identity/sessions.md) 维护账号中心登录。参考 `1eb000c`，由 Go Admin 作为 OIDC 客户端办理登录、回调、后台会话及退出；Vben 是静态 SPA，不引入 Node.js BFF。保留 [GetAccess、OpenFGA 和 MCP 独立 Bearer 鉴权](../../spec/admin/backend.md)。
 - 退出后台只结束当前应用会话，不强退账号中心。[`/end_session`](../../../app/identity/service/internal/oidc/op_auth_storage.go#L312) 只撤销对应客户端的 OAuth 会话。若账号中心仍处于登录状态，再次进入后台可直接完成 SSO。交付说明需区分[退出账号中心](../../../proto/plateau/identity/v1/session.proto#L17)：后者撤销当前浏览器的 Identity 登录和关联令牌会话，不保证每个应用的本地会话同时消失。
 
@@ -57,4 +57,4 @@
 - **后续独立改造**：Audit 存储与查询迁移到 PostgreSQL，保持重投去重、筛选、分页和按事件发生时间计算的[默认 180 天保留期](../../../app/audit/service/configs/audit.yaml#L8)。届时在镜像及 Compose 中安装、预加载和配置 [pg_cron](https://github.com/citusdata/pg_cron#setting-up-pg_cron)，支持已有卷升级，由数据库定期清理，不在 Audit 内增加调度器。
 - **可选扩展**：对象存储管理以后再做，不预置独立服务。此次不新增角色管理、动态菜单、其他后台功能、版本化 SQL 迁移或客户前台模板。
 - **下游自由选择**：SPA 或仅做 SSR 的前台可使用 Go 会话，SSR 仅向对应服务转发当前请求的 Cookie；[Next.js](https://nextjs.org/docs/app/guides/backend-for-frontend) 或 [Nuxt](https://nuxt.com/docs/4.x/guide/recipes/sessions-and-authentication) 也可自管会话，用目标业务 API 的用户访问令牌在服务端调用 Go。两种方式可复用 Proto 生成的 TypeScript HTTP 客户端，按请求隔离凭据，不强制每个接口兼容两种认证。
-- **另行安排**：旧 `compose` 的存档和远端改名、Podman 验收、`sva new` 模板初始化与验收。此次不发布、推送或删除远端分支，不建设下游长期合并模板的机制。
+- **另行安排**：旧 `compose` 的存档和远端改名、Podman 验收、`sva new` 模板初始化与验收。只推送 `framework` 分支，不修改其他分支或发布软件包，不建设下游长期合并模板的机制。

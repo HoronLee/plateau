@@ -4,10 +4,10 @@
 
 ## 1. 隔离改动并保留工程能力（A1）
 
-- [ ] 最终规划获批后，核对工作区与分支，在 `main` 所在目录执行 `git worktree add ../plateau-framework -b framework main`。若目标分支或路径已存在，先核对来源，不强制覆盖。将未跟踪的 `12-26-framework-init` 任务资料带入新工作树，在那里激活任务并实施。原工作树及用户未提交的改动不动，不改写旧 `compose`、不推送。
+- [ ] 在 `main` 所在目录执行 `git worktree add ../plateau-framework -b framework main`。若目标分支或路径已存在，先核对来源，不强制覆盖。将未跟踪的 `12-26-framework-init` 任务资料带入新工作树，在那里激活任务并实施。原工作树及用户未提交的改动不动，只推送 `framework`，不改写旧 `compose`。
 - [ ] 先读两份布局 Skill 和涉及的分层规范，对将改的符号执行 GitNexus 上游影响分析及必要的 LSP 引用检查。区分保留的共享包和云平台专属资源；不直接移植旧版 `go.mod` 或生成产物。
 - [ ] 同步裁剪应用、控制器、集群部署、Just 模块、mise、Docker 构建输入、Buf 模块和生成列表、pnpm 工作区、依赖锁、CI 及发布触发条件。保留管理端独立 workspace。避免 `framework` 发布或覆盖 `main` 的 BSR 模块及产物。
-- [ ] Framework 单独安装依赖，Go 命令在工作树内使用 `GOWORK=off`，不调整父级联调配置。验证前确认原环境已让出 80/443 和应用端口，保持现有端口分配；同步 Caddy 域名、公开 origin、OIDC 回调和 MCP 受众。
+- [ ] Framework 单独安装依赖，Go 命令在工作树内使用 `GOWORK=off`，不调整父级联调配置。验证前确认原环境已让出开发用的 80 和应用端口，交付演练还需 443；同步 Caddy 域名、公开 origin、OIDC 回调和 MCP 受众。
 
 ## 2. 恢复三服务直连与应用登录（A1、A3、A4）
 
@@ -19,7 +19,7 @@
 
 - [ ] 复用现有服务与 Web 构建文件，更新根开发 Compose 及 `deploy/compose/docker-compose.prod.yaml`。后者全容器运行；仅公开 Caddy 入口。准备两份环境模板、独立卷与服务健康检查。按设计分开开发、生产凭据和地址。
 - [ ] 完成 PostgreSQL 建库、密钥准备、OpenFGA 模型和服务元组的幂等初始化，再接通三项服务与前端；Caddy 正确分流协议端点、静态路由和本地前端热更新。检查宿主机入口、Caddy 容器访问宿主机以及 Compose 内部 DNS 三种地址。
-- [ ] 在 mise 管理 dekit 版本；配置 `dekit.yaml`、`just dev`、`just dev-ui`、`just dev-down`。手动复制 `.env`，`just init` 不触碰环境文件。同步分支的启动、信任开发 CA、登录、退出和停止说明。
+- [ ] 在 mise 管理 dekit 版本；配置 `dekit.yaml`、`just dev`、`just dev-ui`、`just dev-down`。手动复制 `.env`，`just init` 不触碰环境文件。同步分支的启动、登录、退出和停止说明。
 
 ## 4. 实施完成后验证
 

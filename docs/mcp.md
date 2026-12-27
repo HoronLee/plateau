@@ -2,7 +2,7 @@
 
 Plateau MCP 是一套面向平台入口与 BFF 微服务的无状态 Streamable HTTP 工具包。它基于官方 `github.com/modelcontextprotocol/go-sdk`，通过 Proto 注解在编译期生成工具注册桩与 Draft 2020-12 输入 Schema，在运行期串联 OAuth 2.1 Bearer 鉴权、OpenFGA 工具可见性过滤与调用期鉴权、Kratos 参数校验及 CloudEvents `client_id` 审计。
 
-模板只在 Admin 提供 MCP。开发入口是 `https://admin.framework.localhost/mcp`，资源发现地址为 `https://admin.framework.localhost/.well-known/oauth-protected-resource/mcp`。Caddy 将两者转发到 Go Admin，不进入 Vben 登录页。内部 Audit 不直接暴露 MCP。
+模板只在 Admin 提供 MCP。开发入口是 `http://admin.framework.localhost/mcp`，资源发现地址为 `http://admin.framework.localhost/.well-known/oauth-protected-resource/mcp`。仅回环主机允许 HTTP，生产使用 HTTPS。Caddy 将两者转发到 Go Admin，不进入 Vben 登录页。内部 Audit 不直接暴露 MCP。
 
 ## 组件与职责
 
