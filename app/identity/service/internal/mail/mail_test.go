@@ -26,7 +26,7 @@ func TestMailerRendersVerificationAndPasswordReset(t *testing.T) {
 		t.Fatalf("NewTemplates() error = %v", err)
 	}
 	sender := new(fakeSender)
-	mailer, err := NewMailer(sender, From{Address: "no-reply@plateau.local", Name: "Plateau Account Center"}, templates)
+	mailer, err := NewMailer(sender, From{Address: "no-reply@framework.local", Name: "Plateau Account Center"}, templates)
 	if err != nil {
 		t.Fatalf("NewMailer() error = %v", err)
 	}
@@ -56,7 +56,7 @@ func TestMailerPropagatesSynchronousSenderFailure(t *testing.T) {
 		t.Fatalf("NewTemplates() error = %v", err)
 	}
 	sendErr := errors.New("SMTP unavailable")
-	mailer, err := NewMailer(&fakeSender{err: sendErr}, From{Address: "no-reply@plateau.local"}, templates)
+	mailer, err := NewMailer(&fakeSender{err: sendErr}, From{Address: "no-reply@framework.local"}, templates)
 	if err != nil {
 		t.Fatalf("NewMailer() error = %v", err)
 	}
@@ -77,7 +77,7 @@ func TestMailConfigurationIsRequired(t *testing.T) {
 	}
 	config := &mailpb.Mail{
 		Smtp: &mailpb.SMTP{Host: "localhost"},
-		From: &mailpb.MailFrom{Address: "no-reply@plateau.local", Name: "Plateau Account Center"},
+		From: &mailpb.MailFrom{Address: "no-reply@framework.local", Name: "Plateau Account Center"},
 	}
 	if _, err := NewSender(config); err != nil {
 		t.Fatalf("NewSender(valid) error = %v", err)
@@ -88,7 +88,7 @@ func TestMailConfigurationIsRequired(t *testing.T) {
 	if _, err := NewSender(&mailpb.Mail{Smtp: &mailpb.SMTP{Host: "localhost", Port: proto.Int32(0)}}); err == nil {
 		t.Fatal("显式 SMTP 端口 0 未被拒绝")
 	}
-	if from, err := NewFrom(config); err != nil || from.Address != "no-reply@plateau.local" {
+	if from, err := NewFrom(config); err != nil || from.Address != "no-reply@framework.local" {
 		t.Fatalf("NewFrom(valid) = %#v, %v", from, err)
 	}
 }

@@ -301,13 +301,13 @@ func TestEventMapperAndClickHouseSQLBuilder(t *testing.T) {
 		EventType:    audit.DefaultRPCEventType,
 		Category:     audit.CategoryAuthz,
 		OccurredAt:   occurred,
-		Service:      "devops.service",
-		Operation:    "/plateau.devops.v1.ApplicationService/CreateApplication",
+		Service:      "admin.service",
+		Operation:    "/plateau.admin.v1.UserService/CreateUser",
 		ActorType:    "human",
 		ActorID:      "user-42",
-		ClientID:     "console-web",
-		ResourceType: "devops.plateau.dev/Application",
-		ResourceName: "projects/p1/locations/local/applications/demo",
+		ClientID:     "admin",
+		ResourceType: "identity.plateau.dev/User",
+		ResourceName: "users/user-42",
 		Success:      true,
 		TraceID:      "4bf92f3577b34da6a3ce929d0e0e4736",
 		RequestID:    "req-42",
@@ -321,7 +321,7 @@ func TestEventMapperAndClickHouseSQLBuilder(t *testing.T) {
 		dto.GetCategory() != securityauditpb.AuditCategory_AUDIT_CATEGORY_AUTHZ ||
 		!dto.GetOccurredTime().AsTime().Equal(occurred) ||
 		dto.GetActorId() != "user-42" ||
-		dto.GetClientId() != "console-web" ||
+		dto.GetClientId() != "admin" ||
 		dto.GetTraceId() != "4bf92f3577b34da6a3ce929d0e0e4736" ||
 		dto.GetRequestId() != "req-42" ||
 		dto.GetClientIp() != "10.0.0.1" ||
@@ -336,7 +336,7 @@ func TestEventMapperAndClickHouseSQLBuilder(t *testing.T) {
 	}
 	query, err := plan.PrepareList(corecrud.ListInput{
 		Collection: "events",
-		Filter:     `category = AUDIT_CATEGORY_AUTHZ AND service = "devops.service" AND success = false`,
+		Filter:     `category = AUDIT_CATEGORY_AUTHZ AND service = "admin.service" AND success = false`,
 		PageSize:   20,
 	})
 	if err != nil {
@@ -351,7 +351,7 @@ func TestEventMapperAndClickHouseSQLBuilder(t *testing.T) {
 		!strings.Contains(built.PageSQL, "SETTINGS do_not_merge_across_partitions_select_final = 1") {
 		t.Fatalf("unexpected ClickHouse PageSQL: %s", built.PageSQL)
 	}
-	if len(built.PageArgs) != 4 || built.PageArgs[0] != audit.CategoryAuthz || built.PageArgs[1] != "devops.service" || built.PageArgs[2] != false || built.PageArgs[3] != 21 {
+	if len(built.PageArgs) != 4 || built.PageArgs[0] != audit.CategoryAuthz || built.PageArgs[1] != "admin.service" || built.PageArgs[2] != false || built.PageArgs[3] != 21 {
 		t.Fatalf("unexpected ClickHouse PageArgs: %#v", built.PageArgs)
 	}
 }

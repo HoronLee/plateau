@@ -61,7 +61,7 @@ func TestPostgresAuthFlowSnapshotsResetAndCancel(t *testing.T) {
 		SetID("admin-web").
 		SetSource(biz.ClientSourceStatic).
 		SetStatus(biz.ClientStatusActive).
-		SetDisplayName("Admin Console").
+		SetDisplayName("Plateau Admin").
 		SetLogoURI("https://admin.example/logo.png").
 		SetApplicationType(biz.AppTypeWeb).
 		SetTokenEndpointAuthMethod(biz.AuthMethodBasic).
@@ -104,7 +104,7 @@ func TestPostgresAuthFlowSnapshotsResetAndCancel(t *testing.T) {
 		t.Fatalf("Create(oidc): %v", err)
 	}
 	if created.GetOidc().GetClientId() != "admin-web" ||
-		created.GetOidc().GetClientName() != "Admin Console" ||
+		created.GetOidc().GetClientName() != "Plateau Admin" ||
 		created.GetOidc().GetLogoUri() != "https://admin.example/logo.png" ||
 		!created.GetExpiresTime().AsTime().Equal(now.Add(20*time.Minute).Truncate(time.Microsecond)) {
 		t.Fatalf("Create(oidc) = %#v", created)

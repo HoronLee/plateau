@@ -1,6 +1,0 @@
-nats:
-  urls:
-    - "${NATS_URL:nats://nats:4222}"
-  name: blog.service
-  auth:
-    token: "${NATS_TOKEN:}"

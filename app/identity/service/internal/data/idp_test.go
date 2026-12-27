@@ -22,7 +22,7 @@ func TestIdentityProviderRepositoryCRUDFilteringAndCascade(t *testing.T) {
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
 	d := newTestData(t, client)
-	app := &bootstrapv1.App{ExternalUrl: "https://id.plateau.local"}
+	app := &bootstrapv1.App{ExternalUrl: "https://id.framework.localhost"}
 
 	idpRepo, err := NewIdentityProviderRepository(d, app)
 	if err != nil {
@@ -245,7 +245,7 @@ func TestFederatedJITAutoLinkPersonalCenterAndPasswordlessLifecycle(t *testing.T
 	client, _ := newPostgresTestClient(t)
 	ctx := t.Context()
 	d := newTestData(t, client)
-	app := &bootstrapv1.App{ExternalUrl: "https://id.plateau.local"}
+	app := &bootstrapv1.App{ExternalUrl: "https://id.framework.localhost"}
 
 	idpRepo, err := NewIdentityProviderRepository(d, app)
 	if err != nil {

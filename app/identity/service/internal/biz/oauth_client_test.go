@@ -278,7 +278,7 @@ func TestValidateAndNormalizeOAuthClientMatrix(t *testing.T) {
 		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
 		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
 		AllowedGrantTypes:       []string{GrantTypeClientCredentials},
-		Audiences:               []string{"https://api.plateau.localhost"},
+		Audiences:               []string{"https://api.example.org"},
 		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
 		SubjectId:               new("  01912345-6789-7abc-8def-0123456789ab  "),
 	}
@@ -478,7 +478,7 @@ func TestOAuthClientUsecaseLifecycleAndStaticGuard(t *testing.T) {
 		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
 		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
 		AllowedGrantTypes:       []string{GrantTypeClientCredentials},
-		Audiences:               []string{"https://api.plateau.localhost"},
+		Audiences:               []string{"https://api.example.org"},
 		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
 		SubjectId:               new(saID),
 	})

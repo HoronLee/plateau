@@ -16,7 +16,6 @@ import (
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	redispb "github.com/Servora-Kit/servora/api/go/servora/infra/redis/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
-	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
 	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	svrconfig "github.com/Servora-Kit/servora/config"
@@ -27,11 +26,10 @@ import (
 func TestConfigScan(t *testing.T) {
 	for _, key := range []string{
 		"API_DOCS_ENABLE",
-		"IDENTITY_DATABASE_DSN",
+		"IDENTITY_DATABASE_SOURCE",
 		"APP_VERSION",
 		"APP_ENV",
 		"IDENTITY_PUBLIC_ORIGIN",
-		"OTEL_EXPORTER_OTLP_ENDPOINT",
 		"LOG_LEVEL",
 		"IDENTITY_BOOTSTRAP_USER_EMAIL",
 		"IDENTITY_BOOTSTRAP_USER_PASSWORD",
@@ -49,34 +47,9 @@ func TestConfigScan(t *testing.T) {
 		"IDENTITY_OIDC_SIGNING_KEY_PATH",
 		"IDENTITY_OIDC_CRYPTO_KEY_PATH",
 		"ADMIN_MCP_RESOURCE_URI",
-		"CLOUD_API_PUBLIC_ORIGIN",
 		"IDENTITY_ADMIN_CLIENT_SECRET",
-		"IDENTITY_CONSOLE_CLIENT_SECRET",
-		"IDENTITY_RESOURCEMANAGER_CLIENT_SECRET",
-		"IDENTITY_DEVOPS_CLIENT_SECRET",
-		"IDENTITY_CONTROLLER_CLIENT_SECRET",
-		"IDENTITY_FORGEJO_CLIENT_SECRET",
-		"IDENTITY_ARGOCD_CLIENT_SECRET",
 		"ADMIN_OIDC_REDIRECT_URI",
-		"ADMIN_OIDC_POST_LOGOUT_REDIRECT_URI",
 		"ADMIN_PUBLIC_ORIGIN",
-		"CONSOLE_OIDC_REDIRECT_URI",
-		"CONSOLE_OIDC_POST_LOGOUT_REDIRECT_URI",
-		"CONSOLE_PUBLIC_ORIGIN",
-		"IDENTITY_BLOG_CLIENT_SECRET",
-		"BLOG_OIDC_REDIRECT_URI",
-		"FORGEJO_OIDC_REDIRECT_URI",
-		"FORGEJO_OIDC_POST_LOGOUT_REDIRECT_URI",
-		"FORGEJO_PUBLIC_ORIGIN",
-		"REGISTRY_OIDC_REDIRECT_URI",
-		"REGISTRY_OIDC_POST_LOGOUT_REDIRECT_URI",
-		"REGISTRY_OIDC_HOME_LOGOUT_URI",
-		"REGISTRY_OIDC_SLASH_LOGOUT_URI",
-		"REGISTRY_PUBLIC_ORIGIN",
-		"ARGOCD_OIDC_REDIRECT_URI",
-		"ARGOCD_OIDC_POST_LOGOUT_REDIRECT_URI",
-		"ARGOCD_OIDC_SLASH_LOGOUT_URI",
-		"ARGOCD_PUBLIC_ORIGIN",
 		"FGA_API_URL",
 		"FGA_STORE_ID",
 		"FGA_STORE_NAME",
@@ -106,7 +79,6 @@ func TestConfigScan(t *testing.T) {
 		obsCfg := new(obsv1.Observability)
 		serverCfg := new(serverv1.Server)
 		dbCfg := new(dbv1.Database)
-		k8sRegCfg := new(k8sregv1.Registry)
 		identityCfg := new(identityconf.Identity)
 		oidcCfg := new(identityconf.OIDC)
 		capCfg := new(capv1.CAP)
@@ -119,34 +91,30 @@ func TestConfigScan(t *testing.T) {
 		if err := svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, dbCfg, identityCfg, oidcCfg, capCfg, redisCfg, mailCfg, openFGA, httpSession, natsCfg, auditCfg); err != nil {
 			t.Fatal(err)
 		}
-		if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
-			t.Fatal(err)
-		}
 
-		if !k8sRegCfg.GetEnable() {
-			t.Fatalf("unexpected registry.k8s config: %+v", k8sRegCfg)
-		}
 		if got := serverCfg.GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20000" {
 			t.Fatalf("http listen addr = %q, want 0.0.0.0:20000", got)
 		}
 		if got := serverCfg.GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20001" {
 			t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20001", got)
 		}
-		if got := dbCfg.GetDsn(); got != "postgres://postgres:postgres@postgres:5432/identity?sslmode=disable" {
-			t.Fatalf("database.dsn = %q", got)
+		if dbCfg.GetDsn() != "postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable" {
+			t.Fatal("unexpected Identity database source")
 		}
-		if got := appCfg.GetExternalUrl(); got != "https://id.plateau.localhost" {
-			t.Fatalf("app.external_url = %q, want https://id.plateau.localhost", got)
+		if got := appCfg.GetExternalUrl(); got != "https://id.framework.localhost" {
+			t.Fatalf("app.external_url = %q, want https://id.framework.localhost", got)
 		}
-		if got := obsCfg.GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
-			t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
+		backends := obsCfg.GetLog().GetBackends()
+		if len(backends) != 2 || backends[0].GetStdout() == nil || backends[1].GetFile().GetPath() != "./logs/identity.log" ||
+			obsCfg.GetTrace().GetEnable() || obsCfg.GetMetrics().GetOtlp().GetEnable() {
+			t.Fatal("expected local stdout and file logging without telemetry export")
 		}
 
-		if mailCfg.GetSmtp().GetHost() != "mailpit" || mailCfg.GetSmtp().GetPort() != 1025 || mailCfg.GetSmtp().GetTls() {
+		if mailCfg.GetSmtp().GetHost() != "127.0.0.1" || mailCfg.GetSmtp().GetPort() != 1025 || mailCfg.GetSmtp().GetTls() {
 			t.Fatalf("unexpected mail smtp defaults: %+v", mailCfg.GetSmtp())
 		}
-		if redisCfg.GetAddr() != "redis:6379" {
-			t.Fatalf("redis.addr = %q, want redis:6379", redisCfg.GetAddr())
+		if redisCfg.GetAddr() != "127.0.0.1:6379" {
+			t.Fatalf("redis.addr = %q, want 127.0.0.1:6379", redisCfg.GetAddr())
 		}
 		store := memstore.NewWithCleanupInterval(0)
 		manager, err := session.New(httpSession, store)
@@ -157,93 +125,72 @@ func TestConfigScan(t *testing.T) {
 			t.Fatal("session configuration/defaults did not load")
 		}
 		if oidcCfg.GetServiceAccessTokenTtl().AsDuration() != 5*time.Minute ||
-			identityCfg.GetBootstrapUserEmail() != "admin@plateau.local" ||
+			identityCfg.GetBootstrapUserEmail() != "admin@framework.local" ||
 			identityCfg.GetBootstrapUserPassword() != "" ||
-			oidcCfg.GetIssuer() != "https://id.plateau.localhost" ||
+			oidcCfg.GetIssuer() != appCfg.GetExternalUrl() ||
 			oidcCfg.GetSigningKeyPath() != "./configs/secrets/oidc-signing.pem" ||
 			oidcCfg.GetCryptoKeyPath() != "./configs/secrets/oidc-crypto.key" {
-			t.Fatalf("identity/oidc defaults mismatch: identity=%+v oidc=%+v", identityCfg, oidcCfg)
+			t.Fatal("identity/oidc defaults mismatch")
 		}
-		if openFGA.GetApiUrl() != "http://openfga:8080" || openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetStoreName() != "plateau" {
+		if openFGA.GetApiUrl() != "http://127.0.0.1:18080" || openFGA.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" || openFGA.GetStoreName() != "plateau" {
 			t.Fatalf("unexpected OpenFGA config: %+v", openFGA)
 		}
-		if !slices.Equal(natsCfg.GetUrls(), []string{"nats://nats:4222"}) ||
+		if !slices.Equal(natsCfg.GetUrls(), []string{"nats://127.0.0.1:4222"}) ||
 			natsCfg.GetName() != "identity.service" {
 			t.Fatalf("unexpected NATS config: %+v", natsCfg)
 		}
 		if !auditCfg.GetEnabled() || auditCfg.GetSubject() != "plateau.audit.events" {
 			t.Fatalf("unexpected AuditEmitter config: %+v", auditCfg)
 		}
-		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.plateau.localhost/mcp", "https://api.plateau.localhost"}) || !oidcCfg.GetCimdEnabled() {
-			t.Fatalf("unexpected OIDC allowed_resources / cimd_enabled: %+v", oidcCfg)
+		if !slices.Equal(oidcCfg.GetAllowedResources(), []string{"https://admin.framework.localhost/mcp"}) || !oidcCfg.GetCimdEnabled() {
+			t.Fatal("expected only the Admin MCP resource with CIMD enabled")
 		}
-		if len(oidcCfg.GetClients()) != 9 {
-			t.Fatalf("expected 9 static OIDC clients, got %d", len(oidcCfg.GetClients()))
+		if len(oidcCfg.GetClients()) != 1 {
+			t.Fatalf("expected only the Admin client, got %d static OIDC clients", len(oidcCfg.GetClients()))
 		}
 		adminClient := oidcCfg.GetClients()[0]
 		if adminClient.GetClientId() != "admin" ||
 			!adminClient.GetTrusted() ||
-			!slices.Equal(adminClient.GetRedirectUris(), []string{"https://admin.plateau.localhost/oauth2/callback"}) ||
-			!slices.Equal(adminClient.GetPostLogoutRedirectUris(), []string{"https://admin.plateau.localhost/", "https://admin.plateau.localhost"}) ||
+			!slices.Equal(adminClient.GetRedirectUris(), []string{"https://admin.framework.localhost/v1/admin/auth/callback"}) ||
+			!slices.Equal(adminClient.GetPostLogoutRedirectUris(), []string{"https://admin.framework.localhost"}) ||
 			!slices.Equal(adminClient.GetAllowedScopes(), []string{"openid", "profile", "email", "offline_access"}) ||
 			!slices.Equal(adminClient.GetAllowedGrantTypes(), []string{"authorization_code", "refresh_token", "client_credentials"}) ||
-			!slices.Equal(adminClient.GetAudiences(), []string{"identity", "audit", "https://api.plateau.localhost"}) {
-			t.Fatalf("unexpected admin OIDC client config: %+v", adminClient)
+			!slices.Equal(adminClient.GetAudiences(), []string{"identity", "audit"}) {
+			t.Fatal("unexpected Admin OIDC client configuration")
 		}
-		consoleClient := oidcCfg.GetClients()[1]
-		if consoleClient.GetClientId() != "console" ||
-			!consoleClient.GetTrusted() ||
-			!slices.Equal(consoleClient.GetRedirectUris(), []string{"https://console.plateau.localhost/oauth2/callback"}) ||
-			!slices.Equal(consoleClient.GetPostLogoutRedirectUris(), []string{"https://console.plateau.localhost/", "https://console.plateau.localhost"}) ||
-			!slices.Equal(consoleClient.GetAllowedScopes(), []string{"openid", "profile", "email", "offline_access"}) ||
-			!slices.Equal(consoleClient.GetAllowedGrantTypes(), []string{"authorization_code", "refresh_token"}) ||
-			!slices.Equal(consoleClient.GetAudiences(), []string{"https://api.plateau.localhost"}) {
-			t.Fatalf("unexpected console OIDC client config: %+v", consoleClient)
+	})
+
+	t.Run("deployment_origins", func(t *testing.T) {
+		const source = "postgres://identity@postgres:5432/identity?sslmode=disable"
+		const issuer = "https://id.example.org"
+		const admin = "https://admin.example.org"
+		t.Setenv("IDENTITY_DATABASE_SOURCE", source)
+		t.Setenv("IDENTITY_PUBLIC_ORIGIN", issuer)
+		t.Setenv("ADMIN_PUBLIC_ORIGIN", admin)
+		t.Setenv("ADMIN_OIDC_REDIRECT_URI", admin+"/v1/admin/auth/callback")
+		t.Setenv("ADMIN_MCP_RESOURCE_URI", admin+"/mcp")
+		t.Setenv("IDENTITY_ADMIN_CLIENT_SECRET", "test-client-secret-for-deployment-origins")
+
+		loaded, err := svrconfig.Load("../../configs")
+		if err != nil {
+			t.Fatal(err)
 		}
-		rmClient := oidcCfg.GetClients()[2]
-		if rmClient.GetClientId() != "resourcemanager" ||
-			!rmClient.GetTrusted() ||
-			!slices.Equal(rmClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
-			!slices.Equal(rmClient.GetAudiences(), []string{"identity"}) {
-			t.Fatalf("unexpected resourcemanager OIDC client config: %+v", rmClient)
+		t.Cleanup(func() { _ = loaded.Close() })
+		app := new(bootstrapv1.App)
+		db := new(dbv1.Database)
+		oidc := new(identityconf.OIDC)
+		if err := svrconfig.Scan(loaded, app, db, oidc); err != nil {
+			t.Fatal(err)
 		}
-		devopsClient := oidcCfg.GetClients()[3]
-		if devopsClient.GetClientId() != "devops" ||
-			!devopsClient.GetTrusted() ||
-			!slices.Equal(devopsClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
-			!slices.Equal(devopsClient.GetAudiences(), []string{"https://api.plateau.localhost"}) {
-			t.Fatalf("unexpected devops OIDC client config: %+v", devopsClient)
+		if db.GetDsn() != source || app.GetExternalUrl() != issuer || oidc.GetIssuer() != issuer ||
+			!slices.Equal(oidc.GetAllowedResources(), []string{admin + "/mcp"}) || len(oidc.GetClients()) != 1 {
+			t.Fatal("deployment must use the internal database and public issuer and resource")
 		}
-		controllerClient := oidcCfg.GetClients()[4]
-		if controllerClient.GetClientId() != "controller" ||
-			!controllerClient.GetTrusted() ||
-			!slices.Equal(controllerClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
-			!slices.Equal(controllerClient.GetAudiences(), []string{"https://api.plateau.localhost"}) {
-			t.Fatalf("unexpected controller OIDC client config: %+v", controllerClient)
-		}
-		blogClient := oidcCfg.GetClients()[5]
-		if blogClient.GetClientId() != "blog" ||
-			!blogClient.GetTrusted() ||
-			!slices.Equal(blogClient.GetRedirectUris(), []string{"https://blog.plateau.localhost/v1/blog/auth/callback"}) {
-			t.Fatalf("unexpected blog OIDC client config: %+v", blogClient)
-		}
-		forgejoClient := oidcCfg.GetClients()[6]
-		if forgejoClient.GetClientId() != "forgejo" ||
-			!forgejoClient.GetTrusted() ||
-			!slices.Equal(forgejoClient.GetRedirectUris(), []string{"https://git.plateau.localhost/user/oauth2/plateau/callback"}) {
-			t.Fatalf("unexpected forgejo OIDC client config: %+v", forgejoClient)
-		}
-		zotClient := oidcCfg.GetClients()[7]
-		if zotClient.GetClientId() != "zot" ||
-			!zotClient.GetTrusted() ||
-			!slices.Equal(zotClient.GetRedirectUris(), []string{"https://registry.plateau.localhost/zot/auth/callback/oidc"}) {
-			t.Fatalf("unexpected zot OIDC client config: %+v", zotClient)
-		}
-		argocdClient := oidcCfg.GetClients()[8]
-		if argocdClient.GetClientId() != "argocd" ||
-			!argocdClient.GetTrusted() ||
-			!slices.Equal(argocdClient.GetRedirectUris(), []string{"https://argocd.plateau.localhost/auth/callback"}) {
-			t.Fatalf("unexpected argocd OIDC client config: %+v", argocdClient)
+		client := oidc.GetClients()[0]
+		if client.GetClientSecret() != os.Getenv("IDENTITY_ADMIN_CLIENT_SECRET") ||
+			!slices.Equal(client.GetRedirectUris(), []string{admin + "/v1/admin/auth/callback"}) ||
+			!slices.Equal(client.GetPostLogoutRedirectUris(), []string{admin}) {
+			t.Fatal("Admin registration must use the deployment credentials and public redirects")
 		}
 	})
 

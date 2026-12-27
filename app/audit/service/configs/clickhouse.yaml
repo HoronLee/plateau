@@ -1,6 +1,6 @@
 clickhouse:
   addrs:
-    - "${CLICKHOUSE_ADDR:clickhouse:9000}"
+    - "${CLICKHOUSE_ADDR:127.0.0.1:9000}"
   database: "${CLICKHOUSE_DB:audit}"
   username: "${CLICKHOUSE_USER:clickhouse}"
   password: "${CLICKHOUSE_PASSWORD:clickhouse}"

@@ -205,8 +205,8 @@ func TestMCPOAuth21ResourceIndicatorsAndCIMDFlow(t *testing.T) {
 	t.Cleanup(func() { _ = redisClient.Close() })
 
 	const (
-		resMain  = "http://admin.plateau.localhost:8080/mcp"
-		resExtra = "http://admin.plateau.localhost:8080/mcp-extra"
+		resMain  = "https://admin.framework.localhost/mcp"
+		resExtra = "https://admin.framework.localhost/mcp-extra"
 	)
 
 	cfg := testOIDCConfig(t)

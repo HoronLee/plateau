@@ -19,7 +19,6 @@ import (
 	sessionpb "github.com/Servora-Kit/servora/api/go/servora/security/session/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
-	k8sreg "github.com/Servora-Kit/servora/registry/k8s"
 
 	"github.com/go-kratos/kratos/v3"
 	"github.com/go-kratos/kratos/v3/transport/grpc"
@@ -57,7 +56,6 @@ func run() (err error) {
 		flagconf,
 		bootstrap.Name(Name),
 		bootstrap.Version(Version),
-		bootstrap.WithRegistry(k8sreg.Driver()),
 	)
 	if err != nil {
 		return err

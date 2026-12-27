@@ -1,4 +1,0 @@
-{"file": ".trellis/spec/plateau/project/development.md", "reason": "验证 GOWORK=off 独立构建、lint、测试与锁文件门禁"}
-{"file": ".trellis/spec/api/proto/generation.md", "reason": "核对 Proto 生成产物清理与 api-ts-check 门禁"}
-{"file": ".trellis/spec/web/client/index.md", "reason": "验证 @plateau/client 类型检查与测试入口"}
-{"file": ".trellis/tasks/11-23-cleanup-example-test/research/coupling-inventory.md", "reason": "核对全部待删目录与残留引用清单"}

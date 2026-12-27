@@ -290,7 +290,7 @@ func TestOAuthClientServiceAllRPCsAndErrorMappings(t *testing.T) {
 			ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
 			TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
 			AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
-			Audiences:               []string{"https://api.plateau.localhost"},
+			Audiences:               []string{"https://api.example.org"},
 			ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
 			SubjectId:               new(saID),
 		},

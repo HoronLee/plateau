@@ -171,7 +171,7 @@ func TestKeygenResolveFromConfAndEnvOverride(t *testing.T) {
 	envCrypto := filepath.Join(confDir, "override", "crypto-env.key")
 
 	oidcYAML := fmt.Sprintf(`oidc:
-  issuer: "http://id.plateau.localhost:8080"
+  issuer: "https://id.framework.localhost"
   signing_key_path: %q
   crypto_key_path: "${TEST_KEYGEN_CRYPTO_PATH:%s}"
   clients:

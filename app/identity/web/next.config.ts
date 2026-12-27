@@ -1,15 +1,7 @@
-import fs from "node:fs"
 import path from "node:path"
 import type { NextConfig } from "next"
 
-const plateauRoot = path.join(__dirname, "../../..")
-const parentRoot = path.dirname(plateauRoot)
-const workspaceRoot = fs.existsSync(path.join(parentRoot, "pnpm-workspace.yaml"))
-  ? parentRoot
-  : plateauRoot
-const identityBackendOrigin = (
-  process.env.IDENTITY_BACKEND_ORIGIN ?? "http://127.0.0.1:20000"
-).replace(/\/+$/u, "")
+const workspaceRoot = path.join(import.meta.dirname, "../../..")
 const development = process.env.NODE_ENV !== "production"
 const contentSecurityPolicy = [
   "default-src 'self'",
@@ -28,6 +20,13 @@ const contentSecurityPolicy = [
 
 const nextConfig: NextConfig = {
   output: "standalone",
+  allowedDevOrigins: development
+    ? [
+        new URL(
+          process.env.IDENTITY_PUBLIC_ORIGIN ?? "https://id.framework.localhost"
+        ).hostname,
+      ]
+    : undefined,
   trailingSlash: true,
   skipTrailingSlashRedirect: true,
   outputFileTracingRoot: workspaceRoot,
@@ -67,6 +66,10 @@ const nextConfig: NextConfig = {
     ]
   },
   async rewrites() {
+    if (!development) return []
+    const identityBackendOrigin = (
+      process.env.IDENTITY_INTERNAL_ORIGIN ?? "http://127.0.0.1:20000"
+    ).replace(/\/+$/u, "")
     const paths = [
       "/v1/:path*",
       "/cap/:path*",

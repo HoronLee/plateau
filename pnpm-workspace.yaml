@@ -14,7 +14,5 @@ minimumReleaseAgeExclude:
   - "@servora/proto-utils"
 
 allowBuilds:
-  "@tanstack/react-router": false
-  "@tanstack/router-plugin": false
   esbuild: false
   sharp: true

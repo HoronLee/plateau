@@ -11,33 +11,29 @@ server:
       timeout: 30s
 
 database:
-  dsn: "${IDENTITY_DATABASE_DSN:postgres://postgres:postgres@postgres:5432/identity?sslmode=disable}"
+  dsn: "${IDENTITY_DATABASE_SOURCE:postgres://postgres:postgres@127.0.0.1:5432/identity?sslmode=disable}"
 
 app:
   name: identity.service
   version: "${APP_VERSION:dev}"
   env: "${APP_ENV:dev}"
-  external_url: "${IDENTITY_PUBLIC_ORIGIN:https://id.plateau.localhost}"
+  external_url: "${IDENTITY_PUBLIC_ORIGIN:https://id.framework.localhost}"
 
 obs:
-  otlp:
-    endpoint: "${OTEL_EXPORTER_OTLP_ENDPOINT:otel-collector:4317}"
-    insecure: true
   log:
     level: "${LOG_LEVEL:LOG_LEVEL_INFO}"
     backends:
       - stdout: {}
-      - otel: {}
+      - file:
+          path: ./logs/identity.log
+          max_size: 100
+          max_backups: 7
+          max_age: 30
+          compress: true
   trace:
-    enable: true
-    sampling_ratio: 1.0
+    enable: false
   metrics:
     prometheus:
-      enable: true
+      enable: false
     otlp:
-      enable: true
-      export_interval: 15s
-
-registry:
-  k8s:
-    enable: true
+      enable: false

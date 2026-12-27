@@ -12,7 +12,6 @@ import (
 	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	obsv1 "github.com/Servora-Kit/servora/api/go/servora/obs/v1"
-	k8sregv1 "github.com/Servora-Kit/servora/api/go/servora/registry/k8s/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	svrconfig "github.com/Servora-Kit/servora/config"
 )
@@ -21,7 +20,6 @@ func TestConfigScan(t *testing.T) {
 	for _, key := range []string{
 		"APP_VERSION",
 		"APP_ENV",
-		"OTEL_EXPORTER_OTLP_ENDPOINT",
 		"LOG_LEVEL",
 		"AUDIT_NATS_STREAM",
 		"AUDIT_NATS_SUBJECT",
@@ -58,7 +56,6 @@ func TestConfigScan(t *testing.T) {
 
 	serverCfg := new(serverv1.Server)
 	obsCfg := new(obsv1.Observability)
-	k8sRegCfg := new(k8sregv1.Registry)
 	auditCfg := new(auditconf.Audit)
 	clickHouseCfg := new(clickhousepb.ClickHouse)
 	natsCfg := new(natspb.NATS)
@@ -76,9 +73,6 @@ func TestConfigScan(t *testing.T) {
 	); err != nil {
 		t.Fatalf("config.Scan error = %v", err)
 	}
-	if err := loaded.Value("registry.k8s").Scan(k8sRegCfg); err != nil {
-		t.Fatalf("scan registry.k8s error = %v", err)
-	}
 
 	if got := serverCfg.GetHttp().GetListen().GetAddr(); got != "0.0.0.0:20010" {
 		t.Fatalf("http listen addr = %q, want 0.0.0.0:20010", got)
@@ -86,11 +80,10 @@ func TestConfigScan(t *testing.T) {
 	if got := serverCfg.GetGrpc().GetListen().GetAddr(); got != "0.0.0.0:20011" {
 		t.Fatalf("grpc listen addr = %q, want 0.0.0.0:20011", got)
 	}
-	if !k8sRegCfg.GetEnable() {
-		t.Fatalf("unexpected registry.k8s config: %+v", k8sRegCfg)
-	}
-	if got := obsCfg.GetOtlp().GetEndpoint(); got != "otel-collector:4317" {
-		t.Fatalf("obs.otlp.endpoint = %q, want otel-collector:4317", got)
+	backends := obsCfg.GetLog().GetBackends()
+	if len(backends) != 2 || backends[0].GetStdout() == nil || backends[1].GetFile().GetPath() != "./logs/audit.log" ||
+		obsCfg.GetTrace().GetEnable() || obsCfg.GetMetrics().GetOtlp().GetEnable() {
+		t.Fatal("expected local stdout and file logging without telemetry export")
 	}
 
 	if auditCfg.GetStream() != "PLATEAU_AUDIT" ||
@@ -102,18 +95,18 @@ func TestConfigScan(t *testing.T) {
 		auditCfg.GetRetentionDays() != 180 {
 		t.Fatalf("unexpected audit config: %+v", auditCfg)
 	}
-	if clickHouseCfg.GetDatabase() != "audit" || !slices.Equal(clickHouseCfg.GetAddrs(), []string{"clickhouse:9000"}) {
+	if clickHouseCfg.GetDatabase() != "audit" || !slices.Equal(clickHouseCfg.GetAddrs(), []string{"127.0.0.1:9000"}) {
 		t.Fatalf("unexpected clickhouse config: %+v", clickHouseCfg)
 	}
-	if natsCfg.GetName() != "audit.service" || !slices.Equal(natsCfg.GetUrls(), []string{"nats://nats:4222"}) {
+	if natsCfg.GetName() != "audit.service" || !slices.Equal(natsCfg.GetUrls(), []string{"nats://127.0.0.1:4222"}) {
 		t.Fatalf("unexpected nats config: %+v", natsCfg)
 	}
 	if jwtAuthnCfg.GetAudience() != "audit" ||
-		jwtAuthnCfg.GetIssuer() != "https://id.plateau.localhost" ||
-		jwtAuthnCfg.GetJwks().GetUri() != "http://identity-service:20000/keys" {
+		jwtAuthnCfg.GetIssuer() != "https://id.framework.localhost" ||
+		jwtAuthnCfg.GetJwks().GetUri() != "http://127.0.0.1:20000/keys" {
 		t.Fatalf("unexpected jwt_authn_config: %+v", jwtAuthnCfg)
 	}
-	if openFGACfg.GetApiUrl() != "http://openfga:8080" ||
+	if openFGACfg.GetApiUrl() != "http://127.0.0.1:18080" ||
 		openFGACfg.GetStoreName() != "plateau" ||
 		openFGACfg.GetStoreId() != "01M2AY5F5K50N3M0Z9B911E84B" {
 		t.Fatalf("unexpected openfga config: %+v", openFGACfg)

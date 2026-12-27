@@ -27,17 +27,17 @@ test("normalizeHttpImageUrl accepts http/https URLs and rejects unsafe schemes",
 })
 
 test("extractInitial handles ASCII, CJK, and fallback labels", () => {
-  assert.equal(extractInitial("blog-web"), "B")
-  assert.equal(extractInitial("  Plateau 控制台 "), "P")
-  assert.equal(extractInitial("博客应用"), "博")
+  assert.equal(extractInitial("admin"), "A")
+  assert.equal(extractInitial("  Plateau Admin "), "P")
+  assert.equal(extractInitial("管理后台"), "管")
   assert.equal(extractInitial("", "U"), "U")
   assert.equal(extractInitial(undefined, "A"), "A")
 })
 
 test("resolveOidcClientName prefers clientName over clientId", () => {
   assert.equal(
-    resolveOidcClientName({ clientId: "cli_1", clientName: "Plateau 博客" }),
-    "Plateau 博客"
+    resolveOidcClientName({ clientId: "cli_1", clientName: "Plateau Admin" }),
+    "Plateau Admin"
   )
   assert.equal(
     resolveOidcClientName({ clientId: "cli_1", clientName: "   " }),
@@ -71,10 +71,10 @@ test("describeOidcScope maps standard OIDC scopes and falls back gracefully", ()
     description: "在您离线时保持授权并刷新访问凭证",
     known: true,
   })
-  assert.deepEqual(describeOidcScope("blog:write"), {
-    scope: "blog:write",
-    title: "blog:write",
-    description: "blog:write",
+  assert.deepEqual(describeOidcScope("reports:write"), {
+    scope: "reports:write",
+    title: "reports:write",
+    description: "reports:write",
     known: false,
   })
 })

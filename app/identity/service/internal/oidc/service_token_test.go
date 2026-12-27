@@ -298,7 +298,7 @@ func TestServiceConfigValidation(t *testing.T) {
 		ClientId:                proto.String("spa-client"),
 		ApplicationType:         identityconf.ApplicationType_APPLICATION_TYPE_USER_AGENT,
 		TokenEndpointAuthMethod: identityconf.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_NONE,
-		RedirectUris:            []string{"https://console.plateau.localhost/callback"},
+		RedirectUris:            []string{"https://spa.example.org/callback"},
 		AllowedGrantTypes:       []string{"authorization_code"},
 		AllowedScopes:           []string{"openid"},
 	}
@@ -427,9 +427,9 @@ func TestServiceAccountTokenIssuanceTenantAuthnAndRevocationLifecycle(t *testing
 	redisClient := goredis.NewClient(&goredis.Options{Addr: miniRedis.Addr()})
 	t.Cleanup(func() { _ = redisClient.Close() })
 
-	const cloudAudience = "https://api.plateau.localhost"
+	const resourceAudience = "https://api.example.org"
 	cfg := testOIDCConfig(t)
-	cfg.AllowedResources = []string{cloudAudience}
+	cfg.AllowedResources = []string{resourceAudience}
 
 	cimdResolver, err := NewCIMDResolver(cfg)
 	if err != nil {
@@ -492,7 +492,7 @@ func TestServiceAccountTokenIssuanceTenantAuthnAndRevocationLifecycle(t *testing
 		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
 		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
 		AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
-		Audiences:               []string{cloudAudience},
+		Audiences:               []string{resourceAudience},
 		ActorType:               identityv1.ClientActorType_CLIENT_ACTOR_TYPE_SERVICE_ACCOUNT.Enum(),
 		SubjectId:               new(saSubjectID),
 	})
@@ -554,7 +554,7 @@ func TestServiceAccountTokenIssuanceTenantAuthnAndRevocationLifecycle(t *testing
 	}
 	accessToken1 := exchangeClientCredentials(saClientID, key1Secret)
 
-	// Verify JWT claims: actor_type=="service_account", sub==saSubjectID, client_id=="sa_<sa_id>", aud==[cloudAudience].
+	// The access token identifies the account separately from its client and carries the requested audience.
 	verifier, err := NewJWTVerifier(storage)
 	if err != nil {
 		t.Fatal(err)
@@ -567,25 +567,25 @@ func TestServiceAccountTokenIssuanceTenantAuthnAndRevocationLifecycle(t *testing
 		decodedClaims.Subject != saSubjectID ||
 		decodedClaims.ClientID != saClientID ||
 		decodedClaims.TokenUse != "access" ||
-		!slices.Equal([]string(decodedClaims.Audience), []string{cloudAudience}) {
+		!slices.Equal([]string(decodedClaims.Audience), []string{resourceAudience}) {
 		t.Fatalf("unexpected SA JWT claims: %+v", decodedClaims)
 	}
 
 	// AuthenticateFor[TenantClaims] succeeds; AuthenticateFor[ServiceClaims] rejects SA token!
-	cloudAuthn, closeCloudAuthn, err := authnjwt.New(ctx, &jwtpb.JwtAuthnConfig{
+	authenticator, closeAuthn, err := authnjwt.New(ctx, &jwtpb.JwtAuthnConfig{
 		Issuer:   testIssuer,
-		Audience: cloudAudience,
+		Audience: resourceAudience,
 	}, authnjwt.WithVerifier(verifier))
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(closeCloudAuthn)
+	t.Cleanup(closeAuthn)
 
-	tenantActor, err := authnjwt.AuthenticateFor[authnjwt.TenantClaims](ctx, cloudAuthn, "Bearer "+accessToken1)
+	tenantActor, err := authnjwt.AuthenticateFor[authnjwt.TenantClaims](ctx, authenticator, "Bearer "+accessToken1)
 	if err != nil || tenantActor != (security.Actor{Type: security.ActorTypeServiceAccount, ID: saSubjectID}) {
 		t.Fatalf("AuthenticateFor[TenantClaims](SA) = (%+v, %v)", tenantActor, err)
 	}
-	if _, err := authnjwt.AuthenticateFor[authnjwt.ServiceClaims](ctx, cloudAuthn, "Bearer "+accessToken1); err == nil {
+	if _, err := authnjwt.AuthenticateFor[authnjwt.ServiceClaims](ctx, authenticator, "Bearer "+accessToken1); err == nil {
 		t.Fatal("AuthenticateFor[ServiceClaims] accepted a service_account token")
 	}
 
@@ -595,7 +595,7 @@ func TestServiceAccountTokenIssuanceTenantAuthnAndRevocationLifecycle(t *testing
 		ApplicationType:         identityv1.ApplicationType_APPLICATION_TYPE_WEB.Enum(),
 		TokenEndpointAuthMethod: identityv1.TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC.Enum(),
 		AllowedGrantTypes:       []string{biz.GrantTypeClientCredentials},
-		Audiences:               []string{cloudAudience},
+		Audiences:               []string{resourceAudience},
 	})
 	if err != nil {
 		t.Fatal(err)
@@ -605,10 +605,10 @@ func TestServiceAccountTokenIssuanceTenantAuthnAndRevocationLifecycle(t *testing
 		t.Fatal(err)
 	}
 	regSvcToken := exchangeClientCredentials("internal-svc", regSvcSecret)
-	if _, err := authnjwt.AuthenticateFor[authnjwt.TenantClaims](ctx, cloudAuthn, "Bearer "+regSvcToken); err == nil {
+	if _, err := authnjwt.AuthenticateFor[authnjwt.TenantClaims](ctx, authenticator, "Bearer "+regSvcToken); err == nil {
 		t.Fatal("AuthenticateFor[TenantClaims] accepted an internal service token")
 	}
-	svcActor, err := authnjwt.AuthenticateFor[authnjwt.ServiceClaims](ctx, cloudAuthn, "Bearer "+regSvcToken)
+	svcActor, err := authnjwt.AuthenticateFor[authnjwt.ServiceClaims](ctx, authenticator, "Bearer "+regSvcToken)
 	if err != nil || svcActor != (security.Actor{Type: security.ActorTypeService, ID: "internal-svc"}) {
 		t.Fatalf("AuthenticateFor[ServiceClaims](service) = (%+v, %v)", svcActor, err)
 	}

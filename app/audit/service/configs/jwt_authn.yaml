@@ -1,5 +1,5 @@
 jwt_authn_config:
-  issuer: "${IDENTITY_PUBLIC_ORIGIN:https://id.plateau.localhost}"
+  issuer: "${IDENTITY_PUBLIC_ORIGIN:https://id.framework.localhost}"
   audience: audit
   jwks:
-    uri: "${IDENTITY_JWKS_URI:http://identity-service:20000/keys}"
+    uri: "${IDENTITY_JWKS_URI:http://127.0.0.1:20000/keys}"

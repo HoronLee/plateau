@@ -824,8 +824,8 @@ func TestLoopbackHostIssuerAndRedirectURI(t *testing.T) {
 		"http://LOCALHOST:8080",
 		"http://127.0.0.1:20000",
 		"http://[::1]:20000",
-		"http://id.plateau.localhost:8080",
-		"http://ID.Plateau.LocalHost:8080/",
+		"http://id.framework.localhost:20002",
+		"http://ID.Framework.LocalHost:20002/",
 		"https://id.example.com",
 	}
 	for _, raw := range allowedIssuers {
@@ -838,9 +838,9 @@ func TestLoopbackHostIssuerAndRedirectURI(t *testing.T) {
 		"http://.localhost:8080",
 		"http://..localhost:8080",
 		"http://foo..localhost:8080",
-		"http://.id.plateau.localhost:8080",
+		"http://.id.framework.localhost:20002",
 		"http://evil-localhost.com",
-		"http://id.plateau.localhost.evil.com",
+		"http://id.framework.localhost.evil.com",
 		"http://localhost.:8080",
 	}
 	for _, raw := range rejectedIssuers {
@@ -851,7 +851,7 @@ func TestLoopbackHostIssuerAndRedirectURI(t *testing.T) {
 
 	allowedRedirects := []string{
 		"http://localhost:20022/v1/admin/auth/callback",
-		"http://admin.plateau.localhost:8080/v1/admin/auth/callback",
+		"http://admin.framework.localhost:20020/v1/admin/auth/callback",
 		"https://admin.example.com/v1/admin/auth/callback",
 	}
 	for _, raw := range allowedRedirects {
@@ -864,7 +864,7 @@ func TestLoopbackHostIssuerAndRedirectURI(t *testing.T) {
 		"http://.localhost:8080/callback",
 		"http://foo..localhost:8080/callback",
 		"http://evil-localhost.com/callback",
-		"http://admin.plateau.localhost.evil.com/callback",
+		"http://admin.framework.localhost.evil.com/callback",
 	}
 	for _, raw := range rejectedRedirects {
 		if err := biz.ValidateClientRedirectURI(biz.AppTypeWeb, raw); err == nil {

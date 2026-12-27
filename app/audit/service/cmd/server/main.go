@@ -14,7 +14,6 @@ import (
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
 	serverv1 "github.com/Servora-Kit/servora/api/go/servora/transport/server/v1"
 	"github.com/Servora-Kit/servora/bootstrap"
-	k8sreg "github.com/Servora-Kit/servora/registry/k8s"
 	svrnats "github.com/Servora-Kit/servora/transport/server/nats"
 	"github.com/go-kratos/kratos/v3"
 	"github.com/go-kratos/kratos/v3/transport/grpc"
@@ -57,7 +56,6 @@ func run() error {
 		flagconf,
 		bootstrap.Name(Name),
 		bootstrap.Version(Version),
-		bootstrap.WithRegistry(k8sreg.Driver()),
 	)
 	if err != nil {
 		return err
