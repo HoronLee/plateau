@@ -20,7 +20,7 @@ Kustomize 组织分环境清单。需要长期自动处理组件升级、修复�
 | --- | --- | --- |
 | PostgreSQL、Redis、ClickHouse | 开发环境沿用现有清单。生产可接入外部实例，由提供方管理生命周期。平台配置地址、凭据和所需初始化 | 自管数据服务出现明确的备份恢复、扩容或升级需求时，逐项评估对应 Operator |
 | Knative Serving | 切换到 [Knative Operator](https://knative.dev/docs/install/operator/knative-with-operators/)，由 `KnativeServing` 管理 Serving 和 `net-gateway-api` | 保留 Envoy Gateway 和现有服务。迁移步骤见[基础设施任务](../archive/2026-12/12-18-devops-infra/implement.md#b-knative-接管) |
-| Tekton | Kustomize 安装 Operator 并提交配置 CR，由 Operator 维护选定的组件。PaC 按上游安装方式独立部署 | 固定版本后核对 profile、组件启停和清理方式，详见 [Tekton 组件取舍](../DevOpsRoadMap/design.md#tekton-组件取舍) |
+| Tekton | Kustomize 安装 Operator 并提交配置 CR，由 Operator 维护选定的组件。PaC 按上游安装方式独立部署 | 固定版本后核对 profile、组件启停和清理方式，详见 [Tekton 基础设施归档设计](../archive/2026-12/12-18-devops-infra/design.md) |
 | Argo CD | Kustomize 安装 [Argo CD Operator](https://argocd-operator.readthedocs.io/en/latest/install/manual/)，以 `ArgoCD` CR 管理一套控制面 | 该实例可[注册多个目标集群](https://argo-cd.readthedocs.io/en/stable/operator-manual/cluster-management/)。每个 `argoproj.io/Application` 指向一个集群与目标 Namespace，实例数和组件副本数独立规划 |
 | Plateau Controller | 一个独立 Manager 维护平台 Application 等自研资源，Go 类型与现有服务共用根模块 | 权限范围、故障隔离或发布节奏确实需要独立时再拆分进程 |
 
