@@ -1,0 +1,8 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层契约、权限隔离与集群状态一致性复核"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "EnvironmentService 与 ApplicationService 破坏性演进契约复核"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "OpenFGA 鉴权与审计注解覆盖复核"}
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "本地与远端工作负载集群解析、命名空间与拉取凭据同步复核"}
+{"file": ".trellis/spec/identity/oidc.md", "reason": "仅 argocd 客户端按需签发 groups claim 且不膨胀其他客户端令牌复核"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "Environment 引用保护、AppProject 细粒度角色组与多集群目标复核"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "控制器 envtest、服务单测与不可达目标显式拒绝复核"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "环境管理页、应用部署目标选择器及无并列式文案复核"}

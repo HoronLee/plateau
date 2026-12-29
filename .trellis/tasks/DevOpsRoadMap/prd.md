@@ -11,7 +11,7 @@
 | 阶段 | 前置 | 范围与归档索引 | 完成标准 |
 | --- | --- | --- | --- |
 | D0–D4 基础设施与 CI 主线（已完成） | Tilt 环境 | [D0 基础设施](../archive/2026-12/12-18-devops-infra/prd.md)（[样本](../archive/2026-12/12-18-devops-infra/evidence.md)）· [D1 应用与仓库授权](../archive/2026-12/12-23-devops-app-repo-auth/prd.md) · [D2 源码与流水线](../archive/2026-12/12-24-devops-source-pipelines/prd.md) · [D3 执行详情与日志](../archive/2026-12/12-25-devops-run-detail-logs/prd.md) · [D4 制品关联](../archive/2026-12/12-26-devops-artifacts/prd.md) | 已完成三套 Operator 编排、`Application`/`RepoConn` 调谐、Zot `/v2/token` OpenFGA 换票、原生 `.tekton/` 发现、阶段依赖图与实时/S3 归档日志、不可变 Digest 制品关联 |
-| D5 项目环境与 Argo CD 租户隔离 | D1 | 项目级同命名空间极简[环境](design.md#项目环境与部署目标d5)（`Environment` CRD 与 `EnvironmentService`）、项目侧栏「环境」管理页、应用部署目标关联环境并按目标集群解析真实 `destination.server` 与工作负载命名空间、`AppProject` 固定角色组与 Identity `argocd` 客户端 OIDC `groups` 隔离 | 可先建空环境，被应用引用时拒绝删除；远端或不可达目标集群显式报错，绝不静默回退到本地集群；普通项目成员登录 Argo CD 原生界面严格仅见所属项目应用，按只读与编辑角色隔离操作权限 |
+| D5 项目环境与 Argo CD 租户隔离 | D1 | 项目级同命名空间极简自定义[环境](design.md#项目环境与部署目标d5)（`Env` CRD 与 `EnvService`）、项目侧栏「环境」管理页、应用部署目标关联环境并按目标集群解析真实 `destination.server` 与独立工作负载命名空间、`AppProject` 固定角色组与 Identity `argocd` 客户端 OIDC `groups` 隔离 | 可自由自定义任意环境并先建空环境，被应用引用时拒绝删除；远端或不可达目标集群显式报错，绝不静默回退到本地集群；普通项目成员登录 Argo CD 原生界面严格仅见所属项目应用，按只读与编辑角色隔离操作权限 |
 | D6 部署详情与工作负载运行诊断 | D5 | 从「项目 → 环境」与「应用 → 部署」双入口查看同一份部署详情、Argo CD 同步状态与发布历史，以及目标集群 `Deployment` 与 `Knative Service` 四段运行诊断、访问 URL、失败原因与运行日志入口 | 明确区分配置已同步、新版本已就绪和流量已切换；仅用部署仓和外部镜像的应用同样完整可用；Argo CD 部署的 Knative `Service` 自动获得平台泛域名 HTTPS 访问地址，与 `CloudRun` 业务 API 零耦合 |
 | D7 端到端追踪 | D4、D6 | 在应用概览、制品与环境之间打通双向追踪：按环境反查运行镜像 Digest、CI 构建记录与源码提交，从制品查看当前在用环境 | 同一镜像从测试晋级生产全程可追溯；演练「新版本端口错误但旧版本仍在线」和 Git 回退恢复；外部 CI 仅展示可证实关联，无权限时不可借关联读取跨项目数据 |
 
@@ -26,7 +26,7 @@
 ## 后续优先级与待决事项
 
 - **P1 常用操作**：CI 手动运行、取消、重跑；从流水线页「模板」按钮使用内置和自建模板；在 Console 提供不绕过 Git 的镜像发布/环境晋级/回滚辅助（通过 `GitProvider` 代提部署仓 Commit 或 PR）、手动触发 Argo CD 同步及可选的环境默认部署仓路径预设。
-- **P2 扩展体验**：在流水线内提供「组件」入口（分「社区」与「自制」，见[模板与组件设计](design.md#流水线模板与组件)）；扩展第三方 Git OAuth 与自配置 GitHub App / GitLab OAuth App；主线稳定后再评估 Tekton Chains 供应链签名、可视化配置编辑、审批设计器与效能分析。
+- **P2 扩展体验**：在流水线内提供「组件」入口（分「社区」与「自制」，见[模板与组件设计](design.md#流水线模板与组件)）；面向后续托管 SaaS 不对外暴露 `argocd.*` 的形态，在 `app/devops` API 与 OpenFGA 授权之上渐进内建 Console 原生的受管资源拓扑与 Manifest Diff 抽屉（替代外跳 Argo CD 原生界面，不使用 `<iframe>` 嵌套）；扩展第三方 Git OAuth 与自配置 GitHub App / GitLab OAuth App；主线稳定后再评估 Tekton Chains 供应链签名、可视化配置编辑、审批设计器与效能分析。
 - **多通道扩展候选（主线闭环后按需推进）**：① 接入 GitHub Actions、GitLab CI 等外部 CI 的构建状态与跳转外链（不在 Console 重画第三方引擎 DAG）；② 面向没有公网 Kubernetes 集群的小团队交付场景，通过受控任务结合 SSH / Docker Compose 或 Terraform 部署到普通服务器与云资源（同时保留 `app/devops` 自身公开 gRPC / OpenAPI 作为外部 Terraform Provider 数据源的能力）；③ 接入 Flux CD，或把多个原子应用按「1 个 Plateau Application = 1 个 OAM Component」渲染导出给用户自部署的 KubeVela（供复杂编排与云应用商店复用，不把 KubeVela 或 Cluster Gateway 设为平台必装依赖）。
 - [ ] **后续评估：按仓库启用 PaC [`status_checks.mode: per_pipelinerun`](https://github.com/tektoncd/pipelines-as-code/blob/v0.55.0/docs/content/docs/guides/repository-crd/status-checks.md)**。目前保持关闭，后续验证 Monorepo PR 必需检查在 Forgejo 上报 `Skipped` 时的交互影响。
 

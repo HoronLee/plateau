@@ -1,0 +1,12 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto、Controller、Identity OIDC、DevOps 服务与 Console 前端的一致性约束"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP-191 单包多 Service、Environment 资源名、IMMUTABLE 字段与错误枚举约定"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "Servora AuthN / AuthZ / Audit 安全注解与私有配置中文注释规范"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端标准分层与依赖注入规范"}
+{"file": ".trellis/spec/service/backend/layers.md", "reason": "service -> biz <- data 严格单向依赖约束"}
+{"file": ".trellis/spec/service/backend/crud.md", "reason": "ResourcePlan、PreparedCreate/Update、SpecMapper 与 slicecrud 分页过滤约定"}
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "infra/k8s 多集群连接池、Cluster Secret 协议与 pcp-* 工作负载命名空间规范"}
+{"file": ".trellis/spec/identity/oidc.md", "reason": "Identity OIDC 客户端配置、scope 过滤与 UserInfo / ID Token Claims 签发规范"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "DevOps 无状态控制面、CRD 建模准则与跨组件声明式调谐规范"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "DevOps 后端仓储、引用防误删与控制器 Finalizer 调谐规范"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 模块注册表与项目/应用双层侧栏路由规范"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console 表单差量更新、原地新建弹窗与单一核心名词文案规范"}
