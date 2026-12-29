@@ -33,6 +33,24 @@ var _auditRules = map[string]*v1.AuditRule{
 	"/plateau.devops.v1.ArtifactService/ListArtifacts": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},
+	"/plateau.devops.v1.EnvService/CreateEnv": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.devops.v1.EnvService/DeleteEnv": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
+	"/plateau.devops.v1.EnvService/GetEnv": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.devops.v1.EnvService/ListEnvs": {
+		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
+	},
+	"/plateau.devops.v1.EnvService/UpdateEnv": {
+		Mode:     v1.AuditMode_AUDIT_MODE_ENABLED,
+		Category: v1.AuditCategory_AUDIT_CATEGORY_RESOURCE,
+	},
 	"/plateau.devops.v1.LocationService/GetLocation": {
 		Mode: v1.AuditMode_AUDIT_MODE_DISABLED,
 	},

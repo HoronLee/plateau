@@ -57,7 +57,7 @@ func TestDataCredentialSnapshotCreateFailures(t *testing.T) {
 	ctx := t.Context()
 	usecase, _, cluster, _ := setupDataTestEnv(t)
 	name := cloudrunv1.NewServiceName("proj-snapshots", "local", "worker")
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	require.NoError(t, err)
 	plan := corecrud.MustBuildResourcePlan[*cloudrunv1.Service](cloudrunv1.ServiceCRUDDescriptor())
 	input := &cloudrunv1.Service{
@@ -97,7 +97,7 @@ func TestDataCredentialSnapshotRotationAndCollection(t *testing.T) {
 	ctx := t.Context()
 	usecase, _, cluster, _ := setupDataTestEnv(t)
 	name := cloudrunv1.NewServiceName("proj-snapshots", "local", "worker")
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	require.NoError(t, err)
 	config := &rest.Config{Host: cluster.srv.URL, QPS: -1}
 	revisions := servingclient.NewForConfigOrDie(config).Revisions(ns)

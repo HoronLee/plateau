@@ -47,6 +47,9 @@ type OAuthRepo interface {
 	PurgeStaticClient(context.Context, string, time.Time) error
 }
 
+// OIDCGroupsResolver resolves OIDC "groups" claim values for a human user and target OAuth client.
+type OIDCGroupsResolver func(ctx context.Context, userID, clientID string) ([]string, error)
+
 // NormalizeOIDCIssuer validates and canonicalizes the root OIDC issuer URL (HTTPS, or HTTP on RFC 6761 loopback hosts).
 func NormalizeOIDCIssuer(raw string) (string, bool, error) {
 	issuer, parsed, err := parseOIDCIssuerURL(raw)

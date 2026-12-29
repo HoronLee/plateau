@@ -501,6 +501,9 @@ func ValidateAndNormalizeOAuthClient(
 			if !slices.Contains(SupportedOIDCScopes, scope) {
 				return nil, fmt.Errorf("%w: unsupported scope %q", ErrInvalidClientConfig, scope)
 			}
+			if scope == OIDCScopeGroups && !input.GetTrusted() {
+				return nil, fmt.Errorf("%w: groups scope is only allowed for trusted clients", ErrInvalidClientConfig)
+			}
 		}
 	}
 

@@ -6,6 +6,7 @@ import {
   Building2,
   Cloud,
   FolderKanban,
+  Globe,
   KeyRound,
   Layers,
   LayoutDashboard,
@@ -58,15 +59,16 @@ const applications = { label: "应用", icon: AppWindow, to: "/projects/$project
 export const allApplications = { label: "全部应用", icon: ArrowLeft, to: applications.to } as const
 const runs = { label: "流水线", icon: PlayCircle, to: "/projects/$projectId/devops/runs" } as const
 const artifacts = { label: "制品", icon: Package, to: "/projects/$projectId/devops/artifacts" } as const
+const environments = { label: "环境", icon: Globe, to: "/projects/$projectId/devops/environments" } as const
 const settings = { label: "设置", icon: Settings, to: "/projects/$projectId/devops/settings/repositories" } as const
 
 const devops: ConsoleModuleGroup = {
   label: "DevOps",
   icon: Layers,
   quickAccess: true,
-  items: [applications, runs, artifacts, settings],
+  items: [applications, runs, artifacts, environments, settings],
   sections: [
-    { id: "project", items: [applications, runs, artifacts] },
+    { id: "project", items: [applications, runs, artifacts, environments] },
     { id: "settings", bottom: true, items: [settings] },
   ],
 }

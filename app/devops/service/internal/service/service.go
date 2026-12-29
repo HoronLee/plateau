@@ -8,6 +8,7 @@ var ProviderSet = wire.NewSet(
 	NewOCITokenService,
 	NewLocationService,
 	NewRepoConnService,
+	NewEnvService,
 	NewApplicationService,
 	NewPipelineService,
 	NewPipelineRunService,

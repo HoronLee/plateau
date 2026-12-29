@@ -36,7 +36,7 @@ type ApplicationErrorReason int32
 const (
 	ApplicationErrorReason_APPLICATION_ERROR_REASON_UNSPECIFIED         ApplicationErrorReason = 0
 	ApplicationErrorReason_APPLICATION_ERROR_REASON_NOT_FOUND           ApplicationErrorReason = 1
-	ApplicationErrorReason_APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND  ApplicationErrorReason = 2
+	ApplicationErrorReason_APPLICATION_ERROR_REASON_ENV_NOT_FOUND       ApplicationErrorReason = 2
 	ApplicationErrorReason_APPLICATION_ERROR_REASON_CONN_NOT_FOUND      ApplicationErrorReason = 3
 	ApplicationErrorReason_APPLICATION_ERROR_REASON_ALREADY_EXISTS      ApplicationErrorReason = 4
 	ApplicationErrorReason_APPLICATION_ERROR_REASON_ETAG_MISMATCH       ApplicationErrorReason = 5
@@ -50,7 +50,7 @@ var (
 	ApplicationErrorReason_name = map[int32]string{
 		0: "APPLICATION_ERROR_REASON_UNSPECIFIED",
 		1: "APPLICATION_ERROR_REASON_NOT_FOUND",
-		2: "APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND",
+		2: "APPLICATION_ERROR_REASON_ENV_NOT_FOUND",
 		3: "APPLICATION_ERROR_REASON_CONN_NOT_FOUND",
 		4: "APPLICATION_ERROR_REASON_ALREADY_EXISTS",
 		5: "APPLICATION_ERROR_REASON_ETAG_MISMATCH",
@@ -61,7 +61,7 @@ var (
 	ApplicationErrorReason_value = map[string]int32{
 		"APPLICATION_ERROR_REASON_UNSPECIFIED":         0,
 		"APPLICATION_ERROR_REASON_NOT_FOUND":           1,
-		"APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND":  2,
+		"APPLICATION_ERROR_REASON_ENV_NOT_FOUND":       2,
 		"APPLICATION_ERROR_REASON_CONN_NOT_FOUND":      3,
 		"APPLICATION_ERROR_REASON_ALREADY_EXISTS":      4,
 		"APPLICATION_ERROR_REASON_ETAG_MISMATCH":       5,
@@ -196,15 +196,14 @@ func (x *ArtifactConfig) GetRepo() string {
 	return ""
 }
 
-// DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
+// DeliveryTarget declares one GitOps deployment target referencing a project Env.
 type DeliveryTarget struct {
 	state          protoimpl.MessageState `protogen:"open.v1"`
-	Environment    *string                `protobuf:"bytes,1,opt,name=environment,proto3,oneof" json:"environment,omitempty"`
-	Location       *string                `protobuf:"bytes,2,opt,name=location,proto3,oneof" json:"location,omitempty"`
-	ConnRef        *string                `protobuf:"bytes,3,opt,name=conn_ref,json=connRef,proto3,oneof" json:"conn_ref,omitempty"`
-	TargetRevision *string                `protobuf:"bytes,4,opt,name=target_revision,json=targetRevision,proto3,oneof" json:"target_revision,omitempty"`
-	Path           *string                `protobuf:"bytes,5,opt,name=path,proto3,oneof" json:"path,omitempty"`
-	AutoSync       *bool                  `protobuf:"varint,6,opt,name=auto_sync,json=autoSync,proto3,oneof" json:"auto_sync,omitempty"`
+	Env            *string                `protobuf:"bytes,1,opt,name=env,proto3,oneof" json:"env,omitempty"`
+	ConnRef        *string                `protobuf:"bytes,2,opt,name=conn_ref,json=connRef,proto3,oneof" json:"conn_ref,omitempty"`
+	TargetRevision *string                `protobuf:"bytes,3,opt,name=target_revision,json=targetRevision,proto3,oneof" json:"target_revision,omitempty"`
+	Path           *string                `protobuf:"bytes,4,opt,name=path,proto3,oneof" json:"path,omitempty"`
+	AutoSync       *bool                  `protobuf:"varint,5,opt,name=auto_sync,json=autoSync,proto3,oneof" json:"auto_sync,omitempty"`
 	unknownFields  protoimpl.UnknownFields
 	sizeCache      protoimpl.SizeCache
 }
@@ -239,16 +238,9 @@ func (*DeliveryTarget) Descriptor() ([]byte, []int) {
 	return file_plateau_devops_v1_application_proto_rawDescGZIP(), []int{2}
 }
 
-func (x *DeliveryTarget) GetEnvironment() string {
-	if x != nil && x.Environment != nil {
-		return *x.Environment
-	}
-	return ""
-}
-
-func (x *DeliveryTarget) GetLocation() string {
-	if x != nil && x.Location != nil {
-		return *x.Location
+func (x *DeliveryTarget) GetEnv() string {
+	if x != nil && x.Env != nil {
+		return *x.Env
 	}
 	return ""
 }
@@ -326,12 +318,15 @@ func (x *DeliveryConfig) GetTargets() []*DeliveryTarget {
 	return nil
 }
 
-// DeliveryTargetStatus exposes controller-derived Argo CD association identifiers for one environment.
+// DeliveryTargetStatus exposes controller-derived Argo CD and target environment metadata for one target.
 type DeliveryTargetStatus struct {
 	state           protoimpl.MessageState `protogen:"open.v1"`
-	Environment     string                 `protobuf:"bytes,1,opt,name=environment,proto3" json:"environment,omitempty"`
-	ArgoApplication string                 `protobuf:"bytes,2,opt,name=argo_application,json=argoApplication,proto3" json:"argo_application,omitempty"`
-	ArgoUrl         string                 `protobuf:"bytes,3,opt,name=argo_url,json=argoUrl,proto3" json:"argo_url,omitempty"`
+	Env             string                 `protobuf:"bytes,1,opt,name=env,proto3" json:"env,omitempty"`
+	EnvDisplayName  string                 `protobuf:"bytes,2,opt,name=env_display_name,json=envDisplayName,proto3" json:"env_display_name,omitempty"`
+	Location        string                 `protobuf:"bytes,3,opt,name=location,proto3" json:"location,omitempty"`
+	TargetNamespace string                 `protobuf:"bytes,4,opt,name=target_namespace,json=targetNamespace,proto3" json:"target_namespace,omitempty"`
+	ArgoApplication string                 `protobuf:"bytes,5,opt,name=argo_application,json=argoApplication,proto3" json:"argo_application,omitempty"`
+	ArgoUrl         string                 `protobuf:"bytes,6,opt,name=argo_url,json=argoUrl,proto3" json:"argo_url,omitempty"`
 	unknownFields   protoimpl.UnknownFields
 	sizeCache       protoimpl.SizeCache
 }
@@ -366,9 +361,30 @@ func (*DeliveryTargetStatus) Descriptor() ([]byte, []int) {
 	return file_plateau_devops_v1_application_proto_rawDescGZIP(), []int{4}
 }
 
-func (x *DeliveryTargetStatus) GetEnvironment() string {
+func (x *DeliveryTargetStatus) GetEnv() string {
 	if x != nil {
-		return x.Environment
+		return x.Env
+	}
+	return ""
+}
+
+func (x *DeliveryTargetStatus) GetEnvDisplayName() string {
+	if x != nil {
+		return x.EnvDisplayName
+	}
+	return ""
+}
+
+func (x *DeliveryTargetStatus) GetLocation() string {
+	if x != nil {
+		return x.Location
+	}
+	return ""
+}
+
+func (x *DeliveryTargetStatus) GetTargetNamespace() string {
+	if x != nil {
+		return x.TargetNamespace
 	}
 	return ""
 }
@@ -899,27 +915,28 @@ const file_plateau_devops_v1_application_proto_rawDesc = "" +
 	"\f_context_dir\"B\n" +
 	"\x0eArtifactConfig\x12'\n" +
 	"\x04repo\x18\x01 \x01(\tB\x0e\xe2A\x01\x02\xbaH\ar\x05\x10\x01\x18\x80\x04H\x00R\x04repo\x88\x01\x01B\a\n" +
-	"\x05_repo\"\x85\x03\n" +
-	"\x0eDeliveryTarget\x124\n" +
-	"\venvironment\x18\x01 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18 H\x00R\venvironment\x88\x01\x01\x12,\n" +
-	"\blocation\x18\x02 \x01(\tB\v\xe2A\x01\x01\xbaH\x04r\x02\x18?H\x01R\blocation\x88\x01\x01\x12-\n" +
-	"\bconn_ref\x18\x03 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18?H\x02R\aconnRef\x88\x01\x01\x12:\n" +
-	"\x0ftarget_revision\x18\x04 \x01(\tB\f\xe2A\x01\x01\xbaH\x05r\x03\x18\x80\x02H\x03R\x0etargetRevision\x88\x01\x01\x12'\n" +
-	"\x04path\x18\x05 \x01(\tB\x0e\xe2A\x01\x02\xbaH\ar\x05\x10\x01\x18\x80\x04H\x04R\x04path\x88\x01\x01\x12&\n" +
-	"\tauto_sync\x18\x06 \x01(\bB\x04\xe2A\x01\x01H\x05R\bautoSync\x88\x01\x01B\x0e\n" +
-	"\f_environmentB\v\n" +
-	"\t_locationB\v\n" +
+	"\x05_repo\"\xb2\x02\n" +
+	"\x0eDeliveryTarget\x12$\n" +
+	"\x03env\x18\x01 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18(H\x00R\x03env\x88\x01\x01\x12-\n" +
+	"\bconn_ref\x18\x02 \x01(\tB\r\xe2A\x01\x02\xbaH\x06r\x04\x10\x01\x18?H\x01R\aconnRef\x88\x01\x01\x12:\n" +
+	"\x0ftarget_revision\x18\x03 \x01(\tB\f\xe2A\x01\x01\xbaH\x05r\x03\x18\x80\x02H\x02R\x0etargetRevision\x88\x01\x01\x12'\n" +
+	"\x04path\x18\x04 \x01(\tB\x0e\xe2A\x01\x02\xbaH\ar\x05\x10\x01\x18\x80\x04H\x03R\x04path\x88\x01\x01\x12&\n" +
+	"\tauto_sync\x18\x05 \x01(\bB\x04\xe2A\x01\x01H\x04R\bautoSync\x88\x01\x01B\x06\n" +
+	"\x04_envB\v\n" +
 	"\t_conn_refB\x12\n" +
 	"\x10_target_revisionB\a\n" +
 	"\x05_pathB\f\n" +
 	"\n" +
 	"_auto_sync\"S\n" +
 	"\x0eDeliveryConfig\x12A\n" +
-	"\atargets\x18\x01 \x03(\v2!.plateau.devops.v1.DeliveryTargetB\x04\xe2A\x01\x01R\atargets\"\x90\x01\n" +
-	"\x14DeliveryTargetStatus\x12&\n" +
-	"\venvironment\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\venvironment\x12/\n" +
-	"\x10argo_application\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x0fargoApplication\x12\x1f\n" +
-	"\bargo_url\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\aargoUrl\"\xde\x06\n" +
+	"\atargets\x18\x01 \x03(\v2!.plateau.devops.v1.DeliveryTargetB\x04\xe2A\x01\x01R\atargets\"\x83\x02\n" +
+	"\x14DeliveryTargetStatus\x12\x16\n" +
+	"\x03env\x18\x01 \x01(\tB\x04\xe2A\x01\x03R\x03env\x12.\n" +
+	"\x10env_display_name\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x0eenvDisplayName\x12 \n" +
+	"\blocation\x18\x03 \x01(\tB\x04\xe2A\x01\x03R\blocation\x12/\n" +
+	"\x10target_namespace\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\x0ftargetNamespace\x12/\n" +
+	"\x10argo_application\x18\x05 \x01(\tB\x04\xe2A\x01\x03R\x0fargoApplication\x12\x1f\n" +
+	"\bargo_url\x18\x06 \x01(\tB\x04\xe2A\x01\x03R\aargoUrl\"\xde\x06\n" +
 	"\vApplication\x12\x18\n" +
 	"\x04name\x18\x01 \x01(\tB\x04\xe2A\x01\bR\x04name\x12\x16\n" +
 	"\x03uid\x18\x02 \x01(\tB\x04\xe2A\x01\x03R\x03uid\x123\n" +
@@ -972,11 +989,11 @@ const file_plateau_devops_v1_application_proto_rawDesc = "" +
 	"\x1edevops.plateau.dev/Application\xbaH\x04r\x02\x10\x01R\x04name\x12\x18\n" +
 	"\x04etag\x18\x02 \x01(\tB\x04\xe2A\x01\x01R\x04etag\x12)\n" +
 	"\rallow_missing\x18\x03 \x01(\bB\x04\xe2A\x01\x01R\fallowMissing\x12>\n" +
-	"\x18cascade_delete_workloads\x18\x04 \x01(\bB\x04\xe2A\x01\x01R\x16cascadeDeleteWorkloads*\xe4\x03\n" +
+	"\x18cascade_delete_workloads\x18\x04 \x01(\bB\x04\xe2A\x01\x01R\x16cascadeDeleteWorkloads*\xdf\x03\n" +
 	"\x16ApplicationErrorReason\x12(\n" +
 	"$APPLICATION_ERROR_REASON_UNSPECIFIED\x10\x00\x12-\n" +
-	"\"APPLICATION_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x126\n" +
-	"+APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND\x10\x02\x1a\x05\xa8\xd4\x18\x94\x03\x122\n" +
+	"\"APPLICATION_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x121\n" +
+	"&APPLICATION_ERROR_REASON_ENV_NOT_FOUND\x10\x02\x1a\x05\xa8\xd4\x18\x94\x03\x122\n" +
 	"'APPLICATION_ERROR_REASON_CONN_NOT_FOUND\x10\x03\x1a\x05\xa8\xd4\x18\x94\x03\x122\n" +
 	"'APPLICATION_ERROR_REASON_ALREADY_EXISTS\x10\x04\x1a\x05\xa8\xd4\x18\x99\x03\x121\n" +
 	"&APPLICATION_ERROR_REASON_ETAG_MISMATCH\x10\x05\x1a\x05\xa8\xd4\x18\x99\x03\x12,\n" +

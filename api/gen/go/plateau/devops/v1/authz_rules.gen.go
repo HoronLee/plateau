@@ -51,6 +51,36 @@ var _authzRules = map[string]*v1.AuthzRule{
 		ResourceType: "project",
 		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}/applications/{application}", Variable: "project"}},
 	},
+	"/plateau.devops.v1.EnvService/CreateEnv": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_manage_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.EnvService/DeleteEnv": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_manage_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/envs/{env}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.EnvService/GetEnv": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/envs/{env}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.EnvService/ListEnvs": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.EnvService/UpdateEnv": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_manage_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "env.name", Pattern: "projects/{project}/envs/{env}", Variable: "project"}},
+	},
 	"/plateau.devops.v1.LocationService/GetLocation": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "can_view_devops",

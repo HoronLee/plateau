@@ -65,13 +65,14 @@ test("DevOps project navigation keeps creation and repository settings outside a
   assert.equal(matchConsoleNavigation("project", `${base}/runs`)?.page.label, "流水线")
   assert.equal(matchConsoleNavigation("project", `${base}/runs/uid-123`)?.page.label, "流水线")
   assert.equal(matchConsoleNavigation("project", `${base}/artifacts`)?.page.label, "制品")
+  assert.equal(matchConsoleNavigation("project", `${base}/environments`)?.page.label, "环境")
   assert.ok(list.entry.items.every((item) => "to" in item && !item.to.includes("$applicationId")))
 })
 
 test("switching applications keeps a supported page and falls back to overview otherwise", () => {
   const base = "/projects/$projectId/devops/applications/$applicationId"
   const source = { connRef: "repo" }
-  const delivery = { targets: [{ environment: "prod", connRef: "gitops", path: "api" }] }
+  const delivery = { targets: [{ env: "prod", connRef: "gitops", path: "api" }] }
   const full = { source, delivery }
   const sections = getApplicationSections(full)
   assert.deepEqual(sections.flatMap((s) => s.label ? [s.label] : []), ["持续集成", "持续部署"])
@@ -139,6 +140,7 @@ test("search includes each enabled target once, with module names and icons on d
     "/projects/$projectId/devops/applications",
     "/projects/$projectId/devops/runs",
     "/projects/$projectId/devops/artifacts",
+    "/projects/$projectId/devops/environments",
     "/projects/$projectId/devops/settings/repositories",
     "/projects/$projectId/cloudrun",
     "/projects/$projectId/iam",

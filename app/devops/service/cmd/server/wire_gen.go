@@ -126,6 +126,27 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
+	envRepo, err := data.NewEnvRepo(dataData)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	envUsecase, err := biz.NewEnvUsecase(envRepo)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	envService, err := service.NewEnvService(envUsecase)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
 	applicationRepo, err := data.NewApplicationRepo(dataData)
 	if err != nil {
 		cleanup3()
@@ -224,7 +245,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, repoConnService, applicationService, pipelineService, pipelineRunService, artifactService, logger)
+	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, repoConnService, envService, applicationService, pipelineService, pipelineRunService, artifactService, logger)
 	if err != nil {
 		cleanup3()
 		cleanup2()
@@ -252,7 +273,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, ociTokenService, locationService, repoConnService, applicationService, pipelineService, pipelineRunService, artifactService, logger)
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, ociTokenService, locationService, repoConnService, envService, applicationService, pipelineService, pipelineRunService, artifactService, logger)
 	if err != nil {
 		cleanup3()
 		cleanup2()

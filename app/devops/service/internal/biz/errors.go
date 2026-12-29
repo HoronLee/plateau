@@ -8,12 +8,13 @@ import (
 var (
 	ErrNotFound               = errors.New("devops resource not found")
 	ErrLocationNotFound       = errors.New("devops target location not found")
+	ErrEnvNotFound            = errors.New("devops env not found")
 	ErrConnNotFound           = errors.New("devops repo connection not found")
 	ErrApplicationNotFound    = errors.New("devops application not found")
 	ErrAlreadyExists          = errors.New("devops resource already exists")
 	ErrEtagMismatch           = errors.New("devops resource etag mismatch")
 	ErrConflict               = errors.New("devops resource conflict")
-	ErrInUse                  = errors.New("devops repo connection is still referenced by applications")
+	ErrInUse                  = errors.New("devops resource is still referenced by applications")
 	ErrInvalidSpec            = errors.New("invalid devops resource specification")
 	ErrClusterUnavailable     = errors.New("devops kubernetes cluster temporarily unavailable")
 	ErrGitProviderUnsupported = errors.New("git provider does not support remote directory or API discovery")
@@ -51,8 +52,7 @@ func (e *GitUpstreamError) Unwrap() error { return e.Kind }
 
 // GitUpstreamDetail returns the provider-reported reason carried by err, or an empty string.
 func GitUpstreamDetail(err error) string {
-	var upstream *GitUpstreamError
-	if errors.As(err, &upstream) {
+	if upstream, ok := errors.AsType[*GitUpstreamError](err); ok {
 		return upstream.Detail
 	}
 	return ""

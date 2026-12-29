@@ -171,7 +171,7 @@ function DevOpsApplicationsPage() {
                           aria-label={`查看 ${id} 的部署`}
                         >
                           {targets.map((target) => (
-                            <span key={target.environment} className="rounded-sm bg-muted px-2 py-0.5 font-mono text-[13px] whitespace-normal wrap-anywhere">{target.environment}</span>
+                            <span key={target.env} className="rounded-sm bg-muted px-2 py-0.5 font-mono text-[13px] whitespace-normal wrap-anywhere">{target.env}</span>
                           ))}
                         </Link>
                       ) : <span className="text-[13px] text-muted-foreground">未配置</span>}

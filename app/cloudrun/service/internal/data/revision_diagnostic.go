@@ -225,7 +225,7 @@ func (d *Data) enrichDeployments(ctx context.Context, items []*v1.Service) error
 		if err != nil {
 			return err
 		}
-		ns, err := k8s.WorkloadNamespaceName(revName.Project)
+		ns, err := k8s.WorkloadNSName(revName.Project)
 		if err != nil {
 			continue
 		}

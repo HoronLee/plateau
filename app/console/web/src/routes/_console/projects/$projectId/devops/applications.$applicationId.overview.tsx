@@ -44,6 +44,7 @@ function DevOpsApplicationOverview() {
   const sourceUrl = toRepoWebUrl(repo?.repoUrl)
   const registryWebUrl = buildApplicationRegistryWebUrl(app.registryUrl, app.artifact?.repo)
   const targets = app.delivery?.targets ?? []
+  const targetStatusByEnv = new Map(app.targetStatuses?.map((s) => [s.env, s]))
   const settings = (
     <Link to="/projects/$projectId/devops/applications/$applicationId/settings" params={params} className="text-sm text-brand hover:underline">
       应用设置
@@ -174,21 +175,42 @@ function DevOpsApplicationOverview() {
         </div>
         {targets.length > 0 ? (
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
-            {targets.map((target) => (
-              <li key={target.environment}>
-                <Link
-                  to="/projects/$projectId/devops/applications/$applicationId/deployments"
-                  params={params}
-                  search={{ environment: target.environment }}
-                  className="flex flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm hover:bg-muted/50"
-                >
-                  <span className="min-w-24 font-medium text-brand">{target.environment}</span>
-                  <span>{target.location || "local"}</span>
-                  <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground">{target.connRef} · {target.path}</span>
-                  <span className="text-[13px]">{target.autoSync === false ? "手动同步" : "自动同步"}</span>
-                </Link>
-              </li>
-            ))}
+            {targets.map((target) => {
+              const status = targetStatusByEnv.get(target.env)
+              const envTitle = status?.envDisplayName || target.env
+              return (
+                <li key={target.env} className="flex items-center gap-2 hover:bg-muted/50">
+                  <Link
+                    to="/projects/$projectId/devops/applications/$applicationId/deployments"
+                    params={params}
+                    search={{ env: target.env }}
+                    className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm"
+                  >
+                    <span className="min-w-24 font-medium text-brand">
+                      {envTitle}
+                      {status?.envDisplayName && status.envDisplayName !== target.env && (
+                        <span className="ml-1.5 font-mono text-xs text-muted-foreground">{target.env}</span>
+                      )}
+                    </span>
+                    <span className="text-[13px] text-muted-foreground">{status?.location || "—"}</span>
+                    <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground">{target.connRef} · {target.path}</span>
+                    <span className="text-[13px]">{target.autoSync === false ? "手动同步" : "自动同步"}</span>
+                  </Link>
+                  {status?.argoUrl && (
+                    <a
+                      href={status.argoUrl}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      aria-label={`在 Argo CD 中打开 ${target.env}`}
+                      title="在 Argo CD 中打开"
+                      className="mr-3 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-brand"
+                    >
+                      <ExternalLink className="size-3.5" aria-hidden="true" />
+                    </a>
+                  )}
+                </li>
+              )
+            })}
           </ul>
         ) : <p className="text-sm text-muted-foreground">未配置部署环境，可在{settings}中关联。</p>}
       </section>

@@ -2,7 +2,9 @@ package main
 
 import (
 	"os"
+	"path/filepath"
 	"slices"
+	"strings"
 	"testing"
 	"time"
 
@@ -242,8 +244,31 @@ func TestConfigScan(t *testing.T) {
 		argocdClient := oidcCfg.GetClients()[8]
 		if argocdClient.GetClientId() != "argocd" ||
 			!argocdClient.GetTrusted() ||
-			!slices.Equal(argocdClient.GetRedirectUris(), []string{"https://argocd.plateau.localhost/auth/callback"}) {
+			!slices.Equal(argocdClient.GetRedirectUris(), []string{"https://argocd.plateau.localhost/auth/callback"}) ||
+			!slices.Equal(argocdClient.GetAllowedScopes(), []string{"openid", "profile", "email", "groups"}) ||
+			len(argocdClient.GetGroupMappings()) != 1 ||
+			argocdClient.GetGroupMappings()[0].GetResourceType() != "project" ||
+			!slices.Equal(argocdClient.GetGroupMappings()[0].GetRelations(), []string{"can_manage_devops", "can_view_devops"}) ||
+			!argocdClient.GetGroupMappings()[0].GetFirstMatch() {
 			t.Fatalf("unexpected argocd OIDC client config: %+v", argocdClient)
+		}
+
+		// Verify every (resource_type, relation) referenced in oidc.yaml group_mappings
+		// exists in manifests/openfga/*.fga so .fga remains the single source of truth.
+		fgaRelations := loadOpenFGARelations(t, "../../../../../manifests/openfga")
+		for _, clientCfg := range oidcCfg.GetClients() {
+			for _, mapping := range clientCfg.GetGroupMappings() {
+				resType := mapping.GetResourceType()
+				rels, ok := fgaRelations[resType]
+				if !ok {
+					t.Fatalf("oidc.yaml client %q group_mappings references unknown OpenFGA resource_type %q", clientCfg.GetClientId(), resType)
+				}
+				for _, rel := range mapping.GetRelations() {
+					if !rels[rel] {
+						t.Fatalf("oidc.yaml client %q group_mappings references unknown OpenFGA relation %s#%s", clientCfg.GetClientId(), resType, rel)
+					}
+				}
+			}
 		}
 	})
 
@@ -262,4 +287,41 @@ func TestConfigScan(t *testing.T) {
 			t.Fatalf("expected empty store/model IDs with store_name=plateau, got %+v", openFGA)
 		}
 	})
+}
+
+func loadOpenFGARelations(t *testing.T, dir string) map[string]map[string]bool {
+	t.Helper()
+	files, err := filepath.Glob(filepath.Join(dir, "*.fga"))
+	if err != nil || len(files) == 0 {
+		t.Fatalf("glob OpenFGA .fga files in %q: err=%v count=%d", dir, err, len(files))
+	}
+	relations := make(map[string]map[string]bool)
+	for _, file := range files {
+		raw, err := os.ReadFile(file)
+		if err != nil {
+			t.Fatalf("read %s: %v", file, err)
+		}
+		var currentType string
+		for _, line := range strings.Split(string(raw), "\n") {
+			trimmed := strings.TrimSpace(line)
+			switch {
+			case strings.HasPrefix(trimmed, "extend type "):
+				currentType = strings.Fields(strings.TrimPrefix(trimmed, "extend type "))[0]
+				if relations[currentType] == nil {
+					relations[currentType] = make(map[string]bool)
+				}
+			case strings.HasPrefix(trimmed, "type "):
+				currentType = strings.Fields(strings.TrimPrefix(trimmed, "type "))[0]
+				if relations[currentType] == nil {
+					relations[currentType] = make(map[string]bool)
+				}
+			case currentType != "" && strings.HasPrefix(trimmed, "define "):
+				rest := strings.TrimPrefix(trimmed, "define ")
+				if rel, _, ok := strings.Cut(rest, ":"); ok {
+					relations[currentType][strings.TrimSpace(rel)] = true
+				}
+			}
+		}
+	}
+	return relations
 }

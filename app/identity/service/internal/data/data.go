@@ -28,7 +28,7 @@ import (
 )
 
 // ProviderSet provides the Identity database driver, generated client, and data layer.
-var ProviderSet = wire.NewSet(NewData, cap.New, NewCAPVerifier, NewUserRepository, NewCredentialRepository, NewAuthFlowRepository, NewSessionRepository, NewOAuthRepository, NewOAuthClientRepository, NewOAuthConsentRepository, NewIdentityProviderRepository, NewFederatedIdentityRepository, NewVerificationTokenRepo, NewPasswordResetTokenRepository, NewInitialUserCreator, NewSQLDB, NewEntDriver, NewDBClient, NewHTTPSessionManager, NewRedisClient, fgapkg.New, infranats.NewOptional)
+var ProviderSet = wire.NewSet(NewData, cap.New, NewCAPVerifier, NewGroupsResolver, NewUserRepository, NewCredentialRepository, NewAuthFlowRepository, NewSessionRepository, NewOAuthRepository, NewOAuthClientRepository, NewOAuthConsentRepository, NewIdentityProviderRepository, NewFederatedIdentityRepository, NewVerificationTokenRepo, NewPasswordResetTokenRepository, NewInitialUserCreator, NewSQLDB, NewEntDriver, NewDBClient, NewHTTPSessionManager, NewRedisClient, fgapkg.New, infranats.NewOptional)
 
 // Data owns the Identity Ent client and repository-scoped persistence resources.
 type Data struct {

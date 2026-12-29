@@ -47,7 +47,7 @@ type logsTestCluster struct {
 func newLogsTestFixture(t *testing.T, reader *logging.Reader) (*Data, v1.ServiceName, *logsTestCluster) {
 	t.Helper()
 	svcName := v1.NewServiceName("proj-logs", "local", "web")
-	ns, err := k8s.WorkloadNamespaceName(svcName.Project)
+	ns, err := k8s.WorkloadNSName(svcName.Project)
 	require.NoError(t, err)
 
 	state := &logsTestCluster{
@@ -206,7 +206,7 @@ func TestRevisionLogsLifecycle(t *testing.T) {
 	uc, err := biz.NewRevisionUsecase(services, &revisionRepo{data: d})
 	require.NoError(t, err)
 	name := v1.NewRevisionName(svcName.Project, svcName.Location, svcName.Service, "web-00001")
-	ns, err := k8s.WorkloadNamespaceName(svcName.Project)
+	ns, err := k8s.WorkloadNSName(svcName.Project)
 	require.NoError(t, err)
 
 	require.NoError(t, conn.Exec(ctx, `INSERT INTO otel_logs SELECT now64(9) - toIntervalSecond(10 - number), '',

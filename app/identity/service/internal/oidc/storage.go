@@ -12,6 +12,19 @@ import (
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
 )
 
+// GroupsResolver resolves OIDC "groups" claim values for a human user and target OAuth client.
+type GroupsResolver = biz.OIDCGroupsResolver
+
+// StorageOption configures optional dependencies on OIDCStorage.
+type StorageOption func(*OIDCStorage)
+
+// WithGroupsResolver attaches an optional OIDC "groups" claim resolver.
+func WithGroupsResolver(resolver GroupsResolver) StorageOption {
+	return func(storage *OIDCStorage) {
+		storage.groups = resolver
+	}
+}
+
 // OIDCStorage adapts Identity persistence to ZITADEL's OpenID Provider interfaces.
 type OIDCStorage struct {
 	tokens                biz.OAuthRepo
@@ -20,6 +33,7 @@ type OIDCStorage struct {
 	insecure              bool
 	allowedResources      []string
 	cimd                  *cimd.Resolver
+	groups                GroupsResolver
 	client                *entmodel.Client
 	now                   func() time.Time
 	signingPrivate        *signingKey
@@ -31,6 +45,7 @@ func NewOIDCStorage(
 	config *identityconf.OIDC,
 	tokens biz.OAuthRepo,
 	cimdResolver *cimd.Resolver,
+	opts ...StorageOption,
 ) (*OIDCStorage, error) {
 	if client == nil {
 		return nil, fmt.Errorf("OIDC Ent client is nil")
@@ -69,7 +84,7 @@ func NewOIDCStorage(
 	if authReqTTL <= 0 {
 		return nil, fmt.Errorf("OIDC authorization request TTL must be positive")
 	}
-	return &OIDCStorage{
+	storage := &OIDCStorage{
 		tokens:                tokens,
 		serviceAccessTokenTTL: ttl,
 		authRequestTTL:        authReqTTL,
@@ -80,7 +95,13 @@ func NewOIDCStorage(
 		now:                   time.Now,
 		signingPrivate:        &signingKey{id: keyID, key: privateKey},
 		signingPublicJWK:      publicJWK,
-	}, nil
+	}
+	for _, opt := range opts {
+		if opt != nil {
+			opt(storage)
+		}
+	}
+	return storage, nil
 }
 
 func (storage *OIDCStorage) Health(ctx context.Context) error {

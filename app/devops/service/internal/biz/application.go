@@ -12,9 +12,9 @@ import (
 	"google.golang.org/protobuf/proto"
 )
 
-// ApplicationRepo abstracts stateless Kubernetes storage of Application CRs and cluster discovery checks.
+// ApplicationRepo abstracts stateless Kubernetes storage of Application CRs and reference checks.
 type ApplicationRepo interface {
-	HasLocation(locationID string) bool
+	EnvExists(ctx context.Context, projectID, envID string) (bool, error)
 	RepoConnExists(ctx context.Context, projectID, connID string) (bool, error)
 	CreateApplication(ctx context.Context, name devopsv1.ApplicationName, app *devopsv1.Application) (*devopsv1.Application, error)
 	GetApplication(ctx context.Context, name devopsv1.ApplicationName) (*devopsv1.Application, error)
@@ -189,21 +189,21 @@ func (uc *ApplicationUsecase) normalizeAndValidate(
 		seenEnv := make(map[string]struct{}, len(del.GetTargets()))
 		targets := make([]*devopsv1.DeliveryTarget, 0, len(del.GetTargets()))
 		for _, t := range del.GetTargets() {
-			env := strings.TrimSpace(t.GetEnvironment())
-			if err := ValidateResourceID(env, "delivery.target.environment"); err != nil {
+			env := strings.TrimSpace(t.GetEnv())
+			if err := ValidateResourceID(env, "delivery.target.env"); err != nil {
 				return nil, err
 			}
 			if _, dup := seenEnv[env]; dup {
-				return nil, InvalidSpecf("duplicate delivery environment %q", env)
+				return nil, InvalidSpecf("duplicate delivery env %q", env)
 			}
 			seenEnv[env] = struct{}{}
 
-			loc := strings.TrimSpace(t.GetLocation())
-			if loc == "" {
-				loc = DefaultControlLocation
+			exists, existsErr := uc.repo.EnvExists(ctx, name.Project, env)
+			if existsErr != nil {
+				return nil, existsErr
 			}
-			if !uc.repo.HasLocation(loc) {
-				return nil, fmt.Errorf("%w: %q", ErrLocationNotFound, loc)
+			if !exists {
+				return nil, fmt.Errorf("%w: %q", ErrEnvNotFound, env)
 			}
 
 			connRef := strings.TrimSpace(t.GetConnRef())
@@ -230,8 +230,7 @@ func (uc *ApplicationUsecase) normalizeAndValidate(
 			}
 
 			targets = append(targets, &devopsv1.DeliveryTarget{
-				Environment:    proto.String(env),
-				Location:       proto.String(loc),
+				Env:            proto.String(env),
 				ConnRef:        proto.String(connRef),
 				TargetRevision: proto.String(revision),
 				Path:           proto.String(manifestPath),

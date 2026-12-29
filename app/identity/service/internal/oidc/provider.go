@@ -25,7 +25,7 @@ const maxTokenRequestBodyBytes = 64 << 10
 var supportedDiscoveryClaims = []string{
 	"sub", "aud", "exp", "iat", "iss", "auth_time", "nonce", "amr", "c_hash", "at_hash",
 	"name", "family_name", "given_name", "nickname", "preferred_username", "picture", "locale", "updated_at",
-	"email", "email_verified",
+	"email", "email_verified", ScopeGroups,
 }
 
 // Provider wraps ZITADEL's op.Provider to enforce OAuth 2.1 constraints,

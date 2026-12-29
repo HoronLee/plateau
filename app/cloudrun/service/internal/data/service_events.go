@@ -207,7 +207,7 @@ func (r *serviceRepo) ListServiceEvents(ctx context.Context, name cloudrunv1.Ser
 }
 
 func (r *serviceRepo) liveEvents(ctx context.Context, name cloudrunv1.ServiceName, uid string, filter eventFilter, byID map[string]*cloudrunv1.ServiceEvent) error {
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	if err != nil {
 		return biz.InvalidSpecf("%v", err)
 	}

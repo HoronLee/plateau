@@ -176,7 +176,7 @@ rules:
     resources: ["pods/log"]
     verbs: ["get"]
   - apiGroups: ["devops.plateau.dev"]
-    resources: ["repoconns", "applications"]
+    resources: ["repoconns", "applications", "envs"]
     verbs: ["get", "list", "create", "update", "patch", "delete"]
   - apiGroups: ["tekton.dev"]
     resources: ["pipelineruns", "taskruns"]

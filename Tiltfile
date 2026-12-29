@@ -145,6 +145,7 @@ local_resource(
     deps=[
         './controller',
         './api/gen/go',
+        './infra',
         './security',
         './transport',
     ],
@@ -423,6 +424,7 @@ k8s_resource(
     'plateau-controller-manager',
     objects=[
         'applications.devops.plateau.dev:customresourcedefinition',
+        'envs.devops.plateau.dev:customresourcedefinition',
         'repoconns.devops.plateau.dev:customresourcedefinition',
         'plateau-controller-manager:serviceaccount',
         'plateau-controller-manager:clusterrole',
@@ -463,7 +465,6 @@ k8s_resource(
     new_name='argocd',
     objects=[
         'argocd:argocd',
-        'demo:appproject',
         'allow-plateau-gateway-to-argocd:referencegrant',
     ] + (['argocd-oidc-secret:secret', 'argocd-local-gitconfig:configmap'] if overlay == 'local' else []),
     resource_deps=['identity-service', 'envoy-gateway-routes'],

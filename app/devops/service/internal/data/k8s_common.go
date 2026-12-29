@@ -24,7 +24,7 @@ const (
 )
 
 func (d *Data) ensureProjectNamespace(ctx context.Context, projectID string) (string, error) {
-	ns, err := d.pool.EnsureWorkloadNamespace(ctx, biz.DefaultControlLocation, biz.ProductDevOps, projectID)
+	ns, err := d.pool.EnsureWorkloadNS(ctx, biz.DefaultControlLocation, biz.ProductDevOps, projectID)
 	if err != nil {
 		if errors.Is(err, k8s.ErrNamespaceConflict) {
 			return "", errors.Join(biz.ErrConflict, err)
@@ -35,7 +35,7 @@ func (d *Data) ensureProjectNamespace(ctx context.Context, projectID string) (st
 }
 
 func resolveProjectNamespace(projectID string) (string, error) {
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	if err != nil {
 		return "", biz.InvalidSpecf("invalid project id %q", projectID)
 	}

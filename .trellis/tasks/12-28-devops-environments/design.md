@@ -252,10 +252,10 @@ stateDiagram-v2
   - **`sourceRepos`**：汇总同命名空间所有未删除 `Application.spec.delivery.targets[]` 引用的 `RepoConn.spec.repoURL`（含 `.git` 变体）；
   - **`destinations`**：汇总同命名空间所有未删除且 `TargetNamespace != ""` 的 `Env`，结合 `pool` 实时解析 `(server, targetNamespace)` 排序去重写入；
   - **`roles`（「顶层受管只读、子资源排障放行」策略，基于 Argo CD v3.3.10 细粒度子资源规则：允许编辑者热修子资源与删异常 Pod，禁止修改或删除顶层受管 `Application`）**：当 `projectID != ""` 时声明固定双角色：
-    - `name: "viewer"`，`groups: ["project:" + projectID + ":devops:viewer"]`，`policies`：
+    - `name: "viewer"`，`groups: [openfga.RelationGroup("project", projectID, "can_view_devops")]`（即 `"project:<projectID>:can_view_devops"`），`policies`：
       - `p, proj:<projectNS>:viewer, applications, get, <projectNS>/*, allow`
       - `p, proj:<projectNS>:viewer, logs, get, <projectNS>/*, allow`
-    - `name: "editor"`，`groups: ["project:" + projectID + ":devops:editor"]`，`policies`：
+    - `name: "editor"`，`groups: [openfga.RelationGroup("project", projectID, "can_manage_devops")]`（即 `"project:<projectID>:can_manage_devops"`），`policies`：
       - `p, proj:<projectNS>:editor, applications, get, <projectNS>/*, allow`
       - `p, proj:<projectNS>:editor, logs, get, <projectNS>/*, allow`
       - `p, proj:<projectNS>:editor, applications, sync, <projectNS>/*, allow`
@@ -292,12 +292,10 @@ stateDiagram-v2
      - 外部免注册客户端（`internal/oidc/op_client.go` 中 `newCIMDClient`）默认回退 scope 列表保持 `openid, profile, email, offline_access`（**不含** `groups`）；
      - `internal/biz/oauth_client.go` 校验 `allowed_scopes` 时，仅允许 `trusted == true` 的客户端声明 `groups` scope；
      - `configs/oidc.yaml` **仅在 `client_id: argocd`** 的 `allowed_scopes` 下增加 `- groups`（`OIDCInitializer` 启动时自动对账更新 PostgreSQL `oauth_clients` 表，同步更新 `cmd/server/config_test.go` 断言）；`console`、`admin`、`forgejo`、`zot` 与 `api.plateau.*` 均不请求也不携带 `groups`。
-2. **直连 OpenFGA 构造 `groups` Claim**：
-   - 在 `internal/oidc/` 定义接口 `ProjectGroupsResolver`（`ResolveDevOpsGroups(ctx context.Context, userID string) ([]string, error)`），由 `OIDCStorage` 注入基于已装配 `*openfga.Authorizer` 的实现：
-     - 调用 `authorizer.ListAllowed(ctx, humanActor, "can_manage_devops", "project")` 获取可编辑项目集 `editSet`；
-     - 调用 `authorizer.ListAllowed(ctx, humanActor, "can_view_devops", "project")` 获取可查看项目集 `viewList`；
-     - 对每个 `pid`：若在 `editSet` 中则生成 `"project:" + pid + ":devops:editor"`，否则若在 `viewList` 中则生成 `"project:" + pid + ":devops:viewer"`（排序去重；同一项目只签发最高角色组，令牌更精简）；
-   - 在 `internal/oidc/claims.go` 的 `populateUserinfo(ctx, userinfo, userID, clientID, scopes)` 中：仅当 `slices.Contains(scopes, ScopeGroups)` 时调用 `ResolveDevOpsGroups` 并 `userinfo.AppendClaims("groups", groups)`（因 `argocd` 客户端 `trusted: true`，`zitadel/oidc` 自动同步写入 ID Token 与 `/userinfo`）。
+2. **配置驱动 OpenFGA 关系映射构造 `groups` Claim（零业务硬编码）**：
+   - 在私有配置 `internal/conf/identity_oidc.proto` 为静态 `OAuthClient` 新增 `repeated GroupMapping group_mappings`（`resource_type`、`relations`、`first_match`），并在 `configs/oidc.yaml` 的 `client_id: argocd` 下声明 `resource_type: project`、`relations: [can_manage_devops, can_view_devops]`、`first_match: true`（同步在 `cmd/server/config_test.go` 校验引用关系全部存在于 `manifests/openfga/*.fga`）。
+   - 在 `security/authz/openfga/authz.go` 提供共享纯函数 `RelationGroup(resourceType, resourceID, relation)` 统一输出 `<resource_type>:<resource_id>:<relation>`；在 `internal/biz/oauth.go` 定义领域中立端口 `OIDCGroupsResolver`；`internal/oidc` 通过可选 `WithGroupsResolver` 注入（保持零 OpenFGA 与零下游业务依赖，不改动既有单测签名），`internal/data/oidc_groups.go` 实现 `NewGroupsResolver` 按目标 `client_id` 调 `authorizer.ListAllowed`（开启 `first_match: true` 时同一资源按顺序命中首条关系即止，避免重复膨胀令牌）；
+   - 在 `internal/oidc/claims.go` 的 `populateUserinfo(ctx, userinfo, userID, clientID, scopes)` 中：仅当 `slices.Contains(scopes, ScopeGroups)` 时调用 `storage.groups(ctx, entity.ID, clientID)` 并 `userinfo.AppendClaims("groups", groups)`（因 `argocd` 客户端 `trusted: true`，`zitadel/oidc` 自动同步写入 ID Token 与 `/userinfo`）。
 
 ### 6.2 Argo CD 部署清单清理（`deploy/k8s/`）
 

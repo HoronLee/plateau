@@ -30,7 +30,7 @@ import (
 
 func TestWatchPipelineRunLogsLiveStreamingAndTruncation(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	require.NoError(t, err)
 
 	podObj := &corev1.Pod{
@@ -278,7 +278,7 @@ func TestWatchPipelineRunLogsLiveStreamingAndTruncation(t *testing.T) {
 
 func TestWatchPipelineRunLogsArchivedDemuxSkippedAndRecordLogLookup(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	require.NoError(t, err)
 
 	archivedPR := map[string]any{

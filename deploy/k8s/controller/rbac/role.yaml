@@ -8,13 +8,6 @@ rules:
   - ""
   resources:
   - namespaces
-  verbs:
-  - get
-  - list
-  - watch
-- apiGroups:
-  - ""
-  resources:
   - secrets
   verbs:
   - create
@@ -41,6 +34,7 @@ rules:
   - devops.plateau.dev
   resources:
   - applications
+  - envs
   - repoconns
   verbs:
   - create
@@ -54,6 +48,7 @@ rules:
   - devops.plateau.dev
   resources:
   - applications/finalizers
+  - envs/finalizers
   - repoconns/finalizers
   verbs:
   - update
@@ -61,6 +56,7 @@ rules:
   - devops.plateau.dev
   resources:
   - applications/status
+  - envs/status
   - repoconns/status
   verbs:
   - get

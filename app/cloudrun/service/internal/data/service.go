@@ -153,7 +153,7 @@ func (r *serviceRepo) ListServices(
 		return corecrud.ListResult[*cloudrunv1.Service]{}, err
 	}
 
-	ns, err := k8s.WorkloadNamespaceName(locName.Project)
+	ns, err := k8s.WorkloadNSName(locName.Project)
 	if err != nil {
 		return corecrud.ListResult[*cloudrunv1.Service]{}, biz.InvalidSpecf("%v", err)
 	}
@@ -249,7 +249,7 @@ func (r *serviceRepo) DeployRuntime(
 	name cloudrunv1.ServiceName,
 	catalog, spec *cloudrunv1.Service,
 ) (*cloudrunv1.Service, error) {
-	ns, err := r.data.pool.EnsureWorkloadNamespace(ctx, name.Location, biz.ProductCloudRun, name.Project)
+	ns, err := r.data.pool.EnsureWorkloadNS(ctx, name.Location, biz.ProductCloudRun, name.Project)
 	if err != nil {
 		return nil, translateK8sError(err)
 	}
@@ -287,7 +287,7 @@ func (r *serviceRepo) GetRuntime(
 	name cloudrunv1.ServiceName,
 	catalog *cloudrunv1.Service,
 ) (*cloudrunv1.Service, error) {
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	if err != nil {
 		return nil, biz.InvalidSpecf("%v", err)
 	}
@@ -315,7 +315,7 @@ func (r *serviceRepo) UpdateRuntime(
 	current *cloudrunv1.Service,
 	plan biz.ServiceUpdatePlan,
 ) (*cloudrunv1.Service, error) {
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	if err != nil {
 		return nil, biz.InvalidSpecf("%v", err)
 	}
@@ -387,7 +387,7 @@ func (r *serviceRepo) UpdateRuntime(
 }
 
 func (r *serviceRepo) DeleteRuntime(ctx context.Context, name cloudrunv1.ServiceName, uid string) error {
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	if err != nil {
 		return biz.InvalidSpecf("%v", err)
 	}

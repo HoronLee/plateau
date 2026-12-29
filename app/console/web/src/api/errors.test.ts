@@ -2,6 +2,8 @@ import assert from "node:assert/strict"
 import test from "node:test"
 
 import { ServiceErrorReason } from "@plateau/api/plateau/cloudrun/v1/service.errors"
+import { ApplicationErrorReason } from "@plateau/api/plateau/devops/v1/application.errors"
+import { EnvErrorReason } from "@plateau/api/plateau/devops/v1/env.errors"
 import { MembershipErrorReason } from "@plateau/api/plateau/resourcemanager/v1/membership.errors"
 import { OrganizationErrorReason } from "@plateau/api/plateau/resourcemanager/v1/organization.errors"
 import { ServiceAccountErrorReason } from "@plateau/api/plateau/resourcemanager/v1/service_account.errors"
@@ -175,6 +177,32 @@ test("Git 托管平台返回的原因附在提示后，缺失时只显示通用�
   assert.equal(
     resolveConsoleError(withoutDetail).message,
     "读取代码仓库失败，访问令牌无效或权限不足。"
+  )
+})
+
+test("resolveConsoleError maps DevOps Env and Application domain error reasons", () => {
+  const envInUse = makeKratosError(
+    EnvErrorReason.ENV_ERROR_REASON_IN_USE,
+    409,
+    "env is still referenced",
+    "EnvService",
+    "DeleteEnv"
+  )
+  assert.equal(
+    resolveConsoleError(envInUse).message,
+    "该环境仍被应用引用，请先在应用设置中解除关联后再删除。"
+  )
+
+  const appEnvNotFound = makeKratosError(
+    ApplicationErrorReason.APPLICATION_ERROR_REASON_ENV_NOT_FOUND,
+    404,
+    "env not found",
+    "ApplicationService",
+    "CreateApplication"
+  )
+  assert.equal(
+    resolveConsoleError(appEnvNotFound).message,
+    "所引用的部署环境不存在，请刷新后重新选择。"
   )
 })
 

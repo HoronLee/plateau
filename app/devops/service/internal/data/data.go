@@ -32,6 +32,7 @@ var ProviderSet = wire.NewSet(
 	NewGitProvider,
 	NewTektonResultsClient,
 	NewRepoConnRepo,
+	NewEnvRepo,
 	NewApplicationRepo,
 	NewPipelineRepo,
 	NewPipelineRunRepo,

@@ -64,7 +64,7 @@ func (storage *OIDCStorage) activeAccessToken(
 func (storage *OIDCStorage) populateUserinfo(
 	ctx context.Context,
 	userinfo *oidc.UserInfo,
-	userID, _ string,
+	userID, clientID string,
 	scopes []string,
 ) error {
 	entity, err := storage.client.User.Query().
@@ -124,6 +124,19 @@ func (storage *OIDCStorage) populateUserinfo(
 	if slices.Contains(scopes, oidc.ScopeEmail) {
 		userinfo.Email = email.DisplayValue
 		userinfo.EmailVerified = true
+	}
+	if slices.Contains(scopes, ScopeGroups) {
+		groups := []string{}
+		if storage.groups != nil {
+			resolved, resolveErr := storage.groups(ctx, entity.ID, clientID)
+			if resolveErr != nil {
+				return fmt.Errorf("resolve OIDC groups claim: %w", resolveErr)
+			}
+			if resolved != nil {
+				groups = resolved
+			}
+		}
+		userinfo.AppendClaims(ScopeGroups, groups)
 	}
 	return nil
 }

@@ -119,7 +119,7 @@ enum ApplicationErrorReason {
 
   APPLICATION_ERROR_REASON_UNSPECIFIED = 0;
   APPLICATION_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
-  APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
+  APPLICATION_ERROR_REASON_ENV_NOT_FOUND = 2 [(servora.errors.v1.code) = 404];
   APPLICATION_ERROR_REASON_CONN_NOT_FOUND = 3 [(servora.errors.v1.code) = 404];
   APPLICATION_ERROR_REASON_ALREADY_EXISTS = 4 [(servora.errors.v1.code) = 409];
   APPLICATION_ERROR_REASON_ETAG_MISMATCH = 5 [(servora.errors.v1.code) = 409];
@@ -154,38 +154,34 @@ message ArtifactConfig {
   ];
 }
 
-// DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
+// DeliveryTarget declares one GitOps deployment target referencing a project Env.
 message DeliveryTarget {
-  optional string environment = 1 [
+  optional string env = 1 [
     (google.api.field_behavior) = REQUIRED,
     (buf.validate.field).string = {
       min_len: 1
-      max_len: 32
+      max_len: 40
     }
   ];
-  optional string location = 2 [
-    (google.api.field_behavior) = OPTIONAL,
-    (buf.validate.field).string.max_len = 63
-  ];
-  optional string conn_ref = 3 [
+  optional string conn_ref = 2 [
     (google.api.field_behavior) = REQUIRED,
     (buf.validate.field).string = {
       min_len: 1
       max_len: 63
     }
   ];
-  optional string target_revision = 4 [
+  optional string target_revision = 3 [
     (google.api.field_behavior) = OPTIONAL,
     (buf.validate.field).string.max_len = 256
   ];
-  optional string path = 5 [
+  optional string path = 4 [
     (google.api.field_behavior) = REQUIRED,
     (buf.validate.field).string = {
       min_len: 1
       max_len: 512
     }
   ];
-  optional bool auto_sync = 6 [(google.api.field_behavior) = OPTIONAL];
+  optional bool auto_sync = 5 [(google.api.field_behavior) = OPTIONAL];
 }
 
 // DeliveryConfig groups GitOps deployment targets for an application.
@@ -193,11 +189,14 @@ message DeliveryConfig {
   repeated DeliveryTarget targets = 1 [(google.api.field_behavior) = OPTIONAL];
 }
 
-// DeliveryTargetStatus exposes controller-derived Argo CD association identifiers for one environment.
+// DeliveryTargetStatus exposes controller-derived Argo CD and target environment metadata for one target.
 message DeliveryTargetStatus {
-  string environment = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string argo_application = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
-  string argo_url = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string env = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string env_display_name = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string location = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string target_namespace = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string argo_application = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string argo_url = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
 }
 
 // Application represents a project-scoped DevOps application spanning source, artifact, and delivery associations.

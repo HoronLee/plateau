@@ -9,6 +9,7 @@ import (
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
+	"github.com/HoronLee/plateau/infra/k8s"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
 	slicecrud "github.com/Servora-Kit/servora/crud/slice"
@@ -17,10 +18,12 @@ import (
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
+	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 type applicationRepo struct {
 	data       *Data
+	argoBase   string
 	specMapper *crudmapper.SpecMapper[*devopsv1.Application, devopsv1alpha1.ApplicationSpec]
 	readMapper *crudmapper.ResourceMapper[*devopsv1.Application, devopsv1alpha1.Application]
 	listFields *slicecrud.ListFields[devopsv1alpha1.Application]
@@ -126,15 +129,26 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 
 	return &applicationRepo{
 		data:       d,
+		argoBase:   argoBase,
 		specMapper: specMapper,
 		readMapper: readMapper,
 		listFields: listFields,
 	}, nil
 }
 
-func (r *applicationRepo) HasLocation(locationID string) bool {
-	_, ok := r.data.pool.GetLocation(locationID, biz.ProductDevOps)
-	return ok
+func (r *applicationRepo) EnvExists(ctx context.Context, projectID, envID string) (bool, error) {
+	ns, err := resolveProjectNamespace(projectID)
+	if err != nil {
+		return false, err
+	}
+	var env devopsv1alpha1.Env
+	if err := r.data.client.Get(ctx, types.NamespacedName{Namespace: ns, Name: envID}, &env); err != nil {
+		if apierrors.IsNotFound(err) {
+			return false, nil
+		}
+		return false, translateK8sError(err)
+	}
+	return env.DeletionTimestamp.IsZero(), nil
 }
 
 func (r *applicationRepo) RepoConnExists(ctx context.Context, projectID, connID string) (bool, error) {
@@ -176,7 +190,11 @@ func (r *applicationRepo) CreateApplication(
 	if err := k8scrud.Create(ctx, r.data.client, cr); err != nil {
 		return nil, translateK8sError(err)
 	}
-	return r.projectApplication(name.Project, cr)
+	envsByName, err := r.loadEnvsForApp(ctx, ns, cr)
+	if err != nil {
+		return nil, err
+	}
+	return r.projectApplication(name.Project, cr, envsByName)
 }
 
 func (r *applicationRepo) GetApplication(
@@ -192,7 +210,11 @@ func (r *applicationRepo) GetApplication(
 	if err := k8scrud.Get(ctx, r.data.client, types.NamespacedName{Namespace: ns, Name: name.Application}, &cr); err != nil {
 		return nil, translateK8sError(err)
 	}
-	return r.projectApplication(name.Project, &cr)
+	envsByName, err := r.loadEnvsForApp(ctx, ns, &cr)
+	if err != nil {
+		return nil, err
+	}
+	return r.projectApplication(name.Project, &cr, envsByName)
 }
 
 func (r *applicationRepo) ListApplications(
@@ -221,9 +243,20 @@ func (r *applicationRepo) ListApplications(
 	}
 
 	rawItems := result.Items()
+	var envsByName map[string]*devopsv1alpha1.Env
+	for i := range rawItems {
+		if rawItems[i].Spec.Delivery != nil && len(rawItems[i].Spec.Delivery.Targets) > 0 {
+			envsByName, err = r.listNamespaceEnvs(ctx, ns)
+			if err != nil {
+				return corecrud.ListResult[*devopsv1.Application]{}, err
+			}
+			break
+		}
+	}
+
 	dtos := make([]*devopsv1.Application, 0, len(rawItems))
 	for i := range rawItems {
-		dto, projErr := r.projectApplication(projectID, &rawItems[i])
+		dto, projErr := r.projectApplication(projectID, &rawItems[i], envsByName)
 		if projErr != nil {
 			return corecrud.ListResult[*devopsv1.Application]{}, projErr
 		}
@@ -262,7 +295,11 @@ func (r *applicationRepo) UpdateApplication(
 	if err != nil {
 		return nil, translateK8sError(err)
 	}
-	return r.projectApplication(name.Project, &cr)
+	envsByName, err := r.loadEnvsForApp(ctx, ns, &cr)
+	if err != nil {
+		return nil, err
+	}
+	return r.projectApplication(name.Project, &cr, envsByName)
 }
 
 func (r *applicationRepo) DeleteApplication(
@@ -299,11 +336,70 @@ func (r *applicationRepo) DeleteApplication(
 	return translateK8sError(err)
 }
 
-func (r *applicationRepo) projectApplication(projectID string, cr *devopsv1alpha1.Application) (*devopsv1.Application, error) {
+func (r *applicationRepo) loadEnvsForApp(ctx context.Context, ns string, cr *devopsv1alpha1.Application) (map[string]*devopsv1alpha1.Env, error) {
+	if cr.Spec.Delivery == nil || len(cr.Spec.Delivery.Targets) == 0 {
+		return nil, nil
+	}
+	return r.listNamespaceEnvs(ctx, ns)
+}
+
+func (r *applicationRepo) listNamespaceEnvs(ctx context.Context, ns string) (map[string]*devopsv1alpha1.Env, error) {
+	var list devopsv1alpha1.EnvList
+	if err := r.data.client.List(ctx, &list, ctrlclient.InNamespace(ns)); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, translateK8sError(err)
+	}
+	out := make(map[string]*devopsv1alpha1.Env, len(list.Items))
+	for i := range list.Items {
+		out[list.Items[i].Name] = &list.Items[i]
+	}
+	return out, nil
+}
+
+func (r *applicationRepo) projectApplication(
+	projectID string,
+	cr *devopsv1alpha1.Application,
+	envsByName map[string]*devopsv1alpha1.Env,
+) (*devopsv1.Application, error) {
 	dto, err := r.readMapper.TryToDTO(cr)
 	if err != nil {
 		return nil, err
 	}
 	dto.Name = devopsv1.NewApplicationName(projectID, cr.Name).MustFormat()
+
+	if cr.Spec.Delivery != nil && len(cr.Spec.Delivery.Targets) > 0 {
+		statusByEnv := make(map[string]*devopsv1.DeliveryTargetStatus, len(dto.TargetStatuses))
+		for _, ts := range dto.TargetStatuses {
+			statusByEnv[ts.GetEnv()] = ts
+		}
+		enriched := make([]*devopsv1.DeliveryTargetStatus, 0, len(cr.Spec.Delivery.Targets))
+		for _, target := range cr.Spec.Delivery.Targets {
+			ts := statusByEnv[target.Env]
+			if ts == nil {
+				ts = &devopsv1.DeliveryTargetStatus{Env: target.Env}
+			}
+			if envCR := envsByName[target.Env]; envCR != nil {
+				ts.EnvDisplayName = envCR.Spec.DisplayName
+				if ts.Location == "" {
+					ts.Location = envCR.Spec.Location
+				}
+				if ts.TargetNamespace == "" {
+					ts.TargetNamespace = envCR.Status.TargetNamespace
+				}
+			}
+			if ts.TargetNamespace == "" {
+				if derived, nsErr := k8s.ScopedWorkloadNSName(projectID, biz.ProductDevOps, target.Env); nsErr == nil {
+					ts.TargetNamespace = derived
+				}
+			}
+			if ts.ArgoUrl == "" && r.argoBase != "" && ts.ArgoApplication != "" {
+				ts.ArgoUrl = r.argoBase + "/applications/" + ts.ArgoApplication
+			}
+			enriched = append(enriched, ts)
+		}
+		dto.TargetStatuses = enriched
+	}
 	return dto, nil
 }

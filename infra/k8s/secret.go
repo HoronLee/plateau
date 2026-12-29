@@ -36,6 +36,10 @@ const (
 
 	// MetadataKeyProjectID records the owning tenant project_id on workload Namespace annotations (and labels when valid).
 	MetadataKeyProjectID = MetadataDomain + "/project-id"
+	// MetadataKeyProduct records the owning platform product (e.g. "devops") on scoped workload Namespaces.
+	MetadataKeyProduct = MetadataDomain + "/product"
+	// MetadataKeyScope records the product-defined sub-scope ID (e.g. "prod") on scoped workload Namespaces.
+	MetadataKeyScope = MetadataDomain + "/scope"
 
 	// AnnotationDisplayName sets a human-readable location display name on a Cluster Secret.
 	AnnotationDisplayName = MetadataDomain + "/display-name"

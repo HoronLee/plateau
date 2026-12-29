@@ -43,15 +43,12 @@ type ArtifactSpec struct {
 	Repo string `json:"repo"`
 }
 
-// DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
+// DeliveryTarget declares one GitOps deployment target referencing a same-namespace Env.
 type DeliveryTarget struct {
-	// environment is the unique environment identifier within this Application (for example, dev, staging, prod).
+	// env references a same-namespace Env resource by metadata.name.
 	// +kubebuilder:validation:MinLength=1
-	Environment string `json:"environment"`
-
-	// location identifies the target cluster location registered in Plateau (defaults to local).
-	// +optional
-	Location string `json:"location,omitempty"`
+	// +kubebuilder:validation:MaxLength=40
+	Env string `json:"env"`
 
 	// connRef names the same-namespace RepoConn holding deployment manifests.
 	// +kubebuilder:validation:MinLength=1
@@ -75,7 +72,7 @@ type DeliveryTarget struct {
 type DeliverySpec struct {
 	// targets lists the deployment environments associated with this Application.
 	// +listType=map
-	// +listMapKey=environment
+	// +listMapKey=env
 	// +optional
 	Targets []DeliveryTarget `json:"targets,omitempty"`
 }
@@ -100,11 +97,19 @@ type ApplicationSpec struct {
 	Delivery *DeliverySpec `json:"delivery,omitempty"`
 }
 
-// DeliveryTargetStatus records the controller-derived Argo CD Application association for one environment.
+// DeliveryTargetStatus records the controller-derived Argo CD Application association for one Env.
 type DeliveryTargetStatus struct {
-	// environment matches DeliveryTarget.environment.
+	// env matches DeliveryTarget.env.
 	// +kubebuilder:validation:MinLength=1
-	Environment string `json:"environment"`
+	Env string `json:"env"`
+
+	// location is the target cluster location resolved from the referenced Env.
+	// +optional
+	Location string `json:"location,omitempty"`
+
+	// targetNamespace is the workload Namespace resolved from the referenced Env.
+	// +optional
+	TargetNamespace string `json:"targetNamespace,omitempty"`
 
 	// argoApplication is the derived Argo CD Application name in the argocd namespace.
 	// +optional
@@ -125,7 +130,7 @@ type ApplicationStatus struct {
 
 	// targets summarizes derived Argo CD Application bindings per environment.
 	// +listType=map
-	// +listMapKey=environment
+	// +listMapKey=env
 	// +optional
 	Targets []DeliveryTargetStatus `json:"targets,omitempty"`
 }

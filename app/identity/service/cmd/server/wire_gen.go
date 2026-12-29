@@ -93,7 +93,21 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	oidcStorage, err := oidc.NewOIDCStorage(client, confOIDC, oAuthRepo, resolver)
+	authorizer, err := openfga2.NewDefault(openFgaClient)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	v, err := data.NewGroupsResolver(confOIDC, authorizer)
+	if err != nil {
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	oidcStorage, err := oidc.NewDefaultOIDCStorage(client, confOIDC, oAuthRepo, resolver, v)
 	if err != nil {
 		cleanup3()
 		cleanup2()
@@ -123,15 +137,6 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		return nil, nil, err
 	}
 	auditor, err := nats2.NewDefault(auditEmitter, jetStream, logger)
-	if err != nil {
-		cleanup5()
-		cleanup4()
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
-	authorizer, err := openfga2.NewDefault(openFgaClient)
 	if err != nil {
 		cleanup5()
 		cleanup4()
@@ -428,7 +433,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	v, err := authn.NewSessionAuthenticator(sessionUsecase, sessionManager)
+	v2, err := authn.NewSessionAuthenticator(sessionUsecase, sessionManager)
 	if err != nil {
 		cleanup6()
 		cleanup5()
@@ -468,7 +473,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, databa
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(serverv1Server, observability, app, metrics, capCap, provider, handler, sessionManager, v, auditor, authorizer, authnService, sessionService, accountService, logger)
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, app, metrics, capCap, provider, handler, sessionManager, v2, auditor, authorizer, authnService, sessionService, accountService, logger)
 	if err != nil {
 		cleanup6()
 		cleanup5()

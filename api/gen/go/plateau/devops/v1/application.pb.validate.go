@@ -268,12 +268,8 @@ func (m *DeliveryTarget) validate(all bool) error {
 
 	var errors []error
 
-	if m.Environment != nil {
-		// no validation rules for Environment
-	}
-
-	if m.Location != nil {
-		// no validation rules for Location
+	if m.Env != nil {
+		// no validation rules for Env
 	}
 
 	if m.ConnRef != nil {
@@ -526,7 +522,13 @@ func (m *DeliveryTargetStatus) validate(all bool) error {
 
 	var errors []error
 
-	// no validation rules for Environment
+	// no validation rules for Env
+
+	// no validation rules for EnvDisplayName
+
+	// no validation rules for Location
+
+	// no validation rules for TargetNamespace
 
 	// no validation rules for ArgoApplication
 

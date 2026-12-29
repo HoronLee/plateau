@@ -11,6 +11,10 @@ import {
   type ArtifactErrorReason,
 } from "@plateau/api/plateau/devops/v1/artifact.errors"
 import {
+  isEnvErrorReason,
+  type EnvErrorReason,
+} from "@plateau/api/plateau/devops/v1/env.errors"
+import {
   isPipelineErrorReason,
   type PipelineErrorReason,
 } from "@plateau/api/plateau/devops/v1/pipeline.errors"
@@ -187,15 +191,27 @@ const pipelineRunMessages: Record<PipelineRunErrorReason, string | undefined> = 
   PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE: "历史执行归档服务暂时不可用，请稍后重试。",
 }
 
+const envMessages: Record<EnvErrorReason, string | undefined> = {
+  ENV_ERROR_REASON_UNSPECIFIED: undefined,
+  ENV_ERROR_REASON_NOT_FOUND: "未找到该环境。",
+  ENV_ERROR_REASON_LOCATION_NOT_FOUND: "所选地域不存在或未启用 DevOps。",
+  ENV_ERROR_REASON_ALREADY_EXISTS: "当前项目已存在同名环境 ID，请更换后重试。",
+  ENV_ERROR_REASON_ETAG_MISMATCH: "环境配置已被更新，请刷新后重试。",
+  ENV_ERROR_REASON_CONFLICT: "环境状态发生冲突，请刷新后重试。",
+  ENV_ERROR_REASON_IN_USE: "该环境仍被应用引用，请先在应用设置中解除关联后再删除。",
+  ENV_ERROR_REASON_INVALID_SPEC: "环境配置无效，请检查输入。",
+  ENV_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+}
+
 const applicationMessages: Record<ApplicationErrorReason, string | undefined> = {
   APPLICATION_ERROR_REASON_UNSPECIFIED: undefined,
   APPLICATION_ERROR_REASON_NOT_FOUND: "未找到该应用。",
-  APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND: "所选目标集群不存在或未启用 DevOps。",
+  APPLICATION_ERROR_REASON_ENV_NOT_FOUND: "所引用的部署环境不存在，请刷新后重新选择。",
   APPLICATION_ERROR_REASON_CONN_NOT_FOUND: "所引用的仓库连接不存在，请刷新后重新选择。",
   APPLICATION_ERROR_REASON_ALREADY_EXISTS: "当前项目已存在同名应用 ID，请更换后重试。",
   APPLICATION_ERROR_REASON_ETAG_MISMATCH: "应用配置已被更新，请刷新后重试。",
   APPLICATION_ERROR_REASON_CONFLICT: "应用状态发生冲突，请刷新后重试。",
-  APPLICATION_ERROR_REASON_INVALID_SPEC: "应用配置无效，请检查源码、制品与部署目标设置。",
+  APPLICATION_ERROR_REASON_INVALID_SPEC: "应用配置无效，请检查源码、制品或部署目标设置。",
   APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
 }
 
@@ -331,6 +347,14 @@ export function resolveConsoleError(
   if (isPipelineRunErrorReason(reason) && pipelineRunMessages[reason]) {
     return {
       message: pipelineRunMessages[reason],
+      isUnauthenticated: false,
+      isForbidden: classified.isForbidden,
+      reason,
+    }
+  }
+  if (isEnvErrorReason(reason) && envMessages[reason]) {
+    return {
+      message: envMessages[reason],
       isUnauthenticated: false,
       isForbidden: classified.isForbidden,
       reason,

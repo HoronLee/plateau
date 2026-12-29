@@ -140,11 +140,6 @@ patches:
       spec:
         rbac:
           policy: |
-            p, role:demo-viewer, applications, get, demo/*, allow
-            p, role:demo-viewer, logs, get, demo/*, allow
-            p, role:demo-admin, applications, *, demo/*, allow
-            p, role:demo-admin, logs, get, demo/*, allow
-            p, role:demo-admin, repositories, get, *, allow
             g, admin@plateau.local, role:admin
         server:
           env:

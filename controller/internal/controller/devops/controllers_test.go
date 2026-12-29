@@ -3,11 +3,14 @@ package devops_test
 import (
 	"context"
 	"encoding/json"
+	"io"
+	"log/slog"
 	"slices"
 	"sync/atomic"
 	"testing"
 
 	"github.com/stretchr/testify/require"
+	"google.golang.org/protobuf/proto"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -16,12 +19,16 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/types"
+	k8sfake "k8s.io/client-go/kubernetes/fake"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
+	"k8s.io/client-go/rest"
 	ctrl "sigs.k8s.io/controller-runtime"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 
+	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
 	devopscontroller "github.com/HoronLee/plateau/controller/internal/controller/devops"
+	"github.com/HoronLee/plateau/infra/k8s"
 )
 
 type fakeRegistryProvisioner struct {
@@ -31,6 +38,72 @@ type fakeRegistryProvisioner struct {
 func (f *fakeRegistryProvisioner) EnsureRegistryDockerConfig(_ context.Context, projectID, registryHost string) ([]byte, error) {
 	n := f.calls.Add(1)
 	return devopscontroller.BuildDockerConfigJSON(registryHost, "sa_"+projectID, "secret-"+string(rune('0'+n)))
+}
+
+func quietLogger() *slog.Logger {
+	return slog.New(slog.NewTextHandler(io.Discard, nil))
+}
+
+func testRemoteKubeconfigYAML(serverURL, token string) []byte {
+	return []byte(`apiVersion: v1
+kind: Config
+clusters:
+- name: remote
+  cluster:
+    server: ` + serverURL + `
+    insecure-skip-tls-verify: true
+contexts:
+- name: remote
+  context:
+    cluster: remote
+    user: admin
+current-context: remote
+users:
+- name: admin
+  user:
+    token: ` + token + `
+`)
+}
+
+func testExecKubeconfigYAML(serverURL string) []byte {
+	return []byte(`apiVersion: v1
+kind: Config
+clusters:
+- name: remote
+  cluster:
+    server: ` + serverURL + `
+    insecure-skip-tls-verify: true
+contexts:
+- name: remote
+  context:
+    cluster: remote
+    user: admin
+current-context: remote
+users:
+- name: admin
+  user:
+    exec:
+      apiVersion: client.authentication.k8s.io/v1beta1
+      command: gke-gcloud-auth-plugin
+`)
+}
+
+func newTestPool(t *testing.T, objects ...runtime.Object) (*k8s.Pool, *k8sfake.Clientset) {
+	t.Helper()
+	mgmt := k8sfake.NewClientset(objects...)
+	pool, cleanup, err := k8s.NewPool(
+		t.Context(),
+		&k8spb.Cluster{
+			Namespace:     proto.String("plateau"),
+			LocalFallback: proto.Bool(true),
+		},
+		quietLogger(),
+		k8s.WithManagementClient(mgmt),
+		k8s.WithClientOptions(k8s.WithRESTConfig(&rest.Config{Host: "https://in-cluster.local:6443"})),
+	)
+	require.NoError(t, err)
+	t.Cleanup(cleanup)
+	return pool, mgmt
 }
 
 func newTestScheme(t *testing.T) *runtime.Scheme {
@@ -123,7 +196,7 @@ func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 			Source: &devopsv1alpha1.SourceSpec{ConnRef: "monorepo", ContextDir: "apps/worker"},
 			Delivery: &devopsv1alpha1.DeliverySpec{
 				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Environment: "dev", ConnRef: "monorepo", Path: "deploy/worker"},
+					{Env: "dev", ConnRef: "monorepo", Path: "deploy/worker"},
 				},
 			},
 		},
@@ -131,7 +204,7 @@ func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Application{}).
+		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Application{}, &devopsv1alpha1.Env{}).
 		WithObjects(newProjectNamespace(projectNS, projectID), gitSecret, conn, appAPI, appWorker).
 		Build()
 
@@ -200,10 +273,100 @@ func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), types.NamespacedName{Namespace: projectNS, Name: gitSecret.Name}, &corev1.Secret{})))
 }
 
-func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
+func TestClusterSecretProjectionLifecycle(t *testing.T) {
+	scheme := newTestScheme(t)
+
+	remoteSec := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "cluster-shanghai",
+			Namespace: "plateau",
+			Labels: map[string]string{
+				k8s.LabelSecretType:                  k8s.SecretTypeCluster,
+				k8s.LabelLocation:                    "cn-shanghai",
+				k8s.LabelCapabilityPrefix + "devops": "true",
+			},
+		},
+		Data: map[string][]byte{
+			k8s.SecretDataKubeconfig: testRemoteKubeconfigYAML("https://10.20.0.10:6443/", "remote-token-1"),
+		},
+	}
+	inClusterSec := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "cluster-local",
+			Namespace: "plateau",
+			Labels: map[string]string{
+				k8s.LabelSecretType:                  k8s.SecretTypeCluster,
+				k8s.LabelLocation:                    "local",
+				k8s.LabelInCluster:                   "true",
+				k8s.LabelCapabilityPrefix + "devops": "true",
+			},
+		},
+	}
+
+	cl := fake.NewClientBuilder().
+		WithScheme(scheme).
+		WithObjects(remoteSec, inClusterSec).
+		Build()
+
+	rec := &devopscontroller.ClusterSecretReconciler{
+		Client:            cl,
+		Scheme:            scheme,
+		PlatformNamespace: "plateau",
+		ArgoCDNamespace:   devopscontroller.DefaultArgoCDNamespace,
+	}
+
+	// Remote DevOps cluster projects 1:1 to argocd/Secret/cluster-cn-shanghai.
+	_, err := rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "plateau", Name: "cluster-shanghai"}})
+	require.NoError(t, err)
+
+	var projected corev1.Secret
+	projKey := types.NamespacedName{Namespace: devopscontroller.DefaultArgoCDNamespace, Name: "cluster-cn-shanghai"}
+	require.NoError(t, cl.Get(t.Context(), projKey, &projected))
+	require.Equal(t, "cluster", projected.Labels[devopscontroller.ArgoCDSecretTypeLabel])
+	require.Equal(t, "cn-shanghai", string(projected.Data["name"]))
+	require.Equal(t, "https://10.20.0.10:6443", string(projected.Data["server"]))
+	var cfg map[string]any
+	require.NoError(t, json.Unmarshal(projected.Data["config"], &cfg))
+	require.Equal(t, "remote-token-1", cfg["bearerToken"])
+
+	// In-cluster secret must NOT create an Argo cluster Secret.
+	_, err = rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "plateau", Name: "cluster-local"}})
+	require.NoError(t, err)
+	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), types.NamespacedName{
+		Namespace: devopscontroller.DefaultArgoCDNamespace,
+		Name:      "cluster-local",
+	}, &corev1.Secret{})))
+
+	// Revoking capability.plateau.dev/devops removes the projected Argo cluster Secret.
+	var cur corev1.Secret
+	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: "plateau", Name: "cluster-shanghai"}, &cur))
+	delete(cur.Labels, k8s.LabelCapabilityPrefix+"devops")
+	require.NoError(t, cl.Update(t.Context(), &cur))
+	_, err = rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "plateau", Name: "cluster-shanghai"}})
+	require.NoError(t, err)
+	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), projKey, &corev1.Secret{})))
+}
+
+func TestEnvAndAppReconcileIsolationRBACAndRefProtection(t *testing.T) {
 	scheme := newTestScheme(t)
 	const projectNS = "pcp-r6xx2dbd5vzbwpgt"
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
+
+	execSecret := &corev1.Secret{
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      "cluster-exec",
+			Namespace: "plateau",
+			Labels: map[string]string{
+				k8s.LabelSecretType:                  k8s.SecretTypeCluster,
+				k8s.LabelLocation:                    "exec-remote",
+				k8s.LabelCapabilityPrefix + "devops": "true",
+			},
+		},
+		Data: map[string][]byte{
+			k8s.SecretDataKubeconfig: testExecKubeconfigYAML("https://10.99.0.10:6443"),
+		},
+	}
+	pool, mgmt := newTestPool(t, execSecret)
 
 	deployConn := &devopsv1alpha1.RepoConn{
 		ObjectMeta: metav1.ObjectMeta{
@@ -216,12 +379,28 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 			Provider: "forgejo",
 		},
 	}
+	envDev := &devopsv1alpha1.Env{
+		ObjectMeta: metav1.ObjectMeta{Name: "dev", Namespace: projectNS, Generation: 1},
+		Spec:       devopsv1alpha1.EnvSpec{DisplayName: "Development", Location: "local"},
+	}
+	envProd := &devopsv1alpha1.Env{
+		ObjectMeta: metav1.ObjectMeta{Name: "prod", Namespace: projectNS, Generation: 1},
+		Spec:       devopsv1alpha1.EnvSpec{DisplayName: "Production", Location: "local"},
+	}
+	envBadLoc := &devopsv1alpha1.Env{
+		ObjectMeta: metav1.ObjectMeta{Name: "broken", Namespace: projectNS, Generation: 1},
+		Spec:       devopsv1alpha1.EnvSpec{Location: "non-existent"},
+	}
+	envExecAuth := &devopsv1alpha1.Env{
+		ObjectMeta: metav1.ObjectMeta{Name: "exec-env", Namespace: projectNS, Generation: 1},
+		Spec:       devopsv1alpha1.EnvSpec{Location: "exec-remote"},
+	}
 	appKeep := &devopsv1alpha1.Application{
 		ObjectMeta: metav1.ObjectMeta{Name: "app-keep", Namespace: projectNS, Generation: 1},
 		Spec: devopsv1alpha1.ApplicationSpec{
 			Delivery: &devopsv1alpha1.DeliverySpec{
 				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Environment: "dev", ConnRef: "deploy-repo", Path: "apps/keep/dev"},
+					{Env: "dev", ConnRef: "deploy-repo", Path: "apps/keep/dev"},
 				},
 			},
 		},
@@ -231,7 +410,7 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 		Spec: devopsv1alpha1.ApplicationSpec{
 			Delivery: &devopsv1alpha1.DeliverySpec{
 				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Environment: "prod", ConnRef: "deploy-repo", Path: "apps/cascade/prod"},
+					{Env: "prod", ConnRef: "deploy-repo", Path: "apps/cascade/prod"},
 				},
 			},
 		},
@@ -239,8 +418,17 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Application{}).
-		WithObjects(newProjectNamespace(projectNS, projectID), deployConn, appKeep, appCascade).
+		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Env{}, &devopsv1alpha1.Application{}).
+		WithObjects(
+			newProjectNamespace(projectNS, projectID),
+			deployConn,
+			envDev,
+			envProd,
+			envBadLoc,
+			envExecAuth,
+			appKeep,
+			appCascade,
+		).
 		Build()
 
 	rcRec := &devopscontroller.RepoConnReconciler{
@@ -251,37 +439,81 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 	reconcileTwice(t, rcRec, types.NamespacedName{Namespace: projectNS, Name: "deploy-repo"})
 
 	prov := &fakeRegistryProvisioner{}
-	appRec := &devopscontroller.ApplicationReconciler{
+	envRec := &devopscontroller.EnvReconciler{
 		Client:              cl,
 		Scheme:              scheme,
+		Pool:                pool,
+		PlatformNamespace:   "plateau",
+		ArgoCDNamespace:     devopscontroller.DefaultArgoCDNamespace,
+		RegistryHost:        "https://registry.plateau.localhost",
+		RegistryProvisioner: prov,
+	}
+	appRec := &devopscontroller.AppReconciler{
+		Client:              cl,
+		Scheme:              scheme,
+		Pool:                pool,
 		ArgoCDNamespace:     devopscontroller.DefaultArgoCDNamespace,
 		RegistryHost:        "https://registry.plateau.localhost",
 		RegistryProvisioner: prov,
 	}
 
+	devEnvKey := types.NamespacedName{Namespace: projectNS, Name: "dev"}
+	prodEnvKey := types.NamespacedName{Namespace: projectNS, Name: "prod"}
+	badEnvKey := types.NamespacedName{Namespace: projectNS, Name: "broken"}
+	execEnvKey := types.NamespacedName{Namespace: projectNS, Name: "exec-env"}
+
+	reconcileTwice(t, envRec, devEnvKey)
+	reconcileTwice(t, envRec, prodEnvKey)
+	reconcileTwice(t, envRec, badEnvKey)
+	reconcileTwice(t, envRec, execEnvKey)
+
+	// Distinct 20-char scoped workload Namespaces created on target cluster with registry Secret.
+	expectedDevNS, err := k8s.ScopedWorkloadNSName(projectID, "devops", "dev")
+	require.NoError(t, err)
+	expectedProdNS, err := k8s.ScopedWorkloadNSName(projectID, "devops", "prod")
+	require.NoError(t, err)
+	require.NotEqual(t, expectedDevNS, expectedProdNS)
+	require.NotEqual(t, projectNS, expectedDevNS)
+
+	var gotDevEnv, gotProdEnv, gotBadEnv, gotExecEnv devopsv1alpha1.Env
+	require.NoError(t, cl.Get(t.Context(), devEnvKey, &gotDevEnv))
+	require.True(t, meta.IsStatusConditionTrue(gotDevEnv.Status.Conditions, "Ready"))
+	require.Equal(t, expectedDevNS, gotDevEnv.Status.TargetNamespace)
+	require.Equal(t, []string{"app-keep"}, gotDevEnv.Status.ReferencedBy)
+
+	require.NoError(t, cl.Get(t.Context(), prodEnvKey, &gotProdEnv))
+	require.True(t, meta.IsStatusConditionTrue(gotProdEnv.Status.Conditions, "Ready"))
+	require.Equal(t, expectedProdNS, gotProdEnv.Status.TargetNamespace)
+	require.Equal(t, []string{"app-cascade"}, gotProdEnv.Status.ReferencedBy)
+
+	// Target namespaces and registry Secrets exist in the pool's target cluster.
+	_, err = mgmt.CoreV1().Namespaces().Get(t.Context(), expectedDevNS, metav1.GetOptions{})
+	require.NoError(t, err)
+	devRegSec, err := mgmt.CoreV1().Secrets(expectedDevNS).Get(t.Context(), devopscontroller.RegistrySecretName, metav1.GetOptions{})
+	require.NoError(t, err)
+	require.Equal(t, corev1.SecretTypeDockerConfigJson, devRegSec.Type)
+
+	// Missing or non-portable cluster locations MUST fail explicitly and never fall back to local.
+	require.NoError(t, cl.Get(t.Context(), badEnvKey, &gotBadEnv))
+	require.False(t, meta.IsStatusConditionTrue(gotBadEnv.Status.Conditions, "Ready"))
+	badClusterCond := meta.FindStatusCondition(gotBadEnv.Status.Conditions, "ClusterReady")
+	require.NotNil(t, badClusterCond)
+	require.Equal(t, "LocationNotFound", badClusterCond.Reason)
+	require.Empty(t, gotBadEnv.Status.TargetNamespace)
+
+	require.NoError(t, cl.Get(t.Context(), execEnvKey, &gotExecEnv))
+	require.False(t, meta.IsStatusConditionTrue(gotExecEnv.Status.Conditions, "Ready"))
+	execClusterCond := meta.FindStatusCondition(gotExecEnv.Status.Conditions, "ClusterReady")
+	require.NotNil(t, execClusterCond)
+	require.Equal(t, "UnsupportedClusterAuth", execClusterCond.Reason)
+
+	// Reconcile both Applications.
 	keepKey := types.NamespacedName{Namespace: projectNS, Name: "app-keep"}
 	cascadeKey := types.NamespacedName{Namespace: projectNS, Name: "app-cascade"}
 	reconcileTwice(t, appRec, keepKey)
 	reconcileTwice(t, appRec, cascadeKey)
 
-	// Registry Secret should be created once and reused across reconciles without extra RPC calls.
-	require.Equal(t, int32(1), prov.calls.Load())
-	var regSec corev1.Secret
-	regKey := types.NamespacedName{Namespace: projectNS, Name: devopscontroller.RegistrySecretName}
-	require.NoError(t, cl.Get(t.Context(), regKey, &regSec))
-	require.Equal(t, corev1.SecretTypeDockerConfigJson, regSec.Type)
-	var cfg map[string]any
-	require.NoError(t, json.Unmarshal(regSec.Data[corev1.DockerConfigJsonKey], &cfg))
-	require.Contains(t, cfg, "auths")
-
-	// Self-healing: delete Secret/plateau-registry and reconcile -> recreates with a fresh key.
-	require.NoError(t, cl.Delete(t.Context(), &regSec))
-	_, err := appRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: keepKey})
-	require.NoError(t, err)
-	require.Equal(t, int32(2), prov.calls.Load())
-	require.NoError(t, cl.Get(t.Context(), regKey, &regSec))
-
-	// Verify AppProject and Argo Applications exist with default autoSync enabled.
+	// Verify AppProject has both scoped destinations and viewer/editor fine-grained roles.
 	appProj := &unstructured.Unstructured{}
 	appProj.SetGroupVersionKind(schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "AppProject"})
 	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: devopscontroller.DefaultArgoCDNamespace, Name: projectNS}, appProj))
@@ -289,6 +521,30 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 	require.Contains(t, repos, "https://git.plateau.localhost/demo/deploy-manifests")
 	require.Contains(t, repos, "https://git.plateau.localhost/demo/deploy-manifests.git")
 
+	dests, found, err := unstructured.NestedSlice(appProj.Object, "spec", "destinations")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Len(t, dests, 2)
+	require.Contains(t, dests, map[string]any{"server": devopscontroller.DefaultInClusterServer, "namespace": expectedDevNS})
+	require.Contains(t, dests, map[string]any{"server": devopscontroller.DefaultInClusterServer, "namespace": expectedProdNS})
+
+	roles, found, err := unstructured.NestedSlice(appProj.Object, "spec", "roles")
+	require.NoError(t, err)
+	require.True(t, found)
+	require.Len(t, roles, 2)
+	viewerRole := roles[0].(map[string]any)
+	require.Equal(t, "viewer", viewerRole["name"])
+	require.Equal(t, []any{"project:" + projectID + ":can_view_devops"}, viewerRole["groups"])
+	editorRole := roles[1].(map[string]any)
+	require.Equal(t, "editor", editorRole["name"])
+	require.Equal(t, []any{"project:" + projectID + ":can_manage_devops"}, editorRole["groups"])
+	editorPolicies := editorRole["policies"].([]any)
+	require.Contains(t, editorPolicies, "p, proj:"+projectNS+":editor, applications, update/*, "+projectNS+"/*, allow")
+	require.Contains(t, editorPolicies, "p, proj:"+projectNS+":editor, applications, delete/*, "+projectNS+"/*, allow")
+	require.NotContains(t, editorPolicies, "p, proj:"+projectNS+":editor, applications, update, "+projectNS+"/*, allow")
+	require.NotContains(t, editorPolicies, "p, proj:"+projectNS+":editor, applications, delete, "+projectNS+"/*, allow")
+
+	// Verify derived Argo Application points to the Env's isolated scoped namespace.
 	keepArgoKey := types.NamespacedName{
 		Namespace: devopscontroller.DefaultArgoCDNamespace,
 		Name:      devopscontroller.ArgoApplicationName(projectNS, "app-keep", "dev"),
@@ -296,13 +552,22 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 	keepArgo := &unstructured.Unstructured{}
 	keepArgo.SetGroupVersionKind(schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Application"})
 	require.NoError(t, cl.Get(t.Context(), keepArgoKey, keepArgo))
-	pruneVal, found, _ := unstructured.NestedBool(keepArgo.Object, "spec", "syncPolicy", "automated", "prune")
-	require.True(t, found && pruneVal)
+	destNS, _, _ := unstructured.NestedString(keepArgo.Object, "spec", "destination", "namespace")
+	require.Equal(t, expectedDevNS, destNS)
 
-	// Default delete (no cascade annotation): strips Argo cascade finalizer if present and deletes Argo App cleanly.
-	keepArgo.SetFinalizers([]string{devopscontroller.ArgoCDResourceFinalizer})
-	require.NoError(t, cl.Update(t.Context(), keepArgo))
+	// Deleting an in-use Env is blocked by EnvFinalizer and keeps the scoped namespace intact.
+	require.NoError(t, cl.Delete(t.Context(), &gotDevEnv))
+	_, err = envRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: devEnvKey})
+	require.NoError(t, err)
+	require.NoError(t, cl.Get(t.Context(), devEnvKey, &gotDevEnv))
+	require.False(t, gotDevEnv.DeletionTimestamp.IsZero())
+	readyCond := meta.FindStatusCondition(gotDevEnv.Status.Conditions, "Ready")
+	require.NotNil(t, readyCond)
+	require.Equal(t, "DeletingBlockedInUse", readyCond.Reason)
+	_, err = mgmt.CoreV1().Namespaces().Get(t.Context(), expectedDevNS, metav1.GetOptions{})
+	require.NoError(t, err)
 
+	// Default Application delete removes Argo App; subsequent Env reconcile reclaims dev's scoped namespace!
 	var curKeep devopsv1alpha1.Application
 	require.NoError(t, cl.Get(t.Context(), keepKey, &curKeep))
 	require.NoError(t, cl.Delete(t.Context(), &curKeep))
@@ -311,7 +576,13 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), keepKey, &curKeep)))
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), keepArgoKey, keepArgo)))
 
-	// Cascade delete (with annotation): attaches Argo cascade finalizer before Delete so Argo CD cleans workloads.
+	_, err = envRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: devEnvKey})
+	require.NoError(t, err)
+	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), devEnvKey, &gotDevEnv)))
+	_, err = mgmt.CoreV1().Namespaces().Get(t.Context(), expectedDevNS, metav1.GetOptions{})
+	require.True(t, apierrors.IsNotFound(err))
+
+	// Cascade delete on app-cascade attaches Argo cascade finalizer before deleting Argo App.
 	var curCascade devopsv1alpha1.Application
 	require.NoError(t, cl.Get(t.Context(), cascadeKey, &curCascade))
 	curCascade.Annotations = map[string]string{
@@ -331,8 +602,4 @@ func TestApplicationRegistrySelfHealingAndDeletePolicies(t *testing.T) {
 	require.NoError(t, cl.Get(t.Context(), cascadeArgoKey, cascadeArgo))
 	require.False(t, cascadeArgo.GetDeletionTimestamp().IsZero())
 	require.True(t, slices.Contains(cascadeArgo.GetFinalizers(), devopscontroller.ArgoCDResourceFinalizer))
-
-	// Shared project resources (plateau-registry Secret & AppProject) remain intact.
-	require.NoError(t, cl.Get(t.Context(), regKey, &regSec))
-	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: devopscontroller.DefaultArgoCDNamespace, Name: projectNS}, appProj))
 }

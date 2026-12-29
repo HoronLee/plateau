@@ -89,10 +89,16 @@ type cimdClient struct {
 }
 
 func newCIMDClient(meta *cimd.Metadata) *cimdClient {
-	declared := meta.AllowedScopes(supportedScopes)
+	cimdScopes := make([]string, 0, len(supportedScopes))
+	for _, s := range supportedScopes {
+		if s != ScopeGroups {
+			cimdScopes = append(cimdScopes, s)
+		}
+	}
+	declared := meta.AllowedScopes(cimdScopes)
 	allowed := make([]string, 0, len(declared))
 	for _, s := range declared {
-		if slices.Contains(supportedScopes, s) && !slices.Contains(allowed, s) {
+		if s != ScopeGroups && slices.Contains(cimdScopes, s) && !slices.Contains(allowed, s) {
 			allowed = append(allowed, s)
 		}
 	}

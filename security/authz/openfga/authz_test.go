@@ -69,6 +69,12 @@ func TestNewValidation(t *testing.T) {
 	}
 }
 
+func TestRelationGroup(t *testing.T) {
+	if got := RelationGroup("project", "01a29dcc-f961-7985-818e-2e4e2eb38be5", "can_manage_devops"); got != "project:01a29dcc-f961-7985-818e-2e4e2eb38be5:can_manage_devops" {
+		t.Fatalf("RelationGroup() = %q", got)
+	}
+}
+
 func TestDirectRequestValidationDoesNotCallSDK(t *testing.T) {
 	client, calls := sdkClient(t, func(response http.ResponseWriter, _ *http.Request) { _, _ = response.Write([]byte(`{"allowed":true}`)) })
 	authorizer, err := New(client, directSubject)

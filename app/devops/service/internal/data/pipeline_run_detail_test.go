@@ -47,7 +47,7 @@ func mustTestTimePtr(t *testing.T, raw string) *metav1.Time {
 
 func TestPipelineRunDetailTopologyDiagnosticsAndSanitization(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	require.NoError(t, err)
 
 	livePR := &tektonv1.PipelineRun{
@@ -364,7 +364,7 @@ func TestPipelineRunDetailTopologyDiagnosticsAndSanitization(t *testing.T) {
 
 func TestPipelineRunDetailArchivedK8sNameNewestAndNoTopologyFallback(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	require.NoError(t, err)
 
 	// Two archived PipelineRuns share the same k8s_name; newer creationTimestamp must win.

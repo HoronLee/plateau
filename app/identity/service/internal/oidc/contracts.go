@@ -3,6 +3,7 @@ package oidc
 import (
 	"time"
 
+	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	"github.com/zitadel/oidc/v3/pkg/oidc"
 	"github.com/zitadel/oidc/v3/pkg/op"
 )
@@ -12,6 +13,8 @@ const (
 	accessTokenTTL       = 15 * time.Minute
 	refreshTokenTTL      = 7 * 24 * time.Hour
 	idTokenTTL           = 15 * time.Minute
+
+	ScopeGroups = biz.OIDCScopeGroups
 )
 
 var supportedScopes = []string{
@@ -19,6 +22,7 @@ var supportedScopes = []string{
 	oidc.ScopeProfile,
 	oidc.ScopeEmail,
 	oidc.ScopeOfflineAccess,
+	ScopeGroups,
 }
 
 // Compile-time checks for every ZITADEL protocol contract implemented by Identity.

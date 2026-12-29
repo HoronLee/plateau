@@ -53,7 +53,8 @@ const (
 
 	MaxClientSecrets  = 5
 	DefaultSecretName = "默认密钥"
+	OIDCScopeGroups   = "groups"
 )
 
 // SupportedOIDCScopes lists the OIDC user scopes supported by the Identity provider.
-var SupportedOIDCScopes = []string{"openid", "profile", "email", "offline_access"}
+var SupportedOIDCScopes = []string{"openid", "profile", "email", "offline_access", OIDCScopeGroups}

@@ -269,6 +269,40 @@ func (m *OAuthClient) validate(all bool) error {
 
 	// no validation rules for TokenEndpointAuthMethod
 
+	for idx, item := range m.GetGroupMappings() {
+		_, _ = idx, item
+
+		if all {
+			switch v := interface{}(item).(type) {
+			case interface{ ValidateAll() error }:
+				if err := v.ValidateAll(); err != nil {
+					errors = append(errors, OAuthClientValidationError{
+						field:  fmt.Sprintf("GroupMappings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			case interface{ Validate() error }:
+				if err := v.Validate(); err != nil {
+					errors = append(errors, OAuthClientValidationError{
+						field:  fmt.Sprintf("GroupMappings[%v]", idx),
+						reason: "embedded message failed validation",
+						cause:  err,
+					})
+				}
+			}
+		} else if v, ok := interface{}(item).(interface{ Validate() error }); ok {
+			if err := v.Validate(); err != nil {
+				return OAuthClientValidationError{
+					field:  fmt.Sprintf("GroupMappings[%v]", idx),
+					reason: "embedded message failed validation",
+					cause:  err,
+				}
+			}
+		}
+
+	}
+
 	if m.ClientId != nil {
 		// no validation rules for ClientId
 	}
@@ -365,3 +399,108 @@ var _ interface {
 	Cause() error
 	ErrorName() string
 } = OAuthClientValidationError{}
+
+// Validate checks the field values on GroupMapping with the rules defined in
+// the proto definition for this message. If any rules are violated, the first
+// error encountered is returned, or nil if there are no violations.
+func (m *GroupMapping) Validate() error {
+	return m.validate(false)
+}
+
+// ValidateAll checks the field values on GroupMapping with the rules defined
+// in the proto definition for this message. If any rules are violated, the
+// result is a list of violation errors wrapped in GroupMappingMultiError, or
+// nil if none found.
+func (m *GroupMapping) ValidateAll() error {
+	return m.validate(true)
+}
+
+func (m *GroupMapping) validate(all bool) error {
+	if m == nil {
+		return nil
+	}
+
+	var errors []error
+
+	// no validation rules for FirstMatch
+
+	if m.ResourceType != nil {
+		// no validation rules for ResourceType
+	}
+
+	if len(errors) > 0 {
+		return GroupMappingMultiError(errors)
+	}
+
+	return nil
+}
+
+// GroupMappingMultiError is an error wrapping multiple validation errors
+// returned by GroupMapping.ValidateAll() if the designated constraints aren't met.
+type GroupMappingMultiError []error
+
+// Error returns a concatenation of all the error messages it wraps.
+func (m GroupMappingMultiError) Error() string {
+	msgs := make([]string, 0, len(m))
+	for _, err := range m {
+		msgs = append(msgs, err.Error())
+	}
+	return strings.Join(msgs, "; ")
+}
+
+// AllErrors returns a list of validation violation errors.
+func (m GroupMappingMultiError) AllErrors() []error { return m }
+
+// GroupMappingValidationError is the validation error returned by
+// GroupMapping.Validate if the designated constraints aren't met.
+type GroupMappingValidationError struct {
+	field  string
+	reason string
+	cause  error
+	key    bool
+}
+
+// Field function returns field value.
+func (e GroupMappingValidationError) Field() string { return e.field }
+
+// Reason function returns reason value.
+func (e GroupMappingValidationError) Reason() string { return e.reason }
+
+// Cause function returns cause value.
+func (e GroupMappingValidationError) Cause() error { return e.cause }
+
+// Key function returns key value.
+func (e GroupMappingValidationError) Key() bool { return e.key }
+
+// ErrorName returns error name.
+func (e GroupMappingValidationError) ErrorName() string { return "GroupMappingValidationError" }
+
+// Error satisfies the builtin error interface
+func (e GroupMappingValidationError) Error() string {
+	cause := ""
+	if e.cause != nil {
+		cause = fmt.Sprintf(" | caused by: %v", e.cause)
+	}
+
+	key := ""
+	if e.key {
+		key = "key for "
+	}
+
+	return fmt.Sprintf(
+		"invalid %sGroupMapping.%s: %s%s",
+		key,
+		e.field,
+		e.reason,
+		cause)
+}
+
+var _ error = GroupMappingValidationError{}
+
+var _ interface {
+	Field() string
+	Reason() string
+	Key() bool
+	Cause() error
+	ErrorName() string
+} = GroupMappingValidationError{}

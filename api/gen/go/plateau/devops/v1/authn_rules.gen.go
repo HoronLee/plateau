@@ -30,6 +30,21 @@ var _authnRules = map[string]*v1.AuthnRule{
 	"/plateau.devops.v1.ArtifactService/ListArtifacts": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
+	"/plateau.devops.v1.EnvService/CreateEnv": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.devops.v1.EnvService/DeleteEnv": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.devops.v1.EnvService/GetEnv": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.devops.v1.EnvService/ListEnvs": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.devops.v1.EnvService/UpdateEnv": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
 	"/plateau.devops.v1.LocationService/GetLocation": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},

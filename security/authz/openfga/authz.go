@@ -65,6 +65,13 @@ func NewDefault(client *fgaclient.OpenFgaClient) (*Authorizer, error) {
 	return New(client, DefaultSubject)
 }
 
+// RelationGroup formats an OpenFGA resource relation tuple as the canonical
+// colon-separated group identifier (`<resourceType>:<resourceID>:<relation>`)
+// shared between OIDC group claim projection and external RBAC consumers.
+func RelationGroup(resourceType, resourceID, relation string) string {
+	return resourceType + ":" + resourceID + ":" + relation
+}
+
 // Check performs one OpenFGA authorization check.
 func (authorizer *Authorizer) Check(ctx context.Context, actor security.Actor, action, resourceType, resourceID string) (bool, error) {
 	if ctx == nil {

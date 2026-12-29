@@ -2,16 +2,28 @@ package oidc
 
 import (
 	"fmt"
-	"github.com/Servora-Kit/servora/security/loopback"
 	"net/url"
 
 	"github.com/HoronLee/plateau/app/identity/service/internal/biz"
 	identityconf "github.com/HoronLee/plateau/app/identity/service/internal/conf/gen"
+	entmodel "github.com/HoronLee/plateau/app/identity/service/internal/data/ent"
 	"github.com/HoronLee/plateau/app/identity/service/internal/oidc/cimd"
+	"github.com/Servora-Kit/servora/security/loopback"
 	"github.com/google/wire"
 )
 
-var ProviderSet = wire.NewSet(NewCIMDResolver, NewOIDCStorage, NewProvider, NewOIDCInitializer, NewJWTVerifier)
+var ProviderSet = wire.NewSet(NewCIMDResolver, NewDefaultOIDCStorage, NewProvider, NewOIDCInitializer, NewJWTVerifier)
+
+// NewDefaultOIDCStorage provides the Wire-injectable OIDCStorage wired with the configured GroupsResolver.
+func NewDefaultOIDCStorage(
+	client *entmodel.Client,
+	config *identityconf.OIDC,
+	tokens biz.OAuthRepo,
+	cimdResolver *cimd.Resolver,
+	groups GroupsResolver,
+) (*OIDCStorage, error) {
+	return NewOIDCStorage(client, config, tokens, cimdResolver, WithGroupsResolver(groups))
+}
 
 // NewCIMDResolver constructs the shared OAuth Client ID Metadata Document resolver for Identity.
 func NewCIMDResolver(config *identityconf.OIDC) (*cimd.Resolver, error) {

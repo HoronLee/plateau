@@ -61,7 +61,7 @@ func newRepoConnFixture(t *testing.T, hooks interceptor.Funcs) (*biz.RepoConnUse
 
 func TestRepoConnConflictPreservesSecretsAndRemoteWebhook(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	require.NoError(t, err)
 	uc, cl, git := newRepoConnFixture(t, interceptor.Funcs{})
 	plan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConn](devopsv1.RepoConnCRUDDescriptor())
@@ -107,7 +107,7 @@ func TestRepoConnConflictPreservesSecretsAndRemoteWebhook(t *testing.T) {
 
 func TestRepoConnCreateRollbackOnlyDeletesItsOwnSecretVersion(t *testing.T) {
 	name := devopsv1.NewRepoConnName("01a2643d-51fe-7d22-b818-23bddb9903a8", "source")
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	require.NoError(t, err)
 	key := ctrlclient.ObjectKey{Namespace: ns, Name: "devops-repo-source"}
 	plan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConn](devopsv1.RepoConnCRUDDescriptor())
@@ -145,7 +145,7 @@ func TestRepoConnCreateRollbackOnlyDeletesItsOwnSecretVersion(t *testing.T) {
 
 func TestSetupRepoWebhookRejectsStaleConnectionVersion(t *testing.T) {
 	name := devopsv1.NewRepoConnName("01a2643d-51fe-7d22-b818-23bddb9903a8", "source")
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	require.NoError(t, err)
 	uc, cl, git := newRepoConnFixture(t, interceptor.Funcs{})
 	plan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConn](devopsv1.RepoConnCRUDDescriptor())

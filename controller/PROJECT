@@ -25,6 +25,15 @@ resources:
   controller: true
   domain: plateau.dev
   group: devops
+  kind: Env
+  path: github.com/HoronLee/plateau/controller/api/devops/v1alpha1
+  version: v1alpha1
+- api:
+    crdVersion: v1
+    namespaced: true
+  controller: true
+  domain: plateau.dev
+  group: devops
   kind: RepoConn
   path: github.com/HoronLee/plateau/controller/api/devops/v1alpha1
   version: v1alpha1

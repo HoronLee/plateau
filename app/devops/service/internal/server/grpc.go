@@ -26,6 +26,7 @@ func NewGRPCServer(
 	authorizer *openfga.Authorizer,
 	locSvc *service.LocationService,
 	repoConnSvc *service.RepoConnService,
+	envSvc *service.EnvService,
 	appSvc *service.ApplicationService,
 	pipelineSvc *service.PipelineService,
 	pipelineRunSvc *service.PipelineRunService,
@@ -43,6 +44,7 @@ func NewGRPCServer(
 		svrgrpc.WithServices(func(s *kgrpc.Server) {
 			devopsv1.RegisterLocationServiceServer(s, locSvc)
 			devopsv1.RegisterRepoConnServiceServer(s, repoConnSvc)
+			devopsv1.RegisterEnvServiceServer(s, envSvc)
 			devopsv1.RegisterApplicationServiceServer(s, appSvc)
 			devopsv1.RegisterPipelineServiceServer(s, pipelineSvc)
 			devopsv1.RegisterPipelineRunServiceServer(s, pipelineRunSvc)

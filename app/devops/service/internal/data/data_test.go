@@ -41,7 +41,7 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.NoError(t, err)
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Application{}).
+		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Env{}, &devopsv1alpha1.Application{}).
 		Build()
 
 	cfg := &conf.Devops{}
@@ -55,16 +55,22 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	rcUC, err := biz.NewRepoConnUsecase(rcRepo, gitProv, cfg)
 	require.NoError(t, err)
 
+	envRepo, err := data.NewEnvRepo(d)
+	require.NoError(t, err)
+	envUC, err := biz.NewEnvUsecase(envRepo)
+	require.NoError(t, err)
+
 	appRepo, err := data.NewApplicationRepo(d)
 	require.NoError(t, err)
 	appUC, err := biz.NewApplicationUsecase(appRepo, cfg)
 	require.NoError(t, err)
 
 	rcPlan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConn](devopsv1.RepoConnCRUDDescriptor())
+	envPlan := corecrud.MustBuildResourcePlan[*devopsv1.Env](devopsv1.EnvCRUDDescriptor())
 	appPlan := corecrud.MustBuildResourcePlan[*devopsv1.Application](devopsv1.ApplicationCRUDDescriptor())
 
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	require.NoError(t, err)
 
 	// 1. Create RepoConn using built-in Forgejo owner/repo shorthand.
@@ -180,7 +186,65 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.Equal(t, "secret-pat", string(sec.Data["token"]))
 	require.NotContains(t, sec.Data, "webhookSecret")
 
-	// 3. Create CI+CD Application referencing the connection; verify default artifact repository.
+	// 2.5 Create project Envs, verify immutable location, and reject unknown Env on Application.
+	devEnvName := devopsv1.NewEnvName(projectID, "dev")
+	prepCreateEnv, err := envPlan.PrepareCreate(&devopsv1.Env{
+		DisplayName: proto.String("Development"),
+		Location:    proto.String("local"),
+	})
+	require.NoError(t, err)
+	createdEnv, err := envUC.CreateEnv(t.Context(), devEnvName, prepCreateEnv)
+	require.NoError(t, err)
+	expectedDevTargetNS, err := k8s.ScopedWorkloadNSName(projectID, biz.ProductDevOps, "dev")
+	require.NoError(t, err)
+	require.Equal(t, expectedDevTargetNS, createdEnv.GetTargetNamespace())
+	require.Equal(t, "local", createdEnv.GetLocation())
+
+	// Update display_name succeeds.
+	prepUpdEnv, err := envPlan.PrepareUpdate(
+		&devopsv1.Env{
+			Name:        createdEnv.GetName(),
+			DisplayName: proto.String("Dev Cluster"),
+			Etag:        createdEnv.GetEtag(),
+		},
+		&fieldmaskpb.FieldMask{Paths: []string{"display_name"}},
+	)
+	require.NoError(t, err)
+	updatedEnv, err := envUC.UpdateEnv(t.Context(), devEnvName, prepUpdEnv)
+	require.NoError(t, err)
+	require.Equal(t, "Dev Cluster", updatedEnv.GetDisplayName())
+
+	// Mutating immutable location is rejected.
+	prepMutateLoc, err := envPlan.PrepareUpdate(
+		&devopsv1.Env{
+			Name:     updatedEnv.GetName(),
+			Location: proto.String("other-region"),
+			Etag:     updatedEnv.GetEtag(),
+		},
+		&fieldmaskpb.FieldMask{Paths: []string{"location"}},
+	)
+	if err == nil {
+		_, err = envUC.UpdateEnv(t.Context(), devEnvName, prepMutateLoc)
+	}
+	require.Error(t, err)
+
+	// Application referencing a non-existent Env fails with ErrEnvNotFound.
+	missingEnvApp, err := appPlan.PrepareCreate(&devopsv1.Application{
+		Delivery: &devopsv1.DeliveryConfig{
+			Targets: []*devopsv1.DeliveryTarget{
+				{
+					Env:     proto.String("missing-env"),
+					ConnRef: proto.String("sample-repo"),
+					Path:    proto.String("deploy/missing"),
+				},
+			},
+		},
+	})
+	require.NoError(t, err)
+	_, err = appUC.CreateApplication(t.Context(), devopsv1.NewApplicationName(projectID, "bad-app"), missingEnvApp)
+	require.ErrorIs(t, err, biz.ErrEnvNotFound)
+
+	// 3. Create CI+CD Application referencing the connection and Env; verify enriched target status.
 	appName := devopsv1.NewApplicationName(projectID, "web-api")
 	prepCreateApp, err := appPlan.PrepareCreate(&devopsv1.Application{
 		DisplayName: proto.String("Web API"),
@@ -191,9 +255,9 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 		Delivery: &devopsv1.DeliveryConfig{
 			Targets: []*devopsv1.DeliveryTarget{
 				{
-					Environment: proto.String("dev"),
-					ConnRef:     proto.String("sample-repo"),
-					Path:        proto.String("deploy/dev"),
+					Env:     proto.String("dev"),
+					ConnRef: proto.String("sample-repo"),
+					Path:    proto.String("deploy/dev"),
 				},
 			},
 		},
@@ -205,6 +269,18 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.Equal(t, "https://registry.plateau.localhost", createdApp.GetRegistryUrl())
 	require.Len(t, createdApp.GetDelivery().GetTargets(), 1)
 	require.True(t, createdApp.GetDelivery().GetTargets()[0].GetAutoSync())
+	require.Len(t, createdApp.GetTargetStatuses(), 1)
+	require.Equal(t, "dev", createdApp.GetTargetStatuses()[0].GetEnv())
+	require.Equal(t, "Dev Cluster", createdApp.GetTargetStatuses()[0].GetEnvDisplayName())
+	require.Equal(t, "local", createdApp.GetTargetStatuses()[0].GetLocation())
+	require.Equal(t, expectedDevTargetNS, createdApp.GetTargetStatuses()[0].GetTargetNamespace())
+
+	// Env reports live reference count and blocks deletion with ErrInUse while referenced.
+	gotEnvInUse, err := envUC.GetEnv(t.Context(), devEnvName)
+	require.NoError(t, err)
+	require.Equal(t, []string{"web-api"}, gotEnvInUse.GetReferencedBy())
+	err = envUC.DeleteEnv(t.Context(), devEnvName, "", false)
+	require.ErrorIs(t, err, biz.ErrInUse)
 
 	// 4. Partial leaf update on source.context_dir preserves source.conn_ref.
 	prepLeafApp, err := appPlan.PrepareUpdate(
@@ -265,6 +341,7 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.Equal(t, "cascade", crApp.Annotations["devops.plateau.dev/delete-policy"])
 	require.False(t, crApp.DeletionTimestamp.IsZero())
 
-	// Now that the Application is deleting, RepoConn can be deleted cleanly.
+	// Now that the Application is deleting, RepoConn and Env can be deleted cleanly.
 	require.NoError(t, rcUC.DeleteRepoConn(t.Context(), rcName, "", false))
+	require.NoError(t, envUC.DeleteEnv(t.Context(), devEnvName, "", false))
 }

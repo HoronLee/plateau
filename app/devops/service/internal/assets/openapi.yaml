@@ -279,6 +279,164 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ListArtifactReposResponse'
+    /v1/devops/projects/{project}/envs:
+        get:
+            tags:
+                - EnvService
+            description: ListEnvs paginates deployment environments belonging to a project.
+            operationId: EnvService_ListEnvs
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListEnvsResponse'
+        post:
+            tags:
+                - EnvService
+            description: CreateEnv creates a deployment environment under a project.
+            operationId: EnvService_CreateEnv
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: envId
+                  in: query
+                  schema:
+                    type: string
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Env'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Env'
+    /v1/devops/projects/{project}/envs/{env}:
+        get:
+            tags:
+                - EnvService
+            description: GetEnv returns one deployment environment by canonical resource name.
+            operationId: EnvService_GetEnv
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: env
+                  in: path
+                  description: The env id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Env'
+        delete:
+            tags:
+                - EnvService
+            description: DeleteEnv deletes an unreferenced deployment environment and reclaims its scoped workload namespace.
+            operationId: EnvService_DeleteEnv
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: env
+                  in: path
+                  description: The env id.
+                  required: true
+                  schema:
+                    type: string
+                - name: etag
+                  in: query
+                  schema:
+                    type: string
+                - name: allowMissing
+                  in: query
+                  schema:
+                    type: boolean
+            responses:
+                "200":
+                    description: OK
+                    content: {}
+        patch:
+            tags:
+                - EnvService
+            description: UpdateEnv applies partial mutable metadata updates to an existing deployment environment.
+            operationId: EnvService_UpdateEnv
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: env
+                  in: path
+                  description: The env id.
+                  required: true
+                  schema:
+                    type: string
+                - name: updateMask
+                  in: query
+                  schema:
+                    type: string
+                    format: field-mask
+            requestBody:
+                content:
+                    application/json:
+                        schema:
+                            $ref: '#/components/schemas/Env'
+                required: true
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Env'
     /v1/devops/projects/{project}/locations:
         get:
             tags:
@@ -995,14 +1153,12 @@ components:
             description: DeliveryConfig groups GitOps deployment targets for an application.
         DeliveryTarget:
             required:
-                - environment
+                - env
                 - connRef
                 - path
             type: object
             properties:
-                environment:
-                    type: string
-                location:
+                env:
                     type: string
                 connRef:
                     type: string
@@ -1012,11 +1168,20 @@ components:
                     type: string
                 autoSync:
                     type: boolean
-            description: DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
+            description: DeliveryTarget declares one GitOps deployment target referencing a project Env.
         DeliveryTargetStatus:
             type: object
             properties:
-                environment:
+                env:
+                    readOnly: true
+                    type: string
+                envDisplayName:
+                    readOnly: true
+                    type: string
+                location:
+                    readOnly: true
+                    type: string
+                targetNamespace:
                     readOnly: true
                     type: string
                 argoApplication:
@@ -1025,7 +1190,7 @@ components:
                 argoUrl:
                     readOnly: true
                     type: string
-            description: DeliveryTargetStatus exposes controller-derived Argo CD association identifiers for one environment.
+            description: DeliveryTargetStatus exposes controller-derived Argo CD and target environment metadata for one target.
         DiscoverReposRequest:
             required:
                 - parent
@@ -1075,6 +1240,49 @@ components:
                     readOnly: true
                     type: string
             description: DiscoveredRepo summarizes one Git repository returned by provider repository discovery.
+        Env:
+            required:
+                - location
+            type: object
+            properties:
+                name:
+                    type: string
+                uid:
+                    readOnly: true
+                    type: string
+                displayName:
+                    type: string
+                location:
+                    type: string
+                targetNamespace:
+                    readOnly: true
+                    type: string
+                referencedBy:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                generation:
+                    readOnly: true
+                    type: string
+                observedGeneration:
+                    readOnly: true
+                    type: string
+                reconciling:
+                    readOnly: true
+                    type: boolean
+                conditions:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Condition'
+                createTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                etag:
+                    type: string
+            description: Env represents a user-defined project deployment environment bound to one regional cluster location.
         ListApplicationsResponse:
             type: object
             properties:
@@ -1117,6 +1325,16 @@ components:
                 registryDegraded:
                     type: boolean
             description: ListArtifactsResponse returns paginated digest-grouped artifacts for one application.
+        ListEnvsResponse:
+            type: object
+            properties:
+                envs:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Env'
+                nextPageToken:
+                    type: string
+            description: ListEnvsResponse returns a page of deployment environments.
         ListLocationsResponse:
             type: object
             properties:
@@ -1648,6 +1866,8 @@ tags:
       description: ApplicationService manages project-scoped DevOps applications spanning CI source, artifacts, and GitOps delivery.
     - name: ArtifactService
       description: ArtifactService exposes read-only OCI image repositories and immutable digest-level artifacts linked to CI builds.
+    - name: EnvService
+      description: EnvService manages project-scoped deployment environments bound to target regional clusters.
     - name: LocationService
       description: LocationService exposes Kubernetes deployment target clusters enabled for DevOps under a tenant project.
     - name: PipelineRunService

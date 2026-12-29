@@ -53,3 +53,20 @@ func (x *OAuthClient) RedactFields() {
 		x.ClientSecret = &value
 	}
 }
+
+// Redact returns a redacted representation without mutating x.
+func (x *GroupMapping) Redact() string {
+	if x == nil {
+		return ""
+	}
+	clone := proto.Clone(x).(*GroupMapping)
+	clone.RedactFields()
+	return clone.String()
+}
+
+// RedactFields applies annotated field replacements in place.
+func (x *GroupMapping) RedactFields() {
+	if x == nil {
+		return
+	}
+}

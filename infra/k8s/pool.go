@@ -59,6 +59,7 @@ type clusterEntry struct {
 	secretName       string
 	descriptor       location.Descriptor
 	allowAllProducts bool
+	inCluster        bool
 	capabilities     map[string]struct{}
 	fingerprint      [32]byte
 	restConfig       *rest.Config
@@ -261,6 +262,7 @@ func (p *Pool) rebuild() {
 					DisplayName: DefaultLocalDisplayName,
 				},
 				allowAllProducts: true,
+				inCluster:        true,
 				restConfig:       p.localRESTConfig,
 				client:           p.localClient,
 			}
@@ -290,6 +292,7 @@ func (p *Pool) buildOrReuseEntry(prev *poolSnapshot, parsed parsedClusterSecret)
 				DisplayName: parsed.displayName,
 				Labels:      maps.Clone(parsed.labels),
 			},
+			inCluster:    parsed.inCluster,
 			capabilities: parsed.capabilities,
 			fingerprint:  parsed.fingerprint,
 			restConfig:   old.restConfig,
@@ -321,6 +324,7 @@ func (p *Pool) buildOrReuseEntry(prev *poolSnapshot, parsed parsedClusterSecret)
 			DisplayName: parsed.displayName,
 			Labels:      maps.Clone(parsed.labels),
 		},
+		inCluster:    parsed.inCluster,
 		capabilities: parsed.capabilities,
 		fingerprint:  parsed.fingerprint,
 		restConfig:   rc,
@@ -382,6 +386,15 @@ func (p *Pool) ClusterUID(ctx context.Context, locationID, product string) (stri
 		return "", fmt.Errorf("k8s: location %q kube-system namespace has empty UID", locationID)
 	}
 	return uid, nil
+}
+
+// IsInCluster reports whether locationID enabled for product targets the local management cluster itself.
+func (p *Pool) IsInCluster(locationID, product string) (bool, error) {
+	entry, err := p.lookup(locationID, product)
+	if err != nil {
+		return false, err
+	}
+	return entry.inCluster, nil
 }
 
 // RESTConfigFor returns a defensive copy of the *rest.Config for a location enabled for product,

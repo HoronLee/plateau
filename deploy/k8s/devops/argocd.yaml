@@ -25,43 +25,10 @@ spec:
       - openid
       - profile
       - email
+      - groups
   rbac:
     defaultPolicy: ""
-    scopes: "[sub, email]"
-    policy: |
-      p, role:demo-viewer, applications, get, demo/*, allow
-      p, role:demo-viewer, logs, get, demo/*, allow
-      p, role:demo-admin, applications, *, demo/*, allow
-      p, role:demo-admin, logs, get, demo/*, allow
-      p, role:demo-admin, repositories, get, *, allow
----
-apiVersion: argoproj.io/v1alpha1
-kind: AppProject
-metadata:
-  name: demo
-  namespace: argocd
-  labels:
-    app.kubernetes.io/part-of: plateau
-spec:
-  description: Plateau demo project GitOps isolation
-  sourceRepos:
-    - https://git.plateau.localhost/demo/deploy-manifests.git
-    - https://git.plateau.localhost/demo/deploy-manifests
-  destinations:
-    - namespace: pcp-r6xx2dbd5vzbwpgt
-      server: https://kubernetes.default.svc
-  clusterResourceWhitelist: []
-  namespaceResourceBlacklist:
-    - group: ""
-      kind: ResourceQuota
-    - group: ""
-      kind: LimitRange
-    - group: ""
-      kind: ServiceAccount
-    - group: rbac.authorization.k8s.io
-      kind: Role
-    - group: rbac.authorization.k8s.io
-      kind: RoleBinding
+    scopes: "[groups, sub, email]"
 ---
 apiVersion: gateway.networking.k8s.io/v1beta1
 kind: ReferenceGrant

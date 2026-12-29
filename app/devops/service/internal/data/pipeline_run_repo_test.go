@@ -28,7 +28,7 @@ import (
 
 func TestPipelineRunRepoDualSourceMerge(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	require.NoError(t, err)
 
 	// Archived record 1 shares UID with live CR (live must override); archived record 2 exists only in Results.
@@ -281,7 +281,7 @@ func TestPipelineRunArtifactDualLevelExtraction(t *testing.T) {
 		digestL1  = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 		digestL2  = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	)
-	ns, err := k8s.WorkloadNamespaceName(projectID)
+	ns, err := k8s.WorkloadNSName(projectID)
 	require.NoError(t, err)
 
 	// 1. Live run with top-level PipelineRun.Status.Results (Level 1).

@@ -95,4 +95,25 @@ message OAuthClient {
   ApplicationType application_type = 12 [(buf.validate.field).enum.defined_only = true];
   // 令牌端点客户端认证方式（未指定时默认采用 TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC）。
   TokenEndpointAuthMethod token_endpoint_auth_method = 13 [(buf.validate.field).enum.defined_only = true];
+  // OIDC groups Claim 的 OpenFGA 关系映射列表（仅允许配置在 trusted=true 且含 groups scope 的静态客户端上）。
+  repeated GroupMapping group_mappings = 14;
+}
+
+// GroupMapping 定义将 OpenFGA 资源关系投影为 OIDC groups Claim 的映射规则。
+message GroupMapping {
+  // OpenFGA 资源类型（仅限顶层租户容器，如 project、organization）。
+  optional string resource_type = 1 [
+    (servora.conf.v1.field) = {required: true},
+    (buf.validate.field).string.min_len = 1
+  ];
+  // 需要查询并投影的 OpenFGA 关系名列表（按优先级顺序声明，如 can_edit、can_view）。
+  repeated string relations = 2 [(buf.validate.field).repeated = {
+    min_items: 1
+    unique: true
+    items: {
+      string: {min_len: 1}
+    }
+  }];
+  // 为 true 时，同一资源 ID 在本映射的 relations 中按顺序命中首个关系即止，避免重复输出低阶关系导致令牌膨胀。
+  bool first_match = 3;
 }

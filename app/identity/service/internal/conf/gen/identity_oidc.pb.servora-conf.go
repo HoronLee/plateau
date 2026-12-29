@@ -12,12 +12,49 @@ import (
 )
 
 // Apply 检查字段设置状态、补充缺失的默认值并处理实际存在的子配置及本层值约束。
+func (m *GroupMapping) Apply() error {
+	if m == nil {
+		return nil
+	}
+	if m.ResourceType == nil {
+		return fmt.Errorf("resource_type is required")
+	}
+	if err := protovalidate.Validate(m, protovalidate.WithFilter(protovalidate.FilterFunc(func(current protoreflect.Message, _ protoreflect.Descriptor) bool {
+		return current.Interface() == m
+	}))); err != nil {
+		if violations, ok := err.(*protovalidate.ValidationError); ok {
+			sort.Slice(violations.Violations, func(i, j int) bool {
+				a, b := violations.Violations[i], violations.Violations[j]
+				left, right := protovalidate.FieldPathString(a.Proto.GetField()), protovalidate.FieldPathString(b.Proto.GetField())
+				if left != right {
+					return left < right
+				}
+				if a.Proto.GetForKey() != b.Proto.GetForKey() {
+					return a.Proto.GetForKey()
+				}
+				return a.String() < b.String()
+			})
+		}
+		return err
+	}
+	return nil
+}
+
+// Apply 检查字段设置状态、补充缺失的默认值并处理实际存在的子配置及本层值约束。
 func (m *OAuthClient) Apply() error {
 	if m == nil {
 		return nil
 	}
 	if m.ClientId == nil {
 		return fmt.Errorf("client_id is required")
+	}
+	for i, v := range m.GroupMappings {
+		if v == nil {
+			return fmt.Errorf("%s[%d]: nil message", "group_mappings", i)
+		}
+		if err := v.Apply(); err != nil {
+			return fmt.Errorf("%s[%d]: %w", "group_mappings", i, err)
+		}
 	}
 	if err := protovalidate.Validate(m, protovalidate.WithFilter(protovalidate.FilterFunc(func(current protoreflect.Message, _ protoreflect.Descriptor) bool {
 		return current.Interface() == m

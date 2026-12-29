@@ -277,8 +277,10 @@ type OAuthClient struct {
 	ApplicationType ApplicationType `protobuf:"varint,12,opt,name=application_type,json=applicationType,proto3,enum=plateau.internal.identity.conf.ApplicationType" json:"application_type,omitempty"`
 	// 令牌端点客户端认证方式（未指定时默认采用 TOKEN_ENDPOINT_AUTH_METHOD_CLIENT_SECRET_BASIC）。
 	TokenEndpointAuthMethod TokenEndpointAuthMethod `protobuf:"varint,13,opt,name=token_endpoint_auth_method,json=tokenEndpointAuthMethod,proto3,enum=plateau.internal.identity.conf.TokenEndpointAuthMethod" json:"token_endpoint_auth_method,omitempty"`
-	unknownFields           protoimpl.UnknownFields
-	sizeCache               protoimpl.SizeCache
+	// OIDC groups Claim 的 OpenFGA 关系映射列表（仅允许配置在 trusted=true 且含 groups scope 的静态客户端上）。
+	GroupMappings []*GroupMapping `protobuf:"bytes,14,rep,name=group_mappings,json=groupMappings,proto3" json:"group_mappings,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
 }
 
 func (x *OAuthClient) Reset() {
@@ -402,6 +404,77 @@ func (x *OAuthClient) GetTokenEndpointAuthMethod() TokenEndpointAuthMethod {
 	return TokenEndpointAuthMethod_TOKEN_ENDPOINT_AUTH_METHOD_UNSPECIFIED
 }
 
+func (x *OAuthClient) GetGroupMappings() []*GroupMapping {
+	if x != nil {
+		return x.GroupMappings
+	}
+	return nil
+}
+
+// GroupMapping 定义将 OpenFGA 资源关系投影为 OIDC groups Claim 的映射规则。
+type GroupMapping struct {
+	state protoimpl.MessageState `protogen:"open.v1"`
+	// OpenFGA 资源类型（仅限顶层租户容器，如 project、organization）。
+	ResourceType *string `protobuf:"bytes,1,opt,name=resource_type,json=resourceType,proto3,oneof" json:"resource_type,omitempty"`
+	// 需要查询并投影的 OpenFGA 关系名列表（按优先级顺序声明，如 can_edit、can_view）。
+	Relations []string `protobuf:"bytes,2,rep,name=relations,proto3" json:"relations,omitempty"`
+	// 为 true 时，同一资源 ID 在本映射的 relations 中按顺序命中首个关系即止，避免重复输出低阶关系导致令牌膨胀。
+	FirstMatch    bool `protobuf:"varint,3,opt,name=first_match,json=firstMatch,proto3" json:"first_match,omitempty"`
+	unknownFields protoimpl.UnknownFields
+	sizeCache     protoimpl.SizeCache
+}
+
+func (x *GroupMapping) Reset() {
+	*x = GroupMapping{}
+	mi := &file_identity_oidc_proto_msgTypes[2]
+	ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+	ms.StoreMessageInfo(mi)
+}
+
+func (x *GroupMapping) String() string {
+	return protoimpl.X.MessageStringOf(x)
+}
+
+func (*GroupMapping) ProtoMessage() {}
+
+func (x *GroupMapping) ProtoReflect() protoreflect.Message {
+	mi := &file_identity_oidc_proto_msgTypes[2]
+	if x != nil {
+		ms := protoimpl.X.MessageStateOf(protoimpl.Pointer(x))
+		if ms.LoadMessageInfo() == nil {
+			ms.StoreMessageInfo(mi)
+		}
+		return ms
+	}
+	return mi.MessageOf(x)
+}
+
+// Deprecated: Use GroupMapping.ProtoReflect.Descriptor instead.
+func (*GroupMapping) Descriptor() ([]byte, []int) {
+	return file_identity_oidc_proto_rawDescGZIP(), []int{2}
+}
+
+func (x *GroupMapping) GetResourceType() string {
+	if x != nil && x.ResourceType != nil {
+		return *x.ResourceType
+	}
+	return ""
+}
+
+func (x *GroupMapping) GetRelations() []string {
+	if x != nil {
+		return x.Relations
+	}
+	return nil
+}
+
+func (x *GroupMapping) GetFirstMatch() bool {
+	if x != nil {
+		return x.FirstMatch
+	}
+	return false
+}
+
 var File_identity_oidc_proto protoreflect.FileDescriptor
 
 const file_identity_oidc_proto_rawDesc = "" +
@@ -423,7 +496,7 @@ const file_identity_oidc_proto_rawDesc = "" +
 	"\a_issuerB\x13\n" +
 	"\x11_signing_key_pathB\x12\n" +
 	"\x10_crypto_key_pathB\x0f\n" +
-	"\r_cimd_enabled\"\x8c\x06\n" +
+	"\r_cimd_enabled\"\xe1\x06\n" +
 	"\vOAuthClient\x12/\n" +
 	"\tclient_id\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\bclientId\x88\x01\x01\x120\n" +
 	"\rclient_secret\x18\x02 \x01(\tB\x06ڶ\x1a\x02z\x00H\x01R\fclientSecret\x88\x01\x01\x12#\n" +
@@ -438,13 +511,21 @@ const file_identity_oidc_proto_rawDesc = "" +
 	" \x01(\tH\x04R\alogoUri\x88\x01\x01\x129\n" +
 	"\x19post_logout_redirect_uris\x18\v \x03(\tR\x16postLogoutRedirectUris\x12d\n" +
 	"\x10application_type\x18\f \x01(\x0e2/.plateau.internal.identity.conf.ApplicationTypeB\b\xbaH\x05\x82\x01\x02\x10\x01R\x0fapplicationType\x12~\n" +
-	"\x1atoken_endpoint_auth_method\x18\r \x01(\x0e27.plateau.internal.identity.conf.TokenEndpointAuthMethodB\b\xbaH\x05\x82\x01\x02\x10\x01R\x17tokenEndpointAuthMethodB\f\n" +
+	"\x1atoken_endpoint_auth_method\x18\r \x01(\x0e27.plateau.internal.identity.conf.TokenEndpointAuthMethodB\b\xbaH\x05\x82\x01\x02\x10\x01R\x17tokenEndpointAuthMethod\x12S\n" +
+	"\x0egroup_mappings\x18\x0e \x03(\v2,.plateau.internal.identity.conf.GroupMappingR\rgroupMappingsB\f\n" +
 	"\n" +
 	"_client_idB\x10\n" +
 	"\x0e_client_secretB\x0f\n" +
 	"\r_display_nameB\x0e\n" +
 	"\f_descriptionB\v\n" +
-	"\t_logo_uri*\x8b\x01\n" +
+	"\t_logo_uri\"\xaa\x01\n" +
+	"\fGroupMapping\x127\n" +
+	"\rresource_type\x18\x01 \x01(\tB\r\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x02\x10\x01H\x00R\fresourceType\x88\x01\x01\x12.\n" +
+	"\trelations\x18\x02 \x03(\tB\x10\xbaH\r\x92\x01\n" +
+	"\b\x01\x18\x01\"\x04r\x02\x10\x01R\trelations\x12\x1f\n" +
+	"\vfirst_match\x18\x03 \x01(\bR\n" +
+	"firstMatchB\x10\n" +
+	"\x0e_resource_type*\x8b\x01\n" +
 	"\x0fApplicationType\x12 \n" +
 	"\x1cAPPLICATION_TYPE_UNSPECIFIED\x10\x00\x12\x18\n" +
 	"\x14APPLICATION_TYPE_WEB\x10\x01\x12\x1f\n" +
@@ -469,25 +550,27 @@ func file_identity_oidc_proto_rawDescGZIP() []byte {
 }
 
 var file_identity_oidc_proto_enumTypes = make([]protoimpl.EnumInfo, 2)
-var file_identity_oidc_proto_msgTypes = make([]protoimpl.MessageInfo, 2)
+var file_identity_oidc_proto_msgTypes = make([]protoimpl.MessageInfo, 3)
 var file_identity_oidc_proto_goTypes = []any{
 	(ApplicationType)(0),         // 0: plateau.internal.identity.conf.ApplicationType
 	(TokenEndpointAuthMethod)(0), // 1: plateau.internal.identity.conf.TokenEndpointAuthMethod
 	(*OIDC)(nil),                 // 2: plateau.internal.identity.conf.OIDC
 	(*OAuthClient)(nil),          // 3: plateau.internal.identity.conf.OAuthClient
-	(*durationpb.Duration)(nil),  // 4: google.protobuf.Duration
+	(*GroupMapping)(nil),         // 4: plateau.internal.identity.conf.GroupMapping
+	(*durationpb.Duration)(nil),  // 5: google.protobuf.Duration
 }
 var file_identity_oidc_proto_depIdxs = []int32{
 	3, // 0: plateau.internal.identity.conf.OIDC.clients:type_name -> plateau.internal.identity.conf.OAuthClient
-	4, // 1: plateau.internal.identity.conf.OIDC.service_access_token_ttl:type_name -> google.protobuf.Duration
-	4, // 2: plateau.internal.identity.conf.OIDC.auth_request_ttl:type_name -> google.protobuf.Duration
+	5, // 1: plateau.internal.identity.conf.OIDC.service_access_token_ttl:type_name -> google.protobuf.Duration
+	5, // 2: plateau.internal.identity.conf.OIDC.auth_request_ttl:type_name -> google.protobuf.Duration
 	0, // 3: plateau.internal.identity.conf.OAuthClient.application_type:type_name -> plateau.internal.identity.conf.ApplicationType
 	1, // 4: plateau.internal.identity.conf.OAuthClient.token_endpoint_auth_method:type_name -> plateau.internal.identity.conf.TokenEndpointAuthMethod
-	5, // [5:5] is the sub-list for method output_type
-	5, // [5:5] is the sub-list for method input_type
-	5, // [5:5] is the sub-list for extension type_name
-	5, // [5:5] is the sub-list for extension extendee
-	0, // [0:5] is the sub-list for field type_name
+	4, // 5: plateau.internal.identity.conf.OAuthClient.group_mappings:type_name -> plateau.internal.identity.conf.GroupMapping
+	6, // [6:6] is the sub-list for method output_type
+	6, // [6:6] is the sub-list for method input_type
+	6, // [6:6] is the sub-list for extension type_name
+	6, // [6:6] is the sub-list for extension extendee
+	0, // [0:6] is the sub-list for field type_name
 }
 
 func init() { file_identity_oidc_proto_init() }
@@ -497,13 +580,14 @@ func file_identity_oidc_proto_init() {
 	}
 	file_identity_oidc_proto_msgTypes[0].OneofWrappers = []any{}
 	file_identity_oidc_proto_msgTypes[1].OneofWrappers = []any{}
+	file_identity_oidc_proto_msgTypes[2].OneofWrappers = []any{}
 	type x struct{}
 	out := protoimpl.TypeBuilder{
 		File: protoimpl.DescBuilder{
 			GoPackagePath: reflect.TypeOf(x{}).PkgPath(),
 			RawDescriptor: unsafe.Slice(unsafe.StringData(file_identity_oidc_proto_rawDesc), len(file_identity_oidc_proto_rawDesc)),
 			NumEnums:      2,
-			NumMessages:   2,
+			NumMessages:   3,
 			NumExtensions: 0,
 			NumServices:   0,
 		},

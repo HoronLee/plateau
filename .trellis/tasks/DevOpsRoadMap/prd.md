@@ -6,12 +6,11 @@
 
 ## 交付顺序
 
-**基础设施与 CI 主线（D0–D4）已全部验收归档**，工程契约已沉淀至 [`spec/devops`](../../spec/devops/index.md) 与各归档子任务；当前按 **`D5` → `D6` → `D7`** 三步推进 **CD 交付体系** 与 **端到端追踪**。
+**基础设施、CI 主线与项目环境隔离（D0–D5）已全部验收归档**，工程契约已沉淀至 [`spec/devops`](../../spec/devops/index.md) 与各归档子任务；当前按 **`D6` → `D7`** 两步推进 **部署诊断** 与 **端到端追踪**。
 
 | 阶段 | 前置 | 范围与归档索引 | 完成标准 |
 | --- | --- | --- | --- |
-| D0–D4 基础设施与 CI 主线（已完成） | Tilt 环境 | [D0 基础设施](../archive/2026-12/12-18-devops-infra/prd.md)（[样本](../archive/2026-12/12-18-devops-infra/evidence.md)）· [D1 应用与仓库授权](../archive/2026-12/12-23-devops-app-repo-auth/prd.md) · [D2 源码与流水线](../archive/2026-12/12-24-devops-source-pipelines/prd.md) · [D3 执行详情与日志](../archive/2026-12/12-25-devops-run-detail-logs/prd.md) · [D4 制品关联](../archive/2026-12/12-26-devops-artifacts/prd.md) | 已完成三套 Operator 编排、`Application`/`RepoConn` 调谐、Zot `/v2/token` OpenFGA 换票、原生 `.tekton/` 发现、阶段依赖图与实时/S3 归档日志、不可变 Digest 制品关联 |
-| D5 项目环境与 Argo CD 租户隔离 | D1 | 项目级同命名空间极简自定义[环境](design.md#项目环境与部署目标d5)（`Env` CRD 与 `EnvService`）、项目侧栏「环境」管理页、应用部署目标关联环境并按目标集群解析真实 `destination.server` 与独立工作负载命名空间、`AppProject` 固定角色组与 Identity `argocd` 客户端 OIDC `groups` 隔离 | 可自由自定义任意环境并先建空环境，被应用引用时拒绝删除；远端或不可达目标集群显式报错，绝不静默回退到本地集群；普通项目成员登录 Argo CD 原生界面严格仅见所属项目应用，按只读与编辑角色隔离操作权限 |
+| D0–D5 基础设施、CI 与项目环境隔离（已完成） | Tilt 环境 | [D0 基础设施](../archive/2026-12/12-18-devops-infra/prd.md)（[样本](../archive/2026-12/12-18-devops-infra/evidence.md)）· [D1 应用与仓库授权](../archive/2026-12/12-23-devops-app-repo-auth/prd.md) · [D2 源码与流水线](../archive/2026-12/12-24-devops-source-pipelines/prd.md) · [D3 执行详情与日志](../archive/2026-12/12-25-devops-run-detail-logs/prd.md) · [D4 制品关联](../archive/2026-12/12-26-devops-artifacts/prd.md) · [D5 项目环境与租户隔离](../archive/2026-12/12-28-devops-environments/prd.md) | 已完成三套 Operator 编排、`Application`/`RepoConn`/`Env` 调谐、Zot `/v2/token` OpenFGA 换票、原生 `.tekton/` 发现、阶段依赖图与实时/S3 归档日志、不可变 Digest 制品关联、项目级自定义环境与 20 字符专属命名空间隔离、远端 Cluster Secret 投影及 Identity 配置驱动 `group_mappings` + Argo CD `AppProject` 细粒度角色隔离 |
 | D6 部署详情与工作负载运行诊断 | D5 | 从「项目 → 环境」与「应用 → 部署」双入口查看同一份部署详情、Argo CD 同步状态与发布历史，以及目标集群 `Deployment` 与 `Knative Service` 四段运行诊断、访问 URL、失败原因与运行日志入口 | 明确区分配置已同步、新版本已就绪和流量已切换；仅用部署仓和外部镜像的应用同样完整可用；Argo CD 部署的 Knative `Service` 自动获得平台泛域名 HTTPS 访问地址，与 `CloudRun` 业务 API 零耦合 |
 | D7 端到端追踪 | D4、D6 | 在应用概览、制品与环境之间打通双向追踪：按环境反查运行镜像 Digest、CI 构建记录与源码提交，从制品查看当前在用环境 | 同一镜像从测试晋级生产全程可追溯；演练「新版本端口错误但旧版本仍在线」和 Git 回退恢复；外部 CI 仅展示可证实关联，无权限时不可借关联读取跨项目数据 |
 

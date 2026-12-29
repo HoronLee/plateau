@@ -119,6 +119,13 @@ oidc:
         - openid
         - profile
         - email
+        - groups
       trusted: true
       allowed_grant_types:
         - authorization_code
+      group_mappings:
+        - resource_type: project
+          relations:
+            - can_manage_devops
+            - can_view_devops
+          first_match: true

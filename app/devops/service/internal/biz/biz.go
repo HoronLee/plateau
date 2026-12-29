@@ -8,6 +8,7 @@ var ProviderSet = wire.NewSet(
 	NewOCITokenSigner,
 	NewOCITokenUsecase,
 	NewRepoConnUsecase,
+	NewEnvUsecase,
 	NewApplicationUsecase,
 	NewPipelineUsecase,
 	NewPipelineRunUsecase,

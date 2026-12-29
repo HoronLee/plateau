@@ -17,6 +17,8 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 	require.NoError(t, devopsv1alpha1.AddToScheme(scheme))
 	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("Application")))
 	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("ApplicationList")))
+	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("Env")))
+	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("EnvList")))
 	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("RepoConn")))
 	require.True(t, scheme.Recognizes(devopsv1alpha1.GroupVersion.WithKind("RepoConnList")))
 
@@ -74,8 +76,7 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 				Delivery: &devopsv1alpha1.DeliverySpec{
 					Targets: []devopsv1alpha1.DeliveryTarget{
 						{
-							Environment:    "dev",
-							Location:       "local",
+							Env:            "dev",
 							ConnRef:        "deploy-repo",
 							TargetRevision: "main",
 							Path:           "apps/sample/overlays/dev",
@@ -123,5 +124,26 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 		require.Equal(t, conn, cloned)
 		cloned.Spec.SecretRef.Name = "changed"
 		require.Equal(t, "devops-repo-sample-app", conn.Spec.SecretRef.Name)
+	})
+
+	t.Run("Env deepcopy and JSON round-trip", func(t *testing.T) {
+		env := &devopsv1alpha1.Env{
+			TypeMeta: metav1.TypeMeta{
+				APIVersion: devopsv1alpha1.GroupVersion.String(),
+				Kind:       "Env",
+			},
+			ObjectMeta: metav1.ObjectMeta{
+				Name:      "prod",
+				Namespace: "pcp-r6xx2dbd5vzbwpgt",
+			},
+			Spec: devopsv1alpha1.EnvSpec{
+				DisplayName: "Production",
+				Location:    "local",
+			},
+		}
+		cloned := env.DeepCopy()
+		require.Equal(t, env, cloned)
+		cloned.Spec.DisplayName = "Changed"
+		require.Equal(t, "Production", env.Spec.DisplayName)
 	})
 }

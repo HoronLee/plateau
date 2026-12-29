@@ -186,22 +186,7 @@ patches:
             - openid
             - profile
             - email
-  - target:
-      group: argoproj.io
-      version: v1alpha1
-      kind: AppProject
-      name: demo
-      namespace: argocd
-    patch: |-
-      apiVersion: argoproj.io/v1alpha1
-      kind: AppProject
-      metadata:
-        name: demo
-        namespace: argocd
-      spec:
-        sourceRepos:
-          - https://git.example.com/demo/deploy-manifests.git
-          - https://git.example.com/demo/deploy-manifests
+            - groups
   - target:
       version: v1
       kind: Secret

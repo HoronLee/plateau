@@ -13,12 +13,13 @@ import { Button } from "@/components/ui/button"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
-import { FieldError, FormField, FormSelect } from "@/features/cloudrun/components/form-fields"
+import { FieldError, FormField } from "@/features/cloudrun/components/form-fields"
 import { RequestError } from "@/features/cloudrun/components/status-badges"
-import { useDevOpsLocations, useDevOpsWriter, useRepoConns } from "@/features/devops/api"
-import { devopsResourceIdPattern, extractApplicationId, extractRepoConnId } from "@/features/devops/model"
+import { useDevOpsLocations, useDevOpsWriter, useEnvs, useRepoConns } from "@/features/devops/api"
+import { devopsResourceIdPattern, extractApplicationId, extractEnvId, extractRepoConnId } from "@/features/devops/model"
 import { cn } from "@/lib/utils"
 import { DeleteApplicationDialog } from "./application-dialogs"
+import { EnvFormDialog } from "./env-dialogs"
 import { RepoConnFormDialog } from "./repo-conn-dialogs"
 
 const sources = [
@@ -41,8 +42,7 @@ interface Draft {
 function targetDraft(key: number, target?: DeliveryTarget) {
   return {
     key,
-    environment: target?.environment ?? (key === 0 ? "dev" : key === 1 ? "prod" : `env-${key + 1}`),
-    location: target?.location ?? "",
+    env: target?.env ?? "",
     connRef: target?.connRef ?? "",
     targetRevision: target?.targetRevision || "HEAD",
     path: target?.path ?? "",
@@ -69,6 +69,10 @@ type RepoField = "source" | number
 
 function repoFieldId(field: RepoField) {
   return field === "source" ? "source-repo" : `target-${field}-repo`
+}
+
+function envFieldId(key: number) {
+  return `target-${key}-env`
 }
 
 function RepositoryField({ projectId, field, options, value, error, disabled, onChange, onConnect }: {
@@ -130,6 +134,49 @@ function RepositoryField({ projectId, field, options, value, error, disabled, on
   )
 }
 
+function EnvField({ targetKey, options, value, error, disabled, onChange, onCreate }: {
+  targetKey: number
+  options: ReadonlyMap<string, string>
+  value: string
+  error?: string
+  disabled: boolean
+  onChange: (value: string) => void
+  onCreate: (key: number) => void
+}) {
+  const id = envFieldId(targetKey)
+  const canSelect = options.size > 0 || Boolean(value)
+  return (
+    <div className="min-w-0 space-y-2">
+      <Label htmlFor={id}>部署环境</Label>
+      <div className="flex flex-wrap items-center gap-2">
+        {canSelect ? (
+          <Select value={value} onValueChange={onChange} disabled={disabled}>
+            <SelectTrigger id={id} className="w-full min-w-0 flex-1 basis-48" aria-invalid={!!error}
+              aria-describedby={error ? `${id}-error` : undefined}>
+              <SelectValue placeholder="选择部署环境">
+                <span className="truncate">{options.get(value) ?? value}</span>
+              </SelectValue>
+            </SelectTrigger>
+            <SelectContent position="popper" className="max-w-(--radix-select-trigger-width)">
+              {Array.from(options, ([envId, label]) => (
+                <SelectItem key={envId} value={envId}><span className="truncate">{label}</span></SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className="text-[13px] text-muted-foreground">暂无可用环境</span>
+        )}
+        <Button type="button" id={canSelect ? undefined : id} variant="outline" disabled={disabled}
+          aria-describedby={!canSelect && error ? `${id}-error` : undefined}
+          onClick={() => onCreate(targetKey)}>
+          <Plus aria-hidden />新建环境
+        </Button>
+      </div>
+      <FieldError id={id} error={error} />
+    </div>
+  )
+}
+
 function isRelativeDirectory(path: string) {
   if (path.startsWith("/")) return false
   let depth = 0
@@ -158,13 +205,15 @@ function validate(draft: Draft) {
     const names = new Set<string>()
     for (const target of draft.targets) {
       const prefix = `target-${target.key}`
-      const name = target.environment.trim()
-      if (!devopsResourceIdPattern.test(name) || name.length > 32) {
-        errors[`${prefix}-env`] = "限 1 至 32 位小写字母、数字和连字符，以字母开头，不能以连字符结尾。"
+      const name = target.env.trim()
+      if (!name) {
+        errors[envFieldId(target.key)] = "请选择或新建部署环境。"
+      } else if (!devopsResourceIdPattern.test(name)) {
+        errors[envFieldId(target.key)] = "环境 ID 格式无效。"
       } else if (names.has(name)) {
-        errors[`${prefix}-env`] = "环境名称不能重复。"
+        errors[envFieldId(target.key)] = "环境不能重复选择。"
       }
-      names.add(name)
+      if (name) names.add(name)
       if (!target.connRef) errors[repoFieldId(target.key)] = "请选择或连接部署仓库。"
       const path = target.path.trim()
       if (!path || !isRelativeDirectory(path)) {
@@ -175,7 +224,7 @@ function validate(draft: Draft) {
   return errors
 }
 
-function applicationFields(draft: Draft, defaultLocation: string) {
+function applicationFields(draft: Draft) {
   const repo = draft.artifactRepo.trim()
   const delivery = !draft.git || draft.deploy
   return {
@@ -185,8 +234,7 @@ function applicationFields(draft: Draft, defaultLocation: string) {
     ...(draft.git || draft.original?.source ? { artifact: draft.git && repo ? { repo } : undefined } : {}),
     delivery: delivery ? {
       targets: draft.targets.map((target) => ({
-        environment: target.environment.trim(),
-        location: target.location || defaultLocation,
+        env: target.env.trim(),
         connRef: target.connRef,
         targetRevision: target.targetRevision.trim() || "HEAD",
         path: target.path.trim(),
@@ -203,8 +251,10 @@ export function ApplicationForm({ projectId, applicationQuery }: {
   const navigate = useNavigate()
   const writer = useDevOpsWriter(projectId)
   const repos = useRepoConns(projectId)
+  const envs = useEnvs(projectId)
   const locations = useDevOpsLocations(projectId)
   const application = applicationQuery?.data
+
   const repoOptions = useMemo(() => {
     const options = new Map<string, string>()
     for (const conn of repos.data ?? []) {
@@ -213,38 +263,48 @@ export function ApplicationForm({ projectId, applicationQuery }: {
     }
     return options
   }, [repos.data])
-  const locationOptions = useMemo(() => (locations.data ?? []).map(({ locationId, displayName }) => ({
-    value: locationId,
-    label: displayName || locationId,
-  })), [locations.data])
+
+  const locationLabels = useMemo(() => {
+    const map = new Map<string, string>()
+    for (const loc of locations.data ?? []) {
+      map.set(loc.locationId, loc.displayName || loc.locationId)
+    }
+    return map
+  }, [locations.data])
+
+  const envOptions = useMemo(() => {
+    const options = new Map<string, string>()
+    for (const item of envs.data ?? []) {
+      const id = extractEnvId(item.name)
+      const locLabel = item.location ? (locationLabels.get(item.location) ?? item.location) : ""
+      const label = [
+        item.displayName && item.displayName !== id ? item.displayName : null,
+        id,
+        locLabel || null,
+      ].filter(Boolean).join(" · ")
+      options.set(id, label)
+    }
+    return options
+  }, [envs.data, locationLabels])
 
   // Follow the latest server snapshot until the first edit, then keep its etag with the draft.
   const initial = useMemo(() => initialDraft(application), [application])
   const [edits, setEdits] = useState<Draft>()
   const draft = edits ?? initial
   const [connecting, setConnecting] = useState<RepoField | null>(null)
+  const [creatingEnvForKey, setCreatingEnvForKey] = useState<number | null>(null)
   const [deleting, setDeleting] = useState<Application>()
   const [attempted, setAttempted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const deploy = !draft.git || draft.deploy
   const disabled = submitting || !writer.writable || Boolean(applicationQuery && !draft.original?.etag)
-  const defaultLocation = locationOptions[0]?.value ?? ""
   const errors: Record<string, string> = attempted ? validate(draft) : {}
-  let unavailableLocation = deploy && (!locations.isSuccess || !defaultLocation)
-  if (deploy && locations.isSuccess) {
-    for (const { key, location } of draft.targets) {
-      if (location && !locationOptions.some((item) => item.value === location)) {
-        errors[`target-${key}-location`] = `区域 ${location} 不可用，请重新选择。`
-        unavailableLocation = true
-      }
-    }
-  }
 
   function change(patch: Partial<Draft>) {
     setEdits({ ...draft, ...patch })
   }
 
-  function changeTarget(key: number, patch: DeliveryTarget) {
+  function changeTarget(key: number, patch: Partial<DeliveryTarget>) {
     change({ targets: draft.targets.map((target) => target.key === key ? { ...target, ...patch } : target) })
   }
 
@@ -260,14 +320,14 @@ export function ApplicationForm({ projectId, applicationQuery }: {
 
   async function submit(event: SubmitEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (disabled || unavailableLocation) return
+    if (disabled) return
     const firstError = Object.keys(attempted ? errors : validate(draft))[0]
     if (firstError) {
       setAttempted(true)
       document.getElementById(firstError)?.focus()
       return
     }
-    const fields = applicationFields(draft, defaultLocation)
+    const fields = applicationFields(draft)
     setSubmitting(true)
     try {
       if (draft.original) {
@@ -323,7 +383,7 @@ export function ApplicationForm({ projectId, applicationQuery }: {
   return (
     <div className="min-w-0 space-y-5">
       <PageHeader title={title} />
-      {deploy && locations.isError && <RequestError error={locations.error} retry={locations.refetch} />}
+      {deploy && envs.isError && <RequestError error={envs.error} retry={envs.refetch} />}
       <form noValidate autoComplete="off" onSubmit={submit} aria-busy={submitting} className="max-w-4xl space-y-5 text-sm">
         <fieldset disabled={disabled} className="min-w-0 space-y-5">
           <fieldset className="grid min-w-0 gap-3 sm:grid-cols-2">
@@ -373,22 +433,21 @@ export function ApplicationForm({ projectId, applicationQuery }: {
             </div>
             {deploy && (
               <>
-                {locations.isPending && <p role="status">正在加载部署区域…</p>}
-                {locations.isSuccess && !defaultLocation && <p role="status">暂无可用的部署区域。</p>}
+                {envs.isPending && <p role="status">正在加载项目环境…</p>}
                 {draft.targets.map((target, index) => {
                   const id = `target-${target.key}`
-                  const location = target.location || defaultLocation
                   return (
                     <fieldset key={target.key} className={cn("min-w-0 space-y-4", index > 0 && "border-t pt-4")}>
                       <legend className="sr-only">部署环境 {index + 1}</legend>
-                      <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField id={`${id}-env`} label="环境名称" required maxLength={32}
-                          value={target.environment} error={errors[`${id}-env`]}
-                          onChange={(environment) => changeTarget(target.key, { environment })} />
-                        <FormSelect id={`${id}-location`} label="部署区域" value={location} options={locationOptions}
-                          disabled={disabled || !defaultLocation} error={errors[`${id}-location`]}
-                          onChange={(location) => changeTarget(target.key, { location })} />
-                      </div>
+                      <EnvField
+                        targetKey={target.key}
+                        options={envOptions}
+                        value={target.env}
+                        disabled={disabled}
+                        error={errors[envFieldId(target.key)]}
+                        onChange={(env) => changeTarget(target.key, { env })}
+                        onCreate={setCreatingEnvForKey}
+                      />
                       {repository(target.key, target.connRef)}
                       <div className="grid gap-4 sm:grid-cols-2">
                         <FormField id={`${id}-path`} label="清单目录" required placeholder="例如 deploy/overlays/dev"
@@ -432,7 +491,7 @@ export function ApplicationForm({ projectId, applicationQuery }: {
               <Link to="/projects/$projectId/devops/applications" params={{ projectId }} disabled={submitting}>取消</Link>
             </Button>
           )}
-          <Button type="submit" disabled={disabled || unavailableLocation || (!!application && !edits)}>
+          <Button type="submit" disabled={disabled || (!!application && !edits)}>
             {submitting ? "正在提交…" : application ? "保存设置" : "创建应用"}
           </Button>
         </div>
@@ -441,7 +500,7 @@ export function ApplicationForm({ projectId, applicationQuery }: {
         <section className="flex max-w-4xl flex-wrap items-center justify-between gap-4 border-t pt-5">
           <div className="space-y-1">
             <h2 className="text-lg font-semibold">删除应用</h2>
-            <p className="text-[13px] text-muted-foreground">解除仓库和部署关联，不删除共享的仓库连接。</p>
+            <p className="text-[13px] text-muted-foreground">解除仓库和部署关联，不删除共享的仓库连接或环境。</p>
           </div>
           <Button type="button" variant="destructive" disabled={submitting || !application.etag}
             onClick={() => setDeleting(application)}>
@@ -456,6 +515,17 @@ export function ApplicationForm({ projectId, applicationQuery }: {
             if (!open) {
               setConnecting(null)
               requestAnimationFrame(() => document.getElementById(repoFieldId(connecting))?.focus())
+            }
+          }} />
+      )}
+      {creatingEnvForKey !== null && (
+        <EnvFormDialog projectId={projectId} open
+          onCreated={(created) => changeTarget(creatingEnvForKey, { env: extractEnvId(created.name) })}
+          onOpenChange={(open) => {
+            if (!open) {
+              const focusKey = creatingEnvForKey
+              setCreatingEnvForKey(null)
+              requestAnimationFrame(() => document.getElementById(envFieldId(focusKey))?.focus())
             }
           }} />
       )}

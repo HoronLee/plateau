@@ -61,8 +61,8 @@ spec:
                     description: targets lists the deployment environments associated
                       with this Application.
                     items:
-                      description: DeliveryTarget declares one GitOps deployment environment
-                        reconciled via Argo CD.
+                      description: DeliveryTarget declares one GitOps deployment target
+                        referencing a same-namespace Env.
                       properties:
                         autoSync:
                           default: true
@@ -75,14 +75,11 @@ spec:
                             deployment manifests.
                           minLength: 1
                           type: string
-                        environment:
-                          description: environment is the unique environment identifier
-                            within this Application (for example, dev, staging, prod).
+                        env:
+                          description: env references a same-namespace Env resource
+                            by metadata.name.
+                          maxLength: 40
                           minLength: 1
-                          type: string
-                        location:
-                          description: location identifies the target cluster location
-                            registered in Plateau (defaults to local).
                           type: string
                         path:
                           description: path is the directory or manifest path inside
@@ -95,12 +92,12 @@ spec:
                           type: string
                       required:
                       - connRef
-                      - environment
+                      - env
                       - path
                       type: object
                     type: array
                     x-kubernetes-list-map-keys:
-                    - environment
+                    - env
                     x-kubernetes-list-type: map
                 type: object
               displayName:
@@ -197,22 +194,30 @@ spec:
                   per environment.
                 items:
                   description: DeliveryTargetStatus records the controller-derived
-                    Argo CD Application association for one environment.
+                    Argo CD Application association for one Env.
                   properties:
                     argoApplication:
                       description: argoApplication is the derived Argo CD Application
                         name in the argocd namespace.
                       type: string
-                    environment:
-                      description: environment matches DeliveryTarget.environment.
+                    env:
+                      description: env matches DeliveryTarget.env.
                       minLength: 1
                       type: string
+                    location:
+                      description: location is the target cluster location resolved
+                        from the referenced Env.
+                      type: string
+                    targetNamespace:
+                      description: targetNamespace is the workload Namespace resolved
+                        from the referenced Env.
+                      type: string
                   required:
-                  - environment
+                  - env
                   type: object
                 type: array
                 x-kubernetes-list-map-keys:
-                - environment
+                - env
                 x-kubernetes-list-type: map
             type: object
         type: object

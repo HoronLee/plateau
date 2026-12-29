@@ -35,16 +35,16 @@ func ErrorApplicationErrorReasonNotFound(format string, args ...any) *errors.Err
 	return errors.New(404, ApplicationErrorReason_APPLICATION_ERROR_REASON_NOT_FOUND.String(), fmt.Sprintf(format, args...))
 }
 
-func IsApplicationErrorReasonLocationNotFound(err error) bool {
+func IsApplicationErrorReasonEnvNotFound(err error) bool {
 	if err == nil {
 		return false
 	}
 	e := errors.FromError(err)
-	return e.Reason == ApplicationErrorReason_APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND.String() && e.Code == 404
+	return e.Reason == ApplicationErrorReason_APPLICATION_ERROR_REASON_ENV_NOT_FOUND.String() && e.Code == 404
 }
 
-func ErrorApplicationErrorReasonLocationNotFound(format string, args ...any) *errors.Error {
-	return errors.New(404, ApplicationErrorReason_APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND.String(), fmt.Sprintf(format, args...))
+func ErrorApplicationErrorReasonEnvNotFound(format string, args ...any) *errors.Error {
+	return errors.New(404, ApplicationErrorReason_APPLICATION_ERROR_REASON_ENV_NOT_FOUND.String(), fmt.Sprintf(format, args...))
 }
 
 func IsApplicationErrorReasonConnNotFound(err error) bool {

@@ -23,6 +23,7 @@ import (
 	"strings"
 
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
+	"github.com/HoronLee/plateau/infra/k8s"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -37,21 +38,18 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
-// +kubebuilder:rbac:groups="",resources=namespaces,verbs=get;list;watch
-// +kubebuilder:rbac:groups="",resources=secrets,verbs=get;list;watch;create;update;patch;delete
-// +kubebuilder:rbac:groups=argoproj.io,resources=appprojects;applications,verbs=get;list;watch;create;update;patch;delete
-
-// ApplicationReconciler reconciles Plateau Application CRs, project registry credentials, and Argo CD bindings.
-type ApplicationReconciler struct {
+// AppReconciler reconciles Plateau Application CRs, project registry credentials, and Argo CD bindings.
+type AppReconciler struct {
 	client.Client
 	Scheme              *runtime.Scheme
+	Pool                *k8s.Pool
 	ArgoCDNamespace     string
 	RegistryHost        string
 	RegistryProvisioner RegistryCredentialProvisioner
 }
 
 // Reconcile ensures project registry Secret self-healing, source readiness, and Argo CD delivery synchronization.
-func (r *ApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+func (r *AppReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
 	var app devopsv1alpha1.Application
 	if err := r.Get(ctx, req.NamespacedName, &app); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
@@ -111,7 +109,7 @@ func (r *ApplicationReconciler) Reconcile(ctx context.Context, req ctrl.Request)
 	return ctrl.Result{}, nil
 }
 
-func (r *ApplicationReconciler) reconcileDelete(ctx context.Context, app *devopsv1alpha1.Application) (ctrl.Result, error) {
+func (r *AppReconciler) reconcileDelete(ctx context.Context, app *devopsv1alpha1.Application) (ctrl.Result, error) {
 	if !controllerutil.ContainsFinalizer(app, ApplicationFinalizer) {
 		return ctrl.Result{}, nil
 	}
@@ -122,7 +120,7 @@ func (r *ApplicationReconciler) reconcileDelete(ctx context.Context, app *devops
 	}
 
 	// Keep project-scoped AppProject intact while refreshing its sourceRepos from remaining active applications.
-	if err := r.syncProjectAppProjectIfPresent(ctx, app.Namespace, app.Name); err != nil {
+	if err := syncProjectAppProject(ctx, r.Client, r.Pool, r.argoNamespace(), app.Namespace, app.Name, "", nil, false); err != nil {
 		return ctrl.Result{}, err
 	}
 
@@ -133,7 +131,7 @@ func (r *ApplicationReconciler) reconcileDelete(ctx context.Context, app *devops
 	return ctrl.Result{}, nil
 }
 
-func (r *ApplicationReconciler) reconcileRegistrySecret(ctx context.Context, app *devopsv1alpha1.Application) (metav1.Condition, error) {
+func (r *AppReconciler) reconcileRegistrySecret(ctx context.Context, app *devopsv1alpha1.Application) (metav1.Condition, error) {
 	cond := metav1.Condition{
 		Type:               "RegistrySecretReady",
 		ObservedGeneration: app.Generation,
@@ -162,14 +160,13 @@ func (r *ApplicationReconciler) reconcileRegistrySecret(ctx context.Context, app
 		return cond, nil
 	}
 
-	var ns corev1.Namespace
-	if err := r.Get(ctx, types.NamespacedName{Name: app.Namespace}, &ns); err != nil {
+	projectID, err := resolveProjectID(ctx, r.Client, app.Namespace)
+	if err != nil {
 		cond.Status = metav1.ConditionFalse
 		cond.Reason = "ProvisionError"
 		cond.Message = fmt.Sprintf("read project namespace %q: %v", app.Namespace, err)
 		return cond, err
 	}
-	projectID := strings.TrimSpace(ns.Annotations[AnnotationProjectID])
 	if projectID == "" {
 		cond.Status = metav1.ConditionFalse
 		cond.Reason = "MissingProjectAnnotation"
@@ -186,8 +183,10 @@ func (r *ApplicationReconciler) reconcileRegistrySecret(ctx context.Context, app
 	}
 
 	sec := &corev1.Secret{
-		Name:      RegistrySecretName,
-		Namespace: app.Namespace,
+		ObjectMeta: metav1.ObjectMeta{
+			Name:      RegistrySecretName,
+			Namespace: app.Namespace,
+		},
 	}
 	_, err = controllerutil.CreateOrUpdate(ctx, r.Client, sec, func() error {
 		if sec.Labels == nil {
@@ -213,7 +212,7 @@ func (r *ApplicationReconciler) reconcileRegistrySecret(ctx context.Context, app
 	return cond, nil
 }
 
-func (r *ApplicationReconciler) reconcileSource(ctx context.Context, app *devopsv1alpha1.Application) (metav1.Condition, error) {
+func (r *AppReconciler) reconcileSource(ctx context.Context, app *devopsv1alpha1.Application) (metav1.Condition, error) {
 	cond := metav1.Condition{
 		Type:               "SourceReady",
 		ObservedGeneration: app.Generation,
@@ -252,7 +251,15 @@ func (r *ApplicationReconciler) reconcileSource(ctx context.Context, app *devops
 	return cond, nil
 }
 
-func (r *ApplicationReconciler) reconcileDelivery(
+type resolvedTarget struct {
+	target          devopsv1alpha1.DeliveryTarget
+	repoURL         string
+	location        string
+	destServer      string
+	targetNamespace string
+}
+
+func (r *AppReconciler) reconcileDelivery(
 	ctx context.Context,
 	app *devopsv1alpha1.Application,
 ) (metav1.Condition, []devopsv1alpha1.DeliveryTargetStatus, error) {
@@ -267,7 +274,7 @@ func (r *ApplicationReconciler) reconcileDelivery(
 			cond.Message = err.Error()
 			return cond, nil, err
 		}
-		if err := r.syncProjectAppProjectIfPresent(ctx, app.Namespace, ""); err != nil {
+		if err := syncProjectAppProject(ctx, r.Client, r.Pool, r.argoNamespace(), app.Namespace, "", "", nil, false); err != nil {
 			cond.Status = metav1.ConditionFalse
 			cond.Reason = "ArgoSyncSetupError"
 			cond.Message = err.Error()
@@ -280,17 +287,39 @@ func (r *ApplicationReconciler) reconcileDelivery(
 	}
 
 	repoURLs := make(map[string]string, len(app.Spec.Delivery.Targets))
+	resolved := make([]resolvedTarget, 0, len(app.Spec.Delivery.Targets))
 	for _, target := range app.Spec.Delivery.Targets {
-		if _, loaded := repoURLs[target.ConnRef]; loaded {
-			continue
+		if _, loaded := repoURLs[target.ConnRef]; !loaded {
+			var conn devopsv1alpha1.RepoConn
+			key := types.NamespacedName{Namespace: app.Namespace, Name: target.ConnRef}
+			if err := r.Get(ctx, key, &conn); err != nil {
+				if apierrors.IsNotFound(err) {
+					cond.Status = metav1.ConditionFalse
+					cond.Reason = "ConnNotFound"
+					cond.Message = fmt.Sprintf("Delivery RepoConn %q not found", key.Name)
+					return cond, nil, nil
+				}
+				cond.Status = metav1.ConditionFalse
+				cond.Reason = "ArgoSyncSetupError"
+				cond.Message = err.Error()
+				return cond, nil, err
+			}
+			if !meta.IsStatusConditionTrue(conn.Status.Conditions, "Ready") {
+				cond.Status = metav1.ConditionFalse
+				cond.Reason = "ConnNotReady"
+				cond.Message = fmt.Sprintf("Delivery RepoConn %q is not ready", key.Name)
+				return cond, nil, nil
+			}
+			repoURLs[target.ConnRef] = conn.Spec.RepoURL
 		}
-		var conn devopsv1alpha1.RepoConn
-		key := types.NamespacedName{Namespace: app.Namespace, Name: target.ConnRef}
-		if err := r.Get(ctx, key, &conn); err != nil {
+
+		var env devopsv1alpha1.Env
+		envKey := types.NamespacedName{Namespace: app.Namespace, Name: target.Env}
+		if err := r.Get(ctx, envKey, &env); err != nil {
 			if apierrors.IsNotFound(err) {
 				cond.Status = metav1.ConditionFalse
-				cond.Reason = "ConnNotFound"
-				cond.Message = fmt.Sprintf("Delivery RepoConn %q not found", key.Name)
+				cond.Reason = "EnvNotFound"
+				cond.Message = fmt.Sprintf("Delivery Env %q not found", envKey.Name)
 				return cond, nil, nil
 			}
 			cond.Status = metav1.ConditionFalse
@@ -298,34 +327,49 @@ func (r *ApplicationReconciler) reconcileDelivery(
 			cond.Message = err.Error()
 			return cond, nil, err
 		}
-		if !meta.IsStatusConditionTrue(conn.Status.Conditions, "Ready") {
+		if !env.DeletionTimestamp.IsZero() || !meta.IsStatusConditionTrue(env.Status.Conditions, "Ready") || env.Status.TargetNamespace == "" {
 			cond.Status = metav1.ConditionFalse
-			cond.Reason = "ConnNotReady"
-			cond.Message = fmt.Sprintf("Delivery RepoConn %q is not ready", key.Name)
+			cond.Reason = "EnvNotReady"
+			cond.Message = fmt.Sprintf("Delivery Env %q is not ready", envKey.Name)
 			return cond, nil, nil
 		}
-		repoURLs[target.ConnRef] = conn.Spec.RepoURL
+
+		destServer, err := resolveClusterServer(r.Pool, env.Spec.Location)
+		if err != nil {
+			cond.Status = metav1.ConditionFalse
+			cond.Reason = "ClusterNotReady"
+			cond.Message = fmt.Sprintf("Delivery Env %q cluster %q is not ready: %v", env.Name, env.Spec.Location, err)
+			return cond, nil, nil
+		}
+
+		resolved = append(resolved, resolvedTarget{
+			target:          target,
+			repoURL:         repoURLs[target.ConnRef],
+			location:        env.Spec.Location,
+			destServer:      destServer,
+			targetNamespace: env.Status.TargetNamespace,
+		})
 	}
 
-	sourceRepos, err := r.collectProjectDeliverySourceRepos(ctx, app.Namespace, "")
-	if err != nil {
+	if err := syncProjectAppProject(ctx, r.Client, r.Pool, r.argoNamespace(), app.Namespace, "", "", nil, true); err != nil {
 		cond.Status = metav1.ConditionFalse
 		cond.Reason = "ArgoSyncSetupError"
 		cond.Message = err.Error()
 		return cond, nil, err
 	}
-	if err := r.upsertAppProject(ctx, app.Namespace, sourceRepos); err != nil {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ArgoSyncSetupError"
-		cond.Message = err.Error()
-		return cond, nil, err
-	}
 
-	keepNames := make(map[string]struct{}, len(app.Spec.Delivery.Targets))
-	statuses := make([]devopsv1alpha1.DeliveryTargetStatus, 0, len(app.Spec.Delivery.Targets))
-	for _, target := range app.Spec.Delivery.Targets {
-		repoURL := repoURLs[target.ConnRef]
-		desired := newArgoApplicationObject(r.argoNamespace(), app.Namespace, app.Name, target, repoURL)
+	keepNames := make(map[string]struct{}, len(resolved))
+	statuses := make([]devopsv1alpha1.DeliveryTargetStatus, 0, len(resolved))
+	for _, rt := range resolved {
+		desired := newArgoApplicationObject(
+			r.argoNamespace(),
+			app.Namespace,
+			app.Name,
+			rt.target,
+			rt.repoURL,
+			rt.destServer,
+			rt.targetNamespace,
+		)
 		if err := r.upsertArgoApplication(ctx, desired); err != nil {
 			cond.Status = metav1.ConditionFalse
 			cond.Reason = "ArgoSyncSetupError"
@@ -334,7 +378,9 @@ func (r *ApplicationReconciler) reconcileDelivery(
 		}
 		keepNames[desired.GetName()] = struct{}{}
 		statuses = append(statuses, devopsv1alpha1.DeliveryTargetStatus{
-			Environment:     target.Environment,
+			Env:             rt.target.Env,
+			Location:        rt.location,
+			TargetNamespace: rt.targetNamespace,
 			ArgoApplication: desired.GetName(),
 		})
 	}
@@ -352,82 +398,7 @@ func (r *ApplicationReconciler) reconcileDelivery(
 	return cond, statuses, nil
 }
 
-func (r *ApplicationReconciler) collectProjectDeliverySourceRepos(
-	ctx context.Context,
-	projectNS, excludeApp string,
-) ([]string, error) {
-	var apps devopsv1alpha1.ApplicationList
-	if err := r.List(ctx, &apps, client.InNamespace(projectNS)); err != nil {
-		return nil, err
-	}
-	var conns devopsv1alpha1.RepoConnList
-	if err := r.List(ctx, &conns, client.InNamespace(projectNS)); err != nil {
-		return nil, err
-	}
-	connURLs := make(map[string]string, len(conns.Items))
-	for i := range conns.Items {
-		connURLs[conns.Items[i].Name] = conns.Items[i].Spec.RepoURL
-	}
-
-	repoSet := map[string]struct{}{}
-	for i := range apps.Items {
-		item := &apps.Items[i]
-		if !item.DeletionTimestamp.IsZero() || item.Name == excludeApp || item.Spec.Delivery == nil {
-			continue
-		}
-		for _, target := range item.Spec.Delivery.Targets {
-			rawURL := strings.TrimRight(connURLs[target.ConnRef], "/")
-			if rawURL == "" {
-				continue
-			}
-			repoSet[rawURL] = struct{}{}
-			if !strings.HasSuffix(rawURL, ".git") {
-				repoSet[rawURL+".git"] = struct{}{}
-			}
-		}
-	}
-	out := make([]string, 0, len(repoSet))
-	for u := range repoSet {
-		out = append(out, u)
-	}
-	slices.Sort(out)
-	return out, nil
-}
-
-func (r *ApplicationReconciler) syncProjectAppProjectIfPresent(ctx context.Context, projectNS, excludeApp string) error {
-	existing := &unstructured.Unstructured{}
-	existing.SetGroupVersionKind(argoAppProjectGVK)
-	err := r.Get(ctx, types.NamespacedName{Namespace: r.argoNamespace(), Name: projectNS}, existing)
-	if err != nil {
-		if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
-			return nil
-		}
-		return err
-	}
-	repos, err := r.collectProjectDeliverySourceRepos(ctx, projectNS, excludeApp)
-	if err != nil {
-		return err
-	}
-	return r.upsertAppProject(ctx, projectNS, repos)
-}
-
-func (r *ApplicationReconciler) upsertAppProject(ctx context.Context, projectNS string, sourceRepos []string) error {
-	desired := newArgoAppProjectObject(r.argoNamespace(), projectNS, sourceRepos)
-	existing := &unstructured.Unstructured{}
-	existing.SetGroupVersionKind(argoAppProjectGVK)
-	err := r.Get(ctx, types.NamespacedName{Namespace: r.argoNamespace(), Name: projectNS}, existing)
-	if err != nil {
-		if !apierrors.IsNotFound(err) {
-			return err
-		}
-		return r.Create(ctx, desired)
-	}
-	existing.SetLabels(desired.GetLabels())
-	existing.Object["spec"] = desired.Object["spec"]
-	return r.Update(ctx, existing)
-}
-
-func (r *ApplicationReconciler) upsertArgoApplication(ctx context.Context, desired *unstructured.Unstructured) error {
+func (r *AppReconciler) upsertArgoApplication(ctx context.Context, desired *unstructured.Unstructured) error {
 	existing := &unstructured.Unstructured{}
 	existing.SetGroupVersionKind(argoApplicationGVK)
 	err := r.Get(ctx, types.NamespacedName{Namespace: desired.GetNamespace(), Name: desired.GetName()}, existing)
@@ -442,7 +413,7 @@ func (r *ApplicationReconciler) upsertArgoApplication(ctx context.Context, desir
 	return r.Update(ctx, existing)
 }
 
-func (r *ApplicationReconciler) deleteDerivedArgoApplications(
+func (r *AppReconciler) deleteDerivedArgoApplications(
 	ctx context.Context,
 	projectNS, appName string,
 	keepNames map[string]struct{},
@@ -495,22 +466,22 @@ func (r *ApplicationReconciler) deleteDerivedArgoApplications(
 	return nil
 }
 
-func (r *ApplicationReconciler) argoNamespace() string {
+func (r *AppReconciler) argoNamespace() string {
 	if ns := strings.TrimSpace(r.ArgoCDNamespace); ns != "" {
 		return ns
 	}
 	return DefaultArgoCDNamespace
 }
 
-func (r *ApplicationReconciler) registryHost() string {
+func (r *AppReconciler) registryHost() string {
 	if h := normalizeRegistryHost(r.RegistryHost); h != "" {
 		return h
 	}
 	return "registry.plateau.localhost"
 }
 
-// SetupWithManager registers ApplicationReconciler with Watches on RepoConn and plateau-registry Secret.
-func (r *ApplicationReconciler) SetupWithManager(mgr ctrl.Manager) error {
+// SetupWithManager registers AppReconciler with Watches on RepoConn, Env, and plateau-registry Secret.
+func (r *AppReconciler) SetupWithManager(mgr ctrl.Manager) error {
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&devopsv1alpha1.Application{}).
 		Watches(
@@ -518,14 +489,18 @@ func (r *ApplicationReconciler) SetupWithManager(mgr ctrl.Manager) error {
 			handler.EnqueueRequestsFromMapFunc(r.mapConnToApplications),
 		).
 		Watches(
+			&devopsv1alpha1.Env{},
+			handler.EnqueueRequestsFromMapFunc(r.mapEnvToApplications),
+		).
+		Watches(
 			&corev1.Secret{},
 			handler.EnqueueRequestsFromMapFunc(r.mapRegistrySecretToApplications),
 		).
-		Named("devops-application").
+		Named("devops-app").
 		Complete(r)
 }
 
-func (r *ApplicationReconciler) mapConnToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
+func (r *AppReconciler) mapConnToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
 	var apps devopsv1alpha1.ApplicationList
 	if err := r.List(ctx, &apps, client.InNamespace(obj.GetNamespace())); err != nil {
 		return nil
@@ -543,13 +518,34 @@ func (r *ApplicationReconciler) mapConnToApplications(ctx context.Context, obj c
 			}
 		}
 		if matched {
-			reqs = append(reqs, reconcile.Request{Namespace: app.Namespace, Name: app.Name})
+			reqs = append(reqs, reconcile.Request{NamespacedName: types.NamespacedName{Namespace: app.Namespace, Name: app.Name}})
 		}
 	}
 	return reqs
 }
 
-func (r *ApplicationReconciler) mapRegistrySecretToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
+func (r *AppReconciler) mapEnvToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
+	var apps devopsv1alpha1.ApplicationList
+	if err := r.List(ctx, &apps, client.InNamespace(obj.GetNamespace())); err != nil {
+		return nil
+	}
+	var reqs []reconcile.Request
+	for i := range apps.Items {
+		app := &apps.Items[i]
+		if app.Spec.Delivery == nil {
+			continue
+		}
+		for _, t := range app.Spec.Delivery.Targets {
+			if t.Env == obj.GetName() {
+				reqs = append(reqs, reconcile.Request{NamespacedName: types.NamespacedName{Namespace: app.Namespace, Name: app.Name}})
+				break
+			}
+		}
+	}
+	return reqs
+}
+
+func (r *AppReconciler) mapRegistrySecretToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
 	if obj.GetName() != RegistrySecretName {
 		return nil
 	}
@@ -562,7 +558,7 @@ func (r *ApplicationReconciler) mapRegistrySecretToApplications(ctx context.Cont
 		if !apps.Items[i].DeletionTimestamp.IsZero() {
 			continue
 		}
-		reqs = append(reqs, reconcile.Request{Namespace: apps.Items[i].Namespace, Name: apps.Items[i].Name})
+		reqs = append(reqs, reconcile.Request{NamespacedName: types.NamespacedName{Namespace: apps.Items[i].Namespace, Name: apps.Items[i].Name}})
 		break
 	}
 	return reqs

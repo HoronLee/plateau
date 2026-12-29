@@ -40,9 +40,9 @@ export type ApplicationErrorReason =
   | 'APPLICATION_ERROR_REASON_CLUSTER_UNAVAILABLE'
   | 'APPLICATION_ERROR_REASON_CONFLICT'
   | 'APPLICATION_ERROR_REASON_CONN_NOT_FOUND'
+  | 'APPLICATION_ERROR_REASON_ENV_NOT_FOUND'
   | 'APPLICATION_ERROR_REASON_ETAG_MISMATCH'
   | 'APPLICATION_ERROR_REASON_INVALID_SPEC'
-  | 'APPLICATION_ERROR_REASON_LOCATION_NOT_FOUND'
   | 'APPLICATION_ERROR_REASON_NOT_FOUND'
   | 'APPLICATION_ERROR_REASON_UNSPECIFIED';
 // SourceConfig binds an application to a source RepoConn and optional working directory.
@@ -62,7 +62,7 @@ export type ArtifactConfig = {
   repo?: string;
 };
 
-// DeliveryTarget declares one GitOps deployment environment reconciled via Argo CD.
+// DeliveryTarget declares one GitOps deployment target referencing a project Env.
 export type DeliveryTarget = {
   //
   // Behaviors: OPTIONAL
@@ -72,10 +72,7 @@ export type DeliveryTarget = {
   connRef?: string;
   //
   // Behaviors: REQUIRED
-  environment?: string;
-  //
-  // Behaviors: OPTIONAL
-  location?: string;
+  env?: string;
   //
   // Behaviors: REQUIRED
   path?: string;
@@ -91,7 +88,7 @@ export type DeliveryConfig = {
   targets?: DeliveryTarget[];
 };
 
-// DeliveryTargetStatus exposes controller-derived Argo CD association identifiers for one environment.
+// DeliveryTargetStatus exposes controller-derived Argo CD and target environment metadata for one target.
 export type DeliveryTargetStatus = {
   //
   // Behaviors: OUTPUT_ONLY
@@ -101,7 +98,16 @@ export type DeliveryTargetStatus = {
   argoUrl?: string;
   //
   // Behaviors: OUTPUT_ONLY
-  environment?: string;
+  env?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  envDisplayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  location?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetNamespace?: string;
 };
 
 // Application represents a project-scoped DevOps application spanning source, artifact, and delivery associations.
@@ -1084,6 +1090,274 @@ export function createArtifactServiceClient(
     },
   };
 }
+// EnvErrorReason classifies domain failures returned by EnvService.
+export type EnvErrorReason =
+  | 'ENV_ERROR_REASON_ALREADY_EXISTS'
+  | 'ENV_ERROR_REASON_CLUSTER_UNAVAILABLE'
+  | 'ENV_ERROR_REASON_CONFLICT'
+  | 'ENV_ERROR_REASON_ETAG_MISMATCH'
+  | 'ENV_ERROR_REASON_IN_USE'
+  | 'ENV_ERROR_REASON_INVALID_SPEC'
+  | 'ENV_ERROR_REASON_LOCATION_NOT_FOUND'
+  | 'ENV_ERROR_REASON_NOT_FOUND'
+  | 'ENV_ERROR_REASON_UNSPECIFIED';
+// Env represents a user-defined project deployment environment bound to one regional cluster location.
+export type Env = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  conditions?: Condition[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  createTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OPTIONAL
+  displayName?: string;
+  etag?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  generation?: string;
+  //
+  // Behaviors: REQUIRED, IMMUTABLE
+  location?: string;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  observedGeneration?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  reconciling?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  referencedBy?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetNamespace?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  uid?: string;
+};
+
+// CreateEnvRequest creates a deployment environment under a project.
+export type CreateEnvRequest = {
+  //
+  // Behaviors: REQUIRED
+  env?: Env;
+  //
+  // Behaviors: REQUIRED
+  envId?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+};
+
+// GetEnvRequest retrieves one deployment environment by canonical resource name.
+export type GetEnvRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+// ListEnvsRequest paginates deployment environments under a project.
+export type ListEnvsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+};
+
+// ListEnvsResponse returns a page of deployment environments.
+export type ListEnvsResponse = {
+  envs?: Env[];
+  nextPageToken?: string;
+};
+
+// UpdateEnvRequest applies partial updates to an existing deployment environment.
+export type UpdateEnvRequest = {
+  //
+  // Behaviors: REQUIRED
+  env?: Env;
+  //
+  // Behaviors: OPTIONAL
+  updateMask?: wellKnownFieldMask;
+};
+
+// DeleteEnvRequest deletes an unreferenced deployment environment.
+export type DeleteEnvRequest = {
+  //
+  // Behaviors: OPTIONAL
+  allowMissing?: boolean;
+  //
+  // Behaviors: OPTIONAL
+  etag?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+// EnvService manages project-scoped deployment environments bound to target regional clusters.
+export interface EnvService {
+  // CreateEnv creates a deployment environment under a project.
+  CreateEnv(
+    request: CreateEnvRequest,
+  ): Promise<Env>;
+  // GetEnv returns one deployment environment by canonical resource name.
+  GetEnv(
+    request: GetEnvRequest,
+  ): Promise<Env>;
+  // ListEnvs paginates deployment environments belonging to a project.
+  ListEnvs(
+    request: ListEnvsRequest,
+  ): Promise<ListEnvsResponse>;
+  // UpdateEnv applies partial mutable metadata updates to an existing deployment environment.
+  UpdateEnv(
+    request: UpdateEnvRequest,
+  ): Promise<Env>;
+  // DeleteEnv deletes an unreferenced deployment environment and reclaims its scoped workload namespace.
+  DeleteEnv(
+    request: DeleteEnvRequest,
+  ): Promise<wellKnownEmpty>;
+}
+
+export function createEnvServiceClient(
+  transport: ClientTransport,
+): EnvService {
+  return {
+    CreateEnv(request) {
+      if (request.env === undefined || request.env === null) {
+        throw new Error('missing required field request.env');
+      }
+      if (request.envId === undefined || request.envId === null || request.envId === '') {
+        throw new Error('missing required field request.env_id');
+      }
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/envs`;
+      const body = JSON.stringify(request?.env ?? {});
+      const queryParams: string[] = [];
+      if (request.envId !== undefined && request.envId !== null) {
+        queryParams.push(
+          `envId=${encodeURIComponent(request.envId.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<Env>(uri, 'POST', body, {
+        service: 'EnvService',
+        method: 'CreateEnv',
+      });
+    },
+    GetEnv(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<Env>(path, 'GET', body, {
+        service: 'EnvService',
+        method: 'GetEnv',
+      });
+    },
+    ListEnvs(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/envs`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListEnvsResponse>(uri, 'GET', body, {
+        service: 'EnvService',
+        method: 'ListEnvs',
+      });
+    },
+    UpdateEnv(request) {
+      if (request.env?.name === undefined || request.env?.name === null || request.env?.name === '') {
+        throw new Error('missing required field request.env.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.env.name)}`;
+      const body = JSON.stringify(request?.env ?? {});
+      const queryParams: string[] = [];
+      if (request.updateMask !== undefined && request.updateMask !== null) {
+        queryParams.push(
+          `updateMask=${encodeURIComponent(request.updateMask.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<Env>(uri, 'PATCH', body, {
+        service: 'EnvService',
+        method: 'UpdateEnv',
+      });
+    },
+    DeleteEnv(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.etag !== undefined && request.etag !== null) {
+        queryParams.push(
+          `etag=${encodeURIComponent(request.etag.toString())}`,
+        );
+      }
+      if (request.allowMissing !== undefined && request.allowMissing !== null) {
+        queryParams.push(
+          `allowMissing=${encodeURIComponent(request.allowMissing.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<wellKnownEmpty>(uri, 'DELETE', body, {
+        service: 'EnvService',
+        method: 'DeleteEnv',
+      });
+    },
+  };
+}
 // LocationService exposes Kubernetes deployment target clusters enabled for DevOps under a tenant project.
 export interface LocationService {
   // ListLocations returns DevOps target clusters available to a tenant project.
@@ -1892,6 +2166,7 @@ export function createRepoConnServiceClient(
 export class ApiClient {
   private _applicationService?: ApplicationService;
   private _artifactService?: ArtifactService;
+  private _envService?: EnvService;
   private _locationService?: LocationService;
   private _pipelineRunService?: PipelineRunService;
   private _pipelineService?: PipelineService;
@@ -1908,6 +2183,10 @@ export class ApiClient {
 
   get artifactService(): ArtifactService {
     return this._artifactService ??= createArtifactServiceClient(this._transport);
+  }
+
+  get envService(): EnvService {
+    return this._envService ??= createEnvServiceClient(this._transport);
   }
 
   get locationService(): LocationService {

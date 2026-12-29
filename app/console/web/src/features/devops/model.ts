@@ -1,6 +1,7 @@
 import type {
   Application,
   Condition,
+  Env,
   PipelineRun,
   PipelineRunState,
   PipelineStep,
@@ -11,6 +12,7 @@ import type {
   RepoRefSummary,
 } from "@plateau/api/plateau/devops/v1"
 import { ApplicationName } from "@plateau/api/plateau/devops/v1/application.crud"
+import { EnvName } from "@plateau/api/plateau/devops/v1/env.crud"
 import { RepoConnName } from "@plateau/api/plateau/devops/v1/repo_conn.crud"
 
 import type { SemanticStatusTone } from "@/components/brand/console-brand-mark"
@@ -33,6 +35,11 @@ export function extractRepoConnId(name?: string): string {
 export function extractApplicationId(name?: string): string {
   if (!name) return ""
   return ApplicationName.tryParse(name)?.application ?? name
+}
+
+export function extractEnvId(name?: string): string {
+  if (!name) return ""
+  return EnvName.tryParse(name)?.env ?? name
 }
 
 export function toRepoWebUrl(repoUrl?: string): string | undefined {
@@ -233,6 +240,22 @@ export function filterRepoConns(
   })
 }
 
+export function filterEnvs(
+  items: readonly Env[],
+  keyword: string,
+  locationLabels?: ReadonlyMap<string, string>
+): Env[] {
+  const term = keyword.trim().toLowerCase()
+  if (!term) return [...items]
+  return items.filter((item) => {
+    const id = extractEnvId(item.name)
+    const locLabel = item.location ? locationLabels?.get(item.location) : undefined
+    return [id, item.displayName, item.location, locLabel, item.targetNamespace].some((field) =>
+      field?.toLowerCase().includes(term)
+    )
+  })
+}
+
 export function filterApplications(
   items: readonly Application[],
   keyword: string,
@@ -252,7 +275,7 @@ export function filterApplications(
       app.source?.contextDir,
       app.artifact?.repo,
       ...(app.delivery?.targets ?? []).flatMap((target) => [
-        target.environment,
+        target.env,
         target.connRef,
         target.path,
       ]),

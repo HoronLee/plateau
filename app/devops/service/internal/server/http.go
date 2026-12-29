@@ -29,6 +29,7 @@ func NewHTTPServer(
 	ociTokenSvc *service.OCITokenService,
 	locSvc *service.LocationService,
 	repoConnSvc *service.RepoConnService,
+	envSvc *service.EnvService,
 	appSvc *service.ApplicationService,
 	pipelineSvc *service.PipelineService,
 	pipelineRunSvc *service.PipelineRunService,
@@ -57,6 +58,7 @@ func NewHTTPServer(
 			)
 			devopsv1.RegisterLocationServiceHTTPServer(s, locSvc)
 			devopsv1.RegisterRepoConnServiceHTTPServer(s, repoConnSvc)
+			devopsv1.RegisterEnvServiceHTTPServer(s, envSvc)
 			devopsv1.RegisterApplicationServiceHTTPServer(s, appSvc)
 			devopsv1.RegisterPipelineServiceHTTPServer(s, pipelineSvc)
 			devopsv1.RegisterPipelineRunServiceHTTPServer(s, pipelineRunSvc)

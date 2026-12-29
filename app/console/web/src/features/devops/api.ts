@@ -4,10 +4,13 @@ import {
   createApiClient,
   type Application,
   type CreateApplicationRequest,
+  type CreateEnvRequest,
   type CreateRepoConnRequest,
   type DeleteApplicationRequest,
+  type DeleteEnvRequest,
   type DeleteRepoConnRequest,
   type DiscoverReposRequest,
+  type Env,
   type Pipeline,
   type PipelineRunState,
   type RepoConn,
@@ -15,6 +18,7 @@ import {
   type SetupRepoWebhookRequest,
   type StarterPipelinePreset,
   type UpdateApplicationRequest,
+  type UpdateEnvRequest,
   type UpdateRepoConnRequest,
 } from "@plateau/api/plateau/devops/v1"
 import { ApplicationName } from "@plateau/api/plateau/devops/v1/application.crud"
@@ -48,6 +52,7 @@ export function createDevOpsApi(signal?: AbortSignal, sse?: SSEOptions) {
 export const devopsKeys = {
   locations: (project: string) => ["devops", project, "locations"] as const,
   repoConns: (project: string) => ["devops", project, "repoConns"] as const,
+  envs: (project: string) => ["devops", project, "envs"] as const,
   applications: (project: string) => ["devops", project, "applications"] as const,
   application: (name: string) => ["devops", "application", name] as const,
   pipelines: (project: string, params: { repoConnId?: string; applicationId?: string; ref?: string }) =>
@@ -128,6 +133,30 @@ export function useRepoConns(projectId: string) {
           .ListRepoConns({ parent, pageSize: 100, pageToken })
           .catch(onRequestError)
         items.push(...(page.repoConns ?? []))
+        pageToken = page.nextPageToken || undefined
+      } while (pageToken)
+      return items
+    },
+    refetchInterval: ({ state }) => {
+      const hasReconciling = state.data?.some((item) => item.reconciling)
+      return hasReconciling && (!state.error || isTemporaryReadError(state.error)) ? 2500 : false
+    },
+  })
+}
+
+export function useEnvs(projectId: string) {
+  const parent = ProjectName.format({ project: projectId })
+  return useQuery({
+    queryKey: devopsKeys.envs(projectId),
+    queryFn: async ({ signal }) => {
+      const { envService } = createDevOpsApi(signal)
+      const items: Env[] = []
+      let pageToken: string | undefined
+      do {
+        const page = await envService
+          .ListEnvs({ parent, pageSize: 100, pageToken })
+          .catch(onRequestError)
+        items.push(...(page.envs ?? []))
         pageToken = page.nextPageToken || undefined
       } while (pageToken)
       return items
@@ -495,12 +524,34 @@ export function useDevOpsWriter(projectId: string) {
       void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
       return updated
     },
+    async createEnv(request: CreateEnvRequest) {
+      const created = await runWrite(() =>
+        createDevOpsApi().envService.CreateEnv(request)
+      )
+      void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
+      return created
+    },
+    async updateEnv(request: UpdateEnvRequest) {
+      const updated = await runWrite(() =>
+        createDevOpsApi().envService.UpdateEnv(request)
+      )
+      void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
+      return updated
+    },
+    async deleteEnv(request: DeleteEnvRequest) {
+      await runWrite(() =>
+        createDevOpsApi().envService.DeleteEnv(request)
+      )
+      void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
+    },
     async createApplication(request: CreateApplicationRequest) {
       const created = await runWrite(() =>
         createDevOpsApi().applicationService.CreateApplication(request)
       )
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
       return created
     },
     async updateApplication(request: UpdateApplicationRequest) {
@@ -512,6 +563,7 @@ export function useDevOpsWriter(projectId: string) {
       }
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
       return updated
     },
     async deleteApplication(request: DeleteApplicationRequest) {
@@ -523,6 +575,7 @@ export function useDevOpsWriter(projectId: string) {
       }
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
+      void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
     },
   }
 }

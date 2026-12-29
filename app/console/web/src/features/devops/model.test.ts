@@ -1,6 +1,6 @@
 import assert from "node:assert/strict"
 import test from "node:test"
-import type { Application, PipelineTaskRun, RepoConn } from "@plateau/api/plateau/devops/v1"
+import type { Application, Env, PipelineTaskRun, RepoConn } from "@plateau/api/plateau/devops/v1"
 
 import { parseAnsiSegments, stripAnsi } from "./ansi.ts"
 import {
@@ -11,8 +11,10 @@ import {
   buildRegistryTagWebUrl,
   computeDagColumns,
   deriveRepoConnId,
+  extractEnvId,
   extractImageRepo,
   filterApplications,
+  filterEnvs,
   filterRepoConns,
   formatBytes,
   formatDurationMs,
@@ -41,14 +43,14 @@ test("applicationMode distinguishes CI-only, CD-only, and CI+CD apps", () => {
   const cdOnly: Application = {
     name: "projects/p1/applications/landing",
     delivery: {
-      targets: [{ environment: "prod", connRef: "deploy-repo", path: "apps/landing" }],
+      targets: [{ env: "prod", connRef: "deploy-repo", path: "apps/landing" }],
     },
   }
   const full: Application = {
     name: "projects/p1/applications/api",
     source: { connRef: "main-repo", contextDir: "services/api" },
     delivery: {
-      targets: [{ environment: "dev", connRef: "deploy-repo", path: "apps/api/dev" }],
+      targets: [{ env: "dev", connRef: "deploy-repo", path: "apps/api/dev" }],
     },
   }
 
@@ -164,11 +166,36 @@ test("filters narrow repo connections and applications by keyword and mode", () 
     { name: "projects/p1/applications/a", source: { connRef: "main-repo" } },
     {
       name: "projects/p1/applications/b",
-      delivery: { targets: [{ environment: "prod", connRef: "deploy-repo", path: "k8s" }] },
+      delivery: { targets: [{ env: "prod", connRef: "deploy-repo", path: "k8s" }] },
     },
   ]
   assert.equal(filterApplications(apps, "", "ci").length, 1)
   assert.equal(filterApplications(apps, "prod", "all").length, 1)
+
+  const envs: Env[] = [
+    {
+      name: "projects/p1/envs/dev",
+      displayName: "开发环境",
+      location: "local",
+      targetNamespace: "pcp-aaaaaaaaaaaaaaaa",
+    },
+    {
+      name: "projects/p1/envs/prod",
+      displayName: "生产环境",
+      location: "cn-east",
+      targetNamespace: "pcp-bbbbbbbbbbbbbbbb",
+    },
+  ]
+  const locLabels = new Map([
+    ["local", "本地集群"],
+    ["cn-east", "华东集群"],
+  ])
+  assert.equal(extractEnvId(envs[0].name), "dev")
+  assert.equal(extractEnvId(""), "")
+  assert.equal(filterEnvs(envs, "开发", locLabels).length, 1)
+  assert.equal(filterEnvs(envs, "华东", locLabels).length, 1)
+  assert.equal(filterEnvs(envs, "pcp-bbbb", locLabels).length, 1)
+  assert.equal(filterEnvs(envs, "", locLabels).length, 2)
 })
 
 test("tokenScopeHint lists required token scopes per provider", () => {

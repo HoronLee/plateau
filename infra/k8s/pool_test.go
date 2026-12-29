@@ -127,6 +127,18 @@ func TestPoolHotReloadCapabilitiesAndFaultIsolation(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, "https://asia-a.example.internal:6443", asiaRC.Host)
 
+	// IsInCluster distinguishes local fallback / in-cluster Secrets from remote kubeconfigs.
+	localInCluster, err := pool.IsInCluster("local", "cloudrun")
+	require.NoError(t, err)
+	require.True(t, localInCluster)
+
+	asiaInCluster, err := pool.IsInCluster("asia-east1", "cloudrun")
+	require.NoError(t, err)
+	require.False(t, asiaInCluster)
+
+	_, err = pool.IsInCluster("us-west1", "cloudsql")
+	require.ErrorIs(t, err, k8s.ErrLocationNotFound)
+
 	// CloudSQL sees only asia-east1 and local (fallback); us-west1 is rejected by capability whitelist.
 	sqlLocs := pool.ListLocations("cloudsql")
 	require.Len(t, sqlLocs, 2)

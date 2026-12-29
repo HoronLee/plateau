@@ -74,7 +74,7 @@ func (d *Data) liveOwnedRevision(
 	name cloudrunv1.RevisionName,
 	serviceUID string,
 ) (kubernetes.Interface, servingclient.Interface, *servingv1.Service, *servingv1.Revision, error) {
-	ns, err := k8s.WorkloadNamespaceName(name.Project)
+	ns, err := k8s.WorkloadNSName(name.Project)
 	if err != nil {
 		return nil, nil, nil, nil, biz.InvalidSpecf("%v", err)
 	}
@@ -137,7 +137,7 @@ func (r *revisionRepo) GetRevision(ctx context.Context, name cloudrunv1.Revision
 }
 
 func (r *revisionRepo) ListRevisions(ctx context.Context, parent cloudrunv1.ServiceName, uid string, pageSize int, pageToken string) ([]*cloudrunv1.Revision, string, error) {
-	ns, err := k8s.WorkloadNamespaceName(parent.Project)
+	ns, err := k8s.WorkloadNSName(parent.Project)
 	if err != nil {
 		return nil, "", biz.InvalidSpecf("%v", err)
 	}

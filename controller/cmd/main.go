@@ -17,6 +17,7 @@ limitations under the License.
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
 	"log/slog"
@@ -40,9 +41,11 @@ import (
 	metricsserver "sigs.k8s.io/controller-runtime/pkg/metrics/server"
 	"sigs.k8s.io/controller-runtime/pkg/webhook"
 
+	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
 	devopscontroller "github.com/HoronLee/plateau/controller/internal/controller/devops"
+	"github.com/HoronLee/plateau/infra/k8s"
 	// +kubebuilder:scaffold:imports
 )
 
@@ -188,8 +191,26 @@ func main() {
 		os.Exit(1)
 	}
 
+	platformNamespace := envOrDefault("PLATFORM_NAMESPACE", devopscontroller.DefaultPlatformNamespace)
 	argoCDNamespace := envOrDefault("ARGOCD_NAMESPACE", devopscontroller.DefaultArgoCDNamespace)
 	registryHost := envOrDefault("REGISTRY_PUBLIC_ORIGIN", "https://registry.plateau.localhost")
+
+	poolCtx, poolCancel := context.WithTimeout(context.Background(), 30*time.Second)
+	clusterPool, poolCleanup, err := k8s.NewPool(
+		poolCtx,
+		&k8spb.Cluster{
+			Namespace:     proto.String(platformNamespace),
+			LocalFallback: proto.Bool(true),
+		},
+		slog.Default(),
+		k8s.WithClientOptions(k8s.WithRESTConfig(mgr.GetConfig())),
+	)
+	poolCancel()
+	if err != nil {
+		setupLog.Error(err, "Failed to initialize multi-cluster pool")
+		os.Exit(1)
+	}
+	defer poolCleanup()
 
 	var provisioner devopscontroller.RegistryCredentialProvisioner
 	if rmEndpoint := strings.TrimSpace(envOrDefault("RESOURCEMANAGER_DIRECT_ADDR", "resourcemanager-service:20031")); rmEndpoint != "" {
@@ -221,14 +242,36 @@ func main() {
 		setupLog.Error(err, "Unable to create controller", "controller", "RepoConn")
 		os.Exit(1)
 	}
-	if err := (&devopscontroller.ApplicationReconciler{
+	if err := (&devopscontroller.ClusterSecretReconciler{
+		Client:            mgr.GetClient(),
+		Scheme:            mgr.GetScheme(),
+		PlatformNamespace: platformNamespace,
+		ArgoCDNamespace:   argoCDNamespace,
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "Unable to create controller", "controller", "ClusterSecret")
+		os.Exit(1)
+	}
+	if err := (&devopscontroller.EnvReconciler{
 		Client:              mgr.GetClient(),
 		Scheme:              mgr.GetScheme(),
+		Pool:                clusterPool,
+		PlatformNamespace:   platformNamespace,
 		ArgoCDNamespace:     argoCDNamespace,
 		RegistryHost:        registryHost,
 		RegistryProvisioner: provisioner,
 	}).SetupWithManager(mgr); err != nil {
-		setupLog.Error(err, "Unable to create controller", "controller", "Application")
+		setupLog.Error(err, "Unable to create controller", "controller", "Env")
+		os.Exit(1)
+	}
+	if err := (&devopscontroller.AppReconciler{
+		Client:              mgr.GetClient(),
+		Scheme:              mgr.GetScheme(),
+		Pool:                clusterPool,
+		ArgoCDNamespace:     argoCDNamespace,
+		RegistryHost:        registryHost,
+		RegistryProvisioner: provisioner,
+	}).SetupWithManager(mgr); err != nil {
+		setupLog.Error(err, "Unable to create controller", "controller", "App")
 		os.Exit(1)
 	}
 	// +kubebuilder:scaffold:builder

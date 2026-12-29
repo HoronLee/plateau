@@ -657,7 +657,7 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	ctx := t.Context()
 
 	projID := "019ae38f-1111-7abc-89de-0123456789ab"
-	ns, err := k8s.WorkloadNamespaceName(projID)
+	ns, err := k8s.WorkloadNSName(projID)
 	require.NoError(t, err)
 	require.Len(t, ns, 20)
 
@@ -979,7 +979,7 @@ func TestDataMultiRegionDegradationAndEventIsolation(t *testing.T) {
 	driftName := cloudrunv1.NewServiceName(projID, "local", "web-drift")
 	driftedCreated, err := svcUC.CreateService(ctx, driftName, prep)
 	require.NoError(t, err)
-	ns, err := k8s.WorkloadNamespaceName(projID)
+	ns, err := k8s.WorkloadNSName(projID)
 	require.NoError(t, err)
 	localCluster.mu.Lock()
 	delete(localCluster.services[ns], "web-drift")
