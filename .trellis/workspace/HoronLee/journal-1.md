@@ -1449,3 +1449,27 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 51: 完成 D5 项目环境与 Argo CD 租户隔离
+<!-- trellis-session: v=2 fp=7d7fd335bc679e7a -->
+
+**Date**: 2026-12-29
+**Task**: 完成 D5 项目环境与 Argo CD 租户隔离
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+完成 Plateau DevOps D5 项目环境与 Argo CD 多租户隔离：扩展 infra/k8s 子作用域 20 字符命名空间与 IsInCluster 并精简既有命名；Identity 仅为受信任内置客户端开放按需 OIDC groups Scope，并通过私有静态配置 group_mappings（含 first_match）在 data 层通用投影 OpenFGA 关系（由 openfga.RelationGroup 统一三段冒号格式，保持 Identity 零业务硬编码并在单测校验 .fga 存在性）；清理 Argo CD 静态 demo 清单；新增 Env Proto/CRD、ClusterSecretReconciler、EnvReconciler、AppReconciler 与共享 AppProject 细粒度角色同步；实现 app/devops/service EnvService 与 ApplicationService 环境强校验；上线 Console 项目「环境」管理页与应用表单原地新建环境联动；完成本地集群端到端、Argo CD Casbin 策略验证与全量独立门禁并同步规范文档。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `fb82ff48` | docs(task): 启动 D5 项目环境与 Argo CD 租户隔离任务 |
+| `7acccf17` | feat(devops)!: 实现项目环境管理与 Argo CD 多租户隔离 |
+
+### Status
+
+[OK] **Completed**
