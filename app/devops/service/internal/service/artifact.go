@@ -207,6 +207,8 @@ func artifactError(ctx context.Context, err error) error {
 			return devopsv1.ErrorArtifactErrorReasonInvalidArgument("%s", err.Error())
 		case errors.Is(err, biz.ErrRegistryUnavailable):
 			return devopsv1.ErrorArtifactErrorReasonRegistryUnavailable("%s", err.Error())
+		case errors.Is(err, biz.ErrConflict):
+			return devopsv1.ErrorArtifactErrorReasonConflict("devops resource ownership conflict")
 		case errors.Is(err, biz.ErrClusterUnavailable):
 			return unavailable
 		}

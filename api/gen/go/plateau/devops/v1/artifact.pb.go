@@ -38,6 +38,7 @@ const (
 	ArtifactErrorReason_ARTIFACT_ERROR_REASON_INVALID_ARGUMENT      ArtifactErrorReason = 3
 	ArtifactErrorReason_ARTIFACT_ERROR_REASON_CLUSTER_UNAVAILABLE   ArtifactErrorReason = 4
 	ArtifactErrorReason_ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE  ArtifactErrorReason = 5
+	ArtifactErrorReason_ARTIFACT_ERROR_REASON_CONFLICT              ArtifactErrorReason = 6
 )
 
 // Enum value maps for ArtifactErrorReason.
@@ -49,6 +50,7 @@ var (
 		3: "ARTIFACT_ERROR_REASON_INVALID_ARGUMENT",
 		4: "ARTIFACT_ERROR_REASON_CLUSTER_UNAVAILABLE",
 		5: "ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE",
+		6: "ARTIFACT_ERROR_REASON_CONFLICT",
 	}
 	ArtifactErrorReason_value = map[string]int32{
 		"ARTIFACT_ERROR_REASON_UNSPECIFIED":           0,
@@ -57,6 +59,7 @@ var (
 		"ARTIFACT_ERROR_REASON_INVALID_ARGUMENT":      3,
 		"ARTIFACT_ERROR_REASON_CLUSTER_UNAVAILABLE":   4,
 		"ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE":  5,
+		"ARTIFACT_ERROR_REASON_CONFLICT":              6,
 	}
 )
 
@@ -809,14 +812,15 @@ const file_plateau_devops_v1_artifact_proto_rawDesc = "" +
 	"\x04repo\x18\x03 \x01(\tR\x04repo\x12(\n" +
 	"\x10registry_web_url\x18\x04 \x01(\tR\x0eregistryWebUrl\x12+\n" +
 	"\x11registry_external\x18\x05 \x01(\bR\x10registryExternal\x12+\n" +
-	"\x11registry_degraded\x18\x06 \x01(\bR\x10registryDegraded*\xc7\x02\n" +
+	"\x11registry_degraded\x18\x06 \x01(\bR\x10registryDegraded*\xf2\x02\n" +
 	"\x13ArtifactErrorReason\x12%\n" +
 	"!ARTIFACT_ERROR_REASON_UNSPECIFIED\x10\x00\x12*\n" +
 	"\x1fARTIFACT_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x126\n" +
 	"+ARTIFACT_ERROR_REASON_APPLICATION_NOT_FOUND\x10\x02\x1a\x05\xa8\xd4\x18\x94\x03\x121\n" +
 	"&ARTIFACT_ERROR_REASON_INVALID_ARGUMENT\x10\x03\x1a\x05\xa8\xd4\x18\x90\x03\x124\n" +
 	")ARTIFACT_ERROR_REASON_CLUSTER_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x125\n" +
-	"*ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE\x10\x05\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x032\x9f\x04\n" +
+	"*ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE\x10\x05\x1a\x05\xa8\xd4\x18\xf7\x03\x12)\n" +
+	"\x1eARTIFACT_ERROR_REASON_CONFLICT\x10\x06\x1a\x05\xa8\xd4\x18\x99\x03\x1a\x05\xa0\xd4\x18\xf4\x032\x9f\x04\n" +
 	"\x0fArtifactService\x12\xeb\x01\n" +
 	"\x11ListArtifactRepos\x12+.plateau.devops.v1.ListArtifactReposRequest\x1a,.plateau.devops.v1.ListArtifactReposResponse\"{\xdaA\x06parent\xc2\xc1\x18:\b\x02\x12\x0fcan_view_devops\x1a\aproject2\x1c\n" +
 	"\x06parent\x12\x12projects/{project}\x82\xd3\xe4\x93\x02.\x12,/v1/devops/{parent=projects/*}/artifactRepos\x12\x8f\x02\n" +

@@ -63,6 +63,7 @@ enum ArtifactErrorReason {
   ARTIFACT_ERROR_REASON_INVALID_ARGUMENT = 3 [(servora.errors.v1.code) = 400];
   ARTIFACT_ERROR_REASON_CLUSTER_UNAVAILABLE = 4 [(servora.errors.v1.code) = 503];
   ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE = 5 [(servora.errors.v1.code) = 503];
+  ARTIFACT_ERROR_REASON_CONFLICT = 6 [(servora.errors.v1.code) = 409];
 }
 
 // ArtifactBuildRun summarizes one successful CI PipelineRun that produced an immutable artifact digest.

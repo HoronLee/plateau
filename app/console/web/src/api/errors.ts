@@ -181,6 +181,7 @@ const pipelineMessages: Record<PipelineErrorReason, string | undefined> = {
   PIPELINE_ERROR_REASON_GIT_AUTH_FAILED: "读取代码仓库失败，访问令牌无效或权限不足。",
   PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE: "代码托管服务暂时不可达，请稍后重试。",
   PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
+  PIPELINE_ERROR_REASON_CONFLICT: "流水线空间状态发生冲突，请刷新后重试。",
 }
 
 const pipelineRunMessages: Record<PipelineRunErrorReason, string | undefined> = {
@@ -189,6 +190,7 @@ const pipelineRunMessages: Record<PipelineRunErrorReason, string | undefined> = 
   PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT: "执行记录筛选参数无效。",
   PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
   PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE: "历史执行归档服务暂时不可用，请稍后重试。",
+  PIPELINE_RUN_ERROR_REASON_CONFLICT: "执行空间状态发生冲突，请刷新后重试。",
 }
 
 const envMessages: Record<EnvErrorReason, string | undefined> = {
@@ -222,6 +224,7 @@ const artifactMessages: Record<ArtifactErrorReason, string | undefined> = {
   ARTIFACT_ERROR_REASON_INVALID_ARGUMENT: "制品查询参数无效。",
   ARTIFACT_ERROR_REASON_CLUSTER_UNAVAILABLE: "控制面集群暂时不可用，请稍后重试。",
   ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE: "镜像库服务暂时不可用，请稍后重试。",
+  ARTIFACT_ERROR_REASON_CONFLICT: "制品空间状态发生冲突，请刷新后重试。",
 }
 
 const GIT_UPSTREAM_REASONS: ReadonlySet<string> = new Set([

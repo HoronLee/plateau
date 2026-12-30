@@ -196,8 +196,10 @@ func pipelineRunError(ctx context.Context, err error) error {
 			return devopsv1.ErrorPipelineRunErrorReasonNotFound("pipeline run not found")
 		case errors.Is(err, biz.ErrInvalidSpec):
 			return devopsv1.ErrorPipelineRunErrorReasonInvalidArgument("%s", err.Error())
+		case errors.Is(err, biz.ErrConflict):
+			return devopsv1.ErrorPipelineRunErrorReasonConflict("devops resource ownership conflict")
 		case errors.Is(err, biz.ErrResultsUnavailable):
-			return devopsv1.ErrorPipelineRunErrorReasonResultsUnavailable("%s", err.Error())
+			return devopsv1.ErrorPipelineRunErrorReasonResultsUnavailable("pipeline results are temporarily unavailable")
 		case errors.Is(err, biz.ErrClusterUnavailable):
 			return unavailable
 		}

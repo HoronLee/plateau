@@ -40,6 +40,7 @@ const (
 	PipelineErrorReason_PIPELINE_ERROR_REASON_GIT_AUTH_FAILED          PipelineErrorReason = 6
 	PipelineErrorReason_PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE PipelineErrorReason = 7
 	PipelineErrorReason_PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE      PipelineErrorReason = 8
+	PipelineErrorReason_PIPELINE_ERROR_REASON_CONFLICT                 PipelineErrorReason = 9
 )
 
 // Enum value maps for PipelineErrorReason.
@@ -54,6 +55,7 @@ var (
 		6: "PIPELINE_ERROR_REASON_GIT_AUTH_FAILED",
 		7: "PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE",
 		8: "PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE",
+		9: "PIPELINE_ERROR_REASON_CONFLICT",
 	}
 	PipelineErrorReason_value = map[string]int32{
 		"PIPELINE_ERROR_REASON_UNSPECIFIED":              0,
@@ -65,6 +67,7 @@ var (
 		"PIPELINE_ERROR_REASON_GIT_AUTH_FAILED":          6,
 		"PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE": 7,
 		"PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE":      8,
+		"PIPELINE_ERROR_REASON_CONFLICT":                 9,
 	}
 )
 
@@ -935,7 +938,7 @@ const file_plateau_devops_v1_pipeline_proto_rawDesc = "" +
 	"\braw_yaml\x18\x04 \x01(\tB\x04\xe2A\x01\x03R\arawYaml\x12&\n" +
 	"\frepo_web_url\x18\x05 \x01(\tB\x04\xe2A\x01\x03R\n" +
 	"repoWebUrl\x12+\n" +
-	"\x0edefault_branch\x18\x06 \x01(\tB\x04\xe2A\x01\x03R\rdefaultBranch*\xee\x03\n" +
+	"\x0edefault_branch\x18\x06 \x01(\tB\x04\xe2A\x01\x03R\rdefaultBranch*\x99\x04\n" +
 	"\x13PipelineErrorReason\x12%\n" +
 	"!PIPELINE_ERROR_REASON_UNSPECIFIED\x10\x00\x12*\n" +
 	"\x1fPIPELINE_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x126\n" +
@@ -945,7 +948,8 @@ const file_plateau_devops_v1_pipeline_proto_rawDesc = "" +
 	".PIPELINE_ERROR_REASON_GIT_PROVIDER_UNSUPPORTED\x10\x05\x1a\x05\xa8\xd4\x18\x90\x03\x120\n" +
 	"%PIPELINE_ERROR_REASON_GIT_AUTH_FAILED\x10\x06\x1a\x05\xa8\xd4\x18\xf6\x03\x129\n" +
 	".PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE\x10\a\x1a\x05\xa8\xd4\x18\xf7\x03\x124\n" +
-	")PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE\x10\b\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x03*\x9d\x01\n" +
+	")PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE\x10\b\x1a\x05\xa8\xd4\x18\xf7\x03\x12)\n" +
+	"\x1ePIPELINE_ERROR_REASON_CONFLICT\x10\t\x1a\x05\xa8\xd4\x18\x99\x03\x1a\x05\xa0\xd4\x18\xf4\x03*\x9d\x01\n" +
 	"\x15StarterPipelinePreset\x12'\n" +
 	"#STARTER_PIPELINE_PRESET_UNSPECIFIED\x10\x00\x12+\n" +
 	"'STARTER_PIPELINE_PRESET_MAIN_BUILD_PUSH\x10\x01\x12.\n" +

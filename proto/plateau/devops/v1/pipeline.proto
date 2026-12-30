@@ -81,6 +81,7 @@ enum PipelineErrorReason {
   PIPELINE_ERROR_REASON_GIT_AUTH_FAILED = 6 [(servora.errors.v1.code) = 502];
   PIPELINE_ERROR_REASON_GIT_UPSTREAM_UNAVAILABLE = 7 [(servora.errors.v1.code) = 503];
   PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE = 8 [(servora.errors.v1.code) = 503];
+  PIPELINE_ERROR_REASON_CONFLICT = 9 [(servora.errors.v1.code) = 409];
 }
 
 // StarterPipelinePreset selects which starter Tekton PaC YAML template to render for an application.

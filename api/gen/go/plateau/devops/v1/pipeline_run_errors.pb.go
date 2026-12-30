@@ -70,3 +70,15 @@ func IsPipelineRunErrorReasonResultsUnavailable(err error) bool {
 func ErrorPipelineRunErrorReasonResultsUnavailable(format string, args ...any) *errors.Error {
 	return errors.New(503, PipelineRunErrorReason_PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE.String(), fmt.Sprintf(format, args...))
 }
+
+func IsPipelineRunErrorReasonConflict(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == PipelineRunErrorReason_PIPELINE_RUN_ERROR_REASON_CONFLICT.String() && e.Code == 409
+}
+
+func ErrorPipelineRunErrorReasonConflict(format string, args ...any) *errors.Error {
+	return errors.New(409, PipelineRunErrorReason_PIPELINE_RUN_ERROR_REASON_CONFLICT.String(), fmt.Sprintf(format, args...))
+}

@@ -145,6 +145,8 @@ func pipelineError(ctx context.Context, err error) error {
 			return devopsv1.ErrorPipelineErrorReasonGitAuthFailed("%s", biz.GitUpstreamDetail(err))
 		case errors.Is(err, biz.ErrGitUpstreamUnavailable):
 			return devopsv1.ErrorPipelineErrorReasonGitUpstreamUnavailable("%s", biz.GitUpstreamDetail(err))
+		case errors.Is(err, biz.ErrConflict):
+			return devopsv1.ErrorPipelineErrorReasonConflict("devops resource ownership conflict")
 		case errors.Is(err, biz.ErrClusterUnavailable):
 			return unavailable
 		}

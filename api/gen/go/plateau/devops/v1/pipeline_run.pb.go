@@ -37,6 +37,7 @@ const (
 	PipelineRunErrorReason_PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT    PipelineRunErrorReason = 2
 	PipelineRunErrorReason_PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE PipelineRunErrorReason = 3
 	PipelineRunErrorReason_PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE PipelineRunErrorReason = 4
+	PipelineRunErrorReason_PIPELINE_RUN_ERROR_REASON_CONFLICT            PipelineRunErrorReason = 5
 )
 
 // Enum value maps for PipelineRunErrorReason.
@@ -47,6 +48,7 @@ var (
 		2: "PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT",
 		3: "PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE",
 		4: "PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE",
+		5: "PIPELINE_RUN_ERROR_REASON_CONFLICT",
 	}
 	PipelineRunErrorReason_value = map[string]int32{
 		"PIPELINE_RUN_ERROR_REASON_UNSPECIFIED":         0,
@@ -54,6 +56,7 @@ var (
 		"PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT":    2,
 		"PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE": 3,
 		"PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE": 4,
+		"PIPELINE_RUN_ERROR_REASON_CONFLICT":            5,
 	}
 )
 
@@ -1341,13 +1344,14 @@ const file_plateau_devops_v1_pipeline_run_proto_rawDesc = "" +
 	"\x05lines\x18\x03 \x03(\tB\x04\xe2A\x01\x03R\x05lines\x12X\n" +
 	"\x0estorage_source\x18\x04 \x01(\x0e2+.plateau.devops.v1.PipelineRunStorageSourceB\x04\xe2A\x01\x03R\rstorageSource\x12\x16\n" +
 	"\x03eof\x18\x05 \x01(\bB\x04\xe2A\x01\x03R\x03eof\x12\"\n" +
-	"\ttruncated\x18\x06 \x01(\bB\x04\xe2A\x01\x03R\ttruncated*\xa5\x02\n" +
+	"\ttruncated\x18\x06 \x01(\bB\x04\xe2A\x01\x03R\ttruncated*\xd4\x02\n" +
 	"\x16PipelineRunErrorReason\x12)\n" +
 	"%PIPELINE_RUN_ERROR_REASON_UNSPECIFIED\x10\x00\x12.\n" +
 	"#PIPELINE_RUN_ERROR_REASON_NOT_FOUND\x10\x01\x1a\x05\xa8\xd4\x18\x94\x03\x125\n" +
 	"*PIPELINE_RUN_ERROR_REASON_INVALID_ARGUMENT\x10\x02\x1a\x05\xa8\xd4\x18\x90\x03\x128\n" +
 	"-PIPELINE_RUN_ERROR_REASON_CLUSTER_UNAVAILABLE\x10\x03\x1a\x05\xa8\xd4\x18\xf7\x03\x128\n" +
-	"-PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x1a\x05\xa0\xd4\x18\xf4\x03*\xfa\x01\n" +
+	"-PIPELINE_RUN_ERROR_REASON_RESULTS_UNAVAILABLE\x10\x04\x1a\x05\xa8\xd4\x18\xf7\x03\x12-\n" +
+	"\"PIPELINE_RUN_ERROR_REASON_CONFLICT\x10\x05\x1a\x05\xa8\xd4\x18\x99\x03\x1a\x05\xa0\xd4\x18\xf4\x03*\xfa\x01\n" +
 	"\x10PipelineRunState\x12\"\n" +
 	"\x1ePIPELINE_RUN_STATE_UNSPECIFIED\x10\x00\x12\x1d\n" +
 	"\x19PIPELINE_RUN_STATE_QUEUED\x10\x01\x12\x1e\n" +

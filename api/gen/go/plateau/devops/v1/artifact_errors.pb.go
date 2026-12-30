@@ -82,3 +82,15 @@ func IsArtifactErrorReasonRegistryUnavailable(err error) bool {
 func ErrorArtifactErrorReasonRegistryUnavailable(format string, args ...any) *errors.Error {
 	return errors.New(503, ArtifactErrorReason_ARTIFACT_ERROR_REASON_REGISTRY_UNAVAILABLE.String(), fmt.Sprintf(format, args...))
 }
+
+func IsArtifactErrorReasonConflict(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == ArtifactErrorReason_ARTIFACT_ERROR_REASON_CONFLICT.String() && e.Code == 409
+}
+
+func ErrorArtifactErrorReasonConflict(format string, args ...any) *errors.Error {
+	return errors.New(409, ArtifactErrorReason_ARTIFACT_ERROR_REASON_CONFLICT.String(), fmt.Sprintf(format, args...))
+}

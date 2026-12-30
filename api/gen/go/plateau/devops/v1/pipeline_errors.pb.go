@@ -118,3 +118,15 @@ func IsPipelineErrorReasonClusterUnavailable(err error) bool {
 func ErrorPipelineErrorReasonClusterUnavailable(format string, args ...any) *errors.Error {
 	return errors.New(503, PipelineErrorReason_PIPELINE_ERROR_REASON_CLUSTER_UNAVAILABLE.String(), fmt.Sprintf(format, args...))
 }
+
+func IsPipelineErrorReasonConflict(err error) bool {
+	if err == nil {
+		return false
+	}
+	e := errors.FromError(err)
+	return e.Reason == PipelineErrorReason_PIPELINE_ERROR_REASON_CONFLICT.String() && e.Code == 409
+}
+
+func ErrorPipelineErrorReasonConflict(format string, args ...any) *errors.Error {
+	return errors.New(409, PipelineErrorReason_PIPELINE_ERROR_REASON_CONFLICT.String(), fmt.Sprintf(format, args...))
+}
