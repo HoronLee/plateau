@@ -29,7 +29,8 @@ deploy/k8s/
    - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发；`traffic-policy.yaml` 按三层治理超时——控制面常规 `https` 监听器挂载 `30s` 默认超时、本地速率限制与 Envoy 本地 `401`/`429` JSON 响应覆写（`source: Local`），控制面流式路由（如 `admin-mcp-route`）通过路由级 `plateau-streaming-traffic-policy` 豁免请求总超时（`0s` + `300s` 空闲回收），租户容器数据面 `run-https`（`*.run.<domain>`，按 `plateau.dev/workload-namespace: "true"` Namespace Selector 自动放行）通过 Knative `HTTPRouteRequestTimeout` 将网关层超时置为 `0s` 并交由 Knative Revision `timeoutSeconds` 管控；
    - `plateau-internal-gateway` 以 `ClusterIP` 形态承接 Knative `local-gateways`（`cluster-local` 集群内私有服务流量），不占用宿主机 `:80/:443` 端口。
 3. **持久层 Operator 与官方清单离线安装**：`vendor/` 固化 `cert-manager.yaml`、`envoy-gateway.yaml`、`knative-operator.yaml`（`v1.24.2`，内置 Serving 与 `net-gateway-api`）以及子目录 `forgejo/`（Chart `17.3.4` / App `17.0.4`）、`zot/`（Chart `0.2.2` / App `v2.1.24`）、`tekton/`（Operator `v0.78.6` + PaC `v0.55.0`，显式禁用 Chains 与 Triggers，开启 Results PostgreSQL + RustFS 原生 S3 日志归档与 `TektonPruner`）、`argocd/`（Operator `v0.18.0` / Argo CD `v3.3.10`）。执行 `just k8s::bootstrap`（默认 `local`，生产传 `just k8s::bootstrap prod`）即可离线完成全部控制器、CRD 与持久控制面实例安装。日常执行 `just dev-down` 仅停止应用态工作负载，保留全部 Operator、`KnativeServing`、`TektonConfig`、`ArgoCD`、`AppProject`、PVC 与本地根 CA；回退验证配置时仅停用测试 Webhook 或自动同步，切勿删除 `KnativeServing` 或带级联清理的 `ArgoCD` CR。
-4. **应用日志**：本地 `just dev` 先启动 ClickHouse 和独立的 `deploy/k8s/otel/`（`otel-application-logs` DaemonSet），再启动 CloudRun。Tilt 注入 `kube-system` 的 UID，按节点运行时补充 OrbStack 只读日志挂载。直接使用 `just k8s::apply` 的 Docker 运行时集群需同样挂载 `/var/lib/docker/containers`。节点按 `pcp-*` 下的 `user-container` 文件采集，经 `k8sattributes` 提取受管工作负载 UID（`plateau.workload.uid`）写入 `logging.otel_logs`。持久状态放在节点 `/var/lib/plateau/otel-application-logs`，每个状态文件最多 128 MiB。默认每实例每秒上限 1000 行、1 MiB（超出部分与未关联受管 UID 的记录直接丢弃）；部署前按磁盘配额、轮转和同节点负载调整 `LOG_LINES`、`LOG_BYTES`。
+4. **应用日志**：本地 `just dev` 先启动 ClickHouse 和独立的 `deploy/k8s/otel/`（`otel-application-logs` DaemonSet），再启动 CloudRun。Tilt 注入 `kube-system` 的 UID，按节点运行时补充 OrbStack 只读日志挂载。直接使用 `just k8s::apply` 的 Docker 运行时集群需同样挂载 `/var/lib/docker/containers`。节点按 `pcr-*` 下的 `user-container` 文件采集，经 `k8sattributes` 提取受管工作负载 UID（`plateau.workload.uid`）写入 `logging.otel_logs`。持久状态放在节点 `/var/lib/plateau/otel-application-logs`，每个状态文件最多 128 MiB。默认每实例每秒上限 1000 行、1 MiB（超出部分与未关联受管 UID 的记录直接丢弃）；部署前按磁盘配额、轮转和同节点负载调整 `LOG_LINES`、`LOG_BYTES`。
+5. **租户资源**：项目管理资源、PaC 与构建、CD 环境、CloudRun 分别按 `pdo-`、`pdoi-`、`pdod-`、`pcr-` 前缀放置。先用 `kubectl get ns -l plateau.dev/project-id=<项目ID>` 定位；长 ID 以同名注解为准。CloudRun 依赖 Operator 管理的域名模板，更新后同步应用对应 `operators/overlays`。`just dev-reset` 只重置 Tilt 管理的资源，不会按这些前缀删除租户空间。
 
 ## 本地集群快速启动（`overlays/local`）
 
@@ -48,11 +49,11 @@ just k8s::trust-ca
 # 4. 暂停开发（停止全部运行态负载，保留 PVC 持久化数据与本地根 CA）
 just dev-down
 
-# 5. 停止并重置持久化数据（删除全部 PVC，保留本地根 CA；连同 Namespace 彻底卸载请执行 just k8s::delete）
+# 5. 停止并重置 Tilt 管理的 PVC，保留本地根 CA，不清扫动态租户命名空间
 just dev-reset
 ```
 
-建库等初始化配置有变化时，可以先执行 `just dev-reset`，再执行 `just dev` 让初始化 Job 重新运行。`just dev-reset` 会清空本地 PVC 数据。
+`just dev-reset` 会丢失 Tilt 管理卷内的数据。再次 `just dev` 后，PostgreSQL 已是空库，但 Tekton Operator 管理的 Results API 可能仍在运行。若流水线成功而归档事件出现 `relation "results" does not exist`，在 `postgres-provision` 成功后通过 `TektonConfig/config` 临时增加 `spec.result.options.deployments.tekton-results-api.spec.replicas`，等新 API 副本就绪并自动建表，再将该字段恢复原状。直接重启 Deployment 可能被 Operator 还原。确认新执行具有 `results.tekton.dev/record` 注解，再验证归档回看。
 
 浏览器直接访问（标准 `:443` 端口，RFC 6761 `*.plateau.localhost` 自动解析至本机）：
 - Identity（Plateau Account Center）：`https://id.plateau.localhost`

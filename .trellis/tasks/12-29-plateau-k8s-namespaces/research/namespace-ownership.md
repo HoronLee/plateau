@@ -22,7 +22,7 @@
 
 - 选定规则后计算精确名称，不反向解析名称来认领对象。`plateau.dev/` 下不新增 `purpose`、`project-hash` 或独立 CI 用途筛选标签。
 - `managed-by=plateau`、`product` 为必填标签，CD 另用 `scope` 标识环境 ID。`product`、`scope` 不双写注解。完整 `project-id` 始终写注解，值允许时附同名查询标签；70 字符项目 ID 仍可通过注解匹配（`infra/k8s/namespace_test.go:145`）。查询标签不能代替归属注解。只实现新契约，不识别或修补旧空间。
-- 地域工作负载用 `location` 注解；CD 另记录源 Env UID，绑定后保留目标 Namespace UID。写入和回收前检查预期名称、完整项目 ID、受管标记、产品及适用的作用域、地域和 UID。缺项或冲突时停止；归属已确认才能修复缺失的查询标签，保留第三方元数据。元数据不替代写权限控制。
+- 地域工作负载用 `location` 注解；CD 另记录源 Env UID，并在 `EnvStatus` 记录目标物理集群 UID。写入和回收前检查预期名称、完整项目 ID、受管标记、产品及适用的作用域、地域和 UID。缺项或冲突时停止，不覆盖异主对象。元数据不替代写权限控制。
 
 ## 仓库事实与技术风险
 

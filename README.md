@@ -66,8 +66,8 @@ service ServiceService {
 
 ### 3. 多集群连接池、应用日志查询、异步任务与审计
 
-- **Argo CD 式多集群连接池与地域目录处理器**：[`infra/k8s/`](./infra/k8s) 基于带标签的原生 K8s Cluster Secret 与 `client-go` Informer 动态热加载多地域集群连接池（单集群开发零配置回退 `InClusterConfig`），提供集群标识解析 `ClusterUID`、泛型 CRD 客户端缓存 `ClientCache[T]` 与定长租户工作负载 Namespace（`pcp-*`）幂等初始化；[`infra/location/`](./infra/location) 提供 `plateau.location.v1` 共享只读地域处理器。
-- **节点 OTel 日志采集与进程内只读查询**：工作负载集群经 [`deploy/k8s/otel/`](./deploy/k8s/otel) 部署单管道 OTel Collector DaemonSet，采集 `pcp-*` 用户容器标准输出并由 `k8sattributes` 注入不可变工作负载 UID 写入 ClickHouse `otel_logs`（按表 TTL 自然过期）；[`infra/logging/`](./infra/logging) 提供与具体云产品解耦的进程内只读历史分页与实时追踪查询器。
+- **多集群与租户空间**：[`infra/k8s/`](./infra/k8s) 通过带标签的 Cluster Secret 热加载多地域连接，提供 `ClusterUID`、`ClientCache[T]` 和按需创建的受管命名空间。[`internal/ns/`](./internal/ns) 将 DevOps 的项目管理（`pdo-*`）、构建（`pdoi-*`）、部署环境（`pdod-*-<环境ID>`）与 CloudRun（`pcr-*`）分开。创建项目、只读查询或仅配置部署仓库不会初始化 CI。[`infra/location/`](./infra/location) 提供 `plateau.location.v1` 共享只读地域处理器。
+- **节点 OTel 日志采集与进程内只读查询**：工作负载集群经 [`deploy/k8s/otel/`](./deploy/k8s/otel) 部署单管道 OTel Collector DaemonSet，采集 `pcr-*` 用户容器标准输出并由 `k8sattributes` 注入不可变工作负载 UID 写入 ClickHouse `otel_logs`（按表 TTL 自然过期）；[`infra/logging/`](./infra/logging) 提供与具体云产品解耦的进程内只读历史分页与实时追踪查询器。
 - **两层异步队列与长耗时操作（LRO）**：第一层 [`infra/asynq/`](./infra/asynq) 与 [`transport/server/asynq/`](./transport/server/asynq) 复用现有 Redis 构建通用分布式任务与 Cron 调度；第二层 [`infra/lro/`](./infra/lro) 基于业务 PostgreSQL `OperationMixin` 台账、15 秒兜底自愈补投与 Redis Pub/Sub 提供 `Get / List / Cancel / Watch`（SSE 实时流）长任务状态管理。
 - **AIP 标准 CRUD 与异步问责审计**：统一消费 `servora/crud` 实现资源名解析、过滤排序、加密游标分页、`FieldMask` 局部更新与 `ETag` 乐观锁（详见 [`docs/crud.md`](./docs/crud.md)）；变更与认证事件封装为带 W3C Trace 的 CloudEvents 经 NATS JetStream 异步投递至 `audit.service` 批写入 ClickHouse。
 
@@ -116,7 +116,7 @@ flowchart TB
     argocd["Argo CD GitOps (argocd.plateau.localhost)"]
   end
 
-  subgraph Workloads["租户受管工作负载平面 (多地域 K8s · pcp-* Namespace)"]
+  subgraph Workloads["CloudRun 工作负载平面 (多地域 K8s · pcr-* Namespace)"]
     knative["Knative Serving / Deployment 实例 (自动扩缩容 / 缩容至 0)"]
     otel["OTel Collector DaemonSet (deploy/k8s/otel · k8sattributes)"]
   end
@@ -245,7 +245,7 @@ just k8s::trust-ca
 | **Plateau Account Center** | `https://id.plateau.localhost` | 统一登录、个人账号安全设置与 OIDC Provider 入口 |
 | **Plateau Cloud Console** | `https://console.plateau.localhost` | 租户云平台工作台（网关托管 OIDC 登录，同源转发 `/v1/resourcemanager`、`/v1/cloudrun` 与 `/userinfo`） |
 | **PCP Cloud API** | `https://api.plateau.localhost` | 统一公开云控制面 API（网关边缘 JWT 验签，支持自然人令牌与项目 `ServiceAccount` 凭据调用） |
-| **Cloud Run / GitOps 租户数据面** | `https://*.run.plateau.localhost` | 租户部署的 Knative 服务 HTTPS 访问入口与 `tag---*` 灰度预览域名 |
+| **CloudRun 数据面** | `https://*.run.plateau.localhost` | `<服务ID>-<10位短码>` 为主入口，`<标签>--<服务ID>-<10位短码>` 为预览入口；短码按项目和地域生成，服务 ID 和标签不能包含 `--` |
 | **Forgejo 代码托管** | `https://git.plateau.localhost` | 默认内建 Git 仓库（接入 Plateau Identity OIDC 自动建号与登录，CI 状态点直跳本地 Tekton Dashboard） |
 | **Zot OCI 镜像仓库** | `https://registry.plateau.localhost` | 业务 OCI 制品与 BuildKit 构建缓存仓库（接入 Plateau Identity OIDC PKCE 登录与登出） |
 | **Argo CD** | `https://argocd.plateau.localhost` | Kubernetes GitOps 持续交付控制台（接入 Plateau Identity OIDC PKCE 登录） |
@@ -268,7 +268,7 @@ just k8s::trust-ca
 | 产物 | 坐标 | 发布触发 | 核心内容 |
 | --- | --- | --- | --- |
 | **Go 平台公共模块** | `github.com/HoronLee/plateau` | Git tag `v*`（`release.yml`） | `cmd/protoc-gen-plateau-mcp`、`security`（云平台 `Actor` 安全运行时）、`infra/{asynq,k8s,location,logging,lro}`、`transport/{client/grpc,server/asynq,server/mcp}` 与 `api/gen/go/**`（支持 `CGO_ENABLED=0`） |
-| **BSR Proto 模块** | `buf.build/plateau/plateau` | `main` 推送与 `v*` tag | `proto/plateau/{security,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun}/**` 公开契约 |
+| **BSR Proto 模块** | `buf.build/plateau/plateau` | `main` 推送与 `v*` tag | `proto/plateau/{security,infra,location,lro,identity,admin,audit,blog,resourcemanager,cloudrun,devops}/**` 公开契约 |
 | **前端平台工具包** | `@horonlee/plateau-utils` | Git tag `plateau-utils/v*` | 长耗时操作（`./lro`）SSE 进度监听与 LRO 错误原因守卫（通用 HTTP/SSE/WebSocket 客户端与 AIP CRUD 由 `@servora/proto-utils` 提供） |
 
 ### 目录结构
@@ -279,10 +279,11 @@ plateau/
 ├── api/                        # 公开契约生成产物（api/gen/{go,ts}，前端包 @plateau/api）
 ├── cmd/                        # 实验期 MCP 代码生成插件（protoc-gen-plateau-mcp，复用 servora/codegen）
 ├── security/                   # 云平台 Actor 安全运行时（actor、identity、authn、authz/openfga、audit、oidc、cap）
+├── internal/                   # 平台内部共享包（internal/ns/ 租户命名空间规则声明）
 ├── infra/                      # 云平台与孵化期基础设施（多集群 k8s、location 地域处理器、logging 只读日志查询、asynq 队列、lro 长耗时操作）
 ├── transport/                  # 传输层扩展（服务间 OIDC gRPC 拨号器、Asynq 消费/Cron 服务端、Streamable HTTP MCP）
 ├── web/packages/plateau-utils/ # 平台前端工具包（@horonlee/plateau-utils：./lro 与 LRO 错误原因）
-├── controller/                 # 平台自研 Kubernetes 控制器（devops.plateau.dev/v1alpha1 Application CRD 与 Manager，共用根 go.mod）
+├── controller/                 # 平台自研 Kubernetes 控制器（devops.plateau.dev/v1alpha1 RepoConn / Env / Application CRD 与 Manager，共用根 go.mod）
 ├── app/                        # 平台核心微服务、云控制台与示范业务应用
 │   ├── identity/               # 统一身份与账号中心（Go service + Next.js web）
 │   ├── audit/                  # 全平台问责审计服务（Go service）
@@ -290,6 +291,7 @@ plateau/
 │   ├── resourcemanager/        # 多租户组织、项目、IAM 与服务账号控制面（Go service）
 │   ├── console/                # 租户统一云工作台（React 19 + TanStack Router/Query + shadcn/ui + wterm web）
 │   ├── cloudrun/               # 无服务器容器云产品控制面（Go service · Knative Serving 多集群编排）
+│   ├── devops/                 # 云原生 CI/CD 与制品控制面（Go service · Tekton + Argo CD + Zot）
 │   └── blog/                   # 外围示范博客应用（Go service + Nuxt web，暂停维护）
 ├── manifests/                  # OpenFGA 授权模型、元组与通用校验脚本
 ├── deploy/                     # 框架级多阶段 Dockerfile（docker/）与 Kustomize 清单（k8s/{vendor,operators,infra,otel,apps,controller,devops,gateway,overlays}）
