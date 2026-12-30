@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "核对项目、产品、环境归属，多集群解析与命名空间生命周期；保留既有准入策略。"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "辨认项目管理资源、PaC、Tekton 和 Argo CD 的实际部署位置与职责。"}
+{"file": ".trellis/spec/plateau/project/boundaries.md", "reason": "区分 Plateau 专有能力与服务内业务逻辑，不扩大到 Servora。"}
+{"file": ".trellis/spec/cloudrun/architecture.md", "reason": "核对 CloudRun 多地域数据面，集群内网域名及日志采集与命名空间的关联。"}
+{"file": ".trellis/tasks/12-29-plateau-k8s-namespaces/research/namespace-ownership.md", "reason": "R1–R3：核对已定命名、归属、生命周期与构建依赖，区分现状和未审定方案。"}
+{"file": ".trellis/tasks/12-29-plateau-k8s-namespaces/research/application-ingress.md", "reason": "R4–R5：核对 CloudRun 地址、原有网关和日志采集的命名空间依赖。"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "R2、R4、R5：核对新建仓库连接的 Webhook 默认值、CloudRun 标识校验、执行详情及 Argo 外链的 Console 约定。"}

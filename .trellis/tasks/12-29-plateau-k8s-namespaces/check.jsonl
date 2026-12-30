@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "检查原始归属、同名冲突、多集群解析和 CloudRun 域名约束。"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "检查现有 Secret 引用、切换后的新构建记录、环境引用保护和派生资源回收。"}
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "追踪从读取、调谐到删除的项目身份及跨层验收。"}
+{"file": ".trellis/spec/cloudrun/backend.md", "reason": "核对主入口、标签预览及服务标识长度校验与已确认的命名规则。"}
+{"file": ".trellis/tasks/12-29-plateau-k8s-namespaces/research/namespace-ownership.md", "reason": "R1–R3：核对已定命名、归属、生命周期与构建依赖，区分现状和未审定方案。"}
+{"file": ".trellis/tasks/12-29-plateau-k8s-namespaces/research/application-ingress.md", "reason": "R4–R5：核对 CloudRun 地址、原有网关和日志采集的命名空间依赖。"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "R2、R4、R5：核对新建仓库连接的 Webhook 默认值、CloudRun 标识校验、执行详情及 Argo 外链的 Console 约定。"}
