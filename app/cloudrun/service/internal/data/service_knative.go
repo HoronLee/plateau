@@ -24,16 +24,21 @@ import (
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
 )
 
-const annotationServiceUID = "plateau.dev/service-uid"
+const (
+	annotationServiceUID = "plateau.dev/service-uid"
+	annotationRouteCode  = "plateau.dev/route-code"
+)
 
 func matchesProject(m metav1.Object, project string) bool {
-	label, annotation := m.GetLabels()[k8s.MetadataKeyProjectID], m.GetAnnotations()[k8s.MetadataKeyProjectID]
-	return (label == "" || label == project) && (annotation == "" || annotation == project)
+	label, hasLabel := m.GetLabels()[k8s.MetadataKeyProjectID]
+	annotation, hasAnnotation := m.GetAnnotations()[k8s.MetadataKeyProjectID]
+	return (!hasLabel || label == project) && (!hasAnnotation || annotation == project)
 }
 
 func ownedService(svc *servingv1.Service, ns string, name cloudrunv1.ServiceName, uid string) bool {
 	return uid != "" && svc.UID != "" && svc.Namespace == ns && svc.Name == name.Service &&
 		svc.Annotations[annotationServiceUID] == uid && svc.Annotations[k8s.MetadataKeyProjectID] == name.Project &&
+		svc.Annotations[annotationRouteCode] == RouteCode(name.Project, name.Location) &&
 		svc.Labels[k8s.LabelManagedBy] == k8s.ManagedByPlateau && svc.Labels[labelCloudRunService] == name.Service && matchesProject(svc, name.Project)
 }
 
@@ -49,6 +54,7 @@ func buildKnativeService(
 
 	annotations := managedObjectAnnotations(name.Project)
 	annotations[annotationServiceUID] = catalogUID
+	annotations[annotationRouteCode] = RouteCode(name.Project, name.Location)
 
 	tmplSpec, err := buildKnativeRevisionTemplate(name, spec.GetTemplate(), refs)
 	if err != nil {

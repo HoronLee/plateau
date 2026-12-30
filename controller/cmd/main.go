@@ -35,6 +35,7 @@ import (
 	utilruntime "k8s.io/apimachinery/pkg/util/runtime"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/healthz"
 	"sigs.k8s.io/controller-runtime/pkg/log/zap"
 	"sigs.k8s.io/controller-runtime/pkg/metrics/filters"
@@ -234,8 +235,20 @@ func main() {
 		}
 	}
 
+	// Watches use the manager's cache. Ownership and deletion decisions must
+	// observe the current object, including writes made during this reconcile.
+	live, err := client.New(mgr.GetConfig(), client.Options{Scheme: mgr.GetScheme(), Mapper: mgr.GetRESTMapper()})
+	if err != nil {
+		setupLog.Error(err, "Failed to create direct Kubernetes client")
+		os.Exit(1)
+	}
+
+	projectRegistry := devopscontroller.NewProjectRegistry(registryHost, provisioner)
+
 	if err := (&devopscontroller.RepoConnReconciler{
-		Client:          mgr.GetClient(),
+		Client:          live,
+		Pool:            clusterPool,
+		Registry:        projectRegistry,
 		Scheme:          mgr.GetScheme(),
 		ArgoCDNamespace: argoCDNamespace,
 	}).SetupWithManager(mgr); err != nil {
@@ -243,7 +256,7 @@ func main() {
 		os.Exit(1)
 	}
 	if err := (&devopscontroller.ClusterSecretReconciler{
-		Client:            mgr.GetClient(),
+		Client:            live,
 		Scheme:            mgr.GetScheme(),
 		PlatformNamespace: platformNamespace,
 		ArgoCDNamespace:   argoCDNamespace,
@@ -252,24 +265,22 @@ func main() {
 		os.Exit(1)
 	}
 	if err := (&devopscontroller.EnvReconciler{
-		Client:              mgr.GetClient(),
-		Scheme:              mgr.GetScheme(),
-		Pool:                clusterPool,
-		PlatformNamespace:   platformNamespace,
-		ArgoCDNamespace:     argoCDNamespace,
-		RegistryHost:        registryHost,
-		RegistryProvisioner: provisioner,
+		Client:            live,
+		Scheme:            mgr.GetScheme(),
+		Pool:              clusterPool,
+		PlatformNamespace: platformNamespace,
+		ArgoCDNamespace:   argoCDNamespace,
+		Registry:          projectRegistry,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Unable to create controller", "controller", "Env")
 		os.Exit(1)
 	}
 	if err := (&devopscontroller.AppReconciler{
-		Client:              mgr.GetClient(),
-		Scheme:              mgr.GetScheme(),
-		Pool:                clusterPool,
-		ArgoCDNamespace:     argoCDNamespace,
-		RegistryHost:        registryHost,
-		RegistryProvisioner: provisioner,
+		Client:          live,
+		Scheme:          mgr.GetScheme(),
+		Pool:            clusterPool,
+		ArgoCDNamespace: argoCDNamespace,
+		Registry:        projectRegistry,
 	}).SetupWithManager(mgr); err != nil {
 		setupLog.Error(err, "Unable to create controller", "controller", "App")
 		os.Exit(1)

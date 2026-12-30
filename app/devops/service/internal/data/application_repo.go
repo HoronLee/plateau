@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"strings"
 	"time"
@@ -9,7 +10,7 @@ import (
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
-	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/internal/ns"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
 	slicecrud "github.com/Servora-Kit/servora/crud/slice"
@@ -79,13 +80,6 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 					}
 				}
 			}
-			if argoBase != "" {
-				for _, ts := range dto.TargetStatuses {
-					if ts.GetArgoApplication() != "" {
-						ts.ArgoUrl = argoBase + "/applications/" + ts.GetArgoApplication()
-					}
-				}
-			}
 			return nil
 		}),
 	)
@@ -137,7 +131,10 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 }
 
 func (r *applicationRepo) EnvExists(ctx context.Context, projectID, envID string) (bool, error) {
-	ns, err := resolveProjectNamespace(projectID)
+	ns, err := r.data.resolveProjectNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -152,7 +149,10 @@ func (r *applicationRepo) EnvExists(ctx context.Context, projectID, envID string
 }
 
 func (r *applicationRepo) RepoConnExists(ctx context.Context, projectID, connID string) (bool, error) {
-	ns, err := resolveProjectNamespace(projectID)
+	ns, err := r.data.resolveProjectNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		return false, nil
+	}
 	if err != nil {
 		return false, err
 	}
@@ -201,7 +201,7 @@ func (r *applicationRepo) GetApplication(
 	ctx context.Context,
 	name devopsv1.ApplicationName,
 ) (*devopsv1.Application, error) {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
 	if err != nil {
 		return nil, err
 	}
@@ -222,7 +222,10 @@ func (r *applicationRepo) ListApplications(
 	projectID string,
 	query corecrud.ListQuery,
 ) (corecrud.ListResult[*devopsv1.Application], error) {
-	ns, err := resolveProjectNamespace(projectID)
+	ns, err := r.data.resolveProjectNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		return emptyListResult[devopsv1alpha1.Application, devopsv1.Application](query, r.listFields, "devops.applications.v1:"+projectID)
+	}
 	if err != nil {
 		return corecrud.ListResult[*devopsv1.Application]{}, err
 	}
@@ -271,7 +274,7 @@ func (r *applicationRepo) UpdateApplication(
 	expectedEtag string,
 	desired *devopsv1.Application,
 ) (*devopsv1.Application, error) {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
 	if err != nil {
 		return nil, err
 	}
@@ -288,6 +291,9 @@ func (r *applicationRepo) UpdateApplication(
 		&cr,
 		expectedEtag,
 		func(obj *devopsv1alpha1.Application) error {
+			if !obj.DeletionTimestamp.IsZero() {
+				return k8scrud.ErrConflict
+			}
 			obj.Spec = spec
 			return nil
 		},
@@ -308,32 +314,45 @@ func (r *applicationRepo) DeleteApplication(
 	expectedEtag string,
 	allowMissing, cascadeDeleteWorkloads bool,
 ) error {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
+	if allowMissing && errors.Is(err, biz.ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 
-	opts := []k8scrud.DeleteOption{
-		k8scrud.WithExpectedEtag(expectedEtag),
-		k8scrud.WithAllowMissing(allowMissing),
+	var cr devopsv1alpha1.Application
+	key := types.NamespacedName{Namespace: ns, Name: name.Application}
+	if err := k8scrud.Get(ctx, r.data.client, key, &cr); err != nil {
+		if allowMissing && errors.Is(err, k8scrud.ErrNotFound) {
+			return nil
+		}
+		return translateK8sError(err)
 	}
-	if cascadeDeleteWorkloads {
-		opts = append(opts, k8scrud.WithPreDeleteMutate(func(cr *devopsv1alpha1.Application) error {
+	if expectedEtag != "" && cr.ResourceVersion != expectedEtag {
+		return biz.ErrEtagMismatch
+	}
+	if cascadeDeleteWorkloads != (cr.Annotations[devopsv1alpha1.AnnotationDeletePolicy] == devopsv1alpha1.DeletePolicyCascade) {
+		if !cr.DeletionTimestamp.IsZero() {
+			return biz.ErrConflict
+		}
+		if cascadeDeleteWorkloads {
 			if cr.Annotations == nil {
 				cr.Annotations = map[string]string{}
 			}
-			cr.Annotations[annotationDeletePolicy] = deletePolicyCascade
-			return nil
-		}))
+			cr.Annotations[devopsv1alpha1.AnnotationDeletePolicy] = devopsv1alpha1.DeletePolicyCascade
+		} else {
+			delete(cr.Annotations, devopsv1alpha1.AnnotationDeletePolicy)
+		}
+		if err := r.data.client.Update(ctx, &cr); err != nil {
+			if allowMissing && apierrors.IsNotFound(err) {
+				return nil
+			}
+			return translateK8sError(err)
+		}
 	}
-	err = k8scrud.Delete(
-		ctx,
-		r.data.client,
-		types.NamespacedName{Namespace: ns, Name: name.Application},
-		&devopsv1alpha1.Application{},
-		opts...,
-	)
-	return translateK8sError(err)
+	return deleteVerified(ctx, r.data.client, &cr, allowMissing)
 }
 
 func (r *applicationRepo) loadEnvsForApp(ctx context.Context, ns string, cr *devopsv1alpha1.Application) (map[string]*devopsv1alpha1.Env, error) {
@@ -372,7 +391,9 @@ func (r *applicationRepo) projectApplication(
 	if cr.Spec.Delivery != nil && len(cr.Spec.Delivery.Targets) > 0 {
 		statusByEnv := make(map[string]*devopsv1.DeliveryTargetStatus, len(dto.TargetStatuses))
 		for _, ts := range dto.TargetStatuses {
-			statusByEnv[ts.GetEnv()] = ts
+			if envsByName[ts.GetEnv()] != nil {
+				statusByEnv[ts.GetEnv()] = ts
+			}
 		}
 		enriched := make([]*devopsv1.DeliveryTargetStatus, 0, len(cr.Spec.Delivery.Targets))
 		for _, target := range cr.Spec.Delivery.Targets {
@@ -390,16 +411,18 @@ func (r *applicationRepo) projectApplication(
 				}
 			}
 			if ts.TargetNamespace == "" {
-				if derived, nsErr := k8s.ScopedWorkloadNSName(projectID, biz.ProductDevOps, target.Env); nsErr == nil {
+				if derived, nsErr := ns.DevOpsCD.Name(projectID, target.Env); nsErr == nil {
 					ts.TargetNamespace = derived
 				}
 			}
-			if ts.ArgoUrl == "" && r.argoBase != "" && ts.ArgoApplication != "" {
+			if r.argoBase != "" && ts.ArgoApplication != "" {
 				ts.ArgoUrl = r.argoBase + "/applications/" + ts.ArgoApplication
 			}
 			enriched = append(enriched, ts)
 		}
 		dto.TargetStatuses = enriched
+	} else {
+		dto.TargetStatuses = nil
 	}
 	return dto, nil
 }

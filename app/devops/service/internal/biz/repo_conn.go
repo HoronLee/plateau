@@ -45,7 +45,6 @@ type RepoConnRepo interface {
 	CreateRepoConn(ctx context.Context, name devopsv1.RepoConnName, input RepoConnWriteInput) (*devopsv1.RepoConn, error)
 	GetRepoConn(ctx context.Context, name devopsv1.RepoConnName) (*devopsv1.RepoConn, error)
 	GetRepoConnCredentials(ctx context.Context, name devopsv1.RepoConnName) (*devopsv1.RepoConn, GitEndpoint, string, error)
-	EnsureWebhookSecret(ctx context.Context, name devopsv1.RepoConnName, expectedEtag, secret string) (*devopsv1.RepoConn, error)
 	ListRepoConns(ctx context.Context, projectID string, query corecrud.ListQuery) (corecrud.ListResult[*devopsv1.RepoConn], error)
 	UpdateRepoConn(ctx context.Context, name devopsv1.RepoConnName, expectedEtag string, patch RepoConnPatch) (*devopsv1.RepoConn, error)
 	DeleteRepoConn(ctx context.Context, name devopsv1.RepoConnName, expectedEtag string, allowMissing bool) error
@@ -397,6 +396,9 @@ func (uc *RepoConnUsecase) SetupRepoWebhook(
 	if err != nil {
 		return nil, err
 	}
+	if err := uc.repo.CheckRepoConnWrite(ctx, name, ep.RepoURL, false); err != nil {
+		return nil, err
+	}
 	secret, err := uc.configureRemoteWebhook(ctx, ep, existingSecret)
 	if err != nil {
 		return nil, err
@@ -404,7 +406,7 @@ func (uc *RepoConnUsecase) SetupRepoWebhook(
 	if secret == existingSecret {
 		return current, nil
 	}
-	return uc.repo.EnsureWebhookSecret(ctx, name, current.GetEtag(), secret)
+	return uc.repo.UpdateRepoConn(ctx, name, current.GetEtag(), RepoConnPatch{WebhookSecret: &secret})
 }
 
 func (uc *RepoConnUsecase) configureRemoteWebhook(

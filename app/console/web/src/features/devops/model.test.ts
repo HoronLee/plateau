@@ -27,6 +27,7 @@ import {
   pipelineRunStateMeta,
   pipelineStepStateMeta,
   pipelineTaskStateMeta,
+  repoWebhookOption,
   resolveCanonicalRunApplication,
   resolveSelectedTaskAndStep,
   resourceHealthStatus,
@@ -97,6 +98,18 @@ test("artifact helpers format digests, sizes, and immutable pull references", ()
     buildApplicationRegistryWebUrl("https://registry.plateau.localhost", "ghcr.io/acme/hello-app"),
     undefined
   )
+})
+
+test("only source connections opt into Webhooks by default; an explicit choice wins while available", () => {
+  for (const purpose of ["general", "delivery"] as const) {
+    assert.equal(repoWebhookOption(purpose, true), false)
+    assert.equal(repoWebhookOption(purpose, true, true), true)
+    assert.equal(repoWebhookOption(purpose, false, true), undefined)
+  }
+  assert.equal(repoWebhookOption("source", false), undefined)
+  assert.equal(repoWebhookOption("source", true), true)
+  assert.equal(repoWebhookOption("source", true, false), false)
+  assert.equal(repoWebhookOption("edit", true, true), undefined)
 })
 
 test("inspectRepoUrlInput recognizes Forgejo shorthand, HTTP URLs, and rejects SSH", () => {
@@ -177,13 +190,13 @@ test("filters narrow repo connections and applications by keyword and mode", () 
       name: "projects/p1/envs/dev",
       displayName: "开发环境",
       location: "local",
-      targetNamespace: "pcp-aaaaaaaaaaaaaaaa",
+      targetNamespace: "pdod-aaaaaaaaaaaaaaaa-dev",
     },
     {
       name: "projects/p1/envs/prod",
       displayName: "生产环境",
       location: "cn-east",
-      targetNamespace: "pcp-bbbbbbbbbbbbbbbb",
+      targetNamespace: "pdod-aaaaaaaaaaaaaaaa-prod",
     },
   ]
   const locLabels = new Map([
@@ -194,7 +207,7 @@ test("filters narrow repo connections and applications by keyword and mode", () 
   assert.equal(extractEnvId(""), "")
   assert.equal(filterEnvs(envs, "开发", locLabels).length, 1)
   assert.equal(filterEnvs(envs, "华东", locLabels).length, 1)
-  assert.equal(filterEnvs(envs, "pcp-bbbb", locLabels).length, 1)
+  assert.deepEqual(filterEnvs(envs, "pdod-aaaaaaaaaaaaaaaa-prod", locLabels), [envs[1]])
   assert.equal(filterEnvs(envs, "", locLabels).length, 2)
 })
 

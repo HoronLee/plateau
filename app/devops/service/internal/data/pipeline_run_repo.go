@@ -44,21 +44,24 @@ func NewPipelineRunRepo(d *Data, results *TektonResultsClient, pipeRep biz.Pipel
 }
 
 func (r *pipelineRunRepo) ListPipelineRuns(ctx context.Context, projectID string) (*biz.PipelineRunListOutput, error) {
-	ns, err := resolveProjectNamespace(projectID)
+	ciNS, err := r.data.ciNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		return &biz.PipelineRunListOutput{}, nil
+	}
 	if err != nil {
 		return nil, err
 	}
 
-	conns, apps, err := r.loadProjectContext(ctx, projectID, ns)
+	conns, apps, err := r.loadProjectContext(ctx, projectID)
 	if err != nil {
 		return nil, err
 	}
 
-	liveList, err := r.listLivePipelineRuns(ctx, ns)
+	liveList, err := r.listLivePipelineRuns(ctx, ciNS)
 	if err != nil {
 		return nil, err
 	}
-	archivedList, degraded := r.results.ListPipelineRuns(ctx, ns)
+	archivedList, degraded := r.results.ListPipelineRuns(ctx, ciNS)
 
 	byUID := make(map[string]*devopsv1.PipelineRun, len(liveList)+len(archivedList))
 	prByUID := make(map[string]*tektonv1.PipelineRun, len(liveList)+len(archivedList))
@@ -78,7 +81,7 @@ func (r *pipelineRunRepo) ListPipelineRuns(ctx context.Context, projectID string
 		}
 	}
 
-	r.enrichListArtifactsFromTaskRuns(ctx, ns, byUID, prByUID)
+	r.enrichListArtifactsFromTaskRuns(ctx, ciNS, byUID, prByUID)
 
 	items := make([]*devopsv1.PipelineRun, 0, len(byUID))
 	for _, dto := range byUID {
@@ -91,22 +94,22 @@ func (r *pipelineRunRepo) ListPipelineRuns(ctx context.Context, projectID string
 }
 
 func (r *pipelineRunRepo) GetPipelineRun(ctx context.Context, name devopsv1.PipelineRunName) (*devopsv1.PipelineRun, error) {
-	ns, err := resolveProjectNamespace(name.Project)
+	ciNS, err := r.data.ciNamespace(ctx, name.Project)
 	if err != nil {
 		return nil, err
 	}
 
-	conns, apps, err := r.loadProjectContext(ctx, name.Project, ns)
+	conns, apps, err := r.loadProjectContext(ctx, name.Project)
 	if err != nil {
 		return nil, err
 	}
 
-	pr, source, err := r.resolvePipelineRunObject(ctx, ns, name.PipelineRun)
+	pr, source, err := r.resolvePipelineRunObject(ctx, ciNS, name.PipelineRun)
 	if err != nil {
 		return nil, err
 	}
 	dto := normalizePipelineRun(name.Project, pr, source, conns, apps)
-	if err := r.attachPipelineRunDetail(ctx, ns, pr, source, dto); err != nil {
+	if err := r.attachPipelineRunDetail(ctx, ciNS, pr, source, dto); err != nil {
 		return nil, err
 	}
 	return dto, nil
@@ -165,10 +168,18 @@ func (r *pipelineRunRepo) listLivePipelineRuns(ctx context.Context, ns string) (
 
 func (r *pipelineRunRepo) loadProjectContext(
 	ctx context.Context,
-	projectID, ns string,
+	projectID string,
 ) ([]devopsv1alpha1.RepoConn, []*devopsv1.Application, error) {
+	managementNS, err := r.data.resolveProjectNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		// Runs can outlive their management resources.
+		return nil, nil, nil
+	}
+	if err != nil {
+		return nil, nil, err
+	}
 	var connList devopsv1alpha1.RepoConnList
-	if err := r.data.client.List(ctx, &connList, ctrlclient.InNamespace(ns)); err != nil && !apierrors.IsNotFound(err) {
+	if err := r.data.client.List(ctx, &connList, ctrlclient.InNamespace(managementNS)); err != nil && !apierrors.IsNotFound(err) {
 		return nil, nil, translateK8sError(err)
 	}
 	apps, err := r.pipeRep.ListProjectApplications(ctx, projectID)
@@ -233,8 +244,8 @@ func normalizePipelineRun(
 		ApplicationId:         primaryApp,
 		MatchedApplicationIds: matchedApps,
 		State:                 state,
-		StatusReason:          statusReason,
-		StatusMessage:         statusMsg,
+		StatusReason:          sanitizeDevOpsMessage(statusReason, pr.Namespace, ""),
+		StatusMessage:         sanitizeDevOpsMessage(statusMsg, pr.Namespace, ""),
 		StorageSource:         source,
 		EventType:             firstNonEmpty(anns["pipelinesascode.tekton.dev/event-type"], labels["pipelinesascode.tekton.dev/event-type"]),
 		TargetBranch:          strings.TrimPrefix(firstNonEmpty(anns["pipelinesascode.tekton.dev/branch"], labels["pipelinesascode.tekton.dev/branch"], anns["pipelinesascode.tekton.dev/source-branch"]), "refs/heads/"),
@@ -328,8 +339,8 @@ func (r *pipelineRunRepo) enrichListArtifactsFromTaskRuns(
 		}
 		for _, uid := range needArchived {
 			pr := prByUID[uid]
-			records, err := r.results.ListResultRecords(ctx, ns, resolveResultUID(pr))
-			if err != nil || records == nil {
+			records, err := r.results.recordsForRun(ctx, ns, pr)
+			if err != nil {
 				continue
 			}
 			var imgURL, imgDigest string

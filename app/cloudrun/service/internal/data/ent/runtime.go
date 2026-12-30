@@ -27,16 +27,34 @@ func init() {
 	serviceDescServiceID := serviceFields[3].Descriptor()
 	// service.ServiceIDValidator is a validator for the "service_id" field. It is called by the builders before save.
 	service.ServiceIDValidator = serviceDescServiceID.Validators[0].(func(string) error)
+	// serviceDescRouteCode is the schema descriptor for route_code field.
+	serviceDescRouteCode := serviceFields[4].Descriptor()
+	// service.RouteCodeValidator is a validator for the "route_code" field. It is called by the builders before save.
+	service.RouteCodeValidator = func() func(string) error {
+		validators := serviceDescRouteCode.Validators
+		fns := [...]func(string) error{
+			validators[0].(func(string) error),
+			validators[1].(func(string) error),
+		}
+		return func(route_code string) error {
+			for _, fn := range fns {
+				if err := fn(route_code); err != nil {
+					return err
+				}
+			}
+			return nil
+		}
+	}()
 	// serviceDescEtag is the schema descriptor for etag field.
-	serviceDescEtag := serviceFields[6].Descriptor()
+	serviceDescEtag := serviceFields[7].Descriptor()
 	// service.EtagValidator is a validator for the "etag" field. It is called by the builders before save.
 	service.EtagValidator = serviceDescEtag.Validators[0].(func(string) error)
 	// serviceDescCreateTime is the schema descriptor for create_time field.
-	serviceDescCreateTime := serviceFields[7].Descriptor()
+	serviceDescCreateTime := serviceFields[8].Descriptor()
 	// service.DefaultCreateTime holds the default value on creation for the create_time field.
 	service.DefaultCreateTime = serviceDescCreateTime.Default.(func() time.Time)
 	// serviceDescUpdateTime is the schema descriptor for update_time field.
-	serviceDescUpdateTime := serviceFields[8].Descriptor()
+	serviceDescUpdateTime := serviceFields[9].Descriptor()
 	// service.DefaultUpdateTime holds the default value on creation for the update_time field.
 	service.DefaultUpdateTime = serviceDescUpdateTime.Default.(func() time.Time)
 	// service.UpdateDefaultUpdateTime holds the default value on update for the update_time field.

@@ -57,7 +57,7 @@ func NewServiceUsecase(repo ServiceRepo, cfg *conf.Cloudrun) (*ServiceUsecase, e
 	return &ServiceUsecase{repo: repo, cfg: normCfg}, nil
 }
 
-// CreateService validates and provisions a CloudRun Service, rolling back the PG catalog row on remote failure.
+// CreateService persists the catalog reservation first and rolls it back if runtime deployment fails.
 func (uc *ServiceUsecase) CreateService(
 	ctx context.Context,
 	name cloudrunv1.ServiceName,
@@ -94,7 +94,7 @@ func (uc *ServiceUsecase) CreateService(
 	if err != nil {
 		cleanupCtx, cancel := context.WithTimeout(context.WithoutCancel(ctx), rollbackCleanupTimeout)
 		defer cancel()
-		if cleanupErr := uc.repo.DeleteRuntime(cleanupCtx, name, catalog.GetUid()); cleanupErr == nil {
+		if cleanupErr := uc.repo.DeleteRuntime(cleanupCtx, name, catalog.GetUid()); cleanupErr == nil || errors.Is(cleanupErr, ErrConflict) {
 			_ = uc.repo.DeleteCatalog(cleanupCtx, catalog.GetUid())
 		}
 		return nil, err

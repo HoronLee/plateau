@@ -23,6 +23,7 @@ import (
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent/enttest"
 	"github.com/HoronLee/plateau/infra/k8s"
 	"github.com/HoronLee/plateau/infra/logging"
+	namespace "github.com/HoronLee/plateau/internal/ns"
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	pkgch "github.com/Servora-Kit/servora/infra/clickhouse"
 	_ "github.com/mattn/go-sqlite3"
@@ -47,7 +48,7 @@ type logsTestCluster struct {
 func newLogsTestFixture(t *testing.T, reader *logging.Reader) (*Data, v1.ServiceName, *logsTestCluster) {
 	t.Helper()
 	svcName := v1.NewServiceName("proj-logs", "local", "web")
-	ns, err := k8s.WorkloadNSName(svcName.Project)
+	space, err := namespace.CloudRun.Name(svcName.Project)
 	require.NoError(t, err)
 
 	state := &logsTestCluster{
@@ -67,15 +68,20 @@ func newLogsTestFixture(t *testing.T, reader *logging.Reader) (*Data, v1.Service
 			_ = json.NewEncoder(w).Encode(&corev1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{Name: "kube-system", UID: "c"},
 			})
-		case p == "/api/v1/namespaces/"+ns+"/pods":
+		case p == "/api/v1/namespaces/"+space:
+			_ = json.NewEncoder(w).Encode(&corev1.Namespace{ObjectMeta: metav1.ObjectMeta{
+				Name: space, UID: "space", Labels: map[string]string{k8s.LabelManagedBy: k8s.ManagedByPlateau, k8s.MetadataKeyProduct: namespace.CloudRun.Product},
+				Annotations: map[string]string{k8s.MetadataKeyProjectID: svcName.Project, k8s.LabelLocation: svcName.Location},
+			}})
+		case p == "/api/v1/namespaces/"+space+"/pods":
 			items := make([]corev1.Pod, len(state.pods))
 			copy(items, state.pods)
 			_ = json.NewEncoder(w).Encode(&corev1.PodList{Items: items})
-		case p == "/apis/serving.knative.dev/v1/namespaces/"+ns+"/services/"+svcName.Service:
+		case p == "/apis/serving.knative.dev/v1/namespaces/"+space+"/services/"+svcName.Service:
 			_ = json.NewEncoder(w).Encode(&servingv1.Service{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      svcName.Service,
-					Namespace: ns,
+					Namespace: space,
 					UID:       state.ksvcUID,
 					Labels: map[string]string{
 						k8s.LabelManagedBy:   k8s.ManagedByPlateau,
@@ -83,16 +89,17 @@ func newLogsTestFixture(t *testing.T, reader *logging.Reader) (*Data, v1.Service
 					},
 					Annotations: map[string]string{
 						annotationServiceUID:     state.serviceUID,
+						annotationRouteCode:      RouteCode(svcName.Project, svcName.Location),
 						k8s.MetadataKeyProjectID: svcName.Project,
 					},
 				},
 			})
-		case strings.HasPrefix(p, "/apis/serving.knative.dev/v1/namespaces/"+ns+"/revisions/"):
+		case strings.HasPrefix(p, "/apis/serving.knative.dev/v1/namespaces/"+space+"/revisions/"):
 			revID := p[strings.LastIndex(p, "/")+1:]
 			_ = json.NewEncoder(w).Encode(&servingv1.Revision{
 				ObjectMeta: metav1.ObjectMeta{
 					Name:      revID,
-					Namespace: ns,
+					Namespace: space,
 					UID:       state.revisionUID,
 					Labels: map[string]string{
 						serving.ServiceLabelKey:    svcName.Service,
@@ -206,7 +213,7 @@ func TestRevisionLogsLifecycle(t *testing.T) {
 	uc, err := biz.NewRevisionUsecase(services, &revisionRepo{data: d})
 	require.NoError(t, err)
 	name := v1.NewRevisionName(svcName.Project, svcName.Location, svcName.Service, "web-00001")
-	ns, err := k8s.WorkloadNSName(svcName.Project)
+	ns, err := namespace.CloudRun.Name(svcName.Project)
 	require.NoError(t, err)
 
 	require.NoError(t, conn.Exec(ctx, `INSERT INTO otel_logs SELECT now64(9) - toIntervalSecond(10 - number), '',

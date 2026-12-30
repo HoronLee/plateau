@@ -17,6 +17,7 @@ import (
 	"time"
 
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
+	"github.com/HoronLee/plateau/internal/ns"
 	"github.com/HoronLee/plateau/security/safehttp"
 	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	corev1 "k8s.io/api/core/v1"
@@ -147,7 +148,7 @@ func (c *TektonResultsClient) GetPipelineRun(ctx context.Context, namespace, id 
 	var rec tektonResultsRecord
 	if err := c.doJSON(ctx, client, directURL, token, &rec); err == nil {
 		var pr tektonv1.PipelineRun
-		if decodeTektonRecord(rec, &pr) == nil && string(pr.UID) == id {
+		if decodeTektonRecord(rec, namespace, &pr) == nil && string(pr.UID) == id {
 			return &pr, nil
 		}
 	} else if !errors.Is(err, biz.ErrNotFound) {
@@ -178,6 +179,19 @@ func (c *TektonResultsClient) GetPipelineRun(ctx context.Context, namespace, id 
 	return nil, biz.ErrNotFound
 }
 
+// The Results annotation is a lookup hint, not authority to substitute a
+// different run when assembling details, artifacts or archived logs.
+func (c *TektonResultsClient) recordsForRun(ctx context.Context, namespace string, pr *tektonv1.PipelineRun) (*TektonResultRecords, error) {
+	records, err := c.ListResultRecords(ctx, namespace, resolveResultUID(pr))
+	if err != nil {
+		return nil, err
+	}
+	if records.PipelineRun != nil && records.PipelineRun.UID != pr.UID {
+		return nil, biz.ErrConflict
+	}
+	return records, nil
+}
+
 // ListResultRecords loads all PipelineRun, TaskRun, and Log records belonging to one Tekton Result.
 func (c *TektonResultsClient) ListResultRecords(ctx context.Context, namespace, resultUID string) (*TektonResultRecords, error) {
 	if c.baseURL == "" || strings.TrimSpace(resultUID) == "" {
@@ -201,6 +215,9 @@ func (c *TektonResultsClient) ListResultRecords(ctx context.Context, namespace, 
 	out := &TektonResultRecords{ResultUID: resultUID}
 
 	err = c.paginateRecords(ctx, client, endpoint, params, token, func(rec tektonResultsRecord) {
+		if !strings.HasPrefix(rec.Name, namespace+"/results/"+resultUID+"/records/") {
+			return
+		}
 		dataType := strings.TrimSpace(rec.Data.Type)
 		switch {
 		case strings.HasSuffix(dataType, ".Log"):
@@ -209,12 +226,12 @@ func (c *TektonResultsClient) ListResultRecords(ctx context.Context, namespace, 
 			}
 		case strings.HasSuffix(dataType, ".TaskRun"):
 			var tr tektonv1.TaskRun
-			if decodeTektonRecord(rec, &tr) == nil {
+			if decodeTektonRecord(rec, namespace, &tr) == nil {
 				out.TaskRuns = append(out.TaskRuns, tr)
 			}
 		case strings.HasSuffix(dataType, ".PipelineRun"):
 			var pr tektonv1.PipelineRun
-			if decodeTektonRecord(rec, &pr) == nil {
+			if decodeTektonRecord(rec, namespace, &pr) == nil {
 				out.PipelineRun = &pr
 			}
 		}
@@ -266,12 +283,7 @@ func (c *TektonResultsClient) OpenLogStream(ctx context.Context, namespace, resu
 	if resp.StatusCode == http.StatusNotFound {
 		return nil, biz.ErrNotFound
 	}
-	snippet, _ := safehttp.ReadBounded(resp.Body, 512)
-	msg := strings.TrimSpace(string(snippet))
-	if len(msg) > 200 {
-		msg = msg[:200]
-	}
-	return nil, fmt.Errorf("%w: tekton results log returned HTTP %d: %s", biz.ErrResultsUnavailable, resp.StatusCode, msg)
+	return nil, fmt.Errorf("%w: tekton results log returned HTTP %d", biz.ErrResultsUnavailable, resp.StatusCode)
 }
 
 func (c *TektonResultsClient) listPipelineRunsStrict(ctx context.Context, namespace string) ([]tektonv1.PipelineRun, error) {
@@ -289,7 +301,7 @@ func (c *TektonResultsClient) listPipelineRunsStrict(ctx context.Context, namesp
 	var out []tektonv1.PipelineRun
 	err = c.paginateRecords(ctx, client, endpoint, params, c.readBearerToken(), func(rec tektonResultsRecord) {
 		var pr tektonv1.PipelineRun
-		if decodeTektonRecord(rec, &pr) == nil {
+		if decodeTektonRecord(rec, namespace, &pr) == nil {
 			out = append(out, pr)
 		}
 	})
@@ -363,11 +375,7 @@ func (c *TektonResultsClient) doJSON(ctx context.Context, client *http.Client, e
 	case resp.StatusCode == http.StatusNotFound:
 		return biz.ErrNotFound
 	default:
-		msg := strings.TrimSpace(string(body))
-		if len(msg) > 200 {
-			msg = msg[:200]
-		}
-		return fmt.Errorf("tekton results returned HTTP %d: %s", resp.StatusCode, msg)
+		return fmt.Errorf("tekton results returned HTTP %d", resp.StatusCode)
 	}
 }
 
@@ -443,7 +451,7 @@ func (c *TektonResultsClient) loadTLSCA(ctx context.Context) ([]byte, error) {
 
 func (c *TektonResultsClient) readBearerToken() string {
 	if c.data.pool != nil {
-		if rc, err := c.data.pool.RESTConfigFor(biz.DefaultControlLocation, biz.ProductDevOps); err == nil && rc != nil {
+		if rc, err := c.data.pool.RESTConfigFor(biz.DefaultControlLocation, ns.DevOps.Product); err == nil && rc != nil {
 			if tok := strings.TrimSpace(rc.BearerToken); tok != "" {
 				return tok
 			}
@@ -462,7 +470,10 @@ func (c *TektonResultsClient) readBearerToken() string {
 	return ""
 }
 
-func decodeTektonRecord[T metav1.Object](rec tektonResultsRecord, dst T) error {
+func decodeTektonRecord[T metav1.Object](rec tektonResultsRecord, namespace string, dst T) error {
+	if !strings.HasPrefix(rec.Name, namespace+"/results/") {
+		return biz.ErrConflict
+	}
 	rawValue := strings.TrimSpace(rec.Data.Value)
 	if rawValue == "" {
 		return errors.New("empty record payload")
@@ -473,6 +484,9 @@ func decodeTektonRecord[T metav1.Object](rec tektonResultsRecord, dst T) error {
 	}
 	if err := json.Unmarshal(rawJSON, dst); err != nil {
 		return fmt.Errorf("unmarshal archived tekton record: %w", err)
+	}
+	if dst.GetNamespace() != namespace {
+		return biz.ErrConflict
 	}
 	if dst.GetUID() == "" && rec.UID != "" {
 		dst.SetUID(types.UID(rec.UID))
@@ -505,10 +519,15 @@ func decodeTektonResultsLogRecord(rec tektonResultsRecord) (TektonResultLogRecor
 
 func resolveResultUID(pr *tektonv1.PipelineRun) string {
 	if ann := strings.TrimSpace(pr.Annotations["results.tekton.dev/result"]); ann != "" {
-		parts := strings.Split(strings.Trim(ann, "/"), "/")
-		if last := strings.TrimSpace(parts[len(parts)-1]); last != "" {
-			return last
+		ref := strings.Trim(ann, "/")
+		if !strings.Contains(ref, "/") {
+			return ref
 		}
+		id, ok := strings.CutPrefix(ref, pr.Namespace+"/results/")
+		if !ok || strings.Contains(id, "/") {
+			return ""
+		}
+		return id
 	}
 	return strings.TrimSpace(string(pr.UID))
 }
@@ -543,6 +562,9 @@ func resolveTaskRunLogTarget(
 ) (resultUID, logUID string) {
 	fallbackResultUID := resolveResultUID(pr)
 	if ann := strings.TrimSpace(tr.Annotations["results.tekton.dev/log"]); ann != "" {
+		if strings.Contains(ann, "/") && !strings.HasPrefix(strings.TrimLeft(ann, "/"), pr.Namespace+"/results/") {
+			return "", ""
+		}
 		resUID, lUID := parseResultsLogReference(ann)
 		if resUID == "" {
 			resUID = fallbackResultUID
@@ -554,8 +576,11 @@ func resolveTaskRunLogTarget(
 	trUID := strings.TrimSpace(string(tr.UID))
 	trName := strings.TrimSpace(tr.Name)
 	for _, rec := range logs {
+		if strings.Contains(rec.Name, "/") && !strings.HasPrefix(strings.TrimLeft(rec.Name, "/"), pr.Namespace+"/results/") {
+			continue
+		}
 		uidMatch := trUID != "" && rec.ResourceUID == trUID
-		nameMatch := trName != "" && rec.ResourceName == trName && (rec.ResourceKind == "" || strings.EqualFold(rec.ResourceKind, "TaskRun"))
+		nameMatch := rec.ResourceUID == "" && trName != "" && rec.ResourceName == trName && (rec.ResourceKind == "" || strings.EqualFold(rec.ResourceKind, "TaskRun"))
 		if !uidMatch && !nameMatch {
 			continue
 		}

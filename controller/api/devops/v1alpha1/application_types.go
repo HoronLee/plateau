@@ -21,6 +21,15 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
+const (
+	// ApplicationFinalizer ensures derived Argo CD Applications are cleaned up on deletion.
+	ApplicationFinalizer = "devops.plateau.dev/application"
+
+	// AnnotationDeletePolicy controls whether Application deletion cascades to deployed workloads.
+	AnnotationDeletePolicy = "devops.plateau.dev/delete-policy"
+	DeletePolicyCascade    = "cascade"
+)
+
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=applications,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=applications/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=applications/finalizers,verbs=update

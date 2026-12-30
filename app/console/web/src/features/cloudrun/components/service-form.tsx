@@ -123,7 +123,7 @@ export function ServiceForm({ locations, initialLocationId, service, focusField,
           <h2 className="text-lg font-semibold">基础配置</h2>
           <div className="grid gap-4 sm:grid-cols-2">
             <FormField id="serviceId" label="服务 ID" value={draft.serviceId} disabled={!!original} required
-              placeholder="my-service" autoCapitalize="none" spellCheck={false} className="font-mono"
+              placeholder="例如 my-service，最多 30 位" autoCapitalize="none" spellCheck={false} className="font-mono"
               error={attempted || draft.serviceId ? errors.serviceId : undefined} onChange={(serviceId) => change({ serviceId })} />
             <FormSelect id="location" label="部署区域" value={locationId} disabled={!!original || !locations.length}
               placeholder="暂无可用区域" error={!location ? "所选区域不可用。" : undefined} onChange={setLocationId}
@@ -148,7 +148,7 @@ export function ServiceForm({ locations, initialLocationId, service, focusField,
               </div>
             ) : !internal && location?.metadata?.run_domain && (
               <p className="break-all text-[13px] text-muted-foreground">
-                网址示例：<code>https://{errors.serviceId ? "my-service" : draft.serviceId}-&lt;标识&gt;.{location.metadata.run_domain}</code>
+                公网域名后缀：<code>{location.metadata.run_domain}</code>。部署后可在服务详情查看完整网址。
               </p>
             )}
             <Button variant="outline" type="button" size="sm" disabled><Plus />添加自定义网址</Button>

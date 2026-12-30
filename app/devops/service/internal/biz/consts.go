@@ -1,8 +1,6 @@
 package biz
 
 const (
-	// ProductDevOps identifies the DevOps capability label in multi-cluster k8s.Pool.
-	ProductDevOps = "devops"
 	// DefaultControlLocation is the management control-plane cluster location storing DevOps CRs.
 	DefaultControlLocation = "local"
 

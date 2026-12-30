@@ -219,20 +219,19 @@ func (s *stubRepoConnRepo) GetRepoConnCredentials(_ context.Context, _ devopsv1.
 	return s.storedDTO, s.storedEP, s.storedHook, nil
 }
 
-func (s *stubRepoConnRepo) EnsureWebhookSecret(_ context.Context, name devopsv1.RepoConnName, _ string, secret string) (*devopsv1.RepoConn, error) {
-	s.savedSecret = secret
-	return &devopsv1.RepoConn{
-		Name:             name.MustFormat(),
-		HasToken:         true,
-		HasWebhookSecret: secret != "",
-	}, nil
-}
-
 func (s *stubRepoConnRepo) ListRepoConns(_ context.Context, _ string, _ corecrud.ListQuery) (corecrud.ListResult[*devopsv1.RepoConn], error) {
 	return corecrud.ListResult[*devopsv1.RepoConn]{}, nil
 }
 
-func (s *stubRepoConnRepo) UpdateRepoConn(_ context.Context, _ devopsv1.RepoConnName, _ string, _ biz.RepoConnPatch) (*devopsv1.RepoConn, error) {
+func (s *stubRepoConnRepo) UpdateRepoConn(_ context.Context, name devopsv1.RepoConnName, _ string, patch biz.RepoConnPatch) (*devopsv1.RepoConn, error) {
+	if patch.WebhookSecret != nil {
+		s.savedSecret = *patch.WebhookSecret
+		return &devopsv1.RepoConn{
+			Name:             name.MustFormat(),
+			HasToken:         true,
+			HasWebhookSecret: s.savedSecret != "",
+		}, nil
+	}
 	return s.storedDTO, nil
 }
 

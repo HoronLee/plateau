@@ -118,8 +118,8 @@ function DevOpsApplicationOverview() {
                           value={
                             extractImageRepo(latest.imageUrl) || app.artifact?.repo
                               ? buildImagePullRef(extractImageRepo(latest.imageUrl) || app.artifact?.repo, {
-                                  digest: latest.imageDigest,
-                                })
+                                digest: latest.imageDigest,
+                              })
                               : latest.imageDigest
                           }
                           displayValue={formatShortDigest(latest.imageDigest)}
@@ -195,6 +195,11 @@ function DevOpsApplicationOverview() {
                     <span className="text-[13px] text-muted-foreground">{status?.location || "—"}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground">{target.connRef} · {target.path}</span>
                     <span className="text-[13px]">{target.autoSync === false ? "手动同步" : "自动同步"}</span>
+                    {status?.targetNamespace && (
+                      <span className="basis-full text-[13px] text-muted-foreground wrap-anywhere">
+                        命名空间 <code>{status.targetNamespace}</code>
+                      </span>
+                    )}
                   </Link>
                   {status?.argoUrl && (
                     <a

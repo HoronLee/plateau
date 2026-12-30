@@ -137,7 +137,7 @@ function ApplicationPipelines({ projectId, applicationId, repoConnId, filters, d
           <div className="min-w-0 space-y-3 rounded-lg border border-border bg-card p-4">
             <h2 className="text-lg font-semibold">添加第一条流水线</h2>
             <p className="text-sm text-muted-foreground">
-              未发现 .tekton/ 目录。将以下示例提交到源码仓库，满足触发条件后自动执行。
+              未发现 .tekton/ 目录。请确认源码仓库已配置 Webhook，再提交以下示例。
             </p>
             <StarterPipelinePanel projectId={projectId} applicationId={applicationId} />
           </div>

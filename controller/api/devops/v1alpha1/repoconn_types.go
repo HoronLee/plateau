@@ -22,6 +22,24 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 )
 
+const (
+	// RepoConnFinalizer coordinates PaC, Argo CD, and managed Git Secret cleanup on deletion.
+	RepoConnFinalizer = "devops.plateau.dev/repo-conn"
+
+	// LabelConnName tags managed Secrets and PaC Repositories owned by one RepoConn.
+	LabelConnName = "plateau.dev/conn-name"
+
+	// AnnotationRepoURL, AnnotationProvider, and AnnotationProviderURL bind a managed Git Secret to its endpoint.
+	AnnotationRepoURL     = "devops.plateau.dev/repo-url"
+	AnnotationProvider    = "devops.plateau.dev/provider"
+	AnnotationProviderURL = "devops.plateau.dev/provider-url"
+
+	// SecretKeyUsername, SecretKeyToken, and SecretKeyWebhookSecret name the fields inside a RepoConn Secret.
+	SecretKeyUsername      = "username"
+	SecretKeyToken         = "token"
+	SecretKeyWebhookSecret = "webhookSecret"
+)
+
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=repoconns,verbs=get;list;watch;create;update;patch;delete
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=repoconns/status,verbs=get;update;patch
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=repoconns/finalizers,verbs=update

@@ -19,6 +19,15 @@ package v1alpha1
 import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/runtime"
+	"k8s.io/apimachinery/pkg/types"
+)
+
+const (
+	// EnvFinalizer protects active environments and coordinates target Namespace cleanup.
+	EnvFinalizer = "devops.plateau.dev/env"
+
+	// MaxEnvIDLength bounds Env resource names so pdod-<16>-<env> stays at most 62 characters.
+	MaxEnvIDLength = 40
 )
 
 // +kubebuilder:rbac:groups=devops.plateau.dev,resources=envs,verbs=get;list;watch;create;update;patch;delete
@@ -51,7 +60,11 @@ type EnvStatus struct {
 	// +optional
 	Conditions []metav1.Condition `json:"conditions,omitempty"`
 
-	// targetNamespace is the deterministic 20-character workload Namespace on the target cluster.
+	// targetClusterUID records the bound physical cluster identity (kube-system UID).
+	// +optional
+	TargetClusterUID types.UID `json:"targetClusterUID,omitempty"`
+
+	// targetNamespace is the verified workload Namespace on the target cluster.
 	// +optional
 	TargetNamespace string `json:"targetNamespace,omitempty"`
 

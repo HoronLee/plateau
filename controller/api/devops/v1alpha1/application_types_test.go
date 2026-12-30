@@ -30,7 +30,7 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 			},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "ci-only-demo",
-				Namespace: "pcp-r6xx2dbd5vzbwpgt",
+				Namespace: "pdo-65erd6a6ooggqdrg",
 			},
 			Spec: devopsv1alpha1.ApplicationSpec{
 				Source: &devopsv1alpha1.SourceSpec{
@@ -70,7 +70,7 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 			},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "cd-only-demo",
-				Namespace: "pcp-r6xx2dbd5vzbwpgt",
+				Namespace: "pdo-65erd6a6ooggqdrg",
 			},
 			Spec: devopsv1alpha1.ApplicationSpec{
 				Delivery: &devopsv1alpha1.DeliverySpec{
@@ -110,7 +110,7 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 			},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "sample-app",
-				Namespace: "pcp-r6xx2dbd5vzbwpgt",
+				Namespace: "pdo-65erd6a6ooggqdrg",
 			},
 			Spec: devopsv1alpha1.RepoConnSpec{
 				DisplayName: "Sample App",
@@ -134,7 +134,7 @@ func TestSchemeAndOptionalSections(t *testing.T) {
 			},
 			ObjectMeta: metav1.ObjectMeta{
 				Name:      "prod",
-				Namespace: "pcp-r6xx2dbd5vzbwpgt",
+				Namespace: "pdo-65erd6a6ooggqdrg",
 			},
 			Spec: devopsv1alpha1.EnvSpec{
 				DisplayName: "Production",

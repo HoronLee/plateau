@@ -16,6 +16,7 @@ import (
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/infra/k8s"
+	projectns "github.com/HoronLee/plateau/internal/ns"
 	"github.com/stretchr/testify/require"
 	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"google.golang.org/protobuf/proto"
@@ -23,21 +24,22 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/types"
 	"k8s.io/client-go/kubernetes"
-	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/rest"
 	"knative.dev/pkg/apis"
 )
 
 func TestWatchPipelineRunLogsLiveStreamingAndTruncation(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNSName(projectID)
+	space, err := projectns.DevOpsCI.Get(t.Context(), newExecutionTestClient(t, projectID), projectID, "")
 	require.NoError(t, err)
+	ns := space.Name
 
 	podObj := &corev1.Pod{
 		TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "Pod"},
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "ci-run-build-pod",
 			Namespace: ns,
+			UID:       "pod-uid",
 			Labels: map[string]string{
 				"tekton.dev/pipelineRun": "ci-run-12345",
 				"tekton.dev/taskRun":     "ci-run-12345-build",
@@ -78,6 +80,8 @@ func TestWatchPipelineRunLogsLiveStreamingAndTruncation(t *testing.T) {
 				TypeMeta: metav1.TypeMeta{APIVersion: "v1", Kind: "SecretList"},
 				ListMeta: metav1.ListMeta{ResourceVersion: "1"},
 			})
+		case r.URL.Path == "/api/v1/namespaces/"+ns:
+			_ = json.NewEncoder(w).Encode(space)
 		case r.URL.Path == "/api/v1/namespaces/"+ns+"/pods/ci-run-build-pod":
 			if prunePod.Load() {
 				w.WriteHeader(http.StatusNotFound)
@@ -274,11 +278,24 @@ func TestWatchPipelineRunLogsLiveStreamingAndTruncation(t *testing.T) {
 	}
 	require.Equal(t, []string{"fallback prep"}, byStep["prepare"])
 	require.Equal(t, []string{"fallback compile"}, byStep["compile"])
+
+	// The parent may still be live when the TaskRun itself has been removed.
+	require.NoError(t, cl.Delete(t.Context(), liveTR))
+	var archived []string
+	err = runRepo.WatchPipelineRunLogs(t.Context(), devopsv1.NewPipelineRunName(projectID, "pr-live-uid"),
+		biz.PipelineRunLogQuery{TaskName: "build", StepName: "compile"}, nil,
+		func(resp *devopsv1.WatchPipelineRunLogsResponse) error {
+			require.Equal(t, devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED, resp.GetStorageSource())
+			archived = append(archived, resp.GetLines()...)
+			return nil
+		})
+	require.NoError(t, err)
+	require.Equal(t, []string{"fallback compile"}, archived)
 }
 
 func TestWatchPipelineRunLogsArchivedDemuxSkippedAndRecordLogLookup(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNSName(projectID)
+	ns, err := projectns.DevOpsCI.Name(projectID)
 	require.NoError(t, err)
 
 	archivedPR := map[string]any{
@@ -377,7 +394,7 @@ func TestWatchPipelineRunLogsArchivedDemuxSkippedAndRecordLogLookup(t *testing.T
 		t.Context(),
 		&k8spb.Cluster{Namespace: proto.String("plateau"), LocalFallback: proto.Bool(true)},
 		nil,
-		k8s.WithManagementClient(k8sfake.NewClientset()),
+		k8s.WithManagementClient(newExecutionTestClient(t, projectID)),
 	)
 	require.NoError(t, err)
 	t.Cleanup(cleanup)

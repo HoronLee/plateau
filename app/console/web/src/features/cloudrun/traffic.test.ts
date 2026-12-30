@@ -33,8 +33,8 @@ test("desired traffic defaults to following latest, independent of observed revi
 })
 
 test("actual traffic sums by revision and keeps every assigned preview, including 0%", () => {
-  const blue = { revision: previous, percent: 30, tag: "blue", uri: "https://blue.example.com" }
-  const green = { revision: previous, tag: "green", uri: "https://green.example.com" }
+  const blue = { revision: previous, percent: 30, tag: "blue", uri: "https://blue--api-abcdefghij.run.example.com" }
+  const green = { revision: previous, tag: "green", uri: "https://green--api-abcdefghij.run.example.com" }
   const observed = trafficByRevision({
     traffic: [{ latestRevision: true, percent: 100 }],
     trafficStatuses: [
@@ -63,10 +63,12 @@ test("a change submits only the desired traffic and opening etag, while equal ta
   const snapshot: Service = { ...service, template: { container: { image: "image" } } }
   const follow = { latestRevision: true, percent: 100 }
   assert.equal(planTraffic(snapshot, [follow]).request, undefined)
+  const tagged = [{ ...follow, tag: "1" }]
+  assert.deepEqual(planTraffic(snapshot, tagged).request?.service?.traffic, tagged)
   const split = [
     { latestRevision: true, percent: 80 },
     { revision: previous, percent: 20, tag: "blue" },
-    { revision: latest, percent: 0, tag: "1--234567890123" },
+    { revision: latest, percent: 0, tag: "1-2345678901234" },
   ]
   const plan = planTraffic(snapshot, split)
   assert.deepEqual(plan.request, {
@@ -157,7 +159,7 @@ test("invalid traffic identifies the first field to fix and produces no write", 
     [[fixed, { revision: latest, percent: NaN }], "percent", 1],
     [[{ ...fixed, tag: "preview" }, { revision: latest, percent: 0, tag: "preview" }], "tag", 1],
   ]
-  for (const tag of ["-x", "x-", "Blue", "abc_def", "a---b", "a b", "1234567890123456"]) {
+  for (const tag of ["-x", "x-", "Blue", "abc_def", "a--b", "a---b", "a b", "1234567890123456"]) {
     cases.push([[{ ...fixed, tag }], "tag", 0])
   }
   for (const parts of [

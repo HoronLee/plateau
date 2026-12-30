@@ -7,39 +7,59 @@ import (
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/internal/ns"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
+	slicecrud "github.com/Servora-Kit/servora/crud/slice"
 	k8scrud "github.com/Servora-Kit/servora/infra/k8s/crud"
-)
-
-const (
-	labelManagedBy = "plateau.dev/managed-by"
-	labelConnName  = "plateau.dev/conn-name"
-
-	annotationDeletePolicy = "devops.plateau.dev/delete-policy"
-	deletePolicyCascade    = "cascade"
-
-	secretKeyUsername      = "username"
-	secretKeyToken         = "token"
-	secretKeyWebhookSecret = "webhookSecret"
+	corev1 "k8s.io/api/core/v1"
+	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 )
 
 func (d *Data) ensureProjectNamespace(ctx context.Context, projectID string) (string, error) {
-	ns, err := d.pool.EnsureWorkloadNS(ctx, biz.DefaultControlLocation, biz.ProductDevOps, projectID)
-	if err != nil {
-		if errors.Is(err, k8s.ErrNamespaceConflict) {
-			return "", errors.Join(biz.ErrConflict, err)
-		}
-		return "", translateK8sError(err)
-	}
-	return ns, nil
+	space, err := ns.DevOps.Ensure(ctx, d.control, projectID, "")
+	return namespaceName(space, projectID, err)
 }
 
-func resolveProjectNamespace(projectID string) (string, error) {
-	ns, err := k8s.WorkloadNSName(projectID)
-	if err != nil {
+func (d *Data) resolveProjectNamespace(ctx context.Context, projectID string) (string, error) {
+	space, err := ns.DevOps.Get(ctx, d.control, projectID, "")
+	return namespaceName(space, projectID, err)
+}
+
+func (d *Data) ciNamespace(ctx context.Context, projectID string) (string, error) {
+	space, err := ns.DevOpsCI.Get(ctx, d.control, projectID, "")
+	return namespaceName(space, projectID, err)
+}
+
+func namespaceName(space *corev1.Namespace, projectID string, err error) (string, error) {
+	if err == nil {
+		return space.Name, nil
+	}
+	if errors.Is(err, k8s.ErrNamespaceConflict) {
+		return "", errors.Join(biz.ErrConflict, err)
+	}
+	if _, invalid := ns.DevOps.Name(projectID); invalid != nil {
 		return "", biz.InvalidSpecf("invalid project id %q", projectID)
 	}
-	return ns, nil
+	return "", translateK8sError(err)
+}
+
+func emptyListResult[T any, R any](query corecrud.ListQuery, fields *slicecrud.ListFields[T], scope string) (corecrud.ListResult[*R], error) {
+	page, err := slicecrud.List(nil, query, fields, []byte(scope))
+	return corecrud.MapListResult(page, []*R(nil)), err
+}
+
+// deleteVerified prevents deleting a same-name replacement recreated after the last ownership check.
+func deleteVerified(ctx context.Context, cl ctrlclient.Client, obj ctrlclient.Object, allowMissing bool) error {
+	uid := obj.GetUID()
+	if uid == "" {
+		return biz.ErrConflict
+	}
+	err := cl.Delete(ctx, obj, ctrlclient.Preconditions{UID: &uid})
+	if allowMissing {
+		err = ctrlclient.IgnoreNotFound(err)
+	}
+	return translateK8sError(err)
 }
 
 func managedRepoSecretName(connID string) string {

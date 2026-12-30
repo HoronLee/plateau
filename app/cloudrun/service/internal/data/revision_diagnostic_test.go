@@ -236,7 +236,7 @@ func TestPreviousReadyPortNeverSelectsNewerReadyRevision(t *testing.T) {
 		rev := servingv1.Revision{
 			ObjectMeta: metav1.ObjectMeta{
 				Name:              name,
-				Namespace:         "pcp-proj",
+				Namespace:         "pcr-proj",
 				UID:               uid,
 				Generation:        1,
 				CreationTimestamp: metav1.NewTime(created),
@@ -276,7 +276,7 @@ func TestPreviousReadyPortNeverSelectsNewerReadyRevision(t *testing.T) {
 	all := []servingv1.Revision{rev1, rev2, rev3, rev4}
 
 	svc := &servingv1.Service{
-		ObjectMeta: metav1.ObjectMeta{Name: "web", Namespace: "pcp-proj", UID: "svc-uid"},
+		ObjectMeta: metav1.ObjectMeta{Name: "web", Namespace: "pcr-proj", UID: "svc-uid"},
 	}
 	normCfg, err := biz.NormalizeConfig(nil)
 	require.NoError(t, err)

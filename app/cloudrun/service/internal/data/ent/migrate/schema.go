@@ -15,6 +15,7 @@ var (
 		{Name: "project_id", Type: field.TypeString},
 		{Name: "location_id", Type: field.TypeString},
 		{Name: "service_id", Type: field.TypeString},
+		{Name: "route_code", Type: field.TypeString, Size: 10},
 		{Name: "display_name", Type: field.TypeString, Nullable: true},
 		{Name: "description", Type: field.TypeString, Nullable: true},
 		{Name: "etag", Type: field.TypeString},
@@ -33,14 +34,19 @@ var (
 				Columns: []*schema.Column{ServicesColumns[1], ServicesColumns[2], ServicesColumns[3]},
 			},
 			{
+				Name:    "service_route_code_service_id",
+				Unique:  true,
+				Columns: []*schema.Column{ServicesColumns[4], ServicesColumns[3]},
+			},
+			{
 				Name:    "service_project_id_create_time",
 				Unique:  false,
-				Columns: []*schema.Column{ServicesColumns[1], ServicesColumns[7]},
+				Columns: []*schema.Column{ServicesColumns[1], ServicesColumns[8]},
 			},
 			{
 				Name:    "service_project_id_location_id_create_time",
 				Unique:  false,
-				Columns: []*schema.Column{ServicesColumns[1], ServicesColumns[2], ServicesColumns[7]},
+				Columns: []*schema.Column{ServicesColumns[1], ServicesColumns[2], ServicesColumns[8]},
 			},
 		},
 	}

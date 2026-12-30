@@ -14,6 +14,7 @@ import (
 	"github.com/HoronLee/plateau/app/devops/service/internal/data"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
 	"github.com/HoronLee/plateau/infra/k8s"
+	projectns "github.com/HoronLee/plateau/internal/ns"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -22,6 +23,7 @@ import (
 	"k8s.io/apimachinery/pkg/types"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 )
 
 func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
@@ -41,6 +43,7 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.NoError(t, err)
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
+		WithInterceptorFuncs(withObjectUIDs(interceptor.Funcs{})).
 		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Env{}, &devopsv1alpha1.Application{}).
 		Build()
 
@@ -70,7 +73,7 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	appPlan := corecrud.MustBuildResourcePlan[*devopsv1.Application](devopsv1.ApplicationCRUDDescriptor())
 
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNSName(projectID)
+	ns, err := projectns.DevOps.Name(projectID)
 	require.NoError(t, err)
 
 	// 1. Create RepoConn using built-in Forgejo owner/repo shorthand.
@@ -183,6 +186,12 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	var sec corev1.Secret
 	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: ns, Name: "devops-repo-sample-repo"}, &sec))
 	require.Equal(t, "sample-repo", sec.Labels["plateau.dev/conn-name"])
+	require.NotEmpty(t, createdRC.GetUid())
+	require.Equal(t, createdRC.GetUid(), sec.Annotations[k8s.AnnotationOwnerUID])
+	require.Equal(t, createdRC.GetRepoUrl(), sec.Annotations["devops.plateau.dev/repo-url"])
+	require.Equal(t, createdRC.GetProvider(), sec.Annotations["devops.plateau.dev/provider"])
+	require.Equal(t, createdRC.GetProviderUrl(), sec.Annotations["devops.plateau.dev/provider-url"])
+	require.Equal(t, "gitadmin", string(sec.Data["username"]))
 	require.Equal(t, "secret-pat", string(sec.Data["token"]))
 	require.NotContains(t, sec.Data, "webhookSecret")
 
@@ -195,7 +204,7 @@ func TestRepoConnAndApplicationEndToEndWithFakeK8s(t *testing.T) {
 	require.NoError(t, err)
 	createdEnv, err := envUC.CreateEnv(t.Context(), devEnvName, prepCreateEnv)
 	require.NoError(t, err)
-	expectedDevTargetNS, err := k8s.ScopedWorkloadNSName(projectID, biz.ProductDevOps, "dev")
+	expectedDevTargetNS, err := projectns.DevOpsCD.Name(projectID, "dev")
 	require.NoError(t, err)
 	require.Equal(t, expectedDevTargetNS, createdEnv.GetTargetNamespace())
 	require.Equal(t, "local", createdEnv.GetLocation())

@@ -13,6 +13,7 @@ import (
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/internal/ns"
 	"github.com/stretchr/testify/require"
 	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"google.golang.org/protobuf/encoding/protojson"
@@ -21,7 +22,6 @@ import (
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/selection"
 	"k8s.io/apimachinery/pkg/types"
-	k8sfake "k8s.io/client-go/kubernetes/fake"
 	"knative.dev/pkg/apis"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
@@ -47,7 +47,7 @@ func mustTestTimePtr(t *testing.T, raw string) *metav1.Time {
 
 func TestPipelineRunDetailTopologyDiagnosticsAndSanitization(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNSName(projectID)
+	ns, err := ns.DevOpsCI.Name(projectID)
 	require.NoError(t, err)
 
 	livePR := &tektonv1.PipelineRun{
@@ -107,7 +107,7 @@ func TestPipelineRunDetailTopologyDiagnosticsAndSanitization(t *testing.T) {
 		Type:    apis.ConditionSucceeded,
 		Status:  corev1.ConditionFalse,
 		Reason:  "Failed",
-		Message: "Tasks Completed: 3 (Failed: 2, Cancelled 0), Skipped: 1",
+		Message: "failed in " + ns + "/api-ci-abc12-test-pod using Secret devops-repo-build and ServiceAccount build-bot in plateau",
 	})
 
 	// Stale TaskRun from an older rerun with the same label but different ownerReference UID must be ignored.
@@ -282,7 +282,7 @@ func TestPipelineRunDetailTopologyDiagnosticsAndSanitization(t *testing.T) {
 		t.Context(),
 		&k8spb.Cluster{Namespace: proto.String("plateau"), LocalFallback: proto.Bool(true)},
 		nil,
-		k8s.WithManagementClient(k8sfake.NewClientset()),
+		k8s.WithManagementClient(newExecutionTestClient(t, projectID)),
 	)
 	require.NoError(t, err)
 	t.Cleanup(cleanup)
@@ -310,6 +310,8 @@ func TestPipelineRunDetailTopologyDiagnosticsAndSanitization(t *testing.T) {
 	require.Len(t, listOut.Items, 1)
 	require.False(t, listOut.Items[0].GetTopologyAvailable())
 	require.Empty(t, listOut.Items[0].GetTasks())
+	require.NotContains(t, listOut.Items[0].GetStatusMessage(), ns)
+	require.Contains(t, listOut.Items[0].GetStatusMessage(), "failed")
 
 	// GetPipelineRun accepts Kubernetes name (Forgejo back-link) and canonicalizes Name to immutable UID.
 	got, err := runRepo.GetPipelineRun(t.Context(), devopsv1.NewPipelineRunName(projectID, "api-ci-abc12"))
@@ -351,20 +353,23 @@ func TestPipelineRunDetailTopologyDiagnosticsAndSanitization(t *testing.T) {
 	require.True(t, byName["notify"].GetIsFinally())
 	require.Equal(t, devopsv1.PipelineTaskState_PIPELINE_TASK_STATE_SUCCEEDED, byName["notify"].GetState())
 
-	// Sanitization: no pcp-* namespace, raw pod name, ServiceAccount, PVC, or step- prefix leaks into task/step payloads.
+	// No execution namespace or credential locator leaks into the response.
 	rawJSON, err := protojson.Marshal(got)
 	require.NoError(t, err)
 	serialized := string(rawJSON)
 	require.NotContains(t, serialized, ns)
 	require.NotContains(t, serialized, "api-ci-abc12-test-pod")
 	require.NotContains(t, serialized, "ServiceAccount")
+	require.NotContains(t, serialized, "devops-repo-build")
+	require.NotContains(t, serialized, "build-bot")
+	require.NotContains(t, serialized, "plateau")
 	require.NotContains(t, serialized, "PVC")
 	require.NotContains(t, serialized, `"step-`)
 }
 
 func TestPipelineRunDetailArchivedK8sNameNewestAndNoTopologyFallback(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNSName(projectID)
+	ns, err := ns.DevOpsCI.Name(projectID)
 	require.NoError(t, err)
 
 	// Two archived PipelineRuns share the same k8s_name; newer creationTimestamp must win.
@@ -472,7 +477,7 @@ func TestPipelineRunDetailArchivedK8sNameNewestAndNoTopologyFallback(t *testing.
 		t.Context(),
 		&k8spb.Cluster{Namespace: proto.String("plateau"), LocalFallback: proto.Bool(true)},
 		nil,
-		k8s.WithManagementClient(k8sfake.NewClientset()),
+		k8s.WithManagementClient(newExecutionTestClient(t, projectID)),
 	)
 	require.NoError(t, err)
 	t.Cleanup(cleanup)

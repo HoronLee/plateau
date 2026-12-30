@@ -68,7 +68,7 @@ export function StarterPipelineDialog({ projectId, applicationId }: StarterProps
           <DialogHeader>
             <DialogTitle>流水线起步示例</DialogTitle>
             <DialogDescription className="wrap-anywhere">
-              将示例提交到 {applicationId} 的源码仓库，满足触发条件后自动执行。
+              请确认 {applicationId} 的源码仓库已配置 Webhook，再将示例提交到仓库。
             </DialogDescription>
           </DialogHeader>
           <StarterPipelinePanel projectId={projectId} applicationId={applicationId} />

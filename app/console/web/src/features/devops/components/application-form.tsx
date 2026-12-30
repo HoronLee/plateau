@@ -509,13 +509,12 @@ export function ApplicationForm({ projectId, applicationQuery }: {
         </section>
       )}
       {connecting !== null && (
-        <RepoConnFormDialog projectId={projectId} open
+        <RepoConnFormDialog key={connecting} projectId={projectId}
+          purpose={connecting === "source" ? "source" : "delivery"}
           onCreated={(conn) => selectRepo(connecting, extractRepoConnId(conn.name))}
-          onOpenChange={(open) => {
-            if (!open) {
-              setConnecting(null)
-              requestAnimationFrame(() => document.getElementById(repoFieldId(connecting))?.focus())
-            }
+          onClose={() => {
+            setConnecting(null)
+            requestAnimationFrame(() => document.getElementById(repoFieldId(connecting))?.focus())
           }} />
       )}
       {creatingEnvForKey !== null && (

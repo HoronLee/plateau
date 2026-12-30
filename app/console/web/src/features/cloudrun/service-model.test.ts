@@ -4,9 +4,15 @@ import { ApiError } from "@servora/proto-utils/errors"
 
 import {
   canManageServices, deploymentStatus, diagnosticSummary, editMetadata, endpointUrl, eventFilter,
-  eventSummary, isTemporaryReadError, logSearch, logTarget, replicaCounts, revisionName, serviceRows, serviceSearch, serviceStatus,
+  eventSummary, isTemporaryReadError, logSearch, logTarget, replicaCounts, revisionName, serviceIdPattern,
+  serviceRows, serviceSearch, serviceStatus,
 } from "./service-model.ts"
 import { revisionHistory } from "./traffic.ts"
+
+test("服务路由允许单连字符，但不能把预览地址的分隔符当作服务 ID", () => {
+  for (const id of ["a", "blue-api", "blue-v2-api", `a-${"b".repeat(28)}`]) assert.match(id, serviceIdPattern)
+  for (const id of ["blue--api", "blue---api", `a-${"b".repeat(29)}`]) assert.doesNotMatch(id, serviceIdPattern)
+})
 
 test("组织管理员继承项目写权限，普通成员需项目编辑权限，服务账号不能冒充登录用户", () => {
   const member = { actorType: "MEMBER_ACTOR_TYPE_HUMAN" as const, actorId: "u1" }
@@ -25,12 +31,14 @@ test("缺省日志使用当前服务最新可查版本，跨项目与跨地域�
   const service = { name: "projects/p/locations/east/services/web" }
   const previous = `${service.name}/revisions/web-001`
   const latest = `${service.name}/revisions/web-003`
-  const pages = [{ revisions: [
-    { name: "projects/q/locations/east/services/web/revisions/web-001" },
-    { name: "projects/p/locations/west/services/web/revisions/web-001" },
-    { name: "projects/p/locations/east/services/api/revisions/web-001" },
-    { name: previous },
-  ] }]
+  const pages = [{
+    revisions: [
+      { name: "projects/q/locations/east/services/web/revisions/web-001" },
+      { name: "projects/p/locations/west/services/web/revisions/web-001" },
+      { name: "projects/p/locations/east/services/api/revisions/web-001" },
+      { name: previous },
+    ]
+  }]
   const history = revisionHistory(service, pages)
   assert.deepEqual([...history.keys()], [previous])
   assert.equal(logTarget(service, history), previous)

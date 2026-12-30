@@ -77,7 +77,7 @@ spec:
     kind: Issuer
     group: cert-manager.io
 ---
-# 由 trust-manager 将本地根 CA 公钥分发到所有 Plateau 托管命名空间（含按需创建的 pcp-* 项目命名空间）。
+# 由 trust-manager 将本地根 CA 公钥分发到所有 Plateau 托管命名空间（含按需创建的 pdo-* / pdoi-* / pdod-* / pcr-* 租户命名空间）。
 apiVersion: trust.cert-manager.io/v1alpha1
 kind: Bundle
 metadata:

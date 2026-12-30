@@ -34,7 +34,7 @@ type LogWatchQuery struct {
 	Keyword, PodUID    string
 }
 
-// RevisionRepo scopes every lookup to the immutable catalog identity.
+// RevisionRepo scopes every lookup to the immutable catalog UID.
 type RevisionRepo interface {
 	GetRevision(context.Context, cloudrunv1.RevisionName, string) (*cloudrunv1.Revision, error)
 	ListRevisions(context.Context, cloudrunv1.ServiceName, string, int, string) ([]*cloudrunv1.Revision, string, error)

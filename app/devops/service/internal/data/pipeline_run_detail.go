@@ -20,8 +20,9 @@ import (
 )
 
 var (
-	stepPrefixPattern   = regexp.MustCompile(`\bstep-([A-Za-z0-9][A-Za-z0-9_-]*)`)
-	pcpNamespacePattern = regexp.MustCompile(`\bpcp-[a-z0-9]{8,}\b/?`)
+	stepPrefixPattern = regexp.MustCompile(`\bstep-([A-Za-z0-9][A-Za-z0-9_-]*)`)
+	platformReference = regexp.MustCompile(`(?i)\b(?:pods?|secrets?|serviceaccounts?|persistentvolumeclaims?|pvc|configmaps?)(?:\s+|[:=]\s*|/)["']?[a-z0-9_.:/-]+["']?`)
+	platformLocator   = regexp.MustCompile(`\b(?:plateau-registry|devops-repo-[a-z0-9-]+|[a-z0-9-]+-pod(?:-[a-z0-9]+)?|plateau|argocd|tekton-pipelines)\b/?`)
 )
 
 func (r *pipelineRunRepo) attachPipelineRunDetail(
@@ -43,7 +44,7 @@ func (r *pipelineRunRepo) attachPipelineRunDetail(
 		taskRuns = liveTRs
 		podsByName = r.loadLivePodsBestEffort(ctx, ns, pr, taskRuns)
 	case devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED:
-		records, err := r.results.ListResultRecords(ctx, ns, resolveResultUID(pr))
+		records, err := r.results.recordsForRun(ctx, ns, pr)
 		if err != nil && !errors.Is(err, biz.ErrNotFound) {
 			return err
 		}
@@ -116,8 +117,14 @@ func (r *pipelineRunRepo) loadLivePodsBestEffort(
 	}
 	out := make(map[string]*corev1.Pod, len(podList.Items))
 	for i := range podList.Items {
-		pod := podList.Items[i]
-		out[pod.Name] = &pod
+		pod := &podList.Items[i]
+		out[pod.Name] = pod
+	}
+	for i := range taskRuns {
+		tr := &taskRuns[i]
+		if pod := out[tr.Status.PodName]; pod != nil && !podBelongsToTaskRun(pod, pr, tr) {
+			delete(out, pod.Name)
+		}
 	}
 	return out
 }
@@ -134,11 +141,20 @@ func filterMatchingTaskRuns(pr *tektonv1.PipelineRun, candidates []tektonv1.Task
 }
 
 func taskRunBelongsToPipelineRun(pr *tektonv1.PipelineRun, childRefs map[string]string, tr *tektonv1.TaskRun) bool {
+	if tr.Namespace != pr.Namespace {
+		return false
+	}
 	if pr.UID != "" {
+		if labelUID := tr.Labels["tekton.dev/pipelineRunUid"]; labelUID != "" && labelUID != string(pr.UID) {
+			return false
+		}
 		for _, ref := range tr.OwnerReferences {
 			if ref.UID == pr.UID {
 				return true
 			}
+		}
+		if len(tr.OwnerReferences) != 0 {
+			return false
 		}
 		if tr.Labels["tekton.dev/pipelineRunUid"] == string(pr.UID) {
 			return true
@@ -148,9 +164,6 @@ func taskRunBelongsToPipelineRun(pr *tektonv1.PipelineRun, childRefs map[string]
 		return true
 	}
 	if len(childRefs) == 0 && len(tr.OwnerReferences) == 0 {
-		if labelUID := tr.Labels["tekton.dev/pipelineRunUid"]; labelUID != "" && pr.UID != "" && labelUID != string(pr.UID) {
-			return false
-		}
 		return tr.Labels["tekton.dev/pipelineRun"] == pr.Name
 	}
 	return false
@@ -264,8 +277,9 @@ func buildPendingOrSkippedTaskDTO(
 		dto.StatusReason = "UpstreamSkipped"
 		dto.StatusMessage = "前置任务已跳过，未启动执行"
 	default:
-		dto.StatusReason = firstNonEmpty(string(skipped.Reason), "Skipped")
-		dto.StatusMessage = firstNonEmpty(sanitizeDevOpsMessage(string(skipped.Reason), ns, ""), "已跳过执行")
+		reason := sanitizeDevOpsMessage(string(skipped.Reason), ns, "")
+		dto.StatusReason = firstNonEmpty(reason, "Skipped")
+		dto.StatusMessage = firstNonEmpty(reason, "已跳过执行")
 	}
 	return dto
 }
@@ -431,7 +445,7 @@ func buildObservedTaskRunDTO(
 		IsFinally:     isFinally,
 		RunAfter:      slices.Clone(runAfter),
 		State:         state,
-		StatusReason:  statusReason,
+		StatusReason:  sanitizeDevOpsMessage(statusReason, ns, podName),
 		StatusMessage: statusMsg,
 		DurationMs:    computeDurationMs(startTime, completeTime, isTaskStateActive(state)),
 		Steps:         steps,
@@ -550,6 +564,7 @@ func extractTaskRunSteps(
 				step.StatusMessage = sanitizeDevOpsMessage(waitMsg, ns, podName)
 			}
 		}
+		step.TerminationReason = sanitizeDevOpsMessage(step.TerminationReason, ns, podName)
 		out = append(out, step)
 	}
 	return out
@@ -574,7 +589,7 @@ func extractStepsFromPodFallback(pod *corev1.Pod, taskState devopsv1.PipelineTas
 			State:    devopsv1.PipelineStepState_PIPELINE_STEP_STATE_WAITING,
 		}
 		if cs, ok := statusByName[c.Name]; ok && cs.State.Waiting != nil {
-			step.TerminationReason = cs.State.Waiting.Reason
+			step.TerminationReason = sanitizeDevOpsMessage(cs.State.Waiting.Reason, pod.Namespace, pod.Name)
 			if isFatalContainerWaitingReason(cs.State.Waiting.Reason) {
 				step.StatusMessage = formatContainerDiagnostic(cs.State.Waiting.Reason)
 				if taskTerminal {
@@ -650,7 +665,8 @@ func sanitizeDevOpsMessage(msg, ns, podName string) string {
 	if podName != "" {
 		s = strings.ReplaceAll(s, podName, "任务容器")
 	}
-	s = pcpNamespacePattern.ReplaceAllString(s, "")
+	s = platformReference.ReplaceAllString(s, "运行资源")
+	s = platformLocator.ReplaceAllString(s, "")
 	s = stepPrefixPattern.ReplaceAllString(s, "$1")
 	s = strings.ReplaceAll(s, "ServiceAccount", "运行身份")
 	s = strings.ReplaceAll(s, "PersistentVolumeClaim", "工作区存储")

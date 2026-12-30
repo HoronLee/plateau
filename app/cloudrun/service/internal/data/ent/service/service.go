@@ -19,6 +19,8 @@ const (
 	FieldLocationID = "location_id"
 	// FieldServiceID holds the string denoting the service_id field in the database.
 	FieldServiceID = "service_id"
+	// FieldRouteCode holds the string denoting the route_code field in the database.
+	FieldRouteCode = "route_code"
 	// FieldDisplayName holds the string denoting the display_name field in the database.
 	FieldDisplayName = "display_name"
 	// FieldDescription holds the string denoting the description field in the database.
@@ -39,6 +41,7 @@ var Columns = []string{
 	FieldProjectID,
 	FieldLocationID,
 	FieldServiceID,
+	FieldRouteCode,
 	FieldDisplayName,
 	FieldDescription,
 	FieldEtag,
@@ -63,6 +66,8 @@ var (
 	LocationIDValidator func(string) error
 	// ServiceIDValidator is a validator for the "service_id" field. It is called by the builders before save.
 	ServiceIDValidator func(string) error
+	// RouteCodeValidator is a validator for the "route_code" field. It is called by the builders before save.
+	RouteCodeValidator func(string) error
 	// EtagValidator is a validator for the "etag" field. It is called by the builders before save.
 	EtagValidator func(string) error
 	// DefaultCreateTime holds the default value on creation for the "create_time" field.
@@ -94,6 +99,11 @@ func ByLocationID(opts ...sql.OrderTermOption) OrderOption {
 // ByServiceID orders the results by the service_id field.
 func ByServiceID(opts ...sql.OrderTermOption) OrderOption {
 	return sql.OrderByField(FieldServiceID, opts...).ToFunc()
+}
+
+// ByRouteCode orders the results by the route_code field.
+func ByRouteCode(opts ...sql.OrderTermOption) OrderOption {
+	return sql.OrderByField(FieldRouteCode, opts...).ToFunc()
 }
 
 // ByDisplayName orders the results by the display_name field.

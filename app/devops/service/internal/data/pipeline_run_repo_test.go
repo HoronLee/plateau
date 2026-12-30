@@ -7,7 +7,6 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"testing"
-
 	"time"
 
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
@@ -15,6 +14,7 @@ import (
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
 	"github.com/HoronLee/plateau/infra/k8s"
+	projectns "github.com/HoronLee/plateau/internal/ns"
 	"github.com/stretchr/testify/require"
 	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	"google.golang.org/protobuf/proto"
@@ -26,9 +26,21 @@ import (
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
 )
 
+func newExecutionTestClient(t *testing.T, projectID string) *k8sfake.Clientset {
+	t.Helper()
+	cl := k8sfake.NewClientset()
+	_, err := projectns.DevOps.Ensure(t.Context(), cl, projectID, "")
+	require.NoError(t, err)
+	_, err = projectns.DevOpsCI.Ensure(t.Context(), cl, projectID, "")
+	require.NoError(t, err)
+	return cl
+}
+
 func TestPipelineRunRepoDualSourceMerge(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNSName(projectID)
+	managementNS, err := projectns.DevOps.Name(projectID)
+	require.NoError(t, err)
+	ns, err := projectns.DevOpsCI.Name(projectID)
 	require.NoError(t, err)
 
 	// Archived record 1 shares UID with live CR (live must override); archived record 2 exists only in Results.
@@ -129,7 +141,7 @@ func TestPipelineRunRepoDualSourceMerge(t *testing.T) {
 		t.Context(),
 		&k8spb.Cluster{Namespace: proto.String("plateau"), LocalFallback: proto.Bool(true)},
 		nil,
-		k8s.WithManagementClient(k8sfake.NewClientset()),
+		k8s.WithManagementClient(newExecutionTestClient(t, projectID)),
 	)
 	require.NoError(t, err)
 	t.Cleanup(cleanup)
@@ -172,18 +184,18 @@ func TestPipelineRunRepoDualSourceMerge(t *testing.T) {
 	})
 
 	conn := &devopsv1alpha1.RepoConn{
-		ObjectMeta: metav1.ObjectMeta{Name: "monorepo", Namespace: ns},
+		ObjectMeta: metav1.ObjectMeta{Name: "monorepo", Namespace: managementNS},
 		Spec: devopsv1alpha1.RepoConnSpec{
 			RepoURL:  "https://git.plateau.localhost/demo/monorepo",
 			Provider: "forgejo",
 		},
 	}
 	appAPI := &devopsv1alpha1.Application{
-		ObjectMeta: metav1.ObjectMeta{Name: "api", Namespace: ns},
+		ObjectMeta: metav1.ObjectMeta{Name: "api", Namespace: managementNS},
 		Spec:       devopsv1alpha1.ApplicationSpec{Source: &devopsv1alpha1.SourceSpec{ConnRef: "monorepo", ContextDir: "apps/api"}},
 	}
 	appWorker := &devopsv1alpha1.Application{
-		ObjectMeta: metav1.ObjectMeta{Name: "worker", Namespace: ns},
+		ObjectMeta: metav1.ObjectMeta{Name: "worker", Namespace: managementNS},
 		Spec:       devopsv1alpha1.ApplicationSpec{Source: &devopsv1alpha1.SourceSpec{ConnRef: "monorepo", ContextDir: "apps/worker"}},
 	}
 	tlsSecret := &corev1.Secret{
@@ -191,9 +203,11 @@ func TestPipelineRunRepoDualSourceMerge(t *testing.T) {
 		Data:       map[string][]byte{"tls.crt": certPEM},
 	}
 
+	// A same-project object in the wrong space must never enter the merge.
+	misplaced := &tektonv1.PipelineRun{ObjectMeta: metav1.ObjectMeta{Name: "misplaced", Namespace: managementNS, UID: "not-a-ci-run"}}
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
-		WithObjects(conn, appAPI, appWorker, livePR, tlsSecret).
+		WithObjects(conn, appAPI, appWorker, livePR, misplaced, tlsSecret).
 		Build()
 
 	cfg := &conf.Devops{TektonResultsUrl: proto.String(resultsSrv.URL)}
@@ -281,7 +295,7 @@ func TestPipelineRunArtifactDualLevelExtraction(t *testing.T) {
 		digestL1  = "sha256:1111111111111111111111111111111111111111111111111111111111111111"
 		digestL2  = "sha256:2222222222222222222222222222222222222222222222222222222222222222"
 	)
-	ns, err := k8s.WorkloadNSName(projectID)
+	ns, err := projectns.DevOpsCI.Name(projectID)
 	require.NoError(t, err)
 
 	// 1. Live run with top-level PipelineRun.Status.Results (Level 1).
@@ -341,7 +355,7 @@ func TestPipelineRunArtifactDualLevelExtraction(t *testing.T) {
 		t.Context(),
 		&k8spb.Cluster{Namespace: proto.String("plateau"), LocalFallback: proto.Bool(true)},
 		nil,
-		k8s.WithManagementClient(k8sfake.NewClientset()),
+		k8s.WithManagementClient(newExecutionTestClient(t, projectID)),
 	)
 	require.NoError(t, err)
 	t.Cleanup(cleanup)

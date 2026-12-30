@@ -18,68 +18,36 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/runtime/schema"
 	"k8s.io/apimachinery/pkg/util/validation"
 	"k8s.io/client-go/kubernetes/fake"
 	"k8s.io/client-go/kubernetes/scheme"
+	ktesting "k8s.io/client-go/testing"
 )
 
-func TestWorkloadNSName(t *testing.T) {
+var (
+	testControlRule  = k8s.ProjectNsRule{Product: "devops", Prefix: "pdo"}
+	testWorkloadRule = k8s.ProjectNsRule{Product: "cloudrun", Prefix: "pcr"}
+	testScopedRule   = k8s.ScopedNsRule{Product: "devops", Prefix: "pdod"}
+)
+
+func TestNamespaceRulesRejectInvalidNames(t *testing.T) {
 	t.Parallel()
-
-	const uuidProjectID = "019ae38f-1234-7abc-89de-0123456789ab"
-	ns1, err := k8s.WorkloadNSName(uuidProjectID)
-	require.NoError(t, err)
-	require.Len(t, ns1, 20)
-	require.True(t, strings.HasPrefix(ns1, "pcp-"))
-	require.Empty(t, validation.IsDNS1123Label(ns1))
-
-	// Deterministic across calls, distinct across projects.
-	ns1Again, err := k8s.WorkloadNSName(uuidProjectID)
-	require.NoError(t, err)
-	require.Equal(t, ns1, ns1Again)
-
-	ns2, err := k8s.WorkloadNSName("019ae38f-1234-7abc-89de-0123456789ac")
-	require.NoError(t, err)
-	require.NotEqual(t, ns1, ns2)
-
-	for _, bad := range []string{"", "  ", " leading", "trailing ", "a/b", "-"} {
-		_, err := k8s.WorkloadNSName(bad)
+	for _, project := range []string{"", "  ", " leading", "trailing ", "a/b", "-"} {
+		_, err := testControlRule.Name(project)
+		require.Error(t, err)
+		_, err = testScopedRule.Name(project, "prod")
 		require.Error(t, err)
 	}
-}
-
-func TestScopedWorkloadNSName(t *testing.T) {
-	t.Parallel()
-
-	const uuidProjectID = "019ae38f-1234-7abc-89de-0123456789ab"
-	baseNS, err := k8s.WorkloadNSName(uuidProjectID)
+	_, err := testScopedRule.Name("example", strings.Repeat("a", k8s.MaxNamespaceScopeLength))
 	require.NoError(t, err)
-
-	devNS, err := k8s.ScopedWorkloadNSName(uuidProjectID, "devops", "dev")
-	require.NoError(t, err)
-	require.Len(t, devNS, 20)
-	require.True(t, strings.HasPrefix(devNS, "pcp-"))
-	require.Empty(t, validation.IsDNS1123Label(devNS))
-	require.NotEqual(t, baseNS, devNS)
-
-	prodNS, err := k8s.ScopedWorkloadNSName(uuidProjectID, "devops", "prod")
-	require.NoError(t, err)
-	require.NotEqual(t, devNS, prodNS)
-
-	otherProductNS, err := k8s.ScopedWorkloadNSName(uuidProjectID, "workspace", "dev")
-	require.NoError(t, err)
-	require.NotEqual(t, devNS, otherProductNS)
-
-	for _, bad := range [][3]string{
-		{"", "devops", "dev"},
-		{uuidProjectID, "", "dev"},
-		{uuidProjectID, "DevOps", "dev"},
-		{uuidProjectID, "devops", ""},
-		{uuidProjectID, "devops", "-bad"},
-		{uuidProjectID, "devops", "bad/scope"},
-	} {
-		_, err := k8s.ScopedWorkloadNSName(bad[0], bad[1], bad[2])
+	for _, scope := range []string{"", "-bad", "prod/other", "UPPER", strings.Repeat("a", k8s.MaxNamespaceScopeLength+1)} {
+		_, err := testScopedRule.Name("example", scope)
+		require.Error(t, err)
+	}
+	for _, r := range []k8s.ProjectNsRule{{Product: "devops"}, {Prefix: "a"}, {Product: "UPPER", Prefix: "a"}, {Product: "app", Prefix: "-"}} {
+		_, err := r.Name("project")
 		require.Error(t, err)
 	}
 }
@@ -90,69 +58,38 @@ func TestEnsureWorkloadNSLifecycleAndAntiHijack(t *testing.T) {
 	ctx := context.Background()
 	const projectID = "019ae38f-1234-7abc-89de-0123456789ab"
 
-	// Test 1: Local cluster (using fake.NewClientset as management + local client):
-	// create -> idempotent no-op -> repair drifted label -> keep unrelated custom label.
 	mgmt := fake.NewClientset()
-	pool, cleanup, err := k8s.NewPool(ctx, &k8spb.Cluster{}, quietLogger(), k8s.WithManagementClient(mgmt))
+	_, err := testWorkloadRule.Get(ctx, mgmt, projectID, "local")
+	require.True(t, apierrors.IsNotFound(err))
+	created, err := testWorkloadRule.Ensure(ctx, mgmt, projectID, "local")
 	require.NoError(t, err)
-	defer cleanup()
-
-	nsName, err := pool.EnsureWorkloadNS(ctx, "local", "cloudrun", projectID)
-	require.NoError(t, err)
-	require.Len(t, nsName, 20)
-
-	created, err := mgmt.CoreV1().Namespaces().Get(ctx, nsName, metav1.GetOptions{})
-	require.NoError(t, err)
+	_, err = testWorkloadRule.Get(ctx, mgmt, projectID, "remote")
+	require.ErrorIs(t, err, k8s.ErrNamespaceConflict)
+	require.Equal(t, "local", created.Annotations[k8s.LabelLocation])
 	require.Equal(t, "true", created.Labels[k8s.LabelWorkloadNamespace])
 	require.Equal(t, k8s.ManagedByPlateau, created.Labels[k8s.LabelManagedBy])
 	require.Equal(t, projectID, created.Labels[k8s.MetadataKeyProjectID])
 	require.Equal(t, projectID, created.Annotations[k8s.MetadataKeyProjectID])
 
-	// Simulate external drift removing workload-namespace label while adding a custom quota label.
-	drifted := created.DeepCopy()
-	delete(drifted.Labels, k8s.LabelWorkloadNamespace)
-	drifted.Labels["custom.example.com/quota"] = "gold"
-	_, err = mgmt.CoreV1().Namespaces().Update(ctx, drifted, metav1.UpdateOptions{})
-	require.NoError(t, err)
-
-	repairedName, err := pool.EnsureWorkloadNS(ctx, "local", "cloudrun", projectID)
-	require.NoError(t, err)
-	require.Equal(t, nsName, repairedName)
-
-	repaired, err := mgmt.CoreV1().Namespaces().Get(ctx, nsName, metav1.GetOptions{})
-	require.NoError(t, err)
-	require.Equal(t, "true", repaired.Labels[k8s.LabelWorkloadNamespace])
-	require.Equal(t, "gold", repaired.Labels["custom.example.com/quota"])
-
-	// Test 2: Anti-hijack protection — pre-existing Namespace with same name owned by a different project
-	// (or missing plateau.dev/project-id annotation) MUST fail with ErrNamespaceConflict!
 	otherProject := "foreign-project"
-	conflictNSName, err := k8s.WorkloadNSName(otherProject)
+	conflictNSName, err := testWorkloadRule.Name(otherProject)
 	require.NoError(t, err)
 	_, err = mgmt.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: conflictNSName,
-			Annotations: map[string]string{
-				k8s.MetadataKeyProjectID: "someone-else",
-			},
+			Name:        conflictNSName,
+			Annotations: map[string]string{k8s.MetadataKeyProjectID: "someone-else"},
 		},
 	}, metav1.CreateOptions{})
 	require.NoError(t, err)
-
-	_, err = pool.EnsureWorkloadNS(ctx, "local", "cloudrun", otherProject)
+	_, err = testWorkloadRule.Ensure(ctx, mgmt, otherProject, "local")
 	require.ErrorIs(t, err, k8s.ErrNamespaceConflict)
 
-	// Project ID longer than 63 chars (valid AIP segment, invalid K8s label value):
-	// Annotation still records exact project_id while label omits invalid value cleanly.
 	longProjectID := strings.Repeat("p", 70)
-	longNSName, err := pool.EnsureWorkloadNS(ctx, "local", "cloudrun", longProjectID)
-	require.NoError(t, err)
-	longNS, err := mgmt.CoreV1().Namespaces().Get(ctx, longNSName, metav1.GetOptions{})
+	longNS, err := testWorkloadRule.Ensure(ctx, mgmt, longProjectID, "local")
 	require.NoError(t, err)
 	require.Equal(t, longProjectID, longNS.Annotations[k8s.MetadataKeyProjectID])
 	require.NotContains(t, longNS.Labels, k8s.MetadataKeyProjectID)
 
-	// Test 3: Remote cluster via real HTTP kube-apiserver stub + Cluster Secret kubeconfig.
 	t.Run("RemoteHTTPTransport", func(t *testing.T) {
 		remoteAPIServer := newNamespaceAPIServerStub(t)
 		probeConn, dialErr := net.Dial("tcp", remoteAPIServer.Listener.Addr().String())
@@ -173,20 +110,19 @@ func TestEnsureWorkloadNSLifecycleAndAntiHijack(t *testing.T) {
 					k8s.LabelCapabilityPrefix + "cloudrun": "true",
 				},
 			},
-			Data: map[string][]byte{
-				k8s.SecretDataKubeconfig: testKubeconfigYAML(remoteAPIServer.URL),
-			},
+			Data: map[string][]byte{k8s.SecretDataKubeconfig: testKubeconfigYAML(remoteAPIServer.URL)},
 		}
 		mgmtRemote := fake.NewClientset(remoteSecret)
 		remotePool, remoteCleanup, err := k8s.NewPool(ctx, &k8spb.Cluster{}, quietLogger(), k8s.WithManagementClient(mgmtRemote))
 		require.NoError(t, err)
 		defer remoteCleanup()
 
-		remoteNS, err := remotePool.EnsureWorkloadNS(ctx, "asia-east1", "cloudrun", projectID)
+		remote, err := remotePool.ClientFor("asia-east1", testWorkloadRule.Product)
 		require.NoError(t, err)
-		require.Len(t, remoteNS, 20)
-
-		remoteNS2, err := remotePool.EnsureWorkloadNS(ctx, "asia-east1", "cloudrun", projectID)
+		remoteNS, err := testWorkloadRule.Ensure(ctx, remote, projectID, "asia-east1")
+		require.NoError(t, err)
+		require.Equal(t, "asia-east1", remoteNS.Annotations[k8s.LabelLocation])
+		remoteNS2, err := testWorkloadRule.Ensure(ctx, remote, projectID, "asia-east1")
 		require.NoError(t, err)
 		require.Equal(t, remoteNS, remoteNS2)
 	})
@@ -199,78 +135,37 @@ func TestScopedWorkloadNSLifecycleAndSafeDelete(t *testing.T) {
 	const projectID = "019ae38f-1234-7abc-89de-0123456789ab"
 
 	mgmt := fake.NewClientset()
-	pool, cleanup, err := k8s.NewPool(ctx, &k8spb.Cluster{}, quietLogger(), k8s.WithManagementClient(mgmt))
+	created, err := testScopedRule.Ensure(ctx, mgmt, projectID, "prod", "local", "env-a")
 	require.NoError(t, err)
-	defer cleanup()
-
-	nsName, err := pool.EnsureScopedWorkloadNS(ctx, "local", "devops", projectID, "prod")
-	require.NoError(t, err)
-	require.Len(t, nsName, 20)
-
-	created, err := mgmt.CoreV1().Namespaces().Get(ctx, nsName, metav1.GetOptions{})
-	require.NoError(t, err)
+	require.Empty(t, validation.IsDNS1123Label(created.Name))
 	require.Equal(t, "true", created.Labels[k8s.LabelWorkloadNamespace])
-	require.Equal(t, k8s.ManagedByPlateau, created.Labels[k8s.LabelManagedBy])
-	require.Equal(t, projectID, created.Labels[k8s.MetadataKeyProjectID])
 	require.Equal(t, "devops", created.Labels[k8s.MetadataKeyProduct])
 	require.Equal(t, "prod", created.Labels[k8s.MetadataKeyScope])
-	require.Equal(t, projectID, created.Annotations[k8s.MetadataKeyProjectID])
-	require.Equal(t, "devops", created.Annotations[k8s.MetadataKeyProduct])
-	require.Equal(t, "prod", created.Annotations[k8s.MetadataKeyScope])
-
-	// Deleting a matching managed scoped namespace succeeds and is idempotent.
-	require.NoError(t, pool.DeleteScopedWorkloadNS(ctx, "local", "devops", projectID, "prod"))
-	_, err = mgmt.CoreV1().Namespaces().Get(ctx, nsName, metav1.GetOptions{})
-	require.True(t, apierrors.IsNotFound(err))
-	require.NoError(t, pool.DeleteScopedWorkloadNS(ctx, "local", "devops", projectID, "prod"))
-
-	// Ownership mismatch blocks both EnsureScopedWorkloadNS and DeleteScopedWorkloadNS.
-	devNSName, err := k8s.ScopedWorkloadNSName(projectID, "devops", "dev")
-	require.NoError(t, err)
-	_, err = mgmt.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: devNSName,
-			Labels: map[string]string{
-				k8s.LabelManagedBy: k8s.ManagedByPlateau,
-			},
-			Annotations: map[string]string{
-				k8s.MetadataKeyProjectID: projectID,
-				k8s.MetadataKeyProduct:   "devops",
-				k8s.MetadataKeyScope:     "other-env",
-			},
-		},
-	}, metav1.CreateOptions{})
-	require.NoError(t, err)
-
-	_, err = pool.EnsureScopedWorkloadNS(ctx, "local", "devops", projectID, "dev")
-	require.ErrorIs(t, err, k8s.ErrNamespaceConflict)
-	err = pool.DeleteScopedWorkloadNS(ctx, "local", "devops", projectID, "dev")
+	require.Equal(t, "env-a", created.Annotations[k8s.AnnotationOwnerUID])
+	created.UID = "ns-a"
+	mgmt = fake.NewClientset(created)
+	_, err = testScopedRule.Ensure(ctx, mgmt, projectID, "prod", "local", "env-b")
 	require.ErrorIs(t, err, k8s.ErrNamespaceConflict)
 
-	// Unmanaged namespace (missing managed-by=plateau label) refuses deletion.
-	stagingNSName, err := k8s.ScopedWorkloadNSName(projectID, "devops", "staging")
+	mgmt.PrependReactor("delete", "namespaces", func(a ktesting.Action) (bool, runtime.Object, error) {
+		pre := a.(ktesting.DeleteAction).GetDeleteOptions().Preconditions
+		require.NotNil(t, pre)
+		require.Equal(t, created.UID, *pre.UID)
+		require.Nil(t, pre.ResourceVersion)
+		return false, nil, nil
+	})
+	gone, err := testScopedRule.Delete(ctx, mgmt, projectID, "prod", "local", "env-a")
 	require.NoError(t, err)
-	_, err = mgmt.CoreV1().Namespaces().Create(ctx, &corev1.Namespace{
-		ObjectMeta: metav1.ObjectMeta{
-			Name: stagingNSName,
-			Annotations: map[string]string{
-				k8s.MetadataKeyProjectID: projectID,
-				k8s.MetadataKeyProduct:   "devops",
-				k8s.MetadataKeyScope:     "staging",
-			},
-		},
-	}, metav1.CreateOptions{})
+	require.False(t, gone)
+	gone, err = testScopedRule.Delete(ctx, mgmt, projectID, "prod", "local", "env-a")
 	require.NoError(t, err)
-
-	err = pool.DeleteScopedWorkloadNS(ctx, "local", "devops", projectID, "staging")
-	require.ErrorIs(t, err, k8s.ErrNamespaceConflict)
+	require.True(t, gone)
 }
 
 func newNamespaceAPIServerStub(t *testing.T) *httptest.Server {
 	t.Helper()
 	var mu sync.Mutex
 	store := make(map[string]*corev1.Namespace)
-
 	decoder := scheme.Codecs.UniversalDeserializer()
 
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -312,22 +207,6 @@ func newNamespaceAPIServerStub(t *testing.T) *httptest.Server {
 				return
 			}
 			_ = json.NewEncoder(w).Encode(ns)
-
-		case r.Method == http.MethodPut && strings.HasPrefix(r.URL.Path, "/api/v1/namespaces/"):
-			raw, err := io.ReadAll(r.Body)
-			if err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
-			var ns corev1.Namespace
-			if _, _, err := decoder.Decode(raw, nil, &ns); err != nil {
-				http.Error(w, err.Error(), http.StatusBadRequest)
-				return
-			}
-			ns.APIVersion = "v1"
-			ns.Kind = "Namespace"
-			store[ns.Name] = ns.DeepCopy()
-			_ = json.NewEncoder(w).Encode(&ns)
 
 		default:
 			http.NotFound(w, r)

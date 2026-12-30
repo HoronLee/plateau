@@ -22,6 +22,7 @@ import (
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent/enttest"
 	"github.com/HoronLee/plateau/infra/k8s"
+	namespace "github.com/HoronLee/plateau/internal/ns"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/google/uuid"
 	_ "github.com/mattn/go-sqlite3"
@@ -59,6 +60,8 @@ type fakeRegionalCluster struct {
 	rejectRegistry   atomic.Bool
 	loseSecretReply  atomic.Bool
 	loseServiceReply atomic.Bool
+	namespaceReads   int
+	workloadReads    int
 	namespaces       map[string]*corev1.Namespace
 	secrets          map[string]map[string]*corev1.Secret
 	secretRequests   []string
@@ -79,6 +82,7 @@ func newFakeRegionalCluster(t *testing.T) *fakeRegionalCluster {
 		services:   make(map[string]map[string]*servingv1.Service),
 		revisions:  make(map[string]map[string]*servingv1.Revision),
 	}
+	c.namespaces["kube-system"] = &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "kube-system", UID: types.UID(uuid.NewString())}}
 	c.srv = httptest.NewServer(http.HandlerFunc(c.serveHTTP))
 	t.Cleanup(func() {
 		c.srv.Close()
@@ -178,6 +182,9 @@ func (c *fakeRegionalCluster) handleCoreV1(w http.ResponseWriter, r *http.Reques
 		defer c.mu.Unlock()
 		switch {
 		case r.Method == http.MethodGet && len(restParts) == 2:
+			if restParts[1] != "kube-system" {
+				c.namespaceReads++
+			}
 			ns, ok := c.namespaces[restParts[1]]
 			if !ok {
 				writeK8sStatus(w, http.StatusNotFound, metav1.StatusReasonNotFound, "namespace not found")
@@ -195,6 +202,7 @@ func (c *fakeRegionalCluster) handleCoreV1(w http.ResponseWriter, r *http.Reques
 				return
 			}
 			ns.ResourceVersion = c.nextResourceVersionLocked()
+			ns.UID = types.UID(uuid.NewString())
 			c.namespaces[ns.Name] = &ns
 			writeK8sJSON(w, http.StatusCreated, &ns)
 		case r.Method == http.MethodPut && len(restParts) == 2:
@@ -336,6 +344,9 @@ func (c *fakeRegionalCluster) handleCoreV1(w http.ResponseWriter, r *http.Reques
 func (c *fakeRegionalCluster) handleServingV1(w http.ResponseWriter, r *http.Request, ns, res string, tail []string) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
+	if r.Method == http.MethodGet {
+		c.workloadReads++
+	}
 
 	switch res {
 	case "services":
@@ -487,7 +498,11 @@ func (c *fakeRegionalCluster) stampKnativeServiceStatusLocked(ns string, svc *se
 	if !newRevision {
 		revName = previous.Status.LatestCreatedRevisionName
 	}
-	svcURL, _ := apis.ParseURL(fmt.Sprintf("https://%s-%s.run.plateau.localhost", svc.Name, ns))
+	host := fmt.Sprintf("%s-%s.run.plateau.localhost", svc.Name, svc.Annotations["plateau.dev/route-code"])
+	if svc.Labels[networking.VisibilityLabelKey] == serving.VisibilityClusterLocal {
+		host = svc.Name + "." + ns + ".svc.cluster.local"
+	}
+	svcURL, _ := apis.ParseURL("https://" + host)
 	now := apis.VolatileTime{Inner: metav1.NewTime(time.Now().UTC())}
 	svc.Status = servingv1.ServiceStatus{
 		Status: duckv1.Status{
@@ -515,7 +530,7 @@ func (c *fakeRegionalCluster) stampKnativeServiceStatusLocked(ns string, svc *se
 			observed.RevisionName = revName
 		}
 		if observed.Tag != "" {
-			tagURL, _ := apis.ParseURL(fmt.Sprintf("https://%s---%s-%s.run.plateau.localhost", observed.Tag, svc.Name, ns))
+			tagURL, _ := apis.ParseURL("https://" + observed.Tag + "--" + host)
 			observed.URL = tagURL
 		}
 		svc.Status.Traffic = append(svc.Status.Traffic, observed)
@@ -657,9 +672,9 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	ctx := t.Context()
 
 	projID := "019ae38f-1111-7abc-89de-0123456789ab"
-	ns, err := k8s.WorkloadNSName(projID)
+	ns, err := namespace.CloudRun.Name(projID)
 	require.NoError(t, err)
-	require.Len(t, ns, 20)
+	require.Regexp(t, `^pcr-[a-z2-7]{16}$`, ns)
 
 	svcName := cloudrunv1.NewServiceName(projID, "local", "pay-worker")
 	ingressInternal := cloudrunv1.IngressTraffic_INGRESS_TRAFFIC_INTERNAL_ONLY
@@ -738,7 +753,7 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 		}
 	}
 
-	// Verify Knative Service & K8s Secrets inside pcp-xxxx Namespace.
+	// Verify Knative Service and credential snapshots are colocated.
 	localCluster.mu.Lock()
 	knSvc := localCluster.services[ns][svcName.Service]
 	localCluster.mu.Unlock()
@@ -747,6 +762,8 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	require.NotNil(t, knSvc.Spec.Template.Spec.AutomountServiceAccountToken)
 	require.False(t, *knSvc.Spec.Template.Spec.AutomountServiceAccountToken)
 	require.Equal(t, serving.VisibilityClusterLocal, knSvc.Labels[networking.VisibilityLabelKey])
+	require.Contains(t, created.GetUri(), svcName.Service+"."+ns+".svc.")
+	require.Equal(t, data.RouteCode(projID, svcName.Location), knSvc.Annotations["plateau.dev/route-code"])
 	require.Equal(t, autoscaling.KPA, knSvc.Spec.Template.Annotations[autoscaling.ClassAnnotationKey])
 	require.Equal(t, "1", knSvc.Spec.Template.Annotations[autoscaling.MinScaleAnnotationKey])
 	require.Equal(t, "8", knSvc.Spec.Template.Annotations[autoscaling.MaxScaleAnnotationKey])
@@ -834,6 +851,8 @@ func TestDataKnativeTranslationManagedSecretsAndCascadeDelete(t *testing.T) {
 	localCluster.mu.Unlock()
 
 	require.NotContains(t, updatedService.Labels, networking.VisibilityLabelKey)
+	require.Equal(t, knSvc.Annotations["plateau.dev/route-code"], updatedService.Annotations["plateau.dev/route-code"])
+	require.Equal(t, "https://pay-worker-"+knSvc.Annotations["plateau.dev/route-code"]+".run.plateau.localhost", updated.GetUri())
 	require.Empty(t, updatedService.Spec.Template.Spec.ImagePullSecrets)
 	requireSnapshotOwners(t, oldEnv, firstRevision)
 	requireSnapshotOwners(t, oldRegistry, firstRevision)
@@ -979,7 +998,7 @@ func TestDataMultiRegionDegradationAndEventIsolation(t *testing.T) {
 	driftName := cloudrunv1.NewServiceName(projID, "local", "web-drift")
 	driftedCreated, err := svcUC.CreateService(ctx, driftName, prep)
 	require.NoError(t, err)
-	ns, err := k8s.WorkloadNSName(projID)
+	ns, err := namespace.CloudRun.Name(projID)
 	require.NoError(t, err)
 	localCluster.mu.Lock()
 	delete(localCluster.services[ns], "web-drift")

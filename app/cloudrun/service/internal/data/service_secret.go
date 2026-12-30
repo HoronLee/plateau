@@ -16,12 +16,14 @@ import (
 	"github.com/HoronLee/plateau/infra/k8s"
 	"github.com/google/uuid"
 	corev1 "k8s.io/api/core/v1"
+	"k8s.io/apimachinery/pkg/api/equality"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/apimachinery/pkg/util/validation"
 	coreclient "k8s.io/client-go/kubernetes/typed/core/v1"
 	"k8s.io/client-go/util/retry"
 	"k8s.io/utils/ptr"
+	"knative.dev/networking/pkg/apis/networking"
 	"knative.dev/pkg/kmeta"
 	"knative.dev/serving/pkg/apis/serving"
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
@@ -108,10 +110,23 @@ func (change *credentialChange) current(ctx context.Context, name string, kind c
 	if err != nil {
 		return nil, k8sErrorKind(err)
 	}
-	if secret.Type != kind || secret.Annotations[annotationServiceUID] != change.uid || !ptr.Deref(secret.Immutable, false) {
+	if !change.ownsSnapshot(secret, kind) || secret.Name != name {
 		return nil, biz.ErrConflict
 	}
 	return secret, nil
+}
+
+func (change *credentialChange) ownsSnapshot(secret *corev1.Secret, kind corev1.SecretType) bool {
+	if secret.UID == "" || secret.DeletionTimestamp != nil || secret.Type != kind || !ptr.Deref(secret.Immutable, false) ||
+		secret.Annotations[annotationServiceUID] != change.uid || secret.Annotations[k8s.MetadataKeyProjectID] != change.name.Project ||
+		secret.Labels[k8s.LabelManagedBy] != k8s.ManagedByPlateau || secret.Labels[labelCloudRunService] != change.name.Service ||
+		!matchesProject(secret, change.name.Project) {
+		return false
+	}
+	if change.service == nil {
+		return len(secret.OwnerReferences) == 0
+	}
+	return len(secret.OwnerReferences) == 1 && secret.OwnerReferences[0] == credentialOwner(change.service)
 }
 
 func (change *credentialChange) environment(ctx context.Context, previous string, variables []*cloudrunv1.EnvVar) (string, error) {
@@ -230,6 +245,9 @@ func (change *credentialChange) prepareRetirement(ctx context.Context, revisions
 		secret.OwnerReferences = nil
 		for index := range items.Items {
 			revision := &items.Items[index]
+			if !ownedRevision(change.service, revision) {
+				continue
+			}
 			refs := revisionCredentials(&revision.Spec)
 			if refs.env == secret.Name || refs.registry == secret.Name {
 				secret.OwnerReferences = append(secret.OwnerReferences, credentialOwner(revision))
@@ -243,7 +261,11 @@ func (change *credentialChange) prepareRetirement(ctx context.Context, revisions
 }
 
 func (change *credentialChange) updateOwners(ctx context.Context, secret *corev1.Secret) error {
-	if _, err := change.secrets.Update(ctx, secret, metav1.UpdateOptions{}); !apierrors.IsConflict(err) {
+	saved, err := change.secrets.Update(ctx, secret, metav1.UpdateOptions{})
+	if !apierrors.IsConflict(err) {
+		if err == nil {
+			secret.ResourceVersion = saved.ResourceVersion
+		}
 		return err
 	}
 	return retry.RetryOnConflict(retry.DefaultRetry, func() error {
@@ -251,11 +273,14 @@ func (change *credentialChange) updateOwners(ctx context.Context, secret *corev1
 		if err != nil {
 			return err
 		}
-		if latest.UID != secret.UID {
+		if latest.UID != secret.UID || !change.ownsSnapshot(latest, secret.Type) {
 			return biz.ErrConflict
 		}
 		latest.OwnerReferences = secret.OwnerReferences
-		_, err = change.secrets.Update(ctx, latest, metav1.UpdateOptions{})
+		saved, err := change.secrets.Update(ctx, latest, metav1.UpdateOptions{})
+		if err == nil {
+			secret.ResourceVersion = saved.ResourceVersion
+		}
 		return err
 	})
 }
@@ -272,9 +297,6 @@ func (r *serviceRepo) writeService(ctx context.Context, services servingclient.S
 	} else {
 		saved, err = services.Update(ctx, desired, metav1.UpdateOptions{})
 	}
-	if len(change.created) == 0 && len(change.retired) == 0 {
-		return saved, translateK8sError(err)
-	}
 
 	finish, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
@@ -284,20 +306,25 @@ func (r *serviceRepo) writeService(ctx context.Context, services servingclient.S
 			return nil, translateK8sError(err)
 		}
 		stored, readErr := services.Get(finish, desired.Name, metav1.GetOptions{})
-		if readErr != nil || stored.Annotations[annotationServiceUID] != change.uid ||
-			(change.service != nil && stored.UID != change.service.UID) ||
-			revisionCredentials(&stored.Spec.Template.Spec) != revisionCredentials(&desired.Spec.Template.Spec) {
+		if readErr != nil || !equality.Semantic.DeepEqual(stored.Spec, desired.Spec) ||
+			stored.Labels[networking.VisibilityLabelKey] != desired.Labels[networking.VisibilityLabelKey] {
 			return nil, translateK8sError(err)
 		}
 		saved = stored
+	}
+	if !ownedService(saved, desired.Namespace, change.name, change.uid) || saved.DeletionTimestamp != nil {
+		return nil, biz.ErrConflict
 	}
 
 	if change.service == nil {
 		for _, secret := range change.created {
 			secret.OwnerReferences = []metav1.OwnerReference{credentialOwner(saved)}
 			if bindErr := change.updateOwners(finish, secret); bindErr != nil {
-				if deleteErr := services.Delete(finish, saved.Name, *metav1.NewPreconditionDeleteOptions(string(saved.UID))); deleteErr == nil || apierrors.IsNotFound(deleteErr) {
+				if deleteErr := services.Delete(finish, saved.Name, deleteOptions(saved)); deleteErr == nil || apierrors.IsNotFound(deleteErr) {
 					r.discardCredentials(ctx, change)
+				}
+				if errors.Is(bindErr, biz.ErrConflict) {
+					return nil, biz.ErrConflict
 				}
 				return nil, k8sErrorKind(bindErr)
 			}
@@ -317,8 +344,7 @@ func (r *serviceRepo) discardCredentials(ctx context.Context, change *credential
 	cleanup, cancel := context.WithTimeout(context.WithoutCancel(ctx), 10*time.Second)
 	defer cancel()
 	for _, secret := range change.created {
-		opts := *metav1.NewPreconditionDeleteOptions(string(secret.UID))
-		if err := change.secrets.Delete(cleanup, secret.Name, opts); err != nil && !apierrors.IsNotFound(err) {
+		if err := change.secrets.Delete(cleanup, secret.Name, deleteOptions(secret)); err != nil && !apierrors.IsNotFound(err) {
 			r.data.log.WarnContext(cleanup, "cannot discard unused CloudRun credential",
 				"service", change.name.MustFormat(), "secret", secret.Name, "reason", apierrors.ReasonForError(err))
 		}

@@ -15,7 +15,6 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
-	"k8s.io/client-go/kubernetes"
 	"knative.dev/serving/pkg/apis/serving"
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
 	servingclient "knative.dev/serving/pkg/client/clientset/versioned"
@@ -53,106 +52,27 @@ func NewRevisionRepo(data *Data) (biz.RevisionRepo, error) {
 	return &revisionRepo{data: data, plan: plan, listFields: listFields}, nil
 }
 
-func ownedRevision(svc *servingv1.Service, rev *servingv1.Revision) bool {
-	return svc.UID != "" && rev.UID != "" && (rev.Namespace == "" || rev.Namespace == svc.Namespace) &&
-		rev.Labels[serving.ServiceLabelKey] == svc.Name && rev.Labels[serving.ServiceUIDLabelKey] == string(svc.UID) &&
-		matchesProject(rev, svc.Annotations[k8s.MetadataKeyProjectID])
-}
-
-func ownedRevisionPod(svc *servingv1.Service, rev *servingv1.Revision, pod *corev1.Pod) bool {
-	return pod.UID != "" &&
-		(pod.Namespace == "" || pod.Namespace == svc.Namespace) &&
-		pod.Labels[serving.ServiceUIDLabelKey] == string(svc.UID) &&
-		(pod.Labels[serving.ServiceLabelKey] == "" || pod.Labels[serving.ServiceLabelKey] == svc.Name) &&
-		pod.Labels[serving.RevisionUID] == string(rev.UID) &&
-		(pod.Labels[serving.RevisionLabelKey] == "" || pod.Labels[serving.RevisionLabelKey] == rev.Name) &&
-		matchesProject(pod, svc.Annotations[k8s.MetadataKeyProjectID])
-}
-
-func (d *Data) liveOwnedRevision(
-	ctx context.Context,
-	name cloudrunv1.RevisionName,
-	serviceUID string,
-) (kubernetes.Interface, servingclient.Interface, *servingv1.Service, *servingv1.Revision, error) {
-	ns, err := k8s.WorkloadNSName(name.Project)
-	if err != nil {
-		return nil, nil, nil, nil, biz.InvalidSpecf("%v", err)
-	}
-	coreClient, servingClient, err := d.clientsFor(name.Location)
-	if err != nil {
-		return nil, nil, nil, nil, translateK8sError(err)
-	}
-	svc, err := servingClient.ServingV1().Services(ns).Get(ctx, name.Service, metav1.GetOptions{})
-	if err != nil {
-		return nil, nil, nil, nil, translateK8sError(err)
-	}
-	if !ownedService(svc, ns, name.ServiceName(), serviceUID) {
-		return nil, nil, nil, nil, biz.ErrRevisionNotFound
-	}
-	rev, err := servingClient.ServingV1().Revisions(ns).Get(ctx, name.Revision, metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
-		return nil, nil, nil, nil, biz.ErrRevisionNotFound
-	}
-	if err != nil {
-		return nil, nil, nil, nil, translateK8sError(err)
-	}
-	if !ownedRevision(svc, rev) {
-		return nil, nil, nil, nil, biz.ErrRevisionNotFound
-	}
-	return coreClient, servingClient, svc, rev, nil
-}
-
-func ownedServiceRevisions(ctx context.Context, client servingclient.Interface, svc *servingv1.Service) ([]servingv1.Revision, error) {
-	list, err := client.ServingV1().Revisions(svc.Namespace).List(ctx, metav1.ListOptions{
-		LabelSelector: serving.ServiceUIDLabelKey + "=" + string(svc.UID),
-	})
-	if apierrors.IsNotFound(err) || list == nil {
-		return nil, nil
-	}
-	if err != nil {
-		return nil, translateK8sError(err)
-	}
-	out := make([]servingv1.Revision, 0, len(list.Items))
-	for i := range list.Items {
-		if ownedRevision(svc, &list.Items[i]) {
-			out = append(out, list.Items[i])
-		}
-	}
-	return out, nil
-}
-
-func (r *revisionRepo) GetRevision(ctx context.Context, name cloudrunv1.RevisionName, uid string) (*cloudrunv1.Revision, error) {
-	coreClient, servingClient, svc, rev, err := r.data.liveOwnedRevision(ctx, name, uid)
+func (r *revisionRepo) GetRevision(ctx context.Context, name cloudrunv1.RevisionName, catalogUID string) (*cloudrunv1.Revision, error) {
+	region, svc, rev, err := r.data.liveOwnedRevision(ctx, name, catalogUID)
 	if err != nil {
 		return nil, err
 	}
 	out := projectKnativeRevision(name, rev, r.data.cfg)
 	if !readyPhase(out.Deployment.GetPhase()) {
-		allRevs, listErr := ownedServiceRevisions(ctx, servingClient, svc)
+		allRevs, listErr := ownedServiceRevisions(ctx, region.serving, svc)
 		if listErr == nil {
-			r.data.enrichNonReadyRevision(ctx, coreClient, svc, rev, out, allRevs)
+			r.data.enrichNonReadyRevision(ctx, region.core, svc, rev, out, allRevs)
 		}
 	}
 	return out, nil
 }
 
-func (r *revisionRepo) ListRevisions(ctx context.Context, parent cloudrunv1.ServiceName, uid string, pageSize int, pageToken string) ([]*cloudrunv1.Revision, string, error) {
-	ns, err := k8s.WorkloadNSName(parent.Project)
+func (r *revisionRepo) ListRevisions(ctx context.Context, parent cloudrunv1.ServiceName, catalogUID string, pageSize int, pageToken string) ([]*cloudrunv1.Revision, string, error) {
+	region, svc, err := r.data.liveService(ctx, parent, catalogUID)
 	if err != nil {
-		return nil, "", biz.InvalidSpecf("%v", err)
+		return nil, "", err
 	}
-	coreClient, servingClient, err := r.data.clientsFor(parent.Location)
-	if err != nil {
-		return nil, "", translateK8sError(err)
-	}
-	svc, err := servingClient.ServingV1().Services(ns).Get(ctx, parent.Service, metav1.GetOptions{})
-	if err != nil {
-		return nil, "", translateK8sError(err)
-	}
-	if !ownedService(svc, ns, parent, uid) {
-		return nil, "", biz.ErrNotFound
-	}
-	allRevs, err := ownedServiceRevisions(ctx, servingClient, svc)
+	allRevs, err := ownedServiceRevisions(ctx, region.serving, svc)
 	if err != nil {
 		return nil, "", err
 	}
@@ -172,7 +92,7 @@ func (r *revisionRepo) ListRevisions(ctx context.Context, parent cloudrunv1.Serv
 	if err != nil {
 		return nil, "", err
 	}
-	result, err := slicecrud.List(items, query, r.listFields, []byte("revisions/"+uid))
+	result, err := slicecrud.List(items, query, r.listFields, []byte("revisions/"+catalogUID))
 	if err != nil {
 		return nil, "", err
 	}
@@ -180,11 +100,68 @@ func (r *revisionRepo) ListRevisions(ctx context.Context, parent cloudrunv1.Serv
 	for _, item := range page {
 		if !readyPhase(item.Deployment.GetPhase()) {
 			if knRev := byUID[item.GetUid()]; knRev != nil {
-				r.data.enrichNonReadyRevision(ctx, coreClient, svc, knRev, item, allRevs)
+				r.data.enrichNonReadyRevision(ctx, region.core, svc, knRev, item, allRevs)
 			}
 		}
 	}
 	return page, result.NextPageToken(), nil
+}
+
+func ownedRevision(svc *servingv1.Service, rev *servingv1.Revision) bool {
+	return svc.UID != "" && rev.UID != "" && (rev.Namespace == "" || rev.Namespace == svc.Namespace) &&
+		rev.Labels[serving.ServiceLabelKey] == svc.Name && rev.Labels[serving.ServiceUIDLabelKey] == string(svc.UID) &&
+		matchesProject(rev, svc.Annotations[k8s.MetadataKeyProjectID])
+}
+
+func ownedRevisionPod(svc *servingv1.Service, rev *servingv1.Revision, pod *corev1.Pod) bool {
+	return pod.UID != "" &&
+		(pod.Namespace == "" || pod.Namespace == svc.Namespace) &&
+		pod.Labels[serving.ServiceUIDLabelKey] == string(svc.UID) &&
+		(pod.Labels[serving.ServiceLabelKey] == "" || pod.Labels[serving.ServiceLabelKey] == svc.Name) &&
+		pod.Labels[serving.RevisionUID] == string(rev.UID) &&
+		(pod.Labels[serving.RevisionLabelKey] == "" || pod.Labels[serving.RevisionLabelKey] == rev.Name) &&
+		matchesProject(pod, svc.Annotations[k8s.MetadataKeyProjectID])
+}
+
+func (d *Data) liveOwnedRevision(
+	ctx context.Context,
+	name cloudrunv1.RevisionName,
+	catalogUID string,
+) (*serviceRegion, *servingv1.Service, *servingv1.Revision, error) {
+	region, svc, err := d.liveService(ctx, name.ServiceName(), catalogUID)
+	if err != nil {
+		return nil, nil, nil, err
+	}
+	rev, err := region.serving.ServingV1().Revisions(svc.Namespace).Get(ctx, name.Revision, metav1.GetOptions{})
+	if apierrors.IsNotFound(err) {
+		return nil, nil, nil, biz.ErrRevisionNotFound
+	}
+	if err != nil {
+		return nil, nil, nil, translateK8sError(err)
+	}
+	if !ownedRevision(svc, rev) {
+		return nil, nil, nil, biz.ErrRevisionNotFound
+	}
+	return region, svc, rev, nil
+}
+
+func ownedServiceRevisions(ctx context.Context, client servingclient.Interface, svc *servingv1.Service) ([]servingv1.Revision, error) {
+	list, err := client.ServingV1().Revisions(svc.Namespace).List(ctx, metav1.ListOptions{
+		LabelSelector: serving.ServiceUIDLabelKey + "=" + string(svc.UID),
+	})
+	if apierrors.IsNotFound(err) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, translateK8sError(err)
+	}
+	out := make([]servingv1.Revision, 0, len(list.Items))
+	for i := range list.Items {
+		if ownedRevision(svc, &list.Items[i]) {
+			out = append(out, list.Items[i])
+		}
+	}
+	return out, nil
 }
 
 func projectKnativeRevision(name cloudrunv1.RevisionName, rev *servingv1.Revision, cfg *conf.Cloudrun) *cloudrunv1.Revision {

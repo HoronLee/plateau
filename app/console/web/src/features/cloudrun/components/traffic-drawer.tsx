@@ -160,7 +160,7 @@ export function TrafficDrawer(props: TrafficProps) {
                       </label>
                       <label className="grid min-w-0 gap-1 text-[13px]">
                         <span>Tag</span>
-                        <Input placeholder="可选" autoCapitalize="none" spellCheck={false} value={target.tag ?? ""}
+                        <Input placeholder="选填，最多 15 位" autoCapitalize="none" spellCheck={false} value={target.tag ?? ""}
                           aria-invalid={error?.field === "tag"} aria-describedby={error?.field === "tag" ? errorId : undefined}
                           onChange={(event) => edit(id, { tag: event.target.value })} />
                       </label>

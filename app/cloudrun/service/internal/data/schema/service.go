@@ -8,6 +8,7 @@ import (
 	"entgo.io/ent/schema"
 	"entgo.io/ent/schema/field"
 	"entgo.io/ent/schema/index"
+	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
 )
 
 // Service stores the PostgreSQL thin catalog index for CloudRun services across regions.
@@ -19,6 +20,7 @@ func (Service) Fields() []ent.Field {
 		field.String("project_id").NotEmpty().Immutable(),
 		field.String("location_id").NotEmpty().Immutable(),
 		field.String("service_id").NotEmpty().Immutable(),
+		field.String("route_code").NotEmpty().MaxLen(biz.RouteCodeLength).Immutable(),
 		field.String("display_name").Optional(),
 		field.String("description").Optional().Nillable(),
 		field.String("etag").NotEmpty(),
@@ -30,6 +32,7 @@ func (Service) Fields() []ent.Field {
 func (Service) Indexes() []ent.Index {
 	return []ent.Index{
 		index.Fields("project_id", "location_id", "service_id").Unique(),
+		index.Fields("route_code", "service_id").Unique(),
 		index.Fields("project_id", "create_time"),
 		index.Fields("project_id", "location_id", "create_time"),
 	}

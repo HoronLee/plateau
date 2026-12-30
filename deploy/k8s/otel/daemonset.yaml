@@ -42,7 +42,7 @@ spec:
                   name: otel-cluster
                   key: uid
             - name: WORKLOAD_NAMESPACE
-              value: pcp-*
+              value: pcr-*
             - name: LOG_LINES
               value: "1000"
             - name: LOG_BYTES

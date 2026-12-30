@@ -156,7 +156,7 @@ func (f *fakeServiceRepo) GetRuntime(_ context.Context, name cloudrunv1.ServiceN
 	return out, nil
 }
 
-func (f *fakeServiceRepo) UpdateRuntime(_ context.Context, name cloudrunv1.ServiceName, catalog *cloudrunv1.Service, plan biz.ServiceUpdatePlan) (*cloudrunv1.Service, error) {
+func (f *fakeServiceRepo) UpdateRuntime(_ context.Context, name cloudrunv1.ServiceName, current *cloudrunv1.Service, plan biz.ServiceUpdatePlan) (*cloudrunv1.Service, error) {
 	f.mu.Lock()
 	defer f.mu.Unlock()
 	f.lastUpdatePlan = plan
@@ -176,7 +176,7 @@ func (f *fakeServiceRepo) UpdateRuntime(_ context.Context, name cloudrunv1.Servi
 	if plan.TrafficUpdated {
 		rt.Traffic = plan.Traffic
 	}
-	rt.Etag = catalog.GetEtag()
+	rt.Etag = current.GetEtag()
 	return proto.CloneOf(rt), nil
 }
 
@@ -329,6 +329,14 @@ func TestServiceUsecaseDefaultsValidationRollbackAndHardDelete(t *testing.T) {
 	require.ErrorIs(t, err, biz.ErrQuotaExceeded)
 	_, err = repo.GetCatalog(ctx, orphanGuardName)
 	require.NoError(t, err)
+
+	foreignConflictName := cloudrunv1.NewServiceName("proj-1", "local", "foreign-conflict")
+	repo.deployErr = biz.ErrConflict
+	repo.deleteRuntimeErr = biz.ErrConflict
+	_, err = uc.CreateService(ctx, foreignConflictName, prepared)
+	require.ErrorIs(t, err, biz.ErrConflict)
+	_, err = repo.GetCatalog(ctx, foreignConflictName)
+	require.ErrorIs(t, err, biz.ErrNotFound)
 }
 
 func TestServiceUsecaseSpecGuardrails(t *testing.T) {
@@ -357,10 +365,21 @@ func TestServiceUsecaseSpecGuardrails(t *testing.T) {
 		"1starts-with-digit",
 		"-starts-with-dash",
 		"UpperCase",
+		"blue--api",
+		"blue---api",
 		"abcdefghijklmnopqrstuvwxyz12345", // 31 chars > 30
 	} {
 		_, err = uc.CreateService(ctx, cloudrunv1.NewServiceName("proj-1", "local", badID), validPrepared)
 		require.ErrorIs(t, err, biz.ErrInvalidSpec, "service_id=%q", badID)
+	}
+	for _, tag := range []string{"blue--v2", "blue---v2", "abcdefghijklmnop"} {
+		input, err := plan.PrepareCreate(&cloudrunv1.Service{
+			Template: &cloudrunv1.RevisionTemplate{Container: &cloudrunv1.Container{Image: &img}},
+			Traffic:  []*cloudrunv1.TrafficTarget{{Target: &cloudrunv1.TrafficTarget_LatestRevision{LatestRevision: true}, Percent: proto.Int32(100), Tag: &tag}},
+		})
+		require.NoError(t, err)
+		_, err = uc.CreateService(ctx, cloudrunv1.NewServiceName("proj-1", "local", "api"), input)
+		require.ErrorIs(t, err, biz.ErrInvalidSpec, "tag=%q", tag)
 	}
 
 	// Millicore equivalence ("500m" valid) vs out-of-range CPU, memory, scaling, reserved env, and traffic sum.

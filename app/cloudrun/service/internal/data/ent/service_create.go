@@ -38,6 +38,12 @@ func (_c *ServiceCreate) SetServiceID(v string) *ServiceCreate {
 	return _c
 }
 
+// SetRouteCode sets the "route_code" field.
+func (_c *ServiceCreate) SetRouteCode(v string) *ServiceCreate {
+	_c.mutation.SetRouteCode(v)
+	return _c
+}
+
 // SetDisplayName sets the "display_name" field.
 func (_c *ServiceCreate) SetDisplayName(v string) *ServiceCreate {
 	_c.mutation.SetDisplayName(v)
@@ -177,6 +183,14 @@ func (_c *ServiceCreate) check() error {
 			return &ValidationError{Name: "service_id", err: fmt.Errorf(`ent: validator failed for field "Service.service_id": %w`, err)}
 		}
 	}
+	if _, ok := _c.mutation.RouteCode(); !ok {
+		return &ValidationError{Name: "route_code", err: errors.New(`ent: missing required field "Service.route_code"`)}
+	}
+	if v, ok := _c.mutation.RouteCode(); ok {
+		if err := service.RouteCodeValidator(v); err != nil {
+			return &ValidationError{Name: "route_code", err: fmt.Errorf(`ent: validator failed for field "Service.route_code": %w`, err)}
+		}
+	}
 	if _, ok := _c.mutation.Etag(); !ok {
 		return &ValidationError{Name: "etag", err: errors.New(`ent: missing required field "Service.etag"`)}
 	}
@@ -237,6 +251,10 @@ func (_c *ServiceCreate) createSpec() (*Service, *sqlgraph.CreateSpec) {
 	if value, ok := _c.mutation.ServiceID(); ok {
 		_spec.SetField(service.FieldServiceID, field.TypeString, value)
 		_node.ServiceID = value
+	}
+	if value, ok := _c.mutation.RouteCode(); ok {
+		_spec.SetField(service.FieldRouteCode, field.TypeString, value)
+		_node.RouteCode = value
 	}
 	if value, ok := _c.mutation.DisplayName(); ok {
 		_spec.SetField(service.FieldDisplayName, field.TypeString, value)

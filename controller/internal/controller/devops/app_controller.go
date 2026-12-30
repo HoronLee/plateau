@@ -18,12 +18,17 @@ package devops
 
 import (
 	"context"
+	"errors"
 	"fmt"
+	"maps"
+	"reflect"
 	"slices"
 	"strings"
+	"time"
 
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
 	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/internal/ns"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	"k8s.io/apimachinery/pkg/api/meta"
@@ -32,534 +37,625 @@ import (
 	"k8s.io/apimachinery/pkg/runtime"
 	"k8s.io/apimachinery/pkg/types"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/builder"
 	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/controller/controllerutil"
+	"sigs.k8s.io/controller-runtime/pkg/event"
 	"sigs.k8s.io/controller-runtime/pkg/handler"
+	"sigs.k8s.io/controller-runtime/pkg/predicate"
 	"sigs.k8s.io/controller-runtime/pkg/reconcile"
 )
 
 // AppReconciler reconciles Plateau Application CRs, project registry credentials, and Argo CD bindings.
 type AppReconciler struct {
 	client.Client
-	Scheme              *runtime.Scheme
-	Pool                *k8s.Pool
-	ArgoCDNamespace     string
-	RegistryHost        string
-	RegistryProvisioner RegistryCredentialProvisioner
+	Scheme          *runtime.Scheme
+	Pool            *k8s.Pool
+	ArgoCDNamespace string
+	Registry        *ProjectRegistry
 }
 
 // Reconcile ensures project registry Secret self-healing, source readiness, and Argo CD delivery synchronization.
 func (r *AppReconciler) Reconcile(ctx context.Context, req ctrl.Request) (ctrl.Result, error) {
+	if !strings.HasPrefix(req.Namespace, ns.DevOps.Prefix+"-") {
+		return ctrl.Result{}, nil
+	}
+	space, err := verifyProjectSpace(ctx, r.Client, req.Namespace)
+	if err != nil {
+		return ctrl.Result{}, client.IgnoreNotFound(err)
+	}
+	projectID := space.Annotations[k8s.MetadataKeyProjectID]
+
 	var app devopsv1alpha1.Application
 	if err := r.Get(ctx, req.NamespacedName, &app); err != nil {
 		return ctrl.Result{}, client.IgnoreNotFound(err)
 	}
-
-	if !app.DeletionTimestamp.IsZero() {
-		return r.reconcileDelete(ctx, &app)
+	if app.UID == "" {
+		return ctrl.Result{}, fmt.Errorf("application %q is missing its UID", app.Name)
+	}
+	deleting := !app.DeletionTimestamp.IsZero()
+	if !controllerutil.ContainsFinalizer(&app, devopsv1alpha1.ApplicationFinalizer) {
+		if deleting {
+			return ctrl.Result{}, nil
+		}
+		controllerutil.AddFinalizer(&app, devopsv1alpha1.ApplicationFinalizer)
+		return ctrl.Result{}, r.Update(ctx, &app)
 	}
 
-	if !controllerutil.ContainsFinalizer(&app, ApplicationFinalizer) {
-		controllerutil.AddFinalizer(&app, ApplicationFinalizer)
-		if err := r.Update(ctx, &app); err != nil {
+	changed := app.Status.ObservedGeneration != app.Generation
+	app.Status.ObservedGeneration = app.Generation
+	ready := metav1.Condition{
+		Type: "Ready", Status: metav1.ConditionTrue, ObservedGeneration: app.Generation,
+		Reason: "AllReady", Message: "Application is reconciled and ready",
+	}
+	setCondition := func(cond metav1.Condition) {
+		cond.ObservedGeneration = app.Generation
+		changed = meta.SetStatusCondition(&app.Status.Conditions, cond) || changed
+		if cond.Status != metav1.ConditionTrue {
+			ready.Status = metav1.ConditionFalse
+			ready.Reason = cond.Reason
+			ready.Message = cond.Message
+		}
+	}
+
+	var regErr, srcErr error
+	if !deleting {
+		registry := metav1.Condition{
+			Type: "RegistrySecretReady", Status: metav1.ConditionTrue,
+			Reason: "Reconciled", Message: "Project registry Secret is ready",
+		}
+		if _, err := r.Registry.ensure(ctx, r.Client, app.Namespace); err != nil {
+			registry.Status = metav1.ConditionFalse
+			registry.Reason = "ProvisionError"
+			registry.Message = fmt.Sprintf("Cannot verify or provision registry Secret %q", RegistrySecretName)
+			regErr = errors.New(registry.Message)
+		}
+		setCondition(registry)
+		source, err := r.reconcileSource(ctx, &app)
+		srcErr = err
+		setCondition(source)
+	}
+
+	bindings, pending, deliveryErr := r.reconcileDelivery(ctx, projectID, &app)
+	if deleting && !pending && deliveryErr == nil {
+		controllerutil.RemoveFinalizer(&app, devopsv1alpha1.ApplicationFinalizer)
+		return ctrl.Result{}, r.Update(ctx, &app)
+	}
+	delivery := metav1.Condition{Type: "DeliveryReady", Status: metav1.ConditionFalse}
+	switch {
+	case deliveryErr != nil:
+		delivery.Reason = "ArgoSyncSetupError"
+		delivery.Message = deliveryErr.Error()
+		var dependency *appDependencyError
+		if errors.As(deliveryErr, &dependency) {
+			delivery.Reason = dependency.reason
+			deliveryErr = nil
+		}
+	case pending:
+		delivery.Reason = "WaitingForArgoApplication"
+		delivery.Message = "Waiting for Argo Application removal"
+	case len(bindings) == 0:
+		delivery.Status = metav1.ConditionTrue
+		delivery.Reason = "NotConfigured"
+		delivery.Message = "Delivery targets are not configured (CI-only application)"
+	default:
+		delivery.Status = metav1.ConditionTrue
+		delivery.Reason = "TargetsReconciled"
+		delivery.Message = fmt.Sprintf("Reconciled %d Argo CD delivery target(s)", len(bindings))
+	}
+	setCondition(delivery)
+	changed = meta.SetStatusCondition(&app.Status.Conditions, ready) || changed
+	if !slices.Equal(app.Status.Targets, bindings) {
+		app.Status.Targets = bindings
+		changed = true
+	}
+	if changed {
+		if err := r.Status().Update(ctx, &app); err != nil {
 			return ctrl.Result{}, err
 		}
-		return ctrl.Result{}, nil
 	}
-
-	regCond, regErr := r.reconcileRegistrySecret(ctx, &app)
-	srcCond, srcErr := r.reconcileSource(ctx, &app)
-	delCond, targetStatuses, delErr := r.reconcileDelivery(ctx, &app)
-
-	readyCond := metav1.Condition{
-		Type:               "Ready",
-		ObservedGeneration: app.Generation,
-	}
-	if regCond.Status == metav1.ConditionTrue &&
-		srcCond.Status == metav1.ConditionTrue &&
-		delCond.Status == metav1.ConditionTrue {
-		readyCond.Status = metav1.ConditionTrue
-		readyCond.Reason = "AllReady"
-		readyCond.Message = "Application is reconciled and ready"
-	} else {
-		readyCond.Status = metav1.ConditionFalse
-		readyCond.Reason = "ReconcileIncomplete"
-		readyCond.Message = "One or more Application dependencies are not ready"
-	}
-
-	app.Status.ObservedGeneration = app.Generation
-	app.Status.Targets = targetStatuses
-	meta.SetStatusCondition(&app.Status.Conditions, regCond)
-	meta.SetStatusCondition(&app.Status.Conditions, srcCond)
-	meta.SetStatusCondition(&app.Status.Conditions, delCond)
-	meta.SetStatusCondition(&app.Status.Conditions, readyCond)
-
-	if err := r.Status().Update(ctx, &app); err != nil {
+	if err := errors.Join(regErr, srcErr, deliveryErr); err != nil {
 		return ctrl.Result{}, err
 	}
-	if regErr != nil {
-		return ctrl.Result{}, regErr
-	}
-	if srcErr != nil {
-		return ctrl.Result{}, srcErr
-	}
-	if delErr != nil {
-		return ctrl.Result{}, delErr
+	if pending {
+		return ctrl.Result{RequeueAfter: 2 * time.Second}, nil
 	}
 	return ctrl.Result{}, nil
-}
-
-func (r *AppReconciler) reconcileDelete(ctx context.Context, app *devopsv1alpha1.Application) (ctrl.Result, error) {
-	if !controllerutil.ContainsFinalizer(app, ApplicationFinalizer) {
-		return ctrl.Result{}, nil
-	}
-
-	cascade := strings.EqualFold(strings.TrimSpace(app.Annotations[AnnotationDeletePolicy]), DeletePolicyCascade)
-	if err := r.deleteDerivedArgoApplications(ctx, app.Namespace, app.Name, nil, cascade); err != nil {
-		return ctrl.Result{}, err
-	}
-
-	// Keep project-scoped AppProject intact while refreshing its sourceRepos from remaining active applications.
-	if err := syncProjectAppProject(ctx, r.Client, r.Pool, r.argoNamespace(), app.Namespace, app.Name, "", nil, false); err != nil {
-		return ctrl.Result{}, err
-	}
-
-	controllerutil.RemoveFinalizer(app, ApplicationFinalizer)
-	if err := r.Update(ctx, app); err != nil {
-		return ctrl.Result{}, err
-	}
-	return ctrl.Result{}, nil
-}
-
-func (r *AppReconciler) reconcileRegistrySecret(ctx context.Context, app *devopsv1alpha1.Application) (metav1.Condition, error) {
-	cond := metav1.Condition{
-		Type:               "RegistrySecretReady",
-		ObservedGeneration: app.Generation,
-	}
-
-	var existing corev1.Secret
-	key := types.NamespacedName{Namespace: app.Namespace, Name: RegistrySecretName}
-	if err := r.Get(ctx, key, &existing); err == nil {
-		if len(existing.Data[corev1.DockerConfigJsonKey]) > 0 {
-			cond.Status = metav1.ConditionTrue
-			cond.Reason = "Reconciled"
-			cond.Message = fmt.Sprintf("Project registry Secret %q is ready", RegistrySecretName)
-			return cond, nil
-		}
-	} else if !apierrors.IsNotFound(err) {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ProvisionError"
-		cond.Message = err.Error()
-		return cond, err
-	}
-
-	if r.RegistryProvisioner == nil {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ProvisionerUnconfigured"
-		cond.Message = "Registry credential provisioner is not configured on controller"
-		return cond, nil
-	}
-
-	projectID, err := resolveProjectID(ctx, r.Client, app.Namespace)
-	if err != nil {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ProvisionError"
-		cond.Message = fmt.Sprintf("read project namespace %q: %v", app.Namespace, err)
-		return cond, err
-	}
-	if projectID == "" {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "MissingProjectAnnotation"
-		cond.Message = fmt.Sprintf("namespace %q is missing annotation %q", app.Namespace, AnnotationProjectID)
-		return cond, nil
-	}
-
-	dockerConfig, err := r.RegistryProvisioner.EnsureRegistryDockerConfig(ctx, projectID, r.registryHost())
-	if err != nil {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ProvisionError"
-		cond.Message = err.Error()
-		return cond, err
-	}
-
-	sec := &corev1.Secret{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:      RegistrySecretName,
-			Namespace: app.Namespace,
-		},
-	}
-	_, err = controllerutil.CreateOrUpdate(ctx, r.Client, sec, func() error {
-		if sec.Labels == nil {
-			sec.Labels = map[string]string{}
-		}
-		sec.Labels[LabelManagedBy] = "plateau"
-		sec.Type = corev1.SecretTypeDockerConfigJson
-		sec.Data = map[string][]byte{
-			corev1.DockerConfigJsonKey: dockerConfig,
-		}
-		return nil
-	})
-	if err != nil {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ProvisionError"
-		cond.Message = err.Error()
-		return cond, err
-	}
-
-	cond.Status = metav1.ConditionTrue
-	cond.Reason = "Reconciled"
-	cond.Message = fmt.Sprintf("Provisioned project registry Secret %q", RegistrySecretName)
-	return cond, nil
 }
 
 func (r *AppReconciler) reconcileSource(ctx context.Context, app *devopsv1alpha1.Application) (metav1.Condition, error) {
-	cond := metav1.Condition{
-		Type:               "SourceReady",
-		ObservedGeneration: app.Generation,
-	}
+	cond := metav1.Condition{Type: "SourceReady", Status: metav1.ConditionTrue}
 	if app.Spec.Source == nil {
-		cond.Status = metav1.ConditionTrue
 		cond.Reason = "NotConfigured"
 		cond.Message = "Source repository is not configured (CD-only application)"
 		return cond, nil
 	}
-
 	var conn devopsv1alpha1.RepoConn
 	key := types.NamespacedName{Namespace: app.Namespace, Name: app.Spec.Source.ConnRef}
 	if err := r.Get(ctx, key, &conn); err != nil {
+		cond.Status = metav1.ConditionFalse
 		if apierrors.IsNotFound(err) {
-			cond.Status = metav1.ConditionFalse
 			cond.Reason = "ConnNotFound"
 			cond.Message = fmt.Sprintf("Source RepoConn %q not found", key.Name)
 			return cond, nil
 		}
-		cond.Status = metav1.ConditionFalse
 		cond.Reason = "ReconcileError"
-		cond.Message = err.Error()
-		return cond, err
+		cond.Message = fmt.Sprintf("Cannot read source RepoConn %q", key.Name)
+		return cond, errors.New(cond.Message)
 	}
-	if !meta.IsStatusConditionTrue(conn.Status.Conditions, "Ready") {
+	if !activeRepo(&conn) {
 		cond.Status = metav1.ConditionFalse
 		cond.Reason = "ConnNotReady"
 		cond.Message = fmt.Sprintf("Source RepoConn %q is not ready", key.Name)
 		return cond, nil
 	}
-
-	cond.Status = metav1.ConditionTrue
 	cond.Reason = "ConnReady"
 	cond.Message = fmt.Sprintf("Source RepoConn %q is ready", key.Name)
 	return cond, nil
 }
 
+type appDependencyError struct {
+	reason, message string
+}
+
+func (e *appDependencyError) Error() string { return e.message }
+
 type resolvedTarget struct {
-	target          devopsv1alpha1.DeliveryTarget
-	repoURL         string
-	location        string
-	destServer      string
-	targetNamespace string
+	envName  string
+	target   *devopsv1alpha1.DeliveryTarget
+	binding  devopsv1alpha1.DeliveryTargetStatus
+	env      *devopsv1alpha1.Env
+	existing *unstructured.Unstructured
+	desired  *unstructured.Unstructured
 }
 
-func (r *AppReconciler) reconcileDelivery(
-	ctx context.Context,
-	app *devopsv1alpha1.Application,
-) (metav1.Condition, []devopsv1alpha1.DeliveryTargetStatus, error) {
-	cond := metav1.Condition{
-		Type:               "DeliveryReady",
-		ObservedGeneration: app.Generation,
-	}
-	if app.Spec.Delivery == nil || len(app.Spec.Delivery.Targets) == 0 {
-		if err := r.deleteDerivedArgoApplications(ctx, app.Namespace, app.Name, nil, false); err != nil {
-			cond.Status = metav1.ConditionFalse
-			cond.Reason = "ArgoSyncSetupError"
-			cond.Message = err.Error()
-			return cond, nil, err
-		}
-		if err := syncProjectAppProject(ctx, r.Client, r.Pool, r.argoNamespace(), app.Namespace, "", "", nil, false); err != nil {
-			cond.Status = metav1.ConditionFalse
-			cond.Reason = "ArgoSyncSetupError"
-			cond.Message = err.Error()
-			return cond, nil, err
-		}
-		cond.Status = metav1.ConditionTrue
-		cond.Reason = "NotConfigured"
-		cond.Message = "Delivery targets are not configured (CI-only application)"
-		return cond, nil, nil
-	}
+func (r *AppReconciler) reconcileDelivery(ctx context.Context, projectID string, app *devopsv1alpha1.Application) ([]devopsv1alpha1.DeliveryTargetStatus, bool, error) {
+	deleting := !app.DeletionTimestamp.IsZero()
+	cascade := deleting && strings.EqualFold(strings.TrimSpace(app.Annotations[devopsv1alpha1.AnnotationDeletePolicy]), devopsv1alpha1.DeletePolicyCascade)
+	argoNS := argoNamespaceOrDefault(r.ArgoCDNamespace)
 
-	repoURLs := make(map[string]string, len(app.Spec.Delivery.Targets))
-	resolved := make([]resolvedTarget, 0, len(app.Spec.Delivery.Targets))
-	for _, target := range app.Spec.Delivery.Targets {
-		if _, loaded := repoURLs[target.ConnRef]; !loaded {
-			var conn devopsv1alpha1.RepoConn
-			key := types.NamespacedName{Namespace: app.Namespace, Name: target.ConnRef}
-			if err := r.Get(ctx, key, &conn); err != nil {
-				if apierrors.IsNotFound(err) {
-					cond.Status = metav1.ConditionFalse
-					cond.Reason = "ConnNotFound"
-					cond.Message = fmt.Sprintf("Delivery RepoConn %q not found", key.Name)
-					return cond, nil, nil
-				}
-				cond.Status = metav1.ConditionFalse
-				cond.Reason = "ArgoSyncSetupError"
-				cond.Message = err.Error()
-				return cond, nil, err
-			}
-			if !meta.IsStatusConditionTrue(conn.Status.Conditions, "Ready") {
-				cond.Status = metav1.ConditionFalse
-				cond.Reason = "ConnNotReady"
-				cond.Message = fmt.Sprintf("Delivery RepoConn %q is not ready", key.Name)
-				return cond, nil, nil
-			}
-			repoURLs[target.ConnRef] = conn.Spec.RepoURL
-		}
-
-		var env devopsv1alpha1.Env
-		envKey := types.NamespacedName{Namespace: app.Namespace, Name: target.Env}
-		if err := r.Get(ctx, envKey, &env); err != nil {
-			if apierrors.IsNotFound(err) {
-				cond.Status = metav1.ConditionFalse
-				cond.Reason = "EnvNotFound"
-				cond.Message = fmt.Sprintf("Delivery Env %q not found", envKey.Name)
-				return cond, nil, nil
-			}
-			cond.Status = metav1.ConditionFalse
-			cond.Reason = "ArgoSyncSetupError"
-			cond.Message = err.Error()
-			return cond, nil, err
-		}
-		if !env.DeletionTimestamp.IsZero() || !meta.IsStatusConditionTrue(env.Status.Conditions, "Ready") || env.Status.TargetNamespace == "" {
-			cond.Status = metav1.ConditionFalse
-			cond.Reason = "EnvNotReady"
-			cond.Message = fmt.Sprintf("Delivery Env %q is not ready", envKey.Name)
-			return cond, nil, nil
-		}
-
-		destServer, err := resolveClusterServer(r.Pool, env.Spec.Location)
-		if err != nil {
-			cond.Status = metav1.ConditionFalse
-			cond.Reason = "ClusterNotReady"
-			cond.Message = fmt.Sprintf("Delivery Env %q cluster %q is not ready: %v", env.Name, env.Spec.Location, err)
-			return cond, nil, nil
-		}
-
-		resolved = append(resolved, resolvedTarget{
-			target:          target,
-			repoURL:         repoURLs[target.ConnRef],
-			location:        env.Spec.Location,
-			destServer:      destServer,
-			targetNamespace: env.Status.TargetNamespace,
-		})
-	}
-
-	if err := syncProjectAppProject(ctx, r.Client, r.Pool, r.argoNamespace(), app.Namespace, "", "", nil, true); err != nil {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ArgoSyncSetupError"
-		cond.Message = err.Error()
-		return cond, nil, err
-	}
-
-	keepNames := make(map[string]struct{}, len(resolved))
-	statuses := make([]devopsv1alpha1.DeliveryTargetStatus, 0, len(resolved))
-	for _, rt := range resolved {
-		desired := newArgoApplicationObject(
-			r.argoNamespace(),
-			app.Namespace,
-			app.Name,
-			rt.target,
-			rt.repoURL,
-			rt.destServer,
-			rt.targetNamespace,
-		)
-		if err := r.upsertArgoApplication(ctx, desired); err != nil {
-			cond.Status = metav1.ConditionFalse
-			cond.Reason = "ArgoSyncSetupError"
-			cond.Message = err.Error()
-			return cond, nil, err
-		}
-		keepNames[desired.GetName()] = struct{}{}
-		statuses = append(statuses, devopsv1alpha1.DeliveryTargetStatus{
-			Env:             rt.target.Env,
-			Location:        rt.location,
-			TargetNamespace: rt.targetNamespace,
-			ArgoApplication: desired.GetName(),
-		})
-	}
-
-	if err := r.deleteDerivedArgoApplications(ctx, app.Namespace, app.Name, keepNames, false); err != nil {
-		cond.Status = metav1.ConditionFalse
-		cond.Reason = "ArgoSyncSetupError"
-		cond.Message = err.Error()
-		return cond, statuses, err
-	}
-
-	cond.Status = metav1.ConditionTrue
-	cond.Reason = "TargetsReconciled"
-	cond.Message = fmt.Sprintf("Reconciled %d Argo CD delivery target(s)", len(statuses))
-	return cond, statuses, nil
-}
-
-func (r *AppReconciler) upsertArgoApplication(ctx context.Context, desired *unstructured.Unstructured) error {
-	existing := &unstructured.Unstructured{}
-	existing.SetGroupVersionKind(argoApplicationGVK)
-	err := r.Get(ctx, types.NamespacedName{Namespace: desired.GetNamespace(), Name: desired.GetName()}, existing)
+	plan, err := r.deliveryPlan(ctx, argoNS, projectID, app, cascade)
 	if err != nil {
-		if !apierrors.IsNotFound(err) {
-			return err
-		}
-		return r.Create(ctx, desired)
+		return app.Status.Targets, false, err
 	}
-	existing.SetLabels(desired.GetLabels())
-	existing.Object["spec"] = desired.Object["spec"]
-	return r.Update(ctx, existing)
-}
-
-func (r *AppReconciler) deleteDerivedArgoApplications(
-	ctx context.Context,
-	projectNS, appName string,
-	keepNames map[string]struct{},
-	cascade bool,
-) error {
-	list := &unstructured.UnstructuredList{}
-	list.SetGroupVersionKind(argoApplicationListGVK)
-	err := r.List(ctx, list,
-		client.InNamespace(r.argoNamespace()),
-		client.MatchingLabels{
-			LabelProjectNamespace: projectNS,
-			LabelApplicationName:  appName,
-		},
-	)
-	if err != nil {
-		if apierrors.IsNotFound(err) || meta.IsNoMatchError(err) {
-			return nil
+	bindings := func() []devopsv1alpha1.DeliveryTargetStatus {
+		out := make([]devopsv1alpha1.DeliveryTargetStatus, 0, len(plan))
+		for i := range plan {
+			if plan[i].binding.ArgoApplication != "" {
+				out = append(out, plan[i].binding)
+			}
 		}
-		return err
+		return out
 	}
 
-	for i := range list.Items {
-		item := &list.Items[i]
-		if _, keep := keepNames[item.GetName()]; keep {
+	createProject := !deleting && app.Spec.Delivery != nil && len(app.Spec.Delivery.Targets) > 0
+	if createProject {
+		if err := syncProjectAppProject(ctx, r.Client, r.Pool, argoNS, app.Namespace, appProjectSyncOptions{createIfMissing: true}); err != nil {
+			if errors.Is(err, k8s.ErrNamespaceConflict) {
+				return bindings(), false, fmt.Errorf("ownership conflict for Argo AppProject %q", app.Namespace)
+			}
+			return bindings(), false, fmt.Errorf("cannot verify or synchronize Argo AppProject %q", app.Namespace)
+		}
+	}
+
+	for i := range plan {
+		item := &plan[i]
+		if item.target != nil {
+			if err := r.upsertArgoApplication(ctx, argoNS, app, item); err != nil {
+				return bindings(), false, err
+			}
+		}
+	}
+
+	pending := false
+	for i := range plan {
+		item := &plan[i]
+		if item.target != nil || item.existing == nil {
 			continue
 		}
-		finalizers := item.GetFinalizers()
-		hasCascade := slices.Contains(finalizers, ArgoCDResourceFinalizer)
-		if cascade && !hasCascade {
-			item.SetFinalizers(append(finalizers, ArgoCDResourceFinalizer))
-			if err := r.Update(ctx, item); err != nil && !apierrors.IsNotFound(err) {
-				return err
-			}
-		} else if !cascade && hasCascade {
-			filtered := make([]string, 0, len(finalizers)-1)
-			for _, f := range finalizers {
-				if f != ArgoCDResourceFinalizer {
-					filtered = append(filtered, f)
-				}
-			}
-			item.SetFinalizers(filtered)
-			if err := r.Update(ctx, item); err != nil && !apierrors.IsNotFound(err) {
-				return err
+		gone, err := r.deleteArgoApplication(ctx, argoNS, projectID, app, item, cascade)
+		if err != nil {
+			return bindings(), false, err
+		}
+		if gone {
+			item.binding = devopsv1alpha1.DeliveryTargetStatus{}
+		} else {
+			pending = true
+		}
+	}
+
+	if !pending && !createProject {
+		exclude := ""
+		if deleting {
+			exclude = app.Name
+		}
+		if err := syncProjectAppProject(ctx, r.Client, r.Pool, argoNS, app.Namespace, appProjectSyncOptions{excludeApp: exclude}); err != nil {
+			return bindings(), false, fmt.Errorf("cannot refresh Argo AppProject %q", app.Namespace)
+		}
+	}
+	return bindings(), pending, nil
+}
+
+func (r *AppReconciler) deliveryPlan(ctx context.Context, argoNS, projectID string, app *devopsv1alpha1.Application, cascade bool) ([]resolvedTarget, error) {
+	var plan []resolvedTarget
+	byEnv := make(map[string]int)
+	add := func(envName string) *resolvedTarget {
+		if i, ok := byEnv[envName]; ok {
+			return &plan[i]
+		}
+		byEnv[envName] = len(plan)
+		plan = append(plan, resolvedTarget{envName: envName})
+		return &plan[len(plan)-1]
+	}
+
+	if app.Spec.Delivery != nil {
+		for i := range app.Spec.Delivery.Targets {
+			target := &app.Spec.Delivery.Targets[i]
+			item := add(target.Env)
+			if app.DeletionTimestamp.IsZero() {
+				item.target = target
 			}
 		}
-		if err := r.Delete(ctx, item); err != nil && !apierrors.IsNotFound(err) {
+	}
+	for _, binding := range app.Status.Targets {
+		if binding.ArgoApplication != "" && binding.ArgoApplication != ArgoApplicationName(projectID, app.Name, binding.Env) {
+			return nil, fmt.Errorf("invalid Argo Application binding for Env %q", binding.Env)
+		}
+		add(binding.Env).binding = binding
+	}
+
+	list := &unstructured.UnstructuredList{}
+	list.SetGroupVersionKind(argoApplicationListGVK)
+	if err := r.List(ctx, list, client.InNamespace(argoNS), client.MatchingLabels{
+		LabelProjectNamespace: app.Namespace,
+		LabelApplicationName:  app.Name,
+	}); err != nil {
+		return nil, fmt.Errorf("cannot list Argo Applications for Application %q", app.Name)
+	}
+	for i := range list.Items {
+		obj := &list.Items[i]
+		envName := obj.GetLabels()[LabelEnv]
+		if envName == "" || obj.GetName() != ArgoApplicationName(projectID, app.Name, envName) {
+			return nil, fmt.Errorf("target identity conflict for Argo Application %q", obj.GetName())
+		}
+		add(envName).existing = obj
+	}
+
+	conns := make(map[string]*devopsv1alpha1.RepoConn)
+	for i := range plan {
+		if err := r.resolveTarget(ctx, argoNS, projectID, app, &plan[i], conns, cascade); err != nil {
+			return nil, err
+		}
+	}
+	return plan, nil
+}
+
+func (r *AppReconciler) resolveTarget(
+	ctx context.Context,
+	argoNS, projectID string,
+	app *devopsv1alpha1.Application,
+	item *resolvedTarget,
+	conns map[string]*devopsv1alpha1.RepoConn,
+	cascade bool,
+) error {
+	name := ArgoApplicationName(projectID, app.Name, item.envName)
+	obj := item.existing
+	if obj == nil {
+		var err error
+		obj, err = r.getArgoApplication(ctx, argoNS, name)
+		if err != nil {
 			return err
 		}
+		item.existing = obj
+	}
+	if obj == nil && item.target == nil {
+		item.binding = devopsv1alpha1.DeliveryTargetStatus{}
+		return nil
+	}
+
+	env := &devopsv1alpha1.Env{}
+	envErr := r.Get(ctx, types.NamespacedName{Namespace: app.Namespace, Name: item.envName}, env)
+	if envErr != nil {
+		if apierrors.IsNotFound(envErr) {
+			if item.target != nil {
+				return &appDependencyError{"EnvNotFound", fmt.Sprintf("Delivery Env %q not found", item.envName)}
+			}
+			env = nil
+		} else {
+			return fmt.Errorf("cannot read Env %q for Argo Application %q", item.envName, name)
+		}
+	} else if env.UID == "" {
+		return fmt.Errorf("environment %q lacks UID", item.envName)
+	}
+	item.env = env
+
+	if obj != nil {
+		var expectedEnvUID types.UID
+		if env != nil {
+			expectedEnvUID = env.UID
+		}
+		if err := r.verifyArgoApplication(argoNS, app, item.envName, expectedEnvUID, obj, name); err != nil {
+			return err
+		}
+		if item.binding.ArgoApplication == "" {
+			destNS, _, _ := unstructured.NestedString(obj.Object, "spec", "destination", "namespace")
+			loc := ""
+			if env != nil {
+				loc = env.Spec.Location
+			}
+			item.binding = devopsv1alpha1.DeliveryTargetStatus{
+				Env:             item.envName,
+				Location:        loc,
+				TargetNamespace: destNS,
+				ArgoApplication: obj.GetName(),
+			}
+		}
+	}
+
+	if item.target == nil {
+		if cascade && obj.GetDeletionTimestamp().IsZero() {
+			if env == nil {
+				return fmt.Errorf("cannot cascade delete Argo Application %q without Env %q", name, item.envName)
+			}
+			return r.verifyArgoDestination(ctx, projectID, env, obj)
+		}
+		return nil
+	}
+
+	if obj != nil && !obj.GetDeletionTimestamp().IsZero() {
+		return fmt.Errorf("cannot update terminating Argo Application %q", name)
+	}
+	if !env.DeletionTimestamp.IsZero() || !currentReady(env.Generation, env.Status.ObservedGeneration, env.Status.Conditions) {
+		return &appDependencyError{"EnvNotReady", fmt.Sprintf("Delivery Env %q is not ready", env.Name)}
+	}
+	connName := item.target.ConnRef
+	conn := conns[connName]
+	if conn == nil {
+		conn = &devopsv1alpha1.RepoConn{}
+		if err := r.Get(ctx, types.NamespacedName{Namespace: app.Namespace, Name: connName}, conn); err != nil {
+			if apierrors.IsNotFound(err) {
+				return &appDependencyError{"ConnNotFound", fmt.Sprintf("Delivery RepoConn %q not found", connName)}
+			}
+			return fmt.Errorf("cannot read delivery RepoConn %q", connName)
+		}
+		if !activeRepo(conn) {
+			return &appDependencyError{"ConnNotReady", fmt.Sprintf("Delivery RepoConn %q is not ready", connName)}
+		}
+		conns[connName] = conn
+	}
+	server, err := verifiedEnvServer(ctx, r.Pool, projectID, env)
+	if err != nil {
+		return err
+	}
+	item.desired = newArgoApplicationObject(argoNS, projectID, app, env.UID, *item.target, conn.Spec.RepoURL, server, env.Status.TargetNamespace)
+	return nil
+}
+
+func (r *AppReconciler) getArgoApplication(ctx context.Context, argoNS, name string) (*unstructured.Unstructured, error) {
+	obj := &unstructured.Unstructured{}
+	obj.SetGroupVersionKind(argoApplicationGVK)
+	if err := r.Get(ctx, types.NamespacedName{Namespace: argoNS, Name: name}, obj); err != nil {
+		if apierrors.IsNotFound(err) {
+			return nil, nil
+		}
+		return nil, fmt.Errorf("cannot read Argo Application %q", name)
+	}
+	return obj, nil
+}
+
+func (r *AppReconciler) verifyArgoApplication(
+	argoNS string,
+	app *devopsv1alpha1.Application,
+	envName string,
+	envUID types.UID,
+	obj *unstructured.Unstructured,
+	name string,
+) error {
+	if obj.GetNamespace() != argoNS || obj.GetName() != name || obj.GetUID() == "" ||
+		(envUID != "" && obj.GetAnnotations()[annotationEnvUID] != string(envUID)) ||
+		verifyOwner(obj, app.UID, map[string]string{
+			LabelProjectNamespace: app.Namespace,
+			LabelApplicationName:  app.Name,
+			LabelEnv:              envName,
+		}) != nil {
+		return fmt.Errorf("ownership or UID conflict for Argo Application %q", name)
 	}
 	return nil
 }
 
-func (r *AppReconciler) argoNamespace() string {
-	if ns := strings.TrimSpace(r.ArgoCDNamespace); ns != "" {
-		return ns
+func (r *AppReconciler) upsertArgoApplication(ctx context.Context, argoNS string, app *devopsv1alpha1.Application, item *resolvedTarget) error {
+	obj, desired := item.existing, item.desired
+	name := desired.GetName()
+	bind := func(saved *unstructured.Unstructured) {
+		item.binding = devopsv1alpha1.DeliveryTargetStatus{
+			Env:             item.env.Name,
+			Location:        item.env.Spec.Location,
+			TargetNamespace: item.env.Status.TargetNamespace,
+			ArgoApplication: saved.GetName(),
+		}
 	}
-	return DefaultArgoCDNamespace
+	if obj != nil && reflect.DeepEqual(obj.Object["spec"], desired.Object["spec"]) {
+		bind(obj)
+		return nil
+	}
+	if obj == nil {
+		err := r.Create(ctx, desired)
+		if err == nil {
+			bind(desired)
+			return nil
+		}
+		if !apierrors.IsAlreadyExists(err) {
+			return fmt.Errorf("cannot create Argo Application %q", name)
+		}
+		obj, err = r.getArgoApplication(ctx, argoNS, name)
+		if err != nil || obj == nil || !obj.GetDeletionTimestamp().IsZero() {
+			return fmt.Errorf("cannot verify concurrent Argo Application %q creation", name)
+		}
+		if err := r.verifyArgoApplication(argoNS, app, item.env.Name, item.env.UID, obj, name); err != nil {
+			return err
+		}
+		if reflect.DeepEqual(obj.Object["spec"], desired.Object["spec"]) {
+			bind(obj)
+			return nil
+		}
+	}
+	obj.Object["spec"] = desired.Object["spec"]
+	if err := r.Update(ctx, obj); err != nil {
+		return fmt.Errorf("cannot update Argo Application %q", name)
+	}
+	bind(obj)
+	return nil
 }
 
-func (r *AppReconciler) registryHost() string {
-	if h := normalizeRegistryHost(r.RegistryHost); h != "" {
-		return h
+func (r *AppReconciler) verifyArgoDestination(ctx context.Context, projectID string, env *devopsv1alpha1.Env, obj *unstructured.Unstructured) error {
+	server, err := verifiedEnvServer(ctx, r.Pool, projectID, env)
+	if err != nil {
+		return err
 	}
-	return "registry.plateau.localhost"
+	project, _, _ := unstructured.NestedString(obj.Object, "spec", "project")
+	destServer, _, _ := unstructured.NestedString(obj.Object, "spec", "destination", "server")
+	destNS, _, _ := unstructured.NestedString(obj.Object, "spec", "destination", "namespace")
+	if destName, _, _ := unstructured.NestedString(obj.Object, "spec", "destination", "name"); destName != "" {
+		return fmt.Errorf("ambiguous destination for Argo Application %q", obj.GetName())
+	}
+	if project != env.Namespace || destServer != server || destNS != env.Status.TargetNamespace {
+		return fmt.Errorf("destination conflict for Argo Application %q in environment %q", obj.GetName(), env.Name)
+	}
+	return nil
 }
 
-// SetupWithManager registers AppReconciler with Watches on RepoConn, Env, and plateau-registry Secret.
+func (r *AppReconciler) deleteArgoApplication(
+	ctx context.Context,
+	argoNS, projectID string,
+	app *devopsv1alpha1.Application,
+	item *resolvedTarget,
+	cascade bool,
+) (bool, error) {
+	obj := item.existing
+	if !obj.GetDeletionTimestamp().IsZero() {
+		return false, nil
+	}
+	isCascade := func(f string) bool {
+		return f == ArgoCDResourceFinalizer || f == ArgoCDResourceFinalizer+"/background" || f == ArgoCDResourceFinalizer+"/foreground"
+	}
+	finalizers := obj.GetFinalizers()
+	if cascade != slices.ContainsFunc(finalizers, isCascade) {
+		if cascade {
+			if err := r.verifyArgoDestination(ctx, projectID, item.env, obj); err != nil {
+				return false, err
+			}
+			obj.SetFinalizers(append(finalizers, ArgoCDResourceFinalizer))
+		} else {
+			obj.SetFinalizers(slices.DeleteFunc(finalizers, isCascade))
+		}
+		if err := r.Update(ctx, obj); err != nil {
+			return false, fmt.Errorf("cannot set deletion policy on Argo Application %q", obj.GetName())
+		}
+	}
+	if err := deleteOwned(ctx, r.Client, obj); err != nil {
+		return false, fmt.Errorf("cannot conditionally delete Argo Application %q", obj.GetName())
+	}
+	live, err := r.getArgoApplication(ctx, argoNS, obj.GetName())
+	if err != nil {
+		return false, err
+	}
+	if live == nil {
+		return true, nil
+	}
+	var envUID types.UID
+	if item.env != nil {
+		envUID = item.env.UID
+	}
+	return false, r.verifyArgoApplication(argoNS, app, item.envName, envUID, live, obj.GetName())
+}
+
+// SetupWithManager watches both inputs and derived resources.
 func (r *AppReconciler) SetupWithManager(mgr ctrl.Manager) error {
+	argoApp := &unstructured.Unstructured{}
+	argoApp.SetGroupVersionKind(argoApplicationGVK)
+	project := &unstructured.Unstructured{}
+	project.SetGroupVersionKind(argoAppProjectGVK)
+	changes := builder.WithPredicates(predicate.Funcs{UpdateFunc: func(e event.UpdateEvent) bool {
+		old, cur := e.ObjectOld, e.ObjectNew
+		return old.GetGeneration() != cur.GetGeneration() || old.GetUID() != cur.GetUID() ||
+			old.GetDeletionTimestamp().IsZero() != cur.GetDeletionTimestamp().IsZero() ||
+			!maps.Equal(old.GetLabels(), cur.GetLabels()) || !maps.Equal(old.GetAnnotations(), cur.GetAnnotations()) ||
+			!slices.Equal(old.GetFinalizers(), cur.GetFinalizers())
+	}})
 	return ctrl.NewControllerManagedBy(mgr).
 		For(&devopsv1alpha1.Application{}).
-		Watches(
-			&devopsv1alpha1.RepoConn{},
-			handler.EnqueueRequestsFromMapFunc(r.mapConnToApplications),
-		).
-		Watches(
-			&devopsv1alpha1.Env{},
-			handler.EnqueueRequestsFromMapFunc(r.mapEnvToApplications),
-		).
-		Watches(
-			&corev1.Secret{},
-			handler.EnqueueRequestsFromMapFunc(r.mapRegistrySecretToApplications),
-		).
+		Watches(&devopsv1alpha1.RepoConn{}, handler.EnqueueRequestsFromMapFunc(r.mapConnToApplications)).
+		Watches(&devopsv1alpha1.Env{}, handler.EnqueueRequestsFromMapFunc(r.mapEnvToApplications)).
+		Watches(&corev1.Secret{}, handler.EnqueueRequestsFromMapFunc(r.mapRegistrySecretToApplications)).
+		Watches(argoApp, handler.EnqueueRequestsFromMapFunc(r.mapArgoToApplications), changes).
+		Watches(project, handler.EnqueueRequestsFromMapFunc(r.mapArgoToApplications), changes).
 		Named("devops-app").
 		Complete(r)
 }
 
-func (r *AppReconciler) mapConnToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
+func (r *AppReconciler) projectApplications(ctx context.Context, projectNS string, match func(*devopsv1alpha1.Application) bool) []reconcile.Request {
+	if !strings.HasPrefix(projectNS, ns.DevOps.Prefix+"-") {
+		return nil
+	}
+	if _, err := verifyProjectSpace(ctx, r.Client, projectNS); err != nil {
+		return nil
+	}
 	var apps devopsv1alpha1.ApplicationList
-	if err := r.List(ctx, &apps, client.InNamespace(obj.GetNamespace())); err != nil {
+	if err := r.List(ctx, &apps, client.InNamespace(projectNS)); err != nil {
 		return nil
 	}
 	var reqs []reconcile.Request
 	for i := range apps.Items {
 		app := &apps.Items[i]
-		matched := app.Spec.Source != nil && app.Spec.Source.ConnRef == obj.GetName()
-		if !matched && app.Spec.Delivery != nil {
-			for _, t := range app.Spec.Delivery.Targets {
-				if t.ConnRef == obj.GetName() {
-					matched = true
-					break
-				}
-			}
-		}
-		if matched {
-			reqs = append(reqs, reconcile.Request{NamespacedName: types.NamespacedName{Namespace: app.Namespace, Name: app.Name}})
+		if match == nil || match(app) {
+			reqs = append(reqs, reconcile.Request{NamespacedName: client.ObjectKeyFromObject(app)})
 		}
 	}
 	return reqs
 }
 
+func (r *AppReconciler) mapConnToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
+	return r.projectApplications(ctx, obj.GetNamespace(), func(app *devopsv1alpha1.Application) bool {
+		if app.Spec.Source != nil && app.Spec.Source.ConnRef == obj.GetName() {
+			return true
+		}
+		return app.Spec.Delivery != nil && slices.ContainsFunc(app.Spec.Delivery.Targets, func(t devopsv1alpha1.DeliveryTarget) bool {
+			return t.ConnRef == obj.GetName()
+		})
+	})
+}
+
 func (r *AppReconciler) mapEnvToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
-	var apps devopsv1alpha1.ApplicationList
-	if err := r.List(ctx, &apps, client.InNamespace(obj.GetNamespace())); err != nil {
-		return nil
-	}
-	var reqs []reconcile.Request
-	for i := range apps.Items {
-		app := &apps.Items[i]
-		if app.Spec.Delivery == nil {
-			continue
+	return r.projectApplications(ctx, obj.GetNamespace(), func(app *devopsv1alpha1.Application) bool {
+		if slices.ContainsFunc(app.Status.Targets, func(t devopsv1alpha1.DeliveryTargetStatus) bool { return t.Env == obj.GetName() }) {
+			return true
 		}
-		for _, t := range app.Spec.Delivery.Targets {
-			if t.Env == obj.GetName() {
-				reqs = append(reqs, reconcile.Request{NamespacedName: types.NamespacedName{Namespace: app.Namespace, Name: app.Name}})
-				break
-			}
-		}
-	}
-	return reqs
+		return app.Spec.Delivery != nil && slices.ContainsFunc(app.Spec.Delivery.Targets, func(t devopsv1alpha1.DeliveryTarget) bool {
+			return t.Env == obj.GetName()
+		})
+	})
 }
 
 func (r *AppReconciler) mapRegistrySecretToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
 	if obj.GetName() != RegistrySecretName {
 		return nil
 	}
-	var apps devopsv1alpha1.ApplicationList
-	if err := r.List(ctx, &apps, client.InNamespace(obj.GetNamespace())); err != nil {
+	return r.projectApplications(ctx, obj.GetNamespace(), func(app *devopsv1alpha1.Application) bool {
+		return app.DeletionTimestamp.IsZero()
+	})
+}
+
+func (r *AppReconciler) mapArgoToApplications(ctx context.Context, obj client.Object) []reconcile.Request {
+	if obj.GetNamespace() != argoNamespaceOrDefault(r.ArgoCDNamespace) {
 		return nil
 	}
-	reqs := make([]reconcile.Request, 0, len(apps.Items))
-	for i := range apps.Items {
-		if !apps.Items[i].DeletionTimestamp.IsZero() {
-			continue
-		}
-		reqs = append(reqs, reconcile.Request{NamespacedName: types.NamespacedName{Namespace: apps.Items[i].Namespace, Name: apps.Items[i].Name}})
-		break
+	if obj.GetObjectKind().GroupVersionKind() == argoAppProjectGVK {
+		return r.projectApplications(ctx, obj.GetName(), nil)
 	}
-	return reqs
+	labels := obj.GetLabels()
+	projectNS, name := labels[LabelProjectNamespace], labels[LabelApplicationName]
+	if projectNS == "" || name == "" {
+		return nil
+	}
+	return []reconcile.Request{{NamespacedName: types.NamespacedName{Namespace: projectNS, Name: name}}}
 }

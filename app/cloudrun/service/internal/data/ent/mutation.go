@@ -36,6 +36,7 @@ type ServiceMutation struct {
 	project_id    *string
 	location_id   *string
 	service_id    *string
+	route_code    *string
 	display_name  *string
 	description   *string
 	etag          *string
@@ -257,6 +258,42 @@ func (m *ServiceMutation) OldServiceID(ctx context.Context) (v string, err error
 // ResetServiceID resets all changes to the "service_id" field.
 func (m *ServiceMutation) ResetServiceID() {
 	m.service_id = nil
+}
+
+// SetRouteCode sets the "route_code" field.
+func (m *ServiceMutation) SetRouteCode(s string) {
+	m.route_code = &s
+}
+
+// RouteCode returns the value of the "route_code" field in the mutation.
+func (m *ServiceMutation) RouteCode() (r string, exists bool) {
+	v := m.route_code
+	if v == nil {
+		return
+	}
+	return *v, true
+}
+
+// OldRouteCode returns the old "route_code" field's value of the Service entity.
+// If the Service object wasn't provided to the builder, the object is fetched from the database.
+// An error is returned if the mutation operation is not UpdateOne, or the database query fails.
+func (m *ServiceMutation) OldRouteCode(ctx context.Context) (v string, err error) {
+	if !m.op.Is(OpUpdateOne) {
+		return v, errors.New("OldRouteCode is only allowed on UpdateOne operations")
+	}
+	if m.id == nil || m.oldValue == nil {
+		return v, errors.New("OldRouteCode requires an ID field in the mutation")
+	}
+	oldValue, err := m.oldValue(ctx)
+	if err != nil {
+		return v, fmt.Errorf("querying old value for OldRouteCode: %w", err)
+	}
+	return oldValue.RouteCode, nil
+}
+
+// ResetRouteCode resets all changes to the "route_code" field.
+func (m *ServiceMutation) ResetRouteCode() {
+	m.route_code = nil
 }
 
 // SetDisplayName sets the "display_name" field.
@@ -499,7 +536,7 @@ func (m *ServiceMutation) Type() string {
 // order to get all numeric fields that were incremented/decremented, call
 // AddedFields().
 func (m *ServiceMutation) Fields() []string {
-	fields := make([]string, 0, 8)
+	fields := make([]string, 0, 9)
 	if m.project_id != nil {
 		fields = append(fields, service.FieldProjectID)
 	}
@@ -508,6 +545,9 @@ func (m *ServiceMutation) Fields() []string {
 	}
 	if m.service_id != nil {
 		fields = append(fields, service.FieldServiceID)
+	}
+	if m.route_code != nil {
+		fields = append(fields, service.FieldRouteCode)
 	}
 	if m.display_name != nil {
 		fields = append(fields, service.FieldDisplayName)
@@ -538,6 +578,8 @@ func (m *ServiceMutation) Field(name string) (ent.Value, bool) {
 		return m.LocationID()
 	case service.FieldServiceID:
 		return m.ServiceID()
+	case service.FieldRouteCode:
+		return m.RouteCode()
 	case service.FieldDisplayName:
 		return m.DisplayName()
 	case service.FieldDescription:
@@ -563,6 +605,8 @@ func (m *ServiceMutation) OldField(ctx context.Context, name string) (ent.Value,
 		return m.OldLocationID(ctx)
 	case service.FieldServiceID:
 		return m.OldServiceID(ctx)
+	case service.FieldRouteCode:
+		return m.OldRouteCode(ctx)
 	case service.FieldDisplayName:
 		return m.OldDisplayName(ctx)
 	case service.FieldDescription:
@@ -602,6 +646,13 @@ func (m *ServiceMutation) SetField(name string, value ent.Value) error {
 			return fmt.Errorf("unexpected type %T for field %s", value, name)
 		}
 		m.SetServiceID(v)
+		return nil
+	case service.FieldRouteCode:
+		v, ok := value.(string)
+		if !ok {
+			return fmt.Errorf("unexpected type %T for field %s", value, name)
+		}
+		m.SetRouteCode(v)
 		return nil
 	case service.FieldDisplayName:
 		v, ok := value.(string)
@@ -710,6 +761,9 @@ func (m *ServiceMutation) ResetField(name string) error {
 		return nil
 	case service.FieldServiceID:
 		m.ResetServiceID()
+		return nil
+	case service.FieldRouteCode:
+		m.ResetRouteCode()
 		return nil
 	case service.FieldDisplayName:
 		m.ResetDisplayName()

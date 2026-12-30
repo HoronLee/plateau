@@ -79,6 +79,18 @@ export function applicationModeLabel(mode: ApplicationMode): string {
   }
 }
 
+export type RepoConnPurpose = "general" | "source" | "delivery"
+
+// An unavailable option must never submit a previously checked value.
+export function repoWebhookOption(
+  purpose: RepoConnPurpose | "edit",
+  hasProviderAccess: boolean,
+  choice?: boolean
+): boolean | undefined {
+  if (purpose === "edit" || !hasProviderAccess) return
+  return choice ?? (purpose === "source")
+}
+
 export function tokenScopeHint(provider?: string): string | undefined {
   switch ((provider ?? "").toLowerCase()) {
     case "":
@@ -584,8 +596,8 @@ export function resolveSelectedTaskAndStep(
   const wantedTask = searchTask?.trim()
   const matchedBySearch = wantedTask
     ? tasks.find(
-        (item) => item.taskName === wantedTask || item.taskRunName === wantedTask
-      )
+      (item) => item.taskName === wantedTask || item.taskRunName === wantedTask
+    )
     : undefined
 
   const task =

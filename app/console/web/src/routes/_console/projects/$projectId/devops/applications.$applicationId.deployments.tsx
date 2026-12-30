@@ -68,7 +68,7 @@ function ApplicationDeploymentsPage() {
                       Argo CD<ExternalLink className="size-3.5" aria-hidden="true" />
                     </a>
                   ) : (
-                    <span className="text-[13px] text-muted-foreground">
+                    <span className="text-[13px] text-muted-foreground wrap-anywhere">
                       {status?.argoApplication || (app.reconciling ? "正在关联 Argo CD…" : "暂无 Argo CD 关联")}
                     </span>
                   )}
@@ -77,7 +77,9 @@ function ApplicationDeploymentsPage() {
                   <div><dt>地域</dt><dd>{status?.location || "—"}</dd></div>
                   <div>
                     <dt>命名空间</dt>
-                    <dd>{status?.targetNamespace ? <CopyableCode value={status.targetNamespace} /> : "—"}</dd>
+                    <dd>{status?.targetNamespace ? (
+                      <CopyableCode value={status.targetNamespace} className="text-left [&>span]:whitespace-normal" />
+                    ) : "—"}</dd>
                   </div>
                   <div>
                     <dt>部署仓库</dt>

@@ -103,10 +103,10 @@ func ParseConfiguredMemoryBounds(cfg *conf.Cloudrun) (minMemBytes, defMemBytes, 
 	return minMemQty.Value(), defMemQty.Value(), maxMemQty.Value(), nil
 }
 
-// ValidateServiceID checks RFC 1035 DNS label syntax and the 30-character CloudRun length ceiling.
+// ValidateServiceID reserves the double hyphen for Knative preview routes.
 func ValidateServiceID(serviceID string) error {
-	if len(serviceID) == 0 || len(serviceID) > MaxServiceIDLength || !serviceIDPattern.MatchString(serviceID) {
-		return InvalidSpecf("service_id %q must be a lowercase DNS label starting with a letter and at most %d characters", serviceID, MaxServiceIDLength)
+	if len(serviceID) > MaxServiceIDLength || strings.Contains(serviceID, "--") || !serviceIDPattern.MatchString(serviceID) {
+		return InvalidSpecf("service_id %q must be a lowercase DNS label starting with a letter and at most %d characters without '--'", serviceID, MaxServiceIDLength)
 	}
 	return nil
 }
@@ -548,8 +548,8 @@ func normalizeAndValidateTraffic(svcName cloudrunv1.ServiceName, targets []*clou
 
 		if cloned.Tag != nil && cloned.GetTag() != "" {
 			tag := cloned.GetTag()
-			if len(tag) > MaxTrafficTagLength || strings.Contains(tag, "---") || !trafficTagPattern.MatchString(tag) {
-				return nil, InvalidSpecf("traffic tag %q must be a lowercase DNS-1123 label of at most %d characters without '---'", tag, MaxTrafficTagLength)
+			if len(tag) > MaxTrafficTagLength || strings.Contains(tag, "--") || !trafficTagPattern.MatchString(tag) {
+				return nil, InvalidSpecf("traffic tag %q must be a lowercase DNS-1123 label of at most %d characters without '--'", tag, MaxTrafficTagLength)
 			}
 			if _, dup := seenTags[tag]; dup {
 				return nil, InvalidSpecf("duplicate traffic tag %q", tag)

@@ -203,7 +203,7 @@ export function buildServiceRequest(
     if (!password) errors.registryPassword = "请输入密码。"
   }
   if (!serviceIdPattern.test(serviceId)) {
-    errors.serviceId = "限 1 至 30 位小写字母、数字和连字符，以字母开头，不能以连字符结尾。"
+    errors.serviceId = "限 1 至 30 位小写字母、数字和连字符，以字母开头，连字符不能连续或位于末尾。"
   }
   if ([...displayName].length > 64) errors.displayName = "显示名称最多 64 个字符。"
   if ([...description].length > 512) errors.description = "描述最多 512 个字符。"

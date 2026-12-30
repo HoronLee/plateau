@@ -7,7 +7,7 @@ import type { OrganizationRole, ProjectMember } from "@plateau/api/plateau/resou
 import { buildUpdatePatch } from "@servora/proto-utils/crud"
 import { classifyApiError } from "@servora/proto-utils/errors"
 
-export const serviceIdPattern = /^[a-z]([a-z0-9-]{0,28}[a-z0-9])?$/
+export const serviceIdPattern = /^(?!.*--)[a-z]([a-z0-9-]{0,28}[a-z0-9])?$/
 
 export interface ServiceSearch {
   tab?: "overview" | "revisions" | "logs" | "events"

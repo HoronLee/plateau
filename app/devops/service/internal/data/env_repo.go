@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"time"
@@ -9,7 +10,7 @@ import (
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
-	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/internal/ns"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
 	slicecrud "github.com/Servora-Kit/servora/crud/slice"
@@ -73,7 +74,7 @@ func NewEnvRepo(d *Data) (biz.EnvRepo, error) {
 }
 
 func (r *envRepo) HasLocation(locationID string) bool {
-	_, ok := r.data.pool.GetLocation(locationID, biz.ProductDevOps)
+	_, ok := r.data.pool.GetLocation(locationID, ns.DevOps.Product)
 	return ok
 }
 
@@ -108,7 +109,7 @@ func (r *envRepo) GetEnv(
 	ctx context.Context,
 	name devopsv1.EnvName,
 ) (*devopsv1.Env, error) {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
 	if err != nil {
 		return nil, err
 	}
@@ -128,7 +129,10 @@ func (r *envRepo) ListEnvs(
 	projectID string,
 	query corecrud.ListQuery,
 ) (corecrud.ListResult[*devopsv1.Env], error) {
-	ns, err := resolveProjectNamespace(projectID)
+	ns, err := r.data.resolveProjectNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		return emptyListResult[devopsv1alpha1.Env, devopsv1.Env](query, r.listFields, "devops.envs.v1:"+projectID)
+	}
 	if err != nil {
 		return corecrud.ListResult[*devopsv1.Env]{}, err
 	}
@@ -174,7 +178,7 @@ func (r *envRepo) UpdateEnv(
 	expectedEtag string,
 	desired *devopsv1.Env,
 ) (*devopsv1.Env, error) {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
 	if err != nil {
 		return nil, err
 	}
@@ -191,6 +195,9 @@ func (r *envRepo) UpdateEnv(
 		&cr,
 		expectedEtag,
 		func(obj *devopsv1alpha1.Env) error {
+			if !obj.DeletionTimestamp.IsZero() {
+				return k8scrud.ErrConflict
+			}
 			obj.Spec.DisplayName = spec.DisplayName
 			return nil
 		},
@@ -211,21 +218,26 @@ func (r *envRepo) DeleteEnv(
 	expectedEtag string,
 	allowMissing bool,
 ) error {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
+	if allowMissing && errors.Is(err, biz.ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
 
 	var existing devopsv1alpha1.Env
 	if err := k8scrud.Get(ctx, r.data.client, types.NamespacedName{Namespace: ns, Name: name.Env}, &existing); err != nil {
-		translated := translateK8sError(err)
-		if allowMissing && apierrors.IsNotFound(err) {
+		if allowMissing && errors.Is(err, k8scrud.ErrNotFound) {
 			return nil
 		}
-		return translated
+		return translateK8sError(err)
 	}
 	if expectedEtag != "" && existing.ResourceVersion != expectedEtag {
 		return biz.ErrEtagMismatch
+	}
+	if len(existing.Status.ReferencedBy) > 0 {
+		return fmt.Errorf("%w: env %q is referenced by applications %v", biz.ErrInUse, name.Env, existing.Status.ReferencedBy)
 	}
 
 	refsByEnv, err := r.collectEnvReferences(ctx, ns)
@@ -236,15 +248,7 @@ func (r *envRepo) DeleteEnv(
 		return fmt.Errorf("%w: env %q is referenced by applications %v", biz.ErrInUse, name.Env, refsByEnv[name.Env])
 	}
 
-	err = k8scrud.Delete(
-		ctx,
-		r.data.client,
-		types.NamespacedName{Namespace: ns, Name: name.Env},
-		&devopsv1alpha1.Env{},
-		k8scrud.WithExpectedEtag(expectedEtag),
-		k8scrud.WithAllowMissing(allowMissing),
-	)
-	return translateK8sError(err)
+	return deleteVerified(ctx, r.data.client, &existing, allowMissing)
 }
 
 func (r *envRepo) collectEnvReferences(ctx context.Context, ns string) (map[string][]string, error) {
@@ -281,7 +285,7 @@ func (r *envRepo) projectEnv(projectID string, cr *devopsv1alpha1.Env, liveRefs 
 	}
 	dto.Name = devopsv1.NewEnvName(projectID, cr.Name).MustFormat()
 	if dto.TargetNamespace == "" {
-		if derived, nsErr := k8s.ScopedWorkloadNSName(projectID, biz.ProductDevOps, cr.Name); nsErr == nil {
+		if derived, nsErr := ns.DevOpsCD.Name(projectID, cr.Name); nsErr == nil {
 			dto.TargetNamespace = derived
 		}
 	}

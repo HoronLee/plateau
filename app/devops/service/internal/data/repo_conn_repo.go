@@ -12,6 +12,7 @@ import (
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
+	"github.com/HoronLee/plateau/infra/k8s"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	crudmapper "github.com/Servora-Kit/servora/crud/mapper"
 	slicecrud "github.com/Servora-Kit/servora/crud/slice"
@@ -95,12 +96,18 @@ func NewRepoConnRepo(d *Data) (biz.RepoConnRepo, error) {
 }
 
 // CheckRepoConnWrite rejects known collisions before a remote webhook is changed.
-// Writes still enforce uniqueness and Kubernetes create/update preconditions.
 func (r *repoConnRepo) CheckRepoConnWrite(ctx context.Context, name devopsv1.RepoConnName, repoURL string, creating bool) error {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
+	if creating && errors.Is(err, biz.ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
+	return r.checkRepoConnWrite(ctx, ns, name, repoURL, creating)
+}
+
+func (r *repoConnRepo) checkRepoConnWrite(ctx context.Context, ns string, name devopsv1.RepoConnName, repoURL string, creating bool) error {
 	cl := r.data.client
 	var list devopsv1alpha1.RepoConnList
 	if err := cl.List(ctx, &list, ctrlclient.InNamespace(ns)); err != nil && !apierrors.IsNotFound(err) {
@@ -124,11 +131,17 @@ func (r *repoConnRepo) CheckRepoConnWrite(ctx context.Context, name devopsv1.Rep
 	if !creating && current == nil {
 		return biz.ErrNotFound
 	}
-	if current != nil && current.Spec.SecretRef != nil && current.Spec.SecretRef.Name != "" {
-		return nil
+	if current != nil {
+		if !current.DeletionTimestamp.IsZero() {
+			return biz.ErrConflict
+		}
+		if current.Spec.SecretRef != nil {
+			_, err := loadRepoSecret(ctx, cl, current)
+			return err
+		}
 	}
 	var sec corev1.Secret
-	err = cl.Get(ctx, types.NamespacedName{Namespace: ns, Name: managedRepoSecretName(name.RepoConn)}, &sec)
+	err := cl.Get(ctx, types.NamespacedName{Namespace: ns, Name: managedRepoSecretName(name.RepoConn)}, &sec)
 	if err == nil {
 		return fmt.Errorf("%w: credential secret for connection %q already exists", biz.ErrAlreadyExists, name.RepoConn)
 	}
@@ -149,42 +162,43 @@ func (r *repoConnRepo) CreateRepoConn(
 	}
 	cl := r.data.client
 
-	if err := r.CheckRepoConnWrite(ctx, name, input.RepoURL, true); err != nil {
+	if err := r.checkRepoConnWrite(ctx, ns, name, input.RepoURL, true); err != nil {
 		return nil, err
 	}
 
-	var secretRef *corev1.LocalObjectReference
-	var createdSecret *corev1.Secret
 	secretData := buildRepoSecretData(input.Username, input.Token, input.WebhookSecret)
-	if len(secretData) > 0 {
-		sec := newRepoSecret(ns, name.RepoConn, secretData)
-		if err := cl.Create(ctx, sec); err != nil {
-			return nil, translateK8sError(err)
-		}
-		createdSecret = sec
-		secretRef = &corev1.LocalObjectReference{Name: sec.Name}
-	}
-
 	cr := &devopsv1alpha1.RepoConn{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      name.RepoConn,
-			Namespace: ns,
+			Name:       name.RepoConn,
+			Namespace:  ns,
+			Finalizers: []string{devopsv1alpha1.RepoConnFinalizer},
 		},
 		Spec: devopsv1alpha1.RepoConnSpec{
 			DisplayName: input.DisplayName,
 			RepoURL:     input.RepoURL,
 			Provider:    input.Provider,
 			ProviderURL: input.ProviderURL,
-			SecretRef:   secretRef,
 		},
 	}
+	if len(secretData) > 0 {
+		cr.Spec.SecretRef = &corev1.LocalObjectReference{Name: managedRepoSecretName(name.RepoConn)}
+	}
 	if err := k8scrud.Create(ctx, cl, cr); err != nil {
-		if createdSecret != nil {
-			r.rollbackRepoSecret(ctx, createdSecret, nil)
-		}
 		return nil, translateK8sError(err)
 	}
 
+	var createdSecret *corev1.Secret
+	if len(secretData) > 0 {
+		if cr.UID == "" {
+			return nil, biz.ErrConflict
+		}
+		createdSecret = newRepoSecret(cr)
+		createdSecret.Data = secretData
+		if err := cl.Create(ctx, createdSecret); err != nil {
+			r.rollbackCreatedRepoConn(ctx, cr)
+			return nil, translateK8sError(err)
+		}
+	}
 	return r.projectRepoConn(ctx, cl, name.Project, cr, createdSecret)
 }
 
@@ -192,7 +206,7 @@ func (r *repoConnRepo) GetRepoConn(
 	ctx context.Context,
 	name devopsv1.RepoConnName,
 ) (*devopsv1.RepoConn, error) {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
 	if err != nil {
 		return nil, err
 	}
@@ -209,46 +223,15 @@ func (r *repoConnRepo) GetRepoConnCredentials(
 	ctx context.Context,
 	name devopsv1.RepoConnName,
 ) (*devopsv1.RepoConn, biz.GitEndpoint, string, error) {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
 	if err != nil {
 		return nil, biz.GitEndpoint{}, "", err
 	}
-	cl := r.data.client
-
 	var cr devopsv1alpha1.RepoConn
-	if err := k8scrud.Get(ctx, cl, types.NamespacedName{Namespace: ns, Name: name.RepoConn}, &cr); err != nil {
+	if err := k8scrud.Get(ctx, r.data.client, types.NamespacedName{Namespace: ns, Name: name.RepoConn}, &cr); err != nil {
 		return nil, biz.GitEndpoint{}, "", translateK8sError(err)
 	}
-
-	sec, err := loadRepoSecret(ctx, cl, &cr)
-	if err != nil {
-		return nil, biz.GitEndpoint{}, "", err
-	}
-
-	dto, err := r.projectRepoConn(ctx, cl, name.Project, &cr, sec)
-	if err != nil {
-		return nil, biz.GitEndpoint{}, "", err
-	}
-	ep := biz.GitEndpoint{
-		Provider:    cr.Spec.Provider,
-		ProviderURL: cr.Spec.ProviderURL,
-		RepoURL:     cr.Spec.RepoURL,
-	}
-	webhookSecret := ""
-	if sec != nil {
-		ep.Username = strings.TrimSpace(string(sec.Data[secretKeyUsername]))
-		ep.Token = strings.TrimSpace(string(sec.Data[secretKeyToken]))
-		webhookSecret = strings.TrimSpace(string(sec.Data[secretKeyWebhookSecret]))
-	}
-	return dto, ep, webhookSecret, nil
-}
-
-func (r *repoConnRepo) EnsureWebhookSecret(
-	ctx context.Context,
-	name devopsv1.RepoConnName,
-	expectedEtag, secret string,
-) (*devopsv1.RepoConn, error) {
-	return r.UpdateRepoConn(ctx, name, expectedEtag, biz.RepoConnPatch{WebhookSecret: &secret})
+	return r.projectRepoConnCredentials(ctx, name.Project, &cr)
 }
 
 func (r *repoConnRepo) ListRepoConns(
@@ -256,7 +239,10 @@ func (r *repoConnRepo) ListRepoConns(
 	projectID string,
 	query corecrud.ListQuery,
 ) (corecrud.ListResult[*devopsv1.RepoConn], error) {
-	ns, err := resolveProjectNamespace(projectID)
+	ns, err := r.data.resolveProjectNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		return emptyListResult[devopsv1alpha1.RepoConn, devopsv1.RepoConn](query, r.listFields, "devops.repoConns.v1:"+projectID)
+	}
 	if err != nil {
 		return corecrud.ListResult[*devopsv1.RepoConn]{}, err
 	}
@@ -295,7 +281,7 @@ func (r *repoConnRepo) UpdateRepoConn(
 	expectedEtag string,
 	patch biz.RepoConnPatch,
 ) (*devopsv1.RepoConn, error) {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
 	if err != nil {
 		return nil, err
 	}
@@ -308,9 +294,16 @@ func (r *repoConnRepo) UpdateRepoConn(
 	if expectedEtag != "" && cr.ResourceVersion != expectedEtag {
 		return nil, biz.ErrEtagMismatch
 	}
+	if cr.UID == "" || !cr.DeletionTimestamp.IsZero() {
+		return nil, biz.ErrConflict
+	}
+	previous, err := loadRepoSecret(ctx, cl, &cr)
+	if err != nil {
+		return nil, err
+	}
 
 	if patch.RepoURL != nil && *patch.RepoURL != cr.Spec.RepoURL {
-		if err := r.CheckRepoConnWrite(ctx, name, *patch.RepoURL, false); err != nil {
+		if err := r.checkRepoConnWrite(ctx, ns, name, *patch.RepoURL, false); err != nil {
 			return nil, err
 		}
 		cr.Spec.RepoURL = *patch.RepoURL
@@ -326,31 +319,29 @@ func (r *repoConnRepo) UpdateRepoConn(
 	}
 
 	var updatedSecret, removedSecret *corev1.Secret
-	var previousData map[string][]byte
-	if patch.Username != nil || patch.Token != nil || patch.WebhookSecret != nil {
-		sec, err := loadRepoSecret(ctx, cl, &cr)
-		if err != nil {
-			return nil, err
-		}
-		if sec == nil {
-			sec = newRepoSecret(ns, name.RepoConn, map[string][]byte{})
+	if patch.Username != nil || patch.Token != nil || patch.WebhookSecret != nil ||
+		(previous != nil && !repoSecretMatchesEndpoint(previous, &cr)) {
+		var sec *corev1.Secret
+		if previous == nil {
+			sec = newRepoSecret(&cr)
 		} else {
-			previousData = sec.Data
-			if previousData == nil {
-				previousData = map[string][]byte{}
-			}
-			sec.Data = maps.Clone(previousData)
+			next := *previous
+			next.Annotations = maps.Clone(previous.Annotations)
+			next.Data = maps.Clone(previous.Data)
+			sec = &next
+			bindRepoEndpoint(sec, &cr)
 		}
-		applySecretKeyPatch(sec.Data, secretKeyUsername, patch.Username)
-		applySecretKeyPatch(sec.Data, secretKeyToken, patch.Token)
-		applySecretKeyPatch(sec.Data, secretKeyWebhookSecret, patch.WebhookSecret)
+		if sec.Data == nil {
+			sec.Data = make(map[string][]byte)
+		}
+		applySecretKeyPatch(sec.Data, devopsv1alpha1.SecretKeyUsername, patch.Username)
+		applySecretKeyPatch(sec.Data, devopsv1alpha1.SecretKeyToken, patch.Token)
+		applySecretKeyPatch(sec.Data, devopsv1alpha1.SecretKeyWebhookSecret, patch.WebhookSecret)
 		if len(sec.Data) == 0 {
-			if previousData != nil {
-				removedSecret = sec
-			}
+			removedSecret = previous
 			cr.Spec.SecretRef = nil
 		} else {
-			if previousData == nil {
+			if previous == nil {
 				err = cl.Create(ctx, sec)
 			} else {
 				err = cl.Update(ctx, sec)
@@ -365,13 +356,13 @@ func (r *repoConnRepo) UpdateRepoConn(
 
 	if err := cl.Update(ctx, &cr); err != nil {
 		if updatedSecret != nil {
-			r.rollbackRepoSecret(ctx, updatedSecret, previousData)
+			r.rollbackRepoSecret(ctx, updatedSecret, previous)
 		}
 		return nil, translateK8sError(err)
 	}
 	if removedSecret != nil {
-		if err := deleteRepoSecret(ctx, cl, removedSecret); err != nil {
-			return nil, translateK8sError(err)
+		if err := deleteVerified(ctx, cl, removedSecret, true); err != nil {
+			return nil, err
 		}
 	}
 	return r.projectRepoConn(ctx, cl, name.Project, &cr, updatedSecret)
@@ -383,7 +374,10 @@ func (r *repoConnRepo) DeleteRepoConn(
 	expectedEtag string,
 	allowMissing bool,
 ) error {
-	ns, err := resolveProjectNamespace(name.Project)
+	ns, err := r.data.resolveProjectNamespace(ctx, name.Project)
+	if allowMissing && errors.Is(err, biz.ErrNotFound) {
+		return nil
+	}
 	if err != nil {
 		return err
 	}
@@ -404,7 +398,6 @@ func (r *repoConnRepo) DeleteRepoConn(
 		return fmt.Errorf("%w: referenced by %s", biz.ErrInUse, strings.Join(cr.Status.ReferencedBy, ", "))
 	}
 
-	// Perform a live check against Applications in the same namespace to prevent deletion races before status catches up.
 	var apps devopsv1alpha1.ApplicationList
 	if err := cl.List(ctx, &apps, ctrlclient.InNamespace(ns)); err != nil && !apierrors.IsNotFound(err) {
 		return translateK8sError(err)
@@ -423,16 +416,43 @@ func (r *repoConnRepo) DeleteRepoConn(
 		slices.Sort(liveRefs)
 		return fmt.Errorf("%w: referenced by %s", biz.ErrInUse, strings.Join(liveRefs, ", "))
 	}
+	if cr.Spec.SecretRef != nil {
+		if _, err := loadRepoSecret(ctx, cl, &cr); err != nil && !apierrors.IsNotFound(err) {
+			return err
+		}
+	}
 
-	err = k8scrud.Delete(
-		ctx,
-		cl,
-		key,
-		&devopsv1alpha1.RepoConn{},
-		k8scrud.WithExpectedEtag(expectedEtag),
-		k8scrud.WithAllowMissing(allowMissing),
-	)
-	return translateK8sError(err)
+	return deleteVerified(ctx, cl, &cr, allowMissing)
+}
+
+func (r *repoConnRepo) projectRepoConnCredentials(
+	ctx context.Context,
+	projectID string,
+	cr *devopsv1alpha1.RepoConn,
+) (*devopsv1.RepoConn, biz.GitEndpoint, string, error) {
+	if !cr.DeletionTimestamp.IsZero() {
+		return nil, biz.GitEndpoint{}, "", biz.ErrConflict
+	}
+	sec, err := loadRepoSecret(ctx, r.data.client, cr)
+	if err != nil {
+		return nil, biz.GitEndpoint{}, "", err
+	}
+	dto, err := r.projectRepoConn(ctx, r.data.client, projectID, cr, sec)
+	if err != nil {
+		return nil, biz.GitEndpoint{}, "", err
+	}
+	ep := biz.GitEndpoint{
+		Provider:    cr.Spec.Provider,
+		ProviderURL: cr.Spec.ProviderURL,
+		RepoURL:     cr.Spec.RepoURL,
+	}
+	webhookSecret := ""
+	if sec != nil {
+		ep.Username = strings.TrimSpace(string(sec.Data[devopsv1alpha1.SecretKeyUsername]))
+		ep.Token = strings.TrimSpace(string(sec.Data[devopsv1alpha1.SecretKeyToken]))
+		webhookSecret = strings.TrimSpace(string(sec.Data[devopsv1alpha1.SecretKeyWebhookSecret]))
+	}
+	return dto, ep, webhookSecret, nil
 }
 
 func (r *repoConnRepo) projectRepoConn(
@@ -448,36 +468,27 @@ func (r *repoConnRepo) projectRepoConn(
 	}
 	out.Name = devopsv1.NewRepoConnName(projectID, cr.Name).MustFormat()
 
-	hasToken := cr.Status.HasToken
-	hasWebhook := cr.Status.HasWebhookSecret
-	if cr.Spec.SecretRef == nil || strings.TrimSpace(cr.Spec.SecretRef.Name) == "" {
-		hasToken = false
-		hasWebhook = false
-	} else if knownSecret != nil {
-		hasToken = strings.TrimSpace(string(knownSecret.Data[secretKeyToken])) != ""
-		hasWebhook = strings.TrimSpace(string(knownSecret.Data[secretKeyWebhookSecret])) != ""
-	} else {
-		var sec corev1.Secret
-		if err := cl.Get(ctx, types.NamespacedName{Namespace: cr.Namespace, Name: cr.Spec.SecretRef.Name}, &sec); err == nil {
-			hasToken = strings.TrimSpace(string(sec.Data[secretKeyToken])) != ""
-			hasWebhook = strings.TrimSpace(string(sec.Data[secretKeyWebhookSecret])) != ""
+	if knownSecret == nil && cr.Spec.SecretRef != nil {
+		knownSecret, err = loadRepoSecret(ctx, cl, cr)
+		if err != nil {
+			return nil, err
 		}
 	}
-	out.HasToken = hasToken
-	out.HasWebhookSecret = hasWebhook
+	out.HasToken = knownSecret != nil && strings.TrimSpace(string(knownSecret.Data[devopsv1alpha1.SecretKeyToken])) != ""
+	out.HasWebhookSecret = knownSecret != nil && strings.TrimSpace(string(knownSecret.Data[devopsv1alpha1.SecretKeyWebhookSecret])) != ""
 	return out, nil
 }
 
 func buildRepoSecretData(username, token, webhookSecret string) map[string][]byte {
 	data := map[string][]byte{}
 	if username != "" {
-		data[secretKeyUsername] = []byte(username)
+		data[devopsv1alpha1.SecretKeyUsername] = []byte(username)
 	}
 	if token != "" {
-		data[secretKeyToken] = []byte(token)
+		data[devopsv1alpha1.SecretKeyToken] = []byte(token)
 	}
 	if webhookSecret != "" {
-		data[secretKeyWebhookSecret] = []byte(webhookSecret)
+		data[devopsv1alpha1.SecretKeyWebhookSecret] = []byte(webhookSecret)
 	}
 	return data
 }
@@ -493,58 +504,82 @@ func applySecretKeyPatch(data map[string][]byte, key string, val *string) {
 	data[key] = []byte(*val)
 }
 
-func newRepoSecret(namespace, connName string, data map[string][]byte) *corev1.Secret {
-	return &corev1.Secret{
+func newRepoSecret(cr *devopsv1alpha1.RepoConn) *corev1.Secret {
+	sec := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      managedRepoSecretName(connName),
-			Namespace: namespace,
-			Labels:    map[string]string{labelManagedBy: "plateau", labelConnName: connName},
+			Name:        managedRepoSecretName(cr.Name),
+			Namespace:   cr.Namespace,
+			Labels:      map[string]string{k8s.LabelManagedBy: k8s.ManagedByPlateau, devopsv1alpha1.LabelConnName: cr.Name},
+			Annotations: make(map[string]string, 4),
 		},
 		Type: corev1.SecretTypeOpaque,
-		Data: data,
 	}
+	bindRepoEndpoint(sec, cr)
+	if cr.UID != "" {
+		sec.Annotations[k8s.AnnotationOwnerUID] = string(cr.UID)
+	}
+	return sec
+}
+
+func bindRepoEndpoint(sec *corev1.Secret, cr *devopsv1alpha1.RepoConn) {
+	sec.Annotations[devopsv1alpha1.AnnotationRepoURL] = cr.Spec.RepoURL
+	sec.Annotations[devopsv1alpha1.AnnotationProvider] = cr.Spec.Provider
+	sec.Annotations[devopsv1alpha1.AnnotationProviderURL] = cr.Spec.ProviderURL
+}
+
+func repoSecretMatchesEndpoint(sec *corev1.Secret, cr *devopsv1alpha1.RepoConn) bool {
+	return sec.Annotations[devopsv1alpha1.AnnotationRepoURL] == cr.Spec.RepoURL &&
+		sec.Annotations[devopsv1alpha1.AnnotationProvider] == cr.Spec.Provider &&
+		sec.Annotations[devopsv1alpha1.AnnotationProviderURL] == cr.Spec.ProviderURL
+}
+
+func repoSecretMatchesSource(sec *corev1.Secret, cr *devopsv1alpha1.RepoConn) bool {
+	return sec.DeletionTimestamp.IsZero() && sec.Type == corev1.SecretTypeOpaque &&
+		sec.Labels[k8s.LabelManagedBy] == k8s.ManagedByPlateau && sec.Labels[devopsv1alpha1.LabelConnName] == cr.Name &&
+		repoSecretMatchesEndpoint(sec, cr)
 }
 
 func loadRepoSecret(ctx context.Context, cl ctrlclient.Client, cr *devopsv1alpha1.RepoConn) (*corev1.Secret, error) {
 	ref := cr.Spec.SecretRef
-	if ref == nil || ref.Name == "" {
+	if ref == nil {
 		return nil, nil
 	}
-	if ref.Name != managedRepoSecretName(cr.Name) {
+	if cr.UID == "" || ref.Name != managedRepoSecretName(cr.Name) {
 		return nil, biz.ErrConflict
 	}
 	var sec corev1.Secret
 	if err := cl.Get(ctx, types.NamespacedName{Namespace: cr.Namespace, Name: ref.Name}, &sec); err != nil {
 		if apierrors.IsNotFound(err) {
-			return nil, nil
+			return nil, errors.Join(biz.ErrConflict, err)
 		}
 		return nil, translateK8sError(err)
 	}
-	if sec.Labels[labelManagedBy] != "plateau" || sec.Labels[labelConnName] != cr.Name {
+	if !repoSecretMatchesSource(&sec, cr) || sec.Annotations[k8s.AnnotationOwnerUID] != string(cr.UID) {
 		return nil, biz.ErrConflict
 	}
 	return &sec, nil
 }
 
-func deleteRepoSecret(ctx context.Context, cl ctrlclient.Client, sec *corev1.Secret) error {
-	return ctrlclient.IgnoreNotFound(cl.Delete(ctx, sec, ctrlclient.Preconditions{
-		UID: &sec.UID, ResourceVersion: &sec.ResourceVersion,
-	}))
+func (r *repoConnRepo) rollbackCreatedRepoConn(ctx context.Context, cr *devopsv1alpha1.RepoConn) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
+	cr.Finalizers = nil
+	_ = r.data.client.Update(ctx, cr)
+	_ = deleteVerified(ctx, r.data.client, cr, true)
 }
 
-// Only undo the Secret version written by this request. Another writer may
-// already have updated or replaced it while the RepoConn write was in flight.
-func (r *repoConnRepo) rollbackRepoSecret(ctx context.Context, sec *corev1.Secret, previousData map[string][]byte) {
-	ctx = context.WithoutCancel(ctx)
+func (r *repoConnRepo) rollbackRepoSecret(ctx context.Context, sec, previous *corev1.Secret) {
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(ctx), 5*time.Second)
+	defer cancel()
 	var err error
-	if previousData == nil {
-		err = deleteRepoSecret(ctx, r.data.client, sec)
+	if previous == nil {
+		err = deleteVerified(ctx, r.data.client, sec, true)
 	} else {
-		sec.Data = previousData
-		err = r.data.client.Update(ctx, sec)
+		previous.ResourceVersion = sec.ResourceVersion
+		err = r.data.client.Update(ctx, previous)
 	}
 	if err != nil {
-		r.data.log.WarnContext(ctx, "could not roll back repository credentials", "namespace", sec.Namespace, "name", sec.Name, "err", err)
+		r.data.log.WarnContext(ctx, "could not roll back repository credentials", "namespace", sec.Namespace, "name", sec.Name, "reason", apierrors.ReasonForError(err))
 	}
 }
 

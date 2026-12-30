@@ -36,7 +36,7 @@ func (r *pipelineRunRepo) WatchPipelineRunLogs(
 	onWait func() error,
 	send func(*devopsv1.WatchPipelineRunLogsResponse) error,
 ) error {
-	ns, err := resolveProjectNamespace(name.Project)
+	ciNS, err := r.data.ciNamespace(ctx, name.Project)
 	if err != nil {
 		return err
 	}
@@ -44,7 +44,7 @@ func (r *pipelineRunRepo) WatchPipelineRunLogs(
 		onWait = func() error { return nil }
 	}
 
-	pr, source, err := r.resolvePipelineRunObject(ctx, ns, name.PipelineRun)
+	pr, source, err := r.resolvePipelineRunObject(ctx, ciNS, name.PipelineRun)
 	if err != nil {
 		return err
 	}
@@ -56,12 +56,12 @@ func (r *pipelineRunRepo) WatchPipelineRunLogs(
 	}
 
 	if source == devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_ARCHIVED {
-		return r.streamArchivedTaskRunLogs(ctx, ns, pr, query, send)
+		return r.streamArchivedTaskRunLogs(ctx, ciNS, pr, query, send)
 	}
 
-	if liveErr := r.watchLiveTaskRunLogs(ctx, ns, pr, query, follow, onWait, send); liveErr != nil {
+	if liveErr := r.watchLiveTaskRunLogs(ctx, ciNS, pr, query, follow, onWait, send); liveErr != nil {
 		if errors.Is(liveErr, errLiveResourcePruned) {
-			return r.streamArchivedTaskRunLogs(ctx, ns, pr, query, send)
+			return r.streamArchivedTaskRunLogs(ctx, ciNS, pr, query, send)
 		}
 		return liveErr
 	}
@@ -77,10 +77,7 @@ func (r *pipelineRunRepo) watchLiveTaskRunLogs(
 	onWait func() error,
 	send func(*devopsv1.WatchPipelineRunLogsResponse) error,
 ) error {
-	coreClient, err := r.data.pool.ClientFor(biz.DefaultControlLocation, biz.ProductDevOps)
-	if err != nil {
-		return translateK8sError(err)
-	}
+	coreClient := r.data.control
 
 	tr, canonicalTaskName, skipped, err := r.waitForLiveTaskRun(ctx, ns, pr, query.TaskName, follow, onWait)
 	if err != nil {
@@ -106,7 +103,7 @@ func (r *pipelineRunRepo) watchLiveTaskRunLogs(
 	anySent, anyTruncated := false, false
 	for _, stepName := range steps {
 		containerName := "step-" + stepName
-		ready, waitErr := waitForPodContainerReady(ctx, coreClient, ns, pod.Name, containerName, follow, onWait)
+		ready, waitErr := waitForPodContainerReady(ctx, coreClient, pod, containerName, follow, onWait)
 		if waitErr != nil {
 			if errors.Is(waitErr, errLiveResourcePruned) {
 				if !anySent {
@@ -153,8 +150,16 @@ func (r *pipelineRunRepo) waitForLiveTaskRun(
 		if err != nil {
 			return nil, "", false, err
 		}
-		if tr, canonical := matchTaskRunByQuery(taskRuns, childRefTaskNames(currentPR), wantTask); tr != nil {
+		children := childRefTaskNames(currentPR)
+		if tr, canonical := matchTaskRunByQuery(taskRuns, children, wantTask); tr != nil {
 			return tr, canonical, false, nil
+		}
+		// A recorded child with no remaining TaskRun is not a declaration
+		// waiting to start. The Pruner may have removed it before the parent.
+		for child, task := range children {
+			if child == wantTask || task == wantTask {
+				return nil, "", false, errLiveResourcePruned
+			}
 		}
 
 		runState, _, _ := classifyPipelineRunState(currentPR.Status.GetCondition(apis.ConditionSucceeded), currentPR.Status.StartTime != nil)
@@ -232,7 +237,7 @@ func (r *pipelineRunRepo) waitForLiveTaskRunPod(
 			return nil, err
 		}
 		idx := slices.IndexFunc(liveTRs, func(item tektonv1.TaskRun) bool {
-			return item.Name == currentTR.Name || (currentTR.UID != "" && item.UID == currentTR.UID)
+			return item.UID == currentTR.UID && item.Name == currentTR.Name
 		})
 		if idx == -1 {
 			return nil, errLiveResourcePruned
@@ -245,17 +250,21 @@ func (r *pipelineRunRepo) waitForLiveTaskRunPod(
 func waitForPodContainerReady(
 	ctx context.Context,
 	coreClient kubernetes.Interface,
-	ns, podName, containerName string,
+	target *corev1.Pod,
+	containerName string,
 	follow bool,
 	onWait func() error,
 ) (bool, error) {
 	for {
-		pod, err := coreClient.CoreV1().Pods(ns).Get(ctx, podName, metav1.GetOptions{})
+		pod, err := coreClient.CoreV1().Pods(target.Namespace).Get(ctx, target.Name, metav1.GetOptions{})
 		if err != nil {
 			if apierrors.IsNotFound(err) {
 				return false, errLiveResourcePruned
 			}
 			return false, translateK8sError(err)
+		}
+		if pod.UID != target.UID {
+			return false, errLiveResourcePruned
 		}
 		for _, cs := range pod.Status.ContainerStatuses {
 			if cs.Name != containerName {
@@ -420,7 +429,7 @@ func (r *pipelineRunRepo) streamArchivedTaskRunLogs(
 	query biz.PipelineRunLogQuery,
 	send func(*devopsv1.WatchPipelineRunLogsResponse) error,
 ) error {
-	records, err := r.results.ListResultRecords(ctx, ns, resolveResultUID(pr))
+	records, err := r.results.recordsForRun(ctx, ns, pr)
 	if err != nil {
 		return err
 	}
@@ -688,13 +697,21 @@ func extractStepNames(rawSteps []tektonv1.StepState) []string {
 }
 
 func podBelongsToTaskRun(pod *corev1.Pod, pr *tektonv1.PipelineRun, tr *tektonv1.TaskRun) bool {
+	if pod.Namespace != tr.Namespace || pod.Namespace != pr.Namespace {
+		return false
+	}
 	for _, ref := range pod.OwnerReferences {
 		if tr.UID != "" && ref.UID == tr.UID {
 			return true
 		}
 	}
-	return pod.Labels["tekton.dev/taskRun"] == tr.Name ||
-		(len(pod.OwnerReferences) == 0 && pod.Labels["tekton.dev/pipelineRun"] == pr.Name)
+	if len(pod.OwnerReferences) != 0 {
+		return false
+	}
+	if task := pod.Labels["tekton.dev/taskRun"]; task != "" {
+		return task == tr.Name
+	}
+	return pod.Labels["tekton.dev/pipelineRun"] == pr.Name
 }
 
 func readLineUnbounded(r *bufio.Reader) (string, error) {

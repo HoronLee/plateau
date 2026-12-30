@@ -5,6 +5,7 @@ import (
 	"context"
 	"encoding/base64"
 	"encoding/json"
+	"errors"
 	"regexp"
 	"slices"
 	"strconv"
@@ -24,6 +25,34 @@ import (
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
 	servingclient "knative.dev/serving/pkg/client/clientset/versioned"
 )
+
+func (r *serviceRepo) ListServiceEvents(ctx context.Context, name cloudrunv1.ServiceName, catalogUID string, query biz.EventListQuery) (biz.EventPage, error) {
+	filter, err := parseEventFilter(name, query.Filter)
+	if err != nil {
+		return biz.EventPage{}, err
+	}
+	byID := make(map[string]*cloudrunv1.ServiceEvent)
+	if err := r.liveEvents(ctx, name, catalogUID, filter, byID); err != nil {
+		return biz.EventPage{}, err
+	}
+	items := make([]*cloudrunv1.ServiceEvent, 0, len(byID))
+	for _, e := range byID {
+		if filter.matches(e) {
+			items = append(items, e)
+		}
+	}
+	scope := "events/" + catalogUID + "/" + filter.level + "/" + filter.revision
+	if filter.missing {
+		scope += "missing"
+	}
+	page, next, err := pageHistory(items, scope, query.PageToken, int(query.PageSize), func(e *cloudrunv1.ServiceEvent) (int64, string) {
+		return e.GetLastTime().AsTime().UnixNano(), e.GetUid()
+	})
+	if err != nil {
+		return biz.EventPage{}, err
+	}
+	return biz.EventPage{Events: page, NextPageToken: next}, nil
+}
 
 // A cursor only selects a position inside an already authorized resource and filter.
 type historyCursor struct {
@@ -178,57 +207,19 @@ func (f eventFilter) matches(e *cloudrunv1.ServiceEvent) bool {
 	return (f.level == "" || e.Type == f.level) && (f.revision == "" || e.Revision == f.revision) && (!f.missing || e.RevisionNotCreated)
 }
 
-func (r *serviceRepo) ListServiceEvents(ctx context.Context, name cloudrunv1.ServiceName, uid string, query biz.EventListQuery) (biz.EventPage, error) {
-	filter, err := parseEventFilter(name, query.Filter)
-	if err != nil {
-		return biz.EventPage{}, err
-	}
-	byID := make(map[string]*cloudrunv1.ServiceEvent)
-	if err := r.liveEvents(ctx, name, uid, filter, byID); err != nil {
-		return biz.EventPage{}, err
-	}
-	items := make([]*cloudrunv1.ServiceEvent, 0, len(byID))
-	for _, e := range byID {
-		if filter.matches(e) {
-			items = append(items, e)
-		}
-	}
-	scope := "events/" + uid + "/" + filter.level + "/" + filter.revision
-	if filter.missing {
-		scope += "missing"
-	}
-	page, next, err := pageHistory(items, scope, query.PageToken, int(query.PageSize), func(e *cloudrunv1.ServiceEvent) (int64, string) {
-		return e.GetLastTime().AsTime().UnixNano(), e.GetUid()
-	})
-	if err != nil {
-		return biz.EventPage{}, err
-	}
-	return biz.EventPage{Events: page, NextPageToken: next}, nil
-}
-
-func (r *serviceRepo) liveEvents(ctx context.Context, name cloudrunv1.ServiceName, uid string, filter eventFilter, byID map[string]*cloudrunv1.ServiceEvent) error {
-	ns, err := k8s.WorkloadNSName(name.Project)
-	if err != nil {
-		return biz.InvalidSpecf("%v", err)
-	}
-	core, client, err := r.data.clientsFor(name.Location)
-	if err != nil {
-		return translateK8sError(err)
-	}
-	svc, err := client.ServingV1().Services(ns).Get(ctx, name.Service, metav1.GetOptions{})
-	if apierrors.IsNotFound(err) {
+func (r *serviceRepo) liveEvents(ctx context.Context, name cloudrunv1.ServiceName, catalogUID string, filter eventFilter, byID map[string]*cloudrunv1.ServiceEvent) error {
+	region, svc, err := r.data.liveService(ctx, name, catalogUID)
+	if errors.Is(err, biz.ErrNotFound) {
 		return nil
 	}
 	if err != nil {
-		return translateK8sError(err)
+		return err
 	}
-	if !ownedService(svc, ns, name, uid) {
-		return nil
-	}
+	core, client, ns := region.core, region.serving, svc.Namespace
 
 	var liveCfg *servingv1.Configuration
 	if cfg, cfgErr := client.ServingV1().Configurations(ns).Get(ctx, name.Service, metav1.GetOptions{}); cfgErr == nil {
-		if managedConfiguration(cfg) && cfg.Namespace == ns && cfg.Annotations[annotationServiceUID] == uid &&
+		if managedConfiguration(cfg) && cfg.Namespace == ns && cfg.Annotations[annotationServiceUID] == catalogUID &&
 			cfg.Annotations[k8s.MetadataKeyProjectID] == name.Project && matchesProject(cfg, name.Project) && metav1.IsControlledBy(cfg, svc) {
 			liveCfg = cfg
 		}

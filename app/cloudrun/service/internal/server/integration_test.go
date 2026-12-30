@@ -31,6 +31,7 @@ import (
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/server"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/service"
 	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/internal/ns"
 	"github.com/HoronLee/plateau/security"
 	"github.com/HoronLee/plateau/security/audit"
 	authnjwt "github.com/HoronLee/plateau/security/authn/jwt"
@@ -158,11 +159,8 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 		defer b.mu.Unlock()
 
 		switch {
-		case strings.HasPrefix(p, "/api/v1/namespaces") && !strings.Contains(strings.TrimPrefix(p, "/api/v1/namespaces/"), "/"):
+		case r.Method == http.MethodGet && strings.HasPrefix(p, "/api/v1/namespaces/") && !strings.Contains(strings.TrimPrefix(p, "/api/v1/namespaces/"), "/"):
 			nsName := strings.TrimPrefix(p, "/api/v1/namespaces/")
-			if r.Method == http.MethodPost {
-				nsName = "pcp-created"
-			}
 			_ = json.NewEncoder(w).Encode(&corev1.Namespace{
 				ObjectMeta: metav1.ObjectMeta{
 					Name: nsName,
@@ -170,9 +168,12 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 					Labels: map[string]string{
 						k8s.LabelWorkloadNamespace: "true",
 						k8s.LabelManagedBy:         k8s.ManagedByPlateau,
+						k8s.MetadataKeyProduct:     ns.CloudRun.Product,
+						k8s.MetadataKeyProjectID:   "proj-alpha",
 					},
 					Annotations: map[string]string{
 						k8s.MetadataKeyProjectID: "proj-alpha",
+						k8s.LabelLocation:        "local",
 					},
 				},
 			})
@@ -285,6 +286,7 @@ func newMinimalK8sBackend(t *testing.T) *minimalK8sBackend {
 }
 
 type cloudRunHarness struct {
+	catalog  *entmodel.Client
 	httpBase string
 	httpSrv  *khttp.Server
 	revGRPC  cloudrunv1.RevisionServiceClient
@@ -316,7 +318,7 @@ func (r *transportRevisionRepo) ListRevisionLogs(_ context.Context, _ cloudrunv1
 func (r *transportRevisionRepo) WatchRevisionLogs(
 	ctx context.Context,
 	name cloudrunv1.RevisionName,
-	uid string,
+	catalogUID string,
 	query biz.LogWatchQuery,
 	onPoll func() error,
 	send func(*cloudrunv1.LogEntry) error,
@@ -328,7 +330,7 @@ func (r *transportRevisionRepo) WatchRevisionLogs(
 			return err
 		}
 	}
-	page, err := r.ListRevisionLogs(ctx, name, uid, biz.LogListQuery{Keyword: query.Keyword, PodUID: query.PodUID})
+	page, err := r.ListRevisionLogs(ctx, name, catalogUID, biz.LogListQuery{Keyword: query.Keyword, PodUID: query.PodUID})
 	if err != nil {
 		return err
 	}
@@ -510,12 +512,38 @@ users:
 	t.Cleanup(func() { _ = conn.Close() })
 
 	return &cloudRunHarness{
+		catalog:  entClient,
 		httpBase: httpEndpoint.String(),
 		httpSrv:  hs,
 		revGRPC:  cloudrunv1.NewRevisionServiceClient(conn),
 		svcGRPC:  cloudrunv1.NewServiceServiceClient(conn),
 		signer:   signer,
 	}
+}
+
+func TestRouteCollisionIsHTTPConflict(t *testing.T) {
+	t.Parallel()
+	h := newCloudRunHarness(t, &transportRevisionRepo{})
+	ctx := t.Context()
+	// Reserve this project's candidate host for another identity. It must not
+	// be exposed as a duplicate of, or silently replaced by, the requested service.
+	err := h.catalog.Service.Create().SetID("occupant").SetProjectID("other").SetLocationID("remote").
+		SetServiceID("api").SetRouteCode(data.RouteCode("proj-alpha", "local")).SetEtag("original").Exec(ctx)
+	require.NoError(t, err)
+	token := h.issueToken(t, security.ActorTypeHuman, "alice-editor", "console")
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, h.httpBase+"/v1/cloudrun/projects/proj-alpha/locations/local/services?serviceId=api",
+		strings.NewReader(`{"template":{"container":{"image":"nginx:alpine"}}}`))
+	require.NoError(t, err)
+	req.Header.Set("Authorization", "Bearer "+token)
+	req.Header.Set("Content-Type", "application/json")
+	res, err := http.DefaultClient.Do(req)
+	require.NoError(t, err)
+	t.Cleanup(func() { require.NoError(t, res.Body.Close()) })
+	body, err := io.ReadAll(res.Body)
+	require.NoError(t, err)
+	require.Equal(t, http.StatusConflict, res.StatusCode, string(body))
+	require.Contains(t, string(body), "SERVICE_ERROR_REASON_CONFLICT")
+	require.NotContains(t, string(body), "occupant")
 }
 
 func TestDualTransportAuthAndStreamingGuard(t *testing.T) {

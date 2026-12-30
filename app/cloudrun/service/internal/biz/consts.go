@@ -3,9 +3,6 @@ package biz
 import "time"
 
 const (
-	// ProductCloudRun is the platform capability whitelist identifier for CloudRun regional clusters.
-	ProductCloudRun = "cloudrun"
-
 	// UserContainerName is the single tenant container name enforced across Knative translation and log streaming.
 	UserContainerName = "user-container"
 
@@ -19,6 +16,7 @@ const (
 	MaxLogTailLines            int32 = 2000
 	MaxLogSinceSeconds         int32 = 86400
 	DefaultEventPageSize             = 100
+	RouteCodeLength                  = 10
 	MaxServiceIDLength               = 30
 	MaxTrafficTagLength              = 15
 	MaxDisplayNameRunes              = 64

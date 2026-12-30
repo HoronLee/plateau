@@ -2,6 +2,8 @@ package data_test
 
 import (
 	"context"
+	"strconv"
+	"sync/atomic"
 	"testing"
 
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
@@ -11,6 +13,7 @@ import (
 	"github.com/HoronLee/plateau/app/devops/service/internal/data"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
 	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/internal/ns"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -18,6 +21,7 @@ import (
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
+	"k8s.io/apimachinery/pkg/types"
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	ctrlclient "sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
@@ -38,6 +42,21 @@ func (g *repoHookCounter) EnsureWebhook(context.Context, biz.GitEndpoint, string
 	return nil
 }
 
+func withObjectUIDs(hooks interceptor.Funcs) interceptor.Funcs {
+	create := hooks.Create
+	var nextUID atomic.Uint64
+	hooks.Create = func(ctx context.Context, cl ctrlclient.WithWatch, obj ctrlclient.Object, opts ...ctrlclient.CreateOption) error {
+		if obj.GetUID() == "" {
+			obj.SetUID(types.UID(strconv.FormatUint(nextUID.Add(1), 10)))
+		}
+		if create != nil {
+			return create(ctx, cl, obj, opts...)
+		}
+		return cl.Create(ctx, obj, opts...)
+	}
+	return hooks
+}
+
 func newRepoConnFixture(t *testing.T, hooks interceptor.Funcs) (*biz.RepoConnUsecase, ctrlclient.Client, *repoHookCounter) {
 	t.Helper()
 	pool, cleanup, err := k8s.NewPool(t.Context(), &k8spb.Cluster{
@@ -47,7 +66,7 @@ func newRepoConnFixture(t *testing.T, hooks interceptor.Funcs) (*biz.RepoConnUse
 	t.Cleanup(cleanup)
 	scheme, err := data.NewScheme()
 	require.NoError(t, err)
-	cl := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(&devopsv1alpha1.RepoConn{}).WithInterceptorFuncs(hooks).Build()
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithStatusSubresource(&devopsv1alpha1.RepoConn{}).WithInterceptorFuncs(withObjectUIDs(hooks)).Build()
 	cfg := &conf.Devops{}
 	d, err := data.NewData(pool, cl, cfg, nil)
 	require.NoError(t, err)
@@ -61,7 +80,7 @@ func newRepoConnFixture(t *testing.T, hooks interceptor.Funcs) (*biz.RepoConnUse
 
 func TestRepoConnConflictPreservesSecretsAndRemoteWebhook(t *testing.T) {
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
-	ns, err := k8s.WorkloadNSName(projectID)
+	space, err := ns.DevOps.Name(projectID)
 	require.NoError(t, err)
 	uc, cl, git := newRepoConnFixture(t, interceptor.Funcs{})
 	plan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConn](devopsv1.RepoConnCRUDDescriptor())
@@ -79,10 +98,10 @@ func TestRepoConnConflictPreservesSecretsAndRemoteWebhook(t *testing.T) {
 	require.NoError(t, err)
 	require.Equal(t, 2, git.calls)
 
-	orphan := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: ns, Name: "devops-repo-taken"}, Data: map[string][]byte{"token": []byte("unrelated")}}
+	orphan := &corev1.Secret{ObjectMeta: metav1.ObjectMeta{Namespace: space, Name: "devops-repo-taken"}, Data: map[string][]byte{"token": []byte("unrelated")}}
 	require.NoError(t, cl.Create(t.Context(), orphan))
 	var before corev1.SecretList
-	require.NoError(t, cl.List(t.Context(), &before, ctrlclient.InNamespace(ns)))
+	require.NoError(t, cl.List(t.Context(), &before, ctrlclient.InNamespace(space)))
 	for _, auto := range []bool{false, true} {
 		_, err = create("one", "org/other", "replacement", auto)
 		require.ErrorIs(t, err, biz.ErrAlreadyExists)
@@ -101,51 +120,67 @@ func TestRepoConnConflictPreservesSecretsAndRemoteWebhook(t *testing.T) {
 	}
 	require.Equal(t, 2, git.calls)
 	var after corev1.SecretList
-	require.NoError(t, cl.List(t.Context(), &after, ctrlclient.InNamespace(ns)))
+	require.NoError(t, cl.List(t.Context(), &after, ctrlclient.InNamespace(space)))
 	require.ElementsMatch(t, before.Items, after.Items)
 }
 
-func TestRepoConnCreateRollbackOnlyDeletesItsOwnSecretVersion(t *testing.T) {
+func TestRepoConnCredentialLifecycleAndOwnership(t *testing.T) {
 	name := devopsv1.NewRepoConnName("01a2643d-51fe-7d22-b818-23bddb9903a8", "source")
-	ns, err := k8s.WorkloadNSName(name.Project)
+	space, err := ns.DevOps.Name(name.Project)
 	require.NoError(t, err)
-	key := ctrlclient.ObjectKey{Namespace: ns, Name: "devops-repo-source"}
+	key := ctrlclient.ObjectKey{Namespace: space, Name: "devops-repo-source"}
+	uc, cl, git := newRepoConnFixture(t, interceptor.Funcs{})
 	plan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConn](devopsv1.RepoConnCRUDDescriptor())
+
 	prepared, err := plan.PrepareCreate(&devopsv1.RepoConn{
-		RepoUrl: proto.String("org/source"), Credentials: &devopsv1.RepoCredentials{Token: proto.String("first")},
+		RepoUrl:       proto.String("org/old"),
+		Credentials:   &devopsv1.RepoCredentials{Token: proto.String("old-token")},
+		WebhookSecret: proto.String("manual"),
 	})
 	require.NoError(t, err)
-	for _, modified := range []bool{false, true} {
-		uc, cl, _ := newRepoConnFixture(t, interceptor.Funcs{
-			Create: func(ctx context.Context, client ctrlclient.WithWatch, obj ctrlclient.Object, opts ...ctrlclient.CreateOption) error {
-				if _, ok := obj.(*devopsv1alpha1.RepoConn); !ok {
-					return client.Create(ctx, obj, opts...)
-				}
-				if modified {
-					var sec corev1.Secret
-					require.NoError(t, client.Get(ctx, key, &sec))
-					sec.Data["token"] = []byte("other-writer")
-					require.NoError(t, client.Update(ctx, &sec))
-				}
-				return apierrors.NewAlreadyExists(devopsv1alpha1.GroupVersion.WithResource("repoconns").GroupResource(), name.RepoConn)
-			},
-		})
-		_, err := uc.CreateRepoConn(t.Context(), name, prepared, false)
-		require.ErrorIs(t, err, biz.ErrAlreadyExists)
-		var sec corev1.Secret
-		err = cl.Get(t.Context(), key, &sec)
-		if modified {
-			require.NoError(t, err)
-			require.Equal(t, "other-writer", string(sec.Data["token"]))
-		} else {
-			require.True(t, apierrors.IsNotFound(err))
-		}
-	}
+	created, err := uc.CreateRepoConn(t.Context(), name, prepared, false)
+	require.NoError(t, err)
+	require.True(t, created.GetHasToken())
+	require.True(t, created.GetHasWebhookSecret())
+
+	move, err := plan.PrepareUpdate(&devopsv1.RepoConn{
+		Name: name.MustFormat(), Etag: created.GetEtag(), RepoUrl: proto.String("org/new"),
+		Credentials: &devopsv1.RepoCredentials{Token: proto.String("new-token")}, WebhookSecret: proto.String(""),
+	}, &fieldmaskpb.FieldMask{Paths: []string{"repo_url", "credentials.token", "webhook_secret"}})
+	require.NoError(t, err)
+	updated, err := uc.UpdateRepoConn(t.Context(), name, move, false)
+	require.NoError(t, err)
+	require.True(t, updated.GetHasToken())
+	require.False(t, updated.GetHasWebhookSecret())
+	var sec corev1.Secret
+	require.NoError(t, cl.Get(t.Context(), key, &sec))
+	require.Equal(t, updated.GetRepoUrl(), sec.Annotations[devopsv1alpha1.AnnotationRepoURL])
+	require.Equal(t, map[string][]byte{devopsv1alpha1.SecretKeyToken: []byte("new-token")}, sec.Data)
+
+	foreign := sec.DeepCopy()
+	foreign.Annotations[k8s.AnnotationOwnerUID] = "foreign-uid"
+	require.NoError(t, cl.Update(t.Context(), foreign))
+	_, err = uc.GetRepoConn(t.Context(), name)
+	require.ErrorIs(t, err, biz.ErrConflict)
+	_, err = uc.SetupRepoWebhook(t.Context(), name)
+	require.ErrorIs(t, err, biz.ErrConflict)
+	require.Zero(t, git.calls)
+
+	sec.ResourceVersion = foreign.ResourceVersion
+	require.NoError(t, cl.Update(t.Context(), &sec))
+	clearCreds, err := plan.PrepareUpdate(&devopsv1.RepoConn{
+		Name: name.MustFormat(), Etag: updated.GetEtag(), Credentials: &devopsv1.RepoCredentials{Token: proto.String("")},
+	}, &fieldmaskpb.FieldMask{Paths: []string{"credentials.token"}})
+	require.NoError(t, err)
+	cleared, err := uc.UpdateRepoConn(t.Context(), name, clearCreds, false)
+	require.NoError(t, err)
+	require.False(t, cleared.GetHasToken())
+	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), key, &corev1.Secret{})))
 }
 
 func TestSetupRepoWebhookRejectsStaleConnectionVersion(t *testing.T) {
 	name := devopsv1.NewRepoConnName("01a2643d-51fe-7d22-b818-23bddb9903a8", "source")
-	ns, err := k8s.WorkloadNSName(name.Project)
+	space, err := ns.DevOps.Name(name.Project)
 	require.NoError(t, err)
 	uc, cl, git := newRepoConnFixture(t, interceptor.Funcs{})
 	plan := corecrud.MustBuildResourcePlan[*devopsv1.RepoConn](devopsv1.RepoConnCRUDDescriptor())
@@ -155,18 +190,16 @@ func TestSetupRepoWebhookRejectsStaleConnectionVersion(t *testing.T) {
 	require.NoError(t, err)
 	_, err = uc.CreateRepoConn(t.Context(), name, prepared, false)
 	require.NoError(t, err)
+	require.Zero(t, git.calls)
 
 	git.onEnsure = func() {
 		var cr devopsv1alpha1.RepoConn
-		require.NoError(t, cl.Get(t.Context(), ctrlclient.ObjectKey{Namespace: ns, Name: name.RepoConn}, &cr))
+		require.NoError(t, cl.Get(t.Context(), ctrlclient.ObjectKey{Namespace: space, Name: name.RepoConn}, &cr))
 		cr.Status.HasToken = true
 		require.NoError(t, cl.Status().Update(t.Context(), &cr))
 	}
 	_, err = uc.SetupRepoWebhook(t.Context(), name)
 	require.ErrorIs(t, err, biz.ErrEtagMismatch)
-	current, err := uc.GetRepoConn(t.Context(), name)
-	require.NoError(t, err)
-	require.False(t, current.GetHasWebhookSecret())
 
 	git.onEnsure = nil
 	updated, err := uc.SetupRepoWebhook(t.Context(), name)

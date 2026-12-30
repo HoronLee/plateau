@@ -91,8 +91,8 @@ export function planTraffic(service: Service, targets: TrafficTarget[]): Traffic
       return { total, issue: { index, field: "percent", message: "流量比例须为 0 到 100 的整数。" } }
     }
     if (!tag) continue
-    if (!/^[a-z0-9]([a-z0-9-]{0,13}[a-z0-9])?$/.test(tag) || tag.includes("---")) {
-      return { total, issue: { index, field: "tag", message: "Tag 限 15 位小写字母、数字和连字符，连字符不能在首尾或连续出现三次。" } }
+    if (!/^(?!.*--)[a-z0-9]([a-z0-9-]{0,13}[a-z0-9])?$/.test(tag)) {
+      return { total, issue: { index, field: "tag", message: "Tag 限 1 至 15 位小写字母、数字和连字符，连字符不能连续或位于首尾。" } }
     }
     if (tags.has(tag)) {
       return { total, issue: { index, field: "tag", message: "Tag 不能重复。" } }

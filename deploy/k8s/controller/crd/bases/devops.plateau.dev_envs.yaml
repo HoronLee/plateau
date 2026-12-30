@@ -133,9 +133,13 @@ spec:
                   type: string
                 type: array
                 x-kubernetes-list-type: set
+              targetClusterUID:
+                description: targetClusterUID records the bound physical cluster identity
+                  (kube-system UID).
+                type: string
               targetNamespace:
-                description: targetNamespace is the deterministic 20-character workload
-                  Namespace on the target cluster.
+                description: targetNamespace is the verified workload Namespace on
+                  the target cluster.
                 type: string
             type: object
         type: object

@@ -7,7 +7,7 @@ import (
 
 	cloudrunv1 "github.com/HoronLee/plateau/api/gen/go/plateau/cloudrun/v1"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
-	"github.com/HoronLee/plateau/infra/k8s"
+	namespace "github.com/HoronLee/plateau/internal/ns"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
@@ -57,7 +57,7 @@ func TestDataCredentialSnapshotCreateFailures(t *testing.T) {
 	ctx := t.Context()
 	usecase, _, cluster, _ := setupDataTestEnv(t)
 	name := cloudrunv1.NewServiceName("proj-snapshots", "local", "worker")
-	ns, err := k8s.WorkloadNSName(name.Project)
+	ns, err := namespace.CloudRun.Name(name.Project)
 	require.NoError(t, err)
 	plan := corecrud.MustBuildResourcePlan[*cloudrunv1.Service](cloudrunv1.ServiceCRUDDescriptor())
 	input := &cloudrunv1.Service{
@@ -97,7 +97,7 @@ func TestDataCredentialSnapshotRotationAndCollection(t *testing.T) {
 	ctx := t.Context()
 	usecase, _, cluster, _ := setupDataTestEnv(t)
 	name := cloudrunv1.NewServiceName("proj-snapshots", "local", "worker")
-	ns, err := k8s.WorkloadNSName(name.Project)
+	ns, err := namespace.CloudRun.Name(name.Project)
 	require.NoError(t, err)
 	config := &rest.Config{Host: cluster.srv.URL, QPS: -1}
 	revisions := servingclient.NewForConfigOrDie(config).Revisions(ns)
@@ -224,7 +224,7 @@ func TestDataCredentialSnapshotRotationAndCollection(t *testing.T) {
 	require.Equal(t, cleared.UID, routed.UID)
 	require.Len(t, service.GetTrafficStatuses(), 2)
 	require.Equal(t, initial, service.GetTrafficStatuses()[0].GetRevision())
-	require.NotEmpty(t, service.GetTrafficStatuses()[1].GetUri())
+	require.Equal(t, "https://preview--"+strings.TrimPrefix(service.GetUri(), "https://"), service.GetTrafficStatuses()[1].GetUri())
 	update(&cloudrunv1.Service{}, fields.Traffic)
 	cluster.mu.Lock()
 	requestsAfter, countAfter := len(cluster.secretRequests), len(cluster.revisions[ns])

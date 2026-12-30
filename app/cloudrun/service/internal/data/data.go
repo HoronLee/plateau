@@ -19,6 +19,7 @@ import (
 	"github.com/HoronLee/plateau/infra/k8s"
 	"github.com/HoronLee/plateau/infra/location"
 	"github.com/HoronLee/plateau/infra/logging"
+	"github.com/HoronLee/plateau/internal/ns"
 	clickhousepb "github.com/Servora-Kit/servora/api/go/servora/infra/clickhouse/v1"
 	dbv1 "github.com/Servora-Kit/servora/api/go/servora/infra/db/v1"
 	entdriver "github.com/Servora-Kit/servora/infra/entgo"
@@ -26,7 +27,6 @@ import (
 	fgapkg "github.com/Servora-Kit/servora/infra/openfga"
 	"github.com/google/wire"
 	_ "github.com/jackc/pgx/v5/stdlib"
-	"k8s.io/client-go/kubernetes"
 	"k8s.io/client-go/rest"
 	servingclientset "knative.dev/serving/pkg/client/clientset/versioned"
 )
@@ -67,7 +67,7 @@ func NewData(client *entmodel.Client, pool *k8s.Pool, cfg *conf.Cloudrun, logger
 	if err != nil {
 		return nil, err
 	}
-	servingCache, err := k8s.NewClientCache(pool, biz.ProductCloudRun, func(rc *rest.Config) (servingclientset.Interface, error) {
+	servingCache, err := k8s.NewClientCache(pool, ns.CloudRun.Product, func(rc *rest.Config) (servingclientset.Interface, error) {
 		return servingclientset.NewForConfig(rc)
 	})
 	if err != nil {
@@ -138,7 +138,7 @@ func NewLocationHandler(pool *k8s.Pool, cfg *conf.Cloudrun) (*location.Handler, 
 		"max_timeout_seconds":        strconv.Itoa(int(normCfg.GetMaxTimeoutSeconds())),
 	}
 
-	return location.NewHandler(pool, biz.ProductCloudRun, location.WithMetadataBuilder(func(desc location.Descriptor) (map[string]string, error) {
+	return location.NewHandler(pool, ns.CloudRun.Product, location.WithMetadataBuilder(func(desc location.Descriptor) (map[string]string, error) {
 		md := make(map[string]string, len(staticMD)+1)
 		for k, v := range staticMD {
 			md[k] = v
@@ -148,18 +148,6 @@ func NewLocationHandler(pool *k8s.Pool, cfg *conf.Cloudrun) (*location.Handler, 
 		}
 		return md, nil
 	}))
-}
-
-func (d *Data) clientsFor(locationID string) (kubernetes.Interface, servingclientset.Interface, error) {
-	coreClient, err := d.pool.ClientFor(locationID, biz.ProductCloudRun)
-	if err != nil {
-		return nil, nil, err
-	}
-	servingClient, err := d.serving.ClientFor(locationID)
-	if err != nil {
-		return nil, nil, fmt.Errorf("resolve knative serving client for %q: %w", locationID, err)
-	}
-	return coreClient, servingClient, nil
 }
 
 func translateEntError(err error) error {

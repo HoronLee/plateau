@@ -236,7 +236,7 @@ function DevOpsReposPage() {
                         {item.hasWebhookSecret && (
                           <span className="inline-flex items-center gap-1 rounded-sm bg-status-success-bg px-2 py-0.5 text-status-success">
                             <ShieldCheck className="size-3" />
-                            <span>Webhook</span>
+                            <span>Webhook 密钥</span>
                           </span>
                         )}
                         {!item.hasToken && !item.hasWebhookSecret && (
@@ -314,9 +314,10 @@ function DevOpsReposPage() {
 
       {formOpen && (
         <RepoConnFormDialog
+          key={editing?.name ?? projectId}
           projectId={projectId}
-          open={formOpen}
-          onOpenChange={setFormOpen}
+          purpose="general"
+          onClose={() => setFormOpen(false)}
           editing={editing}
         />
       )}

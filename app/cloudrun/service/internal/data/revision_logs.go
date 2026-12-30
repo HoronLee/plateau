@@ -10,6 +10,7 @@ import (
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/biz"
 	"github.com/HoronLee/plateau/app/cloudrun/service/internal/data/ent/service"
 	"github.com/HoronLee/plateau/infra/logging"
+	"github.com/HoronLee/plateau/internal/ns"
 	"github.com/HoronLee/plateau/security"
 	"google.golang.org/protobuf/types/known/timestamppb"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -19,6 +20,108 @@ import (
 	servingv1 "knative.dev/serving/pkg/apis/serving/v1"
 )
 
+func (r *revisionRepo) ListRevisionLogs(ctx context.Context, name v1.RevisionName, catalogUID string, query biz.LogListQuery) (biz.LogPage, error) {
+	s, err := r.selectLogs(ctx, name, catalogUID, query.PodUID)
+	if err != nil {
+		return biz.LogPage{}, err
+	}
+	filter := logging.Filter{
+		Start:   query.StartTime,
+		End:     query.EndTime,
+		Keyword: query.Keyword,
+	}
+	page, err := r.data.logging.List(
+		ctx,
+		logging.Scope{Binding: s.binding, Targets: workloadLogTargets(s)},
+		logging.ListRequest{Filter: filter, PageSize: int(query.PageSize), PageToken: query.PageToken},
+	)
+	if err != nil {
+		return biz.LogPage{}, logReadError(ctx, err)
+	}
+	out := biz.LogPage{
+		NextPageToken:      page.NextPageToken,
+		RetentionStartTime: page.RetentionStart,
+		Entries:            make([]*v1.LogEntry, 0, len(page.Records)),
+	}
+	prevTargets, prevErr := previousLogTargets(ctx, s)
+	if prevErr == nil && len(prevTargets) > 0 {
+		out.HasPrevious, err = r.data.logging.Exists(ctx, logging.Scope{Binding: s.binding, Targets: prevTargets}, filter)
+		if err != nil {
+			return biz.LogPage{}, logReadError(ctx, err)
+		}
+	}
+	if err := r.data.checkLogAccess(ctx, s.serviceUID); err != nil {
+		return biz.LogPage{}, err
+	}
+	for _, item := range page.Records {
+		out.Entries = append(out.Entries, applicationEntry(item))
+	}
+	return out, nil
+}
+
+func (r *revisionRepo) WatchRevisionLogs(ctx context.Context, name v1.RevisionName, catalogUID string, query biz.LogWatchQuery, onPoll func() error, send func(*v1.LogEntry) error) error {
+	s, err := r.selectLogs(ctx, name, catalogUID, query.PodUID)
+	if err != nil {
+		return err
+	}
+
+	var callbackErr error
+	resolve := func(ctx context.Context) (logging.Scope, error) {
+		callbackErr = r.data.checkLogAccess(ctx, s.serviceUID)
+		if callbackErr != nil {
+			return logging.Scope{}, callbackErr
+		}
+		var targets []logging.Target
+		if query.Previous {
+			targets, err = previousLogTargets(ctx, s)
+			if err != nil {
+				callbackErr = err
+				return logging.Scope{}, err
+			}
+		} else {
+			targets = workloadLogTargets(s)
+		}
+		callbackErr = onPoll()
+		if callbackErr != nil {
+			return logging.Scope{}, callbackErr
+		}
+		return logging.Scope{Binding: s.binding, Targets: targets}, nil
+	}
+
+	// Recheck during bursts for deletions on another replica.
+	var checked time.Time
+	emit := func(item logging.Record) error {
+		if time.Since(checked) >= time.Second {
+			callbackErr = r.data.checkLogAccess(ctx, s.serviceUID)
+			if callbackErr != nil {
+				return callbackErr
+			}
+			checked = time.Now()
+		}
+		callbackErr = send(applicationEntry(item))
+		return callbackErr
+	}
+
+	opts := logging.WatchRequest{
+		Filter: logging.Filter{
+			Start:   query.StartTime,
+			End:     query.EndTime,
+			Keyword: query.Keyword,
+		},
+		TailLines: int(query.TailLines),
+		Since:     query.Since,
+		Follow:    query.Follow,
+	}
+	err = r.data.logging.Watch(ctx, resolve, opts, emit)
+	if callbackErr != nil {
+		return callbackErr
+	}
+	if err != nil {
+		return logReadError(ctx, err)
+	}
+	return nil
+}
+
 type logSelection struct {
 	serviceUID, clusterUID, revisionUID, podUID, binding string
 	coreClient                                           kubernetes.Interface
@@ -26,24 +129,24 @@ type logSelection struct {
 	rev                                                  *servingv1.Revision
 }
 
-func (r *revisionRepo) selectLogs(ctx context.Context, name v1.RevisionName, serviceUID, podUID string) (*logSelection, error) {
-	coreClient, _, svc, rev, err := r.data.liveOwnedRevision(ctx, name, serviceUID)
+func (r *revisionRepo) selectLogs(ctx context.Context, name v1.RevisionName, catalogUID, podUID string) (*logSelection, error) {
+	region, svc, rev, err := r.data.liveOwnedRevision(ctx, name, catalogUID)
 	if err != nil {
 		return nil, err
 	}
-	clusterUID, err := r.data.pool.ClusterUID(ctx, name.Location, biz.ProductCloudRun)
+	clusterUID, err := r.data.pool.ClusterUID(ctx, name.Location, ns.CloudRun.Product)
 	if err != nil {
-		return nil, translateK8sError(err)
+		return nil, errors.Join(biz.ErrClusterUnavailable, err)
 	}
 	revisionUID := string(rev.UID)
 	actor, _ := security.ActorFrom(ctx)
 	return &logSelection{
-		serviceUID:  serviceUID,
+		serviceUID:  catalogUID,
 		clusterUID:  clusterUID,
 		revisionUID: revisionUID,
 		podUID:      podUID,
-		binding:     strings.Join([]string{string(actor.Type), actor.ID, name.MustFormat(), serviceUID, clusterUID, revisionUID, podUID}, "\x00"),
-		coreClient:  coreClient,
+		binding:     strings.Join([]string{string(actor.Type), actor.ID, name.MustFormat(), catalogUID, clusterUID, revisionUID, podUID}, "\x00"),
+		coreClient:  region.core,
 		svc:         svc,
 		rev:         rev,
 	}, nil
@@ -142,106 +245,4 @@ func logReadError(ctx context.Context, err error) error {
 		return biz.InvalidSpecf("invalid log filters or page token")
 	}
 	return errors.Join(biz.ErrLogUnavailable, err)
-}
-
-func (r *revisionRepo) ListRevisionLogs(ctx context.Context, name v1.RevisionName, uid string, query biz.LogListQuery) (biz.LogPage, error) {
-	s, err := r.selectLogs(ctx, name, uid, query.PodUID)
-	if err != nil {
-		return biz.LogPage{}, err
-	}
-	filter := logging.Filter{
-		Start:   query.StartTime,
-		End:     query.EndTime,
-		Keyword: query.Keyword,
-	}
-	page, err := r.data.logging.List(
-		ctx,
-		logging.Scope{Binding: s.binding, Targets: workloadLogTargets(s)},
-		logging.ListRequest{Filter: filter, PageSize: int(query.PageSize), PageToken: query.PageToken},
-	)
-	if err != nil {
-		return biz.LogPage{}, logReadError(ctx, err)
-	}
-	out := biz.LogPage{
-		NextPageToken:      page.NextPageToken,
-		RetentionStartTime: page.RetentionStart,
-		Entries:            make([]*v1.LogEntry, 0, len(page.Records)),
-	}
-	prevTargets, prevErr := previousLogTargets(ctx, s)
-	if prevErr == nil && len(prevTargets) > 0 {
-		out.HasPrevious, err = r.data.logging.Exists(ctx, logging.Scope{Binding: s.binding, Targets: prevTargets}, filter)
-		if err != nil {
-			return biz.LogPage{}, logReadError(ctx, err)
-		}
-	}
-	if err := r.data.checkLogAccess(ctx, s.serviceUID); err != nil {
-		return biz.LogPage{}, err
-	}
-	for _, item := range page.Records {
-		out.Entries = append(out.Entries, applicationEntry(item))
-	}
-	return out, nil
-}
-
-func (r *revisionRepo) WatchRevisionLogs(ctx context.Context, name v1.RevisionName, uid string, query biz.LogWatchQuery, onPoll func() error, send func(*v1.LogEntry) error) error {
-	s, err := r.selectLogs(ctx, name, uid, query.PodUID)
-	if err != nil {
-		return err
-	}
-
-	var callbackErr error
-	resolve := func(ctx context.Context) (logging.Scope, error) {
-		callbackErr = r.data.checkLogAccess(ctx, s.serviceUID)
-		if callbackErr != nil {
-			return logging.Scope{}, callbackErr
-		}
-		var targets []logging.Target
-		if query.Previous {
-			targets, err = previousLogTargets(ctx, s)
-			if err != nil {
-				callbackErr = err
-				return logging.Scope{}, err
-			}
-		} else {
-			targets = workloadLogTargets(s)
-		}
-		callbackErr = onPoll()
-		if callbackErr != nil {
-			return logging.Scope{}, callbackErr
-		}
-		return logging.Scope{Binding: s.binding, Targets: targets}, nil
-	}
-
-	// Recheck during bursts for deletions on another replica.
-	var checked time.Time
-	emit := func(item logging.Record) error {
-		if time.Since(checked) >= time.Second {
-			callbackErr = r.data.checkLogAccess(ctx, s.serviceUID)
-			if callbackErr != nil {
-				return callbackErr
-			}
-			checked = time.Now()
-		}
-		callbackErr = send(applicationEntry(item))
-		return callbackErr
-	}
-
-	opts := logging.WatchRequest{
-		Filter: logging.Filter{
-			Start:   query.StartTime,
-			End:     query.EndTime,
-			Keyword: query.Keyword,
-		},
-		TailLines: int(query.TailLines),
-		Since:     query.Since,
-		Follow:    query.Follow,
-	}
-	err = r.data.logging.Watch(ctx, resolve, opts, emit)
-	if callbackErr != nil {
-		return callbackErr
-	}
-	if err != nil {
-		return logReadError(ctx, err)
-	}
-	return nil
 }

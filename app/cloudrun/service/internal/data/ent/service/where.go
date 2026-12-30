@@ -79,6 +79,11 @@ func ServiceID(v string) predicate.Service {
 	return predicate.Service(sql.FieldEQ(FieldServiceID, v))
 }
 
+// RouteCode applies equality check predicate on the "route_code" field. It's identical to RouteCodeEQ.
+func RouteCode(v string) predicate.Service {
+	return predicate.Service(sql.FieldEQ(FieldRouteCode, v))
+}
+
 // DisplayName applies equality check predicate on the "display_name" field. It's identical to DisplayNameEQ.
 func DisplayName(v string) predicate.Service {
 	return predicate.Service(sql.FieldEQ(FieldDisplayName, v))
@@ -297,6 +302,71 @@ func ServiceIDEqualFold(v string) predicate.Service {
 // ServiceIDContainsFold applies the ContainsFold predicate on the "service_id" field.
 func ServiceIDContainsFold(v string) predicate.Service {
 	return predicate.Service(sql.FieldContainsFold(FieldServiceID, v))
+}
+
+// RouteCodeEQ applies the EQ predicate on the "route_code" field.
+func RouteCodeEQ(v string) predicate.Service {
+	return predicate.Service(sql.FieldEQ(FieldRouteCode, v))
+}
+
+// RouteCodeNEQ applies the NEQ predicate on the "route_code" field.
+func RouteCodeNEQ(v string) predicate.Service {
+	return predicate.Service(sql.FieldNEQ(FieldRouteCode, v))
+}
+
+// RouteCodeIn applies the In predicate on the "route_code" field.
+func RouteCodeIn(vs ...string) predicate.Service {
+	return predicate.Service(sql.FieldIn(FieldRouteCode, vs...))
+}
+
+// RouteCodeNotIn applies the NotIn predicate on the "route_code" field.
+func RouteCodeNotIn(vs ...string) predicate.Service {
+	return predicate.Service(sql.FieldNotIn(FieldRouteCode, vs...))
+}
+
+// RouteCodeGT applies the GT predicate on the "route_code" field.
+func RouteCodeGT(v string) predicate.Service {
+	return predicate.Service(sql.FieldGT(FieldRouteCode, v))
+}
+
+// RouteCodeGTE applies the GTE predicate on the "route_code" field.
+func RouteCodeGTE(v string) predicate.Service {
+	return predicate.Service(sql.FieldGTE(FieldRouteCode, v))
+}
+
+// RouteCodeLT applies the LT predicate on the "route_code" field.
+func RouteCodeLT(v string) predicate.Service {
+	return predicate.Service(sql.FieldLT(FieldRouteCode, v))
+}
+
+// RouteCodeLTE applies the LTE predicate on the "route_code" field.
+func RouteCodeLTE(v string) predicate.Service {
+	return predicate.Service(sql.FieldLTE(FieldRouteCode, v))
+}
+
+// RouteCodeContains applies the Contains predicate on the "route_code" field.
+func RouteCodeContains(v string) predicate.Service {
+	return predicate.Service(sql.FieldContains(FieldRouteCode, v))
+}
+
+// RouteCodeHasPrefix applies the HasPrefix predicate on the "route_code" field.
+func RouteCodeHasPrefix(v string) predicate.Service {
+	return predicate.Service(sql.FieldHasPrefix(FieldRouteCode, v))
+}
+
+// RouteCodeHasSuffix applies the HasSuffix predicate on the "route_code" field.
+func RouteCodeHasSuffix(v string) predicate.Service {
+	return predicate.Service(sql.FieldHasSuffix(FieldRouteCode, v))
+}
+
+// RouteCodeEqualFold applies the EqualFold predicate on the "route_code" field.
+func RouteCodeEqualFold(v string) predicate.Service {
+	return predicate.Service(sql.FieldEqualFold(FieldRouteCode, v))
+}
+
+// RouteCodeContainsFold applies the ContainsFold predicate on the "route_code" field.
+func RouteCodeContainsFold(v string) predicate.Service {
+	return predicate.Service(sql.FieldContainsFold(FieldRouteCode, v))
 }
 
 // DisplayNameEQ applies the EQ predicate on the "display_name" field.

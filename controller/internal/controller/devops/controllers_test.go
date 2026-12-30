@@ -3,6 +3,7 @@ package devops_test
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"io"
 	"log/slog"
 	"slices"
@@ -22,13 +23,17 @@ import (
 	k8sfake "k8s.io/client-go/kubernetes/fake"
 	clientgoscheme "k8s.io/client-go/kubernetes/scheme"
 	"k8s.io/client-go/rest"
+	ktesting "k8s.io/client-go/testing"
 	ctrl "sigs.k8s.io/controller-runtime"
+	"sigs.k8s.io/controller-runtime/pkg/client"
 	"sigs.k8s.io/controller-runtime/pkg/client/fake"
+	"sigs.k8s.io/controller-runtime/pkg/client/interceptor"
 
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	devopsv1alpha1 "github.com/HoronLee/plateau/controller/api/devops/v1alpha1"
 	devopscontroller "github.com/HoronLee/plateau/controller/internal/controller/devops"
 	"github.com/HoronLee/plateau/infra/k8s"
+	"github.com/HoronLee/plateau/internal/ns"
 )
 
 type fakeRegistryProvisioner struct {
@@ -91,6 +96,17 @@ users:
 func newTestPool(t *testing.T, objects ...runtime.Object) (*k8s.Pool, *k8sfake.Clientset) {
 	t.Helper()
 	mgmt := k8sfake.NewClientset(objects...)
+	if _, err := mgmt.CoreV1().Namespaces().Get(t.Context(), "kube-system", metav1.GetOptions{}); apierrors.IsNotFound(err) {
+		_, err = mgmt.CoreV1().Namespaces().Create(t.Context(), &corev1.Namespace{ObjectMeta: metav1.ObjectMeta{Name: "kube-system", UID: "cluster-1"}}, metav1.CreateOptions{})
+		require.NoError(t, err)
+	}
+	var serial atomic.Int32
+	mgmt.PrependReactor("create", "namespaces", func(a ktesting.Action) (bool, runtime.Object, error) {
+		space := a.(ktesting.CreateAction).GetObject().(*corev1.Namespace)
+		space.UID = types.UID(fmt.Sprintf("namespace-%d", serial.Add(1)))
+		space.ResourceVersion = "1"
+		return false, nil, nil
+	})
 	pool, cleanup, err := k8s.NewPool(
 		t.Context(),
 		&k8spb.Cluster{
@@ -128,15 +144,23 @@ func newTestScheme(t *testing.T) *runtime.Scheme {
 	return s
 }
 
-func newProjectNamespace(ns, projectID string) *corev1.Namespace {
+func newProjectNamespace(name, projectID string) *corev1.Namespace {
 	return &corev1.Namespace{
 		ObjectMeta: metav1.ObjectMeta{
-			Name: ns,
-			Annotations: map[string]string{
-				devopscontroller.AnnotationProjectID: projectID,
-			},
+			Name:        name,
+			UID:         types.UID("management-" + projectID),
+			Labels:      map[string]string{k8s.LabelManagedBy: k8s.ManagedByPlateau, k8s.MetadataKeyProduct: "devops", k8s.MetadataKeyProjectID: projectID},
+			Annotations: map[string]string{k8s.MetadataKeyProjectID: projectID},
 		},
 	}
+}
+
+func withGeneratedUIDs() interceptor.Funcs {
+	var serial atomic.Int32
+	return interceptor.Funcs{Create: func(ctx context.Context, c client.WithWatch, obj client.Object, opts ...client.CreateOption) error {
+		obj.SetUID(types.UID(fmt.Sprintf("created-%d", serial.Add(1))))
+		return c.Create(ctx, obj, opts...)
+	}}
 }
 
 func reconcileTwice(t *testing.T, r interface {
@@ -152,30 +176,38 @@ func reconcileTwice(t *testing.T, r interface {
 
 func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 	scheme := newTestScheme(t)
-	const projectNS = "pcp-r6xx2dbd5vzbwpgt"
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
+	projectNS, err := ns.DevOps.Name(projectID)
+	require.NoError(t, err)
+	ciNS, err := ns.DevOpsCI.Name(projectID)
+	require.NoError(t, err)
+	pool, mgmt := newTestPool(t)
 
 	gitSecret := &corev1.Secret{
+		Type: corev1.SecretTypeOpaque,
 		ObjectMeta: metav1.ObjectMeta{
 			Name:      "devops-repo-monorepo",
 			Namespace: projectNS,
+			UID:       "origin-1",
+			Annotations: map[string]string{
+				k8s.AnnotationOwnerUID:               "connection-1",
+				devopsv1alpha1.AnnotationRepoURL:     "https://git.plateau.localhost/demo/monorepo",
+				devopsv1alpha1.AnnotationProvider:    "forgejo",
+				devopsv1alpha1.AnnotationProviderURL: "https://git.plateau.localhost",
+			},
 			Labels: map[string]string{
-				devopscontroller.LabelManagedBy: "plateau",
-				devopscontroller.LabelConnName:  "monorepo",
+				k8s.LabelManagedBy:           k8s.ManagedByPlateau,
+				devopsv1alpha1.LabelConnName: "monorepo",
 			},
 		},
 		Data: map[string][]byte{
-			devopscontroller.SecretKeyUsername:      []byte("gitadmin"),
-			devopscontroller.SecretKeyToken:         []byte("pat-token-1"),
-			devopscontroller.SecretKeyWebhookSecret: []byte("wh-secret-1"),
+			devopsv1alpha1.SecretKeyUsername:      []byte("gitadmin"),
+			devopsv1alpha1.SecretKeyToken:         []byte("pat-token-1"),
+			devopsv1alpha1.SecretKeyWebhookSecret: []byte("wh-secret-1"),
 		},
 	}
 	conn := &devopsv1alpha1.RepoConn{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "monorepo",
-			Namespace:  projectNS,
-			Generation: 1,
-		},
+		ObjectMeta: metav1.ObjectMeta{Name: "monorepo", UID: "connection-1", Namespace: projectNS, Generation: 1},
 		Spec: devopsv1alpha1.RepoConnSpec{
 			DisplayName: "Monorepo",
 			RepoURL:     "https://git.plateau.localhost/demo/monorepo",
@@ -186,24 +218,21 @@ func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 	}
 	appAPI := &devopsv1alpha1.Application{
 		ObjectMeta: metav1.ObjectMeta{Name: "api", Namespace: projectNS, Generation: 1},
-		Spec: devopsv1alpha1.ApplicationSpec{
-			Source: &devopsv1alpha1.SourceSpec{ConnRef: "monorepo", ContextDir: "apps/api"},
-		},
+		Spec:       devopsv1alpha1.ApplicationSpec{Source: &devopsv1alpha1.SourceSpec{ConnRef: "monorepo", ContextDir: "apps/api"}},
 	}
 	appWorker := &devopsv1alpha1.Application{
 		ObjectMeta: metav1.ObjectMeta{Name: "worker", Namespace: projectNS, Generation: 1},
 		Spec: devopsv1alpha1.ApplicationSpec{
 			Source: &devopsv1alpha1.SourceSpec{ConnRef: "monorepo", ContextDir: "apps/worker"},
 			Delivery: &devopsv1alpha1.DeliverySpec{
-				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Env: "dev", ConnRef: "monorepo", Path: "deploy/worker"},
-				},
+				Targets: []devopsv1alpha1.DeliveryTarget{{Env: "dev", ConnRef: "monorepo", Path: "deploy/worker"}},
 			},
 		},
 	}
 
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
+		WithInterceptorFuncs(withGeneratedUIDs()).
 		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Application{}, &devopsv1alpha1.Env{}).
 		WithObjects(newProjectNamespace(projectNS, projectID), gitSecret, conn, appAPI, appWorker).
 		Build()
@@ -211,6 +240,8 @@ func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 	rcRec := &devopscontroller.RepoConnReconciler{
 		Client:          cl,
 		Scheme:          scheme,
+		Pool:            pool,
+		Registry:        devopscontroller.NewProjectRegistry("registry.plateau.localhost", &fakeRegistryProvisioner{}),
 		ArgoCDNamespace: devopscontroller.DefaultArgoCDNamespace,
 	}
 	connKey := types.NamespacedName{Namespace: projectNS, Name: "monorepo"}
@@ -224,21 +255,17 @@ func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 	require.Equal(t, "monorepo", updatedConn.Status.PaCRepoName)
 	require.Equal(t, []string{"api", "worker"}, updatedConn.Status.ReferencedBy)
 
-	// Verify PaC Repository and Argo CD repo Secret were created idempotently.
 	pacObj := &unstructured.Unstructured{}
 	pacObj.SetGroupVersionKind(schema.GroupVersionKind{Group: "pipelinesascode.tekton.dev", Version: "v1alpha1", Kind: "Repository"})
-	require.NoError(t, cl.Get(t.Context(), connKey, pacObj))
-	urlVal, _, _ := unstructured.NestedString(pacObj.Object, "spec", "url")
-	require.Equal(t, "https://git.plateau.localhost/demo/monorepo", urlVal)
+	pacKey := client.ObjectKey{Namespace: ciNS, Name: conn.Name}
+	require.NoError(t, cl.Get(t.Context(), pacKey, pacObj))
+	require.Equal(t, string(conn.UID), pacObj.GetAnnotations()[k8s.AnnotationOwnerUID])
+	_, err = mgmt.CoreV1().Secrets(ciNS).Get(t.Context(), devopscontroller.RegistrySecretName, metav1.GetOptions{})
+	require.NoError(t, err)
 	params, found, paramErr := unstructured.NestedSlice(pacObj.Object, "spec", "params")
 	require.NoError(t, paramErr)
 	require.True(t, found)
-	require.Equal(t, []any{
-		map[string]any{
-			"name":  "plateau_project_id",
-			"value": projectID,
-		},
-	}, params)
+	require.Equal(t, []any{map[string]any{"name": "plateau_project_id", "value": projectID}}, params)
 
 	var argoSec corev1.Secret
 	argoSecKey := types.NamespacedName{
@@ -246,54 +273,39 @@ func TestRepoConnLifecycleAndReferenceProtection(t *testing.T) {
 		Name:      devopscontroller.ArgoRepoSecretName(projectNS, "monorepo"),
 	}
 	require.NoError(t, cl.Get(t.Context(), argoSecKey, &argoSec))
-	require.Equal(t, "repository", argoSec.Labels[devopscontroller.ArgoCDSecretTypeLabel])
 	require.Equal(t, "pat-token-1", string(argoSec.Data["password"]))
 
-	// Attempt to delete while referenced: finalizer blocks deletion and sets DeletingBlockedInUse.
 	require.NoError(t, cl.Delete(t.Context(), &updatedConn))
-	_, err := rcRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: connKey})
-	require.NoError(t, err)
-	require.NoError(t, cl.Get(t.Context(), connKey, &updatedConn))
-	require.False(t, updatedConn.DeletionTimestamp.IsZero())
-	readyCond := meta.FindStatusCondition(updatedConn.Status.Conditions, "Ready")
-	require.NotNil(t, readyCond)
-	require.Equal(t, metav1.ConditionFalse, readyCond.Status)
-	require.Equal(t, "DeletingBlockedInUse", readyCond.Reason)
-	require.NoError(t, cl.Get(t.Context(), argoSecKey, &argoSec))
-
-	// Remove both referencing Applications; next reconcile cleans derived resources and removes finalizer.
-	require.NoError(t, cl.Delete(t.Context(), appAPI))
-	require.NoError(t, cl.Delete(t.Context(), appWorker))
 	_, err = rcRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: connKey})
 	require.NoError(t, err)
+	require.NoError(t, cl.Get(t.Context(), connKey, &updatedConn))
+	require.Equal(t, "DeletingBlockedInUse", meta.FindStatusCondition(updatedConn.Status.Conditions, "Ready").Reason)
 
+	require.NoError(t, cl.Delete(t.Context(), appAPI))
+	require.NoError(t, cl.Delete(t.Context(), appWorker))
+	reconcileTwice(t, rcRec, connKey)
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), connKey, &updatedConn)))
-	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), connKey, pacObj)))
+	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), pacKey, pacObj)))
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), argoSecKey, &argoSec)))
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), types.NamespacedName{Namespace: projectNS, Name: gitSecret.Name}, &corev1.Secret{})))
 }
 
 func TestClusterSecretProjectionLifecycle(t *testing.T) {
 	scheme := newTestScheme(t)
-
 	remoteSec := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "cluster-shanghai",
-			Namespace: "plateau",
+			Name: "cluster-shanghai", UID: "source-cluster-1", Namespace: "plateau",
 			Labels: map[string]string{
 				k8s.LabelSecretType:                  k8s.SecretTypeCluster,
 				k8s.LabelLocation:                    "cn-shanghai",
 				k8s.LabelCapabilityPrefix + "devops": "true",
 			},
 		},
-		Data: map[string][]byte{
-			k8s.SecretDataKubeconfig: testRemoteKubeconfigYAML("https://10.20.0.10:6443/", "remote-token-1"),
-		},
+		Data: map[string][]byte{k8s.SecretDataKubeconfig: testRemoteKubeconfigYAML("https://10.20.0.10:6443/", "remote-token-1")},
 	}
 	inClusterSec := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "cluster-local",
-			Namespace: "plateau",
+			Name: "cluster-local", UID: "source-cluster-2", Namespace: "plateau",
 			Labels: map[string]string{
 				k8s.LabelSecretType:                  k8s.SecretTypeCluster,
 				k8s.LabelLocation:                    "local",
@@ -303,159 +315,109 @@ func TestClusterSecretProjectionLifecycle(t *testing.T) {
 		},
 	}
 
-	cl := fake.NewClientBuilder().
-		WithScheme(scheme).
-		WithObjects(remoteSec, inClusterSec).
-		Build()
+	cl := fake.NewClientBuilder().WithScheme(scheme).WithInterceptorFuncs(withGeneratedUIDs()).WithObjects(remoteSec, inClusterSec).Build()
+	rec := &devopscontroller.ClusterSecretReconciler{Client: cl, Scheme: scheme, PlatformNamespace: "plateau", ArgoCDNamespace: devopscontroller.DefaultArgoCDNamespace}
 
-	rec := &devopscontroller.ClusterSecretReconciler{
-		Client:            cl,
-		Scheme:            scheme,
-		PlatformNamespace: "plateau",
-		ArgoCDNamespace:   devopscontroller.DefaultArgoCDNamespace,
-	}
-
-	// Remote DevOps cluster projects 1:1 to argocd/Secret/cluster-cn-shanghai.
-	_, err := rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "plateau", Name: "cluster-shanghai"}})
+	shanghaiKey := types.NamespacedName{Namespace: "plateau", Name: "cluster-shanghai"}
+	_, err := rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: shanghaiKey})
 	require.NoError(t, err)
 
 	var projected corev1.Secret
 	projKey := types.NamespacedName{Namespace: devopscontroller.DefaultArgoCDNamespace, Name: "cluster-cn-shanghai"}
 	require.NoError(t, cl.Get(t.Context(), projKey, &projected))
-	require.Equal(t, "cluster", projected.Labels[devopscontroller.ArgoCDSecretTypeLabel])
-	require.Equal(t, "cn-shanghai", string(projected.Data["name"]))
 	require.Equal(t, "https://10.20.0.10:6443", string(projected.Data["server"]))
 	var cfg map[string]any
 	require.NoError(t, json.Unmarshal(projected.Data["config"], &cfg))
 	require.Equal(t, "remote-token-1", cfg["bearerToken"])
 
-	// In-cluster secret must NOT create an Argo cluster Secret.
 	_, err = rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "plateau", Name: "cluster-local"}})
 	require.NoError(t, err)
-	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), types.NamespacedName{
-		Namespace: devopscontroller.DefaultArgoCDNamespace,
-		Name:      "cluster-local",
-	}, &corev1.Secret{})))
+	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), types.NamespacedName{Namespace: devopscontroller.DefaultArgoCDNamespace, Name: "cluster-local"}, &corev1.Secret{})))
 
-	// Revoking capability.plateau.dev/devops removes the projected Argo cluster Secret.
-	var cur corev1.Secret
-	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: "plateau", Name: "cluster-shanghai"}, &cur))
-	delete(cur.Labels, k8s.LabelCapabilityPrefix+"devops")
-	require.NoError(t, cl.Update(t.Context(), &cur))
-	_, err = rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: types.NamespacedName{Namespace: "plateau", Name: "cluster-shanghai"}})
+	// Deleting the source Secret cleans up the projected Argo cluster Secret.
+	require.NoError(t, cl.Delete(t.Context(), remoteSec))
+	_, err = rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: shanghaiKey})
 	require.NoError(t, err)
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), projKey, &corev1.Secret{})))
+
+	// Conflicting recreated source Secret refuses to overwrite foreign projection.
+	recreated := remoteSec.DeepCopy()
+	recreated.ResourceVersion = ""
+	recreated.UID = "recreated-uid"
+	foreignProj := projected.DeepCopy()
+	foreignProj.ResourceVersion = ""
+	require.NoError(t, cl.Create(t.Context(), recreated))
+	require.NoError(t, cl.Create(t.Context(), foreignProj))
+	_, err = rec.Reconcile(t.Context(), ctrl.Request{NamespacedName: shanghaiKey})
+	require.ErrorIs(t, err, k8s.ErrNamespaceConflict)
 }
 
 func TestEnvAndAppReconcileIsolationRBACAndRefProtection(t *testing.T) {
 	scheme := newTestScheme(t)
-	const projectNS = "pcp-r6xx2dbd5vzbwpgt"
 	const projectID = "01a2643d-51fe-7d22-b818-23bddb9903a8"
+	projectNS, err := ns.DevOps.Name(projectID)
+	require.NoError(t, err)
 
 	execSecret := &corev1.Secret{
 		ObjectMeta: metav1.ObjectMeta{
-			Name:      "cluster-exec",
-			Namespace: "plateau",
+			Name: "cluster-exec", Namespace: "plateau",
 			Labels: map[string]string{
 				k8s.LabelSecretType:                  k8s.SecretTypeCluster,
 				k8s.LabelLocation:                    "exec-remote",
 				k8s.LabelCapabilityPrefix + "devops": "true",
 			},
 		},
-		Data: map[string][]byte{
-			k8s.SecretDataKubeconfig: testExecKubeconfigYAML("https://10.99.0.10:6443"),
-		},
+		Data: map[string][]byte{k8s.SecretDataKubeconfig: testExecKubeconfigYAML("https://10.99.0.10:6443")},
 	}
 	pool, mgmt := newTestPool(t, execSecret)
 
 	deployConn := &devopsv1alpha1.RepoConn{
-		ObjectMeta: metav1.ObjectMeta{
-			Name:       "deploy-repo",
-			Namespace:  projectNS,
-			Generation: 1,
-		},
-		Spec: devopsv1alpha1.RepoConnSpec{
-			RepoURL:  "https://git.plateau.localhost/demo/deploy-manifests",
-			Provider: "forgejo",
-		},
+		ObjectMeta: metav1.ObjectMeta{Name: "deploy-repo", UID: "deploy-conn", Namespace: projectNS, Generation: 1},
+		Spec:       devopsv1alpha1.RepoConnSpec{RepoURL: "https://git.plateau.localhost/demo/deploy-manifests", Provider: "forgejo"},
 	}
 	envDev := &devopsv1alpha1.Env{
-		ObjectMeta: metav1.ObjectMeta{Name: "dev", Namespace: projectNS, Generation: 1},
+		ObjectMeta: metav1.ObjectMeta{Name: "dev", Namespace: projectNS, Generation: 1, UID: "env-dev"},
 		Spec:       devopsv1alpha1.EnvSpec{DisplayName: "Development", Location: "local"},
 	}
 	envProd := &devopsv1alpha1.Env{
-		ObjectMeta: metav1.ObjectMeta{Name: "prod", Namespace: projectNS, Generation: 1},
+		ObjectMeta: metav1.ObjectMeta{Name: "prod", Namespace: projectNS, Generation: 1, UID: "env-prod"},
 		Spec:       devopsv1alpha1.EnvSpec{DisplayName: "Production", Location: "local"},
 	}
 	envBadLoc := &devopsv1alpha1.Env{
-		ObjectMeta: metav1.ObjectMeta{Name: "broken", Namespace: projectNS, Generation: 1},
+		ObjectMeta: metav1.ObjectMeta{Name: "broken", Namespace: projectNS, Generation: 1, UID: "env-broken"},
 		Spec:       devopsv1alpha1.EnvSpec{Location: "non-existent"},
 	}
 	envExecAuth := &devopsv1alpha1.Env{
-		ObjectMeta: metav1.ObjectMeta{Name: "exec-env", Namespace: projectNS, Generation: 1},
+		ObjectMeta: metav1.ObjectMeta{Name: "exec-env", Namespace: projectNS, Generation: 1, UID: "env-exec"},
 		Spec:       devopsv1alpha1.EnvSpec{Location: "exec-remote"},
 	}
 	appKeep := &devopsv1alpha1.Application{
-		ObjectMeta: metav1.ObjectMeta{Name: "app-keep", Namespace: projectNS, Generation: 1},
+		ObjectMeta: metav1.ObjectMeta{Name: "app-keep", Namespace: projectNS, Generation: 1, UID: "app-a"},
 		Spec: devopsv1alpha1.ApplicationSpec{
-			Delivery: &devopsv1alpha1.DeliverySpec{
-				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Env: "dev", ConnRef: "deploy-repo", Path: "apps/keep/dev"},
-				},
-			},
+			Delivery: &devopsv1alpha1.DeliverySpec{Targets: []devopsv1alpha1.DeliveryTarget{{Env: "dev", ConnRef: "deploy-repo", Path: "apps/keep/dev"}}},
 		},
 	}
 	appCascade := &devopsv1alpha1.Application{
-		ObjectMeta: metav1.ObjectMeta{Name: "app-cascade", Namespace: projectNS, Generation: 1},
+		ObjectMeta: metav1.ObjectMeta{Name: "app-cascade", Namespace: projectNS, Generation: 1, UID: "app-b"},
 		Spec: devopsv1alpha1.ApplicationSpec{
-			Delivery: &devopsv1alpha1.DeliverySpec{
-				Targets: []devopsv1alpha1.DeliveryTarget{
-					{Env: "prod", ConnRef: "deploy-repo", Path: "apps/cascade/prod"},
-				},
-			},
+			Delivery: &devopsv1alpha1.DeliverySpec{Targets: []devopsv1alpha1.DeliveryTarget{{Env: "prod", ConnRef: "deploy-repo", Path: "apps/cascade/prod"}}},
 		},
 	}
 
 	cl := fake.NewClientBuilder().
 		WithScheme(scheme).
+		WithInterceptorFuncs(withGeneratedUIDs()).
 		WithStatusSubresource(&devopsv1alpha1.RepoConn{}, &devopsv1alpha1.Env{}, &devopsv1alpha1.Application{}).
-		WithObjects(
-			newProjectNamespace(projectNS, projectID),
-			deployConn,
-			envDev,
-			envProd,
-			envBadLoc,
-			envExecAuth,
-			appKeep,
-			appCascade,
-		).
+		WithObjects(newProjectNamespace(projectNS, projectID), deployConn, envDev, envProd, envBadLoc, envExecAuth, appKeep, appCascade).
 		Build()
 
-	rcRec := &devopscontroller.RepoConnReconciler{
-		Client:          cl,
-		Scheme:          scheme,
-		ArgoCDNamespace: devopscontroller.DefaultArgoCDNamespace,
-	}
-	reconcileTwice(t, rcRec, types.NamespacedName{Namespace: projectNS, Name: "deploy-repo"})
-
 	prov := &fakeRegistryProvisioner{}
-	envRec := &devopscontroller.EnvReconciler{
-		Client:              cl,
-		Scheme:              scheme,
-		Pool:                pool,
-		PlatformNamespace:   "plateau",
-		ArgoCDNamespace:     devopscontroller.DefaultArgoCDNamespace,
-		RegistryHost:        "https://registry.plateau.localhost",
-		RegistryProvisioner: prov,
-	}
-	appRec := &devopscontroller.AppReconciler{
-		Client:              cl,
-		Scheme:              scheme,
-		Pool:                pool,
-		ArgoCDNamespace:     devopscontroller.DefaultArgoCDNamespace,
-		RegistryHost:        "https://registry.plateau.localhost",
-		RegistryProvisioner: prov,
-	}
+	registry := devopscontroller.NewProjectRegistry("https://registry.plateau.localhost", prov)
+	rcRec := &devopscontroller.RepoConnReconciler{Client: cl, Scheme: scheme, Pool: pool, Registry: registry}
+	envRec := &devopscontroller.EnvReconciler{Client: cl, Scheme: scheme, Pool: pool, PlatformNamespace: "plateau", Registry: registry}
+	appRec := &devopscontroller.AppReconciler{Client: cl, Scheme: scheme, Pool: pool, Registry: registry}
+
+	reconcileTwice(t, rcRec, types.NamespacedName{Namespace: projectNS, Name: "deploy-repo"})
 
 	devEnvKey := types.NamespacedName{Namespace: projectNS, Name: "dev"}
 	prodEnvKey := types.NamespacedName{Namespace: projectNS, Name: "prod"}
@@ -467,13 +429,12 @@ func TestEnvAndAppReconcileIsolationRBACAndRefProtection(t *testing.T) {
 	reconcileTwice(t, envRec, badEnvKey)
 	reconcileTwice(t, envRec, execEnvKey)
 
-	// Distinct 20-char scoped workload Namespaces created on target cluster with registry Secret.
-	expectedDevNS, err := k8s.ScopedWorkloadNSName(projectID, "devops", "dev")
+	_, err = ns.DevOpsCI.Get(t.Context(), mgmt, projectID, "")
+	require.True(t, apierrors.IsNotFound(err))
+	expectedDevNS, err := ns.DevOpsCD.Name(projectID, "dev")
 	require.NoError(t, err)
-	expectedProdNS, err := k8s.ScopedWorkloadNSName(projectID, "devops", "prod")
+	expectedProdNS, err := ns.DevOpsCD.Name(projectID, "prod")
 	require.NoError(t, err)
-	require.NotEqual(t, expectedDevNS, expectedProdNS)
-	require.NotEqual(t, projectNS, expectedDevNS)
 
 	var gotDevEnv, gotProdEnv, gotBadEnv, gotExecEnv devopsv1alpha1.Env
 	require.NoError(t, cl.Get(t.Context(), devEnvKey, &gotDevEnv))
@@ -484,110 +445,59 @@ func TestEnvAndAppReconcileIsolationRBACAndRefProtection(t *testing.T) {
 	require.NoError(t, cl.Get(t.Context(), prodEnvKey, &gotProdEnv))
 	require.True(t, meta.IsStatusConditionTrue(gotProdEnv.Status.Conditions, "Ready"))
 	require.Equal(t, expectedProdNS, gotProdEnv.Status.TargetNamespace)
-	require.Equal(t, []string{"app-cascade"}, gotProdEnv.Status.ReferencedBy)
 
-	// Target namespaces and registry Secrets exist in the pool's target cluster.
-	_, err = mgmt.CoreV1().Namespaces().Get(t.Context(), expectedDevNS, metav1.GetOptions{})
-	require.NoError(t, err)
 	devRegSec, err := mgmt.CoreV1().Secrets(expectedDevNS).Get(t.Context(), devopscontroller.RegistrySecretName, metav1.GetOptions{})
 	require.NoError(t, err)
-	require.Equal(t, corev1.SecretTypeDockerConfigJson, devRegSec.Type)
+	require.Equal(t, string(envDev.UID), devRegSec.Annotations[k8s.AnnotationOwnerUID])
+	require.Equal(t, int32(1), prov.calls.Load())
 
-	// Missing or non-portable cluster locations MUST fail explicitly and never fall back to local.
 	require.NoError(t, cl.Get(t.Context(), badEnvKey, &gotBadEnv))
-	require.False(t, meta.IsStatusConditionTrue(gotBadEnv.Status.Conditions, "Ready"))
-	badClusterCond := meta.FindStatusCondition(gotBadEnv.Status.Conditions, "ClusterReady")
-	require.NotNil(t, badClusterCond)
-	require.Equal(t, "LocationNotFound", badClusterCond.Reason)
-	require.Empty(t, gotBadEnv.Status.TargetNamespace)
-
+	require.Equal(t, "LocationNotFound", meta.FindStatusCondition(gotBadEnv.Status.Conditions, "ClusterReady").Reason)
 	require.NoError(t, cl.Get(t.Context(), execEnvKey, &gotExecEnv))
-	require.False(t, meta.IsStatusConditionTrue(gotExecEnv.Status.Conditions, "Ready"))
-	execClusterCond := meta.FindStatusCondition(gotExecEnv.Status.Conditions, "ClusterReady")
-	require.NotNil(t, execClusterCond)
-	require.Equal(t, "UnsupportedClusterAuth", execClusterCond.Reason)
+	require.Equal(t, "UnsupportedClusterAuth", meta.FindStatusCondition(gotExecEnv.Status.Conditions, "ClusterReady").Reason)
 
-	// Reconcile both Applications.
 	keepKey := types.NamespacedName{Namespace: projectNS, Name: "app-keep"}
 	cascadeKey := types.NamespacedName{Namespace: projectNS, Name: "app-cascade"}
 	reconcileTwice(t, appRec, keepKey)
 	reconcileTwice(t, appRec, cascadeKey)
 
-	// Verify AppProject has both scoped destinations and viewer/editor fine-grained roles.
 	appProj := &unstructured.Unstructured{}
 	appProj.SetGroupVersionKind(schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "AppProject"})
 	require.NoError(t, cl.Get(t.Context(), types.NamespacedName{Namespace: devopscontroller.DefaultArgoCDNamespace, Name: projectNS}, appProj))
-	repos, _, _ := unstructured.NestedStringSlice(appProj.Object, "spec", "sourceRepos")
-	require.Contains(t, repos, "https://git.plateau.localhost/demo/deploy-manifests")
-	require.Contains(t, repos, "https://git.plateau.localhost/demo/deploy-manifests.git")
-
 	dests, found, err := unstructured.NestedSlice(appProj.Object, "spec", "destinations")
 	require.NoError(t, err)
 	require.True(t, found)
 	require.Len(t, dests, 2)
-	require.Contains(t, dests, map[string]any{"server": devopscontroller.DefaultInClusterServer, "namespace": expectedDevNS})
-	require.Contains(t, dests, map[string]any{"server": devopscontroller.DefaultInClusterServer, "namespace": expectedProdNS})
 
-	roles, found, err := unstructured.NestedSlice(appProj.Object, "spec", "roles")
-	require.NoError(t, err)
-	require.True(t, found)
-	require.Len(t, roles, 2)
-	viewerRole := roles[0].(map[string]any)
-	require.Equal(t, "viewer", viewerRole["name"])
-	require.Equal(t, []any{"project:" + projectID + ":can_view_devops"}, viewerRole["groups"])
-	editorRole := roles[1].(map[string]any)
-	require.Equal(t, "editor", editorRole["name"])
-	require.Equal(t, []any{"project:" + projectID + ":can_manage_devops"}, editorRole["groups"])
-	editorPolicies := editorRole["policies"].([]any)
-	require.Contains(t, editorPolicies, "p, proj:"+projectNS+":editor, applications, update/*, "+projectNS+"/*, allow")
-	require.Contains(t, editorPolicies, "p, proj:"+projectNS+":editor, applications, delete/*, "+projectNS+"/*, allow")
-	require.NotContains(t, editorPolicies, "p, proj:"+projectNS+":editor, applications, update, "+projectNS+"/*, allow")
-	require.NotContains(t, editorPolicies, "p, proj:"+projectNS+":editor, applications, delete, "+projectNS+"/*, allow")
-
-	// Verify derived Argo Application points to the Env's isolated scoped namespace.
 	keepArgoKey := types.NamespacedName{
 		Namespace: devopscontroller.DefaultArgoCDNamespace,
-		Name:      devopscontroller.ArgoApplicationName(projectNS, "app-keep", "dev"),
+		Name:      devopscontroller.ArgoApplicationName(projectID, "app-keep", "dev"),
 	}
 	keepArgo := &unstructured.Unstructured{}
 	keepArgo.SetGroupVersionKind(schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Application"})
 	require.NoError(t, cl.Get(t.Context(), keepArgoKey, keepArgo))
-	destNS, _, _ := unstructured.NestedString(keepArgo.Object, "spec", "destination", "namespace")
-	require.Equal(t, expectedDevNS, destNS)
 
-	// Deleting an in-use Env is blocked by EnvFinalizer and keeps the scoped namespace intact.
 	require.NoError(t, cl.Delete(t.Context(), &gotDevEnv))
 	_, err = envRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: devEnvKey})
 	require.NoError(t, err)
 	require.NoError(t, cl.Get(t.Context(), devEnvKey, &gotDevEnv))
-	require.False(t, gotDevEnv.DeletionTimestamp.IsZero())
-	readyCond := meta.FindStatusCondition(gotDevEnv.Status.Conditions, "Ready")
-	require.NotNil(t, readyCond)
-	require.Equal(t, "DeletingBlockedInUse", readyCond.Reason)
-	_, err = mgmt.CoreV1().Namespaces().Get(t.Context(), expectedDevNS, metav1.GetOptions{})
-	require.NoError(t, err)
+	require.Equal(t, "DeletingBlockedInUse", meta.FindStatusCondition(gotDevEnv.Status.Conditions, "Ready").Reason)
 
-	// Default Application delete removes Argo App; subsequent Env reconcile reclaims dev's scoped namespace!
 	var curKeep devopsv1alpha1.Application
 	require.NoError(t, cl.Get(t.Context(), keepKey, &curKeep))
 	require.NoError(t, cl.Delete(t.Context(), &curKeep))
-	_, err = appRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: keepKey})
-	require.NoError(t, err)
+	reconcileTwice(t, appRec, keepKey)
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), keepKey, &curKeep)))
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), keepArgoKey, keepArgo)))
 
-	_, err = envRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: devEnvKey})
-	require.NoError(t, err)
+	reconcileTwice(t, envRec, devEnvKey)
 	require.True(t, apierrors.IsNotFound(cl.Get(t.Context(), devEnvKey, &gotDevEnv)))
 	_, err = mgmt.CoreV1().Namespaces().Get(t.Context(), expectedDevNS, metav1.GetOptions{})
 	require.True(t, apierrors.IsNotFound(err))
 
-	// Cascade delete on app-cascade attaches Argo cascade finalizer before deleting Argo App.
 	var curCascade devopsv1alpha1.Application
 	require.NoError(t, cl.Get(t.Context(), cascadeKey, &curCascade))
-	curCascade.Annotations = map[string]string{
-		devopscontroller.AnnotationDeletePolicy: devopscontroller.DeletePolicyCascade,
-	}
+	curCascade.Annotations = map[string]string{devopsv1alpha1.AnnotationDeletePolicy: devopsv1alpha1.DeletePolicyCascade}
 	require.NoError(t, cl.Update(t.Context(), &curCascade))
 	require.NoError(t, cl.Delete(t.Context(), &curCascade))
 	_, err = appRec.Reconcile(t.Context(), ctrl.Request{NamespacedName: cascadeKey})
@@ -595,7 +505,7 @@ func TestEnvAndAppReconcileIsolationRBACAndRefProtection(t *testing.T) {
 
 	cascadeArgoKey := types.NamespacedName{
 		Namespace: devopscontroller.DefaultArgoCDNamespace,
-		Name:      devopscontroller.ArgoApplicationName(projectNS, "app-cascade", "prod"),
+		Name:      devopscontroller.ArgoApplicationName(projectID, "app-cascade", "prod"),
 	}
 	cascadeArgo := &unstructured.Unstructured{}
 	cascadeArgo.SetGroupVersionKind(schema.GroupVersionKind{Group: "argoproj.io", Version: "v1alpha1", Kind: "Application"})

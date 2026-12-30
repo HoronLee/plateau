@@ -23,6 +23,8 @@ type Service struct {
 	LocationID string `json:"location_id,omitempty"`
 	// ServiceID holds the value of the "service_id" field.
 	ServiceID string `json:"service_id,omitempty"`
+	// RouteCode holds the value of the "route_code" field.
+	RouteCode string `json:"route_code,omitempty"`
 	// DisplayName holds the value of the "display_name" field.
 	DisplayName string `json:"display_name,omitempty"`
 	// Description holds the value of the "description" field.
@@ -41,7 +43,7 @@ func (*Service) scanValues(columns []string) ([]any, error) {
 	values := make([]any, len(columns))
 	for i := range columns {
 		switch columns[i] {
-		case service.FieldID, service.FieldProjectID, service.FieldLocationID, service.FieldServiceID, service.FieldDisplayName, service.FieldDescription, service.FieldEtag:
+		case service.FieldID, service.FieldProjectID, service.FieldLocationID, service.FieldServiceID, service.FieldRouteCode, service.FieldDisplayName, service.FieldDescription, service.FieldEtag:
 			values[i] = new(sql.NullString)
 		case service.FieldCreateTime, service.FieldUpdateTime:
 			values[i] = new(sql.NullTime)
@@ -83,6 +85,12 @@ func (_m *Service) assignValues(columns []string, values []any) error {
 				return fmt.Errorf("unexpected type %T for field service_id", values[i])
 			} else if value.Valid {
 				_m.ServiceID = value.String
+			}
+		case service.FieldRouteCode:
+			if value, ok := values[i].(*sql.NullString); !ok {
+				return fmt.Errorf("unexpected type %T for field route_code", values[i])
+			} else if value.Valid {
+				_m.RouteCode = value.String
 			}
 		case service.FieldDisplayName:
 			if value, ok := values[i].(*sql.NullString); !ok {
@@ -159,6 +167,9 @@ func (_m *Service) String() string {
 	builder.WriteString(", ")
 	builder.WriteString("service_id=")
 	builder.WriteString(_m.ServiceID)
+	builder.WriteString(", ")
+	builder.WriteString("route_code=")
+	builder.WriteString(_m.RouteCode)
 	builder.WriteString(", ")
 	builder.WriteString("display_name=")
 	builder.WriteString(_m.DisplayName)

@@ -20,8 +20,9 @@ spec:
   config:
     network:
       ingress-class: "gateway-api.ingress.networking.knative.dev"
-      domain-template: "{{.Name}}-{{.Namespace}}.{{.Domain}}"
-      tag-template: "{{.Tag}}---{{.Name}}"
+      # A missing managed route code leaves an invalid trailing hyphen; Knative rejects the domain.
+      domain-template: '{{if index .Annotations "plateau.dev/service-uid"}}{{.Name}}-{{index .Annotations "plateau.dev/route-code"}}.{{.Domain}}{{else}}{{.Name}}-{{.Namespace}}.{{.Domain}}{{end}}'
+      tag-template: "{{.Tag}}--{{.Name}}"
       default-external-scheme: "https"
       external-domain-tls: "Disabled"
     domain:

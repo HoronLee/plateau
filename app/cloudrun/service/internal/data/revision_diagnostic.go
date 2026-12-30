@@ -13,7 +13,6 @@ import (
 	conf "github.com/HoronLee/plateau/app/cloudrun/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/infra/k8s"
 	corev1 "k8s.io/api/core/v1"
-	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
 	"k8s.io/client-go/kubernetes"
 	"knative.dev/pkg/apis"
@@ -215,52 +214,34 @@ func (d *Data) enrichNonReadyRevision(
 	attachPortGuidance(out.Deployment.GetDiagnostic(), out.GetContainer(), previousReadyPortFor(knRev, allRevs, d.cfg))
 }
 
-func (d *Data) enrichDeployments(ctx context.Context, items []*v1.Service) error {
-	for _, item := range items {
-		revFullName := item.LatestDeployment.GetRevision()
-		if revFullName == "" || readyPhase(item.LatestDeployment.GetPhase()) {
-			continue
-		}
-		revName, err := v1.ParseRevisionName(revFullName)
-		if err != nil {
-			return err
-		}
-		ns, err := k8s.WorkloadNSName(revName.Project)
-		if err != nil {
-			continue
-		}
-		coreClient, servingClient, err := d.clientsFor(revName.Location)
-		if err != nil {
-			continue
-		}
-		svc, err := servingClient.ServingV1().Services(ns).Get(ctx, revName.Service, metav1.GetOptions{})
-		if apierrors.IsNotFound(err) || err != nil || !ownedService(svc, ns, revName.ServiceName(), item.GetUid()) {
-			continue
-		}
-		allRevs, err := ownedServiceRevisions(ctx, servingClient, svc)
-		if err != nil {
-			continue
-		}
-		var target *servingv1.Revision
-		for i := range allRevs {
-			if allRevs[i].Name == revName.Revision {
-				target = &allRevs[i]
-				break
-			}
-		}
-		if target == nil {
+func (d *Data) enrichDeployment(ctx context.Context, region *serviceRegion, svc *servingv1.Service, item *v1.Service) error {
+	current := item.LatestDeployment
+	if current.GetRevision() == "" || readyPhase(current.GetPhase()) {
+		return nil
+	}
+	revName, err := v1.ParseRevisionName(current.GetRevision())
+	if err != nil {
+		return err
+	}
+	allRevs, err := ownedServiceRevisions(ctx, region.serving, svc)
+	if err != nil {
+		return nil // Diagnostics are best-effort; the verified Service remains authoritative.
+	}
+	for i := range allRevs {
+		target := &allRevs[i]
+		if target.Name != revName.Revision {
 			continue
 		}
 		revOut := projectKnativeRevision(revName, target, d.cfg)
-		d.enrichNonReadyRevision(ctx, coreClient, svc, target, revOut, allRevs)
-		current := item.LatestDeployment
 		if readyPhase(revOut.Deployment.GetPhase()) {
-			continue
+			return nil
 		}
+		d.enrichNonReadyRevision(ctx, region.core, svc, target, revOut, allRevs)
 		if current.Phase != v1.DeploymentPhase_DEPLOYMENT_PHASE_FAILED && revOut.Deployment.GetPhase() != v1.DeploymentPhase_DEPLOYMENT_PHASE_STARTING {
 			current.Phase = revOut.Deployment.GetPhase()
 		}
 		applyDiagnostic(&v1.Revision{Deployment: current}, revOut.Deployment.GetDiagnostic())
+		break
 	}
 	return nil
 }

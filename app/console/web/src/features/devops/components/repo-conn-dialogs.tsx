@@ -1,5 +1,5 @@
 import { Check, Lock, RefreshCw, Search } from "lucide-react"
-import { useEffect, useMemo, useRef, useState } from "react"
+import { useMemo, useState } from "react"
 import { toast } from "sonner"
 import type {
   DiscoveredRepo,
@@ -34,6 +34,8 @@ import {
   devopsResourceIdPattern,
   extractRepoConnId,
   inspectRepoUrlInput,
+  type RepoConnPurpose,
+  repoWebhookOption,
   tokenScopeHint,
 } from "@/features/devops/model"
 
@@ -48,14 +50,14 @@ const PROVIDER_OPTIONS = [
 
 export function RepoConnFormDialog({
   projectId,
-  open,
-  onOpenChange,
+  purpose,
+  onClose,
   onCreated,
   editing,
 }: {
   projectId: string
-  open: boolean
-  onOpenChange: (open: boolean) => void
+  purpose: RepoConnPurpose
+  onClose: () => void
   onCreated?: (created: RepoConn) => void
   editing?: RepoConn
 }) {
@@ -63,56 +65,30 @@ export function RepoConnFormDialog({
   const isEdit = Boolean(editing)
 
   const [connId, setConnId] = useState("")
-  const [displayName, setDisplayName] = useState("")
-  const [repoUrl, setRepoUrl] = useState("")
-  const [provider, setProvider] = useState("__auto__")
-  const [providerUrl, setProviderUrl] = useState("")
+  const [displayName, setDisplayName] = useState(editing?.displayName ?? "")
+  const [repoUrl, setRepoUrl] = useState(editing?.repoUrl ?? "")
+  const [provider, setProvider] = useState(editing?.provider || "__auto__")
+  const [providerUrl, setProviderUrl] = useState(editing?.providerUrl ?? "")
   const [username, setUsername] = useState("")
   const [token, setToken] = useState("")
   const [clearToken, setClearToken] = useState(false)
   const [webhookSecret, setWebhookSecret] = useState("")
   const [clearWebhookSecret, setClearWebhookSecret] = useState(false)
-  const [autoSetupWebhook, setAutoSetupWebhook] = useState(true)
+  const [webhookChoice, setWebhookChoice] = useState<boolean>()
   const [discoveredRepos, setDiscoveredRepos] = useState<DiscoveredRepo[]>([])
   const [discoverFilter, setDiscoverFilter] = useState("")
   const [discovering, setDiscovering] = useState(false)
   const [submitting, setSubmitting] = useState(false)
   const [formError, setFormError] = useState<string | null>(null)
 
-  const initializedKeyRef = useRef<string | null>(null)
-
-  useEffect(() => {
-    if (!open) {
-      initializedKeyRef.current = null
-      return
-    }
-    const key = editing?.name ?? "__create__"
-    if (initializedKeyRef.current === key) return
-    initializedKeyRef.current = key
-
-    setConnId(editing ? extractRepoConnId(editing.name) : "")
-    setDisplayName(editing?.displayName ?? "")
-    setRepoUrl(editing?.repoUrl ?? "")
-    setProvider(editing?.provider || "__auto__")
-    setProviderUrl(editing?.providerUrl ?? "")
-    setUsername("")
-    setToken("")
-    setClearToken(false)
-    setWebhookSecret("")
-    setClearWebhookSecret(false)
-    setAutoSetupWebhook(!editing)
-    setDiscoveredRepos([])
-    setDiscoverFilter("")
-    setFormError(null)
-  }, [open, editing])
-
   const urlInspection = inspectRepoUrlInput(repoUrl)
   const derivedConnId = deriveRepoConnId(repoUrl)
   const hasUsableToken =
     !clearToken && (Boolean(token.trim()) || Boolean(isEdit && editing?.hasToken))
   const supportsProviderApi = provider !== "generic"
-  const canDiscoverRepos = writer.writable && !submitting && supportsProviderApi && hasUsableToken
-  const canAutoWebhook = supportsProviderApi && hasUsableToken && !clearWebhookSecret
+  const hasProviderAccess = supportsProviderApi && hasUsableToken
+  const canDiscoverRepos = writer.writable && !submitting && hasProviderAccess
+  const autoSetupWebhook = repoWebhookOption(isEdit ? "edit" : purpose, hasProviderAccess, webhookChoice)
   const scopeHint = tokenScopeHint(provider)
 
   const filteredDiscovered = useMemo(() => {
@@ -190,14 +166,13 @@ export function RepoConnFormDialog({
     setSubmitting(true)
     try {
       const resolvedProvider = provider === "__auto__" ? undefined : provider
-      const shouldAutoWebhook = canAutoWebhook && autoSetupWebhook
 
       if (!editing) {
         const hasCreds = Boolean(username.trim() || token.trim())
         const created = await writer.createRepoConn({
           parent: ProjectName.format({ project: projectId }),
           repoConnId: connId.trim() || undefined,
-          autoSetupWebhook: shouldAutoWebhook || undefined,
+          autoSetupWebhook: autoSetupWebhook || undefined,
           repoConn: {
             displayName: displayName.trim() || undefined,
             repoUrl: repoUrl.trim(),
@@ -213,7 +188,7 @@ export function RepoConnFormDialog({
           },
         })
         onCreated?.(created)
-        toast.success(shouldAutoWebhook ? "已添加仓库连接并配置 Webhook" : "已添加仓库连接")
+        toast.success(autoSetupWebhook ? "已添加仓库连接并配置 Webhook" : "已添加仓库连接")
       } else {
         const fields = {
           displayName: displayName.trim(),
@@ -244,11 +219,10 @@ export function RepoConnFormDialog({
             ...(credentials.token !== undefined && { credentialsToken: true }),
             ...(webhookPatch !== undefined && { webhookSecret: true }),
           }),
-          autoSetupWebhook: shouldAutoWebhook || undefined,
         })
-        toast.success(shouldAutoWebhook ? "已保存并同步 Webhook" : "已更新仓库连接")
+        toast.success("已更新仓库连接")
       }
-      onOpenChange(false)
+      onClose()
     } catch {
       // Error toast is emitted by writer.
     } finally {
@@ -257,7 +231,7 @@ export function RepoConnFormDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={(next) => { if (!submitting) onOpenChange(next) }}>
+    <Dialog open onOpenChange={(next) => { if (!next && !submitting) onClose() }}>
       <DialogContent showCloseButton={!submitting} className="max-h-[90dvh] grid-cols-[minmax(0,1fr)] overflow-y-auto sm:max-w-[560px]">
         <DialogHeader>
           <DialogTitle>{isEdit ? "编辑仓库连接" : "连接新仓库"}</DialogTitle>
@@ -382,8 +356,8 @@ export function RepoConnFormDialog({
                           type="button"
                           onClick={() => handleSelectDiscoveredRepo(repo)}
                           className={`flex w-full items-center justify-between gap-2 rounded-sm px-2 py-1.5 text-left text-[12px] transition-colors ${selected
-                              ? "bg-primary/10 text-foreground"
-                              : "hover:bg-muted text-foreground"
+                            ? "bg-primary/10 text-foreground"
+                            : "hover:bg-muted text-foreground"
                             }`}
                         >
                           <span className="flex min-w-0 items-center gap-1.5">
@@ -419,7 +393,7 @@ export function RepoConnFormDialog({
                 placeholder={
                   isEdit && editing?.hasWebhookSecret
                     ? "留空保持不变"
-                    : canAutoWebhook && autoSetupWebhook
+                    : autoSetupWebhook
                       ? "留空将自动生成随机密钥"
                       : "选填"
                 }
@@ -437,11 +411,14 @@ export function RepoConnFormDialog({
                   <span>清除 Webhook 密钥</span>
                 </label>
               )}
-              {canAutoWebhook && (
+              {isEdit && (
+                <p className="text-[13px] text-muted-foreground">保存不会修改远端 Webhook。如需同步，请在仓库连接列表中操作。</p>
+              )}
+              {autoSetupWebhook !== undefined && (
                 <label className="flex items-center gap-2 pt-1 text-[13px] text-foreground">
                   <Checkbox
                     checked={autoSetupWebhook}
-                    onCheckedChange={(checked) => setAutoSetupWebhook(Boolean(checked))}
+                    onCheckedChange={(checked) => setWebhookChoice(checked === true)}
                   />
                   <span>自动配置仓库 Webhook</span>
                 </label>
@@ -506,7 +483,7 @@ export function RepoConnFormDialog({
             <Button
               type="button"
               variant="outline"
-              onClick={() => onOpenChange(false)}
+              onClick={onClose}
               disabled={submitting}
             >
               取消

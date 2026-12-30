@@ -223,7 +223,7 @@ export function DeleteEnvDialog({
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-md">
+      <DialogContent className="grid-cols-[minmax(0,1fr)] sm:max-w-md">
         <DialogHeader>
           <DialogTitle>删除环境</DialogTitle>
           <DialogDescription>
@@ -241,10 +241,8 @@ export function DeleteEnvDialog({
             ))}
           </div>
         ) : (
-          <p className="rounded-md bg-status-warning/10 px-3 py-2 text-[13px] text-status-warning">
-            删除后将同步清理目标命名空间{" "}
-            <code className="font-mono">{env?.targetNamespace || id}</code>{" "}
-            内的资源。
+          <p className="rounded-md bg-status-warning/10 px-3 py-2 text-[13px] text-status-warning wrap-anywhere">
+            删除环境会一并清理目标命名空间{env?.targetNamespace && <code className="mx-1 font-mono">{env.targetNamespace}</code>}内的资源。
           </p>
         )}
         <DialogFooter>

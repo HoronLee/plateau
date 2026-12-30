@@ -108,7 +108,7 @@ for svc in GO_SERVICES:
             './crud',
             './infra',
             './transport',
-        ],
+        ] + (['./internal/ns'] if svc in ['devops', 'cloudrun'] else []),
         ignore=[
             './app/' + svc + '/service/**/*_test.go',
             './app/' + svc + '/service/configs/secrets',
@@ -144,6 +144,7 @@ local_resource(
     'GOMAXPROCS=4 GOMEMLIMIT=4GiB CGO_ENABLED=0 GOOS=linux GOARCH=' + target_arch + ' go build -o .tiltbuild/controller/manager ./controller/cmd',
     deps=[
         './controller',
+        './internal/ns',
         './api/gen/go',
         './infra',
         './security',

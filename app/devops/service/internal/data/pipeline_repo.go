@@ -2,6 +2,7 @@ package data
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"slices"
 	"strings"
@@ -56,7 +57,10 @@ func (r *pipelineRepo) ListProjectRepoConnContexts(
 	ctx context.Context,
 	projectID string,
 ) ([]biz.RepoConnContext, error) {
-	ns, err := resolveProjectNamespace(projectID)
+	ns, err := r.data.resolveProjectNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -71,15 +75,24 @@ func (r *pipelineRepo) ListProjectRepoConnContexts(
 		return strings.Compare(a.Name, b.Name)
 	})
 
+	concreteRC, _ := r.rcRepo.(*repoConnRepo)
 	out := make([]biz.RepoConnContext, 0, len(list.Items))
 	for i := range list.Items {
 		item := &list.Items[i]
 		if !item.DeletionTimestamp.IsZero() {
 			continue
 		}
+		if concreteRC != nil {
+			dto, ep, _, projErr := concreteRC.projectRepoConnCredentials(ctx, projectID, item)
+			if projErr != nil {
+				return nil, projErr
+			}
+			out = append(out, biz.RepoConnContext{ConnID: item.Name, Conn: dto, Endpoint: ep})
+			continue
+		}
 		rcCtx, err := r.GetRepoConnContext(ctx, devopsv1.NewRepoConnName(projectID, item.Name))
 		if err != nil {
-			if apierrors.IsNotFound(err) {
+			if errors.Is(err, biz.ErrNotFound) {
 				continue
 			}
 			return nil, err
@@ -100,7 +113,10 @@ func (r *pipelineRepo) ListProjectApplications(
 	ctx context.Context,
 	projectID string,
 ) ([]*devopsv1.Application, error) {
-	ns, err := resolveProjectNamespace(projectID)
+	ns, err := r.data.resolveProjectNamespace(ctx, projectID)
+	if errors.Is(err, biz.ErrNotFound) {
+		return nil, nil
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -115,15 +131,37 @@ func (r *pipelineRepo) ListProjectApplications(
 		return strings.Compare(a.Name, b.Name)
 	})
 
+	concreteApp, _ := r.appRepo.(*applicationRepo)
+	var envsByName map[string]*devopsv1alpha1.Env
+	if concreteApp != nil {
+		for i := range list.Items {
+			if list.Items[i].DeletionTimestamp.IsZero() && list.Items[i].Spec.Delivery != nil && len(list.Items[i].Spec.Delivery.Targets) > 0 {
+				envsByName, err = concreteApp.listNamespaceEnvs(ctx, ns)
+				if err != nil {
+					return nil, err
+				}
+				break
+			}
+		}
+	}
+
 	out := make([]*devopsv1.Application, 0, len(list.Items))
 	for i := range list.Items {
 		item := &list.Items[i]
 		if !item.DeletionTimestamp.IsZero() {
 			continue
 		}
+		if concreteApp != nil {
+			dto, projErr := concreteApp.projectApplication(projectID, item, envsByName)
+			if projErr != nil {
+				return nil, projErr
+			}
+			out = append(out, dto)
+			continue
+		}
 		dto, err := r.appRepo.GetApplication(ctx, devopsv1.NewApplicationName(projectID, item.Name))
 		if err != nil {
-			if apierrors.IsNotFound(err) {
+			if errors.Is(err, biz.ErrNotFound) {
 				continue
 			}
 			return nil, err

@@ -43,10 +43,13 @@ test("仅需合法 ID 和镜像即可创建，未指定的配置交给地域决�
     parent: region.name, serviceId: "a", service: { template: { container: { image } } },
   })
   assert.equal(buildServiceRequest(draft, undefined).request, undefined)
-  for (const serviceId of ["", "A", "1demo", "trailing-", "a b", "x".repeat(31)]) {
-    assert.ok(buildServiceRequest({ ...draft, serviceId }, region).errors.serviceId)
+  for (const serviceId of ["", "A", "1demo", "trailing-", "a b", "blue--api", "blue---api", "x".repeat(31)]) {
+    const invalid = buildServiceRequest({ ...draft, serviceId }, region)
+    assert.ok(invalid.errors.serviceId)
+    assert.equal(invalid.request, undefined)
   }
   assert.ok(buildServiceRequest({ ...draft, serviceId: "x".repeat(30) }, region).request)
+  assert.ok(buildServiceRequest({ ...draft, serviceId: "blue-api" }, region).request)
   for (const invalid of ["  ", "demo image", "a\tb", "x".repeat(1025)]) {
     assert.ok(buildServiceRequest({ ...draft, image: invalid }, region).errors.image)
   }
@@ -83,9 +86,11 @@ test("修复入口只定位当前配置，手动改端口后仅提交端口及�
   const original: Service = {
     ...service, template: { container: { image, containerPort: 9847 } },
     servingState: "SERVING_STATE_SERVING",
-    latestDeployment: { phase: "DEPLOYMENT_PHASE_FAILED", diagnostic: {
-      reason: "DIAGNOSTIC_REASON_CONNECTION_REFUSED", fieldPath: field, targetPort: 9847, previousReadyPort: 9898,
-    } },
+    latestDeployment: {
+      phase: "DEPLOYMENT_PHASE_FAILED", diagnostic: {
+        reason: "DIAGNOSTIC_REASON_CONNECTION_REFUSED", fieldPath: field, targetPort: 9847, previousReadyPort: 9898,
+      }
+    },
   }
   const draft = initialServiceDraft(original)
   assert.equal(repairField(editSearch({ field }).field), "containerPort")
@@ -151,9 +156,15 @@ test("环境变量整组替换，只允许同名旧密钥保留，改名和新�
   const env = [draft.env[0], { name: "PLAIN", value: "" }, { name: "NEW", secretValue: " a " }]
   const retained = buildServiceRequest({ ...draft, env }, region, original)
   assert.deepEqual(retained.request, {
-    service: { name, etag, template: { container: { env: [
-      { name: "TOKEN", retainSecret: true }, { name: "PLAIN", value: "" }, { name: "NEW", secretValue: " a " },
-    ] } } },
+    service: {
+      name, etag, template: {
+        container: {
+          env: [
+            { name: "TOKEN", retainSecret: true }, { name: "PLAIN", value: "" }, { name: "NEW", secretValue: " a " },
+          ]
+        }
+      }
+    },
     updateMask: "template.container.env",
   })
   const renamed = buildServiceRequest({ ...draft, env: [{ ...draft.env[0], name: "RENAMED" }] }, region, original)
@@ -183,11 +194,15 @@ test("删除最后一个密钥、改为普通变量或仅轮换密钥时只更�
 
 test("部署可同时删除、改名、保留、转为普通变量和轮换密钥", () => {
   const original = {
-    ...service, template: { container: { image, env: [
-      { name: "KEEP", hasSecret: true }, { name: "ROTATE", hasSecret: true },
-      { name: "REMOVE", hasSecret: true }, { name: "OLD_NAME", hasSecret: true },
-      { name: "TO_PLAIN", hasSecret: true }, { name: "PLAIN", value: "x" },
-    ] } },
+    ...service, template: {
+      container: {
+        image, env: [
+          { name: "KEEP", hasSecret: true }, { name: "ROTATE", hasSecret: true },
+          { name: "REMOVE", hasSecret: true }, { name: "OLD_NAME", hasSecret: true },
+          { name: "TO_PLAIN", hasSecret: true }, { name: "PLAIN", value: "x" },
+        ]
+      }
+    },
   }
   const draft = initialServiceDraft(original)
   const env = [
@@ -197,10 +212,16 @@ test("部署可同时删除、改名、保留、转为普通变量和轮换密�
   assert.deepEqual(buildServiceRequest({ ...draft, env }, region, original), {
     errors: {},
     request: {
-      service: { name, etag, template: { container: { env: [
-        { name: "NEW_NAME", secretValue: "new" }, { name: "KEEP", retainSecret: true },
-        { name: "TO_PLAIN", value: "" }, { name: "ROTATE", secretValue: "replacement" },
-      ] } } },
+      service: {
+        name, etag, template: {
+          container: {
+            env: [
+              { name: "NEW_NAME", secretValue: "new" }, { name: "KEEP", retainSecret: true },
+              { name: "TO_PLAIN", value: "" }, { name: "ROTATE", secretValue: "replacement" },
+            ]
+          }
+        }
+      },
       updateMask: "template.container.env",
     },
   })
@@ -230,9 +251,11 @@ test("凭据可独立或混合清除，保持时省略，替换时仅裁剪用�
 
 test("探针按父字段换类型或删除，校验探针端口、HTTP 路径和可选整数", () => {
   const original = {
-    ...service, template: { container: {
-      image, startupProbe: { httpGet: { path: "/ready", port: 8080 } }, livenessProbe: { tcpSocket: { port: 9000 } },
-    } },
+    ...service, template: {
+      container: {
+        image, startupProbe: { httpGet: { path: "/ready", port: 8080 } }, livenessProbe: { tcpSocket: { port: 9000 } },
+      }
+    },
   }
   const draft = initialServiceDraft(original)
   assert.deepEqual(buildServiceRequest(draft, region, original), { errors: {} })
