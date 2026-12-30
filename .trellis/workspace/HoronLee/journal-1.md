@@ -1473,3 +1473,29 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 52: Plateau Kubernetes 命名空间体系重构
+<!-- trellis-session: v=2 fp=8ae3852f53607a87 -->
+
+**Date**: 2026-12-31
+**Task**: Plateau Kubernetes 命名空间体系重构
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+新增 internal/ns 统一声明 pdo-*、pdoi-*、pdod-* 与 pcr-* 命名空间规则并扩展 infra/k8s 按需创建、归属核验与 UID 条件删除；补齐 DevOps 资源归属冲突 409 错误契约，实现 CI 空间按需初始化、ProjectRegistry 单飞凭据协调与带定长摘要的 Argo Application 命名防碰撞；解耦 CloudRun 10 位公网路由短码与命名空间并禁用双连字符；完成代码与单测精简降噪、envtest 回收验证及规范与路线图同步。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `8dd8a79f` | docs(trellis): 规划 Kubernetes 命名空间重构 |
+| `5003c313` | fix(devops): 补齐资源归属冲突的 409 错误契约 |
+| `b31eaa7a` | refactor(k8s)!: 重构租户命名空间与资源归属体系 |
+| `07ad9905` | docs: 同步命名空间规范与后续规划 |
+
+### Status
+
+[OK] **Completed**
