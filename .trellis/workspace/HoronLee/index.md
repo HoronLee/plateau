@@ -8,8 +8,8 @@
 
 <!-- @@@auto:current-status -->
 - **Active File**: `journal-1.md`
-- **Total Sessions**: 52
-- **Last Active**: 2026-12-31
+- **Total Sessions**: 53
+- **Last Active**: 2027-01-02
 <!-- @@@/auto:current-status -->
 
 ---
@@ -19,7 +19,7 @@
 <!-- @@@auto:active-documents -->
 | File | Lines | Status |
 |------|-------|--------|
-| `journal-1.md` | ~1501 | Active |
+| `journal-1.md` | ~1524 | Active |
 <!-- @@@/auto:active-documents -->
 
 ---
@@ -29,6 +29,7 @@
 <!-- @@@auto:session-history -->
 | # | Date | Title | Commits | Branch |
 |---|------|-------|---------|--------|
+| 53 | 2027-01-02 | 完成 DevOps D6 部署详情、资源排障与 Servora v0.20.1 发版 | `f94583d1` | `main` |
 | 52 | 2026-12-31 | Plateau Kubernetes 命名空间体系重构 | `8dd8a79f`, `5003c313`, `b31eaa7a`, `07ad9905` | `main` |
 | 51 | 2026-12-29 | 完成 D5 项目环境与 Argo CD 租户隔离 | `fb82ff48`, `7acccf17` | `main` |
 | 50 | 2026-12-26 | D4 制品关联实施、联调验收与规范同步 | `2117b6ea`, `9e96eb43`, `aa0466ac`, `1e6cf447`, `aa039ed2` | `main` |

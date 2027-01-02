@@ -1499,3 +1499,26 @@ Implemented pure-leaf cmd/sva CLI v1 in servora (877fb914, 4ef1e2f9), released S
 ### Status
 
 [OK] **Completed**
+
+
+## Session 53: 完成 DevOps D6 部署详情、资源排障与 Servora v0.20.1 发版
+<!-- trellis-session: v=2 fp=04183464b0984df1 -->
+
+**Date**: 2027-01-02
+**Task**: 完成 DevOps D6 部署详情、资源排障与 Servora v0.20.1 发版
+**Package**: plateau
+**Branch**: `main`
+
+### Summary
+
+发布 Servora v0.20.1（补充 slicecrud Proto 反射绑定与 HTTP Dialer.InvokeStream），并在 Plateau 完成 DevOps D6 部署详情页、Argo CD 资源树/事件/脱敏清单/容器日志流对接、HTTPRoute 访问地址提取及 Shiki 双主题 YAML 高亮，通过本地集群全链路演练与 GOWORK=off 全量门禁。
+
+### Git Commits
+
+| Hash | Message |
+|------|---------|
+| `f94583d1` | feat(devops): 完成 D6 部署详情、资源排障抽屉与 Shiki YAML 高亮 |
+
+### Status
+
+[OK] **Completed**
