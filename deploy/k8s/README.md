@@ -10,8 +10,8 @@ deploy/k8s/
 ├── operators/                # 持久控制面层（KnativeServing 1.24 / TektonConfig v0.78.6 + PaC v0.55.0 / Argo CD Operator v0.18.0，由 just k8s::bootstrap 幂等维护）
 ├── infra/                    # 单节点开发与实验态中间件（PG / Redis / OpenFGA / NATS JetStream / CH / Meili / RustFS / OO / 内部 OTel）
 ├── otel/                     # 工作负载集群节点 OTel 采集组件（otel-application-logs DaemonSet、最小只读 Pod RBAC 与单管道配置）
-├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 6 Go + 4 Web 工作负载
-├── controller/               # Plateau 自研控制器清单（devops.plateau.dev/v1alpha1 Application CRD、最小 RBAC 与 plateau-controller-manager）
+├── apps/                     # Namespace、kuberegistry RBAC、ConfigMap、openfga-setup Job 与 7 Go + 4 Web 工作负载
+├── controller/               # Plateau 自研控制器清单（devops.plateau.dev/v1alpha1 RepoConn / Env / Application CRD、最小 RBAC 与 plateau-controller-manager）
 ├── devops/                   # DevOps 业务基础组件（官方 Chart 叠加的 Forgejo 17.0.4、Zot v2.1.24、内置 buildkit-oci Tekton Task、Argo CD v3.3.10 实例与 AppProject）
 ├── gateway/                  # 常数级内外网关（单外部 plateau-gateway + 内网 ClusterIP plateau-internal-gateway）、HTTPRoute、SecurityPolicy 与三层 BackendTrafficPolicy
 └── overlays/
@@ -25,7 +25,8 @@ deploy/k8s/
 2. **Envoy Gateway 边缘认证与受众隔离**：
    - `admin-app-route` 在同一 `HTTPRoute` 上聚合 `/v1/admin`、`/docs`（`admin-service:20020`）与 `/`（`admin-web:20022`），挂载 `admin-oidc-policy` 完成 OIDC 登录卸载（回调 `/oauth2/callback`、登出 `/oauth2/logout`）、自动续期并向后端转发 Bearer Access Token（`aud="admin"`，由 `AccessService.GetAccess` / `GET /v1/admin/access` 完成实时授权校验）；
    - `admin-mcp-route` 独立暴露 `/mcp` 与 `/.well-known/oauth-protected-resource`，不挂载浏览器 OIDC 策略，供 AI Agent 携带 RFC 8707 受众限定令牌直连；
-   - `console-app-route`（`console.plateau.localhost`）在同一 `HTTPRoute` 上聚合 `/v1/resourcemanager`（`resourcemanager-service:20030`）、同源 `Exact /userinfo`（`identity-service:20000`）与 `/`（`console-web:20042`），挂载 `console-oidc-policy` 完成租户控制台 OIDC 登录卸载与受众限定令牌透传；
+   - `console-app-route`（`console.plateau.localhost`）在同一 `HTTPRoute` 上聚合 `/v1/resourcemanager`（`resourcemanager-service:20030`）、`/v1/cloudrun`（`cloudrun-service:20050`）、`/v1/devops`（`devops-service:20060`）、同源 `Exact /userinfo`（`identity-service:20000`）与 `/`（`console-web:20042`），挂载 `console-oidc-policy` 完成租户控制台 OIDC 登录卸载与受众限定令牌透传；
+   - `registry-route`（`registry.plateau.localhost`）将 `Exact /v2/token` 转发至 `devops-service:20060` 完成 OpenFGA 动态换票，其余路径转发至 `zot:5000`；
    - `cloud-api-route`（`api.plateau.localhost`）挂载单条 `cloud-api-jwt-policy`，由网关拉取集群内 `identity-service:20000/keys` 缓存验签并按 `/v1/<service>` 前缀转发；`traffic-policy.yaml` 按三层治理超时——控制面常规 `https` 监听器挂载 `30s` 默认超时、本地速率限制与 Envoy 本地 `401`/`429` JSON 响应覆写（`source: Local`），控制面流式路由（如 `admin-mcp-route`）通过路由级 `plateau-streaming-traffic-policy` 豁免请求总超时（`0s` + `300s` 空闲回收），租户容器数据面 `run-https`（`*.run.<domain>`，按 `plateau.dev/workload-namespace: "true"` Namespace Selector 自动放行）通过 Knative `HTTPRouteRequestTimeout` 将网关层超时置为 `0s` 并交由 Knative Revision `timeoutSeconds` 管控；
    - `plateau-internal-gateway` 以 `ClusterIP` 形态承接 Knative `local-gateways`（`cluster-local` 集群内私有服务流量），不占用宿主机 `:80/:443` 端口。
 3. **持久层 Operator 与官方清单离线安装**：`vendor/` 固化 `cert-manager.yaml`、`envoy-gateway.yaml`、`knative-operator.yaml`（`v1.24.2`，内置 Serving 与 `net-gateway-api`）以及子目录 `forgejo/`（Chart `17.3.4` / App `17.0.4`）、`zot/`（Chart `0.2.2` / App `v2.1.24`）、`tekton/`（Operator `v0.78.6` + PaC `v0.55.0`，显式禁用 Chains 与 Triggers，开启 Results PostgreSQL + RustFS 原生 S3 日志归档与 `TektonPruner`）、`argocd/`（Operator `v0.18.0` / Argo CD `v3.3.10`）。执行 `just k8s::bootstrap`（默认 `local`，生产传 `just k8s::bootstrap prod`）即可离线完成全部控制器、CRD 与持久控制面实例安装。日常执行 `just dev-down` 仅停止应用态工作负载，保留全部 Operator、`KnativeServing`、`TektonConfig`、`ArgoCD`、`AppProject`、PVC 与本地根 CA；回退验证配置时仅停用测试 Webhook 或自动同步，切勿删除 `KnativeServing` 或带级联清理的 `ArgoCD` CR。
@@ -62,6 +63,7 @@ just dev-reset
 - Blog 博客（Kustomize 部署默认包含；Tilt 开发需 `just dev -- --blog` 开启）：`https://blog.plateau.localhost`
 - PCP 云控制面文档（ResourceManager）：`https://api.plateau.localhost/docs/resourcemanager/`
 - PCP 云控制面文档（CloudRun）：`https://api.plateau.localhost/docs/cloudrun/`
+- PCP 云控制面文档（DevOps）：`https://api.plateau.localhost/docs/devops/`
 - Forgejo 内建代码托管（Plateau Identity OIDC 登录）：`https://git.plateau.localhost`
 - Zot OCI 镜像与构建缓存仓库（Plateau Identity OIDC PKCE 登录）：`https://registry.plateau.localhost`
 - Argo CD GitOps 交付控制台（Plateau Identity OIDC PKCE 登录）：`https://argocd.plateau.localhost`
@@ -79,15 +81,21 @@ just dev-reset
 4. **注入生产密钥**（切勿提交至 Git）：
    - 创建 Namespace：`kubectl apply -f deploy/k8s/apps/namespace.yaml`
    - 参考 `overlays/prod/secret-env.example.yaml` 创建 `Secret/plateau-secrets` 与 `Secret/admin-oidc-client-secret`（确保 `client-secret` 与 `IDENTITY_ADMIN_CLIENT_SECRET` 一致）。在 `Secret/plateau-secrets` 中设置 `CLOUDRUN_DATABASE_DSN`，指向上一步创建的 `cloudrun` 数据库。
-   - 使用 `identity-service` 镜像中的 `/app/bin/keygen` 生成 OIDC 密钥并创建 `Secret/identity-oidc-keys`：
+   - 使用 `identity-service` 与 `devops-service` 镜像中的 `/app/bin/keygen` 分别生成 Identity OIDC 密钥与 Zot `/v2/token` 换票密钥对，并创建对应 Secret：
      ```bash
-     mkdir -p /tmp/plateau-oidc-keys
+     mkdir -p /tmp/plateau-oidc-keys /tmp/plateau-zot-keys
      docker run --rm -u "$(id -u):$(id -g)" -v /tmp/plateau-oidc-keys:/keys plateau/identity-service:dev \
        /app/bin/keygen -signing-key /keys/oidc-signing.pem -crypto-key /keys/oidc-crypto.key
      kubectl -n plateau create secret generic identity-oidc-keys \
        --from-file=oidc-signing.pem=/tmp/plateau-oidc-keys/oidc-signing.pem \
        --from-file=oidc-crypto.key=/tmp/plateau-oidc-keys/oidc-crypto.key
-     rm -rf /tmp/plateau-oidc-keys
+
+     docker run --rm -u "$(id -u):$(id -g)" -v /tmp/plateau-zot-keys:/keys plateau/devops-service:dev \
+       /app/bin/keygen -signing-key /keys/zot-token.key -cert /keys/zot-token.crt
+     kubectl -n plateau create secret generic zot-token-keys \
+       --from-file=zot-token.key=/tmp/plateau-zot-keys/zot-token.key \
+       --from-file=zot-token.crt=/tmp/plateau-zot-keys/zot-token.crt
+     rm -rf /tmp/plateau-oidc-keys /tmp/plateau-zot-keys
      ```
 5. **替换生产域名并应用**：在部署仓库或派生 Overlay 中将 `overlays/prod/` 内的 `example.com` 替换为实际域名与镜像标签，随后执行：
    ```bash
