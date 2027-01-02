@@ -1,6 +1,6 @@
 import type { UseQueryResult } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { Box, ExternalLink, GitBranch, Plus, Trash2 } from "lucide-react"
+import { Box, ExternalLink, FileCode2, GitBranch, Layers, Plus, Server, Trash2, Workflow } from "lucide-react"
 import { useMemo, useState, type SubmitEvent } from "react"
 import { toast } from "sonner"
 import type { Application, DeliveryTarget } from "@plateau/api/plateau/devops/v1"
@@ -10,6 +10,7 @@ import { buildUpdatePatch } from "@servora/proto-utils/crud"
 
 import { PageHeader } from "@/components/brand/console-brand-mark"
 import { Button } from "@/components/ui/button"
+import { Input } from "@/components/ui/input"
 import { Label } from "@/components/ui/label"
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select"
 import { Switch } from "@/components/ui/switch"
@@ -20,7 +21,35 @@ import { devopsResourceIdPattern, extractApplicationId, extractEnvId, extractRep
 import { cn } from "@/lib/utils"
 import { DeleteApplicationDialog } from "./application-dialogs"
 import { EnvFormDialog } from "./env-dialogs"
+import { ManifestSnippetDialog } from "./manifest-snippet-dialog"
 import { RepoConnFormDialog } from "./repo-conn-dialogs"
+
+const deliveryModes = [
+  {
+    id: "argocd",
+    icon: Layers,
+    label: "Argo CD GitOps",
+    badge: "内置",
+    description: "自动同步仓库中的标准 Kubernetes 清单、Kustomize 或 Helm Chart。",
+    active: true,
+  },
+  {
+    id: "host",
+    icon: Server,
+    label: "主机 / 云资源",
+    badge: "后续支持",
+    description: "面向普通服务器或云主机环境交付容器与基础设施。",
+    active: false,
+  },
+  {
+    id: "external",
+    icon: Workflow,
+    label: "外部编排",
+    badge: "后续支持",
+    description: "对接自部署的第三方应用编排与交付通道。",
+    active: false,
+  },
+] as const
 
 const sources = [
   { git: true, icon: GitBranch, label: "从 Git 仓库导入", description: "使用流水线构建镜像，可按需开启持续部署。" },
@@ -293,6 +322,7 @@ export function ApplicationForm({ projectId, applicationQuery }: {
   const draft = edits ?? initial
   const [connecting, setConnecting] = useState<RepoField | null>(null)
   const [creatingEnvForKey, setCreatingEnvForKey] = useState<number | null>(null)
+  const [snippetOpen, setSnippetOpen] = useState(false)
   const [deleting, setDeleting] = useState<Application>()
   const [attempted, setAttempted] = useState(false)
   const [submitting, setSubmitting] = useState(false)
@@ -433,9 +463,41 @@ export function ApplicationForm({ projectId, applicationQuery }: {
             </div>
             {deploy && (
               <>
+                <div className="space-y-2">
+                  <span className="block text-[13px] font-medium text-foreground">交付方式</span>
+                  <div className="grid gap-3 sm:grid-cols-3">
+                    {deliveryModes.map(({ id: modeId, icon: Icon, label, badge, description, active }) => (
+                      <div
+                        key={modeId}
+                        aria-disabled={!active}
+                        className={cn(
+                          "rounded-lg border p-3.5",
+                          active
+                            ? "border-primary bg-primary/5"
+                            : "cursor-not-allowed border-border bg-muted/30 opacity-65"
+                        )}
+                      >
+                        <div className="flex items-center justify-between gap-2">
+                          <span className="inline-flex items-center gap-1.5 font-medium text-foreground">
+                            <Icon aria-hidden="true" className={cn("size-4 shrink-0", active ? "text-brand" : "text-muted-foreground")} />
+                            <span>{label}</span>
+                          </span>
+                          <span className={cn(
+                            "rounded-sm px-1.5 py-0.5 text-xs font-medium",
+                            active ? "bg-primary/10 text-brand" : "bg-muted text-muted-foreground"
+                          )}>
+                            {badge}
+                          </span>
+                        </div>
+                        <p className="mt-1.5 text-xs leading-relaxed text-muted-foreground">{description}</p>
+                      </div>
+                    ))}
+                  </div>
+                </div>
                 {envs.isPending && <p role="status">正在加载项目环境…</p>}
                 {draft.targets.map((target, index) => {
                   const id = `target-${target.key}`
+                  const pathError = errors[`${id}-path`]
                   return (
                     <fieldset key={target.key} className={cn("min-w-0 space-y-4", index > 0 && "border-t pt-4")}>
                       <legend className="sr-only">部署环境 {index + 1}</legend>
@@ -450,9 +512,30 @@ export function ApplicationForm({ projectId, applicationQuery }: {
                       />
                       {repository(target.key, target.connRef)}
                       <div className="grid gap-4 sm:grid-cols-2">
-                        <FormField id={`${id}-path`} label="清单目录" required placeholder="例如 deploy/overlays/dev"
-                          maxLength={512} value={target.path} error={errors[`${id}-path`]}
-                          onChange={(path) => changeTarget(target.key, { path })} />
+                        <div className="min-w-0 space-y-2">
+                          <div className="flex items-center justify-between gap-2">
+                            <Label htmlFor={`${id}-path`}>清单目录</Label>
+                            <button
+                              type="button"
+                              onClick={() => setSnippetOpen(true)}
+                              className="inline-flex items-center gap-1 text-[13px] text-brand hover:underline"
+                            >
+                              <FileCode2 className="size-3.5" aria-hidden="true" />
+                              <span>清单示例</span>
+                            </button>
+                          </div>
+                          <Input
+                            id={`${id}-path`}
+                            required
+                            placeholder="例如 deploy/overlays/dev"
+                            maxLength={512}
+                            value={target.path}
+                            onChange={(event) => changeTarget(target.key, { path: event.target.value })}
+                            aria-invalid={!!pathError}
+                            aria-describedby={pathError ? `${id}-path-error` : undefined}
+                          />
+                          <FieldError id={`${id}-path`} error={pathError} />
+                        </div>
                         <FormField id={`${id}-revision`} label="分支或标签" placeholder="HEAD" maxLength={256}
                           value={target.targetRevision} onChange={(targetRevision) => changeTarget(target.key, { targetRevision })} />
                       </div>
@@ -528,6 +611,12 @@ export function ApplicationForm({ projectId, applicationQuery }: {
             }
           }} />
       )}
+      <ManifestSnippetDialog
+        open={snippetOpen}
+        onOpenChange={setSnippetOpen}
+        applicationId={draft.applicationId}
+        artifactRepo={draft.artifactRepo || draft.original?.artifact?.repo}
+      />
       {deleting && (
         <DeleteApplicationDialog projectId={projectId} application={deleting} open
           onOpenChange={(open) => { if (!open) setDeleting(undefined) }}

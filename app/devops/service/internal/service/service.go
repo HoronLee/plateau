@@ -13,4 +13,5 @@ var ProviderSet = wire.NewSet(
 	NewPipelineService,
 	NewPipelineRunService,
 	NewArtifactService,
+	NewDeploymentService,
 )

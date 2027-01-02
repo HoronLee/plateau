@@ -213,7 +213,7 @@ func TestConfigScan(t *testing.T) {
 		if devopsClient.GetClientId() != "devops" ||
 			!devopsClient.GetTrusted() ||
 			!slices.Equal(devopsClient.GetAllowedGrantTypes(), []string{"client_credentials"}) ||
-			!slices.Equal(devopsClient.GetAudiences(), []string{"https://api.plateau.localhost"}) {
+			!slices.Equal(devopsClient.GetAudiences(), []string{"https://api.plateau.localhost", "argocd"}) {
 			t.Fatalf("unexpected devops OIDC client config: %+v", devopsClient)
 		}
 		controllerClient := oidcCfg.GetClients()[4]

@@ -70,6 +70,12 @@ message Devops {
     (servora.conf.v1.field) = {default: "http://zot.plateau.svc.cluster.local:5000"},
     (buf.validate.field).string.min_len = 1
   ];
+
+  // 集群内 Argo CD Server HTTP 内部访问地址，供 devops-service 调用官方 ApplicationService API 平替原生 Web UI。
+  optional string argocd_internal_url = 14 [
+    (servora.conf.v1.field) = {default: "http://argocd-server.argocd.svc.cluster.local"},
+    (buf.validate.field).string.min_len = 1
+  ];
 }
 
 // ZotToken 配置 Zot http.auth.bearer 换票端点的签名私钥、受众与短期令牌有效期。

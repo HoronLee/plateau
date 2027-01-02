@@ -59,6 +59,7 @@ oidc:
         - client_credentials
       audiences:
         - "${CLOUD_API_PUBLIC_ORIGIN:https://api.plateau.localhost}"
+        - argocd
     - client_id: controller
       client_secret: "${IDENTITY_CONTROLLER_CLIENT_SECRET:dev-controller-oidc-client-secret-32bytes}"
       trusted: true

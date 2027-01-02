@@ -140,6 +140,7 @@ patches:
       spec:
         rbac:
           policy: |
+            g, devops, role:admin
             g, admin@plateau.local, role:admin
         server:
           env:

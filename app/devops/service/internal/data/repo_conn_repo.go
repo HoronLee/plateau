@@ -36,7 +36,7 @@ func NewRepoConnRepo(d *Data) (biz.RepoConnRepo, error) {
 		return nil, fmt.Errorf("devops repo connection repo: data is nil")
 	}
 	readMapper, err := crudmapper.NewResourceMapper[*devopsv1.RepoConn, devopsv1alpha1.RepoConn](
-		k8scrud.WithObjectMeta[*devopsv1.RepoConn, devopsv1alpha1.RepoConn](func(cr *devopsv1alpha1.RepoConn) int64 {
+		k8scrud.WithObjectMeta[*devopsv1.RepoConn](func(cr *devopsv1alpha1.RepoConn) int64 {
 			return cr.Status.ObservedGeneration
 		}),
 		devopsConditionStatusOption(),
@@ -54,7 +54,7 @@ func NewRepoConnRepo(d *Data) (biz.RepoConnRepo, error) {
 		return nil, fmt.Errorf("devops repo connection repo: build ResourceMapper: %w", err)
 	}
 
-	listFields, err := slicecrud.NewListFields[devopsv1alpha1.RepoConn](
+	listFields, err := slicecrud.NewListFields(
 		slicecrud.Bind(devopsv1.RepoConnFields.DisplayName, func(cr devopsv1alpha1.RepoConn) string {
 			return cr.Spec.DisplayName
 		}).Filter().Order(),

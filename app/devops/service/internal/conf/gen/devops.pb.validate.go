@@ -133,6 +133,10 @@ func (m *Devops) validate(all bool) error {
 		// no validation rules for RegistryUrl
 	}
 
+	if m.ArgocdInternalUrl != nil {
+		// no validation rules for ArgocdInternalUrl
+	}
+
 	if len(errors) > 0 {
 		return DevopsMultiError(errors)
 	}

@@ -60,7 +60,7 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 	argoBase := strings.TrimRight(d.cfg.GetArgocdPublicUrl(), "/")
 	registryURL := d.cfg.GetRegistryPublicUrl()
 	readMapper, err := crudmapper.NewResourceMapper[*devopsv1.Application, devopsv1alpha1.Application](
-		k8scrud.WithObjectMeta[*devopsv1.Application, devopsv1alpha1.Application](func(cr *devopsv1alpha1.Application) int64 {
+		k8scrud.WithObjectMeta[*devopsv1.Application](func(cr *devopsv1alpha1.Application) int64 {
 			return cr.Status.ObservedGeneration
 		}),
 		devopsConditionStatusOption(),
@@ -87,7 +87,7 @@ func NewApplicationRepo(d *Data) (biz.ApplicationRepo, error) {
 		return nil, fmt.Errorf("devops application repo: build ResourceMapper: %w", err)
 	}
 
-	listFields, err := slicecrud.NewListFields[devopsv1alpha1.Application](
+	listFields, err := slicecrud.NewListFields(
 		slicecrud.Bind(devopsv1.ApplicationFields.DisplayName, func(cr devopsv1alpha1.Application) string {
 			return cr.Spec.DisplayName
 		}).Filter().Order(),

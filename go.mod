@@ -28,21 +28,21 @@ require (
 	buf.build/go/protovalidate v1.4.1
 	entgo.io/ent v0.14.6
 	github.com/ClickHouse/clickhouse-go/v2 v2.52.0
-	github.com/Servora-Kit/servora v0.20.0
-	github.com/Servora-Kit/servora/infra/clickhouse v0.20.0
-	github.com/Servora-Kit/servora/infra/entgo v0.20.0
-	github.com/Servora-Kit/servora/infra/k8s v0.20.0
-	github.com/Servora-Kit/servora/infra/meilisearch v0.20.0
-	github.com/Servora-Kit/servora/infra/nats v0.20.0
-	github.com/Servora-Kit/servora/infra/openfga v0.20.0
-	github.com/Servora-Kit/servora/infra/redis v0.20.0
-	github.com/Servora-Kit/servora/infra/s3 v0.20.0
-	github.com/Servora-Kit/servora/registry/k8s v0.20.0
-	github.com/Servora-Kit/servora/security/jwt v0.20.0
-	github.com/Servora-Kit/servora/security/session v0.20.0
-	github.com/Servora-Kit/servora/security/session/postgres v0.20.0
-	github.com/Servora-Kit/servora/transport/server/nats v0.20.0
-	github.com/Servora-Kit/servora/wire v0.20.0
+	github.com/Servora-Kit/servora v0.20.1
+	github.com/Servora-Kit/servora/infra/clickhouse v0.20.1
+	github.com/Servora-Kit/servora/infra/entgo v0.20.1
+	github.com/Servora-Kit/servora/infra/k8s v0.20.1
+	github.com/Servora-Kit/servora/infra/meilisearch v0.20.1
+	github.com/Servora-Kit/servora/infra/nats v0.20.1
+	github.com/Servora-Kit/servora/infra/openfga v0.20.1
+	github.com/Servora-Kit/servora/infra/redis v0.20.1
+	github.com/Servora-Kit/servora/infra/s3 v0.20.1
+	github.com/Servora-Kit/servora/registry/k8s v0.20.1
+	github.com/Servora-Kit/servora/security/jwt v0.20.1
+	github.com/Servora-Kit/servora/security/session v0.20.1
+	github.com/Servora-Kit/servora/security/session/postgres v0.20.1
+	github.com/Servora-Kit/servora/transport/server/nats v0.20.1
+	github.com/Servora-Kit/servora/wire v0.20.1
 	github.com/alexedwards/argon2id v1.0.0
 	github.com/alexedwards/scs/postgresstore v0.0.0-20261119174900-ed2e92329119
 	github.com/alexedwards/scs/v2 v2.9.0
@@ -94,6 +94,7 @@ require (
 	knative.dev/pkg v0.0.0-20261128164806-08c708b0ca6b
 	knative.dev/serving v0.51.2
 	sigs.k8s.io/controller-runtime v0.25.3
+	sigs.k8s.io/yaml v1.6.0
 )
 
 require (
@@ -277,7 +278,6 @@ require (
 	sigs.k8s.io/json v0.0.0-20250730193827-2d320260d730 // indirect
 	sigs.k8s.io/randfill v1.0.0 // indirect
 	sigs.k8s.io/structured-merge-diff/v6 v6.4.2 // indirect
-	sigs.k8s.io/yaml v1.6.0 // indirect
 )
 
 // Legacy unpruned transitive edge (envoyproxy/go-control-plane@v0.9.0 -> grpc@v1.23.0)

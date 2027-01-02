@@ -28,7 +28,7 @@ func NewPipelineService(uc *biz.PipelineUsecase) (*PipelineService, error) {
 	if uc == nil {
 		return nil, fmt.Errorf("devops pipeline service: usecase is nil")
 	}
-	listFields, err := slicecrud.NewListFields[*devopsv1.Pipeline](
+	listFields, err := slicecrud.NewListFields(
 		slicecrud.Bind(devopsv1.PipelineFields.PipelineId, func(p *devopsv1.Pipeline) string {
 			return p.GetPipelineId()
 		}).Filter().Order(),

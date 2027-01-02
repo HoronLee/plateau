@@ -30,6 +30,18 @@ var _authnRules = map[string]*v1.AuthnRule{
 	"/plateau.devops.v1.ArtifactService/ListArtifacts": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},
+	"/plateau.devops.v1.DeploymentService/GetDeployment": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.devops.v1.DeploymentService/InspectDeploymentResource": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.devops.v1.DeploymentService/ListDeployments": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
+	"/plateau.devops.v1.DeploymentService/WatchDeploymentLogs": {
+		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
+	},
 	"/plateau.devops.v1.EnvService/CreateEnv": {
 		Mode: v1.AuthnMode_AUTHN_MODE_REQUIRED,
 	},

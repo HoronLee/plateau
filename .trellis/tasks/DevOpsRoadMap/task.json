@@ -24,7 +24,8 @@
     "12-24-devops-source-pipelines",
     "12-25-devops-run-detail-logs",
     "12-26-devops-artifacts",
-    "12-28-devops-environments"
+    "12-28-devops-environments",
+    "01-02-devops-deployments"
   ],
   "parent": "PlateauRoadMap",
   "relatedFiles": [],

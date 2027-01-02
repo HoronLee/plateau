@@ -9,6 +9,7 @@ import (
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
 	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
 	openfgapb "github.com/Servora-Kit/servora/api/go/servora/infra/openfga/v1"
@@ -64,14 +65,15 @@ func run() error {
 	devopsCfg := &conf.Devops{}
 	clusterCfg := &k8spb.Cluster{}
 	jwtAuthnCfg := &jwtconfpb.JwtAuthnConfig{}
+	oidcClientCfg := &oidcpb.OIDCClient{}
 	openFGACfg := &openfgapb.OpenFGA{}
 	natsCfg := &natspb.NATS{}
 	auditCfg := &auditpb.AuditEmitter{}
-	if err := bootstrap.Scan(rt, serverCfg, devopsCfg, clusterCfg, jwtAuthnCfg, openFGACfg, natsCfg, auditCfg); err != nil {
+	if err := bootstrap.Scan(rt, serverCfg, devopsCfg, clusterCfg, jwtAuthnCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg); err != nil {
 		return errors.Join(fmt.Errorf("scan DevOps configs: %w", err), rt.Close(context.Background()))
 	}
 
 	return rt.Run(func() (*kratos.App, func(), error) {
-		return wireApp(rt, serverCfg, devopsCfg, clusterCfg, jwtAuthnCfg, openFGACfg, natsCfg, auditCfg)
+		return wireApp(rt, serverCfg, devopsCfg, clusterCfg, jwtAuthnCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg)
 	})
 }

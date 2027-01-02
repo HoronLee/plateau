@@ -4,7 +4,12 @@ import { ArrowRight, ExternalLink, GitBranch, Package, Settings } from "lucide-r
 import { resolveConsoleError } from "@/api/errors"
 import { CopyableCode, PageHeader, StatusIndicator } from "@/components/brand/console-brand-mark"
 import { Button } from "@/components/ui/button"
-import { useApplication, usePipelineRuns, useRepoConns } from "@/features/devops/api"
+import { useApplication, useDeployments, usePipelineRuns, useRepoConns } from "@/features/devops/api"
+import {
+  ArtifactSummaryInline,
+  DeploymentStatusBadge,
+} from "@/features/devops/components/deployment-detail"
+import { resolveDeploymentStatusBadge } from "@/features/devops/deployment-status"
 import {
   applicationMode,
   applicationModeLabel,
@@ -34,6 +39,10 @@ function DevOpsApplicationOverview() {
   const source = app?.source
   const repos = useRepoConns(projectId)
   const runs = usePipelineRuns(projectId, { applicationId, pageSize: 1, enabled: Boolean(source?.connRef) })
+  const deployments = useDeployments(projectId, {
+    applicationId,
+    enabled: Boolean(app?.delivery?.targets?.length),
+  })
 
   if (query.isError) return <p role="alert" className="text-sm text-status-danger">{resolveConsoleError(query.error).message}</p>
   if (!app) return <p className="text-sm text-muted-foreground">正在加载应用…</p>
@@ -45,6 +54,7 @@ function DevOpsApplicationOverview() {
   const registryWebUrl = buildApplicationRegistryWebUrl(app.registryUrl, app.artifact?.repo)
   const targets = app.delivery?.targets ?? []
   const targetStatusByEnv = new Map(app.targetStatuses?.map((s) => [s.env, s]))
+  const deploymentByEnv = new Map((deployments.data ?? []).map((d) => [d.env, d]))
   const settings = (
     <Link to="/projects/$projectId/devops/applications/$applicationId/settings" params={params} className="text-sm text-brand hover:underline">
       应用设置
@@ -176,37 +186,47 @@ function DevOpsApplicationOverview() {
         {targets.length > 0 ? (
           <ul className="divide-y divide-border rounded-lg border border-border bg-card">
             {targets.map((target) => {
-              const status = targetStatusByEnv.get(target.env)
-              const envTitle = status?.envDisplayName || target.env
+              const envId = target.env ?? ""
+              if (!envId) return null
+              const status = targetStatusByEnv.get(envId)
+              const liveDep = deploymentByEnv.get(envId)
+              const envTitle = liveDep?.envDisplayName || status?.envDisplayName || envId
+              const badge = liveDep
+                ? resolveDeploymentStatusBadge({
+                    syncState: liveDep.syncState,
+                    healthState: liveDep.healthState,
+                    clusterUnreachable: liveDep.clusterUnreachable,
+                  })
+                : undefined
               return (
-                <li key={target.env} className="flex items-center gap-2 hover:bg-muted/50">
+                <li key={envId} className="flex items-center gap-2 hover:bg-muted/50">
                   <Link
-                    to="/projects/$projectId/devops/applications/$applicationId/deployments"
-                    params={params}
-                    search={{ env: target.env }}
-                    className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1 px-4 py-3 text-sm"
+                    to="/projects/$projectId/devops/applications/$applicationId/deployments/$envId"
+                    params={{ ...params, envId }}
+                    className="flex min-w-0 flex-1 flex-wrap items-center gap-x-4 gap-y-1.5 px-4 py-3 text-sm"
                   >
                     <span className="min-w-24 font-medium text-brand">
                       {envTitle}
-                      {status?.envDisplayName && status.envDisplayName !== target.env && (
-                        <span className="ml-1.5 font-mono text-xs text-muted-foreground">{target.env}</span>
-                      )}
+                      {(liveDep?.envDisplayName || status?.envDisplayName) &&
+                        (liveDep?.envDisplayName || status?.envDisplayName) !== envId && (
+                          <span className="ml-1.5 font-mono text-xs text-muted-foreground">{envId}</span>
+                        )}
                     </span>
-                    <span className="text-[13px] text-muted-foreground">{status?.location || "—"}</span>
+                    {badge && <DeploymentStatusBadge badge={badge} />}
+                    <span className="text-[13px] text-muted-foreground">{liveDep?.location || status?.location || "—"}</span>
                     <span className="min-w-0 flex-1 truncate font-mono text-[13px] text-muted-foreground">{target.connRef} · {target.path}</span>
-                    <span className="text-[13px]">{target.autoSync === false ? "手动同步" : "自动同步"}</span>
-                    {status?.targetNamespace && (
-                      <span className="basis-full text-[13px] text-muted-foreground wrap-anywhere">
-                        命名空间 <code>{status.targetNamespace}</code>
+                    {liveDep?.artifacts && liveDep.artifacts.length > 0 && (
+                      <span onClick={(e) => { e.preventDefault(); e.stopPropagation() }}>
+                        <ArtifactSummaryInline artifacts={liveDep.artifacts} />
                       </span>
                     )}
                   </Link>
-                  {status?.argoUrl && (
+                  {(liveDep?.argoUrl || status?.argoUrl) && (
                     <a
-                      href={status.argoUrl}
+                      href={liveDep?.argoUrl || status?.argoUrl}
                       target="_blank"
                       rel="noopener noreferrer"
-                      aria-label={`在 Argo CD 中打开 ${target.env}`}
+                      aria-label={`在 Argo CD 中打开 ${envId}`}
                       title="在 Argo CD 中打开"
                       className="mr-3 inline-flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground hover:bg-muted hover:text-brand"
                     >

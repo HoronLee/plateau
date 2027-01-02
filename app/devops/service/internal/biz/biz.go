@@ -13,4 +13,5 @@ var ProviderSet = wire.NewSet(
 	NewPipelineUsecase,
 	NewPipelineRunUsecase,
 	NewArtifactUsecase,
+	NewDeploymentUsecase,
 )

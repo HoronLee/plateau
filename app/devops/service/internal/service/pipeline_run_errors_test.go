@@ -26,8 +26,7 @@ func TestPipelineRunOwnershipConflictAndSanitizedArchiveFailure(t *testing.T) {
 	read := &failedPipelineRunRead{}
 	uc, err := biz.NewPipelineRunUsecase(read)
 	require.NoError(t, err)
-	svc, err := service.NewPipelineRunService(uc)
-	require.NoError(t, err)
+	svc := service.NewPipelineRunService(uc)
 	request := &devopsv1.GetPipelineRunRequest{Name: devopsv1.NewPipelineRunName("01a2643d-51fe-7d22-b818-23bddb9903a8", "build").MustFormat()}
 	read.err = errors.Join(biz.ErrConflict, errors.New("foreign namespace"))
 	_, err = svc.GetPipelineRun(t.Context(), request)

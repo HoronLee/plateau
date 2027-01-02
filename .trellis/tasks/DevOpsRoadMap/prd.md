@@ -6,12 +6,11 @@
 
 ## 交付顺序
 
-**基础设施、CI 主线与项目环境隔离（D0–D5）已全部验收归档**，工程契约已沉淀至 [`spec/devops`](../../spec/devops/index.md) 与各归档子任务；当前按 **`D6` → `D7`** 两步推进 **部署诊断** 与 **端到端追踪**。
+**基础设施、CI 主线、项目环境隔离与部署排障（D0–D6）已全部验收归档**，工程契约已沉淀至 [`spec/devops`](../../spec/devops/index.md) 与各归档子任务；当前推进 **`D7` 端到端追踪**。
 
 | 阶段 | 前置 | 范围与归档索引 | 完成标准 |
 | --- | --- | --- | --- |
-| D0–D5 基础设施、CI 与项目环境隔离（已完成） | Tilt 环境 | [D0 基础设施](../archive/2026-12/12-18-devops-infra/prd.md)（[样本](../archive/2026-12/12-18-devops-infra/evidence.md)）· [D1 应用与仓库授权](../archive/2026-12/12-23-devops-app-repo-auth/prd.md) · [D2 源码与流水线](../archive/2026-12/12-24-devops-source-pipelines/prd.md) · [D3 执行详情与日志](../archive/2026-12/12-25-devops-run-detail-logs/prd.md) · [D4 制品关联](../archive/2026-12/12-26-devops-artifacts/prd.md) · [D5 项目环境与租户隔离](../archive/2026-12/12-28-devops-environments/prd.md) · [命名空间与归属重构](../archive/2026-12/12-29-plateau-k8s-namespaces/prd.md) | 已完成三套 Operator 编排、`Application`/`RepoConn`/`Env` 调谐、Zot `/v2/token` OpenFGA 换票、原生 `.tekton/` 发现、阶段依赖图与实时/S3 归档日志、不可变 Digest 制品关联、项目级自定义环境与 `pdo-*` / `pdoi-*` / `pdod-*` 分职责命名空间隔离、远端 Cluster Secret 投影及 Identity 配置驱动 `group_mappings` + Argo CD `AppProject` 细粒度角色隔离 |
-| D6 部署详情与工作负载运行诊断 | D5 | 从「项目 → 环境」与「应用 → 部署」双入口查看同一份部署详情、Argo CD 同步状态与发布历史，以及目标集群 `Deployment` 与 `Knative Service` 四段运行诊断、访问 URL、失败原因与运行日志入口 | 明确区分配置已同步、新版本已就绪和流量已切换；仅用部署仓和外部镜像的应用同样完整可用；Argo CD 部署的 Knative `Service` 自动获得平台泛域名 HTTPS 访问地址，与 `CloudRun` 业务 API 零耦合 |
+| D0–D6 基础设施、CI、环境隔离与部署排障（已完成） | Tilt 环境 | [D0 基础设施](../archive/2026-12/12-18-devops-infra/prd.md)（[样本](../archive/2026-12/12-18-devops-infra/evidence.md)）· [D1 应用与仓库授权](../archive/2026-12/12-23-devops-app-repo-auth/prd.md) · [D2 源码与流水线](../archive/2026-12/12-24-devops-source-pipelines/prd.md) · [D3 执行详情与日志](../archive/2026-12/12-25-devops-run-detail-logs/prd.md) · [D4 制品关联](../archive/2026-12/12-26-devops-artifacts/prd.md) · [D5 项目环境与租户隔离](../archive/2026-12/12-28-devops-environments/prd.md) · [命名空间与归属重构](../archive/2026-12/12-29-plateau-k8s-namespaces/prd.md) · [D6 部署详情与排障](../archive/2027-01/01-02-devops-deployments/prd.md) | 已完成三套 Operator 编排、`Application`/`RepoConn`/`Env` 调谐、Zot `/v2/token` OpenFGA 换票、原生 `.tekton/` 发现、阶段依赖图与实时/S3 归档日志、不可变 Digest 制品关联、项目级自定义环境与 `pdo-*` / `pdoi-*` / `pdod-*` 分职责命名空间隔离、远端 Cluster Secret 投影、Identity `group_mappings` + Argo CD `AppProject` 角色隔离，以及对接 `argocd-server` 的双入口部署详情、`资源` 树与 `日志 / 事件 / 清单`（Shiki 高亮）排障抽屉 |
 | D7 端到端追踪 | D4、D6 | 在应用概览、制品与环境之间打通双向追踪：按环境反查运行镜像 Digest、CI 构建记录与源码提交，从制品查看当前在用环境 | 同一镜像从测试晋级生产全程可追溯；演练「新版本端口错误但旧版本仍在线」和 Git 回退恢复；外部 CI 仅展示可证实关联，无权限时不可借关联读取跨项目数据 |
 
 ## 首期产品验收（P0）
@@ -24,8 +23,8 @@
 
 ## 后续优先级与待决事项
 
-- **P1 常用操作**：CI 手动运行、取消、重跑；从流水线页「模板」按钮使用内置和自建模板；在 Console 提供不绕过 Git 的镜像发布/环境晋级/回滚辅助（通过 `GitProvider` 代提部署仓 Commit 或 PR）、手动触发 Argo CD 同步及可选的环境默认部署仓路径预设。
-- **P2 扩展体验**：在流水线内提供「组件」入口（分「社区」与「自制」，见[模板与组件设计](design.md#流水线模板与组件)）；面向后续托管 SaaS 不对外暴露 `argocd.*` 的形态，在 `app/devops` API 与 OpenFGA 授权之上渐进内建 Console 原生的受管资源拓扑与 Manifest Diff 抽屉（替代外跳 Argo CD 原生界面，不使用 `<iframe>` 嵌套）；扩展第三方 Git OAuth 与自配置 GitHub App / GitLab OAuth App；主线稳定后再评估 Tekton Chains 供应链签名、可视化配置编辑、审批设计器与效能分析。
+- **P1 常用操作**：CI 手动运行、取消、重跑；从流水线页「模板」按钮使用内置和自建模板；在 Console 提供不绕过 Git 的镜像发布/环境晋级/回滚辅助（通过 `GitProvider` 代提部署仓 Commit 或 PR）、部署详情内手动同步、强制刷新、滚动重启工作负载及可选的环境默认部署仓路径预设。
+- **P2 扩展体验**：在流水线内提供「组件」入口（分「社区」与「自制」，见[模板与组件设计](design.md#流水线模板与组件)）；面向后续托管 SaaS 不对外暴露 `argocd.*` 的形态，在 D6 原生 `资源` 层级表与实时 `清单` 抽屉之上对接 `argocd-server` / `repo-server` 补齐未同步态的 Git 期望清单与集群实时清单 Diff 对比（彻底平替原生 Argo CD Web UI，不使用 `<iframe>` 嵌套）；扩展第三方 Git OAuth 与自配置 GitHub App / GitLab OAuth App；主线稳定后再评估 Tekton Chains 供应链签名、可视化配置编辑、审批设计器与效能分析。
 - **多通道扩展候选（主线闭环后按需推进）**：① 接入 GitHub Actions、GitLab CI 等外部 CI 的构建状态与跳转外链（不在 Console 重画第三方引擎 DAG）；② 面向没有公网 Kubernetes 集群的小团队交付场景，通过受控任务结合 SSH / Docker Compose 或 Terraform 部署到普通服务器与云资源（同时保留 `app/devops` 自身公开 gRPC / OpenAPI 作为外部 Terraform Provider 数据源的能力）；③ 接入 Flux CD，或把多个原子应用按「1 个 Plateau Application = 1 个 OAM Component」渲染导出给用户自部署的 KubeVela（供复杂编排与云应用商店复用，不把 KubeVela 或 Cluster Gateway 设为平台必装依赖）。
 - [ ] **P1 待办：通用 GitOps 应用公网 HTTPS 入口与域名防抢占**（[调研与约束](../archive/2026-12/12-29-plateau-k8s-namespaces/research/deferred.md#原-r5通用应用-https-入口与域名准入)）。在 `plateau-gateway` 增设独立的 `apps-https`（`*.apps.<domain>`）入口，让部署到 `pdod-*` 环境的常规应用（及后续应用商店实例）可通过在 Git 提交标准 `HTTPRoute` 自助公开 `<自选入口名>-<10位项目环境短码>.apps.<domain>` 访问地址，并配套主机名归属准入校验防止跨项目或跨环境抢占域名。
 - [ ] **P2 待办：CI/CD 受管凭据最小权限与镜像动作独立授权**（[调研与约束](../archive/2026-12/12-29-plateau-k8s-namespaces/research/deferred.md#原-r7cicd-凭据与权限)）。面向外部 PR 构建与后续多租户托管 SaaS，把 OCI 镜像 `pull` / `push` / `delete` 拆为独立授权并收紧受管账号范围：PR 检查只读源码，受信 CI 发布可推拉镜像但默认不可删除，CD 运行环境仅获只读拉取能力，不继承镜像写删、Git 凭据或其他云产品权限。

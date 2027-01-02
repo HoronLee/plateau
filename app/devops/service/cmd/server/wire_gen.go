@@ -10,6 +10,7 @@ import (
 	"github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	"github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	"github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	"github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	"github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/devops/service/internal/data"
@@ -33,7 +34,7 @@ import (
 
 // Injectors from wire.go:
 
-func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops *conf.Devops, cluster *k8spb.Cluster, jwtAuthnConfig *jwtv1.JwtAuthnConfig, openFGA *openfgaconfpb.OpenFGA, natspbNATS *natspb.NATS, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
+func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops *conf.Devops, cluster *k8spb.Cluster, jwtAuthnConfig *jwtv1.JwtAuthnConfig, oidcClient *oidcv1.OIDCClient, openFGA *openfgaconfpb.OpenFGA, natspbNATS *natspb.NATS, auditEmitter *auditpb.AuditEmitter) (*kratos.App, func(), error) {
 	observability := runtime.Obs
 	metrics := runtime.Metrics
 	authenticator, cleanup, err := jwt.NewDefault(jwtAuthnConfig)
@@ -210,13 +211,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
-	pipelineRunService, err := service.NewPipelineRunService(pipelineRunUsecase)
-	if err != nil {
-		cleanup3()
-		cleanup2()
-		cleanup()
-		return nil, nil, err
-	}
+	pipelineRunService := service.NewPipelineRunService(pipelineRunUsecase)
 	ociTokenSigner, err := biz.NewOCITokenSigner(devops)
 	if err != nil {
 		cleanup3()
@@ -238,15 +233,27 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 		cleanup()
 		return nil, nil, err
 	}
-	artifactService, err := service.NewArtifactService(artifactUsecase)
+	artifactService := service.NewArtifactService(artifactUsecase)
+	argoCDClient, cleanup4, err := data.NewArgoCDClient(dataData, oidcClient, observability, metrics, logger)
 	if err != nil {
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, repoConnService, envService, applicationService, pipelineService, pipelineRunService, artifactService, logger)
+	deploymentRepo, err := data.NewDeploymentRepo(dataData, argoCDClient)
 	if err != nil {
+		cleanup4()
+		cleanup3()
+		cleanup2()
+		cleanup()
+		return nil, nil, err
+	}
+	deploymentUsecase := biz.NewDeploymentUsecase(deploymentRepo)
+	deploymentService := service.NewDeploymentService(deploymentUsecase)
+	grpcServer, err := server.NewGRPCServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, locationService, repoConnService, envService, applicationService, pipelineService, pipelineRunService, artifactService, deploymentService, logger)
+	if err != nil {
+		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -254,6 +261,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 	}
 	identityTokenExchanger, err := data.NewIdentityTokenExchanger(devops, jwtAuthnConfig)
 	if err != nil {
+		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -261,6 +269,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 	}
 	ociTokenUsecase, err := biz.NewOCITokenUsecase(ociTokenSigner, authenticator, authorizer, identityTokenExchanger, logger)
 	if err != nil {
+		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -268,13 +277,15 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 	}
 	ociTokenService, err := service.NewOCITokenService(ociTokenUsecase, logger)
 	if err != nil {
+		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
 		return nil, nil, err
 	}
-	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, ociTokenService, locationService, repoConnService, envService, applicationService, pipelineService, pipelineRunService, artifactService, logger)
+	httpServer, err := server.NewHTTPServer(serverv1Server, observability, metrics, authenticator, auditor, authorizer, ociTokenService, locationService, repoConnService, envService, applicationService, pipelineService, pipelineRunService, artifactService, deploymentService, logger)
 	if err != nil {
+		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()
@@ -282,6 +293,7 @@ func wireApp(runtime *bootstrap.Runtime, serverv1Server *serverv1.Server, devops
 	}
 	app := newApp(runtime, grpcServer, httpServer)
 	return app, func() {
+		cleanup4()
 		cleanup3()
 		cleanup2()
 		cleanup()

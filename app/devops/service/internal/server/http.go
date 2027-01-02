@@ -34,6 +34,7 @@ func NewHTTPServer(
 	pipelineSvc *service.PipelineService,
 	pipelineRunSvc *service.PipelineRunService,
 	artifactSvc *service.ArtifactService,
+	deploymentSvc *service.DeploymentService,
 	l *slog.Logger,
 ) (*khttp.Server, error) {
 	return svrhttp.NewServer(
@@ -63,6 +64,7 @@ func NewHTTPServer(
 			devopsv1.RegisterPipelineServiceHTTPServer(s, pipelineSvc)
 			devopsv1.RegisterPipelineRunServiceHTTPServer(s, pipelineRunSvc)
 			devopsv1.RegisterArtifactServiceHTTPServer(s, artifactSvc)
+			devopsv1.RegisterDeploymentServiceHTTPServer(s, deploymentSvc)
 		}),
 	)
 }

@@ -1,10 +1,66 @@
 import { Copy, ExternalLink } from "lucide-react"
+import { type CSSProperties, useMemo } from "react"
 import { toast } from "sonner"
 
 import { Button } from "@/components/ui/button"
+import { cn } from "@/lib/utils"
 import { toRepoWebUrl } from "../model"
+import { tokenizeYamlLines } from "../yaml-highlight"
 
-export function PipelineYaml({ content, url, linkLabel }: {
+export function YamlCodeBlock({
+  content,
+  className,
+}: {
+  content: string
+  className?: string
+}) {
+  const lines = useMemo(() => tokenizeYamlLines(content), [content])
+
+  return (
+    <pre
+      tabIndex={0}
+      className={cn(
+        "max-h-[52dvh] overflow-auto rounded-md border border-border bg-card py-3 font-mono text-[13px] leading-relaxed",
+        className
+      )}
+    >
+      <code className="grid min-w-max">
+        {lines.map((line, lineIdx) => (
+          <span
+            key={lineIdx}
+            className="flex px-3 hover:bg-muted/45"
+          >
+            <span
+              aria-hidden="true"
+              className="mr-4 inline-block w-7 shrink-0 text-right text-xs leading-relaxed text-muted-foreground/60 select-none"
+            >
+              {lineIdx + 1}
+            </span>
+            <span className="min-w-0 flex-1 whitespace-pre">
+              {line.length > 0
+                ? line.map((span, spanIdx) => (
+                    <span
+                      key={spanIdx}
+                      className="shiki-token"
+                      style={span.style as CSSProperties}
+                    >
+                      {span.content}
+                    </span>
+                  ))
+                : "\n"}
+            </span>
+          </span>
+        ))}
+      </code>
+    </pre>
+  )
+}
+
+export function PipelineYaml({
+  content,
+  url,
+  linkLabel,
+}: {
   content?: string
   url?: string
   linkLabel: string
@@ -23,18 +79,24 @@ export function PipelineYaml({ content, url, linkLabel }: {
   return (
     <div className="min-w-0 space-y-2">
       <div className="flex flex-wrap items-center gap-2">
-        <Button variant="outline" disabled={!content} onClick={copy}><Copy />复制 YAML</Button>
-        {href && (
+        <Button variant="outline" disabled={!content} onClick={copy}>
+          <Copy />
+          复制 YAML
+        </Button>
+        {href && linkLabel && (
           <Button asChild variant="outline">
-            <a href={href} target="_blank" rel="noopener noreferrer">{linkLabel}<ExternalLink /></a>
+            <a href={href} target="_blank" rel="noopener noreferrer">
+              {linkLabel}
+              <ExternalLink />
+            </a>
           </Button>
         )}
       </div>
       {content ? (
-        <pre tabIndex={0} className="max-h-[50dvh] overflow-auto rounded-md border border-border bg-muted/40 p-3 font-mono text-[13px] leading-relaxed">
-          <code>{content}</code>
-        </pre>
-      ) : <p className="text-sm text-muted-foreground">文件内容为空。</p>}
+        <YamlCodeBlock content={content} />
+      ) : (
+        <p className="text-sm text-muted-foreground">文件内容为空。</p>
+      )}
     </div>
   )
 }

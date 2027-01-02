@@ -29,6 +29,9 @@
   - `IdentityCode(parts ...string) string`：每段 UTF-8 前写大端 4 字节长度，SHA-256 前 10 字节转小写无填充 Base32。多字段派生名始终包含摘要，避免单纯拼接造成歧义；归属仍按原始身份验证。
   - 元数据常量：`MetadataKeyProduct`（`plateau.dev/product`）、`MetadataKeyScope`（`plateau.dev/scope`）
   - `ProtoTimestamp(t time.Time) *timestamppb.Timestamp`
+  - 容器日志流式分批读取（`infra/k8s/pod_logs.go`）：
+    - `StreamPodLogs(ctx context.Context, client kubernetes.Interface, opts PodLogStreamOptions, onPing func() error, emit func(PodLogChunk) error) (sent bool, truncated bool, err error)`
+    - `ReadLineUnbounded(r *bufio.Reader) (string, error)`（无 `bufio.Scanner` 64 KiB 单行上限）
 - 后端中立地域只读处理器（`infra/location`，契约源 [location.proto](../../../../proto/plateau/location/v1/location.proto)）：
   - `type Provider interface { ListLocations(product string) []Descriptor; GetLocation(locationID, product string) (Descriptor, bool) }`
   - `type MetadataBuilder func(desc Descriptor) (map[string]string, error)`
@@ -38,7 +41,7 @@
 
 ### 3. Contracts
 
-- **配置克隆与长流安全**：`NewRESTConfig` / `NewPool` 先深克隆 `cfg` 再执行 `Apply()`，不修改调用方输入对象；`rest.Config` 代码级默认注入 `QPS=50, Burst=100`（可由 `WithQPS` 覆盖），**禁止设置全局 `rest.Config.Timeout`**，避免截断 `SharedInformer` 长连接 Watch 与 `Pods().GetLogs` 容器实时日志流。
+- **配置克隆与长流安全**：`NewRESTConfig` / `NewPool` 先深克隆 `cfg` 再执行 `Apply()`，不修改调用方输入对象；`rest.Config` 代码级默认注入 `QPS=50, Burst=100`（可由 `WithQPS` 覆盖），**禁止设置全局 `rest.Config.Timeout`**，避免截断 `SharedInformer` 长连接 Watch 与 `Pods().GetLogs` 容器实时日志流。`StreamPodLogs` 默认按 `64` 行或 `80ms` 攒批刷新、每 `20s` 触发心跳回调、单流上限 `8 MiB` 安全截断，支持 `Follow`、`Previous`、`TailLines` 与 `Timestamps`。
 - **`NewOptional` / `NewPoolOptional` 三态语义**：`cfg == nil` 返回 `(nil, ... , nil)`；已配置但参数非法或凭据加载失败返回错误；成功返回实例与清理函数。
 - **Labeled Cluster Secret 标准契约**（管理集群 `cfg.namespace` 下，服务端过滤 `plateau.dev/secret-type=cluster`）：
   - `metadata.labels["plateau.dev/location"]`：必填，合法小写 DNS-1123 标签（如 `asia-east1`）；

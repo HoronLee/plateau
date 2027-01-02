@@ -3,16 +3,13 @@ package service
 import (
 	"context"
 	"errors"
-	"fmt"
 	"net/http"
-	"strings"
 	"time"
 
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	corecrud "github.com/Servora-Kit/servora/crud"
-	slicecrud "github.com/Servora-Kit/servora/crud/slice"
 	terrors "github.com/Servora-Kit/servora/transport/errors"
 	svrhttp "github.com/Servora-Kit/servora/transport/server/http"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
@@ -21,69 +18,16 @@ import (
 // PipelineRunService adapts plateau.devops.v1.PipelineRunServiceServer to biz.PipelineRunUsecase.
 type PipelineRunService struct {
 	devopsv1.UnimplementedPipelineRunServiceServer
-	uc         *biz.PipelineRunUsecase
-	plan       *corecrud.ResourcePlan[*devopsv1.PipelineRun]
-	listFields *slicecrud.ListFields[*devopsv1.PipelineRun]
+	uc   *biz.PipelineRunUsecase
+	plan *corecrud.ResourcePlan[*devopsv1.PipelineRun]
 }
 
-// NewPipelineRunService constructs PipelineRunService with precompiled AIP CRUD filtering, ordering, and pagination.
-func NewPipelineRunService(uc *biz.PipelineRunUsecase) (*PipelineRunService, error) {
-	if uc == nil {
-		return nil, fmt.Errorf("devops pipeline run service: usecase is nil")
-	}
-	listFields, err := slicecrud.NewListFields[*devopsv1.PipelineRun](
-		slicecrud.Bind(devopsv1.PipelineRunFields.Uid, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetUid()
-		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.PipelineName, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetPipelineName()
-		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.RepoConnId, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetRepoConnId()
-		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.ApplicationId, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetApplicationId()
-		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.State, func(pr *devopsv1.PipelineRun) devopsv1.PipelineRunState {
-			return pr.GetState()
-		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.StorageSource, func(pr *devopsv1.PipelineRun) devopsv1.PipelineRunStorageSource {
-			return pr.GetStorageSource()
-		}).Filter(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.EventType, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetEventType()
-		}).Filter(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.TargetBranch, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetTargetBranch()
-		}).Filter(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.CommitSha, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetCommitSha()
-		}).Filter(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.Actor, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetActor()
-		}).Filter(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.CreateTime, func(pr *devopsv1.PipelineRun) time.Time {
-			if pr.GetCreateTime() == nil {
-				return time.Time{}
-			}
-			return pr.GetCreateTime().AsTime()
-		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.PipelineRunFields.DurationMs, func(pr *devopsv1.PipelineRun) int64 {
-			return pr.GetDurationMs()
-		}).Filter().Order(),
-		slicecrud.DefaultOrder[*devopsv1.PipelineRun](devopsv1.PipelineRunFields.CreateTime, corecrud.OrderDescending),
-		slicecrud.CursorKey("uid", corecrud.OrderAscending, func(pr *devopsv1.PipelineRun) string {
-			return pr.GetUid()
-		}),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("devops pipeline run service: build list fields: %w", err)
-	}
+// NewPipelineRunService constructs PipelineRunService with a precompiled AIP CRUD ResourcePlan.
+func NewPipelineRunService(uc *biz.PipelineRunUsecase) *PipelineRunService {
 	return &PipelineRunService{
-		uc:         uc,
-		plan:       corecrud.MustBuildResourcePlan[*devopsv1.PipelineRun](devopsv1.PipelineRunCRUDDescriptor()),
-		listFields: listFields,
-	}, nil
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*devopsv1.PipelineRun](devopsv1.PipelineRunCRUDDescriptor()),
+	}
 }
 
 func (s *PipelineRunService) ListPipelineRuns(ctx context.Context, req *devopsv1.ListPipelineRunsRequest) (*devopsv1.ListPipelineRunsResponse, error) {
@@ -110,29 +54,13 @@ func (s *PipelineRunService) ListPipelineRuns(ctx context.Context, req *devopsv1
 		EventType:     req.GetEventType(),
 		TargetBranch:  req.GetTargetBranch(),
 		CommitSHA:     req.GetCommitSha(),
-	})
-	if err != nil {
-		return nil, pipelineRunError(ctx, err)
-	}
-
-	fingerprint := strings.Join([]string{
-		"devops.pipelineRuns.v1",
-		projName.Project,
-		strings.TrimSpace(req.GetApplicationId()),
-		strings.TrimSpace(req.GetRepoConnId()),
-		strings.TrimSpace(req.GetPipelineName()),
-		req.GetState().String(),
-		strings.TrimSpace(req.GetEventType()),
-		strings.TrimSpace(req.GetTargetBranch()),
-		strings.ToLower(strings.TrimSpace(req.GetCommitSha())),
-	}, "|")
-	page, err := slicecrud.List(out.Items, query, s.listFields, []byte(fingerprint))
+	}, query)
 	if err != nil {
 		return nil, pipelineRunError(ctx, err)
 	}
 	return &devopsv1.ListPipelineRunsResponse{
-		PipelineRuns:    page.Items(),
-		NextPageToken:   page.NextPageToken(),
+		PipelineRuns:    out.Page.Items(),
+		NextPageToken:   out.Page.NextPageToken(),
 		ResultsDegraded: out.ResultsDegraded,
 	}, nil
 }

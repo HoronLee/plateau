@@ -63,6 +63,10 @@ func (m *Devops) Apply() error {
 		value := "http://zot.plateau.svc.cluster.local:5000"
 		m.RegistryUrl = &value
 	}
+	if m.ArgocdInternalUrl == nil {
+		value := "http://argocd-server.argocd.svc.cluster.local"
+		m.ArgocdInternalUrl = &value
+	}
 	if m.ZotToken != nil {
 		if err := m.ZotToken.Apply(); err != nil {
 			return fmt.Errorf("%s: %w", "zot_token", err)

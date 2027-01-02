@@ -1,0 +1,309 @@
+syntax = "proto3";
+
+package plateau.devops.v1;
+
+import "buf/validate/validate.proto";
+import "google/api/annotations.proto";
+import "google/api/client.proto";
+import "google/api/field_behavior.proto";
+import "google/api/resource.proto";
+import "google/protobuf/timestamp.proto";
+import "servora/errors/v1/errors.proto";
+import "servora/security/audit/v1/annotations.proto";
+import "servora/security/authn/v1/annotations.proto";
+import "servora/security/authz/v1/annotations.proto";
+
+option go_package = "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1;devopsv1";
+
+// DeploymentService exposes read-only GitOps deployment status, Kubernetes resource hierarchies,
+// live manifests/events inspection, and Pod container log streams across environments.
+service DeploymentService {
+  option (servora.security.authn.v1.service_default) = {mode: AUTHN_MODE_REQUIRED};
+  option (servora.security.audit.v1.service_default) = {mode: AUDIT_MODE_DISABLED};
+
+  // ListDeployments paginates deployment summaries for one application or across all applications ("-") in a project.
+  rpc ListDeployments(ListDeploymentsRequest) returns (ListDeploymentsResponse) {
+    option (google.api.http) = {get: "/v1/devops/{parent=projects/*/applications/*}/deployments"};
+    option (google.api.method_signature) = "parent";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "parent"
+        pattern: "projects/{project}/applications/{application}"
+        variable: "project"
+      }
+    };
+  }
+
+  // WatchDeploymentLogs streams live or previous-crashed container stdout/stderr for an owned Pod.
+  // Declared before GetDeployment so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+  rpc WatchDeploymentLogs(WatchDeploymentLogsRequest) returns (stream WatchDeploymentLogsResponse) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/applications/*/deployments/*}:watchLogs"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/applications/{application}/deployments/{deployment}"
+        variable: "project"
+      }
+    };
+  }
+
+  // InspectDeploymentResource retrieves Kubernetes Events and sanitized live YAML manifest for one owned resource.
+  // Declared before GetDeployment so Kratos gorilla/mux matches ":inspectResource" before the wildcard "{name}" GET route.
+  rpc InspectDeploymentResource(InspectDeploymentResourceRequest) returns (InspectDeploymentResourceResponse) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/applications/*/deployments/*}:inspectResource"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/applications/{application}/deployments/{deployment}"
+        variable: "project"
+      }
+    };
+  }
+
+  // GetDeployment returns metadata, hierarchical Kubernetes resources, and sync history for one deployment target.
+  rpc GetDeployment(GetDeploymentRequest) returns (Deployment) {
+    option (google.api.http) = {get: "/v1/devops/{name=projects/*/applications/*/deployments/*}"};
+    option (google.api.method_signature) = "name";
+    option (servora.security.authz.v1.rule) = {
+      mode: AUTHZ_MODE_REQUIRED
+      action: "can_view_devops"
+      resource_type: "project"
+      resource_name: {
+        field: "name"
+        pattern: "projects/{project}/applications/{application}/deployments/{deployment}"
+        variable: "project"
+      }
+    };
+  }
+}
+
+// DeploymentErrorReason classifies domain failures returned by DeploymentService.
+enum DeploymentErrorReason {
+  option (servora.errors.v1.default_code) = 500;
+
+  DEPLOYMENT_ERROR_REASON_UNSPECIFIED = 0;
+  DEPLOYMENT_ERROR_REASON_NOT_FOUND = 1 [(servora.errors.v1.code) = 404];
+  DEPLOYMENT_ERROR_REASON_INVALID_ARGUMENT = 2 [(servora.errors.v1.code) = 400];
+  DEPLOYMENT_ERROR_REASON_CONFLICT = 3 [(servora.errors.v1.code) = 409];
+  DEPLOYMENT_ERROR_REASON_CLUSTER_UNAVAILABLE = 4 [(servora.errors.v1.code) = 503];
+}
+
+// DeploymentSyncState normalizes GitOps configuration synchronization states.
+enum DeploymentSyncState {
+  DEPLOYMENT_SYNC_STATE_UNSPECIFIED = 0;
+  DEPLOYMENT_SYNC_STATE_SYNCED = 1;
+  DEPLOYMENT_SYNC_STATE_OUT_OF_SYNC = 2;
+  DEPLOYMENT_SYNC_STATE_SYNC_FAILED = 3;
+  DEPLOYMENT_SYNC_STATE_UNKNOWN = 4;
+}
+
+// DeploymentHealthState normalizes Kubernetes resource runtime health states.
+enum DeploymentHealthState {
+  DEPLOYMENT_HEALTH_STATE_UNSPECIFIED = 0;
+  DEPLOYMENT_HEALTH_STATE_HEALTHY = 1;
+  DEPLOYMENT_HEALTH_STATE_PROGRESSING = 2;
+  DEPLOYMENT_HEALTH_STATE_DEGRADED = 3;
+  DEPLOYMENT_HEALTH_STATE_MISSING = 4;
+  DEPLOYMENT_HEALTH_STATE_SUSPENDED = 5;
+  DEPLOYMENT_HEALTH_STATE_UNKNOWN = 6;
+}
+
+// Deployment represents one application's GitOps delivery state in one target environment.
+message Deployment {
+  option (google.api.resource) = {
+    type: "devops.plateau.dev/Deployment"
+    pattern: "projects/{project}/applications/{application}/deployments/{deployment}"
+    singular: "deployment"
+    plural: "deployments"
+  };
+
+  string name = 1 [(google.api.field_behavior) = IDENTIFIER];
+  string application_id = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string application_display_name = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string env = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string env_display_name = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string location = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string target_namespace = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string conn_ref = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string repo_url = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string target_revision = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string path = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool auto_sync = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentSyncState sync_state = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentHealthState health_state = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string synced_revision = 15 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string sync_error = 16 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string artifacts = 17 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string external_urls = 18 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string internal_urls = 19 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string argo_application = 20 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string argo_url = 21 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool cluster_unreachable = 22 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string cluster_message = 23 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp last_deployed_time = 24 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated DeploymentResource resources = 25 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated DeploymentHistoryEntry history = 26 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// DeploymentResource describes one Kubernetes object (or owned child ReplicaSet/Pod) in a deployment hierarchy.
+message DeploymentResource {
+  string group = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string version = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string kind = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string namespace = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string resource_name = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string uid = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string parent_uid = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 depth = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentSyncState sync_state = 9 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentHealthState health_state = 10 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string summary = 11 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string containers = 12 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool has_previous_logs = 13 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool live_exists = 14 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// DeploymentHistoryEntry records one synchronization attempt tracked by Argo CD.
+message DeploymentHistoryEntry {
+  int64 id = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string revision = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string artifacts = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  DeploymentSyncState result_state = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp deploy_time = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// DeploymentResourceEvent represents one Kubernetes Event associated with an owned resource.
+message DeploymentResourceEvent {
+  string type = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string reason = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string message = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  int32 count = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  google.protobuf.Timestamp last_timestamp = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// ListDeploymentsRequest lists deployment summaries under one Application or "-" for all applications in a project.
+message ListDeploymentsRequest {
+  string parent = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/Application"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string env = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 40
+  ];
+  int32 page_size = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 1000
+    }
+  ];
+  string page_token = 4 [(google.api.field_behavior) = OPTIONAL];
+  string filter = 5 [(google.api.field_behavior) = OPTIONAL];
+  string order_by = 6 [(google.api.field_behavior) = OPTIONAL];
+}
+
+// ListDeploymentsResponse returns a page of deployment summaries.
+message ListDeploymentsResponse {
+  repeated Deployment deployments = 1;
+  string next_page_token = 2;
+}
+
+// GetDeploymentRequest retrieves one deployment target with resource hierarchy and sync history.
+message GetDeploymentRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/Deployment"},
+    (buf.validate.field).string.min_len = 1
+  ];
+}
+
+// InspectDeploymentResourceRequest selects one owned Kubernetes object within a deployment to inspect.
+message InspectDeploymentResourceRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/Deployment"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string group = 2 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 253
+  ];
+  string kind = 3 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 63
+    }
+  ];
+  string resource_name = 4 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 253
+    }
+  ];
+}
+
+// InspectDeploymentResourceResponse returns Kubernetes Events and sanitized live YAML manifest for one resource.
+message InspectDeploymentResourceResponse {
+  string group = 1 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string version = 2 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string kind = 3 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string resource_name = 4 [(google.api.field_behavior) = OUTPUT_ONLY];
+  string live_manifest_yaml = 5 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated DeploymentResourceEvent events = 6 [(google.api.field_behavior) = OUTPUT_ONLY];
+  repeated string containers = 7 [(google.api.field_behavior) = OUTPUT_ONLY];
+  bool has_previous_logs = 8 [(google.api.field_behavior) = OUTPUT_ONLY];
+}
+
+// WatchDeploymentLogsRequest streams live or previous-crashed container output for an owned Pod.
+message WatchDeploymentLogsRequest {
+  string name = 1 [
+    (google.api.field_behavior) = REQUIRED,
+    (google.api.resource_reference) = {type: "devops.plateau.dev/Deployment"},
+    (buf.validate.field).string.min_len = 1
+  ];
+  string pod_name = 2 [
+    (google.api.field_behavior) = REQUIRED,
+    (buf.validate.field).string = {
+      min_len: 1
+      max_len: 253
+    }
+  ];
+  string container_name = 3 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).string.max_len = 253
+  ];
+  bool previous = 4 [(google.api.field_behavior) = OPTIONAL];
+  optional bool follow = 5 [(google.api.field_behavior) = OPTIONAL];
+  optional int32 tail_lines = 6 [
+    (google.api.field_behavior) = OPTIONAL,
+    (buf.validate.field).int32 = {
+      gte: 0
+      lte: 5000
+    }
+  ];
+}
+
+// WatchDeploymentLogsResponse carries a batched chunk of Pod container log lines.
+message WatchDeploymentLogsResponse {
+  string pod_name = 1;
+  string container_name = 2;
+  repeated string lines = 3;
+  bool truncated = 4;
+  bool eof = 5;
+}

@@ -10,6 +10,8 @@ import (
 
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	slicecrud "github.com/Servora-Kit/servora/crud/slice"
 	"google.golang.org/protobuf/types/known/timestamppb"
 )
 
@@ -20,9 +22,9 @@ type ListArtifactReposOutput struct {
 	RegistryURL      string
 }
 
-// ListArtifactsOutput bundles digest-grouped artifacts for one application with repository metadata.
+// ListArtifactsOutput bundles paginated digest-grouped artifacts for one application with repository metadata.
 type ListArtifactsOutput struct {
-	Items            []*devopsv1.Artifact
+	Page             corecrud.ListResult[*devopsv1.Artifact]
 	Repo             string
 	RegistryWebURL   string
 	RegistryExternal bool
@@ -31,10 +33,11 @@ type ListArtifactsOutput struct {
 
 // ArtifactUsecase aggregates OCI registry images with successful CI PipelineRuns by immutable digest.
 type ArtifactUsecase struct {
-	pipeRepo PipelineRepo
-	runRepo  PipelineRunRepo
-	registry OCIRegistry
-	cfg      *conf.Devops
+	pipeRepo   PipelineRepo
+	runRepo    PipelineRunRepo
+	registry   OCIRegistry
+	cfg        *conf.Devops
+	listFields *slicecrud.ListFields[*devopsv1.Artifact]
 }
 
 // NewArtifactUsecase constructs ArtifactUsecase.
@@ -57,11 +60,28 @@ func NewArtifactUsecase(
 	if err != nil {
 		return nil, err
 	}
+	listFields, err := slicecrud.NewListFields[*devopsv1.Artifact](
+		slicecrud.FilterOrderProtoFields[*devopsv1.Artifact](
+			devopsv1.ArtifactFields.Digest,
+			devopsv1.ArtifactFields.SizeBytes,
+			devopsv1.ArtifactFields.PushTime,
+		),
+		slicecrud.FilterProtoFields[*devopsv1.Artifact](
+			devopsv1.ArtifactFields.Platform,
+			devopsv1.ArtifactFields.InRegistry,
+		),
+		slicecrud.DefaultOrder[*devopsv1.Artifact](devopsv1.ArtifactFields.PushTime, corecrud.OrderDescending),
+		slicecrud.ProtoCursorKey[*devopsv1.Artifact](devopsv1.ArtifactFields.Digest, corecrud.OrderAscending),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("devops artifact usecase: build list fields: %w", err)
+	}
 	return &ArtifactUsecase{
-		pipeRepo: pipeRepo,
-		runRepo:  runRepo,
-		registry: registry,
-		cfg:      normCfg,
+		pipeRepo:   pipeRepo,
+		runRepo:    runRepo,
+		registry:   registry,
+		cfg:        normCfg,
+		listFields: listFields,
 	}, nil
 }
 
@@ -203,7 +223,8 @@ func (uc *ArtifactUsecase) ListArtifactRepos(
 func (uc *ArtifactUsecase) ListArtifacts(
 	ctx context.Context,
 	appName devopsv1.ApplicationName,
-	query string,
+	keywordQuery string,
+	listQuery corecrud.ListQuery,
 ) (*ListArtifactsOutput, error) {
 	app, err := uc.pipeRepo.GetApplication(ctx, appName)
 	if err != nil {
@@ -213,9 +234,21 @@ func (uc *ArtifactUsecase) ListArtifacts(
 		return nil, err
 	}
 
+	keyword := strings.ToLower(strings.TrimSpace(keywordQuery))
+	fingerprint := []byte(strings.Join([]string{
+		"devops.artifacts.v1",
+		appName.Project,
+		appName.Application,
+		keyword,
+	}, "|"))
+
 	repo := resolveApplicationArtifactRepo(uc.cfg, appName.Project, appName.Application, app)
 	if repo == "" {
-		return &ListArtifactsOutput{}, nil
+		page, pageErr := slicecrud.List(nil, listQuery, uc.listFields, fingerprint)
+		if pageErr != nil {
+			return nil, pageErr
+		}
+		return &ListArtifactsOutput{Page: page}, nil
 	}
 
 	var (
@@ -301,7 +334,6 @@ func (uc *ArtifactUsecase) ListArtifacts(
 		}
 	}
 
-	keyword := strings.ToLower(strings.TrimSpace(query))
 	items := make([]*devopsv1.Artifact, 0, len(byDigest))
 	for _, art := range byDigest {
 		slices.SortFunc(art.Runs, compareArtifactBuildRuns)
@@ -311,8 +343,12 @@ func (uc *ArtifactUsecase) ListArtifacts(
 		items = append(items, art)
 	}
 
+	page, err := slicecrud.List(items, listQuery, uc.listFields, fingerprint)
+	if err != nil {
+		return nil, err
+	}
 	return &ListArtifactsOutput{
-		Items:            items,
+		Page:             page,
 		Repo:             repo,
 		RegistryWebURL:   registryWebURL,
 		RegistryExternal: registryExternal,

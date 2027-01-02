@@ -38,7 +38,7 @@ func NewEnvRepo(d *Data) (biz.EnvRepo, error) {
 		return nil, fmt.Errorf("devops env repo: build SpecMapper: %w", err)
 	}
 	readMapper, err := crudmapper.NewResourceMapper[*devopsv1.Env, devopsv1alpha1.Env](
-		k8scrud.WithObjectMeta[*devopsv1.Env, devopsv1alpha1.Env](func(cr *devopsv1alpha1.Env) int64 {
+		k8scrud.WithObjectMeta[*devopsv1.Env](func(cr *devopsv1alpha1.Env) int64 {
 			return cr.Status.ObservedGeneration
 		}),
 		devopsConditionStatusOption(),
@@ -47,7 +47,7 @@ func NewEnvRepo(d *Data) (biz.EnvRepo, error) {
 	if err != nil {
 		return nil, fmt.Errorf("devops env repo: build ResourceMapper: %w", err)
 	}
-	listFields, err := slicecrud.NewListFields[devopsv1alpha1.Env](
+	listFields, err := slicecrud.NewListFields(
 		slicecrud.Bind(devopsv1.EnvFields.DisplayName, func(cr devopsv1alpha1.Env) string {
 			return cr.Spec.DisplayName
 		}).Filter().Order(),

@@ -1,0 +1,7 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨层契约、Argo CD RBAC 放权、Secret 明文脱敏与同环境跨应用防越权复核"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "DeploymentService 自定义动词路由顺序与只读资源契约复核"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "OpenFGA 鉴权与只读审计豁免注解复核"}
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "pdo-* 只读归属核验、不误调 Ensure 与共享 StreamPodLogs 复核"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "平替 Argo CD Web UI 定位、无 Knative 依赖与无 ClickHouse 日志耦合复核"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "argocd-server 资源树归属核验、Secret 实时清单脱敏、D3 日志零回归与单测覆盖复核"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "双入口跳转、单一合成状态列、制品与资源命名、克制清单示例位置与无并列复合词复核"}

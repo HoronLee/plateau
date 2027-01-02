@@ -1,7 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { Globe, Pencil, Plus, Search, Trash2 } from "lucide-react"
 import { useMemo, useState } from "react"
-import type { Env } from "@plateau/api/plateau/devops/v1"
+import type { Deployment, Env } from "@plateau/api/plateau/devops/v1"
 
 import { resolveConsoleError } from "@/api/errors"
 import {
@@ -19,8 +19,18 @@ import {
   TableHeader,
   TableRow,
 } from "@/components/ui/table"
-import { useDevOpsLocations, useDevOpsWriter, useEnvs } from "@/features/devops/api"
-import { DeleteEnvDialog, EnvFormDialog } from "@/features/devops/components/env-dialogs"
+import {
+  useDeployments,
+  useDevOpsLocations,
+  useDevOpsWriter,
+  useEnvs,
+} from "@/features/devops/api"
+import { DeploymentStatusBadge } from "@/features/devops/components/deployment-detail"
+import {
+  DeleteEnvDialog,
+  EnvFormDialog,
+} from "@/features/devops/components/env-dialogs"
+import { summarizeEnvDeploymentIssues } from "@/features/devops/deployment-status"
 import {
   extractEnvId,
   filterEnvs,
@@ -35,7 +45,9 @@ export const Route = createFileRoute(
 
 function DevOpsEnvsPage() {
   const { projectId } = Route.useParams()
+  const navigate = useNavigate()
   const envsQuery = useEnvs(projectId)
+  const deploymentsQuery = useDeployments(projectId)
   const locationsQuery = useDevOpsLocations(projectId)
   const writer = useDevOpsWriter(projectId)
 
@@ -51,6 +63,17 @@ function DevOpsEnvsPage() {
     }
     return map
   }, [locationsQuery.data])
+
+  const deploymentsByEnv = useMemo(() => {
+    const map = new Map<string, Deployment[]>()
+    for (const dep of deploymentsQuery.data ?? []) {
+      if (!dep.env) continue
+      const list = map.get(dep.env)
+      if (list) list.push(dep)
+      else map.set(dep.env, [dep])
+    }
+    return map
+  }, [deploymentsQuery.data])
 
   const rows = useMemo(
     () => filterEnvs(envsQuery.data ?? [], keyword, locationLabels),
@@ -102,7 +125,10 @@ function DevOpsEnvsPage() {
         </div>
       ) : rows.length === 0 ? (
         <div className="flex flex-col items-center justify-center rounded-lg border border-dashed border-border bg-card px-6 py-12 text-center">
-          <Globe className="size-8 text-muted-foreground/70" aria-hidden="true" />
+          <Globe
+            className="size-8 text-muted-foreground/70"
+            aria-hidden="true"
+          />
           <h2 className="mt-3 text-[15px] font-medium text-foreground">
             {keyword ? "没有匹配的环境" : "暂无环境"}
           </h2>
@@ -134,7 +160,9 @@ function DevOpsEnvsPage() {
                 <TableHead>地域</TableHead>
                 <TableHead>应用</TableHead>
                 <TableHead>状态</TableHead>
-                {writer.writable && <TableHead className="text-right">操作</TableHead>}
+                {writer.writable && (
+                  <TableHead className="text-right">操作</TableHead>
+                )}
               </TableRow>
             </TableHeader>
             <TableBody>
@@ -143,15 +171,38 @@ function DevOpsEnvsPage() {
                 const locId = item.location ?? ""
                 const locLabel = locationLabels.get(locId) ?? locId
                 const appCount = item.referencedBy?.length ?? 0
-                const health = resourceHealthStatus(item.conditions, item.reconciling)
+                const health = resourceHealthStatus(
+                  item.conditions,
+                  item.reconciling
+                )
+                const depIssue = summarizeEnvDeploymentIssues(
+                  deploymentsByEnv.get(id) ?? []
+                )
                 return (
-                  <TableRow key={item.name ?? id}>
+                  <TableRow
+                    key={item.name ?? id}
+                    className="cursor-pointer"
+                    onClick={() =>
+                      void navigate({
+                        to: "/projects/$projectId/devops/environments/$envId",
+                        params: { projectId, envId: id },
+                      })
+                    }
+                  >
                     <TableCell>
                       <div className="space-y-1">
-                        <div className="font-medium text-foreground">
+                        <Link
+                          to="/projects/$projectId/devops/environments/$envId"
+                          params={{ projectId, envId: id }}
+                          onClick={(e) => e.stopPropagation()}
+                          className="font-medium text-foreground hover:text-brand hover:underline"
+                        >
                           {item.displayName || id}
-                        </div>
-                        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
+                        </Link>
+                        <div
+                          className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground"
+                          onClick={(e) => e.stopPropagation()}
+                        >
                           <span className="font-mono">{id}</span>
                           {item.targetNamespace && (
                             <CopyableCode value={item.targetNamespace} />
@@ -161,9 +212,13 @@ function DevOpsEnvsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="space-y-0.5">
-                        <div className="text-sm text-foreground">{locLabel || "—"}</div>
+                        <div className="text-sm text-foreground">
+                          {locLabel || "—"}
+                        </div>
                         {locId && locLabel !== locId && (
-                          <div className="font-mono text-xs text-muted-foreground">{locId}</div>
+                          <div className="font-mono text-xs text-muted-foreground">
+                            {locId}
+                          </div>
                         )}
                       </div>
                     </TableCell>
@@ -174,16 +229,36 @@ function DevOpsEnvsPage() {
                     </TableCell>
                     <TableCell>
                       <div className="space-y-0.5">
-                        <StatusIndicator tone={health.tone} label={health.label} />
-                        {health.tone === "danger" && health.detail && (
-                          <p className="max-w-xs truncate text-xs text-status-danger" title={health.detail}>
-                            {health.detail}
-                          </p>
+                        {health.tone === "danger" ? (
+                          <>
+                            <StatusIndicator
+                              tone={health.tone}
+                              label={health.label}
+                            />
+                            {health.detail && (
+                              <p
+                                className="max-w-xs truncate text-xs text-status-danger"
+                                title={health.detail}
+                              >
+                                {health.detail}
+                              </p>
+                            )}
+                          </>
+                        ) : depIssue ? (
+                          <DeploymentStatusBadge badge={depIssue} />
+                        ) : (
+                          <StatusIndicator
+                            tone={health.tone}
+                            label={health.label}
+                          />
                         )}
                       </div>
                     </TableCell>
                     {writer.writable && (
-                      <TableCell className="text-right">
+                      <TableCell
+                        className="text-right"
+                        onClick={(e) => e.stopPropagation()}
+                      >
                         <div className="inline-flex items-center justify-end gap-1">
                           <Button
                             type="button"

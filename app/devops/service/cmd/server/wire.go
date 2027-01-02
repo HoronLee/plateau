@@ -7,6 +7,7 @@ import (
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
 	"github.com/HoronLee/plateau/app/devops/service/internal/data"
@@ -27,6 +28,7 @@ func wireApp(
 	*conf.Devops,
 	*k8spb.Cluster,
 	*jwtconfpb.JwtAuthnConfig,
+	*oidcpb.OIDCClient,
 	*openfgapb.OpenFGA,
 	*natspb.NATS,
 	*auditpb.AuditEmitter,

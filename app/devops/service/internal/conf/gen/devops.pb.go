@@ -51,9 +51,11 @@ type Devops struct {
 	// 可选的 Tekton Results CA 证书 PEM 文件路径，配置后优先于集群 Secret 加载。
 	TektonResultsCaPath *string `protobuf:"bytes,12,opt,name=tekton_results_ca_path,json=tektonResultsCaPath,proto3,oneof" json:"tekton_results_ca_path,omitempty"`
 	// 平台内建 Zot OCI 镜像仓库集群内 HTTP 访问地址，供 devops-service 直连查询制品元数据。
-	RegistryUrl   *string `protobuf:"bytes,13,opt,name=registry_url,json=registryUrl,proto3,oneof" json:"registry_url,omitempty"`
-	unknownFields protoimpl.UnknownFields
-	sizeCache     protoimpl.SizeCache
+	RegistryUrl *string `protobuf:"bytes,13,opt,name=registry_url,json=registryUrl,proto3,oneof" json:"registry_url,omitempty"`
+	// 集群内 Argo CD Server HTTP 内部访问地址，供 devops-service 调用官方 ApplicationService API 平替原生 Web UI。
+	ArgocdInternalUrl *string `protobuf:"bytes,14,opt,name=argocd_internal_url,json=argocdInternalUrl,proto3,oneof" json:"argocd_internal_url,omitempty"`
+	unknownFields     protoimpl.UnknownFields
+	sizeCache         protoimpl.SizeCache
 }
 
 func (x *Devops) Reset() {
@@ -177,6 +179,13 @@ func (x *Devops) GetRegistryUrl() string {
 	return ""
 }
 
+func (x *Devops) GetArgocdInternalUrl() string {
+	if x != nil && x.ArgocdInternalUrl != nil {
+		return *x.ArgocdInternalUrl
+	}
+	return ""
+}
+
 // ZotToken 配置 Zot http.auth.bearer 换票端点的签名私钥、受众与短期令牌有效期。
 type ZotToken struct {
 	state protoimpl.MessageState `protogen:"open.v1"`
@@ -254,7 +263,7 @@ var File_devops_proto protoreflect.FileDescriptor
 
 const file_devops_proto_rawDesc = "" +
 	"\n" +
-	"\fdevops.proto\x12\x1cplateau.internal.devops.conf\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"\xcb\f\n" +
+	"\fdevops.proto\x12\x1cplateau.internal.devops.conf\x1a\x1bbuf/validate/validate.proto\x1a!servora/conf/v1/annotations.proto\"\xd4\r\n" +
 	"\x06Devops\x12]\n" +
 	"\x12forgejo_public_url\x18\x01 \x01(\tB*\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x1f\n" +
 	"\x1dhttps://git.plateau.localhostH\x00R\x10forgejoPublicUrl\x88\x01\x01\x12d\n" +
@@ -282,7 +291,9 @@ const file_devops_proto_rawDesc = "" +
 	"\x00H\n" +
 	"R\x13tektonResultsCaPath\x88\x01\x01\x12^\n" +
 	"\fregistry_url\x18\r \x01(\tB6\xbaH\x04r\x02\x10\x01\x8a\xce\x18+\n" +
-	")http://zot.plateau.svc.cluster.local:5000H\vR\vregistryUrl\x88\x01\x01:\x04\x80\xce\x18\x01B\x15\n" +
+	")http://zot.plateau.svc.cluster.local:5000H\vR\vregistryUrl\x88\x01\x01\x12o\n" +
+	"\x13argocd_internal_url\x18\x0e \x01(\tB:\xbaH\x04r\x02\x10\x01\x8a\xce\x18/\n" +
+	"-http://argocd-server.argocd.svc.cluster.localH\fR\x11argocdInternalUrl\x88\x01\x01:\x04\x80\xce\x18\x01B\x15\n" +
 	"\x13_forgejo_public_urlB\x16\n" +
 	"\x14_registry_public_urlB\x12\n" +
 	"\x10_pac_webhook_urlB\x14\n" +
@@ -294,7 +305,8 @@ const file_devops_proto_rawDesc = "" +
 	"$_tekton_results_tls_secret_namespaceB!\n" +
 	"\x1f_tekton_results_tls_secret_nameB\x19\n" +
 	"\x17_tekton_results_ca_pathB\x0f\n" +
-	"\r_registry_url\"\xe2\x02\n" +
+	"\r_registry_urlB\x16\n" +
+	"\x14_argocd_internal_url\"\xe2\x02\n" +
 	"\bZotToken\x12/\n" +
 	"\aservice\x18\x01 \x01(\tB\x10\xbaH\x04r\x02\x10\x01\x8a\xce\x18\x05\n" +
 	"\x03zotH\x00R\aservice\x88\x01\x01\x12[\n" +

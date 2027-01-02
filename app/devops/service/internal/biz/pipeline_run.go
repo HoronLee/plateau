@@ -7,6 +7,8 @@ import (
 	"strings"
 
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
+	corecrud "github.com/Servora-Kit/servora/crud"
+	slicecrud "github.com/Servora-Kit/servora/crud/slice"
 )
 
 // PipelineRunFilter holds first-class convenience filters for ListPipelineRuns.
@@ -47,25 +49,56 @@ type PipelineRunRepo interface {
 	) error
 }
 
-// PipelineRunUsecase provides filtered read access to merged live and archived PipelineRuns.
-type PipelineRunUsecase struct {
-	repo PipelineRunRepo
+// PipelineRunPageOutput bundles a paginated page of merged live+archived PipelineRuns with archive degradation status.
+type PipelineRunPageOutput struct {
+	Page            corecrud.ListResult[*devopsv1.PipelineRun]
+	ResultsDegraded bool
 }
 
-// NewPipelineRunUsecase constructs PipelineRunUsecase.
+// PipelineRunUsecase provides filtered read access to merged live and archived PipelineRuns.
+type PipelineRunUsecase struct {
+	repo       PipelineRunRepo
+	listFields *slicecrud.ListFields[*devopsv1.PipelineRun]
+}
+
+// NewPipelineRunUsecase constructs PipelineRunUsecase with precompiled AIP CRUD list bindings.
 func NewPipelineRunUsecase(repo PipelineRunRepo) (*PipelineRunUsecase, error) {
 	if repo == nil {
 		return nil, fmt.Errorf("devops pipeline run usecase: repo is nil")
 	}
-	return &PipelineRunUsecase{repo: repo}, nil
+	listFields, err := slicecrud.NewListFields[*devopsv1.PipelineRun](
+		slicecrud.FilterOrderProtoFields[*devopsv1.PipelineRun](
+			devopsv1.PipelineRunFields.Uid,
+			devopsv1.PipelineRunFields.PipelineName,
+			devopsv1.PipelineRunFields.RepoConnId,
+			devopsv1.PipelineRunFields.ApplicationId,
+			devopsv1.PipelineRunFields.State,
+			devopsv1.PipelineRunFields.CreateTime,
+			devopsv1.PipelineRunFields.DurationMs,
+		),
+		slicecrud.FilterProtoFields[*devopsv1.PipelineRun](
+			devopsv1.PipelineRunFields.StorageSource,
+			devopsv1.PipelineRunFields.EventType,
+			devopsv1.PipelineRunFields.TargetBranch,
+			devopsv1.PipelineRunFields.CommitSha,
+			devopsv1.PipelineRunFields.Actor,
+		),
+		slicecrud.DefaultOrder[*devopsv1.PipelineRun](devopsv1.PipelineRunFields.CreateTime, corecrud.OrderDescending),
+		slicecrud.ProtoCursorKey[*devopsv1.PipelineRun](devopsv1.PipelineRunFields.Uid, corecrud.OrderAscending),
+	)
+	if err != nil {
+		return nil, fmt.Errorf("devops pipeline run usecase: build list fields: %w", err)
+	}
+	return &PipelineRunUsecase{repo: repo, listFields: listFields}, nil
 }
 
-// ListPipelineRuns returns merged live+archived PipelineRuns filtered by first-class query parameters.
+// ListPipelineRuns returns merged live+archived PipelineRuns filtered by first-class query parameters and paginated via AIP CRUD.
 func (uc *PipelineRunUsecase) ListPipelineRuns(
 	ctx context.Context,
 	projectID string,
 	filter PipelineRunFilter,
-) (*PipelineRunListOutput, error) {
+	query corecrud.ListQuery,
+) (*PipelineRunPageOutput, error) {
 	raw, err := uc.repo.ListPipelineRuns(ctx, projectID)
 	if err != nil {
 		return nil, err
@@ -104,8 +137,23 @@ func (uc *PipelineRunUsecase) ListPipelineRuns(
 		filtered = append(filtered, item)
 	}
 
-	return &PipelineRunListOutput{
-		Items:           filtered,
+	fingerprint := strings.Join([]string{
+		"devops.pipelineRuns.v1",
+		projectID,
+		appID,
+		repoConnID,
+		pipelineName,
+		filter.State.String(),
+		eventType,
+		branch,
+		commitSHA,
+	}, "|")
+	page, err := slicecrud.List(filtered, query, uc.listFields, []byte(fingerprint))
+	if err != nil {
+		return nil, err
+	}
+	return &PipelineRunPageOutput{
+		Page:            page,
 		ResultsDegraded: raw.ResultsDegraded,
 	}, nil
 }

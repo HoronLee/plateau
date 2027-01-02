@@ -51,6 +51,30 @@ var _authzRules = map[string]*v1.AuthzRule{
 		ResourceType: "project",
 		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}/applications/{application}", Variable: "project"}},
 	},
+	"/plateau.devops.v1.DeploymentService/GetDeployment": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/applications/{application}/deployments/{deployment}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.DeploymentService/InspectDeploymentResource": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/applications/{application}/deployments/{deployment}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.DeploymentService/ListDeployments": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "parent", Pattern: "projects/{project}/applications/{application}", Variable: "project"}},
+	},
+	"/plateau.devops.v1.DeploymentService/WatchDeploymentLogs": {
+		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
+		Action:       "can_view_devops",
+		ResourceType: "project",
+		Target:       &v1.AuthzRule_ResourceName{ResourceName: &v1.ResourceNameTarget{Field: "name", Pattern: "projects/{project}/applications/{application}/deployments/{deployment}", Variable: "project"}},
+	},
 	"/plateau.devops.v1.EnvService/CreateEnv": {
 		Mode:         v1.AuthzMode_AUTHZ_MODE_REQUIRED,
 		Action:       "can_manage_devops",

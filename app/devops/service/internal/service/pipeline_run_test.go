@@ -91,8 +91,7 @@ func TestPipelineRunServiceListFiltersAndOrders(t *testing.T) {
 	}}
 	uc, err := biz.NewPipelineRunUsecase(repo)
 	require.NoError(t, err)
-	svc, err := service.NewPipelineRunService(uc)
-	require.NoError(t, err)
+	svc := service.NewPipelineRunService(uc)
 
 	parent := "projects/" + projectID
 
@@ -277,8 +276,7 @@ func TestPipelineRunHTTPWatchLogsRouteOrderAndAuthz(t *testing.T) {
 	}
 	uc, err := biz.NewPipelineRunUsecase(repo)
 	require.NoError(t, err)
-	svc, err := service.NewPipelineRunService(uc)
-	require.NoError(t, err)
+	svc := service.NewPipelineRunService(uc)
 
 	srv := khttp.NewServer(
 		khttp.Timeout(5*time.Second),

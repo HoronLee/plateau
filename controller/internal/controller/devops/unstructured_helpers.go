@@ -35,15 +35,15 @@ import (
 
 const (
 	// LabelProjectNamespace records the source management namespace across namespaces.
-	LabelProjectNamespace = "plateau.dev/project-namespace"
+	LabelProjectNamespace = ns.LabelProjectNamespace
 	// LabelApplicationName records the owning Plateau Application name on derived Argo Applications.
-	LabelApplicationName = "plateau.dev/application"
+	LabelApplicationName = ns.LabelApplicationName
 	// LabelEnv records the delivery target Env name on derived Argo Applications.
-	LabelEnv = "plateau.dev/env"
+	LabelEnv = ns.LabelEnv
 	// LabelSourceSecret records the management-cluster source Secret name on projected Argo CD cluster Secrets.
 	LabelSourceSecret = "plateau.dev/source-secret"
 
-	annotationEnvUID = "plateau.dev/env-uid"
+	annotationEnvUID = ns.AnnotationEnvUID
 
 	// RegistrySecretName is the single project-scoped OCI pull/push secret maintained per workload namespace.
 	RegistrySecretName = "plateau-registry"
@@ -54,7 +54,7 @@ const (
 	ArgoCDSecretTypeLabel = "argocd.argoproj.io/secret-type"
 
 	// DefaultArgoCDNamespace is the namespace hosting the shared Argo CD control plane.
-	DefaultArgoCDNamespace = "argocd"
+	DefaultArgoCDNamespace = ns.DefaultArgoCDNamespace
 	// DefaultPlatformNamespace is the management-cluster namespace storing Plateau cluster Secrets.
 	DefaultPlatformNamespace = "plateau"
 	// DefaultInClusterServer is the Kubernetes API server address used by local Argo CD destinations.
@@ -103,9 +103,7 @@ func ArgoRepoSecretName(projectNamespace, connName string) string {
 
 // ArgoApplicationName derives a readable name from the raw project ID and the two target IDs.
 func ArgoApplicationName(projectID, appName, envName string) string {
-	readable := appName + "-" + envName
-	readable = strings.TrimRight(readable[:min(len(readable), 42)], "-")
-	return "pdo-" + readable + "-" + k8s.IdentityCode(projectID, appName, envName)
+	return ns.ArgoApplicationName(projectID, appName, envName)
 }
 
 func truncateDNS1123Name(raw string, maxLen int) string {

@@ -1,0 +1,10 @@
+{"file": ".trellis/spec/guides/cross-layer-thinking-guide.md", "reason": "跨 Proto、DevOps 无状态服务、Argo CD OIDC RBAC 与 Console 前端的数据流与归属一致性"}
+{"file": ".trellis/spec/api/proto/contracts.md", "reason": "AIP-191 单包多 Service 只读查询与 SSE 流式路由排序约定"}
+{"file": ".trellis/spec/servora/proto/annotations.md", "reason": "Servora AuthN / AuthZ / Audit 安全注解规范"}
+{"file": ".trellis/spec/service/backend/index.md", "reason": "微服务后端标准分层与依赖注入规范"}
+{"file": ".trellis/spec/service/backend/layers.md", "reason": "service -> biz <- data 严格单向依赖约束"}
+{"file": ".trellis/spec/plateau/infra/k8s.md", "reason": "internal/ns 分职责空间规则、纯读 Get 不创建空间与共享 StreamPodLogs 规范"}
+{"file": ".trellis/spec/devops/architecture.md", "reason": "平替 Argo CD Web UI 而非重造引擎、Argo CD RBAC 服务放权与项目隔离架构"}
+{"file": ".trellis/spec/devops/backend.md", "reason": "DevOps 无状态服务调用 argocd-server API、SSE 长流保活与受管资源树归属核验规范"}
+{"file": ".trellis/spec/console/architecture.md", "reason": "Console 模块注册表与项目/应用双层侧栏路由规范"}
+{"file": ".trellis/spec/console/frontend.md", "reason": "Console 前端请求错误处理、精简单一核心名词表头与去第三人称文案规范"}

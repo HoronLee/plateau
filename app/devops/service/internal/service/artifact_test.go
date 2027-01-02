@@ -101,8 +101,7 @@ func TestArtifactService_PaginationAndErrors(t *testing.T) {
 	require.NoError(t, err)
 	uc, err := biz.NewArtifactUsecase(&svcStubPipeRepo{apps: apps}, &svcStubRunRepo{runs: runs}, &svcStubRegistry{}, cfg)
 	require.NoError(t, err)
-	svc, err := service.NewArtifactService(uc)
-	require.NoError(t, err)
+	svc := service.NewArtifactService(uc)
 
 	// Paginate ListArtifacts (default push_time desc -> d2 then d1).
 	p1, err := svc.ListArtifacts(t.Context(), &devopsv1.ListArtifactsRequest{

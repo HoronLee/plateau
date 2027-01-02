@@ -8,6 +8,7 @@ import (
 	k8spb "github.com/HoronLee/plateau/api/gen/go/plateau/infra/k8s/v1"
 	auditpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/audit/v1"
 	jwtconfpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/authn/jwt/v1"
+	oidcpb "github.com/HoronLee/plateau/api/gen/go/plateau/security/oidc/v1"
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
 	bootstrapv1 "github.com/Servora-Kit/servora/api/go/servora/bootstrap/v1"
 	natspb "github.com/Servora-Kit/servora/api/go/servora/infra/nats/v1"
@@ -38,7 +39,9 @@ func TestConfigScan(t *testing.T) {
 		"PAC_WEBHOOK_URL",
 		"PAC_PUBLIC_WEBHOOK_URL",
 		"ARGOCD_PUBLIC_ORIGIN",
+		"ARGOCD_INTERNAL_ORIGIN",
 		"IDENTITY_INTERNAL_ORIGIN",
+		"IDENTITY_DEVOPS_CLIENT_SECRET",
 		"TEKTON_RESULTS_URL",
 		"TEKTON_RESULTS_TLS_SECRET_NAMESPACE",
 		"TEKTON_RESULTS_TLS_SECRET_NAME",
@@ -76,10 +79,11 @@ func TestConfigScan(t *testing.T) {
 		devopsCfg := new(conf.Devops)
 		clusterCfg := new(k8spb.Cluster)
 		jwtAuthnCfg := new(jwtconfpb.JwtAuthnConfig)
+		oidcClientCfg := new(oidcpb.OIDCClient)
 		openFGACfg := new(openfgapb.OpenFGA)
 		natsCfg := new(natspb.NATS)
 		auditCfg := new(auditpb.AuditEmitter)
-		require.NoError(t, svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, devopsCfg, clusterCfg, jwtAuthnCfg, openFGACfg, natsCfg, auditCfg))
+		require.NoError(t, svrconfig.Scan(loaded, appCfg, obsCfg, serverCfg, devopsCfg, clusterCfg, jwtAuthnCfg, oidcClientCfg, openFGACfg, natsCfg, auditCfg))
 		require.NoError(t, loaded.Value("registry.k8s").Scan(k8sRegCfg))
 
 		require.Equal(t, "0.0.0.0:20060", serverCfg.GetHttp().GetListen().GetAddr())
@@ -97,6 +101,10 @@ func TestConfigScan(t *testing.T) {
 		require.Equal(t, "http://pipelines-as-code-controller.pipelines-as-code.svc.cluster.local:8080", devopsCfg.GetPacWebhookUrl())
 		require.Empty(t, devopsCfg.GetPacPublicWebhookUrl())
 		require.Equal(t, "https://argocd.plateau.localhost", devopsCfg.GetArgocdPublicUrl())
+		require.Equal(t, "http://argocd-server.argocd.svc.cluster.local", devopsCfg.GetArgocdInternalUrl())
+		require.Equal(t, "devops", oidcClientCfg.GetClientId())
+		require.Equal(t, "https://id.plateau.localhost", oidcClientCfg.GetIssuer())
+		require.Equal(t, "http://identity-service:20000", oidcClientCfg.GetInternalUrl())
 		require.Equal(t, "http://identity-service:20000", devopsCfg.GetIdentityInternalUrl())
 		require.Equal(t, "https://tekton-results-api-service.tekton-pipelines.svc.cluster.local:8080", devopsCfg.GetTektonResultsUrl())
 		require.Equal(t, "tekton-pipelines", devopsCfg.GetTektonResultsTlsSecretNamespace())

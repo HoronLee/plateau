@@ -11,7 +11,6 @@ import (
 	"github.com/HoronLee/plateau/infra/k8s"
 	corecrud "github.com/Servora-Kit/servora/crud"
 	slicecrud "github.com/Servora-Kit/servora/crud/slice"
-	"google.golang.org/protobuf/types/known/timestamppb"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
 	metav1 "k8s.io/apimachinery/pkg/apis/meta/v1"
@@ -38,13 +37,9 @@ func NewRevisionRepo(data *Data) (biz.RevisionRepo, error) {
 		return nil, fmt.Errorf("build Revision ResourcePlan: %w", err)
 	}
 	listFields, err := slicecrud.NewListFields[*cloudrunv1.Revision](
-		slicecrud.Bind(cloudrunv1.RevisionFields.CreateTime, func(rev *cloudrunv1.Revision) *timestamppb.Timestamp {
-			return rev.GetCreateTime()
-		}).Order(),
+		slicecrud.OrderProtoFields[*cloudrunv1.Revision](cloudrunv1.RevisionFields.CreateTime),
 		slicecrud.DefaultOrder[*cloudrunv1.Revision](cloudrunv1.RevisionFields.CreateTime, corecrud.OrderDescending),
-		slicecrud.CursorKey("name", corecrud.OrderDescending, func(rev *cloudrunv1.Revision) string {
-			return rev.GetName()
-		}),
+		slicecrud.ProtoCursorKey[*cloudrunv1.Revision](cloudrunv1.RevisionFields.Name, corecrud.OrderDescending),
 	)
 	if err != nil {
 		return nil, fmt.Errorf("build Revision ListFields: %w", err)

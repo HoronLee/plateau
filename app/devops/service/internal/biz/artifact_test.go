@@ -8,6 +8,7 @@ import (
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	conf "github.com/HoronLee/plateau/app/devops/service/internal/conf/gen"
+	corecrud "github.com/Servora-Kit/servora/crud"
 	"github.com/stretchr/testify/require"
 	"google.golang.org/protobuf/proto"
 	"google.golang.org/protobuf/types/known/timestamppb"
@@ -214,15 +215,19 @@ func TestArtifactUsecase_DigestMergeRerunTagDriftAndIsolation(t *testing.T) {
 	uc, err := biz.NewArtifactUsecase(&stubArtifactPipeRepo{apps: []*devopsv1.Application{appAPI, appExternal}}, &stubArtifactRunRepo{runs: runs}, reg, cfg)
 	require.NoError(t, err)
 
+	plan := corecrud.MustBuildResourcePlan[*devopsv1.Artifact](devopsv1.ArtifactCRUDDescriptor())
+	defaultQuery, err := plan.PrepareList(corecrud.ListInput{})
+	require.NoError(t, err)
+
 	// 1. Application-level built-in Zot aggregation.
-	out, err := uc.ListArtifacts(t.Context(), devopsv1.NewApplicationName(projectID, "api"), "")
+	out, err := uc.ListArtifacts(t.Context(), devopsv1.NewApplicationName(projectID, "api"), "", defaultQuery)
 	require.NoError(t, err)
 	require.False(t, out.RegistryExternal)
 	require.False(t, out.RegistryDegraded)
-	require.Len(t, out.Items, 3)
+	require.Len(t, out.Page.Items(), 3)
 
 	byDigest := map[string]*devopsv1.Artifact{}
-	for _, a := range out.Items {
+	for _, a := range out.Page.Items() {
 		byDigest[a.GetDigest()] = a
 	}
 	// Two reruns merged on digestNew, newest first; failed run excluded.
@@ -242,13 +247,13 @@ func TestArtifactUsecase_DigestMergeRerunTagDriftAndIsolation(t *testing.T) {
 	require.True(t, byDigest[digestMan].GetInRegistry())
 
 	// 2. External registry app degrades cleanly to CI build records.
-	extOut, err := uc.ListArtifacts(t.Context(), devopsv1.NewApplicationName(projectID, "ext-app"), "")
+	extOut, err := uc.ListArtifacts(t.Context(), devopsv1.NewApplicationName(projectID, "ext-app"), "", defaultQuery)
 	require.NoError(t, err)
 	require.True(t, extOut.RegistryExternal)
-	require.Len(t, extOut.Items, 1)
-	require.Equal(t, digestExt, extOut.Items[0].GetDigest())
-	require.False(t, extOut.Items[0].GetInRegistry())
-	require.Equal(t, []string{"v0.1.0"}, extOut.Items[0].GetTags())
+	require.Len(t, extOut.Page.Items(), 1)
+	require.Equal(t, digestExt, extOut.Page.Items()[0].GetDigest())
+	require.False(t, extOut.Page.Items()[0].GetInRegistry())
+	require.Equal(t, []string{"v0.1.0"}, extOut.Page.Items()[0].GetTags())
 
 	// 3. Project-level ListArtifactRepos includes app-bound built-in, external, and unassociated Zot repos.
 	reposOut, err := uc.ListArtifactRepos(t.Context(), projectID, "")
@@ -261,8 +266,8 @@ func TestArtifactUsecase_DigestMergeRerunTagDriftAndIsolation(t *testing.T) {
 
 	// 4. Degraded Zot still retains CI build records.
 	reg.degraded = true
-	degOut, err := uc.ListArtifacts(t.Context(), devopsv1.NewApplicationName(projectID, "api"), "")
+	degOut, err := uc.ListArtifacts(t.Context(), devopsv1.NewApplicationName(projectID, "api"), "", defaultQuery)
 	require.NoError(t, err)
 	require.True(t, degOut.RegistryDegraded)
-	require.Len(t, degOut.Items, 2)
+	require.Len(t, degOut.Page.Items(), 2)
 }

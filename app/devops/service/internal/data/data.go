@@ -33,11 +33,13 @@ var ProviderSet = wire.NewSet(
 	NewOCIRegistry,
 	NewGitProvider,
 	NewTektonResultsClient,
+	NewArgoCDClient,
 	NewRepoConnRepo,
 	NewEnvRepo,
 	NewApplicationRepo,
 	NewPipelineRepo,
 	NewPipelineRunRepo,
+	NewDeploymentRepo,
 	fgapkg.New,
 	infranats.NewOptional,
 )

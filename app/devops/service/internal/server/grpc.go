@@ -31,6 +31,7 @@ func NewGRPCServer(
 	pipelineSvc *service.PipelineService,
 	pipelineRunSvc *service.PipelineRunService,
 	artifactSvc *service.ArtifactService,
+	deploymentSvc *service.DeploymentService,
 	l *slog.Logger,
 ) (*kgrpc.Server, error) {
 	return svrgrpc.NewServer(
@@ -49,6 +50,7 @@ func NewGRPCServer(
 			devopsv1.RegisterPipelineServiceServer(s, pipelineSvc)
 			devopsv1.RegisterPipelineRunServiceServer(s, pipelineRunSvc)
 			devopsv1.RegisterArtifactServiceServer(s, artifactSvc)
+			devopsv1.RegisterDeploymentServiceServer(s, deploymentSvc)
 		}),
 	)
 }

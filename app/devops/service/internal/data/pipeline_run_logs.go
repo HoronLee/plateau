@@ -11,6 +11,7 @@ import (
 
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
+	"github.com/HoronLee/plateau/infra/k8s"
 	tektonv1 "github.com/tektoncd/pipeline/pkg/apis/pipeline/v1"
 	corev1 "k8s.io/api/core/v1"
 	apierrors "k8s.io/apimachinery/pkg/api/errors"
@@ -294,11 +295,6 @@ func waitForPodContainerReady(
 	}
 }
 
-type logLineEvent struct {
-	line string
-	err  error
-}
-
 func streamSinglePodContainerLog(
 	ctx context.Context,
 	coreClient kubernetes.Interface,
@@ -308,118 +304,38 @@ func streamSinglePodContainerLog(
 	onWait func() error,
 	send func(*devopsv1.WatchPipelineRunLogsResponse) error,
 ) (sent bool, truncated bool, err error) {
-	opts := &corev1.PodLogOptions{Container: containerName, Follow: follow}
-	if tailLines > 0 {
-		tl := int64(tailLines)
-		opts.TailLines = &tl
-	}
-
-	rc, openErr := coreClient.CoreV1().Pods(ns).GetLogs(podName, opts).Stream(ctx)
-	if openErr != nil {
-		switch {
-		case apierrors.IsNotFound(openErr):
-			return false, false, errLiveResourcePruned
-		case apierrors.IsBadRequest(openErr):
-			return false, false, nil
-		case ctx.Err() != nil:
-			return false, false, ctx.Err()
-		default:
-			return false, false, translateK8sError(openErr)
-		}
-	}
-	defer func() { _ = rc.Close() }()
-
-	lineCh := make(chan logLineEvent, logBatchMaxLines)
-	go func() {
-		defer close(lineCh)
-		reader := bufio.NewReaderSize(rc, 32*1024)
-		for {
-			line, readErr := readLineUnbounded(reader)
-			if line != "" || readErr == nil {
-				select {
-				case lineCh <- logLineEvent{line: line}:
-				case <-ctx.Done():
-					return
-				}
-			}
-			if readErr != nil {
-				if !errors.Is(readErr, io.EOF) {
-					select {
-					case lineCh <- logLineEvent{err: readErr}:
-					case <-ctx.Done():
-					}
-				}
-				return
-			}
-		}
-	}()
-
-	flushTicker := time.NewTicker(logBatchFlushWait)
-	defer flushTicker.Stop()
-	pingTicker := time.NewTicker(keepAliveInterval)
-	defer pingTicker.Stop()
-
-	batch := make([]string, 0, logBatchMaxLines)
-	var totalBytes int64
-	flush := func(isTruncated bool) error {
-		if len(batch) == 0 && !isTruncated {
-			return nil
-		}
-		chunk := &devopsv1.WatchPipelineRunLogsResponse{
+	sent, truncated, err = k8s.StreamPodLogs(ctx, coreClient, k8s.PodLogStreamOptions{
+		Namespace:   ns,
+		PodName:     podName,
+		Container:   containerName,
+		Follow:      follow,
+		TailLines:   int64(tailLines),
+		MaxBytes:    maxStepLogBytes,
+		BatchLines:  logBatchMaxLines,
+		FlushWindow: logBatchFlushWait,
+		PingWindow:  keepAliveInterval,
+	}, onWait, func(chunk k8s.PodLogChunk) error {
+		return send(&devopsv1.WatchPipelineRunLogsResponse{
 			TaskName:      taskName,
 			StepName:      stepName,
-			Lines:         slices.Clone(batch),
+			Lines:         chunk.Lines,
 			StorageSource: devopsv1.PipelineRunStorageSource_PIPELINE_RUN_STORAGE_SOURCE_LIVE,
-			Truncated:     isTruncated,
-		}
-		batch = batch[:0]
-		sent = true
-		return send(chunk)
-	}
-
-	for {
-		select {
-		case <-ctx.Done():
-			_ = rc.Close()
+			Truncated:     chunk.Truncated,
+		})
+	})
+	if err != nil {
+		switch {
+		case apierrors.IsNotFound(err):
+			return sent, truncated, errLiveResourcePruned
+		case apierrors.IsBadRequest(err):
+			return false, false, nil
+		case ctx.Err() != nil:
 			return sent, truncated, ctx.Err()
-		case <-flushTicker.C:
-			if err := flush(false); err != nil {
-				_ = rc.Close()
-				return sent, truncated, err
-			}
-		case <-pingTicker.C:
-			if err := onWait(); err != nil {
-				_ = rc.Close()
-				return sent, truncated, err
-			}
-		case ev, ok := <-lineCh:
-			if !ok {
-				return sent, truncated, flush(false)
-			}
-			if ev.err != nil {
-				if err := flush(false); err != nil {
-					return sent, truncated, err
-				}
-				if ctx.Err() != nil {
-					return sent, truncated, ctx.Err()
-				}
-				return sent, truncated, translateK8sError(ev.err)
-			}
-			totalBytes += int64(len(ev.line)) + 1
-			if totalBytes > maxStepLogBytes {
-				truncated = true
-				_ = rc.Close()
-				return sent, truncated, flush(true)
-			}
-			batch = append(batch, ev.line)
-			if len(batch) >= logBatchMaxLines {
-				if err := flush(false); err != nil {
-					_ = rc.Close()
-					return sent, truncated, err
-				}
-			}
+		default:
+			return sent, truncated, translateK8sError(err)
 		}
 	}
+	return sent, truncated, nil
 }
 
 func (r *pipelineRunRepo) streamArchivedTaskRunLogs(
@@ -514,7 +430,7 @@ func demuxAndEmitArchivedLog(
 		if ctx.Err() != nil {
 			return ctx.Err()
 		}
-		rawLine, readErr := readLineUnbounded(reader)
+		rawLine, readErr := k8s.ReadLineUnbounded(reader)
 		if rawLine != "" || readErr == nil {
 			step, content := parseArchivedLogLine(rawLine, knownSteps, lastStep)
 			if step != "" {
@@ -712,18 +628,6 @@ func podBelongsToTaskRun(pod *corev1.Pod, pr *tektonv1.PipelineRun, tr *tektonv1
 		return task == tr.Name
 	}
 	return pod.Labels["tekton.dev/pipelineRun"] == pr.Name
-}
-
-func readLineUnbounded(r *bufio.Reader) (string, error) {
-	line, err := r.ReadString('\n')
-	if err != nil && !errors.Is(err, io.EOF) {
-		return "", err
-	}
-	line = strings.TrimRight(line, "\r\n")
-	if errors.Is(err, io.EOF) && line == "" {
-		return "", io.EOF
-	}
-	return line, err
 }
 
 func sleepWithContext(ctx context.Context, d time.Duration) error {

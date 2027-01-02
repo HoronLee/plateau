@@ -1092,6 +1092,466 @@ export function createArtifactServiceClient(
     },
   };
 }
+// DeploymentErrorReason classifies domain failures returned by DeploymentService.
+export type DeploymentErrorReason =
+  | 'DEPLOYMENT_ERROR_REASON_CLUSTER_UNAVAILABLE'
+  | 'DEPLOYMENT_ERROR_REASON_CONFLICT'
+  | 'DEPLOYMENT_ERROR_REASON_INVALID_ARGUMENT'
+  | 'DEPLOYMENT_ERROR_REASON_NOT_FOUND'
+  | 'DEPLOYMENT_ERROR_REASON_UNSPECIFIED';
+// DeploymentSyncState normalizes GitOps configuration synchronization states.
+export type DeploymentSyncState =
+  | 'DEPLOYMENT_SYNC_STATE_OUT_OF_SYNC'
+  | 'DEPLOYMENT_SYNC_STATE_SYNC_FAILED'
+  | 'DEPLOYMENT_SYNC_STATE_SYNCED'
+  | 'DEPLOYMENT_SYNC_STATE_UNKNOWN'
+  | 'DEPLOYMENT_SYNC_STATE_UNSPECIFIED';
+// DeploymentHealthState normalizes Kubernetes resource runtime health states.
+export type DeploymentHealthState =
+  | 'DEPLOYMENT_HEALTH_STATE_DEGRADED'
+  | 'DEPLOYMENT_HEALTH_STATE_HEALTHY'
+  | 'DEPLOYMENT_HEALTH_STATE_MISSING'
+  | 'DEPLOYMENT_HEALTH_STATE_PROGRESSING'
+  | 'DEPLOYMENT_HEALTH_STATE_SUSPENDED'
+  | 'DEPLOYMENT_HEALTH_STATE_UNKNOWN'
+  | 'DEPLOYMENT_HEALTH_STATE_UNSPECIFIED';
+// Deployment represents one application's GitOps delivery state in one target environment.
+export type Deployment = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  applicationDisplayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  applicationId?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  argoApplication?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  argoUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  artifacts?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  autoSync?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  clusterMessage?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  clusterUnreachable?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  connRef?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  env?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  envDisplayName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  externalUrls?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  healthState?: DeploymentHealthState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  history?: DeploymentHistoryEntry[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  internalUrls?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  lastDeployedTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  location?: string;
+  //
+  // Behaviors: IDENTIFIER
+  name?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  path?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  repoUrl?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  resources?: DeploymentResource[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  syncError?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  syncState?: DeploymentSyncState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  syncedRevision?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetNamespace?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  targetRevision?: string;
+};
+
+// DeploymentResource describes one Kubernetes object (or owned child ReplicaSet/Pod) in a deployment hierarchy.
+export type DeploymentResource = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  containers?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  depth?: number;
+  //
+  // Behaviors: OUTPUT_ONLY
+  group?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  hasPreviousLogs?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  healthState?: DeploymentHealthState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  kind?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  liveExists?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  namespace?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  parentUid?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  resourceName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  summary?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  syncState?: DeploymentSyncState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  uid?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  version?: string;
+};
+
+// DeploymentHistoryEntry records one synchronization attempt tracked by Argo CD.
+export type DeploymentHistoryEntry = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  artifacts?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  deployTime?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  id?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  message?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  resultState?: DeploymentSyncState;
+  //
+  // Behaviors: OUTPUT_ONLY
+  revision?: string;
+};
+
+// DeploymentResourceEvent represents one Kubernetes Event associated with an owned resource.
+export type DeploymentResourceEvent = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  count?: number;
+  //
+  // Behaviors: OUTPUT_ONLY
+  lastTimestamp?: wellKnownTimestamp;
+  //
+  // Behaviors: OUTPUT_ONLY
+  message?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  reason?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  type?: string;
+};
+
+// ListDeploymentsRequest lists deployment summaries under one Application or "-" for all applications in a project.
+export type ListDeploymentsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  env?: string;
+  //
+  // Behaviors: OPTIONAL
+  filter?: string;
+  //
+  // Behaviors: OPTIONAL
+  orderBy?: string;
+  //
+  // Behaviors: OPTIONAL
+  pageSize?: number;
+  //
+  // Behaviors: OPTIONAL
+  pageToken?: string;
+  //
+  // Behaviors: REQUIRED
+  parent?: string;
+};
+
+// ListDeploymentsResponse returns a page of deployment summaries.
+export type ListDeploymentsResponse = {
+  deployments?: Deployment[];
+  nextPageToken?: string;
+};
+
+// GetDeploymentRequest retrieves one deployment target with resource hierarchy and sync history.
+export type GetDeploymentRequest = {
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+};
+
+// InspectDeploymentResourceRequest selects one owned Kubernetes object within a deployment to inspect.
+export type InspectDeploymentResourceRequest = {
+  //
+  // Behaviors: OPTIONAL
+  group?: string;
+  //
+  // Behaviors: REQUIRED
+  kind?: string;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+  //
+  // Behaviors: REQUIRED
+  resourceName?: string;
+};
+
+// InspectDeploymentResourceResponse returns Kubernetes Events and sanitized live YAML manifest for one resource.
+export type InspectDeploymentResourceResponse = {
+  //
+  // Behaviors: OUTPUT_ONLY
+  containers?: string[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  events?: DeploymentResourceEvent[];
+  //
+  // Behaviors: OUTPUT_ONLY
+  group?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  hasPreviousLogs?: boolean;
+  //
+  // Behaviors: OUTPUT_ONLY
+  kind?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  liveManifestYaml?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  resourceName?: string;
+  //
+  // Behaviors: OUTPUT_ONLY
+  version?: string;
+};
+
+// WatchDeploymentLogsRequest streams live or previous-crashed container output for an owned Pod.
+export type WatchDeploymentLogsRequest = {
+  //
+  // Behaviors: OPTIONAL
+  containerName?: string;
+  //
+  // Behaviors: OPTIONAL
+  follow?: boolean;
+  //
+  // Behaviors: REQUIRED
+  name?: string;
+  //
+  // Behaviors: REQUIRED
+  podName?: string;
+  //
+  // Behaviors: OPTIONAL
+  previous?: boolean;
+  //
+  // Behaviors: OPTIONAL
+  tailLines?: number;
+};
+
+// WatchDeploymentLogsResponse carries a batched chunk of Pod container log lines.
+export type WatchDeploymentLogsResponse = {
+  containerName?: string;
+  eof?: boolean;
+  lines?: string[];
+  podName?: string;
+  truncated?: boolean;
+};
+
+// DeploymentService exposes read-only GitOps deployment status, Kubernetes resource hierarchies,
+// live manifests/events inspection, and Pod container log streams across environments.
+export interface DeploymentService {
+  // ListDeployments paginates deployment summaries for one application or across all applications ("-") in a project.
+  ListDeployments(
+    request: ListDeploymentsRequest,
+  ): Promise<ListDeploymentsResponse>;
+  // WatchDeploymentLogs streams live or previous-crashed container stdout/stderr for an owned Pod.
+  // Declared before GetDeployment so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+  WatchDeploymentLogs(
+    request: WatchDeploymentLogsRequest,
+  ): ServerStream<WatchDeploymentLogsResponse>;
+  // InspectDeploymentResource retrieves Kubernetes Events and sanitized live YAML manifest for one owned resource.
+  // Declared before GetDeployment so Kratos gorilla/mux matches ":inspectResource" before the wildcard "{name}" GET route.
+  InspectDeploymentResource(
+    request: InspectDeploymentResourceRequest,
+  ): Promise<InspectDeploymentResourceResponse>;
+  // GetDeployment returns metadata, hierarchical Kubernetes resources, and sync history for one deployment target.
+  GetDeployment(
+    request: GetDeploymentRequest,
+  ): Promise<Deployment>;
+}
+
+export function createDeploymentServiceClient(
+  transport: ClientTransport,
+): DeploymentService {
+  return {
+    ListDeployments(request) {
+      if (request.parent === undefined || request.parent === null || request.parent === '') {
+        throw new Error('missing required field request.parent');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.parent)}/deployments`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.env !== undefined && request.env !== null) {
+        queryParams.push(
+          `env=${encodeURIComponent(request.env.toString())}`,
+        );
+      }
+      if (request.pageSize !== undefined && request.pageSize !== null) {
+        queryParams.push(
+          `pageSize=${encodeURIComponent(request.pageSize.toString())}`,
+        );
+      }
+      if (request.pageToken !== undefined && request.pageToken !== null) {
+        queryParams.push(
+          `pageToken=${encodeURIComponent(request.pageToken.toString())}`,
+        );
+      }
+      if (request.filter !== undefined && request.filter !== null) {
+        queryParams.push(
+          `filter=${encodeURIComponent(request.filter.toString())}`,
+        );
+      }
+      if (request.orderBy !== undefined && request.orderBy !== null) {
+        queryParams.push(
+          `orderBy=${encodeURIComponent(request.orderBy.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<ListDeploymentsResponse>(uri, 'GET', body, {
+        service: 'DeploymentService',
+        method: 'ListDeployments',
+      });
+    },
+    WatchDeploymentLogs(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}:watchLogs`;
+      const queryParams: string[] = [];
+      if (request.podName !== undefined && request.podName !== null) {
+        queryParams.push(
+          `podName=${encodeURIComponent(request.podName.toString())}`,
+        );
+      }
+      if (request.containerName !== undefined && request.containerName !== null) {
+        queryParams.push(
+          `containerName=${encodeURIComponent(request.containerName.toString())}`,
+        );
+      }
+      if (request.previous !== undefined && request.previous !== null) {
+        queryParams.push(
+          `previous=${encodeURIComponent(request.previous.toString())}`,
+        );
+      }
+      if (request.follow !== undefined && request.follow !== null) {
+        queryParams.push(
+          `follow=${encodeURIComponent(request.follow.toString())}`,
+        );
+      }
+      if (request.tailLines !== undefined && request.tailLines !== null) {
+        queryParams.push(
+          `tailLines=${encodeURIComponent(request.tailLines.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.serverStream<WatchDeploymentLogsResponse>(uri, {
+        service: 'DeploymentService',
+        method: 'WatchDeploymentLogs',
+      });
+    },
+    InspectDeploymentResource(request) {
+      if (request.kind === undefined || request.kind === null || request.kind === '') {
+        throw new Error('missing required field request.kind');
+      }
+      if (request.resourceName === undefined || request.resourceName === null || request.resourceName === '') {
+        throw new Error('missing required field request.resource_name');
+      }
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}:inspectResource`;
+      const body = null;
+      const queryParams: string[] = [];
+      if (request.group !== undefined && request.group !== null) {
+        queryParams.push(
+          `group=${encodeURIComponent(request.group.toString())}`,
+        );
+      }
+      if (request.kind !== undefined && request.kind !== null) {
+        queryParams.push(
+          `kind=${encodeURIComponent(request.kind.toString())}`,
+        );
+      }
+      if (request.resourceName !== undefined && request.resourceName !== null) {
+        queryParams.push(
+          `resourceName=${encodeURIComponent(request.resourceName.toString())}`,
+        );
+      }
+      let uri = path;
+      if (queryParams.length > 0) {
+        uri += `?${queryParams.join('&')}`;
+      }
+      return transport.unary<InspectDeploymentResourceResponse>(uri, 'GET', body, {
+        service: 'DeploymentService',
+        method: 'InspectDeploymentResource',
+      });
+    },
+    GetDeployment(request) {
+      if (request.name === undefined || request.name === null || request.name === '') {
+        throw new Error('missing required field request.name');
+      }
+      const path = `v1/devops/${encodeMultiSegmentPath(request.name)}`;
+      const body = null;
+      return transport.unary<Deployment>(path, 'GET', body, {
+        service: 'DeploymentService',
+        method: 'GetDeployment',
+      });
+    },
+  };
+}
 // EnvErrorReason classifies domain failures returned by EnvService.
 export type EnvErrorReason =
   | 'ENV_ERROR_REASON_ALREADY_EXISTS'
@@ -2169,6 +2629,7 @@ export function createRepoConnServiceClient(
 export class ApiClient {
   private _applicationService?: ApplicationService;
   private _artifactService?: ArtifactService;
+  private _deploymentService?: DeploymentService;
   private _envService?: EnvService;
   private _locationService?: LocationService;
   private _pipelineRunService?: PipelineRunService;
@@ -2186,6 +2647,10 @@ export class ApiClient {
 
   get artifactService(): ArtifactService {
     return this._artifactService ??= createArtifactServiceClient(this._transport);
+  }
+
+  get deploymentService(): DeploymentService {
+    return this._deploymentService ??= createDeploymentServiceClient(this._transport);
   }
 
   get envService(): EnvService {

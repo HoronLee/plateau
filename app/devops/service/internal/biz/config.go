@@ -41,6 +41,7 @@ func NormalizeConfig(in *conf.Devops) (*conf.Devops, error) {
 	cfg.PacWebhookUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetPacWebhookUrl()), "/"))
 	cfg.PacPublicWebhookUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetPacPublicWebhookUrl()), "/"))
 	cfg.ArgocdPublicUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetArgocdPublicUrl()), "/"))
+	cfg.ArgocdInternalUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetArgocdInternalUrl()), "/"))
 	cfg.IdentityInternalUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetIdentityInternalUrl()), "/"))
 	cfg.TektonResultsUrl = proto.String(strings.TrimRight(strings.TrimSpace(cfg.GetTektonResultsUrl()), "/"))
 	cfg.TektonResultsTlsSecretNamespace = proto.String(strings.TrimSpace(cfg.GetTektonResultsTlsSecretNamespace()))

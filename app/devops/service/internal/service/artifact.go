@@ -5,16 +5,13 @@ import (
 	"encoding/base64"
 	"encoding/json"
 	"errors"
-	"fmt"
 	"net/http"
 	"strings"
-	"time"
 
 	devopsv1 "github.com/HoronLee/plateau/api/gen/go/plateau/devops/v1"
 	resourcemanagerv1 "github.com/HoronLee/plateau/api/gen/go/plateau/resourcemanager/v1"
 	"github.com/HoronLee/plateau/app/devops/service/internal/biz"
 	corecrud "github.com/Servora-Kit/servora/crud"
-	slicecrud "github.com/Servora-Kit/servora/crud/slice"
 	terrors "github.com/Servora-Kit/servora/transport/errors"
 	kerrors "github.com/go-kratos/kratos/v3/errors"
 )
@@ -27,48 +24,16 @@ const (
 // ArtifactService adapts plateau.devops.v1.ArtifactServiceServer to biz.ArtifactUsecase.
 type ArtifactService struct {
 	devopsv1.UnimplementedArtifactServiceServer
-	uc         *biz.ArtifactUsecase
-	plan       *corecrud.ResourcePlan[*devopsv1.Artifact]
-	listFields *slicecrud.ListFields[*devopsv1.Artifact]
+	uc   *biz.ArtifactUsecase
+	plan *corecrud.ResourcePlan[*devopsv1.Artifact]
 }
 
-// NewArtifactService constructs ArtifactService with precompiled AIP CRUD filtering, ordering, and pagination.
-func NewArtifactService(uc *biz.ArtifactUsecase) (*ArtifactService, error) {
-	if uc == nil {
-		return nil, fmt.Errorf("devops artifact service: usecase is nil")
-	}
-	listFields, err := slicecrud.NewListFields[*devopsv1.Artifact](
-		slicecrud.Bind(devopsv1.ArtifactFields.Digest, func(a *devopsv1.Artifact) string {
-			return a.GetDigest()
-		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.ArtifactFields.Platform, func(a *devopsv1.Artifact) string {
-			return a.GetPlatform()
-		}).Filter(),
-		slicecrud.Bind(devopsv1.ArtifactFields.SizeBytes, func(a *devopsv1.Artifact) int64 {
-			return a.GetSizeBytes()
-		}).Filter().Order(),
-		slicecrud.Bind(devopsv1.ArtifactFields.InRegistry, func(a *devopsv1.Artifact) bool {
-			return a.GetInRegistry()
-		}).Filter(),
-		slicecrud.Bind(devopsv1.ArtifactFields.PushTime, func(a *devopsv1.Artifact) time.Time {
-			if a.GetPushTime() == nil {
-				return time.Time{}
-			}
-			return a.GetPushTime().AsTime()
-		}).Filter().Order(),
-		slicecrud.DefaultOrder[*devopsv1.Artifact](devopsv1.ArtifactFields.PushTime, corecrud.OrderDescending),
-		slicecrud.CursorKey("digest", corecrud.OrderAscending, func(a *devopsv1.Artifact) string {
-			return a.GetDigest()
-		}),
-	)
-	if err != nil {
-		return nil, fmt.Errorf("devops artifact service: build list fields: %w", err)
-	}
+// NewArtifactService constructs ArtifactService with a precompiled AIP CRUD ResourcePlan.
+func NewArtifactService(uc *biz.ArtifactUsecase) *ArtifactService {
 	return &ArtifactService{
-		uc:         uc,
-		plan:       corecrud.MustBuildResourcePlan[*devopsv1.Artifact](devopsv1.ArtifactCRUDDescriptor()),
-		listFields: listFields,
-	}, nil
+		uc:   uc,
+		plan: corecrud.MustBuildResourcePlan[*devopsv1.Artifact](devopsv1.ArtifactCRUDDescriptor()),
+	}
 }
 
 func (s *ArtifactService) ListArtifactRepos(
@@ -141,25 +106,14 @@ func (s *ArtifactService) ListArtifacts(
 		return nil, err
 	}
 
-	out, err := s.uc.ListArtifacts(ctx, appName, req.GetQuery())
-	if err != nil {
-		return nil, artifactError(ctx, err)
-	}
-
-	fingerprint := strings.Join([]string{
-		"devops.artifacts.v1",
-		appName.Project,
-		appName.Application,
-		strings.ToLower(strings.TrimSpace(req.GetQuery())),
-	}, "|")
-	page, err := slicecrud.List(out.Items, query, s.listFields, []byte(fingerprint))
+	out, err := s.uc.ListArtifacts(ctx, appName, req.GetQuery(), query)
 	if err != nil {
 		return nil, artifactError(ctx, err)
 	}
 
 	return &devopsv1.ListArtifactsResponse{
-		Artifacts:        page.Items(),
-		NextPageToken:    page.NextPageToken(),
+		Artifacts:        out.Page.Items(),
+		NextPageToken:    out.Page.NextPageToken(),
 		Repo:             out.Repo,
 		RegistryWebUrl:   out.RegistryWebURL,
 		RegistryExternal: out.RegistryExternal,

@@ -31,21 +31,25 @@ type fakeEventRepo struct {
 func newFakeEventListFields(t *testing.T) *slicecrud.ListFields[*auditv1.Event] {
 	t.Helper()
 	fields, err := slicecrud.NewListFields[*auditv1.Event](
-		slicecrud.Bind(auditv1.EventFields.OccurredTime, func(ev *auditv1.Event) *timestamppb.Timestamp { return ev.GetOccurredTime() }).Filter().Order(),
-		slicecrud.Bind(auditv1.EventFields.EventId, func(ev *auditv1.Event) string { return ev.GetEventId() }).Filter().Order(),
-		slicecrud.Bind(auditv1.EventFields.Category, func(ev *auditv1.Event) securityauditpb.AuditCategory { return ev.GetCategory() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.Service, func(ev *auditv1.Event) string { return ev.GetService() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.EventType, func(ev *auditv1.Event) string { return ev.GetEventType() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.Operation, func(ev *auditv1.Event) string { return ev.GetOperation() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.ActorType, func(ev *auditv1.Event) string { return ev.GetActorType() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.ActorId, func(ev *auditv1.Event) string { return ev.GetActorId() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.ClientId, func(ev *auditv1.Event) string { return ev.GetClientId() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.ResourceType, func(ev *auditv1.Event) string { return ev.GetResourceType() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.ResourceName, func(ev *auditv1.Event) string { return ev.GetResourceName() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.Success, func(ev *auditv1.Event) bool { return ev.GetSuccess() }).Filter(),
-		slicecrud.Bind(auditv1.EventFields.TraceId, func(ev *auditv1.Event) string { return ev.GetTraceId() }).Filter(),
+		slicecrud.FilterOrderProtoFields[*auditv1.Event](
+			auditv1.EventFields.OccurredTime,
+			auditv1.EventFields.EventId,
+		),
+		slicecrud.FilterProtoFields[*auditv1.Event](
+			auditv1.EventFields.Category,
+			auditv1.EventFields.Service,
+			auditv1.EventFields.EventType,
+			auditv1.EventFields.Operation,
+			auditv1.EventFields.ActorType,
+			auditv1.EventFields.ActorId,
+			auditv1.EventFields.ClientId,
+			auditv1.EventFields.ResourceType,
+			auditv1.EventFields.ResourceName,
+			auditv1.EventFields.Success,
+			auditv1.EventFields.TraceId,
+		),
 		slicecrud.DefaultOrder[*auditv1.Event](auditv1.EventFields.OccurredTime, corecrud.OrderDescending),
-		slicecrud.CursorKey("event_id", corecrud.OrderDescending, func(ev *auditv1.Event) string { return ev.GetEventId() }),
+		slicecrud.ProtoCursorKey[*auditv1.Event](auditv1.EventFields.EventId, corecrud.OrderDescending),
 	)
 	if err != nil {
 		t.Fatalf("NewListFields() error = %v", err)

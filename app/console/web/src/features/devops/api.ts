@@ -9,8 +9,10 @@ import {
   type DeleteApplicationRequest,
   type DeleteEnvRequest,
   type DeleteRepoConnRequest,
+  type Deployment,
   type DiscoverReposRequest,
   type Env,
+  type InspectDeploymentResourceResponse,
   type Pipeline,
   type PipelineRunState,
   type RepoConn,
@@ -22,6 +24,7 @@ import {
   type UpdateRepoConnRequest,
 } from "@plateau/api/plateau/devops/v1"
 import { ApplicationName } from "@plateau/api/plateau/devops/v1/application.crud"
+import { DeploymentName } from "@plateau/api/plateau/devops/v1/deployment.crud"
 import { PipelineRunName } from "@plateau/api/plateau/devops/v1/pipeline_run.crud"
 import { RepoConnName } from "@plateau/api/plateau/devops/v1/repo_conn.crud"
 import type { Location } from "@plateau/api/plateau/location/v1"
@@ -44,6 +47,7 @@ import {
 } from "@/api/queries"
 import { availableLocations } from "@/features/cloudrun/quota"
 import { canManageServices, isTemporaryReadError } from "@/features/cloudrun/service-model"
+import { isDeploymentTransient } from "./deployment-status"
 
 export function createDevOpsApi(signal?: AbortSignal, sse?: SSEOptions) {
   return createApiClient(createTransport(consoleHttpClient, { signal, sse }))
@@ -70,6 +74,17 @@ export const devopsKeys = {
     applicationId: string,
     params: ApplicationArtifactsQueryParams
   ) => ["devops", project, "applicationArtifacts", applicationId, params] as const,
+  deployments: (
+    project: string,
+    params: { applicationId?: string; env?: string }
+  ) => ["devops", project, "deployments", params] as const,
+  deployment: (name: string) => ["devops", "deployment", name] as const,
+  deploymentResource: (
+    name: string,
+    group: string,
+    kind: string,
+    resourceName: string
+  ) => ["devops", "deploymentResource", name, group, kind, resourceName] as const,
 }
 
 export interface ArtifactReposQueryParams {
@@ -552,6 +567,7 @@ export function useDevOpsWriter(projectId: string) {
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
+      void client.invalidateQueries({ queryKey: ["devops", projectId, "deployments"] })
       return created
     },
     async updateApplication(request: UpdateApplicationRequest) {
@@ -564,6 +580,7 @@ export function useDevOpsWriter(projectId: string) {
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
+      void client.invalidateQueries({ queryKey: ["devops", projectId, "deployments"] })
       return updated
     },
     async deleteApplication(request: DeleteApplicationRequest) {
@@ -576,6 +593,105 @@ export function useDevOpsWriter(projectId: string) {
       void client.invalidateQueries({ queryKey: devopsKeys.applications(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.repoConns(projectId) })
       void client.invalidateQueries({ queryKey: devopsKeys.envs(projectId) })
+      void client.invalidateQueries({ queryKey: ["devops", projectId, "deployments"] })
     },
   }
+}
+
+export function useDeployments(
+  projectId: string,
+  params: { applicationId?: string; env?: string; enabled?: boolean } = {}
+) {
+  const applicationSegment = params.applicationId?.trim() || "-"
+  const parent = ApplicationName.format({
+    project: projectId,
+    application: applicationSegment,
+  })
+  const keyParams = {
+    applicationId: params.applicationId?.trim() || undefined,
+    env: params.env?.trim() || undefined,
+  }
+  return useQuery({
+    queryKey: devopsKeys.deployments(projectId, keyParams),
+    enabled: (params.enabled ?? true) && Boolean(projectId),
+    queryFn: async ({ signal }) => {
+      const { deploymentService } = createDevOpsApi(signal)
+      const items: Deployment[] = []
+      let pageToken: string | undefined
+      do {
+        const page = await deploymentService
+          .ListDeployments({
+            parent,
+            env: keyParams.env,
+            pageSize: 200,
+            pageToken,
+          })
+          .catch(onRequestError)
+        items.push(...(page.deployments ?? []))
+        pageToken = page.nextPageToken || undefined
+      } while (pageToken)
+      return items
+    },
+    refetchIntervalInBackground: false,
+    refetchInterval: ({ state }) => {
+      if (state.error && !isTemporaryReadError(state.error)) return false
+      return state.data?.some(isDeploymentTransient) ? 5_000 : 15_000
+    },
+  })
+}
+
+export function useDeployment(
+  projectId?: string,
+  applicationId?: string,
+  envId?: string
+) {
+  const name =
+    projectId && applicationId && envId
+      ? DeploymentName.format({
+          project: projectId,
+          application: applicationId,
+          deployment: envId,
+        })
+      : ""
+  return useQuery({
+    queryKey: devopsKeys.deployment(name),
+    enabled: Boolean(name),
+    queryFn: ({ signal }) =>
+      createDevOpsApi(signal)
+        .deploymentService.GetDeployment({ name })
+        .catch(onRequestError),
+    refetchIntervalInBackground: false,
+    refetchInterval: ({ state }) => {
+      if (state.error && !isTemporaryReadError(state.error)) return false
+      return isDeploymentTransient(state.data) ? 5_000 : 15_000
+    },
+  })
+}
+
+export function useDeploymentResourceInspect(
+  deploymentName?: string,
+  target?: { group?: string; kind: string; resourceName: string },
+  enabled = true
+) {
+  const group = target?.group?.trim() ?? ""
+  const kind = target?.kind?.trim() ?? ""
+  const resourceName = target?.resourceName?.trim() ?? ""
+  return useQuery<InspectDeploymentResourceResponse>({
+    queryKey: devopsKeys.deploymentResource(
+      deploymentName ?? "",
+      group,
+      kind,
+      resourceName
+    ),
+    enabled: enabled && Boolean(deploymentName && kind && resourceName),
+    queryFn: ({ signal }) =>
+      createDevOpsApi(signal)
+        .deploymentService.InspectDeploymentResource({
+          name: deploymentName!,
+          group: group || undefined,
+          kind,
+          resourceName,
+        })
+        .catch(onRequestError),
+  })
 }

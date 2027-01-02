@@ -211,6 +211,186 @@ paths:
                         application/json:
                             schema:
                                 $ref: '#/components/schemas/ListArtifactsResponse'
+    /v1/devops/projects/{project}/applications/{application}/deployments:
+        get:
+            tags:
+                - DeploymentService
+            description: ListDeployments paginates deployment summaries for one application or across all applications ("-") in a project.
+            operationId: DeploymentService_ListDeployments
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+                - name: env
+                  in: query
+                  schema:
+                    type: string
+                - name: pageSize
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+                - name: pageToken
+                  in: query
+                  schema:
+                    type: string
+                - name: filter
+                  in: query
+                  schema:
+                    type: string
+                - name: orderBy
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/ListDeploymentsResponse'
+    /v1/devops/projects/{project}/applications/{application}/deployments/{deployment}:
+        get:
+            tags:
+                - DeploymentService
+            description: GetDeployment returns metadata, hierarchical Kubernetes resources, and sync history for one deployment target.
+            operationId: DeploymentService_GetDeployment
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+                - name: deployment
+                  in: path
+                  description: The deployment id.
+                  required: true
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/Deployment'
+    /v1/devops/projects/{project}/applications/{application}/deployments/{deployment}:inspectResource:
+        get:
+            tags:
+                - DeploymentService
+            description: |-
+                InspectDeploymentResource retrieves Kubernetes Events and sanitized live YAML manifest for one owned resource.
+                 Declared before GetDeployment so Kratos gorilla/mux matches ":inspectResource" before the wildcard "{name}" GET route.
+            operationId: DeploymentService_InspectDeploymentResource
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+                - name: deployment
+                  in: path
+                  description: The deployment id.
+                  required: true
+                  schema:
+                    type: string
+                - name: group
+                  in: query
+                  schema:
+                    type: string
+                - name: kind
+                  in: query
+                  schema:
+                    type: string
+                - name: resourceName
+                  in: query
+                  schema:
+                    type: string
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/InspectDeploymentResourceResponse'
+    /v1/devops/projects/{project}/applications/{application}/deployments/{deployment}:watchLogs:
+        get:
+            tags:
+                - DeploymentService
+            description: |-
+                WatchDeploymentLogs streams live or previous-crashed container stdout/stderr for an owned Pod.
+                 Declared before GetDeployment so Kratos gorilla/mux matches ":watchLogs" before the wildcard "{name}" GET route.
+            operationId: DeploymentService_WatchDeploymentLogs
+            parameters:
+                - name: project
+                  in: path
+                  description: The project id.
+                  required: true
+                  schema:
+                    type: string
+                - name: application
+                  in: path
+                  description: The application id.
+                  required: true
+                  schema:
+                    type: string
+                - name: deployment
+                  in: path
+                  description: The deployment id.
+                  required: true
+                  schema:
+                    type: string
+                - name: podName
+                  in: query
+                  schema:
+                    type: string
+                - name: containerName
+                  in: query
+                  schema:
+                    type: string
+                - name: previous
+                  in: query
+                  schema:
+                    type: boolean
+                - name: follow
+                  in: query
+                  schema:
+                    type: boolean
+                - name: tailLines
+                  in: query
+                  schema:
+                    type: integer
+                    format: int32
+            responses:
+                "200":
+                    description: OK
+                    content:
+                        application/json:
+                            schema:
+                                $ref: '#/components/schemas/WatchDeploymentLogsResponse'
     /v1/devops/projects/{project}/applications/{application}/starterPipeline:
         get:
             tags:
@@ -1191,6 +1371,232 @@ components:
                     readOnly: true
                     type: string
             description: DeliveryTargetStatus exposes controller-derived Argo CD and target environment metadata for one target.
+        Deployment:
+            type: object
+            properties:
+                name:
+                    type: string
+                applicationId:
+                    readOnly: true
+                    type: string
+                applicationDisplayName:
+                    readOnly: true
+                    type: string
+                env:
+                    readOnly: true
+                    type: string
+                envDisplayName:
+                    readOnly: true
+                    type: string
+                location:
+                    readOnly: true
+                    type: string
+                targetNamespace:
+                    readOnly: true
+                    type: string
+                connRef:
+                    readOnly: true
+                    type: string
+                repoUrl:
+                    readOnly: true
+                    type: string
+                targetRevision:
+                    readOnly: true
+                    type: string
+                path:
+                    readOnly: true
+                    type: string
+                autoSync:
+                    readOnly: true
+                    type: boolean
+                syncState:
+                    readOnly: true
+                    enum:
+                        - DEPLOYMENT_SYNC_STATE_UNSPECIFIED
+                        - DEPLOYMENT_SYNC_STATE_SYNCED
+                        - DEPLOYMENT_SYNC_STATE_OUT_OF_SYNC
+                        - DEPLOYMENT_SYNC_STATE_SYNC_FAILED
+                        - DEPLOYMENT_SYNC_STATE_UNKNOWN
+                    type: string
+                    format: enum
+                healthState:
+                    readOnly: true
+                    enum:
+                        - DEPLOYMENT_HEALTH_STATE_UNSPECIFIED
+                        - DEPLOYMENT_HEALTH_STATE_HEALTHY
+                        - DEPLOYMENT_HEALTH_STATE_PROGRESSING
+                        - DEPLOYMENT_HEALTH_STATE_DEGRADED
+                        - DEPLOYMENT_HEALTH_STATE_MISSING
+                        - DEPLOYMENT_HEALTH_STATE_SUSPENDED
+                        - DEPLOYMENT_HEALTH_STATE_UNKNOWN
+                    type: string
+                    format: enum
+                syncedRevision:
+                    readOnly: true
+                    type: string
+                syncError:
+                    readOnly: true
+                    type: string
+                artifacts:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                externalUrls:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                internalUrls:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                argoApplication:
+                    readOnly: true
+                    type: string
+                argoUrl:
+                    readOnly: true
+                    type: string
+                clusterUnreachable:
+                    readOnly: true
+                    type: boolean
+                clusterMessage:
+                    readOnly: true
+                    type: string
+                lastDeployedTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+                resources:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DeploymentResource'
+                history:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DeploymentHistoryEntry'
+            description: Deployment represents one application's GitOps delivery state in one target environment.
+        DeploymentHistoryEntry:
+            type: object
+            properties:
+                id:
+                    readOnly: true
+                    type: string
+                revision:
+                    readOnly: true
+                    type: string
+                artifacts:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                resultState:
+                    readOnly: true
+                    enum:
+                        - DEPLOYMENT_SYNC_STATE_UNSPECIFIED
+                        - DEPLOYMENT_SYNC_STATE_SYNCED
+                        - DEPLOYMENT_SYNC_STATE_OUT_OF_SYNC
+                        - DEPLOYMENT_SYNC_STATE_SYNC_FAILED
+                        - DEPLOYMENT_SYNC_STATE_UNKNOWN
+                    type: string
+                    format: enum
+                message:
+                    readOnly: true
+                    type: string
+                deployTime:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: DeploymentHistoryEntry records one synchronization attempt tracked by Argo CD.
+        DeploymentResource:
+            type: object
+            properties:
+                group:
+                    readOnly: true
+                    type: string
+                version:
+                    readOnly: true
+                    type: string
+                kind:
+                    readOnly: true
+                    type: string
+                namespace:
+                    readOnly: true
+                    type: string
+                resourceName:
+                    readOnly: true
+                    type: string
+                uid:
+                    readOnly: true
+                    type: string
+                parentUid:
+                    readOnly: true
+                    type: string
+                depth:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                syncState:
+                    readOnly: true
+                    enum:
+                        - DEPLOYMENT_SYNC_STATE_UNSPECIFIED
+                        - DEPLOYMENT_SYNC_STATE_SYNCED
+                        - DEPLOYMENT_SYNC_STATE_OUT_OF_SYNC
+                        - DEPLOYMENT_SYNC_STATE_SYNC_FAILED
+                        - DEPLOYMENT_SYNC_STATE_UNKNOWN
+                    type: string
+                    format: enum
+                healthState:
+                    readOnly: true
+                    enum:
+                        - DEPLOYMENT_HEALTH_STATE_UNSPECIFIED
+                        - DEPLOYMENT_HEALTH_STATE_HEALTHY
+                        - DEPLOYMENT_HEALTH_STATE_PROGRESSING
+                        - DEPLOYMENT_HEALTH_STATE_DEGRADED
+                        - DEPLOYMENT_HEALTH_STATE_MISSING
+                        - DEPLOYMENT_HEALTH_STATE_SUSPENDED
+                        - DEPLOYMENT_HEALTH_STATE_UNKNOWN
+                    type: string
+                    format: enum
+                summary:
+                    readOnly: true
+                    type: string
+                containers:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                hasPreviousLogs:
+                    readOnly: true
+                    type: boolean
+                liveExists:
+                    readOnly: true
+                    type: boolean
+            description: DeploymentResource describes one Kubernetes object (or owned child ReplicaSet/Pod) in a deployment hierarchy.
+        DeploymentResourceEvent:
+            type: object
+            properties:
+                type:
+                    readOnly: true
+                    type: string
+                reason:
+                    readOnly: true
+                    type: string
+                message:
+                    readOnly: true
+                    type: string
+                count:
+                    readOnly: true
+                    type: integer
+                    format: int32
+                lastTimestamp:
+                    readOnly: true
+                    type: string
+                    format: date-time
+            description: DeploymentResourceEvent represents one Kubernetes Event associated with an owned resource.
         DiscoverReposRequest:
             required:
                 - parent
@@ -1283,6 +1689,38 @@ components:
                 etag:
                     type: string
             description: Env represents a user-defined project deployment environment bound to one regional cluster location.
+        InspectDeploymentResourceResponse:
+            type: object
+            properties:
+                group:
+                    readOnly: true
+                    type: string
+                version:
+                    readOnly: true
+                    type: string
+                kind:
+                    readOnly: true
+                    type: string
+                resourceName:
+                    readOnly: true
+                    type: string
+                liveManifestYaml:
+                    readOnly: true
+                    type: string
+                events:
+                    readOnly: true
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/DeploymentResourceEvent'
+                containers:
+                    readOnly: true
+                    type: array
+                    items:
+                        type: string
+                hasPreviousLogs:
+                    readOnly: true
+                    type: boolean
+            description: InspectDeploymentResourceResponse returns Kubernetes Events and sanitized live YAML manifest for one resource.
         ListApplicationsResponse:
             type: object
             properties:
@@ -1325,6 +1763,16 @@ components:
                 registryDegraded:
                     type: boolean
             description: ListArtifactsResponse returns paginated digest-grouped artifacts for one application.
+        ListDeploymentsResponse:
+            type: object
+            properties:
+                deployments:
+                    type: array
+                    items:
+                        $ref: '#/components/schemas/Deployment'
+                nextPageToken:
+                    type: string
+            description: ListDeploymentsResponse returns a page of deployment summaries.
         ListEnvsResponse:
             type: object
             properties:
@@ -1832,6 +2280,22 @@ components:
                     readOnly: true
                     type: string
             description: StarterPipeline contains a ready-to-commit .tekton/ YAML example populated with real application metadata.
+        WatchDeploymentLogsResponse:
+            type: object
+            properties:
+                podName:
+                    type: string
+                containerName:
+                    type: string
+                lines:
+                    type: array
+                    items:
+                        type: string
+                truncated:
+                    type: boolean
+                eof:
+                    type: boolean
+            description: WatchDeploymentLogsResponse carries a batched chunk of Pod container log lines.
         WatchPipelineRunLogsResponse:
             type: object
             properties:
@@ -1866,6 +2330,10 @@ tags:
       description: ApplicationService manages project-scoped DevOps applications spanning CI source, artifacts, and GitOps delivery.
     - name: ArtifactService
       description: ArtifactService exposes read-only OCI image repositories and immutable digest-level artifacts linked to CI builds.
+    - name: DeploymentService
+      description: |-
+        DeploymentService exposes read-only GitOps deployment status, Kubernetes resource hierarchies,
+         live manifests/events inspection, and Pod container log streams across environments.
     - name: EnvService
       description: EnvService manages project-scoped deployment environments bound to target regional clusters.
     - name: LocationService

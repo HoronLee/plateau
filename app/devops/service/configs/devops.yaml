@@ -6,6 +6,7 @@ devops:
   pac_webhook_url: "${PAC_WEBHOOK_URL:http://pipelines-as-code-controller.pipelines-as-code.svc.cluster.local:8080}"
   pac_public_webhook_url: "${PAC_PUBLIC_WEBHOOK_URL:}"
   argocd_public_url: "${ARGOCD_PUBLIC_ORIGIN:https://argocd.plateau.localhost}"
+  argocd_internal_url: "${ARGOCD_INTERNAL_ORIGIN:http://argocd-server.argocd.svc.cluster.local}"
   identity_internal_url: "${IDENTITY_INTERNAL_ORIGIN:http://identity-service:20000}"
   tekton_results_url: "${TEKTON_RESULTS_URL:https://tekton-results-api-service.tekton-pipelines.svc.cluster.local:8080}"
   tekton_results_tls_secret_namespace: "${TEKTON_RESULTS_TLS_SECRET_NAMESPACE:tekton-pipelines}"

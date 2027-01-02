@@ -33,7 +33,7 @@
   - 递归嵌套结构与切片映射：同名或映射目标为 Proto 子消息或 `repeated` 子消息切片时自动递归投影，子消息所有源字段为空时保持 `nil`。
   - `NewSpecMapper[DTO proto.Message, Spec any](opts ...SpecOption)`：构建期预检 DTO -> 目标 Go `Spec` 结构体的字段映射，`TryToSpec` 返回错误，`ToSpec` 遇错 panic；支持 Proto `enum` / `string` / `optional` / 嵌套结构体与子切片写向投影。
 - **多后端适配**：
-  - `crud/slice`：`NewListFields[T]`（`Bind`、`BindEnum`、`DefaultOrder`、`CursorKey`）+ `List(items, query, fields, scopeFingerprint)`。
+  - `crud/slice`：`NewListFields[T]`（普通结构体 `Bind` / `BindEnum` / `CursorKey`，`proto.Message` 零闭包反射绑定 `BindProto` / `FilterProtoFields` / `OrderProtoFields` / `FilterOrderProtoFields` / `ProtoCursorKey`，以及 `DefaultOrder`）+ `List(items, query, fields, scopeFingerprint)`。
   - `infra/entgo/crud`：`WithEnum` 同时绑定枚举过滤转换、keyset 游标编解码、比较 profile 与 SQL `CASE` 表达式；`NewClearHelper` 支持 `RenameClear`、`ClearValue`、`RenameClearValue` 与 `ClearCustom`。
   - `infra/k8s/crud`：`Get` / `Create` / `ListNamespace` / `Update` / `Delete` 与 `WithTimeConverters` / `WithConditionStatus` / `WithObjectMeta` / `ClassifyError`。
   - `infra/clickhouse/crud`：`NewListFields[Row]`（`Columns`、`Bind`、`WithEnum`、`DefaultOrder`、`CursorKey`）+ `BuildListSQL` / `List`（参数化 `?` 绑定与 `TableSpec`）。
